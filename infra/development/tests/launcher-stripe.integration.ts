@@ -66,7 +66,7 @@ test.each([
   assert.equal(stderr, '');
 });
 
-test('DEV-29 without the Stripe CLI dev says so and starts the applications', async () => {
+test('DEV-52 without the Stripe CLI dev says so and starts the applications', async () => {
   const launcher = await stripeLauncher({ installed: false });
   // Node's own directory may hold a real Stripe CLI, so this run finds Node through a stand-in.
   launcher.stub('node', `exec "${process.execPath}" "$@"`);
@@ -81,7 +81,7 @@ test('DEV-29 without the Stripe CLI dev says so and starts the applications', as
   );
 });
 
-test('DEV-29 the forwarder sends events to this checkout’s API with the key alone and hides the secret', async () => {
+test('DEV-29 DEV-51 the forwarder sends events to this checkout’s API with the key alone and hides the secret', async () => {
   const launcher = await stripeLauncher();
   const { status, stdout, stderr, log } = await launcher.run([
     'stripe-forward',
@@ -105,7 +105,7 @@ test.each([
   ['an account that does not answer', null, /did not answer/],
   ['another webhook secret', 'whsec_other', /STRIPE_WEBHOOK_SECRET/],
 ])(
-  'DEV-29 an account that does not answer or another webhook secret is named and nothing is forwarded: %s',
+  'DEV-52 an account that does not answer or another webhook secret is named and nothing is forwarded: %s',
   async (_, issued, reason) => {
     const launcher = await stripeLauncher({ issued });
     const { status, stderr, log } = await launcher.run(['stripe-forward']);

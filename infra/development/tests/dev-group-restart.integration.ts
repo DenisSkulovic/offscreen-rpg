@@ -33,7 +33,7 @@ test('OBG-26 with Loki stopped, the Collector keeps accepting and metrics keep a
   await group.measured('http_server_request_duration_seconds_count');
 });
 
-describe('OBG-22 a restarted group', () => {
+describe('OBG-44 a restarted group', () => {
   let sent: string;
 
   beforeAll(async () => {

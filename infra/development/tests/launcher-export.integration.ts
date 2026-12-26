@@ -90,6 +90,10 @@ test.each<[string, readonly [string, string], (state: DockerState) => void]>([
   },
 );
 
+test.todo(
+  'OBG-47 where the group was never set up, a line says that export is off',
+);
+
 test('the launcher leaves no temporary file behind an application', async () => {
   const launcher = await observedLauncher();
   const scratch = join(launcher.tree, 'scratch');
@@ -203,7 +207,7 @@ test.each<[string, RunOptions, string]>([
     'Phoenix did not answer',
   ],
 ])(
-  'OBP-11 the worker starts untraced and says why when Phoenix cannot trace: %s',
+  'OBP-18 the worker starts untraced and says why when Phoenix cannot trace: %s',
   async (_, options, reason) => {
     const launcher = await tracedLauncher();
     const result = await launcher.succeeds(['play', 'worker'], options);
@@ -216,7 +220,7 @@ test.each<[string, RunOptions, string]>([
   },
 );
 
-test('OBP-11 the worker starts untraced when others can read the key file, and the key is not used', async () => {
+test('OBP-18 the worker starts untraced when others can read the key file, and the key is not used', async () => {
   const launcher = await tracedLauncher();
   launcher.write(
     '.env.phoenix.ingest',

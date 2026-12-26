@@ -150,7 +150,7 @@ test('DEV-9 first start creates separate migration and runtime roles without spe
   ]);
 });
 
-test('DEV-9 the runtime role takes sequence values and creates nothing', () => {
+test('DEV-37 the runtime role takes sequence values and creates nothing', () => {
   const rights = psql([
     '-c',
     `SELECT has_sequence_privilege('game_runtime', seq, 'USAGE'), has_sequence_privilege('game_runtime', seq, 'UPDATE'),
@@ -162,7 +162,7 @@ test('DEV-9 the runtime role takes sequence values and creates nothing', () => {
   assert.equal(rights.trim(), 't|f|f|f|f');
 });
 
-test('DEV-9 first start refuses two logins with one password, and changes nothing', () => {
+test('DEV-34 first start refuses two logins with one password, and changes nothing', () => {
   const same = ['POSTGRES', 'GAME_MIGRATE', 'GAME_RUNTIME'].flatMap((name) => [
     '-e',
     `${name}_PASSWORD=same`,

@@ -8,6 +8,12 @@ const foreignRedis = ({ redis }: DockerState) => {
   redis.container.labels['com.docker.compose.project'] = 'other';
 };
 
+test.todo('DEV-32 up refuses where memory or disk is short, or cannot be read');
+
+test.todo(
+  'DEV-50 a command of its own deletes the data of the named project after a confirmation',
+);
+
 test('DEV-26 up starts PostgreSQL, names the service that fails and passes over what is not set up', async () => {
   const launcher = await createLauncher();
   launcher.setup('redis');
@@ -23,7 +29,7 @@ test('DEV-26 up starts PostgreSQL, names the service that fails and passes over 
   assert.doesNotMatch(up.log, /temporal|objects|observability/);
 });
 
-test('DEV-26 up succeeds where only PostgreSQL is set up', async () => {
+test('DEV-26 DEV-31 up succeeds where only PostgreSQL is set up', async () => {
   const launcher = await createLauncher();
   const { stdout } = await launcher.succeeds(['up']);
   assert.match(stdout, /^postgres +up$/m);
@@ -38,7 +44,7 @@ test('DEV-27 stop names the service that fails and still stops the others', asyn
   assert.match(stop.stdout, /^redis +failed$/m);
 });
 
-test('DEV-27 status prints one line for each service and only reads', async () => {
+test('DEV-49 status prints one line for each service and only reads', async () => {
   const launcher = await createLauncher();
   const { stdout, log } = await launcher.succeeds(['status']);
   assert.deepEqual(stdout.trim().split(/ *\n/), [
@@ -65,7 +71,7 @@ test.each<[string, (state: DockerState) => void]>([
       postgres.container.health.Status = 'unhealthy';
     },
   ],
-])('DEV-27 status tells a service that is %s', async (word, docker) => {
+])('DEV-49 status tells a service that is %s', async (word, docker) => {
   const launcher = await createLauncher();
   const { stdout } = await launcher.run(['status'], { docker });
   assert.match(stdout, new RegExp(`^postgres +${word}$`, 'm'));

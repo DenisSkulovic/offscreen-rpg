@@ -29,6 +29,6 @@ test.each([
   ['users', 'x'],
   ['toString', 'x'],
   ['trace', 'not-an-id'],
-])('OBG-38 any other query has no address: %s "%s"', (kind, expression) => {
+])('OBG-45 any other query has no address: %s "%s"', (kind, expression) => {
   assert.equal(queryUrl(kind, expression), undefined);
 });

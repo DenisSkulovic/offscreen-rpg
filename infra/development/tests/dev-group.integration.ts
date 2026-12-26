@@ -219,6 +219,16 @@ test('OBG-27 every member runs under a memory ceiling', async () => {
   await group.files.assertMemoryCeilings(5);
 });
 
+test.todo('OBG-28 the group’s steady memory under ordinary traffic');
+
+test.todo('OBG-33 a second instance of the group serves the Kind environment');
+
+test.todo('OBG-34 the release instance admits the deployment release');
+
+test.todo('OBG-35 the release instance is reached from the Kind network alone');
+
+test.todo('OBG-36 the release instance outlives the Kind cluster');
+
 test('OBG-30 the Web request’s failure record and spans are admitted', async () => {
   const record = await group.arrived(
     `{service_name="game-web"} |= "request failed" | reference="${web}"`,
@@ -447,6 +457,8 @@ describe('the dashboards', () => {
     },
   );
 
+  test.todo('OBG-32 the Worker’s panels show the data of a running Worker');
+
   test('OBG-32 dead-lettered units are an outcome of their own', async () => {
     const { targets } =
       readDashboard('overview.json').panels.find(
@@ -475,7 +487,7 @@ describe('the dashboards', () => {
     'Metric points/s: received, dropped, exported',
     'Spans/s: received, dropped, exported',
   ])(
-    'OBG-7 OBG-16 the Telemetry dashboard shows what the Collector received, dropped and exported: %s',
+    'OBG-16 the Telemetry dashboard shows what the Collector received, dropped and exported: %s',
     async (title) => {
       // Nothing was refused and no export failed here.
       await shows('telemetry.json', title, [], ['Refused', 'Export failed']);

@@ -15,7 +15,7 @@ const PHOENIX_PORTS = '.env.phoenix.ports';
 
 const PHOENIX_SECRETS = '.env.phoenix';
 
-test('phoenix setup writes a project-bound ports file and private auth secrets', () => {
+test('OBP-6 OBP-17 phoenix setup writes a project-bound ports file and private auth secrets', () => {
   const dir = dbOnly();
   const project = setupService(dir, 'phoenix', '16006');
   assert.equal(project, projectName(dir));

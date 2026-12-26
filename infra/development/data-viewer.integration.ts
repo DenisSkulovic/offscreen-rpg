@@ -49,7 +49,7 @@ afterAll(async () => {
   await database.close();
 });
 
-test('DEV-23 the viewer reads every table but the credential ones', async () => {
+test('DEV-38 the viewer reads every table but the credential ones', async () => {
   const { rows } = await database.admin.query<{ table: string; name: string }>(
     `select format('%I.%I', schemaname, tablename) as table, tablename as name
        from pg_tables where schemaname not in ('pg_catalog', 'information_schema')`,
@@ -82,7 +82,7 @@ test.each([
   },
 );
 
-test('DEV-23 the viewer has at most six connections, thirty seconds for a statement and no special right', async () => {
+test('DEV-23 DEV-39 the viewer has at most six connections, thirty seconds for a statement and no special right', async () => {
   const { rows } = await query(
     `select rolconnlimit, 'statement_timeout=30s' = any (rolconfig) as limited,
             rolsuper or rolcreatedb or rolcreaterole or rolbypassrls as privileged
@@ -93,7 +93,7 @@ test('DEV-23 the viewer has at most six connections, thirty seconds for a statem
   ]);
 });
 
-test('DEV-23 a table a later migration adds is readable at once', async () => {
+test('DEV-38 a table a later migration adds is readable at once', async () => {
   await database.admin.query(
     'set role game_migrate; create table later_one (id int); reset role',
   );

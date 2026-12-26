@@ -150,7 +150,7 @@ test('OBP-1 only the relay publishes a port, on loopback', async () => {
   );
 });
 
-test('OBP-1 Phoenix has no route outside the service', async () => {
+test('OBP-16 Phoenix has no route outside the service', async () => {
   const members = await group.members();
   const id = members.find(({ Service }) => Service === 'phoenix')?.ID ?? '';
   const { stdout: networks } = await run('docker', [
@@ -190,7 +190,7 @@ test('OBP-11 the launcher check refuses any other key', async () => {
   await assert.rejects(launcherCheck(`x${key}`), { stdout: 'refused\n' });
 });
 
-test('OBP-11 a record of the real tracer reaches Phoenix in its project', async () => {
+test('OBP-19 a record of the real tracer reaches Phoenix in its project', async () => {
   const found = await recordedSpans();
   assert.deepEqual(
     found.map(({ name, span_kind: kind }) => [name, kind]),

@@ -89,7 +89,7 @@ const STARTS = [
 ] as const;
 
 test.each(STARTS)(
-  'OBG-20 OBG-22 OBG-23 up and restart succeed only when the group is ready, and name what is not: %s',
+  'OBG-20 OBG-44 up and restart succeed only when the group is ready, and name what is not: %s',
   async (action, verb) => {
     const launcher = await createLauncher();
     launcher.setup('observability');
@@ -154,6 +154,10 @@ test('OBP-6 service phoenix setup forwards one port and never overwrites', async
   );
 });
 
+test.todo('OBG-21 up refuses where Docker has too little free disk');
+
+test.todo('OBG-46 an answer over the limit is refused, never cut');
+
 test('OBG-38 query reads through the group itself', async () => {
   const launcher = await createLauncher();
   launcher.setup('observability');
@@ -166,7 +170,7 @@ test('OBG-38 query reads through the group itself', async () => {
   ]);
 });
 
-test('OBG-38 query is refused for a group of another directory', async () => {
+test('OBG-19 query is refused for a group of another directory', async () => {
   const launcher = await createLauncher();
   launcher.setup('observability');
   await launcher.refuses(
@@ -180,7 +184,7 @@ test.each([
   ['users', 'x'],
   ['logs', 'x', 'y'],
 ])(
-  'OBG-38 a malformed query is refused before any Docker call: %s',
+  'OBG-45 a malformed query is refused before any Docker call: %s',
   async (...query) => {
     const launcher = await createLauncher();
     launcher.setup('observability');

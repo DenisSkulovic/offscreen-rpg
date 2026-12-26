@@ -131,7 +131,7 @@ test('OBP-14 the phoenix file alone renders the pinned, hardened pair under memo
   });
 });
 
-test('OBP-1 Phoenix is on an internal network, behind one loopback port of the relay', () => {
+test('OBP-1 OBP-16 Phoenix is on an internal network, behind one loopback port of the relay', () => {
   const config = render('compose.phoenix.yaml');
   const phoenix = serviceOf(config, 'phoenix');
   const haproxy = serviceOf(config, 'haproxy');

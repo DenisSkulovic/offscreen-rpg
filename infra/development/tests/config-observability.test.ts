@@ -24,7 +24,7 @@ const OBS_ADMIN = '.env.observability.grafana';
 const setupGroup = (dir: string) =>
   setupService(dir, 'observability', '14317', '13300');
 
-test('OBG-11 OBG-18 setup writes the ports and a generated Grafana credential to private files, and nothing else', () => {
+test('OBG-18 OBG-42 setup writes the ports and a generated Grafana credential to private files, and nothing else', () => {
   const dir = dbOnly();
   const before = readdirSync(dir);
   const project = setupGroup(dir);
