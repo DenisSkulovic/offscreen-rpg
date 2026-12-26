@@ -59,7 +59,10 @@ describe('modes', () => {
     expect(screen.getByRole('link', { name: 'Go' })).toBe(link);
   });
 
-  it.todo('DV-8 prose reflows at 320 px and 200 % text (browser suite)');
+  it.fails('DV-19 each line of a plain text has its own direction', () => {
+    view('one\nقلعة', { mode: 'text' });
+    expect(screen.getByText('قلعة')).toHaveAttribute('dir', 'auto');
+  });
 });
 
 describe('fragments and states', () => {
