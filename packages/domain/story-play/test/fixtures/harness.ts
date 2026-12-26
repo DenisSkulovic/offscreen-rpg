@@ -792,7 +792,6 @@ export async function provision(
     const previewFeeds = new Set<
       (message: string | undefined, channel: string | undefined) => void
     >();
-    const previewCounts = new Map<string, number>();
     const previewed: string[] = [];
     const driver = createDriver({
       db: fixture.db,
@@ -818,14 +817,21 @@ export async function provision(
         started.push(attemptId);
         return Promise.resolve();
       },
-      preview(attemptId, text) {
-        previewed.push(text);
-        const number = (previewCounts.get(attemptId) ?? 0) + 1;
-        previewCounts.set(attemptId, number);
-        const batch = JSON.stringify({ from: number, to: number, text });
-        for (const feed of previewFeeds) {
-          feed(batch, `preview:${attemptId}`);
-        }
+      preview(attemptId: string, step: number) {
+        let number = 0;
+        return (text: string) => {
+          previewed.push(text);
+          number += 1;
+          const batch = JSON.stringify({
+            step,
+            from: number,
+            to: number,
+            text,
+          });
+          for (const feed of previewFeeds) {
+            feed(batch, `preview:${attemptId}`);
+          }
+        };
       },
       sql,
     });

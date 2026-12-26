@@ -127,6 +127,7 @@ export const inspectionFrameSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('preview'),
     attemptId: z.string(),
+    step: z.number().int(),
     from: z.number().int(),
     to: z.number().int(),
     text: z.string(),

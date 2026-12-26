@@ -360,6 +360,7 @@ export interface InspectionStep {
   }[];
 }
 export interface PreviewBatch {
+  readonly step: number;
   readonly from: number;
   readonly to: number;
   readonly text: string;

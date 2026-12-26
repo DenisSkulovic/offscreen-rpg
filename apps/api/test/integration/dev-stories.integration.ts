@@ -62,7 +62,7 @@ test('SP-148 SP-149 the stream sends ready with the owner tag, changes and the p
   }
   async function* batches() {
     await Promise.resolve();
-    yield { from: 1, to: 2, text: 'ab' };
+    yield { step: 1, from: 1, to: 2, text: 'ab' };
   }
   const events = () => Promise.resolve(changes());
   const preview = () => Promise.resolve(batches());

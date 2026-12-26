@@ -35,6 +35,8 @@ function Shown({ steps: read, picked, ...rest }: Props) {
 
 const once: Panel['preview'] = {
   attemptId: LATEST,
+  step: 1,
+  before: '',
   firstPiece: 1,
   lastPiece: 1,
   text: 'Once upon',

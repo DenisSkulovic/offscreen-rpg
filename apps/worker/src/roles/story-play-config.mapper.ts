@@ -44,8 +44,8 @@ export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
     startAttempt: (attemptId) => workflows.startAttempt(attemptId),
     lookupExecution: (attempt) => workflows.lookupExecution(attempt),
     ...(publisher && {
-      preview: (attemptId: string, text: string) =>
-        publisher.publish(attemptId, text),
+      preview: (attemptId: string, step: number) =>
+        publisher.openStep(attemptId, step),
     }),
     attemptEnded: role.attemptEnded,
     illustrations: {

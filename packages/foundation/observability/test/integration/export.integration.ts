@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { execFile } from 'node:child_process';
 import { hostname } from 'node:os';
 import { expect, test } from 'vitest';
@@ -11,6 +12,36 @@ const UUID =
   /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g;
 
 const answer = z.object({ recording: z.boolean() });
+
+const PLANNED_CHILD = fileURLToPath(
+  new URL('../planned-span-child.ts', import.meta.url),
+);
+
+const plannedAnswer = z.object({
+  planned: z.object({
+    traceId: z.string(),
+    spanId: z.string(),
+    startedAtMs: z.number(),
+  }),
+  spans: z.array(
+    z.object({
+      name: z.string(),
+      traceId: z.string(),
+      spanId: z.string(),
+      parentSpanId: z.string().optional(),
+    }),
+  ),
+});
+
+/** Runs one process of a work that outlives it; returns the plan and the spans it exported. */
+async function runPlanned(input: { endpoint: string; planned?: unknown }) {
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [PLANNED_CHILD, JSON.stringify(input)],
+    { timeout: 20_000, env: { PATH: process.env.PATH } },
+  );
+  return plannedAnswer.parse(JSON.parse(stdout));
+}
 
 /** Runs one application process with this deployment; returns what it exported. */
 async function exportOnce(options: { deployment?: string }) {
@@ -78,13 +109,31 @@ test('OBS-9 every signal carries the service name, a new instance id per start a
 test.todo(
   'OBS-60 a telemetry setting of the environment that is not an option changes nothing',
 );
-test.todo(
-  'OBS-51 a planned span is plain data, and its number follows from its key',
-);
-test.todo(
-  'OBS-52 spans made under a planned span are its children in another process',
-);
-test.todo(
-  'OBS-53 a planned span is written with its number, its start and its real end',
-);
-test.todo('OBS-54 a planned span is admitted and reduced as every other span');
+test('OBS-52 OBS-53 a span planned in one process has its children and itself written by others', async () => {
+  const receiver = await grpcReceiver();
+
+  const first = await runPlanned({ endpoint: receiver.endpoint });
+  const second = await runPlanned({
+    endpoint: receiver.endpoint,
+    planned: first.planned,
+  });
+  await receiver.close();
+
+  const { traceId, spanId } = first.planned;
+  const written = [...first.spans, ...second.spans].map(
+    ({ name, traceId: trace, spanId: number, parentSpanId }) => [
+      name,
+      trace,
+      parentSpanId ?? number,
+    ],
+  );
+  expect(written).toStrictEqual([
+    ['first child', traceId, spanId],
+    ['second child', traceId, spanId],
+    ['planned span', traceId, spanId],
+  ]);
+  expect(second.spans.at(-1)).not.toHaveProperty('parentSpanId');
+  expect(receiver.bodies('traces')).toContain(
+    Buffer.from(spanId, 'hex').toString('latin1'),
+  );
+});

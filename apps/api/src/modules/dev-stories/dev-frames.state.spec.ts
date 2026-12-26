@@ -55,12 +55,26 @@ test('API-40 ready is the first frame, however long it takes and whatever else i
 test('SP-149 each preview batch names its attempt', async () => {
   async function* batches() {
     await Promise.resolve();
-    yield { from: 1, to: 2, text: 'ab' };
-    yield { from: 3, to: 3, text: 'c' };
+    yield { step: 1, from: 1, to: 2, text: 'ab' };
+    yield { step: 2, from: 1, to: 1, text: 'c' };
   }
   assert.deepEqual(await all(frames().previews(batches(), 'attempt-1')), [
-    { type: 'preview', attemptId: 'attempt-1', from: 1, to: 2, text: 'ab' },
-    { type: 'preview', attemptId: 'attempt-1', from: 3, to: 3, text: 'c' },
+    {
+      type: 'preview',
+      attemptId: 'attempt-1',
+      step: 1,
+      from: 1,
+      to: 2,
+      text: 'ab',
+    },
+    {
+      type: 'preview',
+      attemptId: 'attempt-1',
+      step: 2,
+      from: 1,
+      to: 1,
+      text: 'c',
+    },
   ]);
 });
 
