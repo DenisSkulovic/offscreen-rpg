@@ -67,6 +67,8 @@ test('OBS-20 close stops reading the pool, then closes it as the original close 
   expect(reads).toBe(1);
 });
 
+test.todo('OBS-58 a closed pool is no longer exported');
+
 test('OBS-20 the pool reporting is stopped before the pool is closed, and close answers as the original does', () => {
   const removal = spiedMeter();
   const closed = Promise.resolve();
