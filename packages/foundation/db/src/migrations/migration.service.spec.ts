@@ -338,6 +338,21 @@ test('DB-31 a missing variable fails the command before connecting and is named'
   expect(connect.mock.calls).toStrictEqual([]);
 });
 
+test.each([undefined, ''])(
+  'DB-31 a folder argument of "%s" fails the command before connecting and is named',
+  async (folder) => {
+    const { MigrationService: migrations, connect } = await setup();
+
+    const run = await migrations.migrateFromEnvironment(ENV, folder);
+
+    expect(run).toStrictEqual({
+      applied: false,
+      line: 'Migration not started: no migrations folder given.',
+    });
+    expect(connect.mock.calls).toStrictEqual([]);
+  },
+);
+
 test('DB-31 DB-32 a failed command says so in one line that carries no URL, credential or driver message', async () => {
   const { MigrationService: migrations } = await setup([], () =>
     Promise.reject(
