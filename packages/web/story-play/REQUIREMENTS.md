@@ -109,7 +109,7 @@ Constrained by the [states](../../../docs/product/experience/reading-and-choosin
 
 - **SPW-15** Once a choice made on this screen is admitted, it is announced that the choice was received and the next passage is being written, not as a consequence in the story.
   Where the participant chose nothing on this screen (the opening, a retry, a page opened later), only the writing is stated. (for SPW-P3)
-- **SPW-60** That the choice was received can also be read on the screen. (not built)
+- **SPW-60** That the choice was received can also be read on the screen, in words at the chosen option, for as long as its passage is the current one, also after a reload. (not built)
   Without it, a person who sees learns only what the Storyteller is doing. (for SPW-P3)
 - **SPW-16** A refused request shows the refusal's reason and that nothing was started.
   The words go when the passage or its step has changed since. (for SPW-P3)
@@ -207,7 +207,8 @@ Constrained by [reading and choosing, accessibility](../../../docs/product/exper
 - **SPW-52** Each of the three pages has exactly one main region and one level-one heading in every state: while it is read, refused, failed and shown. (for SPW-P9)
 - **SPW-34** Received, pending and settled are announced distinctly and politely, and an acknowledged choice is never announced as a completed outcome. (for SPW-P9, SPW-P3)
 - **SPW-79** A refusal, a read that failed and one that could not be refreshed are announced as alerts, a journal or a past passage that is not available included. (for SPW-P9)
-- **SPW-80** When writing fails, or the connection is lost, while the page is open, a screen reader is told. (not built)
+- **SPW-80** When writing fails, or the connection is lost, while the page is open, a screen reader is told, once for each failure and each loss.
+  A failure that stood there when the page was opened is not announced. (not built)
   Without it, a person who does not see the page waits for a passage that will not come. (for SPW-P9)
 - **SPW-38** Controls are the design system's primitives in their own variants, without local restyling. (inspection)
   Without it, they could miss the keyboard operation and the visible focus that the [design system](../design-system/REQUIREMENTS.md) provides. (for SPW-P9)
