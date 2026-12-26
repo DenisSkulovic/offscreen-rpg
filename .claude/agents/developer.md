@@ -3,7 +3,7 @@ name: developer
 description: 'Use when a selected issue assigns one subtask, or for one small issue: read its requirements, then the whole mechanism, change it in place, keep the structure gate green and report removals.'
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
-maxTurns: 40
+maxTurns: 100
 ---
 
 # developer
