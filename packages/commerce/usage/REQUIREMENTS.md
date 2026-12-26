@@ -622,6 +622,7 @@ None: every change is recorded or refused, every read answers from committed rec
 
 ## Open questions
 
+- **Defect:** nothing here is ever deleted, also after a person deletes their account. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the records of what operators limited or froze go after 5 years, or later where the law requires it. Decides: the period is settled; the tech lead, how, and whether the record of what an account spent on models is a record of payments and goes with them. Waits: USG-39, USG-P10.
 - **Needs clarification:** who will ask whether money would be available without starting anything? `checkHeadroom` answers it and nothing in production calls it. Decides: the owner. Waits: USG-12, USG-124.
 - **Needs clarification:** who will read Usage without paying or administering? The root entry was made for that and nothing in production imports it. Decides: the owner. Waits: USG-52, USG-228.
 - **Needs clarification:** who reads the price list, the reports that moved no money, and who booked a charge? They are recorded, and nobody outside Usage was found to use them. Decides: the owner. Waits: USG-153, USG-251, USG-252.

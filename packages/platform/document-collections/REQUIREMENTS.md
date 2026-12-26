@@ -498,5 +498,5 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 ## Open questions
 
 - **Needs clarification:** who may invoke erasure and a security or legal withdrawal, and whether a withdrawal reaches committed adoptions and copies in other collections. Decides: the owner, with [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Waits: DC-66, DC-138 to DC-141; until then nobody may invoke either.
-- **Needs clarification:** what happens to a collection when its last Owner's account closes, and how long a collection without members is kept. Decides: the owner. Waits: the retention of every table that goes with its collection.
+- **Needs clarification:** what happens to a collection when its last Owner's account closes while it has other members, and how long is a collection without members kept? A collection that only its deleted Owner had goes [30 days after the deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). Decides: the owner. Waits: the retention of every table that goes with its collection.
 - **Needs clarification:** the objectives for the latency, capacity and lock time of search, grep, edits and adoption. Decides: the owner, with a stated workload ([performance and capacity](../../../docs/system/performance-and-capacity.md)). Waits: an objective under Bounds.

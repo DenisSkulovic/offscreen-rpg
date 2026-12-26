@@ -28,7 +28,17 @@ People write private stories here, sometimes about things they would tell no one
 - A participant can ask to see, correct, take away or delete their personal data, and the request is handled by people authorized for that purpose.
 - Deleting an account's sign-in is not deleting its data. A deletion says plainly what remains, such as records the law requires to be kept, and never deletes another participant's shared history or falsifies a financial record.
 
-> **Needs clarification:** how a request is verified, in what form data is handed over, how long each kind of data is kept, and whether a participant can delete a single story themselves.
+> **Needs clarification:** how a request is verified, in what form data is handed over, and whether a participant can delete a single story themselves.
+
+### When an account is deleted
+
+Deleting an account closes it at once and removes its private content after 30 days. `(not built)`
+
+| Data | What happens after the deletion |
+| --- | --- |
+| The account | Marked as deleted at once; for 30 days the person can have it restored, then its details are deleted |
+| Stories, Story Prompts, guidance, the Library and images | Kept for those 30 days, then really deleted; what is shared with others stays for them ([requests about personal data](#requests-about-personal-data)) |
+| Records of payments, and of what operators did | Kept for 5 years, or longer where the law requires it, then deleted |
 
 ## Invariants
 
@@ -38,4 +48,4 @@ People write private stories here, sometimes about things they would tell no one
 ## Not required
 
 - Sharing a story publicly: not part of the product yet.
-- Exact legal deadlines and retention periods: they are set with the decisions above.
+- The exact legal deadlines of each country, including how long its accounting law requires payment records to be kept: checked before the first real customers.
