@@ -6,7 +6,7 @@ A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or anothe
 | --- | --- |
 | `check-structure.mjs` | The structure gate, `pnpm check:structure` ([code quality](../../.agents/rules/code-quality.md#structure-gate)) |
 | `test-kinds.check.ts` | Every permitted test script and CI test command; refuses any other ([testing](../../.agents/rules/testing.md)) |
-| `footprint.ts` | Lines added and removed by kind of file |
+| `footprint.ts` | Files, and lines added and removed, by kind of file |
 | `work-prune.ts` | `pnpm work:prune`: deletes archived work items two days after they close and writes their ledger rows; specified and tested by the [work records requirements](../../work/REQUIREMENTS.md) |
 | `check-commit-message.ts` | The `commit-msg` hook (`pnpm repo:hooks:install`) |
 | `chatgpt-handoff.py` | Applies and publishes text edits from a ChatGPT session |
@@ -22,4 +22,4 @@ Anchors are matched against the current file. Each `old` must occur exactly once
 
 ## Footprint
 
-`pnpm repo:footprint --base <ref>` prints lines added, removed and net since the current branch left `<ref>`, split into code and config, tests, docs, work records and generated files. It includes uncommitted and new files. [Review policy](../../.agents/rules/review-policy.md#what-every-review-checks) says how reviewers read the numbers.
+`pnpm repo:footprint --base <ref>` prints files, and lines added, removed and net, since the current branch left `<ref>`, split into code and config, tests, docs, work records and generated files. `.gitattributes` names the generated files, which GitHub collapses in a diff. It includes uncommitted and new files. [Review policy](../../.agents/rules/review-policy.md#what-every-review-checks) says how reviewers read the numbers.

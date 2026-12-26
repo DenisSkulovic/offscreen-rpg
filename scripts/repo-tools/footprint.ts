@@ -1,4 +1,4 @@
-// Counts lines added and removed since a base ref, split by kind of file.
+// Counts files, and lines added and removed, since a base ref, split by kind of file.
 // Usage: pnpm repo:footprint --base <ref>   (includes uncommitted edits to tracked and new files)
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -15,12 +15,13 @@ if (!base) {
 }
 process.chdir(git('rev-parse', '--show-toplevel').trim());
 
+// .gitattributes names the generated files, for GitHub's diff and for this count.
+const generated = new Set(
+  git('ls-files', '-z', ':(attr:linguist-generated)').split('\0'),
+);
+
 function kindOf(path: string): string {
-  if (
-    /(^|\/)pnpm-lock\.yaml$|^eslint-suppressions\.json$|\/drizzle\/meta\/|\.snap$/.test(
-      path,
-    )
-  ) {
+  if (generated.has(path)) {
     return 'generated';
   }
   if (path.startsWith('work/')) {
@@ -42,6 +43,7 @@ const packageOf = (path: string): string | undefined =>
   /^(apps\/[^/]+|packages\/[^/]+\/[^/]+|tools\/[^/]+)\//.exec(path)?.[1];
 
 interface Lines {
+  files: number;
   added: number;
   removed: number;
 }
@@ -50,9 +52,10 @@ const packages = new Map<string, Lines>();
 function add(
   map: Map<string, Lines>,
   key: string,
-  { added, removed }: Lines,
+  { files, added, removed }: Lines,
 ): void {
-  const total = map.get(key) ?? { added: 0, removed: 0 };
+  const total = map.get(key) ?? { files: 0, added: 0, removed: 0 };
+  total.files += files;
   total.added += added;
   total.removed += removed;
   map.set(key, total);
@@ -79,7 +82,11 @@ for (let i = 0; i < fields.length - 1; i += 1) {
   const newPath = path === '' ? fields[(i += 2)] : path;
   // '-' marks a binary file
   if (added !== '-' && newPath !== undefined) {
-    count(newPath, { added: Number(added), removed: Number(removed) });
+    count(newPath, {
+      files: 1,
+      added: Number(added),
+      removed: Number(removed),
+    });
   }
 }
 for (const path of git('ls-files', '--others', '--exclude-standard', '-z')
@@ -88,6 +95,7 @@ for (const path of git('ls-files', '--others', '--exclude-standard', '-z')
   const text = readFileSync(path, 'utf8');
   if (!text.includes('\0')) {
     count(path, {
+      files: 1,
       added: text.split('\n').length - (text.endsWith('\n') ? 1 : 0),
       removed: 0,
     });
@@ -95,8 +103,9 @@ for (const path of git('ls-files', '--others', '--exclude-standard', '-z')
 }
 
 const rows = (map: ReadonlyMap<string, Lines>) =>
-  [...map].map(([kind, { added, removed }]) => ({
+  [...map].map(([kind, { files, added, removed }]) => ({
     kind,
+    files,
     added,
     removed,
     net: added - removed,
