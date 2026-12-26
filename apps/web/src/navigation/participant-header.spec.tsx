@@ -35,7 +35,7 @@ describe('participant header', () => {
     expect(header.querySelector('a[href^="/control"]')).toBeNull();
   });
 
-  it('WEB-78 the links wrap and keep a 44 px touch target', () => {
+  it('WEB-60 WEB-78 the links wrap and keep a 44 px touch target', () => {
     render(<ParticipantHeader />);
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     expect(nav.querySelector('ul')?.className).toContain('flex-wrap');

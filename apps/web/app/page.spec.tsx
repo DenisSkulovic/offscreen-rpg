@@ -36,6 +36,13 @@ describe('landing page', () => {
     }
   });
 
+  it('WEB-82 has one main region and one level-one heading', async () => {
+    session(signedOut);
+    render(await HomePage());
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
   it('WEB-32 its title names Storyhand without the template', () => {
     expect(metadata.title).toEqual({ absolute: 'Storyhand' });
   });

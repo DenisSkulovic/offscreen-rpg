@@ -21,6 +21,12 @@ describe('not-found page', () => {
     );
   });
 
+  it('WEB-82 has one main region and one level-one heading', () => {
+    render(<NotFound />);
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
   it.fails(
     'WEB-75 the not-found page leads a signed-in person to their Home',
     async () => {

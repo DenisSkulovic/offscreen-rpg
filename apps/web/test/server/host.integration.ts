@@ -166,6 +166,24 @@ test.describe('a running server', () => {
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
   });
 
+  test.fail(
+    'WEB-81 the output of the server holds no message and no stack of a failed request',
+    { annotation: { type: 'todo', description: 'not built' } },
+    async ({ request }) => {
+      const earlier = web.output().length;
+      const written = () => web.output().slice(earlier);
+      api.meStatus = 500;
+      try {
+        await request.get(`${web.origin}/account`);
+      } finally {
+        api.meStatus = 200;
+      }
+      await expect.poll(written).toContain('"msg":"request failed"');
+      expect(written()).not.toContain('Identity service unavailable');
+      expect(written()).not.toMatch(/\n\s+at /);
+    },
+  );
+
   test('WEB-64 WEB-25 the image optimizer address is a missing page, with the script policy', async ({
     request,
   }) => {
