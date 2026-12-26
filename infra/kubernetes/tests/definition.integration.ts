@@ -183,7 +183,18 @@ test.each(['ClusterIP', 'NodePort', 'LoadBalancer'])(
 );
 
 test.todo(
+  'KUB-19 a smoke check reaches Web, the API and the migrated database',
+);
+test.todo('KUB-21 a teardown asks for the environment and the context by name');
+test.todo(
   'KUB-29 an environment is accepted only on a demonstrated participant journey',
+);
+test.todo(
+  'KUB-30 more connections than the database accepts refuse to render, with both numbers',
+);
+test.todo('KUB-31 a repeated apply does not pass over a failed release');
+test.todo(
+  'KUB-33 the acceptance shows that another participant is refused the story',
 );
 
 describe.each(environments)('every workload of the %s environment', (name) => {

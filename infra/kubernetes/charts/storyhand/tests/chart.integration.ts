@@ -94,7 +94,7 @@ test('WL-5 no application Pod mounts a service account token', () => {
   }
 });
 
-test('WL-6 one route sends /api to the API and everything else to Web', () => {
+test('WL-6 WL-31 one route sends /api to the API and everything else to Web, which knows the API', () => {
   const objects = apps({
     'gateway.name': 'spec-gateway',
     hostname: 'spec.example',
@@ -125,7 +125,8 @@ test('WL-7 the migration Job is its own release, from the API image', () => {
 });
 
 test('WL-8 the migration Job is never retried automatically', () => {
-  const { backoffLimit, template } = migrationJob();
+  const { activeDeadlineSeconds, backoffLimit, template } = migrationJob();
+  assert.equal(activeDeadlineSeconds, 300);
   assert.equal(backoffLimit, 0);
   assert.equal(template.spec.restartPolicy, 'Never');
 });
@@ -140,10 +141,7 @@ test('WL-9 WL-10 WL-11 credentials reach only the workloads that need them', () 
     assert.ok(secrets.includes(runtime), name);
     assert.ok(!secrets.includes(migrate), name);
   }
-  assert.doesNotMatch(
-    secretsOf(application('web').container).join(' '),
-    /postgres|redis|temporal|object|rabbit/,
-  );
+  assert.deepEqual(secretsOf(application('web').container), []);
   assert.ok(secretsOf(migrationJob().container).includes(migrate));
 });
 
@@ -250,7 +248,7 @@ test('WL-20 the API alone receives the starter content directory an environment 
   assert.deepEqual(directories, [undefined, '/srv/starter', undefined]);
 });
 
-test('WL-20 the API accepts the settings that the default environment gives it', () => {
+test('WL-32 the API accepts the settings that the default environment gives it', () => {
   // A Secret's values are not in the chart; these have the shape the API asks for.
   const env = Object.fromEntries(
     application('api').container.env.map(({ name, value, valueFrom }) => [
@@ -294,7 +292,7 @@ test('WL-21 without billing nobody has Stripe’s settings and there is no repai
   }
 });
 
-test('WL-10 WL-22 the billing repair runs the command of the API image and is never retried', () => {
+test('WL-10 WL-22 WL-33 the billing repair runs the command of the API image and is never retried', () => {
   const { failedJobsHistoryLimit, job, container } = billingRepair();
   assert.equal(job.backoffLimit, 0);
   assert.equal(failedJobsHistoryLimit, 3);
@@ -311,7 +309,7 @@ test('WL-10 WL-22 the billing repair runs the command of the API image and is ne
   );
 });
 
-test('WL-23 a repair starts on time or is skipped, and is over before the next is due', () => {
+test('WL-23 WL-34 a repair starts on time or is skipped, and is over before the next is due', () => {
   const { job, ...repair } = billingRepair();
   assert.equal(repair.schedule, '*/5 * * * *');
   assert.equal(repair.concurrencyPolicy, 'Forbid');
@@ -364,3 +362,9 @@ test('WL-24 periods of external services are not told of services in the cluster
 test.todo(
   'WL-24 the Worker is told the periods that the platforms in the cluster apply',
 );
+test.todo('WL-25 the billing repair does not receive the webhook secret');
+test.todo('WL-26 the Worker accepts the settings that the chart gives it');
+test.todo('WL-27 a rollout gives new work to the build of the new Worker');
+test.todo('WL-28 the API receives every setting of the story routes');
+test.todo('WL-29 a release publishes the built-in Storytellers');
+test.todo('WL-30 a failed migration Job stays until it is removed');
