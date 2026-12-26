@@ -9,7 +9,7 @@ import { ConfigurationError } from '../config/env.errors.js';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { HealthProbes, HealthServer } from './health.server.js';
 import type { HostedRole } from './queue/task-queue.types.js';
-import { StopState } from './stop.state.js';
+import type { StopState } from './stop.state.js';
 import type {
   AttemptEnded,
   HostComposition,
@@ -31,8 +31,6 @@ interface Phase {
   readonly isStopping: () => boolean;
 }
 
-const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
-
 export class WorkerHostService {
   constructor(
     private readonly startTelemetry: StartTelemetry,
@@ -41,8 +39,8 @@ export class WorkerHostService {
     private readonly exit: (code: number) => void,
   ) {}
 
-  /** Runs the role between telemetry's start and its flush; a failure exits 1 only after both. */
-  async startProcess(env: Environment): Promise<void> {
+  /** Runs the role between telemetry's start and its flush, and exits only after both. */
+  async startProcess(env: Environment, stop: StopState): Promise<void> {
     const opened = this.openTelemetry(env);
     if (opened === undefined) {
       this.exit(1);
@@ -51,17 +49,15 @@ export class WorkerHostService {
     let succeeded = false;
     try {
       const composition = await this.load();
-      succeeded = await this.serveRole(composition, opened.level, env);
+      succeeded = await this.serveRole(composition, opened.level, env, stop);
     } catch {
       // The role's own failures are recorded; this one has arbitrary text and maybe no logger.
       console.error('Worker host could not start');
     } finally {
       await opened.telemetry.shutdown();
     }
-    // A failed start can leave connections open that would keep the process alive.
-    if (!succeeded) {
-      this.exit(1);
-    }
+    // Always: a connection left open would keep the process alive.
+    this.exit(succeeded ? 0 : 1);
   }
 
   /** Undefined after a refusal. Both refusals precede the logger, so they are printed locally. */
@@ -94,26 +90,33 @@ export class WorkerHostService {
   }
 
   /**
-   * Whether the role ran to a clean stop. Log records are exported, so they hold only fixed text
-   * and the fields of a unit or attempt-end report: nothing from an error.
+   * Whether the role ran to a clean stop, or a signal ended its start. Log records are exported,
+   * so they hold only fixed text and the fields of a unit or attempt-end report: nothing from an
+   * error.
    */
   private async serveRole(
     composition: HostComposition,
     level: string,
     env: Environment,
+    stop: StopState,
   ): Promise<boolean> {
     const logger = composition.createWorkerLogger(level);
     logger.info('worker starting');
     try {
       const settings = composition.readSettings(env);
-      const role = await composition.createRole(
-        env,
-        settings,
-        this.roleLog(logger),
-        this.attemptEndLog(logger),
-      );
-      const queue = composition.createTaskQueue(settings, logger);
-      await this.hostRole(queue, role, settings);
+      const create = () =>
+        composition.createRole(
+          env,
+          settings,
+          this.roleLog(logger),
+          this.attemptEndLog(logger),
+        );
+      const openQueue = async (role: HostedRole) => {
+        const queue = composition.createTaskQueue(settings, logger);
+        await queue.open(role);
+        return queue;
+      };
+      await this.startRole(create, openQueue, settings, stop);
       logger.info('worker stopped');
       return true;
     } catch (error) {
@@ -138,17 +141,39 @@ export class WorkerHostService {
     };
   }
 
-  /** Serves the role on its queue, with its health surface and signals, until a shutdown. */
+  /**
+   * Composes the role, opens its queue and serves it. A signal ends the start after the step in
+   * hand, and what was opened is closed again. Nothing here bounds that step: the Worker's
+   * connection takes about two minutes to give up on an unreachable Temporal.
+   */
+  private async startRole(
+    create: () => Promise<HostedRole>,
+    openQueue: (role: HostedRole) => Promise<Queue>,
+    settings: WorkerConfig,
+    stop: StopState,
+  ): Promise<void> {
+    const role = stop.requested ? undefined : await create();
+    if (role === undefined) {
+      return;
+    }
+    const queue = stop.requested ? undefined : await openQueue(role);
+    if (queue === undefined || stop.requested) {
+      await this.release(role, queue, settings.WORKER_SHUTDOWN_CLEANUP_MS);
+      return;
+    }
+    stop.limit(
+      settings.WORKER_SHUTDOWN_GRACE_MS + settings.WORKER_SHUTDOWN_CANCEL_MS,
+    );
+    await this.hostRole(queue, role, settings, stop);
+  }
+
+  /** Serves the role on its queue, with its health surface, until a shutdown. */
   private async hostRole(
     queue: Queue,
     role: HostedRole,
     settings: WorkerConfig,
+    stop: StopState,
   ): Promise<void> {
-    await queue.open(role);
-    const stop = new StopState(
-      settings.WORKER_SHUTDOWN_GRACE_MS + settings.WORKER_SHUTDOWN_CANCEL_MS,
-    );
-    const unlisten = this.listenSignals(queue, stop);
     let started = false;
     let health: Server | undefined;
     try {
@@ -162,38 +187,22 @@ export class WorkerHostService {
         settings.HEALTH_READY_TIMEOUT_MS,
       );
       await Promise.race([role.start(), stop.expired]);
-      started = true;
-      await this.runUntilStopped(queue, stop);
+      // A signal while the role started: no Worker runs, so no unit is taken.
+      if (!stop.requested) {
+        started = true;
+        await this.runUntilStopped(queue, stop);
+      }
     } finally {
       health?.close();
       try {
         // After an expired stop, units may still hold these resources; the process exits instead.
         if (!stop.timedOut) {
-          await this.release(queue, role);
+          await this.release(role, queue, settings.WORKER_SHUTDOWN_CLEANUP_MS);
         }
       } finally {
         this.finishStop(queue, stop);
-        // Kept until here, so a second signal during cleanup does not end the process early.
-        unlisten();
       }
     }
-  }
-
-  /** A signal asks the queue to drain. Returns the removal of the listeners. */
-  private listenSignals(queue: Queue, stop: StopState): () => void {
-    const drain = () => {
-      if (stop.request() && queue.state() === 'RUNNING') {
-        queue.shutdown();
-      }
-    };
-    for (const signal of SHUTDOWN_SIGNALS) {
-      process.on(signal, drain);
-    }
-    return () => {
-      for (const signal of SHUTDOWN_SIGNALS) {
-        process.off(signal, drain);
-      }
-    };
   }
 
   private probes(
@@ -228,19 +237,39 @@ export class WorkerHostService {
 
   private async runUntilStopped(queue: Queue, stop: StopState): Promise<void> {
     const running = queue.runWorker();
-    if (stop.requested) {
-      queue.shutdown();
-    }
+    // A Worker that has stopped by itself cannot be asked to.
+    stop.whenRequested(() => {
+      if (queue.state() === 'RUNNING') {
+        queue.shutdown();
+      }
+    });
     await Promise.race([running, stop.expired]);
     if (!stop.requested) {
       throw new Error('The Temporal Worker stopped without a shutdown');
     }
   }
 
-  /** The role's resources, then the queue's connection. */
-  private async release(queue: Queue, role: HostedRole): Promise<void> {
-    await role.close();
-    await queue.close();
+  /** The role's resources, then the queue's connection, given up after `limitMs`. */
+  private async release(
+    role: HostedRole,
+    queue: Queue | undefined,
+    limitMs: number,
+  ): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('The cleanup did not end in time'));
+      }, limitMs);
+    });
+    const close = async () => {
+      await role.close();
+      await queue?.close();
+    };
+    try {
+      await Promise.race([close(), expired]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private finishStop(queue: Queue, stop: StopState): void {
