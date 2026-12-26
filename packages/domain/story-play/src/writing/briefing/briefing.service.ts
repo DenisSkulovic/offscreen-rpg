@@ -60,6 +60,7 @@ export class BriefingService {
       skillVersionIds: capture.profile.skillVersionIds,
       // What a passage offers next must fit what the next step may spend.
       nextPolicy: this.policy.continuation[mode],
+      mode,
     };
   }
 

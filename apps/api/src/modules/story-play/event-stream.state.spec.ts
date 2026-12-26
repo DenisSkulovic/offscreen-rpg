@@ -204,3 +204,7 @@ test('API-65 a stream that has ended is not touched by a later drain', async () 
 
   expect(sent).toStrictEqual(['n1']);
 });
+
+test.todo(
+  'API-99 a quiet stream whose session has ended closes and gives its place back',
+);

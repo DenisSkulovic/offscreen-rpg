@@ -10,6 +10,12 @@ import RootError from './error';
 
 describe('root error page', () => {
   beforeEach(openStoryPage);
+  it('WEB-82 has one main region and one level-one heading', () => {
+    render(<RootError error={new Error('test')} retry={vi.fn()} />);
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
   it('WEB-30 retries from the root error page with one retry call', async () => {
     const retry = vi.fn();
     render(<RootError error={new Error('test')} retry={retry} />);

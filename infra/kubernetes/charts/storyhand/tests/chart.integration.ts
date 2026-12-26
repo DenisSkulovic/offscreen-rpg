@@ -1,7 +1,7 @@
 // Specification tests of the application workloads: charts/storyhand/REQUIREMENTS.md (WL).
 import assert from 'node:assert/strict';
 
-import { test } from 'vitest';
+import { describe, test } from 'vitest';
 
 import {
   readConfig,
@@ -147,15 +147,19 @@ test('WL-9 WL-10 WL-11 credentials reach only the workloads that need them', () 
   assert.ok(secretsOf(migrationJob().container).includes(migrate));
 });
 
-test.each(APPLICATIONS)(
-  'WL-12 telemetry export follows the environment endpoint: %s',
-  (name) => {
-    const exporter = (endpoint: string) =>
-      applicationOf(apps({ 'telemetry.endpoint': endpoint }), name).env.get(
-        'OTEL_EXPORTER_OTLP_ENDPOINT',
+describe.each([
+  ['', undefined],
+  ['http://collector:4318', 'http://collector:4318'],
+])(
+  'WL-12 telemetry export follows the environment endpoint "%s"',
+  (endpoint, exported) => {
+    test.each(APPLICATIONS)('%s', (name) => {
+      const { env } = applicationOf(
+        apps({ 'telemetry.endpoint': endpoint }),
+        name,
       );
-    assert.equal(exporter(''), undefined);
-    assert.equal(exporter('http://collector:4318'), 'http://collector:4318');
+      assert.equal(env.get('OTEL_EXPORTER_OTLP_ENDPOINT'), exported);
+    });
   },
 );
 

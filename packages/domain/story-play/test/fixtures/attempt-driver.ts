@@ -146,8 +146,11 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
 export interface LostProcess {
   readonly beforeCall: number;
   reached(): void;
-  /** Never resolves: a lost process does nothing more. It rejects when the case is cleaned up. */
-  readonly gone: Promise<never>;
+  /**
+   * A lost process does nothing more, so this rejects when the case is cleaned up. It resolves
+   * only where a case holds a live process at the call for a while.
+   */
+  readonly gone: Promise<void>;
 }
 
 export function createDriver(env: DriverEnvironment) {

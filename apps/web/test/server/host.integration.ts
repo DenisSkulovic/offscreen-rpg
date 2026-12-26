@@ -166,6 +166,24 @@ test.describe('a running server', () => {
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
   });
 
+  test.fail(
+    'WEB-81 the output of the server holds no message and no stack of a failed request',
+    { annotation: { type: 'todo', description: 'not built' } },
+    async ({ request }) => {
+      const earlier = web.output().length;
+      const written = () => web.output().slice(earlier);
+      api.meStatus = 500;
+      try {
+        await request.get(`${web.origin}/account`);
+      } finally {
+        api.meStatus = 200;
+      }
+      await expect.poll(written).toContain('"msg":"request failed"');
+      expect(written()).not.toContain('Identity service unavailable');
+      expect(written()).not.toMatch(/\n\s+at /);
+    },
+  );
+
   test('WEB-64 WEB-25 the image optimizer address is a missing page, with the script policy', async ({
     request,
   }) => {
@@ -179,7 +197,7 @@ test.describe('a running server', () => {
     );
   });
 
-  test('WEB-35 readiness answers 200 and is never cached', async ({
+  test('WEB-34 readiness answers 200 and is never cached', async ({
     request,
   }) => {
     const response = await request.get(`${web.origin}/healthz/ready`);
@@ -187,7 +205,7 @@ test.describe('a running server', () => {
     expect(response.headers()['cache-control']).toBe('no-store');
   });
 
-  test('WEB-60 every header link of a signed-in page is a 44 px touch target', async ({
+  test('WEB-60 WEB-78 every header link of a signed-in page is a 44 px touch target', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 800 });

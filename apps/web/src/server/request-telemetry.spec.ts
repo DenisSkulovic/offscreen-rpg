@@ -7,6 +7,7 @@ import { Socket } from 'node:net';
 import { Writable } from 'node:stream';
 import {
   context,
+  INVALID_SPAN_CONTEXT,
   metrics,
   ROOT_CONTEXT,
   SpanStatusCode,
@@ -42,7 +43,7 @@ interface RecordedSpan {
 }
 const spans: RecordedSpan[] = [];
 const durations: { value: number; attributes: Attributes | undefined }[] = [];
-const faults = { start: false, record: false };
+const faults = { start: false, record: false, off: false };
 
 function startSpan(
   name: string,
@@ -56,6 +57,7 @@ function startSpan(
     traceId: (spans.length + 1).toString(16).padStart(32, '0'),
     spanId: 'b7ad6b7169203331',
     traceFlags: 1,
+    ...(faults.off && INVALID_SPAN_CONTEXT),
   });
   const recorded: RecordedSpan = {
     name,
@@ -116,6 +118,7 @@ beforeEach(() => {
   records.length = 0;
   faults.start = false;
   faults.record = false;
+  faults.off = false;
   vi.spyOn(logger, 'error').mockImplementation(
     (fields: unknown, message?: unknown) => {
       records.push({
@@ -331,6 +334,33 @@ describe('one record for each failed request', () => {
     });
   });
 
+  it.fails(
+    'WEB-76 names the class and reference of the error while export is off',
+    async () => {
+      // Without the SDK nothing carries a context, and every span is the same invalid one.
+      vi.spyOn(manager, 'active').mockReturnValue(ROOT_CONTEXT);
+      faults.off = true;
+      await serve('/home', 500, {
+        listen: () => {
+          recordRequestError(
+            Object.assign(new TypeError('secret story'), {
+              digest: '2338947421',
+            }),
+          );
+        },
+      });
+      expect(records.map(({ fields }) => fields)).toEqual([
+        {
+          method: 'GET',
+          route: '/home',
+          status: 500,
+          errorClass: 'TypeError',
+          reference: '2338947421',
+        },
+      ]);
+    },
+  );
+
   it('WEB-42 ignores an error reported outside any request', async () => {
     recordRequestError(new TypeError('x'));
     await serve('/home');
@@ -375,7 +405,7 @@ describe('one record for each failed request', () => {
 });
 
 describe('a telemetry fault', () => {
-  it('WEB-40 leaves a request unobserved and served when its observation cannot start', async () => {
+  it('WEB-80 leaves a request unobserved and served when its observation cannot start', async () => {
     faults.start = true;
     const listen = vi.fn();
     await serve('/home', 200, { listen });
@@ -383,7 +413,7 @@ describe('a telemetry fault', () => {
     expect(durations).toEqual([]);
   });
 
-  it('WEB-40 never disturbs the response when an instrument throws at its end', async () => {
+  it('WEB-80 never disturbs the response when an instrument throws at its end', async () => {
     faults.record = true;
     const { response } = arrive('/home');
     const later = vi.fn();

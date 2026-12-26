@@ -9,7 +9,7 @@ import { VITAL_NAMES } from './vitals';
 const VITALS = new Set<string>(VITAL_NAMES);
 
 /**
- * Policy: the share of page loads that report their Web Vitals (WEB-51). Every load while traffic
+ * Policy: the share of page loads that report their Web Vitals (WEB-79). Every load while traffic
  * is small; the endpoint's rate limit bounds the load either way.
  */
 export const VITALS_SAMPLE_RATE = 1;
@@ -37,7 +37,7 @@ function reportVital({ name, value }: { name: string; value: number }) {
   }
 }
 
-/** Reports the page's Core Web Vitals (WEB-51). Renders nothing. */
+/** Reports the page's Core Web Vitals (WEB-79). Renders nothing. */
 export function BrowserReports() {
   useReportWebVitals(reportVital);
   useEffect(() => {

@@ -26,7 +26,7 @@ export type Appearance = 'warm' | 'cold' | 'no-art' | 'conflict';
  * Synthetic atmosphere specimen: the reading, choices and their authority are
  * fixed; only a decorative art subtree changes with the appearance control, so
  * a reviewer and the story tests see that atmosphere never changes a control
- * (DS-15, DS-16, DS-40). `conflict` sets platform variables on the art subtree
+ * (DS-15, DS-40). `conflict` sets platform variables on the art subtree
  * only. The counters show that an appearance change runs no command.
  */
 export const EXPRESSION = {

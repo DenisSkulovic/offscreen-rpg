@@ -64,15 +64,17 @@ test('GW-3 cert-manager issues the certificate from the issuer in values', () =>
   );
 });
 
-test('GW-3 cert-manager is installed unless the cluster provides it', () => {
-  const installed = (provided: string) =>
-    ofKind(
-      ofRelease(render({ 'certManager.provided': provided }), 'cert-manager'),
-      DEPLOYMENT,
-    ).length > 0;
-  assert.equal(installed('false'), true);
-  assert.equal(installed('true'), false);
-});
+test.each([
+  ['false', true],
+  ['true', false],
+])(
+  'GW-3 cert-manager is installed unless the cluster provides it: provided %s',
+  (provided, installed) => {
+    const objects = render({ 'certManager.provided': provided });
+    const deployments = ofKind(ofRelease(objects, 'cert-manager'), DEPLOYMENT);
+    assert.equal(deployments.length > 0, installed);
+  },
+);
 
 test('GW-4 only allowed namespaces attach routes', () => {
   for (const { name, allowedRoutes } of gatewayOf().spec.listeners) {
@@ -91,4 +93,15 @@ test('GW-5 the dashboard and admin endpoints are not exposed', () => {
     const ports = spec.ports.map((port) => port.name ?? '').join(' ');
     assert.doesNotMatch(ports, /dashboard|admin|traefik/, metadata.name);
   }
+});
+
+test.fails('GW-7 answers over HTTPS carry Strict-Transport-Security', () => {
+  // As a header of a route, or as the Gateway implementation's own setting for it.
+  const setting = /Strict-Transport-Security|stsSeconds/i;
+  // The definitions of the kinds only describe such a setting.
+  const objects = render()
+    .filter(({ kind }) => kind !== 'CustomResourceDefinition')
+    .map((object) => JSON.stringify(object));
+  assert.ok(objects.length > 0);
+  assert.ok(objects.some((object) => setting.test(object)));
 });

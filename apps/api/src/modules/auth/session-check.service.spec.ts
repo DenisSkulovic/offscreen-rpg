@@ -35,7 +35,7 @@ function checking(headers: AuthenticatedRequest['headers']) {
   return { checks, request, seen, session, operations };
 }
 
-test('API-18 API-19 API-25 a session is looked up by cookie alone and rechecked against the opener', async () => {
+test('API-18 API-20 API-25 a session is looked up by cookie alone and rechecked against the opener', async () => {
   const { checks, request, seen, session } = checking({
     cookie: 'c=1',
     authorization: 'Bearer x',
@@ -62,7 +62,7 @@ test('API-25 another user or no session no longer stands', async () => {
   assert.equal(await checks.stillStands(request)(), false);
 });
 
-test('API-19 a request without a cookie sends no header at all', async () => {
+test('API-20 a request without a cookie sends no header at all', async () => {
   const { checks, request, seen } = checking({ authorization: 'Bearer x' });
   await checks.lookUp(request);
   assert.deepEqual(seen, [[]]);

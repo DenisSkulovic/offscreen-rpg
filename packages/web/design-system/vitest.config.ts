@@ -25,7 +25,7 @@ const browser = (project: string) => ({
   },
 });
 
-/** Every story renders, passes axe and its play function, in one scheme (DS-36, DS-37). */
+/** Every story renders, passes axe and its play function, in one scheme (DS-36). */
 const storyProject = (scheme: 'light' | 'dark') => ({
   extends: true as const,
   plugins: [storybookTest({ initialGlobals: { scheme } })],

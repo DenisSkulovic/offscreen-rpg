@@ -52,13 +52,16 @@ describe('developer panels in next.config', () => {
     [PHASE_DEVELOPMENT_SERVER, 'true'],
     [PHASE_PRODUCTION_BUILD, '1'],
     [PHASE_PRODUCTION_SERVER, '1'],
-  ])('WEB-19 are off in %s with the variable set to "%s"', (phase, value) => {
-    vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3443');
-    vi.stubEnv('OFFSCREEN_DEV_WORKBENCH', value);
-    const config = nextConfig(phase);
-    expect(config.pageExtensions).toBeUndefined();
-    expect(config.turbopack).toBeUndefined();
-  });
+  ])(
+    'WEB-19 WEB-20 are off in %s with the variable set to "%s"',
+    (phase, value) => {
+      vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3443');
+      vi.stubEnv('OFFSCREEN_DEV_WORKBENCH', value);
+      const config = nextConfig(phase);
+      expect(config.pageExtensions).toBeUndefined();
+      expect(config.turbopack).toBeUndefined();
+    },
+  );
 });
 
 const EXPECTED = {
@@ -148,7 +151,7 @@ describe('next config rewrites', () => {
     ['bad port', 'https://127.0.0.1:0443'],
     ['trailing slash', 'https://127.0.0.1:3101/'],
   ])(
-    'WEB-8 refuses to start the dev server with a %s binding',
+    'WEB-7 refuses to start the dev server with a %s binding',
     (_kind, value) => {
       vi.stubEnv('API_INTERNAL_URL', value);
       expect(() => nextConfig('phase-development-server')).toThrow();

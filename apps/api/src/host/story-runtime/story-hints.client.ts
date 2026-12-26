@@ -11,7 +11,7 @@ type Stop = () => Promise<void>;
 type Receive = (subscriber: Subscriber) => Promise<Stop>;
 
 /**
- * The story hints and previews over Redis, all best effort (API-74): content-free hints on the
+ * The story hints and previews over Redis, all best effort (API-74, API-94): content-free hints on the
  * process's client, and preview text on its own user.
  */
 export class StoryHintsClient {

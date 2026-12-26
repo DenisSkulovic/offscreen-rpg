@@ -133,7 +133,7 @@ async function traceOf(act: () => Promise<number>) {
   };
 }
 
-test('API-51 every instrumented route has its session check and its operation as children', async () => {
+test('API-91 every instrumented route has its session check and its operation as children', async () => {
   const seen = new Set<string>();
   await withStories(async (call) => {
     for (const [method, path, body, operations] of [

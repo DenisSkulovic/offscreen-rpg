@@ -49,7 +49,7 @@ const handle = createReportHandler({
   },
 });
 
-/** Browsers' Web Vitals and error reports (WEB-51 to WEB-54). */
+/** Browsers' Web Vitals and error reports (WEB-51 to WEB-54, WEB-79). */
 export function POST(request: Request): Promise<Response> {
   return handle(request);
 }

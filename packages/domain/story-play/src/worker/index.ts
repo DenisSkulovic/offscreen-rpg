@@ -11,7 +11,10 @@ export {
   STORY_RECOVERY_SCHEDULE_ID,
   StoryWorkflowClient,
 } from './story-workflow.client.js';
-export { storyAttemptWorkflowId } from './story-workflow.rules.js';
+export {
+  LONGEST_STORY_EXECUTION_MS,
+  storyAttemptWorkflowId,
+} from './story-workflow.rules.js';
 
 /** The file the Worker bundles for the Workflow sandbox. */
 export const attemptWorkflowsPath = join(
@@ -21,7 +24,6 @@ export const attemptWorkflowsPath = join(
 
 export { toNoticeChannel } from '../watching/progress/notice.rules.js';
 export { STEP_DEADLINE_MS } from '../story-play-config.module.js';
-export { ATTEMPT_RUN_TIMEOUT_MS } from '../writing/recovery/recovery.rules.js';
 export { createStoryPlayWorkerServices } from '../story-play-worker.module.js';
 export type { StoryPlayWorkerServices } from '../story-play-worker.module.js';
 export {

@@ -56,6 +56,7 @@ const scope = {
   references: [],
   skillVersionIds: [],
   nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+  mode: 'scripted' as const,
 };
 const submit = bindLocalTool(
   {
@@ -98,6 +99,8 @@ interface Answers {
   readonly runAborted?: Error;
   /** The run is stopped from outside during the turn, with this reason. */
   readonly abortedInTurn?: Error;
+  /** A model call finds the attempt withdrawn, and the run is then stopped from outside. */
+  readonly withdrawnInStep?: boolean;
 }
 
 /** A span made by a step, as the model call and the tool call make theirs. */
@@ -105,7 +108,7 @@ const probe = (name: string) => {
   trace.getTracer('probe').startSpan(name).end();
 };
 
-async function write(answers: Answers) {
+function composed(answers: Answers) {
   const done: unknown[] = [];
   const signals: boolean[] = [];
   const prepared: PreparedTurn[] = [];
@@ -117,6 +120,8 @@ async function write(answers: Answers) {
   };
   const service = new WritePassageService(
     {
+      readOwned: ({ attemptId, executionRef }, mode) =>
+        answer(['attempt', attemptId, executionRef, mode], attempt),
       begin: ({ attemptId, executionRef }, requireWriter) => {
         requireWriter('scripted');
         return answer(
@@ -158,34 +163,27 @@ async function write(answers: Answers) {
         }),
     },
     {
-      bind: () =>
-        answer(['tools'], {
-          bindings: [submit],
-          invoke: (call, { cancellation, filesRead }) => {
-            given.push([
-              'tool',
-              call.effectKey,
-              cancellation.isCancelled,
-              filesRead,
-            ]);
-            probe('tool call');
-            return Promise.resolve({
-              outcome: { kind: 'ok' as const, output: {} },
-              filesRead,
-            });
-          },
-        }),
+      bind: () => answer(['tools'], [submit]),
+      answerCall: (input, signal) => {
+        given.push(['tool', input, signal.aborted]);
+        probe('tool call');
+        return Promise.resolve({
+          outcome: { kind: 'ok' as const, output: {} },
+          filesRead: input.filesRead,
+          withdrawn: false,
+        });
+      },
     },
     {
       requireWriter: (mode) => {
         done.push(['writer', mode]);
       },
-      generate: (turn, request) => {
-        given.push(['model', request.stepId, turn.attempt, turn.scope]);
+      generate: (input) => {
+        given.push(['model', input]);
         probe('model call');
         return Promise.resolve({
           observation: { kind: 'cancelled', code: 'cancelled' },
-          withdrawn: false,
+          withdrawn: answers.withdrawnInStep === true,
         });
       },
     },
@@ -204,6 +202,10 @@ async function write(answers: Answers) {
           execution.abort(answers.abortedInTurn);
         }
         await answers.conducting?.(steps);
+        if (answers.withdrawnInStep === true) {
+          await steps.generate(asked);
+          execution.abort(new Error('the Worker shuts down'));
+        }
         if (answers.turn instanceof Error) {
           throw answers.turn;
         }
@@ -211,6 +213,12 @@ async function write(answers: Answers) {
       },
     },
   );
+  return { service, execution, done, signals, prepared, given };
+}
+
+async function write(answers: Answers) {
+  const { service, execution, done, signals, prepared, given } =
+    composed(answers);
   const writing = () =>
     service.write({
       attemptId: 'attempt',
@@ -238,6 +246,7 @@ const begin = [
   ['writer', 'scripted'],
   ['begin', 'attempt', 'run-1'],
 ];
+const finishing = ['attempt', 'attempt', 'run-1', 'scripted'];
 const preparing = [
   ['permission'],
   ['scope'],
@@ -253,6 +262,7 @@ it('SP-50 an attempt is begun, its configuration checked, its tools bound before
     ...begin,
     ['configuration'],
     ...preparing,
+    finishing,
     ['publish', 'attempt', 'run-1', tally],
   ]);
 });
@@ -290,9 +300,10 @@ it('SP-50 SP-64 the steps of the turn are the attempt’s model step and its bou
       assert.equal(steps.isCancelled(), false);
     },
   });
+  const execution = { attemptId: 'attempt', executionRef: 'run-1', scope };
   assert.deepEqual(given, [
-    ['model', 'attempt:s1', attempt, scope],
-    ['tool', 'attempt:e0', false, []],
+    ['model', { ...execution, request: asked }],
+    ['tool', { ...execution, call: proposed, filesRead: [] }, false],
   ]);
 });
 
@@ -437,6 +448,35 @@ it('SP-64 a withdrawn attempt is recorded as cancelled, also when its run is sto
   });
   assert.deepEqual(end, { state: 'failed' });
   assert.deepEqual(done.at(-1), ['fail', 'attempt', 'cancelled', undefined]);
+});
+
+it('SP-64 a turn whose step found the attempt withdrawn is ended, also when its run is then stopped from outside', async () => {
+  const { end, done } = await write({
+    withdrawnInStep: true,
+    turn: failedTurn('model_failure', 'generation-failed'),
+  });
+  assert.deepEqual(end, { state: 'failed' });
+  assert.deepEqual(done.at(-1), ['fail', 'attempt', 'model_failure', tally]);
+});
+
+/** The value as it arrives over JSON, which must be the value that was sent. */
+function overJson<Value>(value: Value): Value {
+  const arrived: unknown = JSON.parse(JSON.stringify(value));
+  assert.deepEqual(arrived, value);
+  return arrived;
+}
+
+it('SP-242 each end of an attempt takes and answers what goes through JSON and comes back equal', async () => {
+  const { service } = composed({});
+  const execution = { attemptId: 'attempt', executionRef: 'run-1' };
+  const prepared = overJson(
+    await service.prepare(overJson(execution), new AbortController().signal),
+  );
+  assert.equal(prepared.kind, 'turn');
+  const { scope: given, span } = prepared;
+  const input = { ...execution, mode: given.mode, span, finished: sealed };
+  const end = overJson(await service.finish(overJson(input)));
+  assert.deepEqual(end, { state: 'published', passage: 3 });
 });
 
 it('SP-257 SP-253 an end that is found recorded already writes no span of the turn or of its refused calls', async () => {
