@@ -370,3 +370,8 @@ test.todo(
 test.todo(
   'DC-166 an erased text does not come back with a repeated operation, a restored document or a later edition',
 );
+
+// (not built)
+test.todo(
+  'DC-169 a text that has to go by law or for safety is erased from every collection, copy and edition that holds it',
+);
