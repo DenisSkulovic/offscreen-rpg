@@ -69,7 +69,7 @@ None: the package reads no setting; the API's address arrives with the call of `
 
 ### Navigation
 
-- **LW-2** Opened without a passage, the archive shows the latest one, and the address then names that passage.
+- **LW-2** Opened without a passage, the archive finds the latest one once, shows it, and the address then names that passage.
   Without it, a reload after the next passage would show other documents. (for LW-P3)
 - **LW-7** The selected passage, document and version live in the address, survive a reload, and open the same selection for the same account elsewhere. (for LW-P3)
 - **LW-8** Each new selection is a browser history entry, so Back and Forward move between selections. (for LW-P3)
@@ -80,7 +80,7 @@ None: the package reads no setting; the API's address arrives with the call of `
 - **LW-10** The first view is read on the server and rendered with the page; the browser does not read it again.
   A read that failed there is left to the browser. (for LW-P8)
 - **LW-11** While a region (the passages, the documents, the open document, its history) or the latest passage is loading, its place says so, with a name for assistive technology, and is never shown as empty. (for LW-P4, LW-P7)
-- **LW-12** If a read still fails after the retry of the [session scope](../authn/REQUIREMENTS.md) (AW-20), for a reason that another try can help, its region shows an alert with a retry, and the other regions stay usable. (for LW-P4)
+- **LW-12** If a read still fails after the retry of the [session scope](../authn/REQUIREMENTS.md) (AW-20), for a reason that another try can help, its region shows an alert with a retry ([DS-54](../design-system/REQUIREMENTS.md) keeps the focus on it), and the other regions stay usable. (for LW-P4)
 - **LW-29** If a refresh of the passages or a further page of a list fails, for whatever reason, what was read before stays, with a notice of what is missing. (for LW-P4)
 - **LW-14** If a read answers not found, or the address is not valid, such as a document without its version or with an empty one, the screen says that this is not available.
   It offers the latest passage where one can exist, and no retry, which could not succeed. (for LW-P4)
@@ -89,9 +89,9 @@ None: the package reads no setting; the API's address arrives with the call of `
 - **LW-15** A response for an earlier selection never replaces what is shown for the current one. (for LW-P1)
 - **LW-16** The passages and the documents are read a page at a time, since [no read is unbounded](../../../docs/system/performance-and-capacity.md#invariants), and each further page when the reader asks for it.
   Without a way to ask, what lies beyond the first page could not be reached. (for LW-P1)
-- **LW-30** A story without a passage says that it has none yet, without calling anything unavailable, until one is read when the reader comes back to the page.
-  Without it, a story opened before its first passage would go on saying that it has none. (for LW-P4)
-- **LW-31** The documents as of a passage, a version and its history, whose content cannot change, are not read again while they are on the screen; the list of passages, which grows, is. (no reason found)
+- **LW-30** A story without a passage says that it has none yet, without calling anything unavailable; the list of passages, which grows, is read again when the reader comes back to the page.
+  Without it, an open archive would go on saying that there is no passage, or miss the newest ones. (for LW-P4)
+- **LW-31** The documents as of a passage, a version and its history, whose content cannot change, are not read again while they are on the screen. (no reason found)
 
 ### Accessibility
 
@@ -205,4 +205,4 @@ None: whatever the screen could not read or show, it says so.
 - **Needs clarification:** when can the reader reveal documents that would spoil the story? The [product](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see) lets them choose to. [Story Play](../../domain/story-play/REQUIREMENTS.md) holds that back on purpose until it is built, and until then tells the archive nothing of these documents (SP-96). Decides: the tech lead, when. Waits: LW-P2, LW-6.
 - **Needs clarification:** what tells Markdown from plain text? Story Play stores every document of a story as `text/plain`, also one named `characters/keeper.md`, so following the media type as LW-5 says would show them all as plain text. Today a name that ends in `.md` decides, and any other document is shown as plain text. Recommended: Story Play stores the true type and returns it with the document. Decides: the tech lead. Waits: LW-5.
 - **Needs clarification:** what goes wrong if a document is read again? Not reading it again saves requests, and no page asks for that. But a text can be erased later ([DC-66](../../platform/document-collections/REQUIREMENTS.md), not built), and a page that is open then goes on showing it. Recommended: decide it together with erasure. Decides: the tech lead. Waits: LW-31.
-- **Needs clarification:** is the archive built? It is, except for LW-5 and LW-6, but the pages about the [Library](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), the [story context](../../../docs/product/experience/story-context.md#required-behavior) and [story membership](../../../docs/system/identity-and-access.md#story-membership) still mark all of it `(not built)`. Recommended: move the mark to revealing spoilers alone. Decides: the tech lead. Waits: nothing here.
+- **Needs clarification:** is the archive built? It is, except for LW-5, LW-6, LW-35 and LW-36, but the pages about the [Library](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), the [story context](../../../docs/product/experience/story-context.md#required-behavior) and [story membership](../../../docs/system/identity-and-access.md#story-membership) still mark all of it `(not built)`. Recommended: move the mark to revealing spoilers alone. Decides: the tech lead. Waits: nothing here.
