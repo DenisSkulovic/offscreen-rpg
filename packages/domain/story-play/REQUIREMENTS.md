@@ -523,7 +523,7 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 - **SP-199** **Limit:** the recovery pass's interval, rows per pass and run timeout. **Policy.**
 - **SP-258** **Limit:** one try of a step of an attempt has a longest time, and a step has a number of tries, with a growing wait between them.
   Without it, a step that hangs or keeps failing would hold the attempt without end.
-- **SP-259** **Limit:** no try of a step may last longer than the Worker gives its work to end ([WRK-20](../../../apps/worker/REQUIREMENTS.md#required-behavior)).
+- **SP-259** **Limit:** no try of a step may last longer than the Worker gives its work to end ([WRK-20](../../../apps/worker/REQUIREMENTS.md#required-behavior)). (not built)
   Without it, a deployment would cut off a call that is being paid for.
 - **SP-260** **Limit:** a step whose Worker has given no sign of life for a fixed time counts as lost.
   Without it, a turn whose Worker died would wait until the whole time of the step is over.
@@ -579,7 +579,7 @@ The new statements are built in these steps:
 
 - Step 2: OBS-51 to OBS-55.
 - Step 6: WRK-67 to WRK-70, WL-24, OS-10.
-- Step 8: WRK-71.
+- Step 8: SP-259, SP-265, WRK-71.
 - Step 9: SP-250.
 
 ### Defects to fix
