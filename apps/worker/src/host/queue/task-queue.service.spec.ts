@@ -211,7 +211,7 @@ test('WRK-40: the source reports whether the Temporal frontend serves it, asked 
 test('WRK-37 WRK-38: the queue records the start and the end of each unit it runs', async () => {
   const { activity, log } = await opened('recorded');
   const attempt = activity({
-    kind: 'attemptRun',
+    kind: 'attemptFinish',
     policy: { maximumAttempts: 3 },
   });
   assert.equal(await attempt(() => Promise.resolve('done')), 'done');
@@ -227,10 +227,10 @@ test('WRK-37 WRK-38: the queue records the start and the end of each unit it run
       unitId,
     ]),
     [
-      ['info', 'activity started', 'attemptRun', 'wf-1/run-1/7'],
-      ['info', 'activity completed', 'attemptRun', 'wf-1/run-1/7'],
-      ['info', 'activity started', 'attemptRun', 'wf-1/run-1/7'],
-      ['error', 'activity failed', 'attemptRun', 'wf-1/run-1/7'],
+      ['info', 'activity started', 'attemptFinish', 'wf-1/run-1/7'],
+      ['info', 'activity completed', 'attemptFinish', 'wf-1/run-1/7'],
+      ['info', 'activity started', 'attemptFinish', 'wf-1/run-1/7'],
+      ['error', 'activity failed', 'attemptFinish', 'wf-1/run-1/7'],
     ],
   );
   assert.equal(typeof units[1]?.durationMs, 'number');
