@@ -152,7 +152,7 @@ test('AGT-147 a valid input runs with the Mastra schema defaults applied', async
   });
 });
 
-test('AGT-62 AGT-148 custody holds the raw digest, effective input, pinned version and intent digest, independent of the call identity', async () => {
+test('AGT-62 custody holds the raw digest, effective input, pinned version and intent digest, independent of the call identity', async () => {
   const { by, calls } = await harness({ files: { 'a.txt': 'x' } });
   const raw = { path: 'a.txt' };
   const a = await by('read_file').invoke(raw, context(undefined, 'effect-A'));
@@ -214,7 +214,7 @@ test('AGT-141 AGT-146 a write the provider reports applied is ok with its receip
   assert.equal(store.get('/a.txt')?.content, 'new');
 });
 
-test('AGT-141 AGT-149 a write refused before any mutating method is entered has effect none', async () => {
+test('AGT-63 AGT-141 a write refused before any mutating method is entered has effect none', async () => {
   const { by, store } = await harness({ files: { 'a.txt': 'old' } });
   const blocked = await by('write_file').invoke(
     { path: 'a.txt', content: 'new' },

@@ -1,5 +1,5 @@
 // Specification of TurnService: the order of a turn, its steps and batches, what each port receives
-// and what every outcome becomes (AGT-1 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-117).
+// and what every outcome becomes (AGT-1 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-89, AGT-102 to AGT-116).
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import type { JSONValue, ToolResultPart } from 'ai';
@@ -178,7 +178,7 @@ test('AGT-5 each step makes one generation request and a failed step is never re
   assert.equal(r.outcome.usage.steps, 1);
 });
 
-test('AGT-6 AGT-128 a step request carries exactly the step id, context, offered tools, phase, terminal and allowances', async () => {
+test('AGT-6 AGT-44 a step request carries exactly the step id, context, offered tools, phase, terminal and allowances', async () => {
   const r = await run({
     generate: [proposals([read('c1')]), answer('done')],
     invoke: [ok()],
@@ -206,7 +206,7 @@ test('AGT-6 AGT-128 a step request carries exactly the step id, context, offered
   });
 });
 
-test('AGT-7 AGT-87 AGT-88 AGT-89 each non-answer observation and a throwing port map to their codes', async () => {
+test('AGT-1 AGT-7 AGT-87 AGT-88 AGT-89 each non-answer observation and a throwing port map to their codes', async () => {
   const cases = [
     [{ kind: 'failed', code: 'x' }, 'generation-failed'],
     [{ kind: 'unknown', code: 'x' }, 'generation-unresolved'],
@@ -231,7 +231,7 @@ test('AGT-7 AGT-87 AGT-88 AGT-89 each non-answer observation and a throwing port
 
 // ---- Capabilities offered ------------------------------------------------------------------------
 
-test('AGT-8 AGT-90 ordinary steps offer the definition tools; the final step offers none, or only the submission tool', async () => {
+test('AGT-8 ordinary steps offer the definition tools; the final step offers none, or only the submission tool', async () => {
   const text = await run({
     tools: EDIT_TOOLS,
     generate: [
@@ -327,7 +327,7 @@ test('AGT-11 a call id of a batch refused for a limit counts as already proposed
   assert.equal(r.log.invoke.length, 0);
 });
 
-test('AGT-12 AGT-91 AGT-92 a batch that would pass the tool-attempt limit runs nothing, names what is left and the turn goes on', async () => {
+test('AGT-12 a batch that would pass the tool-attempt limit runs nothing, names what is left and the turn goes on', async () => {
   const r = await run({
     admitted: { maxToolAttempts: 3 },
     generate: [
@@ -439,7 +439,7 @@ test('AGT-14 a call starts only after the call before it has resolved', async ()
   assert.deepEqual(order, ['start c1', 'end c1', 'start c2', 'end c2']);
 });
 
-test('AGT-15 AGT-95 AGT-96 ok and recoverable results continue as one tool message in proposal order', async () => {
+test('AGT-15 AGT-96 ok and recoverable results continue as one tool message in proposal order', async () => {
   const step = proposals([read('c1', 'A'), read('c2', 'B')]);
   const r = await run({
     generate: [step, answer('done')],
@@ -474,7 +474,7 @@ test('AGT-15 AGT-95 AGT-96 ok and recoverable results continue as one tool messa
   ]);
 });
 
-test('AGT-16 AGT-98 AGT-99 a stopping tool outcome ends the turn with its code and runs no later call', async () => {
+test('AGT-5 AGT-16 a stopping tool outcome ends the turn with its code and runs no later call', async () => {
   const cases = [
     [{ kind: 'denied', code: 'x', effect: 'none' }, 'effect-denied'],
     [{ kind: 'failed', code: 'x', effect: 'none' }, 'effect-failed'],
@@ -516,7 +516,7 @@ test('AGT-17 AGT-20 an ok output that is not JSON or over a result limit ends wi
   assert.equal(notJson.outcome.code, 'effect-failed');
 });
 
-test('AGT-18 a throwing tool port is an unknown outcome with recover:<effectKey>', async () => {
+test('AGT-1 AGT-18 a throwing tool port is an unknown outcome with recover:<effectKey>', async () => {
   const r = await run({
     generate: [proposals([read('c1')])],
     invoke: [
@@ -549,7 +549,7 @@ test('AGT-19 notInvoked lists every reserved key that never reached the tool por
   assert.deepEqual(halted.outcome.notInvoked, ['turn-1:e1', 'turn-1:e2']);
 });
 
-test('AGT-20 AGT-129 applied effects and unresolved references are listed', async () => {
+test('AGT-20 applied effects and unresolved references are listed', async () => {
   const r = await run({
     tools: EDIT_TOOLS,
     generate: [
@@ -771,7 +771,7 @@ test('AGT-14 AGT-29 the other calls run first and the submission last, whatever 
   assert.deepEqual(r.outcome.notInvoked, []);
 });
 
-test('AGT-95 AGT-107 a failed call keeps the submission from running and is named; results stay in proposal order', async () => {
+test('AGT-15 AGT-107 a failed call keeps the submission from running and is named; results stay in proposal order', async () => {
   const r = await oneSubmission(
     [
       proposals([call('c1', 'submit'), read('c2')]),
@@ -803,7 +803,7 @@ test('AGT-108 two submissions in one reply are both refused in words while the o
   assert.match(errorValue(at(results, 2)).detail, /one submission/);
 });
 
-test('AGT-19 AGT-99 a stopping call leaves the later calls and the submission listed in order', async () => {
+test('AGT-16 AGT-19 a stopping call leaves the later calls and the submission listed in order', async () => {
   const r = await oneSubmission(
     [proposals([call('c1', 'submit'), read('c2'), read('c3')])],
     [{ kind: 'denied', code: 'x', effect: 'none' }],
@@ -857,12 +857,12 @@ test('AGT-113 a final step carries the instructions followed by the instruction 
   assert.ok(only.instructions.startsWith('You are a bounded research agent.'));
 });
 
-test('AGT-110 the time left is read from the clock port', async () => {
+test('AGT-109 the time left is read from the clock port', async () => {
   const r = await run({ now: DEADLINE - 1000, generate: [answer('done')] });
   assert.equal(at(r.log.generate, 0).finalOnly, true);
 });
 
-test('AGT-31 AGT-33 AGT-90 AGT-114 a tool terminal has one final step per reserved submission, then ends with step-limit', async () => {
+test('AGT-8 AGT-31 AGT-33 a tool terminal has one final step per reserved submission, then ends with step-limit', async () => {
   const refused: ToolOutcome = { kind: 'recoverable', code: 'too-short' };
   const r = await run({
     ...SUBMITTING,
@@ -1012,7 +1012,7 @@ test('AGT-68 the same inputs and port results give the same port calls and outco
   assert.deepEqual(a.log, b.log);
 });
 
-test('AGT-82 AGT-91 AGT-92 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
+test('AGT-12 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
   const r = await run({
     generate: [
       proposals([read('c1'), read('c2'), read('c3')]),
@@ -1028,7 +1028,7 @@ test('AGT-82 AGT-91 AGT-92 a batch over the per-step limit runs nothing, names t
   );
 });
 
-test('AGT-81 AGT-106 a text answer under a tool terminal is reminded, within the textReminders limit', async () => {
+test('AGT-81 a text answer under a tool terminal is reminded, within the textReminders limit', async () => {
   const r = await run({
     ...SUBMITTING,
     admitted: { submissionAttempts: 1, textReminders: 1 },
@@ -1065,7 +1065,7 @@ async function refusals(script: Script, setup: Setup = {}) {
   return { told, outcome };
 }
 
-test('AGT-80 AGT-82 AGT-100 each call of an oversized batch is told to the port', async () => {
+test('AGT-12 AGT-80 each call of an oversized batch is told to the port', async () => {
   const r = await refusals({
     generate: [
       proposals([read('c1'), read('c2'), read('c3')]),
@@ -1079,7 +1079,7 @@ test('AGT-80 AGT-82 AGT-100 each call of an oversized batch is told to the port'
   assert.equal(r.outcome.code, 'ok');
 });
 
-test('AGT-80 AGT-101 AGT-108 each call refused without being invoked is told to the port, whose throw changes nothing', async () => {
+test('AGT-80 AGT-108 each call refused without being invoked is told to the port, whose throw changes nothing', async () => {
   const r = await refusals(
     {
       generate: [
@@ -1097,7 +1097,7 @@ test('AGT-80 AGT-101 AGT-108 each call refused without being invoked is told to 
   ]);
 });
 
-test('AGT-100 a call over the attempt limit is told with the ordinal it would have had', async () => {
+test('AGT-80 a call over the attempt limit is told with the ordinal it would have had', async () => {
   const r = await refusals(
     {
       generate: [

@@ -28,7 +28,7 @@ test('AGT-19 the calls never invoked are listed in ordinal order, whatever order
   });
 });
 
-test('AGT-16 AGT-20 AGT-129 each outcome stops the turn or not, and lists what it applied', () => {
+test('AGT-16 AGT-20 each outcome stops the turn or not, and lists what it applied', () => {
   const cases: [ToolOutcome, string | undefined, string[], string[]][] = [
     [{ kind: 'recoverable', code: 'x' }, undefined, [], []],
     [{ kind: 'denied', code: 'x', effect: 'none' }, 'effect-denied', [], []],

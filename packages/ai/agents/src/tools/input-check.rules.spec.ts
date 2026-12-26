@@ -64,7 +64,7 @@ test('AGT-48 an input with no JSON form is refused, and depth alone refuses none
   assert.equal(outcome(nested(18)), undefined);
 });
 
-test('AGT-132 schema issues are named by path and code within 200 characters', () => {
+test('AGT-48 schema issues are named by path and code within 200 characters', () => {
   assert.equal(
     issuesDetail([
       { path: ['a', 0], code: 'too_big' },

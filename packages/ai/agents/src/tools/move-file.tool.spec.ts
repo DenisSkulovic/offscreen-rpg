@@ -32,7 +32,7 @@ test('AGT-58 move_file moves one file as one mutation under the call effect key 
   );
 });
 
-test('AGT-64 AGT-140 move_file refuses an existing destination and a missing source as recoverable with no effect, and moves nothing', async () => {
+test('AGT-64 AGT-139 move_file refuses an existing destination and a missing source as recoverable with no effect, and moves nothing', async () => {
   const { by, store } = await harness({
     files: { 'a.txt': 'one', 'b.txt': 'two' },
   });
@@ -58,7 +58,7 @@ test('AGT-64 AGT-140 move_file refuses an existing destination and a missing sou
   assert.deepEqual(missing.disposition, { kind: 'known-no-effect' });
 });
 
-test('AGT-61 AGT-132 move_file refuses an input key it does not declare and a missing path before the provider', async () => {
+test('AGT-48 AGT-61 move_file refuses an input key it does not declare and a missing path before the provider', async () => {
   const { by, store, calls } = await harness({ files: { 'a.txt': 'one' } });
   for (const input of [
     { source: 'a.txt', destination: 'b.txt', overwrite: true },

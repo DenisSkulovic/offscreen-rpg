@@ -50,7 +50,7 @@ const refusesAs = (
     { kind },
   );
 
-test('AGT-50 AGT-135 an applied report is never replaced, and an unresolved one never becomes no effect', async () => {
+test('AGT-50 an applied report is never replaced, and an unresolved one never becomes no effect', async () => {
   const kept = await operate((observe) => {
     applied(observe);
     none(observe);

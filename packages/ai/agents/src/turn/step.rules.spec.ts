@@ -1,5 +1,5 @@
 // Specification of the decisions on one step's observation: whether a batch is admitted (AGT-9 to
-// AGT-13, AGT-82), what an answer means (AGT-26 to AGT-30) and the code of an unsuccessful step
+// AGT-13), what an answer means (AGT-26 to AGT-30) and the code of an unsuccessful step
 // (AGT-7, AGT-22, AGT-24).
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -72,7 +72,7 @@ test('AGT-9 only a tool offered in the step may be called, also by an inherited 
   assert.equal(refusal([read('c1')], { exposure: [] }), 'invalid-proposal');
 });
 
-test('AGT-82 as many calls as the per-step limit are admitted and one more is too many', () => {
+test('AGT-12 as many calls as the per-step limit are admitted and one more is too many', () => {
   assert.equal(refusal([read('a'), read('b')]), undefined);
   assert.equal(refusal([read('a'), read('b'), read('c')]), 'too-many-calls');
 });
@@ -83,7 +83,7 @@ test('AGT-12 as many calls as there are attempts left are admitted and one more 
   assert.equal(refusal(two, { attemptsLeft: 1 }), 'tool-limit');
 });
 
-test('AGT-9 AGT-11 AGT-82 a batch that is inadmissible is not offered as merely too large', () => {
+test('AGT-9 AGT-11 AGT-12 a batch that is inadmissible is not offered as merely too large', () => {
   assert.equal(
     refusal([read('a'), read('a'), read('b')]),
     'duplicate-conflict',

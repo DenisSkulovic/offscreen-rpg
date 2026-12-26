@@ -13,7 +13,7 @@ test('AGT-77 the turn entry exposes exactly the three runtime names', () => {
   ]);
 });
 
-test('AGT-78 the composition entry exposes exactly its runtime names', () => {
+test('AGT-77 the composition entry exposes exactly its runtime names', () => {
   assert.deepEqual(Object.keys(composition).sort(), [
     'FileExistsError',
     'FileNotFoundError',

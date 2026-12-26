@@ -45,7 +45,7 @@ test('AGT-58 only the six Mastra file tool names are file tools', () => {
   }
 });
 
-test('AGT-60 AGT-144 a workspace keeps the pin only with a static filesystem and exactly the configuration', () => {
+test('AGT-60 AGT-143 a workspace keeps the pin only with a static filesystem and exactly the configuration', () => {
   const { fs } = createMemoryFilesystem();
   const pinned = createWorkspace(fs);
   assert.equal(findFilesystem(pinned), fs);

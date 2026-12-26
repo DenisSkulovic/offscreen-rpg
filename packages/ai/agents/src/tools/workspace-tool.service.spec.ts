@@ -96,7 +96,7 @@ test('AGT-59 skill and skill_read are reads serving the pinned skill; skill_sear
   assert.equal(read.outcome.output, 'line one\nline two\n');
 });
 
-test('AGT-142 reading a skill script returns its text and runs nothing', async () => {
+test('AGT-59 reading a skill script returns its text and runs nothing', async () => {
   const by = byName(service.bindSkillTools(await skillWorkspace()));
   const script = await by('skill_read').invoke(
     { skillName: 'evidence-review', path: 'scripts/run.sh' },
@@ -129,7 +129,7 @@ const bind = (workspace: ReturnType<typeof createWorkspace>) =>
     resolveWorkspace: () => workspace,
   });
 
-test('AGT-60 AGT-144 binding refuses a workspace whose tool configuration differs or that has no static filesystem', async () => {
+test('AGT-60 AGT-143 binding refuses a workspace whose tool configuration differs or that has no static filesystem', async () => {
   const differing = [
     createWorkspace(createMemoryFilesystem().fs, {
       tools: { enabled: true },
@@ -188,7 +188,7 @@ const refusedCode = async (
   return 'code' in outcome ? outcome.code : outcome.kind;
 };
 
-test('AGT-58 AGT-73 a file tool takes 1024 input bytes unless its policy says otherwise', async () => {
+test('AGT-58 AGT-158 a file tool takes 1024 input bytes unless its policy says otherwise', async () => {
   const { by } = await harness({ tools: { grep: { maxInputBytes: 40 } } });
   assert.notEqual(
     await refusedCode(by, 'read_file', sized('path', 1024)),
@@ -211,7 +211,7 @@ test('AGT-58 AGT-73 a file tool takes 1024 input bytes unless its policy says ot
   );
 });
 
-test('AGT-59 AGT-73 a skill tool takes 1024 input bytes unless the policy says otherwise', async () => {
+test('AGT-59 AGT-158 a skill tool takes 1024 input bytes unless the policy says otherwise', async () => {
   const workspace = await skillWorkspace();
   const usual = byName(service.bindSkillTools(workspace));
   const lowered = byName(
@@ -239,7 +239,7 @@ test('AGT-59 AGT-73 a skill tool takes 1024 input bytes unless the policy says o
   );
 });
 
-test('AGT-52 AGT-73 a file tool returns at most 64 KiB unless its policy says otherwise', async () => {
+test('AGT-52 AGT-158 a file tool returns at most 64 KiB unless its policy says otherwise', async () => {
   // move_file answers `Moved a.txt to <destination>`: 17 bytes of JSON around the destination.
   const moved = async (bytes: number, maxOutputBytes?: number) => {
     const { by } = await harness({

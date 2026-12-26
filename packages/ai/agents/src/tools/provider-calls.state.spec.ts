@@ -31,7 +31,7 @@ function tracked(result: () => unknown, host = () => busy) {
   return { calls, enter, filesystem };
 }
 
-test('AGT-63 AGT-149 entering any mutating filesystem method is noted, and no other method is', () => {
+test('AGT-63 entering any mutating filesystem method is noted, and no other method is', () => {
   for (const name of [
     'writeFile',
     'appendFile',
@@ -121,7 +121,7 @@ test('AGT-152 AGT-153 a failure reported in text refuses with its words', () => 
   calls.failureInText('write', 'edit_file', 'done');
 });
 
-test('AGT-144 a workspace without a filesystem cannot be tracked', () => {
+test('AGT-143 a workspace without a filesystem cannot be tracked', () => {
   const calls = new ProviderCallsState(undefined);
   assert.throws(
     () => calls.track(createWorkspace(() => createMemoryFilesystem().fs)),

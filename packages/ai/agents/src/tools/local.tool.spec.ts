@@ -58,7 +58,7 @@ const appliedWith = (id: unknown) => (_input: Note, observe: ObserveEffect) => {
   return { id };
 };
 
-test('AGT-47 AGT-122 construction refuses a bad tool name and a non-strict input schema', () => {
+test('AGT-47 construction refuses a bad tool name and a non-strict input schema', () => {
   const make = (name: string, inputSchema: z.ZodType) =>
     new LocalTool(
       {
@@ -97,7 +97,7 @@ test('AGT-125 a binding exposes its name, kind and a frozen definition without a
   assert.ok(Object.isFrozen(binding));
 });
 
-test('AGT-48 AGT-131 AGT-132 AGT-133 AGT-134 checks before the operation refuse and never run it', async () => {
+test('AGT-48 AGT-131 AGT-133 AGT-134 checks before the operation refuse and never run it', async () => {
   const { binding, state } = tool({ maxInputBytes: 64 });
   const aborted = new AbortController();
   aborted.abort();
@@ -191,7 +191,7 @@ test('AGT-52 an output that fails its schema or limit is projection-failed with 
   assert.equal(unknown.outcome.kind, 'unknown');
 });
 
-test('AGT-73 AGT-131 a tool takes 1024 input bytes unless it says otherwise', async () => {
+test('AGT-131 AGT-158 a tool takes 1024 input bytes unless it says otherwise', async () => {
   const { binding, state } = tool({ body: appliedWith('x') });
   const text = (bytes: number) => ({ text: 'a'.repeat(bytes - 11) });
   const within = await binding.invoke(text(1024), ctx());
@@ -204,7 +204,7 @@ test('AGT-73 AGT-131 a tool takes 1024 input bytes unless it says otherwise', as
   assert.equal(state.runs, 1);
 });
 
-test('AGT-52 AGT-73 an output may be exactly the limit, 4096 bytes unless the tool says otherwise', async () => {
+test('AGT-52 AGT-158 an output may be exactly the limit, 4096 bytes unless the tool says otherwise', async () => {
   const kindOf = async (bytes: number, maxOutputBytes?: number) => {
     const result = await tool({
       ...(maxOutputBytes === undefined ? {} : { maxOutputBytes }),

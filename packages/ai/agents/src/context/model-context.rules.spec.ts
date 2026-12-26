@@ -40,7 +40,7 @@ test('AGT-25 assembleModelContext returns the initial context or names the refus
   assert.equal(code(initial({ caps: { stepBytes: -1 } })), 'caps-invalid');
 });
 
-test('AGT-25 AGT-74 AGT-157 caps apply at their exact byte boundary, count UTF-8 and can only be lowered', () => {
+test('AGT-3 AGT-25 AGT-74 caps apply at their exact byte boundary, count UTF-8 and can only be lowered', () => {
   const cap = 96 * 1024;
   const prefix = '世'.repeat(Math.floor(cap / 3) - 1);
   const room = cap - utf8Bytes(prefix);
@@ -91,7 +91,7 @@ test('AGT-25 the inputs are not mutated and the result does not alias them', () 
   assert.equal(again.value.messages.length, 1);
 });
 
-test('AGT-74 AGT-157 the ceilings are the policy caps and an override only lowers one', () => {
+test('AGT-3 AGT-74 the ceilings are the policy caps and an override only lowers one', () => {
   const policy = {
     instructionsBytes: 65_536,
     inputBytes: 98_304,

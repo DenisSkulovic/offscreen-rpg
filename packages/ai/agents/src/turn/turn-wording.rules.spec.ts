@@ -1,4 +1,4 @@
-// Specification of the sentences a turn writes to the model (AGT-91, AGT-106 to AGT-108, AGT-113).
+// Specification of the sentences a turn writes to the model (AGT-12, AGT-81, AGT-107, AGT-108, AGT-113).
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
@@ -18,11 +18,11 @@ test('AGT-107 AGT-108 a refused submission is told why', () => {
   );
 });
 
-test('AGT-91 a batch over the per-step limit is told the limit and the count', () => {
+test('AGT-12 a batch over the per-step limit is told the limit and the count', () => {
   assert.match(tooManyCalls(5, 2), /at most 2 .*proposed 5; none ran/);
 });
 
-test('AGT-91 a batch past the attempt limit is told what is left and what was proposed', () => {
+test('AGT-12 a batch past the attempt limit is told what is left and what was proposed', () => {
   assert.match(attemptsExceeded(3, 1), /^1 more tool call is left.*proposed 3/);
   assert.match(
     attemptsExceeded(3, 2),
@@ -31,7 +31,7 @@ test('AGT-91 a batch past the attempt limit is told what is left and what was pr
   assert.match(attemptsExceeded(1, 0), /^0 more tool calls are left/);
 });
 
-test('AGT-106 the reminder is a user message naming the submission tool', () => {
+test('AGT-81 the reminder is a user message naming the submission tool', () => {
   const message = toolReminder('submit');
   assert.equal(message.role, 'user');
   assert.ok(typeof message.content === 'string');

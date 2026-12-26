@@ -68,7 +68,7 @@ test('AGT-41 two bindings of one name fail composition', () => {
   });
 });
 
-test('AGT-119 AGT-120 the allowlist only removes tools, keeps declared order and refuses an unbound name', () => {
+test('AGT-119 the allowlist only removes tools, keeps declared order and refuses an unbound name', () => {
   assert.deepEqual(names({ allowedTools: ['submit_text', 'ping'] }), [
     'ping',
     'submit_text',

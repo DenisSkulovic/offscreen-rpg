@@ -52,7 +52,7 @@ test('AGT-109 the step is final once the ordinary tool attempts are spent', () =
   assert.equal(planned(state).final, true);
 });
 
-test('AGT-110 the step is final when the time left is within the final reserve', () => {
+test('AGT-109 the step is final when the time left is within the final reserve', () => {
   assert.equal(planned(budget(), DEADLINE - 1001).final, false);
   assert.equal(planned(budget(), DEADLINE - 1000).final, true);
 });
@@ -63,7 +63,7 @@ test('AGT-105 a step asked to finish is final', () => {
   assert.equal(planned(state).final, true);
 });
 
-test('AGT-36 AGT-116 AGT-117 reported usage is summed and each step is offered what remains', () => {
+test('AGT-36 AGT-116 reported usage is summed and each step is offered what remains', () => {
   const state = budget({
     maxCumulativeInputTokens: 10_000,
     maxCumulativeOutputTokens: 1000,
@@ -86,7 +86,7 @@ test('AGT-36 AGT-116 AGT-117 reported usage is summed and each step is offered w
   });
 });
 
-test('AGT-112 the step is final when the input left is under twice the latest step input', () => {
+test('AGT-109 the step is final when the input left is under twice the latest step input', () => {
   const limits = { maxCumulativeInputTokens: 1000 };
   const usage = (inputTokens: number) => ({ inputTokens, outputTokens: 1 });
   assert.equal(finalOf(after(budget(limits), usage(333))), false);
@@ -103,7 +103,7 @@ test('AGT-112 the step is final when the input left is under twice the latest st
   });
 });
 
-test('AGT-111 AGT-116 the step is final when the ordinary output is spent, and is offered all the output left', () => {
+test('AGT-109 AGT-116 the step is final when the ordinary output is spent, and is offered all the output left', () => {
   const limits = { maxCumulativeOutputTokens: 200, finalOutputTokens: 50 };
   const usage = (outputTokens: number) => ({ inputTokens: 1, outputTokens });
   assert.equal(finalOf(after(budget(limits), usage(149))), false);
@@ -160,7 +160,7 @@ test('AGT-38 no step is sent once an allowance is spent', () => {
   assert.equal(output.usage().steps, 1);
 });
 
-test('AGT-31 AGT-33 AGT-114 a tool terminal has one final step per reserved submission, then step-limit', () => {
+test('AGT-31 AGT-33 a tool terminal has one final step per reserved submission, then step-limit', () => {
   const state = budget({ maxSteps: 6, submissionAttempts: 2 }, true);
   state.finishNext();
   assert.equal(planned(state).final, true);
