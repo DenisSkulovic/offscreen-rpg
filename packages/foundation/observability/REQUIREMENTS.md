@@ -130,7 +130,7 @@ Constrained by [optional activation](../../../docs/system/observability-and-oper
 
 Constrained by [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry).
 
-- **OBS-15** With `postgres: true`, every statement a `pg` client in the process runs is recorded in the `db.client.operation.duration` histogram, in seconds, with no attribute but `db.system.name` and the error type of OBS-16. (for OBS-P5)
+- **OBS-15** With `postgres: true`, every statement a `pg` client in the process runs is recorded in the `db.client.operation.duration` histogram, in seconds, with `db.system.name` and, for a failure, the error type of OBS-16, and no other attribute. (for OBS-P5)
 - **OBS-46** With `postgres: true`, no `pg` span is created, and no statement text, parameter or connection detail is recorded. (for OBS-P4)
 - **OBS-16** A failed statement is recorded with its `error.type`, so failures are counted separately from successes. (not built) (for OBS-P5)
 - **OBS-17** A connection that is refused or never acquired is counted. (not built) (for OBS-P5)
