@@ -226,10 +226,11 @@ export class TurnService {
     step: Planned,
   ): Promise<Answer | Proposals | TurnCode> {
     const { instructions, limits, definition, turnId } = turn.admission;
+    const stepId = `${turnId}:s${String(step.number)}`;
     let observed: StepObservation;
     try {
       observed = await this.ports.generateStep({
-        stepId: `${turnId}:s${String(step.number)}`,
+        stepId,
         instructions: step.final
           ? finalInstructions(instructions, turn.submission)
           : instructions,
@@ -250,6 +251,9 @@ export class TurnService {
       return unsuccessful(observed);
     }
     turn.budget.count(observed.usage, step);
+    if (observed.kind === 'proposals') {
+      turn.effects.propose(stepId, observed.calls);
+    }
     return this.findHalt(limits.deadlineAt) ?? observed;
   }
 
@@ -306,7 +310,7 @@ export class TurnService {
         this.refuseSubmission(batch, submission, 'several-submissions', detail);
       }
     }
-    for (const [done, [i, call]] of order.entries()) {
+    for (const [i, call] of order) {
       const failed =
         call.toolName === turn.submission ? this.listFailedCalls(batch) : [];
       if (failed.length > 0) {
@@ -316,9 +320,6 @@ export class TurnService {
       }
       const ended = await this.runCall(batch, i, call);
       if (ended !== undefined) {
-        for (const [later] of order.slice(done + 1)) {
-          turn.effects.skip(first + later, 1);
-        }
         return ended;
       }
     }
@@ -345,7 +346,6 @@ export class TurnService {
       this.findHalt(turn.admission.limits.deadlineAt) ??
       (await this.invoke(turn, call, first + i));
     if (typeof outcome === 'string') {
-      turn.effects.skip(first + i, 1);
       return { code: outcome };
     }
     const stop = turn.effects.settle(outcome, call.toolName, first + i);
@@ -369,6 +369,7 @@ export class TurnService {
     ordinal: number,
   ): Promise<ToolOutcome> {
     const effectKey = turn.effects.key(ordinal);
+    turn.effects.reach(call);
     try {
       return await this.ports.invokeTool({
         ordinal,
@@ -382,14 +383,13 @@ export class TurnService {
     }
   }
 
-  /** AGT-80, AGT-107, AGT-108: a submission that does not run is listed, told and answered in words. */
+  /** AGT-80, AGT-107, AGT-108: a submission that does not run is told and answered in words. */
   private refuseSubmission(
-    { turn, first, results }: Batch,
+    { first, results }: Batch,
     [i, call]: readonly [number, ProposedCall],
     code: 'submission-not-run' | 'several-submissions',
     detail: string,
   ): void {
-    turn.effects.skip(first + i, 1);
     results[i] = this.refuseCall(call, { first: first + i, code, detail });
   }
 
