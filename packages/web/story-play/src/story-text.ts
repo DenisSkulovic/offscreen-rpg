@@ -41,8 +41,7 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
   refused: 'The request was refused. Nothing was started.',
   storageUnavailable:
     'This browser cannot keep a record of the request, so nothing was sent. Allow site storage and try again.',
-  stillUnknown:
-    'It is not yet known whether your request was received. Sending it again cannot start it twice.',
+  stillUnknown: 'It is not yet known whether your request was received.',
 };
 
 /** The notice's wording, never with an amount (SPW-14); `again` names what the participant does next. */

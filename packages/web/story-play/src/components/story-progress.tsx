@@ -34,7 +34,10 @@ export function StoryProgress({ command, connection }: StoryProgressProps) {
         status === 'checking' ||
         status === 'resending') && (
         <section aria-label="Unconfirmed request" className="space-y-2">
-          <p>Your last request is not confirmed yet.</p>
+          <p>
+            Your last request is not confirmed yet. Sending it again cannot
+            start it twice.
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button
               pending={status === 'checking'}

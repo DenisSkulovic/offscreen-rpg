@@ -83,8 +83,7 @@ async function sendOnce(
     return null;
   }
   if (client.getQueryData(storyRefusalOptions(ownerTag, storyId).queryKey)) {
-    // Of one sent before, nobody can say that nothing was started.
-    return command.again ? 'stillUnknown' : 'refused';
+    return 'refused';
   }
   // One sent again is already the record.
   if (!command.again) {
