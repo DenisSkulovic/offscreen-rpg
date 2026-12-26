@@ -3,7 +3,7 @@
 - **ID prefix:** `WEB`
 - **Kind:** app
 - **Owns:** what the Next.js application guarantees around the screens: which addresses exist and who may open them, the header and the pages of waiting, failure and a missing address, what protects the browser, a person's display settings on every page, and the server's settings, start, health, stop and telemetry.
-- **Does not own:** what a screen shows or does (the [web packages](../../docs/architecture/building-blocks.md#web-packages)), sessions ([Authn](../../packages/platform/authn/REQUIREMENTS.md)), signing in and out and the scope of a session ([authn-web](../../packages/web/authn/REQUIREMENTS.md)), how web code asks the API ([web-http](../../packages/web/http/REQUIREMENTS.md)), the routes under `/api` ([API](../api/REQUIREMENTS.md)), encryption and routing in a release ([the release chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
+- **Does not own:** what a screen shows or does (the [web packages](../../docs/architecture/building-blocks.md#web-packages)), sessions ([Authn](../../packages/platform/authn/REQUIREMENTS.md)), signing in and out and the scope of a session ([authn-web](../../packages/web/authn/REQUIREMENTS.md)), how web code asks the API ([web-http](../../packages/web/http/REQUIREMENTS.md)), the routes under `/api` ([API](../api/REQUIREMENTS.md)), database, authentication and storage credentials, which Web [never holds](../../docs/system/security-boundaries.md#secrets-and-credentials), encryption and routing in a release ([the release chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
 
 ## Purpose
 
@@ -13,27 +13,27 @@ Consumers: the browsers of visitors, participants and operators, the web package
 
 ## Promises
 
-- **WEB-P1** **Signing in is a gate, not a place.** A page that needs an account sends a visitor to sign in, and from there back to the page they asked for. Whoever is signed in already goes straight through. The sign-in page speaks of a failed attempt only after one. The start page lets everybody in, and is still a placeholder for the living scene and the demonstration.
+- **WEB-P1** **Signing in is a gate, not a place.** A page that needs an account sends a visitor to sign in, and from there back to the page they asked for. Whoever is signed in already goes straight through. The sign-in page is meant to say when an attempt has failed; after a real failure it does not yet. The start page lets everybody in, and is still a placeholder for the living scene and the demonstration.
   For: [signing in](../../docs/product/experience/first-contact.md#signing-in), [landing](../../docs/product/experience/first-contact.md#landing), [authn-web](../../packages/web/authn/REQUIREMENTS.md) (AW-P1).
-- **WEB-P2** **A private page is for one person.** It shows something only once the API has confirmed who is asking, and only to that person. If nobody can confirm it, the page says that something went wrong and shows nothing private. No copy stays behind for somebody else, and what keeps a person signed in goes only to our own API.
+- **WEB-P2** **A private page is for one person.** It shows something only once the server has confirmed who is asking, and only to that person. If nobody can confirm it, the page says that something went wrong and shows nothing private. No copy stays behind for somebody else, and what keeps a person signed in goes only to our own servers.
   For: [authentication](../../docs/system/identity-and-access.md#authentication), [private responses](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries), [who sees a story](../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [authn-web](../../packages/web/authn/REQUIREMENTS.md) (AW-P3).
-- **WEB-P3** **The operators' pages give nothing away.** Whoever is no operator gets the same answer there as at an address that does not exist, and no page for participants leads there. An operator whose right cannot be checked just now is told that, and sees nothing else.
-  For: [operator access](../../docs/system/identity-and-access.md#operator-and-developer-access), [the operator area is not advertised](../../docs/product/experience/getting-around.md#invariants), [Admin screens](../../packages/web/admin/REQUIREMENTS.md).
+- **WEB-P3** **The operators' pages give nothing away.** Somebody signed in who is no operator gets the same answer there as at an address that does not exist. Whoever is not signed in is sent to sign in, as on every private page. When the right cannot be checked, the page says only that Control is unavailable. That Control exists is no secret, but the header for participants does not lead there.
+  For: [operator access](../../docs/system/identity-and-access.md#operator-and-developer-access), [the operator area is not advertised](../../docs/product/experience/getting-around.md#invariants), [Admin screens](../../packages/web/admin/REQUIREMENTS.md) (ADW-P1).
 - **WEB-P4** **Every main place is one step away.** Each page for participants has the same header. It leads to Home, My stories, New story and Account, shows where one is, and asks first where leaving would lose something. The page for a missing address does not lead a signed-in person Home yet.
   For: [getting around](../../docs/product/experience/getting-around.md#required-behavior), [landing](../../docs/product/experience/first-contact.md#landing), [Stories screens](../../packages/web/stories/REQUIREMENTS.md).
-- **WEB-P5** **No dead ends.** A click is answered at once, no page waits without end for the API, and pages are kept light. A page that fails says so and can be tried again, and a missing address is called that. A tab that was open before a new version came out goes on working. How quick the pages are for real people is not known yet.
+- **WEB-P5** **No dead ends.** A click in the signed-in pages is answered at once, no page waits without end for an answer, and pages are kept light. A page that fails says so and can be tried again, and a missing address is called that. A tab that was open before a new version came out goes on working. How quick the pages are for real people is not known yet.
   For: [responsiveness](../../docs/product/policies/responsiveness.md#required-behavior), [context of use](../../docs/product/foundations/stakeholders.md#context-of-use), [old and new versions coexist](../../docs/system/compatibility-and-delivery.md#rollout).
 - **WEB-P6** **Everybody can use what surrounds a screen.** The header works by keyboard, with a screen reader and in a narrow window, and can be passed over. Every page has a name, says which language it is in and can be enlarged. The display settings that a person chose, such as light or dark, are not applied yet.
   For: [accessibility](../../docs/product/policies/accessibility.md#required-behavior), [getting around](../../docs/product/experience/getting-around.md#required-behavior), [personal settings](../../docs/product/experience/settings.md#personal-settings).
-- **WEB-P7** **Strangers get no hold on a page.** Another website cannot show our pages inside its own, and code that somebody smuggles into a page does not run.
+- **WEB-P7** **Strangers get no hold on a page.** Another website cannot show our pages inside its own, and code that somebody smuggles into a page does not run. Nobody can have the server work on images for them.
   For: [everything from outside is untrusted](../../docs/system/security-boundaries.md#trust-boundaries), the [OWASP Secure Headers Project](https://owasp.org/www-project-secure-headers/), [the session is never readable by page scripts](../../docs/system/identity-and-access.md#authentication).
-- **WEB-P8** **Only what belongs there goes out.** What is released contains no password or key, no setting of the server reaches a browser, and an error page repeats nothing of the error itself. There is no way to people's data beside the API. The tools with which developers look into a story exist only on a developer's machine, and only when switched on there.
+- **WEB-P8** **Only what belongs there goes out.** What is released contains no password or key, no setting of the server reaches a browser, and an error page repeats nothing of the error itself. The application offers no second way to people's data. The tools with which developers look into a story exist only on a developer's machine, and only when switched on there.
   For: [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials), [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation), [the workbench](../../packages/web/story-workbench/REQUIREMENTS.md).
 - **WEB-P9** **It starts right or not at all, and stops without cutting anybody off.** With a wrong setting the server does not start, and says which one. What was tested is what runs. It can run in several copies. When one is stopped, whoever it is serving still gets the page, unless that takes too long. A server that breaks ends, so that a new one takes its place.
   For: [health](../../docs/system/observability-and-operability.md#health), [rollout](../../docs/system/compatibility-and-delivery.md#rollout), [more processes carry more load](../../docs/system/performance-and-capacity.md#design-load), [ambient environment cannot inject configuration](../../docs/system/security-boundaries.md#secrets-and-credentials).
-- **WEB-P10** **A failure can be found, without a word of anybody's story.** An operator sees how long each page took and what failed, also in people's browsers, and finds a failure by the reference that the person saw. Records name no person and hold no text. Recording never disturbs a page. Two defects remain: with central telemetry off the reference is not recorded, and the detail of the log cannot be set.
+- **WEB-P10** **A failure can be found, without a word of anybody's story.** An operator sees how long each page took and what failed, also in people's browsers, and finds a failure by the reference that the person saw. Records name no person and hold no text. Recording never disturbs a page. Three defects remain: the server also prints the words of an error, its own record lacks the reference while records are not collected centrally, and the detail of the log cannot be set.
   For: [telemetry](../../docs/system/observability-and-operability.md#telemetry), [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants).
-- **WEB-P11** **A page adds nothing to its screen.** A screen behaves as its package promises, wherever it is shown, also with the developers' panels around it, and finds the API at the same address on a developer's machine as in a release.
+- **WEB-P11** **A page adds nothing to its screen.** A screen does the same wherever it is shown, also with the developers' panels around it, and finds Storyhand's server at the same address on a developer's machine as in a release.
   For: [applications are composition roots](../../docs/architecture/solution-strategy.md#p1-applications-are-composition-roots), [Library screens](../../packages/web/library/REQUIREMENTS.md) (LW-P8), [the workbench](../../packages/web/story-workbench/REQUIREMENTS.md).
 
 ## Interface
@@ -83,10 +83,10 @@ Constrained by the [`apps/web` architecture law](../../.agents/rules/architectur
 - **WEB-1** Every page shows a screen of the web package that owns it, except the loading, error and not-found pages and, for now, the start page.
   A route file holds only URL parameters, rendering policy, metadata, the session check, the package's first read and the arrangement of screens: no product rule, data access or feature state. (inspection) (for WEB-P11)
 - **WEB-2** Web serves only pages, its static files, the health probes and the report endpoint (WEB-52): it has no Server Action and no route handler that reads or changes product data.
-  Without it, a request from another website could reach the API through Web, past the check of its origin. (for WEB-P8)
+  Without it, a second place beside the API would decide who may read or change what. (for WEB-P8)
 - **WEB-64** Web serves no image optimizer: `/_next/image` answers `404` like any address without a page (WEB-25, WEB-40).
-  Next.js offers one by default, and with it anybody could make the server work on images. (for WEB-P8)
-- **WEB-3** A request for a path that matches no route answers `404` with the not-found page, which links to the start page. (for WEB-P5)
+  Next.js offers one by default, and anybody could have it work on every image that Web serves. (for WEB-P7)
+- **WEB-3** A request for a path that matches no route answers `404` with the not-found page, which links to the start page, or for a signed-in person as WEB-75 says. (for WEB-P5)
 - **WEB-75** When the request's session resolves to a signed-in person, the not-found page links to `/home` instead of the start page. (not built)
   Without it, a participant is led out to the page for visitors. (for WEB-P4)
 
@@ -100,9 +100,9 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
   The path and query are the ones the browser asked for, whether by a document load or a client-side navigation, without the framework's own request parameters. (for WEB-P1)
 - **WEB-12** If the session cannot be resolved (an invalid API origin, a network failure, the deadline, a redirect, any status but `200` or `401`, or a body that fails the current-user schema), the page renders nothing private and shows the error page.
   It does not retry, and does not redirect to sign-in: an outage is not a sign-out. (for WEB-P2)
-- **WEB-14** Every private page binds its screen to the session identity from its own session read, so that a screen reached by client-side navigation under a changed session stops showing private content. (for WEB-P2)
-- **WEB-65** The answer to a document request for a private page states its access in the HTTP status, before any part of the page: `307` when signed out, `500` when the session cannot be resolved, `404` for a refused operator.
-  Without it, an outage would count as success, and strangers could tell operators' pages from missing ones. (for WEB-P3, WEB-P10)
+- **WEB-14** Every private page reads the session itself and ties its screen to it, so that a screen reached by client-side navigation under a changed session stops showing private content. (for WEB-P2)
+- **WEB-65** The answer to a document request for a private page states the access in its status, before any part of the page: `307` when signed out, `500` when the session cannot be resolved, `404` for a refused operator.
+  Without it, an outage would count as success, and anybody signed in could tell operators' pages from missing ones. (for WEB-P3, WEB-P10)
 
 ### The sign-in and the start page
 
@@ -116,11 +116,12 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
 
 Constrained by [getting around](../../docs/product/experience/getting-around.md) and the [WAI-ARIA landmarks](https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/).
 
-- **WEB-60** Every page of the signed-in participant area has, before its screen's main region, one `header` holding a `nav` named Primary with the links Storyhand and Home to `/home`, My stories to `/stories`, New story to `/stories/new` and Account to `/account`. (for WEB-P4)
+- **WEB-60** Every page of the signed-in participant area has, before its screen's main region, one `header` holding a `nav` named Primary with the links Storyhand and Home to `/home`, My stories to `/stories`, New story to `/stories/new` and Account to `/account`.
+  At 320 CSS pixels they wrap rather than hide. (for WEB-P4, WEB-P6)
 - **WEB-77** That header holds no personal data and no link to the operator area.
   A navigation does not render it again, so a name in it could be that of an earlier session. (for WEB-P2, WEB-P3)
-- **WEB-78** The links of that header wrap rather than hide at 320 CSS pixels, and each is a target of at least 44 by 44 CSS pixels.
-  Without the size, somebody with an unsteady hand would miss them. (for WEB-P6)
+- **WEB-78** Each link of that header is a target of at least 44 by 44 CSS pixels.
+  Without it, somebody with an unsteady hand would miss them. (for WEB-P6)
 - **WEB-61** The header marks its link for the current page with `aria-current="page"`, and the link of the section the page lies in with `aria-current="true"`: My stories for `/stories` and every page below it except `/stories/new`, Account for `/account` and every page below it.
   No other link is marked. (for WEB-P4, WEB-P6)
 - **WEB-72** A link of the header asks before it leaves a page that would lose something ([DS-56](../../packages/web/design-system/REQUIREMENTS.md#required-behavior)); declining stays on the page.
@@ -138,7 +139,7 @@ Constrained by [sanitized errors](../../docs/system/security-boundaries.md#trust
 - **WEB-28** When a page fails with an unexpected error, the person sees the error page with a retry action and nothing from the error's message, stack or input.
   For a failure while rendering on the server, the page shows the error's reference; for a failure in the browser, the reference its browser report records (WEB-54). (for WEB-P5, WEB-P8)
 - **WEB-29** When the root layout itself fails, the person still sees an error page with a retry action. (for WEB-P5)
-- **WEB-30** The retry action reads the failed segment from the server again and renders the new answer, once per activation, so the page recovers when the failed read does. (for WEB-P5)
+- **WEB-30** The retry action asks the server again for the part of the page that failed and shows the new answer, once per activation, so the page recovers when the failed read does. (for WEB-P5)
 - **WEB-68** When a page under a layout with a header fails, that header stays and the error page takes the place of the page only, also in the answer to a document request whose header was already sent.
   That answer keeps its status `200`; WEB-30, WEB-42 and WEB-43 hold for it. (for WEB-P5)
 - **WEB-69** A tab opened before a release loads the next page it navigates to as a whole document of the new release.
@@ -154,6 +155,8 @@ Constrained by [accessibility](../../docs/product/policies/accessibility.md#requ
   A title holds nothing private: no name, story title or identifier.
   Without that, the browser's history would tell whoever uses it next. (for WEB-P2, WEB-P6)
 - **WEB-33** The viewport never disables zooming. (for WEB-P6)
+- **WEB-82** The start page, the error pages and the not-found page have one main region and one level-one heading each.
+  Without them, a screen reader could neither go to the content nor say what the page is. (for WEB-P6)
 - **WEB-50** The first HTML of every page carries the signed-in person's display settings ([AN-54](../../packages/platform/authn/REQUIREMENTS.md)) as the design system's root settings ([DS-8](../../packages/web/design-system/REQUIREMENTS.md)).
   Where nobody is signed in, or a setting is not chosen, it carries none, and the browser's own preferences apply. (not built)
   Without it, a page would show the wrong scheme first and then correct itself. (for WEB-P6)
@@ -164,15 +167,16 @@ Constrained by [accessibility](../../docs/product/policies/accessibility.md#requ
 Constrained by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and [authority comes from grants](../../docs/product/policies/operator-authority.md#authority-comes-from-grants).
 
 - **WEB-16** An operator page renders operator content only after the API has admitted the session to the operator area, and each operator page checks admission itself. (for WEB-P3)
-- **WEB-17** When the API denies admission ([ADW-1](../../packages/web/admin/REQUIREMENTS.md)), the operator page answers not found, so the area's existence is not disclosed. (for WEB-P3)
-- **WEB-18** When admission cannot be checked, the operator page shows only the unavailable state, with no operator content. (for WEB-P3)
+- **WEB-17** When the API denies admission ([ADW-1](../../packages/web/admin/REQUIREMENTS.md)), the operator page answers not found, as at an address that does not exist. (for WEB-P3)
+- **WEB-18** When admission cannot be checked, the operator page shows only the unavailable state, with no operator content.
+  That answer has the status `200`. (for WEB-P3)
 
 ### Protection of the browser
 
 Constrained by the OWASP Secure Headers and Content Security Policy guidance and the [Next.js Content Security Policy guide](https://nextjs.org/docs/app/guides/content-security-policy).
 
 - **WEB-24** Every response outside `/api` carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`, and forbids framing by any origin (`X-Frame-Options: DENY` and `frame-ancestors 'none'`).
-  Without them, another site could frame a page and steal a click, learn the address somebody came from, or hold on to Web's window. (for WEB-P7)
+  Without them, only the cookie's setting and each browser's defaults would protect a page, and another site could hold its window or load its files. (for WEB-P7)
 - **WEB-25** Every page carries a Content Security Policy that runs a script only when it bears the response's own nonce (with `strict-dynamic`), loads style sheets, images and fonts from and opens connections to no origin but Web's own, and forbids plugins and a foreign base URL.
   Inline styles are allowed, because those of positioned components cannot carry a nonce. (for WEB-P7)
 - **WEB-26** Every response outside `/api` carries a `Permissions-Policy` that disables the camera, microphone, geolocation and payment features.
@@ -186,12 +190,12 @@ Constrained by [secrets and credentials](../../docs/system/security-boundaries.m
 - **WEB-4** The production server reads its configuration from the process environment when it starts.
   The built artifact holds no environment-specific value or credential, so one artifact runs unchanged in every environment. (inspection) (for WEB-P8, WEB-P9)
 - **WEB-5** No configuration value reaches browser code: Web declares no `NEXT_PUBLIC_` variable and no build-time `env` value. (for WEB-P8)
-- **WEB-6** The API origin is valid only as the release service origin, or, under the development server, as `https://127.0.0.1:<port>` with an explicit port from 1024 to 65535 and nothing else.
+- **WEB-6** The API origin is valid only as the one address the API has inside a release, or, under the development server, as `https://127.0.0.1:<port>` with an explicit port from 1024 to 65535 and nothing else.
   Every other value is invalid.
   Without it, a mistyped setting could send people's session cookies to a foreign server. (for WEB-P2)
 - **WEB-7** If a required setting is missing or invalid, the production server exits with a nonzero status before it serves a request, after one log record that names each invalid setting and never its value.
   The development server refuses to start if the API origin is missing or invalid. (for WEB-P9)
-- **WEB-9** The development server reads configuration only from the checkout's Web role file: the launcher refuses to start Web while an application-local dotenv file that Next would load exists. (inspection)
+- **WEB-9** The development server reads configuration only from the checkout's `.env.web`: the launcher refuses to start Web while an application-local dotenv file that Next would load exists. (inspection)
   Without it, a forgotten file could change a setting unseen. (for WEB-P9)
 - **WEB-63** A build contains source maps for browser code only when it is made to measure the end-to-end tests' coverage (`E2E_COVERAGE=1`); every other build, a released one included, has none. (no reason found)
 
@@ -202,7 +206,7 @@ Constrained by [health](../../docs/system/observability-and-operability.md#healt
 - **WEB-34** `GET /healthz/live` and `GET /healthz/ready` answer `200` while the server accepts requests, from the process alone: they call no other service, consult no setting and are never cached.
   Once shutdown begins, neither answers (WEB-37).
   Without it, an outage of the API would make the orchestrator restart every copy of Web. (for WEB-P9)
-- **WEB-37** When the server receives `SIGTERM` or `SIGINT`, it stops accepting connections, completes the requests already admitted and exits. (for WEB-P9)
+- **WEB-37** When the server receives `SIGTERM` or `SIGINT`, it stops accepting connections, completes the requests already admitted, within the deadline of WEB-49, and exits. (for WEB-P9)
 - **WEB-38** If an unhandled rejection or an uncaught exception reaches the production server process, it writes one log record with the error's class and without its message or stack, and exits with a nonzero status. (for WEB-P9, WEB-P10)
 
 ### Records of the server
@@ -217,9 +221,10 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
 - **WEB-41** Each server-side request is one trace: a server span named by its route template, with a child span for each API call made while serving it, and that call carries the trace context to the API. (for WEB-P10)
 - **WEB-42** Each failed server-side request (an unexpected error, a status of `500` or above, or an abort) writes one log record with the route template, the status or abort, the error's class, its reference and the trace identifier.
   What is missing from it while export is off is WEB-76. (for WEB-P10)
-- **WEB-43** The reference the error page shows (WEB-28) is the reference recorded for that failure (WEB-42), so a reference a person quotes finds its record. (for WEB-P10)
+- **WEB-43** The reference the error page shows (WEB-28) is the reference recorded for that failure (WEB-42), so a reference a person quotes finds its record.
+  While export is off, it does not yet (WEB-76). (for WEB-P10)
 - **WEB-76** While telemetry export is off, WEB-42 and WEB-43 hold too, except for the trace identifier: the record names the error's class and reference, and a page that fails after its header was sent has one. (not built)
-  Without it, the reference that a person quotes leads nowhere. (for WEB-P10)
+  Without it, only what Next.js prints names the reference, beside the message and stack that WEB-81 forbids. (for WEB-P10)
 
 ### Reports from the browser
 
@@ -237,11 +242,10 @@ The metrics are the [Core Web Vitals](https://web.dev/articles/vitals).
 
 Constrained by [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
 
-- **WEB-19** Developer inspection routes and panels exist only under the development server with the inspection opt-in set to exactly `1`.
-  With any other value, and in every build, they are absent. (for WEB-P8)
-- **WEB-20** A release build contains neither the inspection route nor the panel code. (inspection)
+- **WEB-19** Under the development server, the inspection routes and panels for developers exist only with the inspection opt-in set to exactly `1`; with any other value they are absent. (for WEB-P8)
+- **WEB-20** No build contains the inspection route or the panel code, whatever the opt-in is set to. (inspection)
   Without it, the code could be switched on where it must never run. (for WEB-P8)
-- **WEB-62** The workbench page under `/dev/stories` answers not found, before it mounts its screen or anything reads inspection data, unless the server capability check grants inspection ([SWB-1](../../packages/web/story-workbench/REQUIREMENTS.md)). (for WEB-P8)
+- **WEB-62** The workbench page under `/dev/stories` answers not found, before it mounts its screen or anything reads inspection data, unless the workbench's own check says that it exists for this person ([SWB-1](../../packages/web/story-workbench/REQUIREMENTS.md)). (for WEB-P8)
 - **WEB-21** With the panels on, the story and launch pages show the same player screens as without them, with the panels around them. (for WEB-P11)
 - **WEB-22** Under the development server only, Web forwards `/api` and every path below it, and no other path, to the configured loopback API.
   In every other phase it forwards nothing: there, [the release chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-6) routes `/api`. (for WEB-P8, WEB-P11)
@@ -298,7 +302,10 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
   Without it, a setting could end up in what a browser downloads. (for WEB-P8)
 - **WEB-45** Web keeps no state between requests except its build output and process telemetry, so any replica serves any request and a restart loses nothing. (inspection) (for WEB-P9)
 - **WEB-46** Web keeps no resolved session, rendered page, data or API response that carries private content beyond the request it belongs to, and every response that carries private content forbids storage by any cache. (for WEB-P2)
-- **WEB-47** Web's diagnostics, including what it records from browser reports, carry route templates, methods, statuses, durations, the values of web vitals, error classes, references and trace identifiers only: never a URL, a path or query value, a header, a cookie, a user or story identifier, or an error's message or stack. (for WEB-P10)
+- **WEB-47** Web's diagnostics, including what it records from browser reports, carry route templates, methods, statuses, durations, the values of web vitals, error classes, references and trace identifiers only: never a URL, a path or query value, a header, a cookie, a user or story identifier, or an error's message or stack.
+  What Next.js prints beside them is WEB-81. (for WEB-P10)
+- **WEB-81** Of a failed request, the server's output holds no message and no stack of the error, whoever writes it. (not built)
+  Without it, whatever an error quotes, such as somebody's text, could end up in the log. (for WEB-P10)
 
 ## Bounds
 
@@ -311,7 +318,7 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
   Without it, anybody could flood the log and hide what matters in it. (for WEB-P10)
 - **WEB-56** **Objective:** at the 75th percentile of real-user reports per route template over seven days, largest contentful paint is at most 2.5 s, interaction to next paint at most 200 ms and cumulative layout shift at most 0.1, the Core Web Vitals "good" thresholds. (demonstration) (for WEB-P5)
 - **WEB-71** **Limit:** the JavaScript a route loads first, compressed with gzip, is at most the limit of that route, and every route has one.
-  It holds at most one copy of Zod.
+  It holds Zod, the library that checks data, at most once.
   Code loaded later, styles and images are not counted.
   Without it, pages would grow unseen, and come slowly over a mobile connection. (for WEB-P5)
 
@@ -334,7 +341,7 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Authorization             | WEB-10 to WEB-12, WEB-14, WEB-16 to WEB-18, WEB-62, WEB-65; what may be read or changed is the API's to decide |
 | Untrusted input           | WEB-15, WEB-52, WEB-55, WEB-57, WEB-58; a screen's own address is read by its package                          |
-| Secrets and personal data | WEB-4 to WEB-6, WEB-10, WEB-23, WEB-32, WEB-44, WEB-46, WEB-47, WEB-77                                         |
+| Secrets and personal data | WEB-4 to WEB-6, WEB-10, WEB-23, WEB-32, WEB-44, WEB-46, WEB-47, WEB-77, WEB-81                                 |
 | Concurrent calls          | WEB-45, WEB-46: requests share nothing                                                                         |
 | Repetition and retry      | WEB-12, WEB-30, WEB-79, WEB-80                                                                                 |
 | A dependency fails        | WEB-12, WEB-18, WEB-34, WEB-48, WEB-58, WEB-59, WEB-80                                                         |
@@ -350,7 +357,7 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
 - Deadlines, cancellation and error decoding of the API calls a package's server loader makes: [web-http](../../packages/web/http/REQUIREMENTS.md).
 - A `proxy.ts` access gate: each page checks its own session where it reads ([stack conventions](../../.agents/rules/stack-web.md#route-files-appswebapp)).
 - Rate limiting of the API's routes: the [API](../api/REQUIREMENTS.md).
-- Encryption in release: [the release gateway](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md) (GW-2).
+- Encryption in release, and telling browsers to come back only encrypted: [the release gateway](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md) (GW-2, GW-7).
 - Taking a copy out of routing before it is stopped, and keeping the health probes from the public: [the release chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-14, WL-16).
 - Starting an ended server again: the orchestrator.
 - Offline use, a service worker and installation as an app.
@@ -363,7 +370,8 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
 Here a page above this set says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** the server reads and checks `LOG_LEVEL` and then ignores it, so its log stays at `info`, whatever an operator sets. The API and the Worker follow it. Decides: the tech lead, how. Waits: WEB-P10, WEB-74.
-- **Defect:** while telemetry export is off, which is the default, the record of a failed page lacks the error's class and the reference that the person sees, and a page that fails after its header was sent leaves no record. A failure is joined to its request by the trace identifier, which is not made then. Local logging has to [stay intact](../../docs/system/observability-and-operability.md#telemetry) without central telemetry. Decides: the tech lead, how. Waits: WEB-P10, WEB-76.
+- **Defect:** when a page fails on the server, Next.js prints the error itself to the server's output, with its message and stack, beside our own record. [Logs never hold an error's message](../../docs/system/privacy-and-data-lifecycle.md#invariants). What is exported does not have it. Decides: the tech lead, how, together with the next one. Waits: WEB-P10, WEB-81.
+- **Defect:** while telemetry export is off, which is the default, our own record of a failed page lacks the error's class and the reference that the person sees, and there is none for a page that fails after its header was sent. A failure is joined to its request by the trace identifier, which is not made then. Local logging has to [stay intact](../../docs/system/observability-and-operability.md#telemetry) without central telemetry. Decides: the tech lead, how. Waits: WEB-P10, WEB-76.
 - **Defect:** the not-found page leads everybody to the start page, though [the signed-in experience does not lead back to it](../../docs/product/experience/first-contact.md#landing). Decides: the tech lead, how. Waits: WEB-P4, WEB-75.
 
 ### Questions for the owner
@@ -373,9 +381,9 @@ No question was found: what is open here is settled by the pages above, or is te
 ### For the tech lead to find out
 
 - **Not built yet:** the start page as the [product](../../docs/product/experience/first-contact.md#required-behavior) wants it: a living scene, an entrance to begin a story, and the demonstration. No web package has them in its set. Recommended: one package of their own, whose screen Web then shows at `/`. Decides: the tech lead, when. Waits: WEB-P1, WEB-1, WEB-59.
+- **Not built yet:** a notice after a sign-in that really failed. It is [authn-web's](../../packages/web/authn/REQUIREMENTS.md#defects-to-fix) defect (AW-4). Waits: WEB-P1.
 - **Not built yet:** display settings on every page, which wait for a place to store them ([AN-54](../../packages/platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out)). Decides: the tech lead, when. Waits: WEB-P6, WEB-50.
 - **Needs clarification:** are the pages quick enough? Browsers report it (WEB-79), but nobody has looked at seven days of real use. Decides: the tech lead, once there are visitors. Waits: WEB-P5, WEB-56.
-- **Needs clarification:** who tells browsers to come back only over an encrypted connection (`Strict-Transport-Security`), and who compresses what a release sends? Web leaves both to the release gateway, whose [set](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md) names neither. Recommended: the gateway, stated there. Decides: the tech lead. Waits: WEB-P5, WEB-P7.
-- **Needs clarification:** what goes wrong if private pages do not ask search engines to stay away? A search engine is never signed in, so it is sent to sign in or gets `404`, and never sees the request. Recommended: keep it, it costs nothing. Decides: the tech lead. Waits: WEB-70.
+- **Needs clarification:** what goes wrong if private pages do not ask search engines to stay away? A search engine is never signed in, so it is sent to sign in and never sees the request. Recommended: keep it, it costs nothing. Decides: the tech lead. Waits: WEB-70.
 - **Needs clarification:** what goes wrong with `X-Powered-By`? OWASP advises against it, but the addresses of our scripts name the framework too. Recommended: keep the rule, it costs nothing. Decides: the tech lead. Waits: WEB-27.
 - **Needs clarification:** what goes wrong if a release has source maps for browser code? They hold no secret, and a browser loads them only for a developer. They would let a developer read an error of a released page. Recommended: keep the rule until somebody needs them. Decides: the tech lead. Waits: WEB-63.
