@@ -22,7 +22,7 @@ export function SpendingByScope(figures: SpendingProps) {
   const pages = useInfiniteQuery(spendingPageOptions(figures));
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { provisionalMicrousd } = figures.usage;
-  // After access is refused, nothing read earlier stays on screen (ADW-5).
+  // After access is refused, nothing read earlier stays on screen (ADW-41).
   if (isNotAvailable(pages.error)) {
     return <p>Spending is not available for this account.</p>;
   }

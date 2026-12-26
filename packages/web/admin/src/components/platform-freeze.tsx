@@ -13,7 +13,7 @@ import { ControlSection } from './control-section';
 import { FreezeChange } from './freeze-change';
 import { FreezeSummary } from './freeze-summary';
 
-/** The platform's freeze, for an operator who may change it (ADW-35). */
+/** The platform's freeze, for an operator who may change it (ADW-63). */
 export function PlatformFreeze({ ownerTag }: { ownerTag: string }) {
   return (
     <ControlSection title="Freeze" level={2}>

@@ -6,7 +6,7 @@ interface ControlSectionProps {
   children: ReactNode;
 }
 
-/** A part of a Control page: a region named by its heading (ADW-27). */
+/** A part of a Control page: a region named by its heading (ADW-68). */
 export function ControlSection({
   title,
   level,

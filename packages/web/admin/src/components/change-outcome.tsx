@@ -17,7 +17,7 @@ interface ChangeOutcomeProps<Command> {
 
 /**
  * What became of the frozen command. Both live regions stay mounted, so an outcome is announced
- * as a change of their text: saved politely, the rest as alerts (ADW-24, ADW-27).
+ * as a change of their text: saved politely, the rest as alerts (ADW-24, ADW-69).
  */
 export function ChangeOutcome<Command>({
   change,

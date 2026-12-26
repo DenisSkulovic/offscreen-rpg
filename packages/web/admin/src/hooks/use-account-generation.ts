@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-/** Counts the accounts replaced; an account appearing where there was none is not one (ADW-22). */
+/** Counts the accounts replaced; an account appearing where there was none is not one (ADW-22, ADW-59). */
 export function useAccountGeneration(accountId: string | null): number {
   const [seen, setSeen] = useState({ accountId, generation: 0 });
   if (accountId !== seen.accountId) {
