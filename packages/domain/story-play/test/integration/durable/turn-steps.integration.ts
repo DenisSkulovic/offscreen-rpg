@@ -3,7 +3,6 @@
 // to SP-264). A Worker is lost between two steps, in a model call, in a tool call, in the end and
 // near the deadline, and one is shut down during a tool call; the Worker itself is the harness's, which a short heartbeat limit notices quickly.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { context as telemetry } from '@opentelemetry/api';
 import { Context } from '@temporalio/activity';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
@@ -90,9 +89,9 @@ const turnSpansOf = (attemptId: string) =>
     );
 
 /**
- * Every model call and tool call, whichever Worker ran it, is a child of the span planned for the
- * turn: one trace, and the number that follows from the attempt. The written span gets that number
- * from the telemetry SDK, which no case here starts (OBS-53).
+ * Every model call and tool call, whichever Worker ran it, is a child of one span that is not the
+ * Activity's own, in the trace of the turn's span. That the number of the planned span follows from
+ * the attempt is proved with Observability (OBS-51, OBS-53).
  */
 function expectCallsUnderTurn(attemptId: string, calls: number) {
   const made = exporter
@@ -103,15 +102,17 @@ function expectCallsUnderTurn(attemptId: string, calls: number) {
         span.attributes['offscreen.story.attempt.id'] === attemptId,
     );
   assert.equal(made.length, calls);
-  const planned = createHash('sha256')
-    .update(attemptId)
-    .digest('hex')
-    .slice(0, 16);
+  const [turn] = turnSpansOf(attemptId);
+  assert.ok(turn?.parentSpanContext, 'no span of the turn under its Activity');
+  const parents = new Set(made.map((span) => span.parentSpanContext?.spanId));
+  assert.equal(parents.size, 1);
+  const [parent] = parents;
+  assert.ok(parent);
+  assert.notEqual(parent, turn.parentSpanContext.spanId);
   assert.deepEqual(
-    made.map((span) => span.parentSpanContext?.spanId),
-    made.map(() => planned),
+    new Set(made.map((span) => span.spanContext().traceId)),
+    new Set([turn.spanContext().traceId]),
   );
-  assert.equal(new Set(made.map((span) => span.spanContext().traceId)).size, 1);
 }
 
 const revisionsOf = (h: DurableHarness, attemptId: string) =>
