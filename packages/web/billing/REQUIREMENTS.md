@@ -12,9 +12,9 @@ Consumers: the page `/account/billing` of `apps/web`.
 
 ## Promises
 
-- **BLW-P1** **The page says where the membership stands, and never guesses.** It tells apart: not a member, a checkout in progress, active and until when, ending, needing attention, and ended. It says only what Storyhand's server told it. When it could not learn that, or could not renew it, it says so and offers to try again.
+- **BLW-P1** **The page says where the membership stands, and never guesses.** It tells apart: not a member, a checkout in progress, active and until when, ending, needing attention, and ended. It says only what Storyhand's server told it. When it could not learn that, or could not renew it, it says so and what the person can do.
   For: [membership page](../../../docs/product/experience/membership.md#required-behavior), [Billing](../../commerce/billing/REQUIREMENTS.md) (BIL-P6).
-- **BLW-P2** **Coming back from the payment pages proves nothing.** The page then asks whether the membership changed, and until there is an answer says only that it is being confirmed. Whoever may just have paid is not told that they are no member, and is not offered to subscribe again, before that is known.
+- **BLW-P2** **Coming back from the payment pages proves nothing.** When a payment page sends somebody back here, the page asks whether the membership changed, and until there is an answer says only that it is being confirmed. Somebody who may just have paid is not told then that they are no member, and is not offered to subscribe again, before that is known. Whoever comes by another way, such as the Back button, sees the page as on any visit.
   For: [only the payment service says it is paid](../../../docs/product/policies/membership-and-payments.md#invariants), [returning from the payment pages](../../../docs/product/experience/membership.md#required-behavior).
 - **BLW-P3** **One press leads to the right payment page.** The page offers to subscribe or to manage the membership, whichever is possible. One press asks once, and nothing is asked again or later by itself. Nobody who has gone elsewhere in Storyhand meanwhile is pulled away.
   For: [paying and managing, and never charged twice](../../../docs/product/policies/membership-and-payments.md#required-behavior), [unknown outcomes are never repeated](../../../docs/system/durability-and-recovery.md#required-behavior).
@@ -33,7 +33,7 @@ Consumers: the page `/account/billing` of `apps/web`.
 
 | Name                      | Kind     | Statements                                                       |
 | ------------------------- | -------- | ---------------------------------------------------------------- |
-| `BillingScreen`           | screen   | BLW-2 to BLW-5, BLW-8 to BLW-31                                  |
+| `BillingScreen`           | screen   | BLW-2 to BLW-5, BLW-8 to BLW-30                                  |
 | `readBillingAddress`      | function | BLW-32, BLW-33: whether the page was opened after a payment page |
 | `loadBilling`, `./server` | function | BLW-1, BLW-7: the membership for the first render                |
 
@@ -61,14 +61,13 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 
 ### Reading the membership
 
-- **BLW-1** `loadBilling` reads the membership on the server with the person's cookie and returns the state that fills the cache of the session scope for the first render.
-  Without it, the page would open with nothing but a word that it is loading. (for BLW-P1)
+- **BLW-1** `loadBilling` reads the membership on the server with the person's cookie, and the first view of the page shows it without reading it again. (no reason found)
 - **BLW-7** If that read fails, for whatever reason, `loadBilling` leaves the membership out, and the screen reads it in the browser.
   Without it, a moment's fault on the server would cost the whole page. (for BLW-P1)
 - **BLW-8** An answer that is not a membership view counts as a failed read; no view is ever made up. (for BLW-P1)
 - **BLW-3** Until there is a membership, the screen says that it is loading; if the read fails, it says that the membership could not be loaded and offers to try again, which reads it again. (for BLW-P1)
 - **BLW-15** When the API answers `not_available`, the screen says that membership is not available, and offers no action. (for BLW-P1)
-- **BLW-16** When a later read fails, the membership stays, with a notice that it could not be refreshed. (for BLW-P1)
+- **BLW-16** When a later read fails, the membership stays, with a notice that it could not be refreshed and an offer to try again; the refresh of BLW-5 is not such a read. (for BLW-P1)
 
 ### Where it stands
 
@@ -85,23 +84,24 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 - **BLW-13** The two are one control, so that the keyboard focus stays when the view changes which of them it is. (for BLW-P6)
 - **BLW-4** Subscribe posts `/api/billing/checkout` and Manage membership `/api/billing/portal`, and on success the browser goes to the address in the answer. (for BLW-P3)
 - **BLW-17** If the person has left the page meanwhile, the browser goes nowhere. (for BLW-P3)
-- **BLW-18** An answer whose address is not `https:` counts as a failure, and the browser does not go there ([input is checked](../../../docs/system/security-boundaries.md#trust-boundaries)). (no reason found)
+- **BLW-18** An answer whose address is not `https:` counts as a failure, and the browser does not go there ([input is checked](../../../docs/system/security-boundaries.md#trust-boundaries)).
+  Without it, the person could land on something that is not the payment page, and not learn that it failed. (for BLW-P3, BLW-P4)
 - **BLW-19** While a request is under way, and while the browser is leaving for its address, the button ignores presses, so that one press sends one request. (for BLW-P3)
 - **BLW-20** Meanwhile the button keeps the keyboard focus, and the wait is announced. (for BLW-P6)
 - **BLW-21** When the browser brings the page back as it was left, as its Back button can, the page reloads.
   Without it, the button would go on ignoring presses, and the page would show the membership from before. (for BLW-P1, BLW-P3)
 - **BLW-22** If the request fails, the page stays and says so: each of the API's refusals in its own words, and anything else as an answer that is not known. (for BLW-P4)
 - **BLW-23** The words for an unknown answer say of the pressed button only what is always true: starting a checkout charges nothing by itself, and opening the page that manages the membership changes nothing. (for BLW-P4)
-- **BLW-24** After any failure the membership is read again before the button works.
-  Without it, a checkout that was started after all would not show, nor a membership that already existed. (for BLW-P1)
+- **BLW-24** After any failure the membership is read again before the button works; if that read fails too, the button works again, beside the notice of BLW-16.
+  Without it, a checkout that was started after all would not show, and somebody who has a membership would still be offered to subscribe. (for BLW-P1, BLW-P3)
 
 ### Coming back
 
-- **BLW-32** `readBillingAddress` says from the query of the page whether it was opened with `checkout=returned`, as the payment pages do ([BIL-72](../../commerce/billing/REQUIREMENTS.md)). (for BLW-P2)
+- **BLW-32** `readBillingAddress` says from the query of the page whether it was opened with `checkout=returned`, as the payment pages do after a payment and after managing, and not after cancelling ([BIL-53, BIL-72, BIL-155](../../commerce/billing/REQUIREMENTS.md)). (for BLW-P2)
 - **BLW-33** In `readBillingAddress`, a parameter that is given more than once counts as not given. (no reason found)
-- **BLW-5** When the page was opened this way, the screen, once it has a view, posts `/api/billing/refresh` once, and says "Confirming your membership" until that is answered. (for BLW-P2)
-- **BLW-31** Until then it shows no state and no button; being opened this way never makes a membership active. (for BLW-P2)
-- **BLW-27** The answer replaces the membership read before, also when an older read is still under way, and is what the page then shows. (for BLW-P1, BLW-P2)
+- **BLW-5** When the page was opened this way, the screen, once it has a view, posts `/api/billing/refresh` once.
+  Until that is answered it says "Confirming your membership" and shows no state and no button; being opened this way never makes a membership active. (for BLW-P2)
+- **BLW-27** The answer replaces the membership read before, also when an older read is still under way, and is what the page then shows, unless BLW-29 applies. (for BLW-P1, BLW-P2)
 - **BLW-29** If there is no answer, or the membership is still a checkout in progress after it, the page says that it could not be confirmed yet, and shows somebody who could subscribe neither a state nor Subscribe.
   They may have paid. (for BLW-P2)
 - **BLW-30** Without an answer, somebody who could not subscribe, such as a member who comes back from Manage membership, still sees the membership as last known, with that button.
@@ -135,7 +135,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `queries.ts`                        | The membership read with its key, and the requests of the three commands (BLW-4, BLW-5, BLW-8, BLW-9).                                                                   | When a command is sent and what follows (`hooks/`)                       |
 | `refusals.ts`                       | What is said when Subscribe or Manage membership fails, and which failed read means that payments are not set up (BLW-15, BLW-22, BLW-23).                               | What the page does after a failure (`hooks/use-membership-action.ts`)    |
 | `wire.ts`                           | The schema of the address that Checkout and the Portal answer (BLW-18).                                                                                                  | The membership view's schema (`@offscreen/billing/schemas`)              |
-| `components/membership-details.tsx` | The membership once it is read: the test-mode notice, the confirmation after a return and what may be shown until then (BLW-14, BLW-28 to BLW-31).                       | The sentence for a membership state (`components/membership-status.tsx`) |
+| `components/membership-details.tsx` | The membership once it is read: the test-mode notice, the confirmation after a return and what may be shown until then (BLW-5, BLW-14, BLW-28 to BLW-30).                | The sentence for a membership state (`components/membership-status.tsx`) |
 | `components/membership-status.tsx`  | The one sentence that says where the membership stands (BLW-2, BLW-10, BLW-11).                                                                                          | Which actions the view offers (`components/membership-actions.tsx`)      |
 | `components/membership-actions.tsx` | The one control that is Subscribe or Manage membership, whichever the view allows, on the design system's ActionButton (BLW-12, BLW-13, BLW-20).                         | The request (`hooks/use-membership-action.ts`)                           |
 | `hooks/use-membership-action.ts`    | The command of the button: one at a time, leaving for the address, reading again after a failure, and reloading a page that comes back (BLW-17, BLW-19, BLW-21, BLW-24). | The wording of a refused action (`refusals.ts`)                          |
@@ -151,9 +151,9 @@ None: nothing is stored; the membership lives in the browser's memory under the 
 ## Invariants
 
 - **BLW-9** The read and the three requests carry the owner tag of the session that the page was opened under ([API-23](../../../apps/api/REQUIREMENTS.md)). (for BLW-P7)
-- **BLW-25** Neither the request of a button nor the one of BLW-5 is sent again by itself, or kept to be sent when the connection returns ([AW-20](../authn/REQUIREMENTS.md)). (for BLW-P3)
+- **BLW-25** Neither the request of a button nor the one of BLW-5 is sent again by itself, or kept to be sent when the connection returns ([AW-35](../authn/REQUIREMENTS.md)). (for BLW-P3)
 - **BLW-26** The requests of the buttons and of BLW-5 run as commands of the session scope: a refused session ends the scope ([AW-17](../authn/REQUIREMENTS.md)), and the end of the scope cancels them ([AW-19](../authn/REQUIREMENTS.md)).
-  Without it, somebody whose session has ended would read that the payment service gave no answer. (for BLW-P4, BLW-P7)
+  Without it, somebody whose session has ended would read that the outcome is not known, instead of that they have to sign in again. (for BLW-P4, BLW-P7)
 
 ## Bounds
 
@@ -188,6 +188,7 @@ None: whatever is not done is said on the page.
 
 ### Defects to fix
 
+- **Defect:** the makers set a new price, and somebody who goes on paying the old one reads here that their membership is not active. It is a [defect of Billing](../../commerce/billing/REQUIREMENTS.md#defects-to-fix), which calls them no member; BLW-10 only shows what it says. Waits: BLW-P1, BLW-10.
 - **Defect:** a member comes back from the payment service's pages, the service does not answer Storyhand, and the page shows the old state as if it had just been confirmed. It is a [defect of Billing](../../commerce/billing/REQUIREMENTS.md#defects-to-fix), whose answer does not say it; this page then has to. Waits: BLW-P2, BLW-27, BLW-29.
 
 ### Questions for the owner
@@ -196,5 +197,5 @@ None was found.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** what goes wrong without these two? A payment page whose address is not `https:` is refused, though the address always comes from Stripe through our own server; and a return that stands twice in the address of the page does not count. Recommended: keep the first, which follows the rule that every input is checked, and drop the second from this set. Decides: the tech lead. Waits: BLW-18, BLW-33.
+- **Needs clarification:** what goes wrong without these two? The first read is made on the server, which only shows the membership sooner, and no page sets a speed; and a return that stands twice in the address of the page does not count. Recommended: keep the first, which is [the rule for every page](../../../.agents/rules/web-data.md), and drop the second from this set. Decides: the tech lead. Waits: BLW-1, BLW-33.
 - **Needs clarification:** what goes wrong when the package exports one more name? It is [Admin's question](../../domain/admin/REQUIREMENTS.md#for-the-tech-lead-to-find-out) for all sets. Decides: the tech lead. Waits: BLW-6.

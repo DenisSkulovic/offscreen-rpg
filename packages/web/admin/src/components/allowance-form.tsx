@@ -40,7 +40,7 @@ interface AllowanceFormProps {
  * The one change in flight and its outcome for one account. The caller keys it by that account,
  * so another account, or none where there was one, discards it. It lives above the draft, so a
  * refresh that shows a new version of the chosen limit empties the draft but keeps an unconfirmed
- * change and its retry (ADW-59, ADW-60).
+ * change and its retry (ADW-22).
  */
 export function AllowanceForm({
   ownerTag,

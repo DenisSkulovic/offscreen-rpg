@@ -33,7 +33,7 @@ export interface AllowanceDraftProps {
   onSubmit: (command: AllowanceCommand) => void;
 }
 
-/** The typed limit and its reason, checked when the button is pressed (ADW-13 to ADW-18, ADW-54). */
+/** The typed limit and its reason, checked when the button is pressed (ADW-13 to ADW-18, ADW-14). */
 export function AllowanceDraft({
   target,
   countedMicrousd,
@@ -100,7 +100,7 @@ const remainingAfter = (limit?: string, countedMicrousd?: string) =>
     ? undefined
     : BigInt(limit) - BigInt(countedMicrousd);
 
-/** What is typed as the command takes it, what is still wrong with it, and what it would leave (ADW-16). */
+/** What is typed as the command takes it, what is still wrong with it, and what it would leave (ADW-15). */
 function readDraft(
   amount: string,
   typedReason: string,

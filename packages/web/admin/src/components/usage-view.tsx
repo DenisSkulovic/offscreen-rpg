@@ -24,7 +24,7 @@ interface UsageViewProps {
   usage: AccountUsage;
 }
 
-/** The figures of one read, the scripted and the live mode apart (ADW-6, ADW-8, ADW-48, ADW-50). */
+/** The figures of one read, the scripted and the live mode apart (ADW-6, ADW-8, ADW-48). */
 export function UsageView({ ownerTag, targetUserId, usage }: UsageViewProps) {
   const observed = (
     <p className="text-sm">
