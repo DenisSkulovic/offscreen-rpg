@@ -258,7 +258,7 @@ export function postCommand(
 const illustrationPath = (storyId: string, passage: number) =>
   `${passagePath(storyId, passage)}/illustration`;
 
-/** Where the stored image is read (SPW-46); an `<img>` sends no header, so the owner tag is `?owner=`. */
+/** Where the stored image is read (SPW-83); an `<img>` sends no header, so the owner tag is `?owner=`. */
 export const illustrationImagePath = (
   ownerTag: string,
   storyId: string,
