@@ -166,7 +166,7 @@ Constrained by [Storyteller attempts are observable in development](../../../doc
 
 ### Planned spans
 
-For work that no single process lives as long as, such as [a turn of the Storyteller](../../domain/story-play/REQUIREMENTS.md#attempt-telemetry) (SP-253).
+For work that no single process lives as long as, such as a turn of an agent (today [Story Play](../../domain/story-play/REQUIREMENTS.md#attempt-telemetry), SP-253).
 
 - **OBS-51** `plan(key)` answers, as plain JSON data, the trace, the parent, the start and the number of a span that is not written yet; the number follows from the key alone.
   Without it, no later process could name that span as a parent. (for OBS-P6)

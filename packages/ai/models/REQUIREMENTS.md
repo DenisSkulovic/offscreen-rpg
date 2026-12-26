@@ -158,7 +158,7 @@ The interface specification is [`transport.types.ts`](src/execution/transport/tr
 - **MOD-45** A scripted transport answers from the caller's script, which receives the exact permitted bytes. (for MOD-P9)
 - **MOD-152** A scripted transport reaches no network. (for MOD-P9)
 - **MOD-46** A live transport never runs a script.
-  Without it, a scripted answer could be taken for a real one. (for MOD-P9)
+  Without it, a person could be given an invented answer as a real one. (for MOD-P9)
 
 ### Wire
 
@@ -522,7 +522,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### Questions for the owner
 
-- **Needs clarification:** what do we tell people about the companies that receive their story? To write, the story's text goes to OpenRouter and from there to the company that runs the model. Every request demands that the company running the model neither keeps nor collects the text; it demands nothing of OpenRouter itself. The [privacy page](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story) says only that no one else can read a story, and the [stakeholders page](../../../docs/product/foundations/stakeholders.md#affected-parties) that model providers act under their own terms. For pictures the same question is [already open](../../../docs/system/privacy-and-data-lifecycle.md#erasure). Choices: say on the privacy page that the text is sent, to whom and on which demand, or leave it unsaid. Recommended: say it, and make the demand a promise of the product. Decides: the owner. Waits: MOD-P3, MOD-154, MOD-155.
+- **Needs clarification:** what do we tell people about the companies that receive their text? To answer, the text goes to OpenRouter and from there to the company that runs the model. Every request demands that the company running the model neither keeps nor collects the text; it demands nothing of OpenRouter itself. The [privacy page](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story) says only that no one else can read what a person made, and the [stakeholders page](../../../docs/product/foundations/stakeholders.md#affected-parties) that model providers act under their own terms. For pictures the same question is [already open](../../../docs/system/privacy-and-data-lifecycle.md#erasure). Choices: say on the privacy page that the text is sent, to whom and on which demand, or leave it unsaid. Recommended: say it, and make the demand a promise of the product. Decides: the owner. Waits: MOD-P3, MOD-154, MOD-155.
 
 ### For the tech lead to find out
 

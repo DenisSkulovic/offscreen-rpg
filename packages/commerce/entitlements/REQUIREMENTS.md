@@ -13,7 +13,7 @@ Consumers: `tools/db-migrations` (`./db`). Nobody asks for or changes a feature 
 
 ## Promises
 
-- **ENT-P1** **Everybody holds what everybody is given, and operators decide the exceptions.** Every account holds from the start each feature that is held by default, today live writing. An operator can give one account a feature or take it away, even one that everybody has by default, and the last decision holds from the next question on.
+- **ENT-P1** **A feature that is held by default is held by everybody, unless an operator decides otherwise.** Every account holds it from the start. An operator can give one account a feature or take it away, even one that everybody has by default, and the last decision holds from the next question on.
   For: [features](../../../docs/product/policies/access-and-entitlements.md#features), [operators](../../../docs/product/policies/access-and-entitlements.md#operators), [losing a feature stops new work](../../../docs/product/policies/access-and-entitlements.md#invariants).
 - **ENT-P2** **Nothing else changes.** A change touches one feature of one account: no other account or feature, nothing that the account made and no money. An allowance never gives a feature, and asking changes nothing.
   For: [only the targeted account changes, a feature is not money](../../../docs/product/policies/access-and-entitlements.md#invariants), [acting](../../../docs/product/policies/operator-authority.md#acting), [reads](../../../docs/system/data-integrity.md#required-behavior).

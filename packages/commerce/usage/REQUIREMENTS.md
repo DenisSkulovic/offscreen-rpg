@@ -612,7 +612,7 @@ None: every change is recorded or refused, every read answers from committed rec
 ## Not required
 
 - Working out what a call will cost: the caller's quote, from the route's price ([Models](../../ai/models/REQUIREMENTS.md)). Usage holds and books the amounts it is given.
-- Limits for a single thing that the money is spent on: such a thing is never a budget ([who pays](../../../docs/system/financial-integrity.md#required-behavior)).
+- Limits below the account, for one piece of what its money is spent on: spending belongs to the account ([who pays](../../../docs/system/financial-integrity.md#required-behavior)).
 - Sliding windows, which count the spending of the last fixed interval at every instant: deferred by the owner for their cost. Elapsed windows start at first use instead.
 - Deciding who may read or change an account or a limit: [Admin](../../domain/admin/README.md) for operators, the [domain](../../../docs/system/identity-and-access.md#authorization) for the person whose account it is.
 - Payments, invoices, refunds and renewing allowances: [Billing](../billing/README.md) and [Pricing](../pricing/README.md). A cost is never refunded.
