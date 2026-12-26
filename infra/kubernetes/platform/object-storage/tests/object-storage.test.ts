@@ -12,6 +12,5 @@ test.todo(
 test.todo('OS-8 expiry rules for a prefix come from values');
 test.todo('OS-9 no expiry rule covers the image-jobs prefix');
 test.todo('OS-10 the release test reads the expiry rule of the payload prefix');
-test.todo(
-  'OS-11 a taken name is refused and a deleted object leaves no version',
-);
+test.todo('OS-11 a taken name is refused when a free one was asked for');
+test.todo('OS-12 a deleted object leaves no earlier version');

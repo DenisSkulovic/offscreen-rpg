@@ -21,6 +21,20 @@ function gatewayOf(values = {}) {
   return gateway;
 }
 
+/** The settings of the Gateway API implementation, which are the arguments of its program. */
+function settingsOfTraefik() {
+  const [traefik, ...others] = ofKind(
+    ofRelease(render(), 'traefik'),
+    DEPLOYMENT,
+  );
+  assert.ok(traefik && others.length === 0);
+  const args = traefik.spec.template.spec.containers.flatMap(
+    (container) => container.args,
+  );
+  assert.ok(args.includes('--ping=true'), 'the settings are arguments');
+  return args;
+}
+
 test('GW-1 one Gateway, named in values, for the hostname in values', () => {
   const { metadata, spec } = gatewayOf({
     'gateway.name': 'spec-gateway',
@@ -109,16 +123,16 @@ test.fails.each(['NodePort', 'LoadBalancer'])(
   },
 );
 
+test('GW-9 an address that a request names is not believed', () => {
+  // Traefik drops the header of a sender that it was not told to trust.
+  assert.doesNotMatch(
+    settingsOfTraefik().join('\n'),
+    /forwardedheaders|proxyprotocol/i,
+  );
+});
+
 test('GW-10 the Gateway writes no record of single requests', () => {
-  const [traefik, ...others] = ofKind(
-    ofRelease(render(), 'traefik'),
-    DEPLOYMENT,
-  );
-  assert.ok(traefik && others.length === 0);
-  const args = traefik.spec.template.spec.containers.flatMap(
-    (container) => container.args,
-  );
-  assert.ok(args.includes('--ping=true'), 'the settings are arguments');
+  const args = settingsOfTraefik();
   // Traefik keeps an access log only when told to; its own log is kept above DEBUG.
   assert.doesNotMatch(args.join('\n'), /accesslog|log\.level=(debug|trace)/i);
 });

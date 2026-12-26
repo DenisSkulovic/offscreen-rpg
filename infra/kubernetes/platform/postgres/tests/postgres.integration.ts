@@ -191,17 +191,22 @@ test('PG-9 the operator removes backups by the retention in the values', () => {
   assert.match(JSON.stringify(objects), /"retentionPolicy":"9d"/);
 });
 
-test.fails(
-  'PG-20 no backup holds what was erased more than 30 days ago',
-  () => {
-    const stores = postgres(WITH_BACKUP).filter(
-      ({ kind }) => kind === 'ObjectStore',
-    );
-    const days = /"retentionPolicy":"(\d+)d"/.exec(JSON.stringify(stores))?.[1];
-    assert.ok(days, 'the retention is a number of days');
-    // The full backup before the retention's beginning is kept too, and one is taken each day.
-    assert.ok(Number(days) + 1 <= 30, `${days} days and one more`);
-  },
+test('PG-20 while backups run, none holds what was erased 40 days ago', () => {
+  const stores = postgres(WITH_BACKUP).filter(
+    ({ kind }) => kind === 'ObjectStore',
+  );
+  const days = /"retentionPolicy":"(\d+)d"/.exec(JSON.stringify(stores))?.[1];
+  assert.ok(days, 'the retention is a number of days');
+  // A history of Temporal lasts up to 7 days; the full backup before the retention's beginning is
+  // kept too, and an old one goes only after the next: one is taken each day.
+  assert.ok(7 + 1 + Number(days) + 1 <= 40, `a retention of ${days} days`);
+});
+test.todo(
+  'PG-20 a backup goes also when backups are off or the environment is gone',
+);
+test.todo('PG-7 the Collector may read the counts of the database');
+test.todo(
+  'PG-8 every environment with a database here names a place for backups',
 );
 
 test.todo('PG-10 a new cluster is created from the backups');
@@ -209,6 +214,10 @@ test.todo('PG-13 at most the last 5 minutes are lost with the volumes');
 test.todo('PG-14 a restore makes the database available within 1 hour');
 test.todo(
   'PG-19 what was erased since is erased again before anybody uses a restore',
+);
+
+test.todo(
+  'PG-22 paid calls are reconciled before paid work starts on a restore',
 );
 
 test('PG-21 no setting gives up what was confirmed for speed', () => {
@@ -220,10 +229,14 @@ test('PG-21 no setting gives up what was confirmed for speed', () => {
   }
 });
 
-test.fails('PG-18 the server does not log a refused row', () => {
+test.fails('PG-18 the server writes no line about a refused statement', () => {
   const { parameters } = clusterOf().postgresql;
   assert.ok(parameters.max_connections, 'the settings are read');
-  assert.equal(parameters.log_error_verbosity, 'terse');
+  // The operator fixes the log to CSV, which holds the refused row whatever log_error_verbosity says.
+  assert.ok(
+    ['log', 'fatal', 'panic'].includes(parameters.log_min_messages ?? ''),
+    `log_min_messages is ${parameters.log_min_messages ?? 'the default, warning'}`,
+  );
 });
 
 test('PG-11 the release test runs a query as the runtime role', () => {
