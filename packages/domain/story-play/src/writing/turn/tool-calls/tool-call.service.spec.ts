@@ -1,6 +1,6 @@
 // Specification: every call of a turn is run once and recorded; a replayed call is answered from its
 // record, without stored text where none was kept (SP-54, SP-57, SP-69, SP-204, SP-229). The
-// repository, the attempt and the story are stubs.
+// repository, the attempt, the story and the permission are stubs.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import {
@@ -8,10 +8,10 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import type { Tx } from '@offscreen/db';
+import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
-import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { FileRead, ToolScope } from '../../../tools/story-tool.types.js';
 import type { CallRecord, ToolCallRepository } from './tool-call.repository.js';
@@ -64,7 +64,7 @@ interface Case {
   readonly intent?: string;
   /** This execution has sealed the attempt. */
   readonly sealed?: boolean;
-  /** The attempt may no longer go on. */
+  /** The permission asked before a call finds the attempt withdrawn. */
   readonly withdrawn?: boolean;
   /** What `echo` and `submit` come to instead of running. */
   readonly result?: Awaited<ReturnType<LocalToolBinding['invoke']>>;
@@ -96,6 +96,7 @@ function serviceOver(given: Case = {}) {
   const saved: CallRecord[] = [];
   const unrun: unknown[] = [];
   const done: string[] = [];
+  const asked: number[] = [];
   let ran = 0;
   const seen: string[][] = [];
   const found = [...(given.rows ?? [])];
@@ -209,15 +210,16 @@ function serviceOver(given: Case = {}) {
     {
       hasSealed: () => Promise.resolve(given.sealed ?? false),
       stopIfWithdrawn: (_attempt, cancellation) => {
+        asked.push(ran);
         done.push('permission?');
-        if (given.withdrawn) {
+        if (given.withdrawn === true) {
           cancellation.stop();
         }
         return Promise.resolve();
       },
     },
   );
-  return { service, saved, unrun, done, seen, ran: () => ran };
+  return { service, saved, unrun, done, asked, seen, ran: () => ran };
 }
 
 const fileRead = (path: string): FileRead => ({
@@ -254,9 +256,20 @@ it('SP-57 a call runs, and its result is kept with its row', async () => {
   const [record] = saved;
   assert.ok(record);
   assert.deepEqual(outcome, { kind: 'ok', output: { said: 'hi' } });
-  assert.deepEqual([...bound.names], ['echo', 'submit', 'read_file']);
+  assert.deepEqual(
+    bound.bindings.map((binding) => binding.name),
+    ['echo', 'submit', 'read_file'],
+  );
   assert.equal(record.state, 'applied');
   assert.equal(record.resultTextId, 'result-text');
+});
+
+it('SP-64 whether the attempt may go on is asked before each call runs', async () => {
+  const going = await invoke({});
+  assert.deepEqual(going.asked, [0]);
+  assert.equal(going.cancellation.isCancelled, false);
+  const withdrawn = await invoke({ withdrawn: true });
+  assert.equal(withdrawn.cancellation.isCancelled, true);
 });
 
 it('SP-180 SP-92 a call that ran is announced once it is recorded, and one that did not run is not', async () => {
