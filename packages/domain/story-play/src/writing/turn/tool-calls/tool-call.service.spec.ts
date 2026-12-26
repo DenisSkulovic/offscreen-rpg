@@ -330,7 +330,7 @@ it('SP-57: a call with no stored result is answered by its state alone, and neve
   }
 });
 
-it('SP-284: a stored result is answered as it was, with a refusal’s named problems', async () => {
+it('SP-282: a stored result is answered as it was, with a refusal’s named problems', async () => {
   const refused = { kind: 'recoverable', code: 'invalid-proposal' };
   const ok = { kind: 'ok', output: 'Wrote.' };
   const synthesized = { kind: 'ok', output: 'done' };

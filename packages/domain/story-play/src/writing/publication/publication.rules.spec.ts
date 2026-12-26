@@ -1,4 +1,4 @@
-// Specification: the passage length and the lifetime spoiler bound of a publication (SP-96, SP-194).
+// Specification: the passage length and the lifetime spoiler bound of a publication (SP-96, SP-193).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { LiveDocument } from '../../library/library.types.js';
@@ -25,7 +25,7 @@ const publishing = (
   atHand: [],
 });
 
-it('SP-194 a passage is not empty and at most 100,000 UTF-16 code units', () => {
+it('SP-193 a passage is not empty and at most 100,000 UTF-16 code units', () => {
   assert.deepEqual(passageProblems(''), ['passage: the passage is empty']);
   assert.deepEqual(passageProblems('x'), []);
   assert.deepEqual(passageProblems('x'.repeat(100_000)), []);

@@ -32,7 +32,7 @@ describe('proposal bounds', () => {
     assert.equal(checkProposal({ ...base, options: options(6) }).ok, false);
   });
 
-  it('SP-193 SP-290 bounds an option label at 120 characters and its cost and risk at 500', async () => {
+  it('SP-193 bounds an option label at 120 characters and its cost and risk at 500', async () => {
     const { checkProposal } = await loadProposalRules();
     const at = (label: string, risk?: string) =>
       checkProposal({
@@ -48,7 +48,20 @@ describe('proposal bounds', () => {
     assert.equal(at(''), false);
   });
 
-  it('SP-194 bounds the passage at 100,000 UTF-16 code units', async () => {
+  it('SP-290 keeps the label and what is known of cost and risk as given, and needs only the label', async () => {
+    const { checkProposal } = await loadProposalRules();
+    const offered: Option[] = [
+      { label: 'Climb the stair', risk: 'The third step is rotten.' },
+      { label: 'Wait' },
+    ];
+    const checked = checkProposal({ ...base, options: offered });
+    assert.ok(checked.ok, 'the options are accepted');
+    assert.deepEqual(checked.proposal.options, offered);
+    const unnamed = [{ risk: 'It is dark.' }, { label: 'Wait' }];
+    assert.equal(checkProposal({ ...base, options: unnamed }).ok, false);
+  });
+
+  it('SP-193 bounds the passage at 100,000 UTF-16 code units', async () => {
     const { checkProposal } = await loadProposalRules();
     assert.equal(
       checkProposal({ ...base, passage: { text: 'a'.repeat(100_000) } }).ok,
@@ -66,7 +79,7 @@ describe('proposal bounds', () => {
     );
   });
 
-  it('SP-195 bounds the documents at hand at 20', async () => {
+  it('SP-193 bounds the documents at hand at 20', async () => {
     const { checkProposal } = await loadProposalRules();
     const paths = (n: number) =>
       Array.from({ length: n }, (_, i) => `notes/${String(i)}.md`);

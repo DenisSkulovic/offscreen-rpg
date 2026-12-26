@@ -324,5 +324,5 @@ it('SP-197 the turn stops at the deadline it was prepared with', async () => {
   assert.equal(past.finished.reason, 'deadline');
 });
 
-// SP-243, SP-246, SP-247 and SP-256 are proved where the turn runs in its Workflow, in
+// SP-243, SP-246, SP-247 and SP-227 are proved where the turn runs in its Workflow, in
 // test/integration/durable/turn-steps.integration.ts.

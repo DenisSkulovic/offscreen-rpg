@@ -1,5 +1,5 @@
 // Specification: an admitted attempt's whole life: one execution, permission to go on, its end and the
-// report of it (SP-45, SP-46, SP-50, SP-64, SP-80 to SP-85, SP-175, SP-202, SP-207, SP-224, SP-227).
+// report of it (SP-45, SP-46, SP-50, SP-64, SP-80 to SP-85, SP-202, SP-207, SP-224, SP-227).
 // Usage is its fake and the rows are scripted; that the locks hold is proved in the integration suites.
 import { StorySettingRepository } from '../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
@@ -177,7 +177,7 @@ it('SP-50 an admitted attempt is bound to its execution, set running and answere
   assert.equal(writes(statements, 'update', 'story_attempt').length, 1);
 });
 
-it('SP-175 the same execution delivered again continues, and binds and writes nothing', async () => {
+it('SP-51 the same execution delivered again continues, and binds and writes nothing', async () => {
   const { service, statements, usage } = serviceOver({
     boundTo: 'run-1',
     kind: 'choice',
@@ -370,11 +370,23 @@ async function publish(given: Case, fails?: Error) {
 }
 
 it('SP-80 SP-302 SP-176 SP-180 SP-224 a sealed attempt is saved and closed as delivered, then its readers and the host are told', async () => {
-  const { outcome, done, closed, reports, statements } = await publish({});
+  const { outcome, done, closed, reports, statements, usage } = await publish(
+    {},
+  );
   // SP-176: the story before the attempt.
   assert.deepEqual(locked(statements), ['story', 'story_attempt']);
   assert.deepEqual(outcome, { state: 'published', passage: 1 });
   assert.deepEqual(closed, ['delivered']);
+  // SP-302: the close is the only call that writes about money.
+  assert.deepEqual(
+    usage.calls.map(({ name }) => name),
+    [
+      'financeTransaction',
+      'readDeliverability',
+      'closeOperation',
+      'findOperation',
+    ],
+  );
   assert.deepEqual(done, [
     ['saved'],
     ['announced', STORY],
@@ -640,7 +652,7 @@ it('SP-131 erasing a story that is gone touches no attempt', async () => {
   assert.deepEqual(reports, []);
 });
 
-it('SP-321 an attempt that cannot be closed refuses the erasure and reports nothing', async () => {
+it('SP-131 an attempt that cannot be closed refuses the erasure and reports nothing', async () => {
   const { service, reports } = erasing([
     {
       statement: 'from "model_call"',

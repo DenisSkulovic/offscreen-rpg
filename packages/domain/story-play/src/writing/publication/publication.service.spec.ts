@@ -1,5 +1,5 @@
 // Specification: what publishing a sealed attempt reads, writes and refuses (SP-80, SP-81, SP-85,
-// SP-96, SP-164, SP-194, SP-204). Every dependency is a stub; the ending of the attempt itself is
+// SP-96, SP-164, SP-193, SP-204). Every dependency is a stub; the ending of the attempt itself is
 // AttemptService's and the SQL is proved in publication.integration.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -119,12 +119,12 @@ it('SP-204 nothing is written for a story that was erased, before or under the l
   assert.deepEqual([...under.saved, ...before.saved], []);
 });
 
-it('SP-194 a passage given inline is not read from the store', async () => {
+it('SP-193 a passage given inline is not read from the store', async () => {
   const { delivered } = await publish({ files: new Error('read the store') });
   assert.notEqual(delivered(), undefined);
 });
 
-it('SP-194 a passage file over the length limit is refused before the attempt is ended', async () => {
+it('SP-193 a passage file over the length limit is refused before the attempt is ended', async () => {
   const { outcome, delivered } = await publish({
     row: sealedRow({ proposal: { ...proposal, passage: { file: 'p.md' } } }),
   });

@@ -1,4 +1,4 @@
-// Specification: starting a story (SP-11 to SP-19, SP-53 opening input): what start loads, locks and
+// Specification: starting a story (SP-11 to SP-18, SP-30, SP-53 opening input): what start loads, locks and
 // writes. What a start is refused with is decided in start-story-rules.test and attempt-admission.test.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
@@ -61,7 +61,7 @@ async function storyCount(h: Harness, user: Participant): Promise<number> {
   return (await h.storiesOf(user)).items.length;
 }
 
-/** Runs a command that must be refused and shows that no stored data changed (SP-19). */
+/** Runs a command that must be refused and shows that no stored data changed (SP-30). */
 async function keepsNothing<T>(h: Harness, run: () => Promise<T>): Promise<T> {
   const before = await snapshot(h);
   const result = await run();
@@ -97,7 +97,7 @@ describe('starting a story', () => {
     assert.ok(requestText(first).includes(prompt));
   });
 
-  it('SP-267 a profile revision the actor may not select is refused and nothing is created', async () => {
+  it('SP-12 a profile revision the actor may not select is refused and nothing is created', async () => {
     const owner = await h.participant();
     const other = await h.participant();
     const foreign = await h.profile(other);
@@ -226,7 +226,7 @@ describe('starting a story', () => {
     assert.equal(await storyCount(h, owner), 1);
   });
 
-  it('SP-18 SP-19 a refused start keeps no story, prompt, receipt or operation, and its key reads as not found', async () => {
+  it('SP-18 SP-30 a refused start keeps no story, prompt, receipt or operation, and its key reads as not found', async () => {
     const live = await h.participant({ allowance: '0' });
     const input = promptStart(h, 'A prompt that must not be kept.', 'live');
     assert.deepEqual(await keepsNothing(h, () => h.play.start(live, input)), {

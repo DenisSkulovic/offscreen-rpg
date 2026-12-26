@@ -250,7 +250,10 @@ export interface Harness {
   novelist(): Promise<ProfileRevision>;
   profile(actor: Actor): Promise<ProfileRevision>;
   /** A Library the actor may name as a reference; `publish` adds a document to it later. */
-  referenceLibrary(actor: Actor): Promise<{
+  referenceLibrary(
+    actor: Actor,
+    title?: string,
+  ): Promise<{
     readonly libraryId: string;
     publish(path: string, text: string): Promise<void>;
   }>;
@@ -966,12 +969,12 @@ export async function provision(
         return revisionOf(row.profile_id, row.id);
       },
       profile: (actor) => customProfile(actor, 'Narrate with a dry wit.'),
-      async referenceLibrary(actor) {
+      async referenceLibrary(actor, title = 'Reference') {
         const created =
           await createDocumentCollectionServices().collections.createCollection(
             fixture.db,
             { userId: actor.userId },
-            { operationId: randomUUID(), title: 'Reference' },
+            { operationId: randomUUID(), title },
           );
         if (created.kind !== 'created') {
           throw new Error(`harness library: ${JSON.stringify(created)}`);

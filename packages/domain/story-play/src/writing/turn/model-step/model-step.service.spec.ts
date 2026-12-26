@@ -38,6 +38,8 @@ type Answer = Parameters<NonNullable<StepSource['onResult']>>[0];
 
 interface Case {
   readonly answer?: Answer;
+  /** What the turn is given of the call; a cancellation by default. */
+  readonly observed?: StepObservation;
   readonly fails?: Error;
   /** Text the model writes during the call. */
   readonly pieces?: readonly string[];
@@ -74,7 +76,10 @@ function stepOver(given: Case) {
   const admitted: unknown[] = [];
   const described: unknown[] = [];
   const read: unknown[] = [];
-  const observed: StepObservation = { kind: 'cancelled', code: 'cancelled' };
+  const observed: StepObservation = given.observed ?? {
+    kind: 'cancelled',
+    code: 'cancelled',
+  };
   const outer = new AbortController();
   const service = new ModelStepService(
     {
@@ -185,6 +190,17 @@ it('SP-202: a mode this Worker has no route for is refused', () => {
   assert.throws(() => {
     service.requireWriter('live');
   }, /no live route/);
+});
+
+it('SP-332: the turn is given the accepted answer with the tokens the provider reported', async () => {
+  const observed: StepObservation = {
+    kind: 'answer',
+    text: 'The door opens.',
+    responseMessages: [],
+    usage: { inputTokens: 1200, outputTokens: 34 },
+  };
+  const { observation } = await stepOver({ observed }).generate();
+  assert.deepEqual(observation, observed);
 });
 
 it('SP-181 SP-207: the call is funded under the attempt’s permission, and each piece the model writes is offered to the preview as it arrives', async () => {

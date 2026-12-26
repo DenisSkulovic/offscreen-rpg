@@ -128,7 +128,7 @@ it('SP-61 SP-62 a submission is checked against the workspace’s paths and the 
   );
 });
 
-it('SP-61 SP-194 a file named with a leading slash or "./" is read at its workspace path', async () => {
+it('SP-61 SP-193 a file named with a leading slash or "./" is read at its workspace path', async () => {
   const check = checkOver({});
   for (const file of ['p.md', '/p.md', './p.md']) {
     const texts = await check.readProposalTexts(

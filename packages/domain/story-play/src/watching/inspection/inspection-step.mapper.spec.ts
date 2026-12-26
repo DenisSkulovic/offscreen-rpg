@@ -117,7 +117,7 @@ it('SP-140 each step shows only its own attempts and their tool calls', () => {
   assert.deepEqual(two.workspace, []);
 });
 
-it('SP-144 each attempt gives its state, and a failed one why it failed', () => {
+it('SP-140 each attempt gives its state, and a failed one why it failed', () => {
   const [shown] = toInspectionSteps(
     records({
       attempts: [

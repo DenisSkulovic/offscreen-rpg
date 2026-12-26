@@ -64,7 +64,7 @@ it('SP-180 a publication’s notice reaches the readers too, and one that fails 
   assert.equal(logged.mock.calls.length, 0);
 });
 
-it('SP-311 an illustration start that fails is logged, recovery sees it, and a host without illustrations starts none', async () => {
+it('SP-212 an illustration start that fails is logged, recovery sees it, and a host without illustrations starts none', async () => {
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const job = { illustrationId: 'i', jobId: 'j' };
   const { client } = hostOver({ startIllustration: down });

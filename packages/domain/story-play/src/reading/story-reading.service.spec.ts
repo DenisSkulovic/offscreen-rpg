@@ -1,4 +1,4 @@
-// Specification: a participant's reads of a story, each authorized first (SP-18, SP-89 to SP-93,
+// Specification: a participant's reads of a story, each authorized first (SP-18, SP-89 to SP-92,
 // SP-97 to SP-99, SP-164, SP-200). The queries are proved in the integration suites.
 import type { TextRead } from '../story/stored-text.rules.js';
 import assert from 'node:assert/strict';
@@ -275,7 +275,7 @@ it('SP-97 a listed story without its opening step or its setting is an error', a
   );
 });
 
-it('SP-93 passages come a page of 20 at a time, the next cursor the last number shown', async () => {
+it('SP-94 passages come a page of 20 at a time, the next cursor the last number shown', async () => {
   const passages = Array.from({ length: 21 }, (_, i) => passage(21 - i));
   const reading = readingOver({ passages });
   const page = await reading.listPassages(actor, STORY);

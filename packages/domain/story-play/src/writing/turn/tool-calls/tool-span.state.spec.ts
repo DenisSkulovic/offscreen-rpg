@@ -47,7 +47,7 @@ describe('the span of a tool call', () => {
     assert.deepEqual(span.status, { code: SpanStatusCode.ERROR });
   });
 
-  it('SP-326 SP-325 a success is no error, and a tool the agent does not have is named unknown', async () => {
+  it('SP-325 a success is no error, and a tool the agent does not have is named unknown', async () => {
     await new ToolSpanState(runningAttempt).traceTool(invocation, false, () =>
       Promise.resolve({ outcome: { kind: 'ok', output: 'secret' } }),
     );

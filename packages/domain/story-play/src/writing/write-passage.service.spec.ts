@@ -252,7 +252,7 @@ it('SP-255 the calls the turn refused are written when it ends', async () => {
   );
 });
 
-it('SP-52 SP-223 an attempt whose configuration changed fails without a turn', async () => {
+it('SP-223 an attempt that fails before its turn still has its span, and calls no model', async () => {
   const { end, done } = await write({ sameConfiguration: false });
   assert.deepEqual(end, { state: 'failed' });
   assert.deepEqual(done, [

@@ -1,5 +1,5 @@
 // Specification: the workspace's path form, the directories its paths imply, its limits and the words
-// of each refusal (SP-57, SP-196).
+// of each refusal (SP-57, SP-193).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { WorkspaceRefusal } from './workspace.errors.js';
@@ -47,7 +47,7 @@ it('SP-57: a closed workspace ends the work, and another error is not a refusal'
   assert.equal(toToolRefusal(new Error('other')), undefined);
 });
 
-it('SP-54 paths are relative, folders are implied by files and listed once', () => {
+it('SP-333 paths are relative, folders are implied by files and listed once', () => {
   assert.equal(normalize('/./notes//b.md/'), 'notes/b.md');
   assert.equal(hasDirectory([], '.'), true);
   assert.equal(hasDirectory(files, '/notes/'), true);
@@ -61,7 +61,7 @@ it('SP-54 paths are relative, folders are implied by files and listed once', () 
   ]);
 });
 
-it('SP-196 the files after a change are counted once each', () => {
+it('SP-193 the files after a change are counted once each', () => {
   assert.equal(countAfter(files, [{ path: 'a.md' }]), 1);
   assert.equal(
     countAfter(files, [{ path: 'a.md' }, { path: 'notes/b.md' }]),

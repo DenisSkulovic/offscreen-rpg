@@ -1,5 +1,5 @@
 // Specification: the proposal and the publication of a passage
-// (SP-61 to SP-63, SP-80 to SP-85, SP-171, SP-175).
+// (SP-61 to SP-63, SP-80 to SP-85).
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import { sql } from 'drizzle-orm';
 import assert from 'node:assert/strict';
@@ -269,7 +269,7 @@ describe('publication', () => {
     assert.deepEqual(rows, [{ name: 'submit', state: 'unknown' }]);
   });
 
-  it('SP-81 SP-171 SP-175 a publication that fails before its commit leaves nothing, and its retry commits everything together', async () => {
+  it('SP-81 SP-82 a publication that fails before its commit leaves nothing, and its retry commits everything together', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(
@@ -335,7 +335,7 @@ describe('publication', () => {
     return { owner, member, storyId, attemptId, storyteller, end };
   }
 
-  it('SP-85 SP-171 a participant who lost play capability is fenced out of publication', async () => {
+  it('SP-85 a participant who lost play capability is fenced out of publication', async () => {
     const { owner, storyId, end } = await fencedAttempt();
     assert.deepEqual(end, { state: 'fenced' });
     assert.equal(await passageCount(h, owner, storyId), 1);
@@ -363,7 +363,7 @@ describe('publication', () => {
     assert.notEqual(retried.attemptId, attemptId);
   });
 
-  it('SP-82 SP-175 duplicate deliveries and competing recovery passes converge on one publication', async () => {
+  it('SP-82 duplicate deliveries and competing recovery passes converge on one publication', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Converged.' }));

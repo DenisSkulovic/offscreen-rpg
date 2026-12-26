@@ -1,4 +1,4 @@
-// Specification: the guarded model call (SP-58, SP-69, SP-172, SP-173).
+// Specification: the guarded model call (SP-58, SP-69, SP-172, SP-332).
 // VERIFICATION.md, Integration; the dispatch rules are financial-integrity.md#required-behavior
 // and the ratified generation-step design. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
@@ -60,7 +60,7 @@ describe('the guarded model call', () => {
     await h.cleanup();
   });
 
-  it('SP-58 SP-173 each model call is sent once and settled with the supplier evidence, within the operation cap', async () => {
+  it('SP-58 each model call is sent once and settled with the supplier evidence, within the operation cap', async () => {
     const owner = await h.participant();
     const { attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({}));
@@ -136,7 +136,7 @@ describe('the guarded model call', () => {
     );
   });
 
-  it('SP-58 two effect identities for one call do not hold the attempt: the reply is used', async () => {
+  it('SP-332 two effect identities for one call do not hold the attempt: the reply is used', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
@@ -151,7 +151,7 @@ describe('the guarded model call', () => {
     );
   });
 
-  it('SP-58 SP-172 SP-329 SP-45 a call left open fails its attempt at once, settled at its reservation, and the step may be retried', async () => {
+  it('SP-58 SP-172 SP-45 a call left open fails its attempt at once, settled at its reservation, and the step may be retried', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([UNKNOWN_OUTCOME, ...submitting({})]);

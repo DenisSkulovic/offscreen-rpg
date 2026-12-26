@@ -412,7 +412,7 @@ interface RootEntry {
 }
 
 interface ProposalEntry {
-  /** Unit-level check of a proposal against SP-61, SP-62 and SP-192 to SP-195. */
+  /** Unit-level check of a proposal against SP-61, SP-62 and SP-192, SP-193. */
   readonly checkProposal: (
     input: unknown,
   ) =>

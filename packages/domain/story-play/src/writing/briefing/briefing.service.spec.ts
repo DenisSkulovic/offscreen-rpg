@@ -126,11 +126,17 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
 
 it('SP-52 a step stands on the configuration it was admitted on', async () => {
   assert.equal(await serviceOver().matchesAdmitted(attempt), true);
-  assert.equal(
-    await serviceOver({ revision: 6 }).matchesAdmitted(attempt),
-    false,
-  );
 });
+
+it.fails(
+  'SP-335 a step whose story got newer settings goes on, on those it was opened with',
+  async () => {
+    assert.equal(
+      await serviceOver({ revision: 6 }).matchesAdmitted(attempt),
+      true,
+    );
+  },
+);
 
 it('SP-234 the captured configuration is read once, for the briefing alone', async () => {
   const captured = { count: 0 };

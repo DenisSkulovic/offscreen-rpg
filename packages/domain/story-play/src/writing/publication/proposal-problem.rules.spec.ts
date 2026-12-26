@@ -3,7 +3,7 @@
 // a whole submission are proved in publication.integration.
 // Specification: documents already in the Library are not published again (SP-62).
 // Specification: every reason a submission is returned for correction, in the words the Storyteller
-// reads (SP-61, SP-62, SP-194, SP-96), decided from the workspace and the Library as read.
+// reads (SP-61, SP-62, SP-193, SP-96), decided from the workspace and the Library as read.
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import {
@@ -317,7 +317,7 @@ describe('the files a proposal names', () => {
     assert.deepEqual(passageProblems(checked.readable.passage.text), []);
   });
 
-  it('SP-292 SP-194 an empty passage and one over the bound are named', () => {
+  it('SP-292 SP-193 an empty passage and one over the bound are named', () => {
     assert.deepEqual(passageProblems(''), ['passage: the passage is empty']);
     assert.deepEqual(passageProblems('x'.repeat(PASSAGE_UNITS)), []);
     assert.match(

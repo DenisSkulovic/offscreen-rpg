@@ -237,7 +237,7 @@ it('SP-212: a first request opens one funded operation, the job and the illustra
   assert.deepEqual(run.host.notified, [STORY]);
 });
 
-it('SP-311: a start or an announcement lost after the commit is logged and does not refuse the request', async () => {
+it('SP-212: a start or an announcement lost after the commit is logged and does not refuse the request', async () => {
   const quiet = console.error;
   const logged: unknown[] = [];
   console.error = (message: unknown) => void logged.push(message);

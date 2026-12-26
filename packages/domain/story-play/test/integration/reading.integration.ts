@@ -546,7 +546,7 @@ describe('the story list and retries', () => {
 });
 
 describe('the story list pages', () => {
-  it('SP-308 lists newest membership first and refuses a malformed cursor', async () => {
+  it('SP-97 lists newest membership first and refuses a malformed cursor', async () => {
     const owner = await h.participant();
     const ids: string[] = [];
     for (let i = 0; i < 3; i += 1) {

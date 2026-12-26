@@ -1,5 +1,5 @@
 // Specification: a write is committed with its call under the story's lock, or refused whole (SP-72,
-// SP-73, SP-196, SP-204). The repository and the story are stubs; the SQL is proved in integration.
+// SP-73, SP-193, SP-204, SP-333). The repository and the story are stubs; the SQL is proved in integration.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
@@ -129,7 +129,7 @@ it('SP-204 SP-43 an erased story or a published step takes no write', async () =
   assert.deepEqual(published.done, ['lock story', 'lock step']);
 });
 
-it('SP-196 a write past the file limit or the size limit writes nothing', async () => {
+it('SP-193 a write past the file limit or the size limit writes nothing', async () => {
   const files = Array.from({ length: MAX_WORKSPACE_FILES }, (_, i) =>
     fileOf(`f${String(i)}`),
   );
@@ -149,7 +149,7 @@ it('SP-196 a write past the file limit or the size limit writes nothing', async 
   );
 });
 
-it('SP-54 a file is found by any form of its path, and one whose text is gone is not found', async () => {
+it('SP-333 a file is found by any form of its path, and one whose text is gone is not found', async () => {
   const { workspace } = workspaceOver({ files: [fileOf('notes/a.md')] });
   assert.equal((await workspace.find('step', '/notes//a.md'))?.revision, 1);
   assert.equal(await workspace.isDirectory('step', 'notes'), true);
@@ -166,7 +166,7 @@ it('SP-54 a file is found by any form of its path, and one whose text is gone is
   assert.ok(change.text);
 });
 
-it('SP-196 the files are counted inside the write’s own transaction', async () => {
+it('SP-193 the files are counted inside the write’s own transaction', async () => {
   const { workspace, listed } = workspaceOver();
   await workspace.commit(call, [{ path: 'a.md' }]);
   assert.deepEqual(listed, [true]);
@@ -180,7 +180,7 @@ it('SP-72 a new text of a file is encoded against its current one', async () => 
   assert.deepEqual(bases, [{ id: 'text of a.md', text: 'before' }, undefined]);
 });
 
-it('SP-196 the last file and the last byte within the limits are taken', async () => {
+it('SP-193 the last file and the last byte within the limits are taken', async () => {
   const files = Array.from({ length: MAX_WORKSPACE_FILES - 1 }, (_, i) =>
     fileOf(`f${String(i)}`),
   );
