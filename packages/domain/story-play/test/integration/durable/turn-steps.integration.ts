@@ -3,6 +3,7 @@
 // to SP-264). A Worker is lost between two steps, in a model call, in a tool call, in the end and
 // near the deadline, and one is shut down during a tool call; the Worker itself is the harness's, which a short heartbeat limit notices quickly.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { context as telemetry } from '@opentelemetry/api';
 import { Context } from '@temporalio/activity';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
@@ -88,6 +89,31 @@ const turnSpansOf = (attemptId: string) =>
         span.attributes['offscreen.story.attempt.id'] === attemptId,
     );
 
+/**
+ * Every model call and tool call, whichever Worker ran it, is a child of the span planned for the
+ * turn: one trace, and the number that follows from the attempt. The written span gets that number
+ * from the telemetry SDK, which no case here starts (OBS-53).
+ */
+function expectCallsUnderTurn(attemptId: string, calls: number) {
+  const made = exporter
+    .getFinishedSpans()
+    .filter(
+      (span) =>
+        /^(?:chat|execute_tool) /u.test(span.name) &&
+        span.attributes['offscreen.story.attempt.id'] === attemptId,
+    );
+  assert.equal(made.length, calls);
+  const planned = createHash('sha256')
+    .update(attemptId)
+    .digest('hex')
+    .slice(0, 16);
+  assert.deepEqual(
+    made.map((span) => span.parentSpanContext?.spanId),
+    made.map(() => planned),
+  );
+  assert.equal(new Set(made.map((span) => span.spanContext().traceId)).size, 1);
+}
+
 const revisionsOf = (h: DurableHarness, attemptId: string) =>
   h.rows(
     `select r.path, r.revision from story_workspace_revision r
@@ -137,12 +163,12 @@ describe('a Worker lost between two steps', () => {
     const { h } = held;
     const { attemptId } = await begin(h);
     const storyteller = h.storyteller(submitting({ text: 'Between.' }));
+    exporter.reset();
     await h.executeUntilLost(attemptId, storyteller, {
       part: 'toolCall',
       nth: 1,
       when: 'before',
     });
-    exporter.reset();
     await h.replaceWorker();
 
     assert.equal(await closedAs(temporal, attemptId), 'COMPLETED');
@@ -159,6 +185,7 @@ describe('a Worker lost between two steps', () => {
     assert.equal(report?.toolCalls, 2);
     assert.equal(report.refusedCalls, 0);
     assert.equal(turnSpansOf(attemptId).length, 1);
+    expectCallsUnderTurn(attemptId, 4);
   }, 20_000);
 });
 
