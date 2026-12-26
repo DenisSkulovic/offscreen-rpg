@@ -23,7 +23,7 @@ test.each([
   );
 });
 
-test('USG-257 a database failure is known by the plain object in its cause', () => {
+test('USG-257 USG-258 a database failure is known by the plain object in its cause', () => {
   const error = Object.assign(new Error('driver wrapper'), {
     cause: { code: '40001', severity: 'ERROR' },
   });
@@ -39,7 +39,7 @@ test.each([
     marks: { code: 'invalid_input', severity: 'ERROR' },
   },
 ])(
-  'USG-257 USG-260 an error without the driver’s $lacks is no database failure',
+  'USG-258 USG-260 an error without the driver’s $lacks is no database failure',
   ({ marks }) => {
     const error = Object.assign(new Error('not the driver'), marks);
 
@@ -51,7 +51,7 @@ test('USG-260 something thrown that is no error is no database failure', () => {
   expect(decideFailure('gone', IN_BODY)).toBeUndefined();
 });
 
-test('USG-257 the driver’s error is looked for on the error and three causes below it, and no deeper', () => {
+test('USG-258 the driver’s error is looked for on the error and three causes below it, and no deeper', () => {
   expect(decideFailure(makeWrapped(0), IN_BODY)).toStrictEqual(FAILED);
   expect(decideFailure(makeWrapped(3), IN_BODY)).toStrictEqual(FAILED);
   expect(decideFailure(makeWrapped(4), IN_BODY)).toBeUndefined();
