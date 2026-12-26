@@ -65,6 +65,14 @@ export function illustrationFailureText(error: unknown): string {
   return noticeText(refusalNotice(error), 'Ask again');
 }
 
+/** What is announced of the participant's own request while it is not settled. */
+const REQUEST_TEXT: Partial<Record<CommandStatus, string>> = {
+  sending: 'Sending your request.',
+  resending: 'Sending your request.',
+  unconfirmed: 'Your last request is not confirmed yet.',
+  checking: 'Your last request is not confirmed yet.',
+};
+
 /**
  * What the screen's live region says: a refused story; received, pending and settled, each in its
  * own words. It changes only on a transition.
@@ -80,11 +88,9 @@ export function announcement(
   if (story.kind === 'refused') {
     return 'This story is not available.';
   }
-  if (status === 'sending' || status === 'resending') {
-    return 'Sending your request.';
-  }
-  if (status === 'unconfirmed' || status === 'checking') {
-    return 'Your last request is not confirmed yet.';
+  const request = REQUEST_TEXT[status];
+  if (request) {
+    return request;
   }
   if (story.view.continuation?.state === 'writing') {
     return `${isOwnChoice(story.view, pressed) ? 'Your choice was received. ' : ''}The next passage is being written.`;
