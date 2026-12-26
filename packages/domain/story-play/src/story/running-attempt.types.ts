@@ -1,6 +1,6 @@
 import type { Mode, StepKind } from './story-play.types.js';
 
-/** An attempt that this execution is running: who it is for, what pays for it and when it began. */
+/** An attempt as its execution reads it, running, sealed or ended: who it is for, what pays for it and when it began. */
 export interface RunningAttempt {
   readonly attemptId: string;
   readonly storyId: string;

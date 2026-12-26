@@ -25,6 +25,7 @@ const scope: ToolScope = {
   skillVersionIds: [],
   filesRead: new Map(),
   nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+  mode: 'scripted',
 };
 
 async function read(input: object, passage?: PublishedPassage) {

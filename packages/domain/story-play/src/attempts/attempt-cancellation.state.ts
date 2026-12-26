@@ -1,23 +1,13 @@
-/** The stop of one turn: from outside, through the caller's signal, or because its permission ended. */
+/** The stop of one turn or of one part of it: from outside, through the caller's signal, or because its permission ended. */
 export class AttemptCancellation {
   private readonly controller = new AbortController();
   private stopped = false;
 
-  constructor(outer: AbortSignal) {
-    if (outer.aborted) {
-      this.controller.abort(outer.reason);
-    }
-    outer.addEventListener(
-      'abort',
-      () => {
-        this.controller.abort(outer.reason);
-      },
-      { once: true },
-    );
-  }
+  readonly signal: AbortSignal;
 
-  get signal(): AbortSignal {
-    return this.controller.signal;
+  /** Joined without a listener: many of these may live on one caller's signal. */
+  constructor(outer: AbortSignal) {
+    this.signal = AbortSignal.any([outer, this.controller.signal]);
   }
 
   /** True once `stop` was called; the caller's signal alone does not count. */
@@ -26,7 +16,7 @@ export class AttemptCancellation {
   }
 
   get isCancelled(): boolean {
-    return this.controller.signal.aborted;
+    return this.signal.aborted;
   }
 
   /** A stop from outside is no withdrawal: the step ends with its reason, not an answer (SP-64). */

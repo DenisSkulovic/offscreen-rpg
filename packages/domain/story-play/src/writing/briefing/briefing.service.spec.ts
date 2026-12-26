@@ -148,6 +148,7 @@ it('SP-54 the tools see the Library as of the base passage, the references and t
     references: [{ collectionId: 'lore', edition: 3, alias: 'Lore' }],
     skillVersionIds: ['skill'],
     nextPolicy: limits(4),
+    mode: 'scripted',
   });
 });
 

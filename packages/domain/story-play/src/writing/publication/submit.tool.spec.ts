@@ -48,6 +48,7 @@ const scope: ToolScope = {
   skillVersionIds: [],
   filesRead: new Map(),
   nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+  mode: 'scripted',
 };
 
 /** A dependency that nothing may ask. */

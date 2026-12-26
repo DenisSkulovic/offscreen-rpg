@@ -33,6 +33,7 @@ export interface ToolStepAnswer {
   readonly outcome: ToolOutcome;
   /** The files read once the call ran (SP-244). */
   readonly filesRead: readonly FileRead[];
+  /** The attempt may not go on (SP-64). */
   readonly withdrawn: boolean;
 }
 

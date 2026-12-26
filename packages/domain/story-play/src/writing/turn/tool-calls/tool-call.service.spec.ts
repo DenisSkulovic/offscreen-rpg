@@ -8,7 +8,6 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import type { Tx } from '@offscreen/db';
-import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
@@ -16,7 +15,7 @@ import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { FileRead, ToolScope } from '../../../tools/story-tool.types.js';
 import type { CallRecord, ToolCallRepository } from './tool-call.repository.js';
 import { digestCall } from './tool-call.rules.js';
-import { ToolCallService } from './tool-call.service.js';
+import { ToolCallService, type ToolCallInput } from './tool-call.service.js';
 
 const texts = createTextStore();
 
@@ -40,6 +39,7 @@ const scope: Omit<ToolScope, 'filesRead'> = {
   references: [],
   skillVersionIds: [],
   nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+  mode: 'scripted',
 };
 
 const row = (state: string, resultTextId: string | null = null) => ({
@@ -101,6 +101,7 @@ function serviceOver(given: Case = {}) {
   const unrun: unknown[] = [];
   const done: string[] = [];
   const asked: number[] = [];
+  const read: unknown[] = [];
   let ran = 0;
   const seen: string[][] = [];
   const found = [...(given.rows ?? [])];
@@ -215,6 +216,10 @@ function serviceOver(given: Case = {}) {
         Promise.resolve(void done.push(`announce ${storyId}`)),
     },
     {
+      readOwned: (execution, mode) => {
+        read.push([execution, mode]);
+        return Promise.resolve(attempt);
+      },
       hasSealed: () => Promise.resolve(given.sealed ?? false),
       stopIfWithdrawn: (_attempt, cancellation) => {
         asked.push(ran);
@@ -226,7 +231,7 @@ function serviceOver(given: Case = {}) {
       },
     },
   );
-  return { service, saved, unrun, done, asked, seen, ran: () => ran };
+  return { service, saved, unrun, done, asked, read, seen, ran: () => ran };
 }
 
 const fileRead = (path: string): FileRead => ({
@@ -243,18 +248,34 @@ const call = (toolName = 'echo') => ({
   toolCallId: 'call',
 });
 
+/** A call as plain data, as a turn asks it of its attempt. */
+const inputOf = (
+  toolName?: string,
+  filesRead: readonly FileRead[] = [],
+): ToolCallInput => ({
+  attemptId: 'attempt',
+  executionRef: 'run',
+  scope: {
+    own: scope.own,
+    references: scope.references,
+    skillVersionIds: scope.skillVersionIds,
+    nextPolicy: scope.nextPolicy,
+    mode: 'scripted',
+  },
+  call: call(toolName),
+  filesRead,
+});
+
 /** One service and its call, not yet run, stopped from outside or not. */
-async function callOf(given: Case, toolName?: string) {
+function callOf(given: Case, toolName?: string) {
   const made = serviceOver(given);
-  const bound = await made.service.bind(scope);
   const outer = new AbortController();
   if (given.stoppedBy !== undefined) {
     outer.abort(given.stoppedBy);
   }
-  const cancellation = new AttemptCancellation(outer.signal);
-  const run = (filesRead: readonly FileRead[] = []) =>
-    bound.invoke(call(toolName), { cancellation, filesRead });
-  return { ...made, bound, cancellation, run };
+  const run = (filesRead?: readonly FileRead[]) =>
+    made.service.answerCall(inputOf(toolName, filesRead), outer.signal);
+  return { ...made, run };
 }
 
 const invoke = async (
@@ -262,17 +283,17 @@ const invoke = async (
   toolName?: string,
   filesRead: readonly FileRead[] = [],
 ) => {
-  const made = await callOf(given, toolName);
+  const made = callOf(given, toolName);
   return { ...made, ...(await made.run(filesRead)) };
 };
 
 it('SP-57 a call runs, and its result is kept with its row', async () => {
-  const { outcome, saved, bound } = await invoke({});
+  const { outcome, saved, service } = await invoke({});
   const [record] = saved;
   assert.ok(record);
   assert.deepEqual(outcome, { kind: 'ok', output: { said: 'hi' } });
   assert.deepEqual(
-    bound.bindings.map((binding) => binding.name),
+    (await service.bind(scope)).map((binding) => binding.name),
     ['echo', 'submit', 'read_file'],
   );
   assert.equal(record.state, 'applied');
@@ -282,9 +303,9 @@ it('SP-57 a call runs, and its result is kept with its row', async () => {
 it('SP-64 whether the attempt may go on is asked before each call runs', async () => {
   const going = await invoke({});
   assert.deepEqual(going.asked, [0]);
-  assert.equal(going.cancellation.isCancelled, false);
+  assert.equal(going.withdrawn, false);
   const withdrawn = await invoke({ withdrawn: true });
-  assert.equal(withdrawn.cancellation.isCancelled, true);
+  assert.equal(withdrawn.withdrawn, true);
 });
 
 it('SP-180 SP-92 a call that ran is announced once it is recorded, and one that did not run is not', async () => {
@@ -427,7 +448,7 @@ it('SP-248 a submission already sealed is answered as accepted before the permis
   assert.deepEqual(unrecorded.outcome, accepted);
   assert.equal(unrecorded.ran(), 0);
   assert.ok(!unrecorded.done.includes('permission?'));
-  assert.equal(unrecorded.cancellation.isCancelled, false);
+  assert.equal(unrecorded.withdrawn, false);
   assert.deepEqual(
     unrecorded.saved.map((r) => [r.tool, r.state, r.resultTextId]),
     [['submit', 'applied', 'result-text']],
@@ -454,7 +475,7 @@ it('SP-248 SP-64 without this execution’s seal the permission is asked before 
     // Another execution's seal is none of this one's: `hasSealed` is false for it.
     const other = await invoke({ withdrawn: true }, toolName);
     assert.equal(other.done[0], 'permission?');
-    assert.equal(other.cancellation.isCancelled, true);
+    assert.equal(other.withdrawn, true);
   }
   // A submission that was refused stays refused, sealed by a later call or not.
   const refused = await invoke(
@@ -498,10 +519,7 @@ const failedBeforeEffect = {
 } as const;
 
 it('SP-57 a write that failed before any effect ends its step with an error, leaves no record, and runs again', async () => {
-  const made = await callOf(
-    { result: failedBeforeEffect, once: true },
-    'submit',
-  );
+  const made = callOf({ result: failedBeforeEffect, once: true }, 'submit');
   await assert.rejects(made.run(), /submit failed before it had any effect/);
   assert.equal(made.saved.length, 0);
   assert.ok(!made.done.includes('announce story'));
@@ -514,7 +532,7 @@ it('SP-57 a write that failed before any effect ends its step with an error, lea
 });
 
 it('SP-57 a read that failed with an operation error leaves no record either', async () => {
-  const made = await callOf({ result: failedBeforeEffect }, 'echo');
+  const made = callOf({ result: failedBeforeEffect }, 'echo');
   await assert.rejects(made.run(), /echo failed before it had any effect/);
   assert.deepEqual(made.saved, []);
 });
@@ -522,7 +540,7 @@ it('SP-57 a read that failed with an operation error leaves no record either', a
 it('SP-64 a call stopped from outside before any effect ends with the reason it was stopped with', async () => {
   const reason = new Error('the Worker shuts down');
   for (const result of [cancelled, failedBeforeEffect]) {
-    const made = await callOf({ result, stoppedBy: reason }, 'submit');
+    const made = callOf({ result, stoppedBy: reason }, 'submit');
     await assert.rejects(made.run(), (error) => error === reason);
     assert.deepEqual(made.saved, []);
   }
@@ -571,10 +589,7 @@ it('SP-57 SP-204 a failed call of an erased story is still answered', async () =
 
 it('SP-57 a call cancelled from outside before any effect leaves no record; a withdrawn one does', async () => {
   const reason = new Error('the Worker shuts down');
-  const outside = await callOf(
-    { result: cancelled, stoppedBy: reason },
-    'echo',
-  );
+  const outside = callOf({ result: cancelled, stoppedBy: reason }, 'echo');
   await assert.rejects(outside.run(), (error) => error === reason);
   assert.deepEqual(outside.saved, []);
   assert.ok(!outside.done.includes('announce story'));
@@ -638,13 +653,13 @@ it('SP-249 a committed copy without a result to keep still replaces the refusal 
 
 it('SP-54 a call is given the files read and returns them, and keeps none itself', async () => {
   const made = serviceOver();
-  const bound = await made.service.bind(scope);
-  const cancellation = new AttemptCancellation(new AbortController().signal);
-  const ask = async (effectKey: string, filesRead: readonly FileRead[]) =>
-    await bound.invoke(
-      { ...call('read_file'), effectKey },
-      { cancellation, filesRead },
+  const ask = async (effectKey: string, filesRead: readonly FileRead[]) => {
+    const input = inputOf('read_file', filesRead);
+    return await made.service.answerCall(
+      { ...input, call: { ...input.call, effectKey } },
+      new AbortController().signal,
     );
+  };
   const first = await ask('attempt:e0', [fileRead('a.md')]);
   assert.deepEqual(first.filesRead, [fileRead('a.md'), fileRead('b.md')]);
   await ask('attempt:e1', []);
@@ -656,4 +671,33 @@ it('SP-54 a call answered from its record returns the files it was given', async
     fileRead('a.md'),
   ]);
   assert.deepEqual(filesRead, [fileRead('a.md')]);
+});
+
+it('SP-64 SP-207 each call reads its attempt and asks its permission again, whatever its input carries', async () => {
+  const made = callOf({});
+  await made.run();
+  await made.run();
+  const execution = { attemptId: 'attempt', executionRef: 'run' };
+  assert.deepEqual(made.read, [
+    [execution, 'scripted'],
+    [execution, 'scripted'],
+  ]);
+  assert.equal(made.asked.length, 2);
+});
+
+/** The value as it arrives over JSON, which must be the value that was sent. */
+function overJson<Value>(value: Value): Value {
+  const arrived: unknown = JSON.parse(JSON.stringify(value));
+  assert.deepEqual(arrived, value);
+  return arrived;
+}
+
+it('SP-242 a call and its answer go through JSON and come back equal', async () => {
+  const answer = overJson(
+    await serviceOver().service.answerCall(
+      overJson(inputOf('read_file', [fileRead('a.md')])),
+      new AbortController().signal,
+    ),
+  );
+  assert.deepEqual(answer.filesRead, [fileRead('a.md'), fileRead('b.md')]);
 });
