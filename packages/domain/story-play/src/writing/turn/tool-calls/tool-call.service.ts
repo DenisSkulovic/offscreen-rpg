@@ -29,7 +29,7 @@ import {
   type StoredOutcome,
 } from './tool-call.rules.js';
 import { ToolSpanState } from './tool-span.state.js';
-import type { ToolStepAnswer } from '../turn.types.js';
+import type { ToolStepAnswer, UnrunCall } from '../turn.types.js';
 
 type Invoked = Awaited<ReturnType<LocalToolBinding['invoke']>>;
 type Recorded = NonNullable<Awaited<ReturnType<ToolCallRepository['find']>>>;
@@ -38,13 +38,6 @@ type Recorded = NonNullable<Awaited<ReturnType<ToolCallRepository['find']>>>;
 export interface CallScope {
   readonly storyId: string;
   readonly attemptId: string;
-}
-
-/** A call a model answer proposed and nothing ran. */
-export interface UnrunCall {
-  readonly effectKey: string;
-  readonly tool: string;
-  readonly input: unknown;
 }
 
 /** One tool call of an attempt, as plain data. */
@@ -158,27 +151,20 @@ export class ToolCallService {
     return await this.bindTools({ ...scope, filesRead: new Map() });
   }
 
-  /** The calls of an answer that is not used are recorded as never run (SP-69). */
+  /** Records calls that never ran, each once, with a digest of its input only (SP-69, SP-250). */
   async recordNotInvoked(
     scope: CallScope,
     calls: readonly UnrunCall[],
   ): Promise<void> {
-    if (calls.length === 0) {
-      return;
-    }
-    const known = await this.records.listKnownKeys(
-      scope.attemptId,
-      calls.map((c) => c.effectKey),
-    );
-    const fresh = calls
-      .filter((c) => !known.has(c.effectKey))
-      .map(({ effectKey, tool, input }) => ({
-        effectKey,
-        tool,
-        inputDigest: digestCall(tool, input),
-      }));
-    if (fresh.length > 0) {
-      await this.records.saveNotInvoked(scope, fresh);
+    if (calls.length > 0) {
+      await this.records.saveNotInvoked(
+        scope,
+        calls.map(({ effectKey, tool, input }) => ({
+          effectKey,
+          tool,
+          inputDigest: digestCall(tool, input),
+        })),
+      );
     }
   }
 

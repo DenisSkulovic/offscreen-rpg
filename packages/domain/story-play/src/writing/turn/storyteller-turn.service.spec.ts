@@ -157,6 +157,7 @@ it('SP-60 a turn whose submission is accepted is sealed, with its calls counted'
     turnCode: 'ok',
     tally: { toolCalls: 2, refusedCalls: 0 },
     refused: [],
+    unrun: [],
   });
   assert.deepEqual(done, ['write_file', 'submit']);
 });
@@ -263,6 +264,23 @@ it('SP-226 a refused call of a name that is no tool of the turn is called unknow
     isCancelled: () => false,
   });
   assert.equal(finished.refused[0]?.tool, 'unknown');
+});
+
+it('SP-250 every call that never ran is answered with the turn, under its step and place, and a name that is no tool is called unknown', async () => {
+  const batch = Array.from({ length: 17 }, () => 'write_file');
+  const over = await conducted({ steps: [batch, ['submit']] });
+  assert.deepEqual(
+    over.finished.unrun,
+    batch.map((name, place) => ({
+      effectKey: `attempt:s1:c${String(place)}`,
+      tool: name,
+      input: {},
+    })),
+  );
+  const unoffered = await conducted({ steps: [['made_up']] });
+  assert.deepEqual(unoffered.finished.unrun, [
+    { effectKey: 'attempt:s1:c0', tool: 'unknown', input: {} },
+  ]);
 });
 
 it('SP-46 a failed model call says why the turn failed', async () => {

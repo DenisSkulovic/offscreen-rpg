@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { storyToolCall } from '../../../db/tables/record.table.js';
 
@@ -39,53 +39,29 @@ export class ToolCallRepository {
     return row;
   }
 
-  async listKnownKeys(
-    attemptId: string,
-    effectKeys: string[],
-  ): Promise<Set<string>> {
-    const existing = await this.db
-      .select({ key: storyToolCall.effectKey })
-      .from(storyToolCall)
-      .where(
-        and(
-          eq(storyToolCall.attemptId, attemptId),
-          inArray(storyToolCall.effectKey, effectKeys),
-        ),
-      );
-    return new Set(existing.map((r) => r.key));
-  }
-
+  /** A call that is recorded already stays as it is, so the end of a turn can be repeated (SP-250). */
   async saveNotInvoked(
     scope: { readonly storyId: string; readonly attemptId: string },
     calls: readonly NotInvokedRow[],
   ): Promise<void> {
     const { storyId, attemptId } = scope;
-    await this.db.insert(storyToolCall).values(
-      calls.map((c) => ({
-        storyId,
-        attemptId,
-        effectKey: c.effectKey,
-        tool: c.tool,
-        inputDigest: c.inputDigest,
-        state: 'not_invoked',
-      })),
-    );
+    await this.db
+      .insert(storyToolCall)
+      .values(
+        calls.map((c) => ({
+          storyId,
+          attemptId,
+          effectKey: c.effectKey,
+          tool: c.tool,
+          inputDigest: c.inputDigest,
+          state: 'not_invoked',
+        })),
+      )
+      .onConflictDoNothing();
   }
 
-  /**
-   * A call that never ran may be recorded meanwhile, without the story's lock; that row, which holds
-   * no result, takes this one's.
-   */
   async save(tx: Tx, record: CallRecord): Promise<void> {
-    const { state, resultTextId } = record;
-    await tx
-      .insert(storyToolCall)
-      .values(record)
-      .onConflictDoUpdate({
-        target: [storyToolCall.attemptId, storyToolCall.effectKey],
-        set: { state, resultTextId },
-        setWhere: isNull(storyToolCall.resultTextId),
-      });
+    await tx.insert(storyToolCall).values(record);
   }
 
   /**

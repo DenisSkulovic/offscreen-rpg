@@ -49,6 +49,8 @@ interface Case {
   readonly withdrawn?: boolean;
   /** The run is stopped from outside while the model is called, with this reason. */
   readonly stoppedBy?: Error;
+  /** The tools the step offers; a final step offers `submit` alone. */
+  readonly exposure?: readonly string[];
 }
 
 const writeFile = bindLocalTool(
@@ -154,7 +156,7 @@ function stepOver(given: Case) {
     stepId: given.stepId ?? 'turn-s3',
     instructions: '',
     messages: [],
-    exposure: [],
+    exposure: given.exposure ?? ['write_file'],
     finalOnly: false,
     terminal: { tool: 'submit' },
     remaining: { deadlineAt: 0, inputTokens: 0, outputTokens: 0 },
@@ -218,20 +220,39 @@ it('SP-181 MEX-58 a piece the host does not take is answered as refused, which t
   assert.deepEqual(made.answered, [false]);
 });
 
-it('SP-69 the tool calls of a failed answer are recorded as never run, under the step that proposed them', async () => {
+it('SP-69 SP-250 the tool calls of a failed answer are recorded as never run, each under its step and place', async () => {
   const made = stepOver({
     answer: {
       kind: 'failed',
       reason: 'cancelled',
       unusedCalls: [
         { toolCallId: 'call-1', toolName: 'write_file', input: { path: 'a' } },
+        { toolCallId: 'call-1', toolName: 'made_up', input: {} },
       ],
     },
   });
   const answer = await made.generate();
   assert.equal(answer.failure, 'cancelled');
   assert.deepEqual(made.unrun, [
-    { effectKey: 'step-3:call-1', tool: 'write_file', input: { path: 'a' } },
+    { effectKey: 'turn-s3:c0', tool: 'write_file', input: { path: 'a' } },
+    { effectKey: 'turn-s3:c1', tool: 'unknown', input: {} },
+  ]);
+});
+
+it('SP-250 a discarded call of a tool of the turn keeps its name, also from a final step that did not offer it', async () => {
+  const made = stepOver({
+    exposure: ['submit'],
+    answer: {
+      kind: 'failed',
+      reason: 'cancelled',
+      unusedCalls: [
+        { toolCallId: 'call-1', toolName: 'write_file', input: {} },
+      ],
+    },
+  });
+  await made.generate();
+  assert.deepEqual(made.unrun, [
+    { effectKey: 'turn-s3:c0', tool: 'write_file', input: {} },
   ]);
 });
 
@@ -250,7 +271,11 @@ it('SP-181 SP-69 a step is numbered by all the digits that end its name', async 
   await made.generate();
   assert.deepEqual(made.offered, [['attempt-1', 12, 'The door ']]);
   assert.deepEqual(made.unrun, [
-    { effectKey: 'step-12:call-1', tool: 'write_file', input: { path: 'a' } },
+    {
+      effectKey: 'turns-of-s2:s12:c0',
+      tool: 'write_file',
+      input: { path: 'a' },
+    },
   ]);
 });
 

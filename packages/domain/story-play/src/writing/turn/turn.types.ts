@@ -57,9 +57,20 @@ export interface RefusedCall {
   readonly atMs: number;
 }
 
+/** A call a model answer proposed and nothing ran (SP-250). */
+export interface UnrunCall {
+  /** `<step id>:c<place>`: its step and its place in the answer. No call that runs has such a key. */
+  readonly effectKey: string;
+  /** The name of a tool of the turn, otherwise `unknown`. */
+  readonly tool: string;
+  /** Only its digest is kept. */
+  readonly input?: unknown;
+}
+
 /** How the turn ended. */
 export type FinishedTurn = TurnEnd & {
   readonly turnCode: TurnCode;
   readonly tally: Readonly<CallTally>;
   readonly refused: readonly RefusedCall[];
+  readonly unrun: readonly UnrunCall[];
 };

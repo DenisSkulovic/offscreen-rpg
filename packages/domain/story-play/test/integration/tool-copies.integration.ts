@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, it } from 'vitest';
 import { z } from 'zod';
 import type { LocalToolBinding } from '@offscreen/agents/composition';
-import { storedTextId } from '../../src/story/stored-text.rules.js';
 import { ToolCallService } from '../../src/writing/turn/tool-calls/tool-call.service.js';
 import { partsOf } from '../fixtures/parts.js';
 import { provision, type Harness } from '../fixtures/harness.js';
@@ -245,28 +244,19 @@ it('SP-57 a read recorded without a result is run again, and the result it then 
   assert.deepEqual(await replayed(), { kind: 'ok', output: 'file text' });
 });
 
-it('SP-57 a result saved over a row recorded as never run meanwhile is not dropped', async () => {
+it('SP-250 calls that never ran are kept once, however often they are recorded', async () => {
   const attempt = await admitted();
-  const { calls, texts, access } = partsOf(h.internals.config);
-  const identity = { ...attempt, effectKey: 'k', tool: 'write_file' };
-  const digest = '0'.repeat(64);
-  await calls.saveNotInvoked(attempt, [
-    { effectKey: 'k', tool: 'write_file', inputDigest: digest },
-  ]);
-  const prepared = await texts.prepareText('the result');
-  await access.inTransaction(async (tx) => {
-    const resultTextId = storedTextId(
-      attempt.storyId,
-      await texts.putTexts(tx, attempt.storyId, [prepared]),
-    );
-    await calls.save(tx, {
-      ...identity,
-      inputDigest: digest,
-      state: 'applied',
-      resultTextId,
-    });
-  });
-  const row = await calls.find(attempt.attemptId, 'k');
-  assert.equal(row?.state, 'applied');
-  assert.ok(row.resultTextId !== null);
+  const { calls } = partsOf(h.internals.config);
+  const unrun = [
+    { effectKey: 's1:c0', tool: 'unknown', inputDigest: '0'.repeat(64) },
+  ];
+  await calls.saveNotInvoked(attempt, unrun);
+  await calls.saveNotInvoked(attempt, unrun);
+  assert.deepEqual(
+    await h.rows(
+      'select effect_key, state from story_tool_call where attempt_id = $1',
+      [attempt.attemptId],
+    ),
+    [{ effect_key: 's1:c0', state: 'not_invoked' }],
+  );
 });

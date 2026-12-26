@@ -38,11 +38,19 @@ const sealed: FinishedTurn = {
   turnCode: 'ok',
   tally,
   refused: [],
+  unrun: [],
 };
 const failedTurn = (
   reason: 'deadline' | 'model_failure',
   turnCode: 'deadline' | 'generation-failed',
-): FinishedTurn => ({ kind: 'failed', reason, turnCode, tally, refused: [] });
+): FinishedTurn => ({
+  kind: 'failed',
+  reason,
+  turnCode,
+  tally,
+  refused: [],
+  unrun: [],
+});
 const scope = {
   own: { collectionId: 'library', edition: 0 },
   references: [],
@@ -68,6 +76,8 @@ interface Answers {
   readonly publication?: PublishOutcome;
   readonly failed?: FailedAttempt;
   readonly withdrawn?: boolean;
+  /** The calls that never ran cannot be saved, with this error. */
+  readonly unrunLost?: Error;
   /** The run is stopped from outside while the attempt's permission is read, with this reason. */
   readonly runAborted?: Error;
 }
@@ -126,6 +136,17 @@ function composed(answers: Answers) {
     },
     {
       bind: () => answer(['tools'], [submit]),
+      recordNotInvoked: (
+        { attemptId }: { readonly attemptId: string },
+        calls: readonly unknown[],
+      ) => {
+        if (calls.length > 0) {
+          done.push(['unrun', attemptId, calls]);
+        }
+        return answers.unrunLost === undefined
+          ? Promise.resolve()
+          : Promise.reject(answers.unrunLost);
+      },
     },
     {
       requireWriter: (mode) => {
@@ -364,6 +385,41 @@ it('SP-257 SP-253 an end that is found recorded already writes no span of the tu
   }
 });
 
-it.todo(
-  'SP-250 every proposed call that never ran is recorded once, under an identity of its own',
-);
+const unrun = [{ effectKey: 'attempt:s1:c0', tool: 'submit', input: {} }];
+
+it('SP-250 the calls that never ran are recorded after the attempt has ended, however it ends', async () => {
+  const cases: readonly [Answers, string][] = [
+    [{ turn: { ...sealed, unrun } }, 'publish'],
+    [{ turn: { ...failedTurn('deadline', 'deadline'), unrun } }, 'fail'],
+  ];
+  for (const [given, end] of cases) {
+    const { done } = await write(given);
+    assert.equal(String(done.at(-2)).split(',')[0], end);
+    assert.deepEqual(done.at(-1), ['unrun', 'attempt', unrun]);
+  }
+});
+
+it('SP-250 SP-257 a record that fails leaves the passage published, and the repeated finish records the calls and writes no span', async () => {
+  const lost = new Error('the database is gone');
+  const first = composed({ unrunLost: lost });
+  const names = { attemptId: 'attempt', executionRef: 'run-1' };
+  const prepared = await first.service.prepare(names, first.execution.signal);
+  assert.equal(prepared.kind, 'turn');
+  const { span } = prepared;
+  const finished = { ...sealed, unrun };
+  await assert.rejects(
+    first.service.finish({ ...names, mode: 'scripted', span, finished }),
+    (error) => error === lost,
+  );
+  assert.equal(String(first.done.at(-2)).split(',')[0], 'publish');
+  assert.equal(turnSpans().length, 1);
+
+  exporter.reset();
+  const { end, done } = await write({
+    turn: finished,
+    publication: { state: 'published', passage: 3, foundEnded: true },
+  });
+  assert.deepEqual(end, { state: 'published', passage: 3 });
+  assert.deepEqual(done.at(-1), ['unrun', 'attempt', unrun]);
+  assert.deepEqual(turnSpans(), []);
+});
