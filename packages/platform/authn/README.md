@@ -50,7 +50,7 @@ The integration tests need PostgreSQL ([check and test a change](../../../docs/g
 
 ## Known gaps
 
-- **Display settings** are accepted and not built (AN-54 to AN-57, AN-70).
+- **Display settings** are accepted and not built (AN-54 to AN-56, AN-70).
 - **Defects** and open questions are in the [requirement set](REQUIREMENTS.md#open-questions).
 - **Paths outside the API.** The API never records URLs, so the tag in `?owner=` and the parameters of the callback do not reach its telemetry. Whether Web, the ingress or other telemetry record them is not proven.
 - **AN-46** is exercised only through the API's shutdown test.

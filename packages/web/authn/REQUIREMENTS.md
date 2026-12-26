@@ -87,5 +87,5 @@ Authentication screens are exactly these files ([what this section is](../../../
 - Password accounts, account creation forms and password recovery: sign-in is through the provider only ([first contact](../../../docs/product/experience/first-contact.md#not-required)).
 - Self-service deletion or export of personal data: handled by authorized people, and no unit exposes erasure until it is decided ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
 - Cross-site request forgery protection: the server's trusted-origin check and cookie attributes ([Authn](../../platform/authn/REQUIREMENTS.md)).
-- Storing and validating settings, and rendering them on the first paint: [Authn](../../platform/authn/REQUIREMENTS.md) (AN-54 to AN-57) and [WEB-50](../../../apps/web/REQUIREMENTS.md).
+- Storing and validating settings, and rendering them on the first paint: [Authn](../../platform/authn/REQUIREMENTS.md) (AN-54 to AN-56, AN-70) and [WEB-50](../../../apps/web/REQUIREMENTS.md).
 - A story's own adjustments menu: the story screen ([settings, a story's adjustments](../../../docs/product/experience/settings.md#a-storys-adjustments)).
