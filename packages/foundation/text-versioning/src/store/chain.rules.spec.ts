@@ -64,7 +64,7 @@ test.each([
   { base: makeBase({ depth: 32 }), at: 'the depth limit' },
   { base: makeBase({ liveDependents: 16 }), at: 'the dependent limit' },
   { base: makeBase({ chainBytes: 1991 }), at: 'the chain bytes limit' },
-])('TV-29 TV-61 TV-62 a delta on a base at $at is not kept', ({ base }) => {
+])('TV-29 TV-61 a delta on a base at $at is not kept', ({ base }) => {
   expect(keepsDelta(makeItem(10), base)).toBe(false);
 });
 
@@ -74,7 +74,7 @@ test.each([
   { fullBytes: 300, kept: false },
   { fullBytes: undefined, kept: false },
 ])(
-  'TV-29 TV-61 TV-62 a delta of 300 bytes beside a full frame of $fullBytes is kept: $kept',
+  'TV-29 TV-61 a delta of 300 bytes beside a full frame of $fullBytes is kept: $kept',
   ({ fullBytes, kept }) => {
     expect(keepsDelta(makeItem(300, fullBytes), makeBase())).toBe(kept);
   },
