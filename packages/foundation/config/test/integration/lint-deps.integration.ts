@@ -82,7 +82,20 @@ test('CFG-10 CFG-26 it checks only its own workspace; --all checks every workspa
   assert.match(all.stdout, /no-forbidden: packages\/a\/two\/src\/importer\.ts/);
 });
 
-test.todo('CFG-49 --all checks the scripts that no list of a workspace names');
+test('CFG-26 --all exits 0 when no workspace breaks a rule', () => {
+  const root = repository({
+    'packages/a/one/package.json': '{}',
+    'packages/a/one/src/index.ts': 'export const x = 1;\n',
+    'packages/a/two/package.json': '{}',
+    'packages/a/two/src/index.ts': 'export const y = 1;\n',
+  });
+  const { status, stdout, stderr } = run(root, '--all');
+  assert.equal(status, 0, stdout + stderr);
+});
+
+test.todo('CFG-51 the folders of the commands are checked with this package');
+
+test.todo('CFG-49 --all checks the files that belong to no workspace');
 
 test('CFG-11 it refuses whatever the number of violations, 256 included', () => {
   const files: Record<string, string> = {

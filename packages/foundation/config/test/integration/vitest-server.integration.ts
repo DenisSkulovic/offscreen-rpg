@@ -119,11 +119,12 @@ test('finds them back', () => {
   assert.equal(unit.status, 0, unit.stdout + unit.stderr);
 });
 
-test('CFG-20 coverage counts a source file no test loads, and no spec', () => {
+test('CFG-20 coverage counts a source file no test loads, and no test', () => {
   const root = workspace({
     'src/a.ts': 'export const a = 1;\n',
     'src/forgotten.ts': 'export const forgotten = 1;\n',
     'src/a.spec.ts': `import { a } from './a';\n${passing('spec')}void a;\n`,
+    'src/a.integration.ts': passing('integration'),
   });
   const unit = run(root, 'unit', '--coverage.enabled');
   assert.equal(unit.status, 0, unit.stdout + unit.stderr);
