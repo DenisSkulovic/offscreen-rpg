@@ -285,7 +285,7 @@ export class LibraryService {
       : { items, next: last.documentId };
   }
 
-  /** Where the document stands in the list; none for any id the list does not show (SP-96). */
+  /** Where the document stands in the list; none for any id the list does not show (SP-306). */
   private async findUnmaskedPath(
     tx: Tx,
     ref: EditionRef,

@@ -105,7 +105,7 @@ test('WRK-52: previews are offered only on their own connection', async () => {
   ]);
 });
 
-test('SP-221: costs are corrected from the suppliers of the role, and images kept in its storage', () => {
+test('SP-316: costs are corrected from the suppliers of the role, and images kept in its storage', () => {
   const suppliers: Given['suppliers'] = [];
   const { config, storage } = configured({ suppliers });
   assert.equal(config.suppliers, suppliers);

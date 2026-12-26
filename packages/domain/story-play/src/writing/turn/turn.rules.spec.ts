@@ -26,7 +26,7 @@ it('SP-46 a turn that met its deadline, was cancelled or lost its model says so,
   }
 });
 
-it('SP-46 SP-60 work that ran out is a work limit, and an invalid proposal only when its last work was a refused submission', () => {
+it('SP-275 SP-60 work that ran out is a work limit, and an invalid proposal only when its last work was a refused submission', () => {
   for (const code of [
     'step-limit',
     'context-limit',

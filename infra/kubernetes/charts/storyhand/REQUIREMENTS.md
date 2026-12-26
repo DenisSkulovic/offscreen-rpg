@@ -73,7 +73,7 @@ Each of these stops the rendering, so nothing is applied.
 - **WL-3** Rolling updates never take a ready replica away before its replacement is ready, so the old and new versions serve together during a rollout. (for WL-P1)
 - **WL-16** Each Web and API Pod is taken out of routing before its process receives `SIGTERM`: before the signal, a delay runs that is longer than the cluster needs to stop sending it requests.
   The grace period minus the delay still holds the time that the application gives its open requests. (for WL-P1)
-- **WL-17** The Worker's termination grace period exceeds its drain deadline, its cancellation time and its cleanup together, and the chart sets the drain deadline and the cancellation time in the Worker's environment.
+- **WL-17** The Worker's termination grace period exceeds its drain deadline, its cancellation time, cleanup and sending of telemetry together, and the chart sets the first three in the Worker's environment.
   Without it, the kubelet would kill the Worker in the middle of a passage. (for WL-P1)
 - **WL-27** Once the new Worker is ready, new work goes to its build. (not built)
   Without it, no turn would be written at all, because a build gets no work until it is made the current one. (for WL-P1, WL-P4)
@@ -164,13 +164,13 @@ None: every rule that always holds stands under Required behavior, beside the pr
 
 ## Bounds
 
-| Policy value          | Value                                                                                                            | Serves       |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------ |
-| Web and API, stopping | A 5 s delay inside a 30 s grace period, which leaves 25 s for their drain deadline of 20 s                       | WL-16        |
-| Worker, stopping      | A 420 s grace period: `WORKER_SHUTDOWN_GRACE_MS` 360000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, and 30 s for cleanup | WL-17        |
-| Trusted proxies       | `API_TRUSTED_PROXY_HOPS` 1                                                                                       | WL-19        |
-| Billing repair        | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later                                | WL-22, WL-23 |
-| Migration Job         | Stopped after 5 minutes                                                                                          | WL-8         |
+| Policy value          | Value                                                                                                                                                              | Serves       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| Web and API, stopping | A 5 s delay inside a 30 s grace period, which leaves 25 s for their drain deadline of 20 s                                                                         | WL-16        |
+| Worker, stopping      | A 420 s grace period: `WORKER_SHUTDOWN_GRACE_MS` 360000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, `WORKER_SHUTDOWN_CLEANUP_MS` 20000, 5 s for telemetry and 5 s to spare | WL-17        |
+| Trusted proxies       | `API_TRUSTED_PROXY_HOPS` 1                                                                                                                                         | WL-19        |
+| Billing repair        | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later                                                                                  | WL-22, WL-23 |
+| Migration Job         | Stopped after 5 minutes                                                                                                                                            | WL-8         |
 
 ## Best effort
 

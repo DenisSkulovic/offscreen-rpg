@@ -7,7 +7,7 @@ import { normalize } from '../turn/workspace/workspace.rules.js';
 import { toLibraryChanges, toManager } from './library-change.mapper.js';
 import { changeProblems } from './proposal-path.rules.js';
 
-/** SP-62: the fields whose text the story cannot store, the sealed proposal included. */
+/** SP-292: the fields whose text the story cannot store, the sealed proposal included. */
 export function unstorableText(value: unknown, at = ''): string[] {
   if (typeof value === 'string') {
     return value.includes('\0') ? [`${at}: holds a NUL character`] : [];
@@ -125,7 +125,7 @@ export interface LibraryState {
 }
 
 /**
- * SP-62: what the Library would refuse in the changes: names that contradict it or copy it, else
+ * SP-294 to SP-298: what the Library would refuse in the changes: names that contradict it or copy it, else
  * what Document Collections' own rules refuse in the edition they make.
  */
 export function editionProblems(

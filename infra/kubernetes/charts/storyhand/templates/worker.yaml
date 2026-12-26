@@ -18,7 +18,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      # Drain 360 s, cancellation 30 s and 30 s of cleanup fit inside it (WL-17).
+      # Drain 360 s, cancellation 30 s, cleanup 20 s and 5 s of telemetry fit inside it (WL-17).
       terminationGracePeriodSeconds: 420
       securityContext: {{ include "storyhand.podSecurity" (dict "uid" 1000) | nindent 8 }}
       containers:
@@ -37,6 +37,7 @@ spec:
             - {name: HEALTH_PORT, value: "8081"}
             - {name: WORKER_SHUTDOWN_GRACE_MS, value: "360000"}
             - {name: WORKER_SHUTDOWN_CANCEL_MS, value: "30000"}
+            - {name: WORKER_SHUTDOWN_CLEANUP_MS, value: "20000"}
             - name: TEMPORAL_ADDRESS
               value: {{ required "temporal.address is required" .Values.temporal.address | quote }}
             - {name: TEMPORAL_NAMESPACE, value: {{ .Values.temporal.namespace | quote }}}

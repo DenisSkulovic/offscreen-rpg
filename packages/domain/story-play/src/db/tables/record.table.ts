@@ -137,7 +137,7 @@ export const storyDocumentClass = pgTable(
   ],
 );
 
-/** Every development inspection read or stream, written before the read it audits (SP-141). */
+/** Every development inspection read or stream, written before the read it audits (SP-323). */
 export const storyInspectionAudit = pgTable(
   'story_inspection_audit',
   {

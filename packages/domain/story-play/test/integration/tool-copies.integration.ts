@@ -199,7 +199,7 @@ const cancelled: LocalToolBinding['invoke'] = () =>
     disposition: { kind: 'known-no-effect' },
   });
 
-it('SP-57 a call whose first copy was cancelled from outside runs again, a read and a write alike', async () => {
+it('SP-280 a call whose first copy was cancelled from outside runs again, a read and a write alike', async () => {
   for (const kind of ['read', 'write'] as const) {
     const attempt = await admitted();
     await assert.rejects(copy(attempt, kind, cancelled));
@@ -208,7 +208,7 @@ it('SP-57 a call whose first copy was cancelled from outside runs again, a read 
   }
 });
 
-it('SP-57 a call whose first copy failed before its effect leaves no record and runs again', async () => {
+it('SP-280 a call whose first copy failed before its effect leaves no record and runs again', async () => {
   for (const kind of ['read', 'write'] as const) {
     const attempt = await admitted();
     const failing = copy(attempt, kind, () =>
@@ -229,7 +229,7 @@ it('SP-57 a call whose first copy failed before its effect leaves no record and 
   }
 });
 
-it('SP-57 a read recorded without a result is run again, and the result it then has is kept', async () => {
+it('SP-283 a read recorded without a result is run again, and the result it then has is kept', async () => {
   const attempt = await admitted();
   const failing = copy(attempt, 'read', () =>
     Promise.resolve({

@@ -3,8 +3,14 @@ import { onTestFinished, test, vi } from 'vitest';
 import { settled } from '../../test/fixtures/turns.js';
 import { StopState } from './stop.state.js';
 
+function bounded(ms: number): StopState {
+  const stop = new StopState();
+  stop.limit(ms);
+  return stop;
+}
+
 test('WRK-19: a shutdown is asked for once', () => {
-  const stop = new StopState(1_000);
+  const stop = bounded(1_000);
   assert.equal(stop.requested, false);
   assert.equal(stop.request(), true);
   assert.equal(stop.requested, true);
@@ -15,7 +21,7 @@ test('WRK-19: a shutdown is asked for once', () => {
 test('WRK-21: a stop expires at its bound, counted from the first request', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => void vi.useRealTimers());
-  const stop = new StopState(1_000);
+  const stop = bounded(1_000);
   stop.request();
   vi.advanceTimersByTime(600);
   stop.request();
@@ -32,7 +38,7 @@ test('WRK-21: a stop expires at its bound, counted from the first request', asyn
 test('WRK-21: a finished stop no longer expires', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => void vi.useRealTimers());
-  const stop = new StopState(1_000);
+  const stop = bounded(1_000);
   stop.request();
   stop.finish();
   vi.advanceTimersByTime(10_000);
@@ -43,11 +49,32 @@ test('WRK-21: a finished stop no longer expires', async () => {
 test('WRK-40: a finished stop reports the time since its first request, or none without one', () => {
   let now = 100;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
-  assert.equal(new StopState(1_000).finish(), undefined);
-  const stop = new StopState(1_000);
+  assert.equal(bounded(1_000).finish(), undefined);
+  const stop = bounded(1_000);
   stop.request();
   now += 30;
   stop.request();
   now += 20;
   assert.equal(stop.finish(), 50);
+});
+
+test('WRK-19 WRK-76: who waits for the stop is told once, at the request', () => {
+  const told: string[] = [];
+  const stop = new StopState();
+  stop.whenRequested(() => told.push('told'));
+  assert.equal(told.length, 0);
+  stop.request();
+  stop.request();
+  stop.finish();
+  assert.deepEqual(told, ['told']);
+});
+
+test('WRK-76: a stop asked for before it has a bound does not expire', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const stop = new StopState();
+  stop.request();
+  vi.advanceTimersByTime(10_000_000);
+  assert.equal(stop.timedOut, false);
+  stop.finish();
 });

@@ -5,7 +5,7 @@ export interface RecoveryLimits {
   readonly runTimeoutMs: number;
 }
 
-/** Other left work that the recovery pass runs beside the attempts (SP-221). */
+/** Other left work that the recovery pass runs beside the attempts (SP-317). */
 export type UpkeepTask = (
   limits: { readonly rows: number },
   signal: AbortSignal,

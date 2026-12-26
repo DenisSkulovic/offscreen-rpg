@@ -1,4 +1,4 @@
-// Specification: SP-140 (differences), SP-148 (change stream), SP-149, SP-251, SP-252 (preview
+// Specification: SP-140 (differences), SP-148 (change stream), SP-149, SP-252 (preview
 // batches).
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
@@ -109,7 +109,7 @@ describe('preview across processes', () => {
     return read;
   }
 
-  it('SP-251 the pieces of a preview are numbered within their model step, which each batch names', async () => {
+  it('SP-149 the pieces of a preview are numbered within their model step, which each batch names', async () => {
     const read = await batchesAfter(async (publisher) => {
       const first = publisher.openStep('a1', 1);
       await first('a');

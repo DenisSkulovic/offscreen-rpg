@@ -41,7 +41,7 @@ export class RecoveryService {
 
   /**
    * One bounded pass (SP-110): the unfinished attempts, then every other left work beside them,
-   * whatever becomes of the others (SP-221). The pass stops taking rows when `signal` aborts
+   * whatever becomes of the others (SP-317). The pass stops taking rows when `signal` aborts
    * (SP-114).
    */
   async recover(

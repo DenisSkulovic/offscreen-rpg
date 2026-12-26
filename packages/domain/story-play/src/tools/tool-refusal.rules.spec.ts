@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { refuse } from './tool-refusal.rules.js';
 
-it('SP-57: a Library refusal says what to do', () => {
+it('SP-285: a Library refusal says what to do', () => {
   for (const code of [
     'not-found',
     'unknown-library',
