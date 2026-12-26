@@ -767,7 +767,7 @@ case "$action" in
     pnpm --filter @offscreen/db build
     load_role migrate
     exec node "$ROOT/packages/foundation/db/dist/src/migrations/migrate.entry.js" \
-      "$ROOT/packages/foundation/db/migrations" ;;
+      "$ROOT/tools/db-migrations/migrations" ;;
   dev)
     arity 0 "$@"
     check_db

@@ -147,7 +147,7 @@ test('DEV-10 DEV-42 migrate hands the migrator only the migrator role plus the m
   const launcher = await createLauncher();
   const { log } = await launcher.succeeds(['migrate']);
   assert.match(log, /pnpm --filter @offscreen\/db build \[/);
-  const folder = join(launcher.tree, 'packages/foundation/db/migrations');
+  const folder = join(launcher.tree, 'tools/db-migrations/migrations');
   assert.ok(log.includes(`argv=${JSON.stringify([folder])} `), log);
   assertNames(
     environmentOf(log, 'MIGRATE '),

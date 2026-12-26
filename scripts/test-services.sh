@@ -86,7 +86,7 @@ objects=$(port "$name-objects" 8333)
 cat <<END
 export TEST_CONTAINERS=$name-postgres,$name-redis,$name-objects
 export DB_TEST_ADMIN_URL=postgres://postgres:local-test-only@127.0.0.1:$postgres/postgres
-export DB_TEST_MIGRATIONS=packages/foundation/db/migrations
+export DB_TEST_MIGRATIONS=tools/db-migrations/migrations
 export CACHE_TEST_ADMIN_URL=redis://127.0.0.1:$redis
 export CACHE_TEST_REDIS_URL=redis://e2e:local-test-only@127.0.0.1:$redis
 export OBJECT_STORAGE_TEST_ENDPOINT=http://127.0.0.1:$objects

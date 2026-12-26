@@ -24,7 +24,7 @@ Lexical hints are heuristic (they may match SQL comments and miss dynamic SQL). 
 
 ## Recovery and ordinary schema changes
 
-Migrations live in [`packages/foundation/db/migrations/`](../../packages/foundation/db/migrations/), starting from `0000_initial.sql`, and are generated from the registry in `src/index.ts`. The terminal snapshot and `test/fixtures/schema-baseline.json` digest track the live registry. Review generated SQL before applying to an owned disposable or dev-slot database. A migration written by hand needs its snapshot too, reviewed with it ([MIG-7](REQUIREMENTS.md#checking-the-history)).
+Migrations live in [`migrations/`](migrations), starting from `0000_initial.sql`: the journal `meta/_journal.json`, one SQL file for each entry and the snapshots, which are input of the generator and not deployment history. They are generated from the registry in `src/index.ts`. The terminal snapshot and `test/fixtures/schema-baseline.json` digest track the live registry. Review generated SQL before applying to an owned disposable or dev-slot database. A migration written by hand needs its snapshot too, reviewed with it ([MIG-7](REQUIREMENTS.md#checking-the-history)).
 
 ## Schema change PR template
 

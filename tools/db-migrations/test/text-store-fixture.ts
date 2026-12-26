@@ -33,10 +33,7 @@ import {
 
 const textEncoding = createTextEncoding();
 
-export const HISTORY = path.resolve(
-  __dirname,
-  '../../../packages/foundation/db/migrations',
-);
+export const HISTORY = path.resolve(__dirname, '../migrations');
 export const MIGRATION = '0027_text_store_cutover.sql';
 export const NEW_ONLY = [
   'collection_document_version_collection_id_body_text_id_fkey',

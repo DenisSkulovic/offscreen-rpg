@@ -3,11 +3,11 @@
 - **ID prefix:** `DB`
 - **Kind:** server package
 - **Owns:** the connection pool and native Drizzle client of each process that runs SQL, the semantics of its transactions, the shared database types, applying a history of migrations to one database, and that database's ledger.
-- **Does not own:** any domain table, query or business transaction (each capability package, under the [data conventions](../../../.agents/rules/stack-data.md#ownership)), or generating and reviewing migrations ([`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md)).
+- **Does not own:** any domain table, query or business transaction (each capability package, under the [data conventions](../../../.agents/rules/stack-data.md#ownership)), or keeping a history of migrations, generating it and reviewing it ([`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md)).
 
 ## Purpose
 
-Give each process that runs SQL against the authoritative PostgreSQL store a bounded connection pool and the native Drizzle client over it, and apply the reviewed migration history to one database only after exact checks.
+Give each process that runs SQL against the authoritative PostgreSQL store a bounded connection pool and the native Drizzle client over it, and apply a reviewed history of migrations to one database only after exact checks.
 Consumers: the API and Worker composition roots (including the API's local Admin composition), the billing repair command, `tools/storyteller-publish`, every capability package that runs SQL (through the shared types), the release migration Job (through the `migrate` command), and every integration test that needs PostgreSQL (through `createTestDatabase`; `tools/db-migrations` still prepares its own database through `applyMigrations`).
 
 ## Promises
@@ -286,18 +286,12 @@ Paths are relative to `src/`.
 
 ## Owned data
 
-The interface specification is the history in [`migrations/`](migrations) (its journal `meta/_journal.json` and one SQL file per entry). Tables in it belong to the packages that declare them.
-
 | Data                           | Kept until                 | Erased by                        | Statements          |
 | ------------------------------ | -------------------------- | -------------------------------- | ------------------- |
-| The history in `migrations/`   | Always                     | Nobody                           | DB-33               |
 | `drizzle.__drizzle_migrations` | The database is dropped    | Its operator                     | DB-34               |
 | A test database                | `close()`                  | `createTestDatabase`'s `close()` | DB-53, DB-60        |
 | Test templates and roles       | The disposable server goes | Whoever removes the server       | DB-55, DB-56, DB-73 |
 
-- **DB-33** The history is the one application migration stream for every package that declares tables.
-  Once an entry is applied to any database, it is never edited, reordered or removed ([applied history is never rewritten](../../../docs/system/compatibility-and-delivery.md#invariants)).
-  `review:change` of [`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md) (MIG-10) finds a change, when a reviewer runs it. (inspection) (for DB-P4)
 - **DB-34** Each database's ledger (`drizzle.__drizzle_migrations`) records one entry per applied migration, with its content hash and history timestamp.
   Only the run that applies a migration writes its entry; this package never rewrites or deletes ledger entries. (for DB-P4)
 
@@ -348,7 +342,7 @@ None: the package starts no work whose loss it hides from its caller.
 - What the login of a running program may do in the database: the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) (PG-17) for every table, and the migration of the package that owns a table for less than that. Such a login cannot change the structure; a test database gives it the same rights (DB-52).
 - Declaring tables, queries and transaction boundaries: each capability package ([data conventions](../../../.agents/rules/stack-data.md#ownership)).
 - Refusing a database because another role owns something in it, or an index in it is invalid, also when nothing is pending: PostgreSQL refuses a migration that changes what the role does not own, and the run then changes nothing (DB-19). Restoring a database with its owners is the release's ([PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior)).
-- Generating, checking and reviewing the history: [`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md).
+- The history itself, and generating, checking and reviewing it: [`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md).
 - Down migrations and rollback of applied history ([destructive rollback is not recovery](../../../docs/system/compatibility-and-delivery.md#invariants)); ordering migrations against application rollout: the release environment.
 - Transport security to the server: [security boundaries](../../../docs/system/security-boundaries.md) (the release environment is not yet designed).
 

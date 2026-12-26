@@ -260,7 +260,7 @@ Stories is exactly these files ([what this section is](../../../.agents/rules/se
 
 ## Owned data
 
-The columns are in [the table declarations](src/db/stories.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
+The columns are in [the table declarations](src/db/stories.table.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
 | Data                            | Kept until            | Erased by                      | Statements                     |
 | ------------------------------- | --------------------- | ------------------------------ | ------------------------------ |

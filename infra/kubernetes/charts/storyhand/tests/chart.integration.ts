@@ -128,7 +128,7 @@ test('WL-7 the migration Job gives the command the folder of the history', () =>
   assert.deepEqual(migrationJob().container.command, [
     'node',
     'packages/foundation/db/dist/src/migrations/migrate.entry.js',
-    'packages/foundation/db/migrations',
+    'tools/db-migrations/migrations',
   ]);
 });
 
