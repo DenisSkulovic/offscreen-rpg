@@ -19,13 +19,13 @@ Consumers: `@offscreen/model-execution` (runs each image job) and `@offscreen/st
   For: [the amount held for a send](../../../docs/system/financial-integrity.md#required-behavior), [never beyond the limit](../../../docs/product/policies/charges-and-spending.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-163, MEX-164).
 - **PIX-P3** **The image that was asked for, or none.** One image is asked for, of one size. What is handed on comes from the supplier's own address, is a picture of that size, and is marked when the supplier's own check found it unsafe.
   For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [untrusted input is checked](../../../docs/system/security-boundaries.md#trust-boundaries), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-41, MEX-155).
-- **PIX-P4** **It never passes a guess for a fact.** The caller learns whether it is certain that no order was sent. An order that may have been sent, an answer that did not come and a cost that nobody stated are each said to be unknown.
+- **PIX-P4** **It never passes a guess for a fact.** The caller learns whether it is certain that no order was sent. An order that may have been sent, an answer that did not come and a cost that nobody stated are each said to be unknown. The caller is given the number that the supplier states for an order: without it nobody can find that image again.
   For: [an unknown outcome is never made a known one](../../../docs/system/durability-and-recovery.md#invariants), [unknown is never zero](../../../docs/system/financial-integrity.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-36, MEX-132, MEX-146).
 - **PIX-P5** **Private words, pictures and the key are guarded.** The key goes to the supplier alone, and no message or reason holds the words of a request. The supplier is asked not to keep the words, to keep the picture private and for one hour only, and, when the caller wants it, to delete both. Whether it does so is out of our hands.
   For: [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
 - **PIX-P6** **No call without end.** Every call has a limit on its time and on what it sends and reads, and ends when the caller gives it up. The supplier can be asked to stop an image that nobody waits for.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-39, MEX-156).
-- **PIX-P7** **Test images cost nothing and are otherwise the same.** A scripted supplier can stand in for the real one. It reaches no network, is booked under its own name, and can play a job that succeeds, fails or gets lost.
+- **PIX-P7** **Test images cost no real money and take the same steps.** A scripted supplier can stand in for the real one. It reaches no network, is booked under its own name, and can play a job that succeeds, fails or gets lost.
   For: [scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior), [automated checks are provider-free](../../../docs/system/engineering-environment.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-211).
 - **PIX-P8** **One small way to an image.** Any server-side package can price, order, follow, fetch and delete an image through the same few operations, from any text. A wrong setup is refused at the start, and nothing here decides about anybody's money.
   For: [every provider call goes through the guarded path](../../../docs/system/financial-integrity.md#required-behavior), [Usage is the sole authority over expense](../../../docs/system/financial-integrity.md#purpose), [Model Execution](../model-execution/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-216).
@@ -43,10 +43,10 @@ The one entry is `@offscreen/images`.
 | `createImageGenerator` | function | PIX-1, PIX-28                                    |
 | `fitPrompt`            | function | PIX-27                                           |
 | `supplier`, `model`    | values   | PIX-2                                            |
-| `prepare`              | method   | PIX-3 to PIX-5, PIX-29 to PIX-34                 |
+| `prepare`              | method   | PIX-3 to PIX-5, PIX-29 to PIX-34, PIX-60         |
 | `submit`               | method   | PIX-6 to PIX-8, PIX-23, PIX-35, PIX-37 to PIX-42 |
 | `status`               | method   | PIX-9, PIX-43, PIX-45                            |
-| `result`               | method   | PIX-10, PIX-11, PIX-43 to PIX-45, PIX-49         |
+| `result`               | method   | PIX-10, PIX-11, PIX-43 to PIX-45, PIX-49, PIX-59 |
 | `cancel`               | method   | PIX-25, PIX-50                                   |
 | `dispose`              | method   | PIX-26, PIX-43, PIX-51                           |
 | `acquire`              | method   | PIX-13, PIX-14, PIX-43, PIX-52                   |
@@ -67,7 +67,7 @@ Only a wrong setup or a wrong argument throws. Every other refusal and failure i
 | `not_sent` from `submit`                          | The caller refused the send or had given up                               | Nothing is sent                                        | PIX-35                 |
 | `unknown` from `submit`                           | What became of the order cannot be told                                   | Possibly one job at the supplier                       | PIX-8, PIX-42          |
 | `failed` from `status`                            | The supplier says that the job ended with an error                        | The job is over                                        | PIX-9, PIX-46          |
-| `invalid` from `result`                           | The result is not exactly one image                                       | The job is over                                        | PIX-10                 |
+| `invalid` from `result`                           | The result is not exactly one image, or is not checked                    | The job is over                                        | PIX-10, PIX-59         |
 | `not_found`, `expired`                            | The supplier no longer has, or never had, the job, its result or its file | Nothing                                                | PIX-43                 |
 | `unavailable`                                     | The call got no usable answer                                             | Nothing for a read; unknown for `cancel` and `dispose` | PIX-45, PIX-47, PIX-51 |
 | `not_finished` from `dispose`                     | The job is still running                                                  | Nothing is deleted                                     | PIX-51                 |
@@ -106,8 +106,9 @@ Constrained by [the amount held derives from the exact final request](../../../d
 - **PIX-3** The request asks for one image of exactly the requested width and height.
   Without it, more could be charged than was held, or an image be paid for and then refused for its size. (for PIX-P2, PIX-P3)
 - **PIX-29** The request turns the supplier's safety checker on. (for PIX-P3)
-- **PIX-30** The request asks for a JPEG file that is fetched later, not for an image inside the answer.
-  Without it, the image would come in a form that PIX-10 refuses, after it was paid for. (for PIX-P3)
+- **PIX-30** The request asks for an image that is fetched later, not for one inside the answer.
+  Without it, the answer would hold the image itself, which PIX-10 refuses after it was paid for. (for PIX-P3)
+- **PIX-60** The request asks for the image as a JPEG. (no reason found)
 - **PIX-31** The request asks for four inference steps. (no reason found)
 - **PIX-32** `prepare` sends nothing and returns the exact message that `submit` sends for that job, with its quote.
   Without it, money could be held for another message than the one that is sent. (for PIX-P2)
@@ -142,26 +143,28 @@ Constrained by [each physical send is authorized individually and at most once](
   Without it, anybody who has the address could see the picture. (for PIX-P5)
 - **PIX-8** Once a request may have been sent, the outcome is `accepted` only when a successful response carries a usable request id.
   Every other end is `unknown`, never `not_sent`: a lost connection, the deadline, an abort, an error status or a malformed answer. (for PIX-P4)
-- **PIX-42** An `unknown` outcome carries the request id when the response named one.
-  Without it, the supplier could not be asked to delete an image that was made after all. (for PIX-P5)
+- **PIX-42** An `unknown` outcome carries the request id whenever the response named a usable one, in its header or its body, also when the body is damaged or breaks off `(not built)`.
+  Without it, an image that was made and paid for could be neither found nor deleted. (for PIX-P4, PIX-P5)
 
 ### Progress and result
 
 Constrained by [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior).
 
 - **PIX-9** `status(requestId)` answers what the supplier reports of the job: `queued`, `running`, `completed`, or `failed` when it completed with an error.
-  Without the difference, a job that failed would pass for a finished image. (for PIX-P4)
+  Without the difference, a job that failed would pass for a finished image. (for PIX-P4, PIX-P8)
 - **PIX-10** `result(requestId)` answers `succeeded`, with the image's address unchanged, only when the response holds exactly one image with an `https:` address.
   Any other successful response is `invalid`. (for PIX-P3)
 - **PIX-44** A `succeeded` outcome says whether the supplier's safety checker flagged the image. (for PIX-P3)
+- **PIX-59** If the response does not hold one readable result of the safety check, `true` or `false`, for its one image, `result` answers `invalid` `(not built)`.
+  Without it, a picture that nobody checked would be shown as safe. (for PIX-P3)
 - **PIX-43** When the supplier answers that it has no such job, result or file, the outcome says so: `not_found` for a job, `expired` for a result or a file.
   Without it, a caller would go on asking for what will never come. (for PIX-P4, PIX-P6)
-- **PIX-45** If `status`, `result`, `cancel`, `dispose` or `acquire` gets no usable answer, the outcome is `unavailable`.
+- **PIX-45** If `status`, `result`, `cancel`, `dispose` or `acquire` gets no usable answer, the outcome is `unavailable`; only an image over its bound (PIX-21) is `invalid`.
   Without it, a lost answer would pass for a lost image. (for PIX-P4)
 - **PIX-46** A `failed` outcome names the supplier's error type, or `unrecognized`, and a `succeeded` one the type and the size that the supplier states, where it states them. (no reason found)
 - **PIX-47** A `not_sent`, `unknown`, `unavailable` or `invalid` outcome of a submission, a call or a download names its reason, one of a fixed list. (no reason found)
 - **PIX-12** If the request id given to `status`, `result`, `cancel` or `dispose` is not 1 to 128 letters, digits and `-`, the call throws a `TypeError` and sends nothing.
-  Without it, a damaged id could turn the request to another address of the supplier. (for PIX-P5)
+  Without it, an id that holds a `/` could lead to another job, whose picture, perhaps from somebody else's story, would then be read, stopped or deleted. (for PIX-P3, PIX-P5)
 
 ### Cost
 
@@ -170,7 +173,8 @@ Constrained by [unknown is never zero](../../../docs/system/financial-integrity.
 - **PIX-11** Every `succeeded`, `invalid` and `failed` outcome of a live job says that its cost is unresolved, and names the request id under which the supplier knows the job.
   Without it, our own guess would be booked as the supplier's figure. (for PIX-P4)
 - **PIX-48** The cost of a live result carries the units that the supplier says it billed, when it states them as a decimal number. (no reason found)
-- **PIX-49** A scripted job states its exact cost with its request id: the script's figure for a result, zero for a failure. (for PIX-P7)
+- **PIX-49** A scripted job states its exact cost with its request id: the script's figure for a result, zero for a failure.
+  Without it, a test could not show what happens to a stated cost. (for PIX-P7)
 
 ### Stopping and deleting
 
@@ -178,7 +182,8 @@ Constrained by [erasure reaches every copy](../../../docs/system/privacy-and-dat
 
 - **PIX-25** `cancel(requestId)` asks the supplier to stop the job.
   Its answer states no cost: a stopped job may still be charged. (for PIX-P4, PIX-P6)
-- **PIX-50** The answer of `cancel` tells apart a job removed from the queue (`cancelled`), a running one that may still complete (`cancel_requested`), one already completed (`finished`) and one the supplier does not know (`not_found`). (no reason found)
+- **PIX-50** The answer of `cancel` tells apart a job removed from the queue (`cancelled`), a running one that may still complete (`cancel_requested`), one already completed (`finished`) and one the supplier does not know (`not_found`).
+  Without it, a job that may still be made and charged would pass for a stopped one. (for PIX-P4)
 - **PIX-26** `dispose(requestId)` asks the supplier to delete the stored request and result of the job, its images included.
   It may be called again for the same job. (for PIX-P5)
 - **PIX-51** `dispose` answers `disposed` only when the supplier confirms every output file deleted; a deletion reported as partial is `unavailable`, and a job still in progress is `not_finished`.
@@ -212,9 +217,9 @@ Constrained by [input is validated at every untrusted boundary](../../../docs/sy
 
 Images is one service ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). `fal` and `scripted` are two clients with one port behind it, and the permit check exists once, in the service.
 
-| Service                 | Responsible for                                                                                                           | Statements                                                        | May call | Not its job                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------- | ----------------------------------------------------------------- |
-| `ImageGeneratorService` | One provider image job: price it, send it at most once with the caller's permit, then read, cancel, delete or download it | PIX-2 to PIX-15, PIX-18, PIX-23, PIX-25, PIX-26, PIX-29 to PIX-56 | none     | Paying for the job, storing the image, deciding when to ask again |
+| Service                 | Responsible for                                                                                                           | Statements                                                                        | May call | Not its job                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------- |
+| `ImageGeneratorService` | One provider image job: price it, send it at most once with the caller's permit, then read, cancel, delete or download it | PIX-2 to PIX-15, PIX-18, PIX-23, PIX-25, PIX-26, PIX-29 to PIX-56, PIX-59, PIX-60 | none     | Paying for the job, storing the image, deciding when to ask again |
 
 Whole package: PIX-1, PIX-16, PIX-17, PIX-19 to PIX-22, PIX-27, PIX-28, PIX-57 and PIX-58.
 
@@ -266,8 +271,7 @@ None: the package stores nothing; its caller keeps what it answers.
 
 - **PIX-20** **Limit:** a prompt is 1 to 2,000 UTF-8 bytes.
   Without it, a picture of nothing could be paid for, or a text of any length be sent. (for PIX-P3, PIX-P6)
-- **PIX-58** **Limit:** the width and the height of an image are each 256 to 1,024 pixels and a multiple of 16.
-  Without it, the supplier could make another size than was asked, which is paid for and then refused. (for PIX-P3)
+- **PIX-58** **Limit:** the width and the height of an image are each 256 to 1,024 pixels and a multiple of 16. (no reason found)
 - **PIX-21** **Limit:** no more than 8 MiB of an image, 16 KiB of a token answer and 256 KiB of any other answer are read.
   A larger answer is abandoned as soon as its bound is passed, and is not used. (for PIX-P6)
 - **PIX-22** **Limit:** every request ends within 30 s, or when the caller's signal aborts, whichever comes first. (for PIX-P6)
@@ -288,7 +292,7 @@ None: every call answers its caller, and nothing is done beside it.
 | Concern                   | Answer                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Authorization             | PIX-6, PIX-35: the package knows no user; who may order is decided by the caller's permit.                               |
-| Untrusted input           | PIX-5, PIX-10, PIX-12 to PIX-14, PIX-21, PIX-36, PIX-44                                                                  |
+| Untrusted input           | PIX-5, PIX-10, PIX-12 to PIX-14, PIX-21, PIX-36, PIX-44, PIX-59                                                          |
 | Secrets and personal data | PIX-16, PIX-36, PIX-37, PIX-40, PIX-41, PIX-52                                                                           |
 | Concurrent calls          | PIX-57: every call stands alone; that a job is submitted once is the caller's to see to ([Not required](#not-required)). |
 | Repetition and retry      | PIX-7, PIX-18, PIX-26, PIX-38                                                                                            |
@@ -314,10 +318,11 @@ None: every call answers its caller, and nothing is done beside it.
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open. No live image can be made today, so nobody is affected yet.
 
-- **Defect:** an image whose answer lacks the result of the safety check counts as safe. fal describes that result as part of every answer, so one without it cannot be trusted, and a [boundary that cannot check refuses](../../../docs/system/security-boundaries.md#invariants). Target: without a readable result of the check there is no image. Decides: the tech lead, how. Waits: PIX-P3, PIX-10, PIX-44.
-- **Defect:** the supplier's number for an order is lost when its answer names it in the header, but is successful with a damaged body or breaks off while it is read. PIX-42 is then not kept, and an image that was made after all can be neither found nor deleted. Decides: the tech lead, how. Waits: PIX-P5, PIX-42.
+- **Defect:** an image whose answer lacks the result of the safety check counts as safe. fal describes that result as part of every answer, so one without it cannot be trusted, and a [boundary that cannot check refuses](../../../docs/system/security-boundaries.md#invariants). Decides: the tech lead, how. Waits: PIX-P3, PIX-59.
+- **Defect:** the supplier's number for an order is lost when its answer names it in the header, but is successful with a damaged body or breaks off while it is read. Decides: the tech lead, how. Waits: PIX-P4, PIX-P5, PIX-42.
 - **Defect:** what a live image cost stays an estimate for good, although fal [states the cost of each request](https://fal.ai/docs/platform-apis/v1/models/billing-events.md) in its billing records. The [system](../../../docs/system/financial-integrity.md#required-behavior) corrects an estimate when the supplier's figure can be read. Target: Images can read that record, as [Models](../models/REQUIREMENTS.md) does for a text (MOD-22), and Model Execution corrects the cost with it. It needs a key with the right to read billing. Decides: the tech lead, how. Waits: PIX-P4, PIX-11.
 - **Defect:** one lost answer while a finished image is fetched throws the image away ([Model Execution](../model-execution/REQUIREMENTS.md#defects-to-fix)). Waits: PIX-45.
+- **Defect:** an image that fal could not make because of its own fault counts at the full amount held ([Model Execution](../model-execution/REQUIREMENTS.md#defects-to-fix)). For this set it means only that a `failed` outcome tells a server error (5xx) from any other failure. Waits: PIX-9, PIX-11.
 
 ### Questions for the owner
 
@@ -326,6 +331,5 @@ No new question was found. Two that decide about live illustrations are already 
 ### For the tech lead to find out
 
 - **Needs clarification:** does fal do what it is asked? Its documentation does not say in full whether a shared model keeps to the private files and the hour, what a deletion that lists no files means (PIX-51 takes it as confirmed), and whether a job cancelled in the queue is charged. Recommended: one permitted live call that checks each before live illustrations are enabled. Decides: the tech lead; the owner permits the call. Waits: PIX-P5, PIX-25, PIX-40, PIX-41, PIX-51.
-- **Needs clarification:** what does an image cost that the supplier refused or failed to make? A refused order is `unknown` and a failed job unresolved, and both count at the full amount held. For a text, a refusal costs nothing (MOD-66). Recommended: tell a plain refusal apart and let it cost nothing, and correct a failure from the billing record. Decides: the tech lead. Waits: PIX-8, PIX-11.
 - **Needs clarification:** who notices that the price or the model no longer fits? The price is typed in by hand and compared with nothing, and any model is accepted, although the quote and the request suit only one that charges by the megapixel, such as `fal-ai/flux/schnell`. With another, more could be charged than was held. Recommended: accept only that model, and compare the price with fal's list when live illustrations are enabled. Decides: the tech lead. Waits: PIX-P2, PIX-4, PIX-28.
-- **Needs clarification:** what goes wrong without these seven? The number of inference steps, which is also what the supplier takes by itself; the same bytes and their SHA-256; the refusal of control characters; the supplier's error type and its own statement of type and size; the reason beside an outcome; the billed units; and the different answers of `cancel`. Nobody was found who reads any of them. Recommended: log the reasons and the error type, so that an operator can see why an image failed, compare the billed units with the quote, and drop the rest. Decides: the tech lead. Waits: PIX-31, PIX-33, PIX-34, PIX-46, PIX-47, PIX-48, PIX-50.
+- **Needs clarification:** what goes wrong without these eight? The size limits of an image and their steps of 16, for which fal names no such rule; JPEG as the format; the number of inference steps, which is also what the supplier takes by itself; the same bytes and their SHA-256; the refusal of control characters; the supplier's error type and its own statement of type and size; the reason beside an outcome; and the billed units. Nobody was found who reads any of the last four. Recommended: log the reasons and the error type, so that an operator can see why an image failed, compare the billed units with the quote, keep a largest size, and drop the rest. Decides: the tech lead. Waits: PIX-31, PIX-33, PIX-34, PIX-46, PIX-47, PIX-48, PIX-58, PIX-60.
