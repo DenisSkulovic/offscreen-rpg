@@ -1,18 +1,24 @@
 // Specification: one paid model step: the route of the attempt's mode (SP-202), the preview (SP-181),
-// the calls of an unused answer (SP-69) and the permission it is sent under (SP-207). Attempts,
-// Spending and the host are stubs.
+// the calls of an unused answer (SP-69), the permission it is sent under (SP-207) and the output
+// limit it is funded with (SP-241). Attempts, Spending and the host are stubs.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { StepSource } from '@offscreen/model-execution';
+import { quoteMicrousd } from '@offscreen/models/execution';
 import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import type { FundedStepOptions } from '../../../spending/spending.service.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import { ModelStepService, type AskingTurn } from './model-step.service.js';
 import { ModelStepsState } from './model-steps.state.js';
 import { toWriterModels } from './writer-model.rules.js';
-import { routes, invoker } from '../../../../test/fixtures/writer-models.js';
+import {
+  route,
+  routes,
+  invoker,
+  unitPrices,
+} from '../../../../test/fixtures/writer-models.js';
 
 const attempt: RunningAttempt = {
   attemptId: 'attempt-1',
@@ -175,6 +181,20 @@ it('SP-69 the tool calls of a failed answer are recorded as never run, under the
   assert.deepEqual(made.unrun, [
     { effectKey: 'step-3:call-1', tool: 'write_file', input: { path: 'a' } },
   ]);
+});
+
+it('SP-241: the call is funded with the route’s output limit, the one its quote is priced at', async () => {
+  const made = stepOver({});
+  await made.generate();
+  const [options] = made.funded;
+  assert.ok(options);
+  const { maxOutputTokensPerStep } = route;
+  assert.equal(options.maxOutputTokens, maxOutputTokensPerStep);
+  const priced = quoteMicrousd(unitPrices, {
+    maxOutputTokens: maxOutputTokensPerStep,
+  });
+  const wire = { bytes: new Uint8Array(100), sha256: '', size: 100 };
+  assert.equal(options.quote(wire), priced(wire));
 });
 
 it('a call that throws is kept and thrown again after the turn', async () => {
