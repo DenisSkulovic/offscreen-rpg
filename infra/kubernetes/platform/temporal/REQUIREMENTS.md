@@ -54,7 +54,7 @@ None: the errors of the server reach the API and the Worker through Temporal's o
 - **TMP-1** The upstream Temporal server keeps histories and their search in PostgreSQL and in no other store. (not built)
   Without it, a second database would have to be run, secured and backed up. (for TMP-P1)
 - **TMP-8** The version of the Temporal server is pinned, and equals that of the server inside the [development Temporal](../../../development/README.md#optional-temporal-service) in its first two numbers. (not built)
-  Every version so far begins with 1, so the first number alone would say nothing. (for TMP-P1)
+  Every stable version so far begins with 1, so the first number alone would say nothing. (for TMP-P1)
 - **TMP-2** Apply creates and upgrades the tables of Temporal before the server version that needs them; if that step fails, the server is not upgraded. (not built) (demonstration)
   Without it, a new server could stop on tables that it does not know, and with it all writing. (for TMP-P1)
 - **TMP-6** The `helm test` of the release reaches the health check of the server. (not built) (for TMP-P1)
