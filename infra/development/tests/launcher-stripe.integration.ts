@@ -81,7 +81,7 @@ test('DEV-52 without the Stripe CLI dev says so and starts the applications', as
   );
 });
 
-test('DEV-29 DEV-51 the forwarder sends events to this checkout’s API with the key alone and hides the secret', async () => {
+test('DEV-29 the forwarder sends events to this checkout’s API with the key alone and hides the secret', async () => {
   const launcher = await stripeLauncher();
   const { status, stdout, stderr, log } = await launcher.run([
     'stripe-forward',

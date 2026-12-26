@@ -151,7 +151,7 @@ test('the end-to-end harness funds a fresh user with an account and a scripted a
   });
 });
 
-test('DEV-46 provision-live creates an absent account and sets no live limit', async () => {
+test('DEV-18 provision-live creates an absent account and sets no live limit', async () => {
   const fake = new FakeUsage();
   const result = await provisionLive(fake.usage, fake.db, 'u1');
   assert.deepEqual(result, {

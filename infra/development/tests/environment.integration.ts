@@ -4,15 +4,7 @@ import assert from 'node:assert/strict';
 import { beforeAll, describe, test } from 'vitest';
 import { COMPOSE_FILES, render } from './compose.fixture.ts';
 
-test.todo(
-  'DEV-1 PostgreSQL by default; every other service only under its profile',
-);
-
-test.todo('DEV-2 every image is pinned by its version and its digest');
-
-test.todo(
-  'DEV-33 PostgreSQL, Redis and Temporal have the major versions of the release',
-);
+test.todo('DEV-2 every image is pinned by its digest');
 
 test.each([
   'compose.yaml',

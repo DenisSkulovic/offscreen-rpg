@@ -1,4 +1,4 @@
-// Telemetry export (OBG-24, OBG-25) and the Worker's agent tracing (OBP-11, OBP-12) in `pnpm dev`.
+// Telemetry export (OBG-24, DEV-42) and the Worker's agent tracing (OBP-11, DEV-42) in `pnpm dev`.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,7 +48,7 @@ async function observedLauncher() {
 }
 
 test.each([API, WEB])(
-  'OBG-24 OBG-25 a running Collector adds exactly the three telemetry fields and never a Grafana credential: %s',
+  'DEV-42 OBG-24 a running Collector adds exactly the three telemetry fields and never a Grafana credential: %s',
   async (action, receipt) => {
     const launcher = await observedLauncher();
     const off = await launcher.succeeds([action], { docker: groupStopped });
@@ -158,7 +158,7 @@ const assertKeyUnseen = ({ log, dockerLog, stdout, stderr }: LauncherRun) => {
   assert.ok(!`${log}${dockerLog}${stdout}${stderr}`.includes(INGEST_KEY));
 };
 
-test('OBP-11 OBP-12 a running Phoenix that accepts the key gives the worker the endpoint and key', async () => {
+test('DEV-42 OBP-11 a running Phoenix that accepts the key gives the worker the endpoint and key', async () => {
   const launcher = await tracedLauncher();
   const result = await launcher.succeeds(['play', 'worker']);
   assert.equal(result.stderr, '');
@@ -174,7 +174,7 @@ test('OBP-11 OBP-12 a running Phoenix that accepts the key gives the worker the 
 });
 
 test.each([API, WEB])(
-  'OBP-12 no other application gets the tracing key: %s',
+  'DEV-42 no other application gets the tracing key: %s',
   async (action, receipt) => {
     const launcher = await tracedLauncher();
     const { log } = await launcher.succeeds([action]);
@@ -207,7 +207,7 @@ test.each<[string, RunOptions, string]>([
     'Phoenix did not answer',
   ],
 ])(
-  'OBP-18 the worker starts untraced and says why when Phoenix cannot trace: %s',
+  'OBP-11 the worker starts untraced and says why when Phoenix cannot trace: %s',
   async (_, options, reason) => {
     const launcher = await tracedLauncher();
     const result = await launcher.succeeds(['play', 'worker'], options);
@@ -220,7 +220,7 @@ test.each<[string, RunOptions, string]>([
   },
 );
 
-test('OBP-18 the worker starts untraced when others can read the key file, and the key is not used', async () => {
+test('OBP-11 the worker starts untraced when others can read the key file, and the key is not used', async () => {
   const launcher = await tracedLauncher();
   launcher.write(
     '.env.phoenix.ingest',

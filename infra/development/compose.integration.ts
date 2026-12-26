@@ -105,7 +105,7 @@ const hardeningOf = ({
   sysctls,
 });
 
-test('OBP-14 the phoenix file alone renders the pinned, hardened pair under memory limits', () => {
+test('DEV-4 the phoenix file alone renders the pinned, hardened pair under memory limits', () => {
   const config = render('compose.phoenix.yaml');
   assert.deepEqual(Object.keys(config.services).sort(), ['haproxy', 'phoenix']);
   const phoenix = serviceOf(config, 'phoenix');
@@ -131,7 +131,11 @@ test('OBP-14 the phoenix file alone renders the pinned, hardened pair under memo
   });
 });
 
-test('OBP-1 OBP-16 Phoenix is on an internal network, behind one loopback port of the relay', () => {
+test.todo('OBG-50 Tempo is on an internal network alone');
+
+test.todo('OBP-20 the sign-in cookies of two checkouts have different names');
+
+test('OBP-1 Phoenix is on an internal network, behind one loopback port of the relay', () => {
   const config = render('compose.phoenix.yaml');
   const phoenix = serviceOf(config, 'phoenix');
   const haproxy = serviceOf(config, 'haproxy');
@@ -155,7 +159,7 @@ test('OBP-1 OBP-16 Phoenix is on an internal network, behind one loopback port o
   assert.equal(config.networks['phoenix-ingress']?.internal, undefined);
 });
 
-test('OBP-3 OBP-4 Phoenix keeps its data in a volume for seven days, asks for a login and reaches no provider', () => {
+test('DEV-14 OBP-3 Phoenix keeps its data in a volume for seven days, asks for a login and reaches no provider', () => {
   const config = render('compose.phoenix.yaml');
   const phoenix = serviceOf(config, 'phoenix');
   assert.deepEqual(mountsOf(phoenix), { '/home/nonroot': 'phoenix-data' });

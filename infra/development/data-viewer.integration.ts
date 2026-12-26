@@ -82,7 +82,7 @@ test.each([
   },
 );
 
-test('DEV-23 DEV-39 the viewer has at most six connections, thirty seconds for a statement and no special right', async () => {
+test('DEV-23 the viewer has at most six connections, thirty seconds for a statement and no special right', async () => {
   const { rows } = await query(
     `select rolconnlimit, 'statement_timeout=30s' = any (rolconfig) as limited,
             rolsuper or rolcreatedb or rolcreaterole or rolbypassrls as privileged

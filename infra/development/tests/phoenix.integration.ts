@@ -150,7 +150,7 @@ test('OBP-1 only the relay publishes a port, on loopback', async () => {
   );
 });
 
-test('OBP-16 Phoenix has no route outside the service', async () => {
+test('OBP-1 Phoenix has no route outside the service', async () => {
   const members = await group.members();
   const id = members.find(({ Service }) => Service === 'phoenix')?.ID ?? '';
   const { stdout: networks } = await run('docker', [
@@ -206,11 +206,11 @@ test('OBP-5 Phoenix runs with a retention', async () => {
   );
 });
 
-test('OBP-14 both members run under a memory ceiling', async () => {
+test('DEV-4 both members run under a memory ceiling', async () => {
   await group.assertMemoryCeilings(2);
 });
 
-describe('OBP-4 OBP-9 a restart waits until Phoenix answers', () => {
+describe('DEV-3 DEV-14 a restart waits until Phoenix answers', () => {
   beforeAll(async () => {
     await recordedSpans();
     await group.compose('restart');

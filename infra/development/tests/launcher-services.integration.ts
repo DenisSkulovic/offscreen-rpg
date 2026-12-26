@@ -11,7 +11,35 @@ const foreignRedis = ({ redis }: DockerState) => {
 test.todo('DEV-32 up refuses where memory or disk is short, or cannot be read');
 
 test.todo(
-  'DEV-50 a command of its own deletes the data of the named project after a confirmation',
+  'DEV-50 a command of its own deletes the data of the named projects after a confirmation',
+);
+
+test.todo('DEV-56 what up would change is shown without changing it');
+
+test.each([
+  ['up', 'redis'],
+  ['stop-all', 'redis'],
+  ['status', 'redis'],
+  ['db', 'redis'],
+  ['migrate', 'redis'],
+  ['dev', 'redis'],
+  ['service', 'other', 'up'],
+  ['service', 'redis', 'down'],
+  ['service', 'redis', 'up', 'now'],
+  ['service', 'phoenix', 'up', 'now'],
+  ['service', 'redis', 'setup'],
+  ['admin', 'setup'],
+  ['data', 'drop'],
+  ['play', 'prepare'],
+])(
+  'DEV-55 an unknown, missing or surplus argument changes nothing: %s %s',
+  async (...args) => {
+    const launcher = await createLauncher();
+    for (const service of ['redis', 'temporal', 'objects'] as const) {
+      launcher.setup(service);
+    }
+    await launcher.refuses(args, /usage: /);
+  },
 );
 
 test('DEV-26 up starts PostgreSQL, names the service that fails and passes over what is not set up', async () => {

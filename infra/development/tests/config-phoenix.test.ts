@@ -15,7 +15,7 @@ const PHOENIX_PORTS = '.env.phoenix.ports';
 
 const PHOENIX_SECRETS = '.env.phoenix';
 
-test('OBP-6 OBP-17 phoenix setup writes a project-bound ports file and private auth secrets', () => {
+test('DEV-7 DEV-34 phoenix setup writes a project-bound ports file and private auth secrets', () => {
   const dir = dbOnly();
   const project = setupService(dir, 'phoenix', '16006');
   assert.equal(project, projectName(dir));
@@ -34,7 +34,7 @@ test('OBP-6 OBP-17 phoenix setup writes a project-bound ports file and private a
   }
 });
 
-test('OBP-6 the ports role carries the project and the port, and no secret', () => {
+test('DEV-7 the ports role carries the project and the port, and no secret', () => {
   const dir = dbOnly();
   const project = setupService(dir, 'phoenix', '16006');
   assert.deepEqual(lines(dir, 'phoenixPorts'), [

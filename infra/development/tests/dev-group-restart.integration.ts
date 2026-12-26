@@ -51,7 +51,7 @@ describe('OBG-44 a restarted group', () => {
     await group.ready();
   });
 
-  test('OBG-10 keeps the data', async () => {
+  test('DEV-14 keeps the data', async () => {
     const kept = await group.logs(
       `{service_name="game-api"} | requestId="${sent}"`,
     );

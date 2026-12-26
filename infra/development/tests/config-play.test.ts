@@ -100,7 +100,7 @@ test('DEV-45 the inspection opt-in lines are accepted and reach only their own r
   }
 });
 
-test('DEV-30 the switch of the memory of built-in storytellers is absent unless its line is added, and reaches the API and the Worker', () => {
+test('DEV-42 the switch of the memory of built-in storytellers is absent unless its line is added, and reaches the API and the Worker', () => {
   const name = 'STORYTELLER_REVISION_CACHE';
   const dir = playCheckout();
   for (const role of APPLICATIONS) {

@@ -150,7 +150,7 @@ test('DEV-9 first start creates separate migration and runtime roles without spe
   ]);
 });
 
-test('DEV-37 the runtime role takes sequence values and creates nothing', () => {
+test('DEV-9 the runtime role takes sequence values and creates nothing', () => {
   const rights = psql([
     '-c',
     `SELECT has_sequence_privilege('game_runtime', seq, 'USAGE'), has_sequence_privilege('game_runtime', seq, 'UPDATE'),

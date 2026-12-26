@@ -17,7 +17,7 @@ test('DEV-5 two checkouts have different project names', () => {
   assert.notEqual(projectName(root), projectName(checkout()));
 });
 
-test('DEV-36 DEV-42 each role receives only its own variables and the explicit HTTPS upstream', () => {
+test('DEV-5 DEV-42 each role receives only its own variables and the explicit HTTPS upstream', () => {
   const root = dbOnly();
   assert.deepEqual(readRole(root, 'web'), {
     PORT: '3100',
