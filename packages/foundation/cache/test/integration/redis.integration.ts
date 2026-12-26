@@ -160,6 +160,28 @@ test('CA-6 CA-27 a command while not connected rejects at once and is never sent
   expect(await admin.get(key)).toBeNull();
 });
 
+test('CA-48 connecting tries again until its caller ends it, while nothing listens at the address', async () => {
+  let failures = 0;
+  // Port 1 of the loopback has no listener.
+  const redis = createRedisClient('redis://cache:pw@127.0.0.1:1', () => {
+    failures += 1;
+    return undefined;
+  });
+  const outcomes: string[] = [];
+  const connecting = redis.connect().then(
+    () => outcomes.push('connected'),
+    () => outcomes.push('refused'),
+  );
+  await until(() => failures >= 3);
+  const whileTrying = [...outcomes];
+
+  redis.destroy();
+  await connecting;
+
+  expect(whileTrying).toStrictEqual([]);
+  expect(outcomes).toStrictEqual(['refused']);
+});
+
 test('CA-7 CA-26 a sent command without a reply within the deadline rejects, and its late reply reaches no one', async () => {
   const redis = await client();
   await redis.set(`${keys}own`, 'own', {
