@@ -13,7 +13,7 @@ interface MembershipDetailsProps {
   returned: boolean;
 }
 
-/** The membership once it is read, and what may be said of it after a return (BLW-2, BLW-5). */
+/** The membership once it is read, and what may be said of it after a return (BLW-5, BLW-14, BLW-29, BLW-30). */
 export function MembershipDetails({
   ownerTag,
   view,

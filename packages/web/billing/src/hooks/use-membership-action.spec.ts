@@ -29,7 +29,7 @@ const action = () =>
   renderHook(() => useMembershipAction(OWNER), { wrapper: live() }).result;
 
 describe('useMembershipAction', () => {
-  it('BLW-4 stays busy and on the page until the address arrives, then leaves for it', async () => {
+  it('BLW-4 BLW-19 stays busy and on the page until the address arrives, then leaves for it', async () => {
     const assign = leaving();
     const post = holdPost('checkout', () =>
       HttpResponse.json({ url: CHECKOUT_URL }),
@@ -53,7 +53,7 @@ describe('useMembershipAction', () => {
     expect(result.current.status).toBe('pending');
   });
 
-  it('BLW-4 a refusal is reported, and the next attempt starts without it', async () => {
+  it('BLW-22 a refusal is reported, and the next attempt starts without it', async () => {
     const assign = leaving();
     server.use(
       http.post('*/api/billing/portal', refusal(409, 'no_customer'), {
@@ -89,7 +89,7 @@ describe('useMembershipAction', () => {
     });
   });
 
-  it('BLW-4 an answer that comes after the participant left the page takes them nowhere', async () => {
+  it('BLW-17 an answer that comes after the participant left the page takes them nowhere', async () => {
     const assign = leaving();
     const late = holdPost('checkout', () =>
       HttpResponse.json({ url: CHECKOUT_URL }),
@@ -117,7 +117,7 @@ describe('useMembershipAction', () => {
     expect(assign).not.toHaveBeenCalledWith(CHECKOUT_URL);
   });
 
-  it('BLW-4 a scope that ends cancels the request, and the page stays', async () => {
+  it('BLW-26 a scope that ends cancels the request, and the page stays', async () => {
     const assign = leaving();
     const post = holdPost('checkout', () =>
       HttpResponse.json({ url: CHECKOUT_URL }),
@@ -140,7 +140,7 @@ describe('useMembershipAction', () => {
     post.release();
   });
 
-  it('BLW-4 after a failure the membership is read again before the button works, and nothing is sent again', async () => {
+  it('BLW-24 BLW-25 after a failure the membership is read again before the button works, and nothing is sent again', async () => {
     leaving();
     const post = holdPost('checkout', () => HttpResponse.error());
     const reads = holdRead(() => HttpResponse.json(PAYING));
@@ -168,7 +168,7 @@ describe('useMembershipAction', () => {
     expect(post.owners).toHaveLength(1);
   });
 
-  it('BLW-4 the page reloads when the browser brings it back as it was left', async () => {
+  it('BLW-21 the page reloads when the browser brings it back as it was left', async () => {
     const assign = leaving();
     const reload = vi
       .spyOn(window.location, 'reload')
@@ -189,7 +189,7 @@ describe('useMembershipAction', () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it('BLW-4 two activations in the same tick send one request', async () => {
+  it('BLW-19 two activations in the same tick send one request', async () => {
     const assign = leaving();
     const post = holdPost('checkout', () =>
       HttpResponse.json({ url: CHECKOUT_URL }),
@@ -206,7 +206,7 @@ describe('useMembershipAction', () => {
     expect(post.owners).toHaveLength(1);
   });
 
-  it('BLW-4 offline, the request is made at once and not held to be sent later', async () => {
+  it('BLW-25 offline, the request is made at once and not held to be sent later', async () => {
     leaving();
     const post = holdPost('checkout', () =>
       HttpResponse.json({ url: CHECKOUT_URL }),

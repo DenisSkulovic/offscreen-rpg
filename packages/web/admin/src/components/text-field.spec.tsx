@@ -5,7 +5,7 @@ import { reasonField } from '../../test/fixtures/actions';
 import { REASON, TextField } from './text-field';
 
 describe('TextField', () => {
-  it('ADW-14 ADW-27 is a required, labelled field that reports what is typed, in the direction of its own text', async () => {
+  it('ADW-14 ADW-27 ADW-71 is a required, labelled field that reports what is typed, in the direction of its own text', async () => {
     const onChange = vi.fn();
     render(
       <TextField

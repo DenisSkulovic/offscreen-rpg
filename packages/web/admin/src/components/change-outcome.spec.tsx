@@ -49,7 +49,7 @@ function show(change: ChangeState<string>) {
 }
 
 describe('ChangeOutcome', () => {
-  it('ADW-24 ADW-27 says politely that a change is being sent', () => {
+  it('ADW-69 says politely that a change is being sent', () => {
     show({ status: 'sending' });
     expect(screen.getByRole('status')).toHaveTextContent('Saving…');
     expect(screen.getByRole('alert')).toBeEmptyDOMElement();
@@ -60,7 +60,7 @@ describe('ChangeOutcome', () => {
     ['refused', refused, 'alert', /^Not saved to the target/],
     ['unknown', unconfirmed, 'alert', /may or may not have been saved/],
   ] as const)(
-    'ADW-24 ADW-27 moves focus to a %s outcome when it arrives, in a region that was there before',
+    'ADW-24 ADW-69 moves focus to a %s outcome when it arrives, in a region that was there before',
     (name, change, role, text) => {
       const { regions } = show(change);
       const outcome = within(regions[role]).getByText(text);
@@ -75,7 +75,7 @@ describe('ChangeOutcome', () => {
     ).toBeInTheDocument();
   });
 
-  it('ADW-20 names the target and the reason of a refusal and offers no retry', () => {
+  it('ADW-20 ADW-19 names the target and the reason of a refusal and offers no retry', () => {
     const { regions } = show(refused);
     expect(regions.alert).toHaveTextContent(
       'Not saved to the target of command-1: the limit changed.',
@@ -92,7 +92,7 @@ describe('ChangeOutcome', () => {
     expect(onRetry.mock.calls).toEqual([[command]]);
   });
 
-  it('ADW-21 ADW-24 ADW-27 while the retry is sent keeps the message and the focus of its button, and focuses the message when it is unclear again', async () => {
+  it('ADW-24 ADW-57 ADW-70 while the retry is sent keeps the message and the focus of its button, and focuses the message when it is unclear again', async () => {
     const { regions, user, become } = show(unconfirmed);
     await user.click(retryButton());
     become({ ...unconfirmed, isRetrying: true });
@@ -106,7 +106,7 @@ describe('ChangeOutcome', () => {
     expect(regions.status).toBeEmptyDOMElement();
   });
 
-  it('ADW-21 says what leaving loses and nothing about making another change', () => {
+  it('ADW-57 says what leaving loses and nothing about making another change', () => {
     const { regions } = show(unconfirmed);
     expect(regions.alert).toHaveTextContent(
       'Leaving or reloading this page drops this retry.',

@@ -88,6 +88,17 @@ describe('AllowanceDraft', () => {
     });
   });
 
+  it.fails(
+    'ADW-80 does not blame the decimal places of an amount that is too large',
+    async () => {
+      const { user, onSubmit } = show();
+      await fillDraft(user, '9'.repeat(30));
+      await user.click(submitButton());
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).not.toHaveTextContent(WHY_AMOUNT);
+    },
+  );
+
   it('ADW-27 confirms and submits with the keyboard', async () => {
     const { user, onSubmit } = show();
     await fillDraft(user, '1');
@@ -111,7 +122,7 @@ describe('AllowanceDraft', () => {
     expect(second?.[0].commandId).not.toBe(first?.[0].commandId);
   });
 
-  it('ADW-15 ADW-16 previews what remains and sends a limit below what is counted only once that is confirmed', async () => {
+  it('ADW-15 previews what remains and sends a limit below what is counted only once that is confirmed', async () => {
     const { user, onSubmit } = show();
     await fillDraft(user, '1');
     expect(screen.getByText(/-\$1\.50/)).toHaveTextContent('not a reservation');
@@ -146,7 +157,7 @@ describe('AllowanceDraft', () => {
     ).toBeInTheDocument();
   });
 
-  it('ADW-27 the button keeps its name and the focus while the change is sent', async () => {
+  it('ADW-70 the button keeps its name and the focus while the change is sent', async () => {
     const { user, become } = show();
     await fillDraft(user, '12');
     await user.click(submitButton());
@@ -156,7 +167,7 @@ describe('AllowanceDraft', () => {
     expect(screen.queryByText(/can be changed once/)).not.toBeInTheDocument();
   });
 
-  it('ADW-21 a draft in doubt cannot be edited or sent', async () => {
+  it('ADW-57 a draft in doubt cannot be edited or sent', async () => {
     const { user, onSubmit, become } = show();
     await fillDraft(user, '12');
     become('unconfirmed');

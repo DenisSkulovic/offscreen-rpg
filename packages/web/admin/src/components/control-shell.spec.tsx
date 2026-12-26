@@ -15,7 +15,7 @@ function ChangeInDoubt() {
 }
 
 describe('ControlShell', () => {
-  it('ADW-27 names Control and its environment and links home', () => {
+  it('ADW-72 names Control and its environment and links home', () => {
     render(
       <ControlShell environment="dev">
         <p>content</p>

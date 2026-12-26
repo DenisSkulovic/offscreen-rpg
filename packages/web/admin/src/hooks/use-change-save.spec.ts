@@ -59,7 +59,7 @@ describe('useChangeSave', () => {
     },
   );
 
-  it('ADW-19 ADW-23 is in doubt while it is sent, then saved with its receipt, and reads again', async () => {
+  it('ADW-19 ADW-23 ADW-55 is in doubt while it is sent, then saved with its receipt, and reads again', async () => {
     const answer = Promise.withResolvers<typeof RECEIPT>();
     const { result, send, isReadAgain } = setup(() => answer.promise);
     send();
@@ -78,7 +78,7 @@ describe('useChangeSave', () => {
     expect(isReadAgain()).toBe(true);
   });
 
-  it('ADW-20 reads again after a definite refusal, and a new change may start', async () => {
+  it('ADW-20 ADW-55 reads again after a definite refusal, and a new change may start', async () => {
     const { result, send, isReadAgain } = setup(() => Promise.reject(refused));
     send();
     await waitFor(() => {
@@ -92,7 +92,7 @@ describe('useChangeSave', () => {
     expect(isReadAgain()).toBe(true);
   });
 
-  it('ADW-21 ADW-23 stays in doubt, with the command to retry, while the outcome is unknown, reads again and asks before leaving', async () => {
+  it('ADW-21 ADW-23 ADW-55 ADW-57 stays in doubt, with the command to retry, while the outcome is unknown, reads again and asks before leaving', async () => {
     const { result, send, isReadAgain } = setup(() =>
       Promise.reject(new Error('lost')),
     );
@@ -113,7 +113,7 @@ describe('useChangeSave', () => {
     expect(leave.defaultPrevented).toBe(true);
   });
 
-  it('ADW-21 stays in doubt, with its command, while the retry is sent', async () => {
+  it('ADW-57 stays in doubt, with its command, while the retry is sent', async () => {
     const answer = Promise.withResolvers<typeof RECEIPT>();
     const request = vi
       .fn<Request>(() => answer.promise)
@@ -140,7 +140,7 @@ describe('useChangeSave', () => {
     });
   });
 
-  it('ADW-28 pressed again before the screen shows it, sends one change, and the next only after its answer', async () => {
+  it('ADW-73 pressed again before the screen shows it, sends one change, and the next only after its answer', async () => {
     const request = vi.fn<Request>(() => Promise.resolve(RECEIPT));
     const { result, send } = setup(request);
     act(() => {

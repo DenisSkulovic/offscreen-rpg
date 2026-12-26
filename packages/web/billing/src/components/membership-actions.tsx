@@ -10,7 +10,7 @@ interface MembershipActionsProps {
   view: BillingView;
 }
 
-/** One control: Subscribe, or Manage membership once there is one, so focus survives the change (BLW-2). */
+/** One control: Subscribe, or Manage membership once there is one, so focus survives the change (BLW-12, BLW-13). */
 export function MembershipActions({ ownerTag, view }: MembershipActionsProps) {
   const { status, failure, open } = useMembershipAction(ownerTag);
   if (!view.canSubscribe && !view.canManage) {

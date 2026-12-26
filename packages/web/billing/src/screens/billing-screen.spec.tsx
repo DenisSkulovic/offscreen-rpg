@@ -42,7 +42,7 @@ const headings = () =>
   screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent);
 
 describe('BillingScreen states', () => {
-  it('BLW-1 BLW-2 shows what the server read, without reading again', () => {
+  it('BLW-1 BLW-2 BLW-14 shows what the server read, without reading again', () => {
     const sent = vi.spyOn(window, 'fetch');
     show(active);
     expect(screen.getByText(/Your membership is active/)).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe('BillingScreen states', () => {
     expect(screen.getByText('Test mode: no real money moves.')).toBeVisible();
   });
 
-  it('BLW-1 BLW-3 says that it loads, and reads for itself what the server could not', async () => {
+  it('BLW-3 BLW-7 says that it loads, and reads for itself what the server could not', async () => {
     const read = holdRead(() => HttpResponse.json(view()));
     show();
     expect(screen.getByText('Loading your membership')).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('BillingScreen states', () => {
     ).toBeInTheDocument();
   });
 
-  it('BLW-3 billing that is not configured shows no action', async () => {
+  it('BLW-15 billing that is not configured shows no action', async () => {
     server.use(http.get('*/api/billing', refusal(404, 'not_available')));
     show();
     expect(await screen.findByText(/not available/)).toBeInTheDocument();
@@ -91,7 +91,7 @@ describe('BillingScreen states', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('BLW-3 a later read that fails keeps the membership and says so', async () => {
+  it('BLW-16 BLW-24 a later read that fails keeps the membership and its button, and offers to try again', async () => {
     server.use(
       http.get('*/api/billing', refusal(403, 'forbidden')),
       http.post('*/api/billing/portal', refusal(409, 'no_customer')),
@@ -105,6 +105,14 @@ describe('BillingScreen states', () => {
       await screen.findByText('The membership could not be refreshed.'),
     ).toBeInTheDocument();
     expect(screen.getByText(/Your membership is active/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Manage membership' }),
+      ).not.toHaveAttribute('aria-disabled', 'true');
+    });
   });
 });
 
@@ -115,7 +123,7 @@ describe('BillingScreen journeys', () => {
     ['Subscribe', 'checkout', view(), CHECKOUT_URL],
     ['Manage membership', 'portal', active, PORTAL_URL],
   ] as const)(
-    'BLW-4 %s sends one request with the owner tag and goes to the returned URL',
+    'BLW-4 BLW-9 %s sends one request with the owner tag and goes to the returned URL',
     async (name, command, initial, url) => {
       const assign = vi
         .spyOn(window.location, 'assign')
@@ -131,7 +139,7 @@ describe('BillingScreen journeys', () => {
     },
   );
 
-  it('BLW-5 returning from checkout confirms with the server once before showing a state', async () => {
+  it('BLW-5 BLW-27 returning from checkout confirms with the server once before showing a state', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
     show(PAYING, true);
     expect(
@@ -151,7 +159,7 @@ describe('BillingScreen journeys', () => {
     ['Subscribe', 'checkout', false],
     ['the confirmation after Checkout', 'refresh', true],
   ] as const)(
-    'BLW-4 BLW-5 a refused session on %s ends the scope instead of reading as a failure',
+    'BLW-26 a refused session on %s ends the scope instead of reading as a failure',
     async (_name, command, returned) => {
       server.use(
         http.post(`*/api/billing/${command}`, refusal(401, 'unauthenticated')),

@@ -56,7 +56,7 @@ function show(canFreezePlatform: boolean) {
 }
 
 describe('AccountListScreen', () => {
-  it('ADW-3 ADW-34 ADW-35 lists the granted and the Usage accounts, and without the grant neither offers nor reads the platform freeze', async () => {
+  it('ADW-3 ADW-34 ADW-63 lists the granted and the Usage accounts, and without the grant neither offers nor reads the platform freeze', async () => {
     show(false);
     expect(
       screen.getByRole('heading', { level: 1, name: 'Accounts' }),
@@ -68,7 +68,7 @@ describe('AccountListScreen', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('ADW-35 ADW-36 freezes the platform with a reason', async () => {
+  it('ADW-63 freezes the platform with a reason', async () => {
     server.use(
       http.get('*/api/admin/freeze', () =>
         HttpResponse.json({ freeze: null, observedAt: OBSERVED }),

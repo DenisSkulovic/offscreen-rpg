@@ -49,7 +49,7 @@ interface ChangeSaveOptions<Command> {
   notSavedReason: (error: unknown) => string | undefined;
 }
 
-/** Sends one limit or freeze change and reads again what it changed (ADW-17 to ADW-23, ADW-28). */
+/** Sends one limit or freeze change and reads again what it changed (ADW-17, ADW-19 to ADW-23, ADW-55, ADW-57, ADW-73). */
 export function useChangeSave<Command>({
   request,
   readKey,

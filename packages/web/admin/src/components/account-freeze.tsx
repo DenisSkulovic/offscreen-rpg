@@ -14,7 +14,7 @@ interface AccountFreezeProps {
   current: boolean;
 }
 
-/** The freezes that bear on one account, and the change of its own (ADW-35). */
+/** The freezes that bear on one account, and the change of its own (ADW-35, ADW-63). */
 export function AccountFreeze({
   ownerTag,
   targetUserId,
