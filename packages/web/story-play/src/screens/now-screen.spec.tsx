@@ -551,9 +551,7 @@ describe('Now: choosing', () => {
 
     it('SPW-59 SPW-77 that is lost again keeps its record and the focus, and can be pressed again', async () => {
       const sent = await sendAgain(() => HttpResponse.error());
-      expect(await said()).toHaveTextContent(
-        'Sending it again cannot start it twice.',
-      );
+      expect(await said()).toHaveTextContent(/not yet known/);
       expect(stored()).not.toBeNull();
       expect(await again()).toHaveFocus();
       await userEvent.keyboard('{Enter}');
@@ -580,6 +578,9 @@ describe('Now: choosing', () => {
     expect(
       await screen.findByRole('button', { name: 'Send it again' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Unconfirmed request' }),
+    ).toHaveTextContent('Sending it again cannot start it twice.');
     expect(sent).toHaveLength(0);
     await press('Send it again');
     await waitFor(() => {

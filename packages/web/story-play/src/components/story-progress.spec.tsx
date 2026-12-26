@@ -68,6 +68,18 @@ describe('StoryProgress', () => {
     ).toBeDisabled();
   });
 
+  it.each(['unconfirmed', 'checking', 'resending'] as const)(
+    'SPW-59 while %s says that sending again cannot start it twice',
+    (status) => {
+      render(
+        <StoryProgress command={commandState({ status })} connection="live" />,
+      );
+      expect(unconfirmed()).toHaveTextContent(
+        'Sending it again cannot start it twice.',
+      );
+    },
+  );
+
   it('SPW-6 SPW-12 a request being sent is not yet unconfirmed', () => {
     render(
       <StoryProgress

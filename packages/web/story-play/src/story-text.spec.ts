@@ -27,9 +27,9 @@ const chosenFrom = (option: number) =>
   view({ ...passage(1, 'x'), chosen: option }, { continuation: step });
 
 describe('story text', () => {
-  it('SPW-59 an unknown outcome says that sending again cannot start it twice', () => {
+  it('SPW-12 an unknown outcome says only that it is not known yet', () => {
     expect(noticeText('stillUnknown')).toBe(
-      'It is not yet known whether your request was received. Sending it again cannot start it twice.',
+      'It is not yet known whether your request was received.',
     );
   });
 

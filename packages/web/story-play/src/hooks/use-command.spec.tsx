@@ -615,6 +615,30 @@ describe('useCommand: sending again', () => {
     expect(stored()).toBeNull();
   });
 
+  it('SPW-59 sends a retry again with the same attempt and maximum', async () => {
+    const retry = { kind: 'retry', attemptId: uuid(8), maximum: '15000' };
+    window.sessionStorage.setItem(
+      RECORD,
+      JSON.stringify({ storyId: STORY, command: retry }),
+    );
+    serveStory(() =>
+      view(null, {
+        continuation: {
+          state: 'failed',
+          reason: 'deadline',
+          retry: { attemptId: uuid(8), maximum: '20000' },
+        },
+      }),
+    );
+    const sent = servePost(`attempts/${uuid(8)}/retry`, accepted);
+    const { result } = await commandOnScreen();
+    sendAgain(result);
+    await waitFor(() => {
+      expect(stored()).toBeNull();
+    });
+    expect(sent.map((call) => call.body)).toEqual([{ maximum: '15000' }]);
+  });
+
   it('SPW-59 SPW-13 a refusal that proves nothing was started clears the record and says why', async () => {
     window.sessionStorage.setItem(RECORD, record);
     serveStory(() => first);
