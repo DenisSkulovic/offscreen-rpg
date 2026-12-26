@@ -17,7 +17,7 @@ const UNKNOWN: Readonly<Record<PaymentPage, string>> = {
     'We got no clear answer, so the page that manages your membership did not open. Opening it changes nothing. You can try again.',
 };
 
-/** What the participant is told when Subscribe or Manage membership fails (BLW-22, BLW-23). */
+/** What the person is told when Subscribe or Manage membership fails (BLW-22, BLW-23). */
 export function refusalText(page: PaymentPage, error: Error): string {
   return REFUSALS[error instanceof ApiError ? error.code : ''] ?? UNKNOWN[page];
 }

@@ -52,7 +52,7 @@ The requirements of every family are in [REQUIREMENTS.md](REQUIREMENTS.md#requir
 | Scroll Area                         | native scroll container                                                                    | client    |
 | Resizable                           | [Window Splitter](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/)                | client    |
 
-Usage notes: pass `Select` its `items` (value to label) so `SelectValue` shows the label, and `Combobox` its `items` with `itemToStringLabel`. `DropdownMenuLabel` goes inside `DropdownMenuGroup`. A control in a `Field` that needs an identifier of its own takes `id` on the part that has the focus: `SelectTrigger`, `ComboboxInput`. `ComboboxInput` styles its group through `groupClassName`. `ButtonLink`, `TextLink` and `PaginationLink` take the host's link as `render={<Link href="/stories" />}`.
+Usage notes: pass `Select` its `items` (value to label) so `SelectValue` shows the label, and `Combobox` its `items` with `itemToStringLabel`. `DropdownMenuLabel` goes inside `DropdownMenuGroup`. A control in a `Field` that needs an identifier of its own takes `id` on the part that has the focus: `SelectTrigger`, `ComboboxInput`. `ComboboxInput` styles its group through `groupClassName`. `ButtonLink`, `TextLink` and `PaginationLink` take the host's link as `render={<Link href="/items" />}`.
 
 `@offscreen/design-system/theme.css` is imported once by the host Tailwind entry (`apps/web/app/globals.css`).
 
@@ -67,7 +67,7 @@ pnpm --filter @offscreen/design-system screenshots:update # remake those screens
 
 ## Display settings interface
 
-The host will render the participant's settings onto `<html>` in the server response (WEB-50); it does not yet. The theme already honors these attributes (DS-8).
+The host will render the person's settings onto `<html>` in the server response (WEB-50); it does not yet. The theme already honors these attributes (DS-8).
 
 | Setting      | Root attribute                 | Values                          | Absent                          |
 | ------------ | ------------------------------ | ------------------------------- | ------------------------------- |
@@ -81,13 +81,13 @@ Decorative scenery that `data-art="off"` removes carries `data-scenery`.
 
 ## Visual language
 
-Storyhand is one stable reading and choosing surface whose atmosphere may change with the story. Whatever the world (a harbor, a cave, a ship, a galaxy), a participant recognizes the same reading roles, controls, statuses and navigation. What the product must do for readers is in the [reading and choosing experience](../../../docs/product/experience/reading-and-choosing.md) and the [accessibility policy](../../../docs/product/policies/accessibility.md); this section is how the interface looks while doing it. The final art direction is not selected.
+The application is one stable surface whose atmosphere may change with its content. Whatever the content brings, a person recognizes the same text roles, controls, statuses and navigation. What the product must do for its readers is in the [reading and choosing experience](../../../docs/product/experience/reading-and-choosing.md) and the [accessibility policy](../../../docs/product/policies/accessibility.md); this section is how the interface looks while doing it. The final art direction is not selected.
 
 - **One foundation.** Typography, spacing, focus, disabled and pending controls, panels, menus, notifications and motion share one deliberate identity across every surface. A one-off that contradicts the rest is a design failure.
-- **Layers.** The participant's preferences outrank the platform, which outranks a story's identity, which outranks a scene's appearance, which outranks passage accents ([DS-40](REQUIREMENTS.md#invariants)). A story's identity is persistent and does not drift between passages; a scene's appearance is tied to its passage, and a quiet scene may carry none. What an appearance may change is bounded by [DS-15](REQUIREMENTS.md#required-behavior).
-- **No generated layout.** The Storyteller never authors HTML, layout or commands. A dramatic scene does not bring huge headers, glowing borders or a HUD; a few intentional details beat everything competing for attention.
-- **Components serve jobs.** A component is built when a surface needs it: the reading surface, the passage text, the option group, navigation between the current passage, the journal and stories, the read-only past passage, system feedback (waiting, accepted, blocked, uncertain, failed, recovered: never by color or animation alone), scene media, and ordinary forms.
-- **Specimens across atmospheres.** Beyond the per-family stories ([DS-36](REQUIREMENTS.md#required-behavior)), the same passage and options are shown across contrasting atmospheres (an ordinary life, a dark cave, a spacecraft, an abstract nonhuman story, no art) to judge that roles, options and behavior stay the same in each.
+- **Layers.** The person's preferences outrank the platform, which outranks the lasting look of the content, which outranks the look of one part of it, which outranks accents in the text ([DS-40](REQUIREMENTS.md#invariants)). The lasting look does not drift from part to part; the look of a part is tied to that part, and a quiet one may carry none. What an appearance may change is bounded by [DS-15](REQUIREMENTS.md#required-behavior).
+- **No generated layout.** A model never authors HTML, layout or commands. Dramatic content does not bring huge headers, glowing borders or a HUD; a few intentional details beat everything competing for attention.
+- **Components serve jobs.** A component is built when a surface needs it, such as text to read, a group of options, navigation, a read-only view of the past, system feedback (waiting, accepted, blocked, uncertain, failed, recovered: never by color or animation alone), pictures and ordinary forms.
+- **Specimens across atmospheres.** Beyond the per-family stories ([DS-36](REQUIREMENTS.md#required-behavior)), the same text and options are shown across contrasting atmospheres (light, dark, colorful, abstract, no art) to judge that roles, options and behavior stay the same in each.
 
 ## Import boundary enforcement
 

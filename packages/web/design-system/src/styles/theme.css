@@ -56,7 +56,7 @@
   --scrim: rgb(0 0 0 / 0.1);
   --radius: 0.5rem;
 
-  /* Story atmosphere (DS-15): a story area may set these; no primitive reads them. */
+  /* Atmosphere of content (DS-15): an area of content may set these; no primitive reads them. */
   --ambience-backdrop: transparent;
   --ambience-tint: transparent;
   --ambience-scenery: transparent;

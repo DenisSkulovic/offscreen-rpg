@@ -7,7 +7,7 @@
 
 ## Purpose
 
-One foundation for how Storyhand looks and is operated, so that every screen reads and behaves the same way.
+One foundation for how the application looks and is operated, so that every screen reads and behaves the same way.
 Consumers: `@offscreen/web`, which imports the theme, and the web packages `admin`, `authn`, `billing`, `library`, `stories`, `story-play` and `story-workbench`.
 
 ## Promises
@@ -16,9 +16,9 @@ Consumers: `@offscreen/web`, which imports the theme, and the web packages `admi
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [reading at any width](../../../docs/product/experience/reading-and-choosing.md#accessibility), [the archive](../library/REQUIREMENTS.md) (LW-P7).
 - **DS-P2** **Everybody can operate it.** Every control works by keyboard, shows where the keyboard is, is large enough to hit, and tells a screen reader what it is and what state it is in. A few parts do not do all of this yet; the statements marked as not built name them.
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [the archive](../library/REQUIREMENTS.md) (LW-P7).
-- **DS-P3** **A person's own settings win.** Light or dark colors follow the person's device, unless the person chooses in Storyhand. More contrast and less motion hold when either asks for them. The size of text and whether pictures are shown are the person's too, and no story overrides any of it. Choosing in Storyhand is not possible yet.
+- **DS-P3** **A person's own settings win.** Light or dark colors follow the person's device, unless the person chooses in the application. More contrast and less motion hold when either asks for them. The size of text and whether pictures are shown are the person's too, and no content overrides any of it. Choosing in the application is not possible yet.
   For: [personal settings](../../../docs/product/experience/settings.md#personal-settings), [accessibility is never locked](../../../docs/product/experience/settings.md#invariants), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-50, not built).
-- **DS-P4** **Atmosphere changes no control.** Whatever a story or a scene looks like, its buttons, messages and text keep their look and their meaning. No story has a look of its own yet.
+- **DS-P4** **Atmosphere changes no control.** Whatever look the content of a page or a part of it brings, the buttons, messages and text there keep their look and their meaning. No content brings a look of its own yet.
   For: [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [no artistic exception](../../../docs/product/policies/accessibility.md#invariants).
 - **DS-P5** **It says what is going on.** A wait, a failure and a part that broke are said in the place where they happen. A read that failed can be tried again there, and a control that is still at work takes no second press.
   For: [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior), [loading, empty and failure](../../../.agents/rules/web-interface.md#loading-empty-failure), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51).
@@ -30,7 +30,7 @@ Consumers: `@offscreen/web`, which imports the theme, and the web packages `admi
   For: [a look that repeats has one component](../../../.agents/rules/web-interface.md#using-the-design-system), [WCAG 2.2, consistent identification](https://www.w3.org/TR/WCAG22/#consistent-identification).
 - **DS-P9** **A page loads only what it needs.** Cards, notices, page frames and the placeholders of a wait send no program code to the browser, and a page carries only the parts that it uses.
   For: [less JavaScript first](../../../.agents/rules/web-interface.md#performance).
-- **DS-P10** **Any screen can be built from it.** Whoever builds a screen gets finished parts, can rely on their names and place them. The parts know nothing of stories, accounts or servers, and keep nothing.
+- **DS-P10** **Any screen can be built from it.** Whoever builds a screen gets finished parts, can rely on their names and place them. The parts know nothing of what the application is about, of accounts or of servers, and keep nothing.
   For: [the web family](../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages), [New Story and the shelf](../stories/REQUIREMENTS.md), [the story screens](../story-play/REQUIREMENTS.md).
 
 ## Interface
@@ -144,7 +144,7 @@ Constrained by [personal settings](../../../docs/product/experience/settings.md#
 
 Constrained by [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation).
 
-- **DS-15** An appearance that a story or a scene supplies sets only the ambience tokens (backdrop, tint of an illustration, scenery), which no component reads: controls, status, focus and text in its area keep the platform's colors.
+- **DS-15** An appearance that content or a part of it supplies sets only the ambience tokens (backdrop, tint of a picture, scenery), which no component reads: controls, status, focus and text in its area keep the platform's colors.
   What opens [above the page](#above-the-page) takes the root's theme, never the appearance of the area it was opened from. (for DS-P4)
 
 ### Every part
@@ -241,7 +241,7 @@ What opens above the page is a Dialog, Alert Dialog, Sheet, Popover, Dropdown Me
   When the page fails, `failure` is shown and the button tries again.
   When the last page takes away the focused button, the focus goes to the element of `listRef`; a focus elsewhere stays there. (for DS-P2, DS-P5)
 - **DS-55** DefectNotice stands in place of a region that broke: an alert with the caller's title, which hands the defect to the browser's own `reportError` once.
-  Without that, nobody who runs Storyhand would hear of it. (for DS-P5)
+  Without that, nobody who runs the application would hear of it. (for DS-P5)
 
 ### Leaving a page
 
@@ -251,7 +251,7 @@ What opens above the page is a Dialog, Alert Dialog, Sheet, Popover, Dropdown Me
 
 ### Examples of every part
 
-A story shows one part in one state, on its own; it is never part of the application.
+An example, in Storybook's word a story, shows one part in one state, on its own; it is never part of the application.
 
 - **DS-36** Every family has a Storybook story, shown in both schemes, with invented data only.
   There every story, except those of DS-65, passes the automatic check (axe) of the WCAG 2.2 A and AA rules.
@@ -346,8 +346,8 @@ None: the package stores nothing.
 
 ## Invariants
 
-- **DS-40** A person's display and accessibility settings outrank the theme of the platform, the identity of a story and the appearance of a scene.
-  No appearance of a story removes the visible focus, hides text, clips an option or switches a setting off. (for DS-P3, DS-P4)
+- **DS-40** A person's display and accessibility settings outrank the theme of the platform, the lasting look of the content and the look of one part of it.
+  No appearance of content removes the visible focus, hides text, clips an option or switches a setting off. (for DS-P3, DS-P4)
 - **DS-41** The package holds no state but that of a component's own interaction and the mounted warnings (DS-56), asks no server and stores nothing in the browser. (inspection)
   Without it, what a screen shows could outlive the session that it belongs to. (for DS-P10)
 
@@ -361,18 +361,18 @@ None: a part is drawn as its caller asks, or its caller hears of the error.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: the package knows no person; a control that is disabled or missing here protects nothing, the server decides.                   |
-| Untrusted input           | None: a part shows the text that its caller gives it as text, never as HTML.                                                          |
-| Secrets and personal data | DS-41; DefectNotice hands on a defect that can hold text of a story, and [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51) reduces it |
-| Concurrent calls          | DS-43, DS-52, DS-56: a press while one is under way does nothing, and several warnings are one question                               |
-| Repetition and retry      | DS-43, DS-48, DS-53, DS-54; the guard against a second command is its caller's                                                        |
-| A dependency fails        | DS-48, DS-52 to DS-55                                                                                                                 |
-| Atomicity                 | None: nothing is written here.                                                                                                        |
-| Retention and erasure     | None: nothing is stored here (DS-41).                                                                                                 |
-| Telemetry                 | DS-55: the package records nothing itself.                                                                                            |
-| Paid or external calls    | None: the package sends nothing (DS-41).                                                                                              |
+| Concern                   | Answer                                                                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Authorization             | None: the package knows no person; a control that is disabled or missing here protects nothing, the server decides.                |
+| Untrusted input           | None: a part shows the text that its caller gives it as text, never as HTML.                                                       |
+| Secrets and personal data | DS-41; DefectNotice hands on a defect that can hold private text, and [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51) reduces it |
+| Concurrent calls          | DS-43, DS-52, DS-56: a press while one is under way does nothing, and several warnings are one question                            |
+| Repetition and retry      | DS-43, DS-48, DS-53, DS-54; the guard against a second command is its caller's                                                     |
+| A dependency fails        | DS-48, DS-52 to DS-55                                                                                                              |
+| Atomicity                 | None: nothing is written here.                                                                                                     |
+| Retention and erasure     | None: nothing is stored here (DS-41).                                                                                              |
+| Telemetry                 | DS-55: the package records nothing itself.                                                                                         |
+| Paid or external calls    | None: the package sends nothing (DS-41).                                                                                           |
 
 ## Not required
 
@@ -380,7 +380,7 @@ None: a part is drawn as its caller asks, or its caller hears of the error.
 - Saying which link leads away and what would be lost, sending a command and guarding it against a second one, announcing how it ended, catching a defect, giving LocalTime a valid instant with its offset, making the element of `listRef` able to take the focus, and showing a FirstRead only while there is nothing to show: the screen that uses the part.
 - Keeping a screen's `className` from hiding text or the focus: [the rule for screens](../../../.agents/rules/web-interface.md#using-the-design-system).
 - Parts of the product, such as the reading surface, the options and the journal, and their wording, except the general words "Try again", "Loading…" and "Close": the web feature packages.
-- Making the appearance of a story: the Storyteller. This package only bounds what an appearance may change (DS-15).
+- Making the appearance of content: whoever supplies the content, for a story the Storyteller. This package only bounds what an appearance may change (DS-15).
 - Families that no screen needs yet, such as a context menu or a tree: they are added on demand ([design system rule](../../../.agents/rules/web-interface.md#maintaining-the-design-system)).
 - Layout from right to left and translated words of components: no product page names another language yet.
 
