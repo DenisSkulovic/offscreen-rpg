@@ -7,7 +7,7 @@ const carried = new Map([
   ['d', { edition: 4, alias: 'dune' }],
 ]);
 
-test('STY-19 STY-21 only the same collection at the same edition is carried, and the rest are admitted in collection-id order', () => {
+test('STY-21 STY-45 only the same collection at the same edition is carried, and the rest are admitted in collection-id order', () => {
   const { kept, fresh } = splitReferences(
     [
       { collectionId: 'd', edition: 5 },

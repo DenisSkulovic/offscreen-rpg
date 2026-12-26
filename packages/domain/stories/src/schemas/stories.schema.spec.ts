@@ -14,7 +14,7 @@ const item = {
   canPlay: false,
 };
 
-test('STY-69 a list query takes a cursor of 1 to 512 characters and a whole limit of 1 to 50, both optional', () => {
+test('STY-68 a list query takes a cursor of 1 to 512 characters and a whole limit of 1 to 50, both optional', () => {
   for (const value of [
     {},
     { cursor: 'c' },
@@ -55,7 +55,7 @@ test('STY-28 STY-48 an item is the story id, a title and the two capabilities', 
   }
 });
 
-test('STY-69 a page holds at most 50 items and a next cursor of at most 512 characters', () => {
+test('STY-68 a page holds at most 50 items and a next cursor of at most 512 characters', () => {
   const ok = (count: number, nextCursor?: string) =>
     memberStoryPageSchema.safeParse({
       items: Array.from({ length: count }, () => item),

@@ -22,7 +22,7 @@ const service = new MembershipService(
   new MemberRepository(),
 );
 
-test('STY-24 STY-25 STY-44 Participation: read and play each need their own capability, and an absent member is refused like one without it', async () => {
+test('STY-25 STY-44 Participation: read and play each need their own capability, and an absent member is refused like one without it', async () => {
   for (const check of [
     service.requireCurrentLocked.bind(service),
     service.requireCurrent.bind(service),
@@ -41,6 +41,20 @@ test('STY-24 STY-25 STY-44 Participation: read and play each need their own capa
       await (granted ? checked : assert.rejects(checked, AuthorityDenied));
     }
   }
+});
+
+test('STY-61 a check reads the right anew each time, so one that was taken away is not granted again', async () => {
+  const check = (canPlay: boolean) =>
+    scriptedDatabase([member('bob', [false, true, canPlay])]).db.transaction(
+      (tx) =>
+        service.requireCurrent(tx, {
+          storyId,
+          userId: 'bob',
+          capability: 'play',
+        }),
+    );
+  await check(true);
+  await assert.rejects(check(false), AuthorityDenied);
 });
 
 test('STY-61 the current check share-locks the member row, and the snapshot read locks nothing', async () => {
@@ -143,7 +157,7 @@ test('STY-41 a removal locks the story, the actor, then the target, and deletes 
   ]);
 });
 
-test('STY-24 STY-26 a change writes the three capabilities asked for to the target row only', async () => {
+test('STY-26 a change writes the three capabilities asked for to the target row only', async () => {
   const { db, statements } = scriptedDatabase([
     root(1),
     administrator,

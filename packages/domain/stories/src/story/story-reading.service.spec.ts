@@ -67,7 +67,7 @@ test('STY-28 STY-63 a further row yields a cursor that resumes after the last re
   );
 });
 
-test('STY-69 a page is 20 by default and at most 50, and a page exactly full at the end has no cursor', async () => {
+test('STY-68 a page is 20 by default and at most 50, and a page exactly full at the end has no cursor', async () => {
   for (const [input, size] of [
     [{}, 20],
     [{ limit: 1 }, 1],
@@ -100,7 +100,7 @@ test('STY-63 a cursor of another actor or a malformed one is refused before any 
   assert.equal(untouched.statements.length, 0);
 });
 
-test('STY-47 STY-69 limit is bounded, unknown input keys and a malformed actor are refused before any query', async () => {
+test('STY-47 STY-68 limit is bounded, unknown input keys and a malformed actor are refused before any query', async () => {
   const untouched = scriptedDatabase();
   for (const input of [{ limit: 51 }, { limit: 0 }, { userId: 'x' }]) {
     await assert.rejects(
@@ -134,7 +134,7 @@ test('STY-7 the Library id of a story, and nothing for a missing story, without 
   assert.equal(await libraryId([]), undefined);
 });
 
-test('STY-50 the current configuration revision of a story, and nothing for a missing story, without a lock', async () => {
+test('STY-7 the current configuration revision of a story, and nothing for a missing story, without a lock', async () => {
   const revision = async (answer: Record<string, unknown>[]) => {
     const { db, statements } = ofStory(answer);
     const found = await service.readConfigurationRevision(db, id(1));

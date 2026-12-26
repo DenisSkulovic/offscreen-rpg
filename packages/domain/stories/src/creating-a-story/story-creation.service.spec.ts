@@ -330,11 +330,11 @@ test('STY-47 STY-62 a creation by a malformed actor is invalid input before any 
 });
 
 // Selected intent without an implementation; each becomes a test when it is built.
-test.todo('STY-33 an account saves, reads, replaces and deletes a draft');
+test.todo(
+  'STY-33 a draft is saved, listed, read, replaced and deleted by its account alone',
+);
 test.todo(
   'STY-34 a draft keeps its text exactly and refuses one above the bound',
 );
-test.todo('STY-35 an account lists only its own drafts');
 test.todo('STY-36 a repeated save replays and a stale one is refused');
 test.todo('STY-37 starting from a draft removes it in the same transaction');
-test.todo('STY-38 a draft is personal data');

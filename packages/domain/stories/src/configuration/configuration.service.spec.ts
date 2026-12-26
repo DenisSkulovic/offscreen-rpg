@@ -201,7 +201,7 @@ test('STY-19 STY-44 Configuration revisions: a changed profile or a new referenc
   }
 });
 
-test('STY-19 an unadoptable source rolls the save back', async () => {
+test('an unadoptable source rolls the save back', async () => {
   const { db, statements } = scriptedDatabase([
     ...current,
     carriedReference,
@@ -214,7 +214,7 @@ test('STY-19 an unadoptable source rolls the save back', async () => {
   assert.equal(statements.at(-1)?.text, 'rollback');
 });
 
-test('STY-10 STY-19 STY-20 Configuration revisions: a save with another profile drops the storyteller prompt and carries an unchanged reference under its alias without a recheck', async () => {
+test('STY-10 STY-21 STY-45 Configuration revisions: a save with another profile drops the storyteller prompt and carries an unchanged reference under its alias without a recheck', async () => {
   const { db } = scriptedDatabase([
     ...current,
     ...selectable,
@@ -332,8 +332,10 @@ test.todo('STY-55 a save keeps a note of guidance word for word');
 test.todo(
   'STY-56 a save that names another direction or other references is refused',
 );
-test.todo('STY-49 an erasure leaves no word of a story in Stories');
-test.todo('STY-66 nothing gives an erased text back');
+test.todo(
+  'STY-49 an erasure leaves no word of a story in Stories and nothing gives one back',
+);
+test.todo('STY-71 a reference whose text had to go says so');
 test.todo(
   'STY-67 a story with other members stays when the account of one is deleted',
 );

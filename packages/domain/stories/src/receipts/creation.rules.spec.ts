@@ -45,7 +45,7 @@ test('STY-51 a request agrees with its own intent and with none that differs in 
   }
 });
 
-test('STY-30 STY-51 STY-53 an intent of another version never agrees, and a named pin agrees whatever its key order', () => {
+test('STY-30 STY-51 an intent of another version never agrees, and a named pin agrees whatever its key order', () => {
   const request = {
     title: 'A story',
     profile: { profileId: 'p', revisionId: 'r' },

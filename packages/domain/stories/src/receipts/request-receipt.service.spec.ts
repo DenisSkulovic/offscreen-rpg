@@ -105,7 +105,7 @@ test('STY-51 readCreation reports a conflict when a field differs', async () => 
   }
 });
 
-test('STY-51 STY-53 readCreation never replays an intent stored in an earlier format', async () => {
+test('STY-51 readCreation never replays an intent stored in an earlier format', async () => {
   const { db } = creationDb(true, storedIntent.replace('"v":2', '"v":1'));
   assert.deepEqual(
     await db.transaction((tx) =>
@@ -239,7 +239,7 @@ const admit = async (facts: ExpectedStatement[]) => {
   return { result, statements };
 };
 
-test('STY-29 STY-30 STY-52 STY-53 Idempotency: a save replays its first result after later revisions; a different or earlier-format intent conflicts, whatever its digest', async () => {
+test('STY-29 STY-30 STY-52 Idempotency: a save replays its first result after later revisions; a different or earlier-format intent conflicts, whatever its digest', async () => {
   const after = async (stored: ExpectedStatement) =>
     (await admit([root(3), administrator, stored])).result;
   assert.deepEqual(await after(receipt('save-configuration', saveIntent)), {

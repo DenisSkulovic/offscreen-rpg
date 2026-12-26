@@ -103,7 +103,7 @@ test('STY-23 STY-45 STY-46 a capture is the current revision exactly, with the p
   ]);
 });
 
-test('STY-22 STY-23 an admitted revision is captured as it was, with no storyteller prompt when it has none', async () => {
+test('STY-23 an admitted revision is captured as it was, with no storyteller prompt when it has none', async () => {
   const { db } = scriptedDatabase([
     storyRoot,
     configuration(1, null),

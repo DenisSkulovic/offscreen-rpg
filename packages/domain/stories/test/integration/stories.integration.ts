@@ -261,7 +261,7 @@ test('STY-32 STY-41 of two saves at once from one revision the first is saved an
   assert.equal((await captured(s.storyId)).direction, 'A');
 });
 
-test('STY-19 a source whose reader is removed at the same time is adopted before the removal, or not at all', async () => {
+test('STY-5 STY-45 a source whose reader is removed at the same time is adopted before the removal, or not at all', async () => {
   const bob = { userId: 'bob' };
   const pin = await newProfile('alice');
   /** Alice's story, and Bob's collection that she may still read. */
@@ -401,7 +401,7 @@ test('6 NEGATIVE: the composite FK rejects a mismatched (profile, revision) pair
   );
 });
 
-test('STY-25 STY-42 STY-61 7 a share-locked participant check blocks removeMember until it commits; then a new check is refused', async () => {
+test('STY-25 STY-61 7 a share-locked participant check blocks removeMember until it commits; then a new check is refused', async () => {
   const pin = await newProfile('alice');
   const s = await made(alice, input(pin));
   await addMember(s.storyId, 'bob', [false, true, true]);
@@ -445,7 +445,7 @@ test('STY-25 STY-42 STY-61 7 a share-locked participant check blocks removeMembe
   );
 });
 
-test('7 changing or removing one member leaves every other member of this and other stories as they were', async () => {
+test('STY-26 7 changing or removing one member leaves every other member of this and other stories as they were', async () => {
   const pin = await newProfile('alice');
   const s = await made(alice, input(pin));
   const other = await made(alice, input(pin));
@@ -499,7 +499,7 @@ test('STY-60 7 a member who is no administrator does not make the last administr
   );
 });
 
-test('STY-8 STY-22 STY-23 STY-50 an admitted revision is captured whole after later saves', async () => {
+test('STY-7 STY-8 STY-23 an admitted revision is captured whole after later saves', async () => {
   const pin = await newProfile('alice');
   const src = await newSource(alice, 'Atlas');
   const s = await made(alice, input(pin));
