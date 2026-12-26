@@ -86,7 +86,7 @@ Constrained by [choosing](../../../docs/product/experience/reading-and-choosing.
 - **SPW-14** The screen shows no amount of money anywhere, the maximum it sends included, and never states a limit that the server did not send. (for SPW-P5)
 - **SPW-6** Choosing shows at once that the request is on its way, and every option stops looking choosable while it is sent and while the next passage is written. (for SPW-P2, SPW-P3)
 - **SPW-8** A choice or a retry is sent once, identified by the story and the passage and option, or the failed attempt, that it names.
-  A double press, a reload or a second screen of the tab never sends it again, and it is never paused for a reconnect, queued, retried or replayed by itself; only the participant's own wish sends it again (SPW-59). (for SPW-P2)
+  A double press, a reload or a second screen of the tab never sends it again, and it is never paused for a reconnect, queued, retried or replayed by itself (SPW-59). (for SPW-P2)
 - **SPW-9** Before a choice or a retry is sent, a record of it is written to the tab's storage; if the record cannot be written, nothing is sent and the participant is told. (for SPW-P2)
 - **SPW-10** The record is checked against a schema when read.
   If it cannot be read, it is kept, and no choice, retry or illustration can be started from this story's page in this tab.
@@ -99,8 +99,8 @@ Constrained by [choosing](../../../docs/product/experience/reading-and-choosing.
   The view that the page was rendered with may be older than the choice. (for SPW-P2)
 - **SPW-13** A refusal whose code proves that nothing was started, as [Story Play](../../domain/story-play/REQUIREMENTS.md#admitting-a-step) publishes them (SP-39), clears the record and shows its reason.
   Any other failure keeps the record and reads the story once; when the session was refused, the record stays and nothing is read. (for SPW-P2, SPW-P3)
-- **SPW-59** While the outcome of a choice or a retry is not known, the participant can send that same one again, unchanged, its maximum included, which can start it only once ([SP-22, SP-41](../../domain/story-play/REQUIREMENTS.md#continuing-a-story)).
-  A `not_found` to one sent again keeps the record, and the screen says that sending again cannot start it twice.
+- **SPW-59** While the outcome of a choice or a retry is not known, the participant can send it again, unchanged, maximum included.
+  The screen says that this cannot start it twice ([SP-22, SP-41](../../domain/story-play/REQUIREMENTS.md#continuing-a-story)); a `not_found` to it keeps the record.
   Without it, one that never arrived blocks the story's page, because no read settles it. (for SPW-P2)
 
 ### States
