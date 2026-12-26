@@ -734,13 +734,15 @@ test('WRK-63 WRK-78: the process exports the unit, Storyteller attempt and model
 });
 
 test.todo(
-  'WRK-76: a signal that comes while the role is still composed ends the start, and no unit is taken',
+  'WRK-76: a signal that comes while the role is still composed ends the start with exit status zero, and no unit is taken',
 );
 
 test.todo(
-  'WRK-58 WRK-77: a cleanup that hangs is given up after a fixed time, and the process exits nonzero',
+  'WRK-58 WRK-77: a cleanup that hangs is given up after a fixed time, and the process sends its telemetry and exits nonzero',
 );
 
 test.todo(
   'WRK-80: an error that nobody handles is one fixed record without its text, and ends the process',
 );
+
+test.todo('WRK-86: the host and its settings name nothing of the one role');
