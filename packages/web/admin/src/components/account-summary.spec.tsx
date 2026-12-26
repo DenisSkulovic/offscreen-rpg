@@ -24,7 +24,7 @@ function show(answer: () => Response, granted = true) {
 }
 
 describe('AccountSummary', () => {
-  it('ADW-5 ADW-9 says it is loading, then shows the name and when it was created', async () => {
+  it('ADW-9 ADW-42 says it is loading, then shows the name and when it was created', async () => {
     show(() => HttpResponse.json(summary));
     expect(screen.getByRole('status')).toHaveTextContent(
       /^Loading the account$/,
@@ -37,7 +37,7 @@ describe('AccountSummary', () => {
     );
   });
 
-  it('ADW-5 asks for no summary the operator cannot be granted', () => {
+  it('ADW-42 asks for no summary the operator cannot be granted', () => {
     const asked = show(() => HttpResponse.json(summary), false);
     expect(
       screen.getByText('The account summary is not available.'),

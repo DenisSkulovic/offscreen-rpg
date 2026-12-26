@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { ApiError } from '@offscreen/web-http';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   onWrite,
   saved,
@@ -50,7 +50,7 @@ const freeze = {
 };
 
 describe('change requests', () => {
-  it('ADW-18 ADW-36 put each command, unchanged, at its own address under its ID', async () => {
+  it('ADW-18 ADW-21 put each command, unchanged, at its own address under its ID', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const freezes = onWrite(ACCOUNT_FREEZE_WRITES, saved);
     const platform = onWrite(PLATFORM_FREEZE_WRITES, saved);
@@ -70,7 +70,7 @@ describe('change requests', () => {
     expect(platform[0]?.path).toBe('/api/admin/freeze/command-2');
   });
 
-  it('ADW-28 sends nothing once the session scope has ended', async () => {
+  it('ADW-74 sends nothing once the session scope has ended', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const freezes = onWrite(PLATFORM_FREEZE_WRITES, saved);
     const ended = AbortSignal.abort();
@@ -113,7 +113,7 @@ function answerTo(path: string) {
 }
 
 describe('reads', () => {
-  it('ADW-3 ADW-5 ADW-6 ADW-34 ADW-35 ask each read at its own address', async () => {
+  it('ADW-3 ADW-6 ADW-34 ADW-42 ADW-63 ask each read at its own address', async () => {
     const asked = onReads();
     const client = new QueryClient();
     await client.query(accountListOptions(OWNER_TAG));
@@ -128,7 +128,7 @@ describe('reads', () => {
     ]);
   });
 
-  it('ADW-34 asks the first page of Usage accounts, and the next after the user it names', async () => {
+  it('ADW-43 asks the first page of Usage accounts, and the next after the user it names', async () => {
     const asked = onReads();
     const client = new QueryClient();
     await client.query(usageAccountsOptions(OWNER_TAG, null));
@@ -139,7 +139,7 @@ describe('reads', () => {
     ]);
   });
 
-  it("ADW-6 asks a mode's next spending after the scope the page before named", async () => {
+  it("ADW-49 asks a mode's next spending after the scope the page before named", async () => {
     const asked = onReads();
     const after = { source: 'llm', provider: 'openrouter', item: null };
     const spending = { scopes: [], next: after };
@@ -195,6 +195,24 @@ describe('reads', () => {
     expect(reads).toBe(1);
     focusManager.setFocused(undefined);
     client.unmount();
+  });
+
+  it('ADW-75 forgets what it read once the page that showed it is gone', async () => {
+    server.use(
+      http.get('*/api/admin/accounts/:userId/usage', () =>
+        HttpResponse.json(usage()),
+      ),
+    );
+    const client = new QueryClient();
+    const options = accountUsageOptions(OWNER_TAG, 'u1');
+    const leave = new QueryObserver(client, options).subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(client.getQueryData(options.queryKey)).toBeDefined();
+    });
+    leave();
+    await vi.waitFor(() => {
+      expect(client.getQueryCache().getAll()).toEqual([]);
+    });
   });
 });
 

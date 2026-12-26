@@ -100,7 +100,7 @@ const nextPage = () =>
     .click(mode('Live').getByRole('button', { name: /next page/i }));
 
 describe('UsageView', () => {
-  it('ADW-6 shows each mode separately with its limits and settled cost', () => {
+  it('ADW-6 ADW-49 shows each mode separately with its limits and settled cost', () => {
     render(view(usage()));
     const scripted = mode('Scripted');
     const live = mode('Live');
@@ -135,7 +135,7 @@ describe('UsageView', () => {
     }
   });
 
-  it('ADW-6 shows every active limit with scope, window, period end and amounts, and what of the spending may still change', () => {
+  it('ADW-30 ADW-47 ADW-48 shows every active limit with scope, window, period end and amounts, and what of the spending may still change', () => {
     render(view(paged()));
     const live = mode('Live');
     const supplierRow = limitRow(live, /day.*openrouter/i);
@@ -154,7 +154,7 @@ describe('UsageView', () => {
     expect(screen.getAllByText(/may still change/)).toHaveLength(1);
   });
 
-  it('ADW-6 shows the spending one page at a time, and a newer read starts again', async () => {
+  it('ADW-49 shows the spending one page at a time, and a newer read starts again', async () => {
     const asked = onSpending(secondPage);
     const shown = render(view(paged()));
     expect(mode('Live').getByText(/model-page-one/)).toBeInTheDocument();
@@ -171,7 +171,7 @@ describe('UsageView', () => {
     expect(screen.queryByText(/model-page-two/)).not.toBeInTheDocument();
   });
 
-  it('ADW-27 the button keeps the focus while the next page is read', async () => {
+  it('ADW-70 the button keeps the focus while the next page is read', async () => {
     const answer = Promise.withResolvers<Response>();
     onSpending(() => answer.promise);
     render(view(paged()));
@@ -197,7 +197,7 @@ describe('UsageView', () => {
   });
 
   it.each([403, 404])(
-    'ADW-5 a next page answered %s reads as not available, and the pages before go',
+    'ADW-5 ADW-41 a next page answered %s reads as not available, and the pages before go',
     async (status) => {
       onSpending(() => problem(status, 'not_available'));
       render(view(paged()));
@@ -216,7 +216,7 @@ describe('UsageView', () => {
     },
   );
 
-  it('ADW-6 a next page refused for the session ends the scope', async () => {
+  it('AW-17 a next page refused for the session ends the scope', async () => {
     onSpending(() => problem(401, 'unauthenticated'));
     render(<OwnerScope ownerTag={OWNER_TAG}>{view(paged())}</OwnerScope>);
     await nextPage();
@@ -230,7 +230,7 @@ describe('UsageView', () => {
     ['of an account', usage()],
     ['without an account', missingAccount()],
   ])(
-    'ADW-10 shows when the figures %s were observed in local time',
+    'ADW-52 shows when the figures %s were observed in local time',
     (_name, read) => {
       render(view(read));
       expect(
@@ -258,7 +258,7 @@ describe('UsageView', () => {
     expect(row).not.toHaveTextContent('$');
   });
 
-  it('ADW-8 shows a mode without limits as such', () => {
+  it('ADW-50 shows a mode without limits as such', () => {
     const read = usage();
     read.modes.live = {
       limits: [],
@@ -274,7 +274,7 @@ describe('UsageView', () => {
     expect(live.getByText('No spending is recorded.')).toBeInTheDocument();
   });
 
-  it('ADW-8 shows a missing account as such, with no figure', () => {
+  it('ADW-50 shows a missing account as such, with no figure', () => {
     render(view(missingAccount()));
     expect(
       screen.getByText('This user has no Usage account.'),

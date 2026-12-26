@@ -134,7 +134,7 @@ describe('reading an account', () => {
     expect(form()).not.toBeInTheDocument();
   });
 
-  it('ADW-5 figures read before are gone once a later read is refused', async () => {
+  it('ADW-41 figures read before are gone once a later read is refused', async () => {
     const user = await open();
     server.use(
       http.get('*/api/admin/accounts/:userId/usage', () =>
@@ -149,7 +149,7 @@ describe('reading an account', () => {
     expect(form()).not.toBeInTheDocument();
   });
 
-  it('ADW-11 ADW-29 ADW-35 offers no form and no freeze button without an allowance grant, and reads once', async () => {
+  it('ADW-11 ADW-29 ADW-35 ADW-63 offers no form and no freeze button without an allowance grant, and reads once', async () => {
     show(false);
     await screen.findByText(`Usage account ${ACCOUNT_ID}`);
     expect(form()).not.toBeInTheDocument();
@@ -161,16 +161,25 @@ describe('reading an account', () => {
     expect(usageReads).toBe(1);
   });
 
+  it.fails(
+    'ADW-67 asks for the reason before it reads anything of an account',
+    () => {
+      show(false);
+      expect(screen.getByRole('textbox', { name: 'Reason' })).toBeVisible();
+      expect(usageReads).toBe(0);
+    },
+  );
+
   it.todo(
-    "ADW-25 shows each feature with its holding, limit, today's use and last change",
+    'ADW-25 shows each feature, whether it is held, its configuration and its last change',
   );
   it.todo(
-    'ADW-26 grants, revokes or limits a feature with a reason and an honest outcome',
+    'ADW-26 grants, revokes or configures a feature with a reason and an honest outcome',
   );
 });
 
 describe('setting a lifetime limit', () => {
-  it('ADW-12 ADW-18 ADW-19 sends the version just read, shows the receipt and reads the figures again', async () => {
+  it('ADW-12 ADW-18 ADW-19 ADW-55 sends the version just read, shows the receipt and reads the figures again', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const user = await open();
     await submitDraft(user, '12');
@@ -186,7 +195,7 @@ describe('setting a lifetime limit', () => {
     });
   });
 
-  it('ADW-8 ADW-18 gives a missing account a first allowance', async () => {
+  it('ADW-18 ADW-51 gives a missing account a first allowance', async () => {
     nextUsage = missingAccount;
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const user = await open();
@@ -204,7 +213,7 @@ describe('setting a lifetime limit', () => {
     });
   });
 
-  it('ADW-22 an account appearing where there was none keeps the outcome and empties the draft', async () => {
+  it('ADW-59 an account appearing where there was none keeps the outcome and empties the draft', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     nextUsage = () => (writes.length === 0 ? missingAccount() : usage());
     const user = await open();
@@ -236,7 +245,7 @@ describe('setting a lifetime limit', () => {
     expect(submitButton()).toBeDisabled();
   });
 
-  it('ADW-21 keeps the unconfirmed change retryable when the figures cannot be read', async () => {
+  it('ADW-21 ADW-59 keeps the unconfirmed change retryable when the figures cannot be read', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, unknown, saved);
     const user = await open();
     await submitDraft(user, '12');
@@ -251,6 +260,41 @@ describe('setting a lifetime limit', () => {
     });
     expect(writes[1]).toEqual(writes[0]);
   });
+
+  it.fails(
+    'ADW-56 an unconfirmed change that is sent again and cannot be saved now stays not confirmed',
+    async () => {
+      const writes = onWrite(ALLOWANCE_WRITES, unknown, () =>
+        problem(503, 'unavailable'),
+      );
+      const user = await open();
+      await submitDraft(user, '12');
+      await screen.findByText(/may or may not have been saved/);
+      await user.click(retryButton());
+      await waitFor(() => {
+        expect(writes).toHaveLength(2);
+        expect(usageReads).toBe(3);
+      });
+      expect(notConfirmed()).toBeInTheDocument();
+      expect(retryButton()).toBeInTheDocument();
+    },
+  );
+
+  it.fails(
+    'ADW-62 what became of a change stays when the account can no longer be read',
+    async () => {
+      onWrite(ALLOWANCE_WRITES, unknown);
+      const user = await open();
+      server.use(
+        http.get('*/api/admin/accounts/:userId/usage', () =>
+          problem(404, 'not_available'),
+        ),
+      );
+      await submitDraft(user, '12');
+      await screen.findByText('Usage is not available for this account.');
+      expect(notConfirmed()).toBeInTheDocument();
+    },
+  );
 
   it('ADW-23 the link back asks before it leaves an unconfirmed change', async () => {
     const question = onLeaveQuestion(false);
@@ -315,7 +359,7 @@ describe('setting a lifetime limit', () => {
 });
 
 describe('freezing an account', () => {
-  it('ADW-35 ADW-36 freezes with the version just read and reads the figures again', async () => {
+  it('ADW-18 ADW-55 ADW-63 freezes with the version just read and reads the figures again', async () => {
     const writes = onWrite(ACCOUNT_FREEZE_WRITES, saved);
     const user = await open();
     await changeFreeze(user, 'Freeze', 'Runaway spending');

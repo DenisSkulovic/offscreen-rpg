@@ -54,7 +54,7 @@ const chooseLive = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(radio('Live'));
 
 describe('AllowanceForm', () => {
-  it('ADW-12 changes the chosen mode only and names it in the outcome', async () => {
+  it('ADW-12 ADW-66 changes the chosen mode only and names it in the outcome', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const { user } = show(usage({ live: null }));
     expect(
@@ -80,7 +80,7 @@ describe('AllowanceForm', () => {
     });
   });
 
-  it('ADW-20 ADW-28 a refusal is not saved: the figures are read again and nothing is sent by itself', async () => {
+  it('ADW-20 ADW-28 ADW-55 a refusal is not saved: the figures are read again and nothing is sent by itself', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, () =>
       problem(409, 'allowance_revision_mismatch'),
     );
@@ -151,7 +151,7 @@ describe('AllowanceForm', () => {
     ['an unknown outcome', () => problem(503, 'outcome_unknown')],
     ['an unreadable success', () => HttpResponse.json({ status: 'applied' })],
   ])(
-    'ADW-21 ADW-28 after %s retries only on request, with the identical frozen command',
+    'ADW-21 ADW-28 ADW-55 ADW-57 after %s retries only on request, with the identical frozen command',
     async (name, failure) => {
       const writes = onWrite(ALLOWANCE_WRITES, failure, saved);
       const { user, figures } = show();
@@ -179,7 +179,7 @@ describe('AllowanceForm', () => {
     },
   );
 
-  it("ADW-22 another version of the chosen mode's limit empties the draft and its confirmation", async () => {
+  it("ADW-60 another version of the chosen mode's limit empties the draft and its confirmation", async () => {
     const { user, reread } = show();
     await paste(user, amountField(), '1');
     await user.click(
@@ -190,14 +190,14 @@ describe('AllowanceForm', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
-  it("ADW-22 a change of the other mode's limit keeps the draft", async () => {
+  it("ADW-60 a change of the other mode's limit keeps the draft", async () => {
     const { user, reread } = show();
     await paste(user, amountField(), '12');
     reread(usage({ live: '8' }));
     expect(amountField()).toHaveValue('12');
   });
 
-  it('ADW-22 an unconfirmed change survives a new version and retries its own mode', async () => {
+  it('ADW-59 an unconfirmed change survives a new version and retries its own mode', async () => {
     const writes = onWrite(
       ALLOWANCE_WRITES,
       () => problem(503, 'outcome_unknown'),

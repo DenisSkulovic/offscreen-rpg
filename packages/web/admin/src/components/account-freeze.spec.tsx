@@ -28,14 +28,14 @@ const show = (
 const button = () => screen.queryByRole('button', { name: /spending/ });
 
 describe('AccountFreeze', () => {
-  it('ADW-35 shows both freezes and offers the change the grant allows', () => {
+  it('ADW-35 ADW-63 shows both freezes and offers the change the grant allows', () => {
     show(usage());
     expect(screen.getByText(/The whole platform is/)).toBeInTheDocument();
     expect(screen.getByText(/This account is/)).toBeInTheDocument();
     expect(button()).toBeEnabled();
   });
 
-  it('ADW-35 offers no change without the grant', () => {
+  it('ADW-63 offers no change without the grant', () => {
     show(usage(), false);
     expect(button()).toBeNull();
   });
@@ -50,7 +50,7 @@ describe('AccountFreeze', () => {
     [null, /New provider calls are allowed again, within the allowance/],
     [change(true, '2'), /the whole platform is.*until that is unfrozen too/],
   ])(
-    'ADW-35 the unfreeze dialog promises calls only when the platform is not frozen',
+    'ADW-65 the unfreeze dialog promises calls only when the platform is not frozen',
     async (platformFreeze, words) => {
       show(usage({ accountFreeze: change(true, '4'), platformFreeze }));
       expect(screen.getByText('This account is frozen.')).toBeInTheDocument();

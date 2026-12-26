@@ -37,7 +37,7 @@ describe('refusals', () => {
     [409, 'freeze_command_conflict', /already belongs to a different change/],
     [404, 'not_available', /under your current grants/],
     [503, 'unavailable', /could not be changed right now/],
-  ])('ADW-36 %s %s says why no freeze was saved', (status, code, why) => {
+  ])('ADW-20 %s %s says why no freeze was saved', (status, code, why) => {
     const told = freezeNotSavedReason(new ApiError(status, code));
     expect(told).toMatch(why);
     // Whether the read after it succeeded is not known here.

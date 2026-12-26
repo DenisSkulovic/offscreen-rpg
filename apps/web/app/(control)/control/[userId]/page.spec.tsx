@@ -35,7 +35,7 @@ describe('Control account page', () => {
     ['u1', true],
     ['u2', false],
   ])(
-    'ADW-5 the summary of %s is asked for only when it is the operator’s own account',
+    'ADW-42 the summary of %s is asked for only when it is the operator’s own account',
     async (userId, canReadSummary) => {
       adminAnswers(200, {
         environment: 'offscreen-0123456789abcdef',

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { useAccountGeneration } from './use-account-generation';
 
 describe('useAccountGeneration', () => {
-  it('ADW-22 counts another account, or none where there was one, and not a first one', () => {
+  it('ADW-22 ADW-59 counts another account, or none where there was one, and not a first one', () => {
     const { result, rerender } = renderHook(useAccountGeneration, {
       initialProps: null as string | null,
     });

@@ -3,7 +3,7 @@ import { limit, modeUsage } from '../test/fixtures/usage';
 import { accountLifetimeLimit } from './modes';
 
 describe('spending modes', () => {
-  it("ADW-8 ADW-18 takes only the account's lifetime limit over all spending as the one a change sets", () => {
+  it("ADW-8 ADW-12 takes only the account's lifetime limit over all spending as the one a change sets", () => {
     const own = limit('account', 'lifetime', '3');
     const oneSupplier = {
       ...own,

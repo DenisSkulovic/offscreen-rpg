@@ -25,7 +25,7 @@ function show(answer: () => Response) {
 }
 
 describe('PlatformFreeze', () => {
-  it('ADW-35 the platform’s unfreeze dialog says that frozen accounts stay frozen', async () => {
+  it('ADW-65 the platform’s unfreeze dialog says that frozen accounts stay frozen', async () => {
     const user = show(() =>
       HttpResponse.json({ freeze: change(true, '1'), observedAt: OBSERVED }),
     );
@@ -35,7 +35,7 @@ describe('PlatformFreeze', () => {
     );
   });
 
-  it('ADW-9 ADW-35 shows a failed read as such, with a retry and no change on offer', async () => {
+  it('ADW-9 ADW-17 shows a failed read as such, with a retry and no change on offer', async () => {
     show(() => problem(503, 'unavailable'));
     expect(
       await screen.findByText('The platform’s freeze could not be loaded.'),
@@ -50,7 +50,7 @@ describe('PlatformFreeze', () => {
     expect(screen.queryByText(/is not frozen/)).not.toBeInTheDocument();
   });
 
-  it('ADW-9 ADW-17 ADW-35 keeps the state last read when it cannot be read again after a change, and offers none until it is', async () => {
+  it('ADW-9 ADW-17 keeps the state last read when it cannot be read again after a change, and offers none until it is', async () => {
     let reads = 0;
     const user = show(() => {
       reads += 1;
@@ -67,7 +67,7 @@ describe('PlatformFreeze', () => {
     expect(await findFreezeButton('Unfreeze')).toBeDisabled();
   });
 
-  it('ADW-5 ADW-35 says a refused state is not available', async () => {
+  it('ADW-5 says a refused state is not available', async () => {
     show(() => problem(403, 'not_available'));
     expect(
       await screen.findByText('The platform’s freeze is not available.'),

@@ -19,7 +19,7 @@ function show(answer: (after: string | null) => Response) {
 }
 
 describe('UsageAccounts', () => {
-  it('ADW-34 lists each account with its money, marks the operator and pages', async () => {
+  it('ADW-8 ADW-34 ADW-40 ADW-43 ADW-47 lists each account with its money, marks the operator and pages', async () => {
     const user = show((after) =>
       HttpResponse.json({
         ...(after === 'other'
@@ -60,7 +60,7 @@ describe('UsageAccounts', () => {
     expect(first).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('ADW-27 ADW-34 keeps the page, dimmed, and the focus of its button while the next one is read', async () => {
+  it('ADW-44 ADW-70 keeps the page, dimmed, and the focus of its button while the next one is read', async () => {
     const answer = Promise.withResolvers<null>();
     server.use(
       http.get('*/api/admin/usage-accounts', async ({ request }) => {
@@ -92,7 +92,7 @@ describe('UsageAccounts', () => {
     expect(next).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('ADW-27 Try again on a further page that failed keeps the focus while it is read', async () => {
+  it('ADW-70 Try again on a further page that failed keeps the focus while it is read', async () => {
     const user = show((after) =>
       after === null
         ? HttpResponse.json({
@@ -123,7 +123,7 @@ describe('UsageAccounts', () => {
     ).toBeInTheDocument();
   });
 
-  it('ADW-34 says a refused list is not available', async () => {
+  it('ADW-5 says a refused list is not available', async () => {
     show(() => problem(404, 'not_available'));
     expect(
       await screen.findByText('Usage accounts are not available.'),

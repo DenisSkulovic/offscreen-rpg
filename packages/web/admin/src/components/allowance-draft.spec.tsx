@@ -40,7 +40,7 @@ const confirmation = () =>
   screen.getByRole('checkbox', { name: /Those amounts remain owed/ });
 
 describe('AllowanceDraft', () => {
-  it('ADW-13 ADW-14 pressed while incomplete, says at each field what is missing, focuses the first and sends nothing', async () => {
+  it('ADW-13 ADW-14 ADW-54 pressed while incomplete, says at each field what is missing, focuses the first and sends nothing', async () => {
     const { user, onSubmit } = show();
     expect(reasonField()).toHaveValue('');
     expect(reasonField()).toBeRequired();
@@ -57,7 +57,7 @@ describe('AllowanceDraft', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('ADW-14 the messages follow what is typed once the button was pressed, and say nothing before', async () => {
+  it('ADW-54 the messages follow what is typed once the button was pressed, and say nothing before', async () => {
     const { user, onSubmit } = show();
     await fillDraft(user, '1,5');
     expect(amountField()).toBeValid();
@@ -146,7 +146,7 @@ describe('AllowanceDraft', () => {
     ).toBeInTheDocument();
   });
 
-  it('ADW-27 the button keeps its name and the focus while the change is sent', async () => {
+  it('ADW-70 the button keeps its name and the focus while the change is sent', async () => {
     const { user, become } = show();
     await fillDraft(user, '12');
     await user.click(submitButton());
@@ -156,7 +156,7 @@ describe('AllowanceDraft', () => {
     expect(screen.queryByText(/can be changed once/)).not.toBeInTheDocument();
   });
 
-  it('ADW-21 a draft in doubt cannot be edited or sent', async () => {
+  it('ADW-57 a draft in doubt cannot be edited or sent', async () => {
     const { user, onSubmit, become } = show();
     await fillDraft(user, '12');
     become('unconfirmed');
