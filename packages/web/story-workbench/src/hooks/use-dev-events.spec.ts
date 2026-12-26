@@ -116,7 +116,7 @@ describe('useDevEvents', () => {
     expect(held()).toBeUndefined();
   });
 
-  it('SWB-10 joins the preview pieces and interrupts them at a gap', () => {
+  it('SWB-30 joins the preview pieces and interrupts them at a gap', () => {
     const { result } = openLive();
     send(piece(LATEST, 1, 2, 'Once '), piece(LATEST, 3, 3, 'upon'));
     expect(result.current.preview).toMatchObject({
@@ -130,7 +130,7 @@ describe('useDevEvents', () => {
     });
   });
 
-  it('SWB-10 ignores a preview of another attempt', () => {
+  it('SWB-36 ignores a preview of another attempt', () => {
     const { result } = openLive();
     send(piece(LATEST, 1, 1, 'Once'), piece(OLDER, 1, 1, 'Never'));
     expect(result.current.preview).toMatchObject({
@@ -160,7 +160,7 @@ describe('useDevEvents', () => {
     expect(result.current).toEqual({ live: false, preview: 'unavailable' });
   });
 
-  it('SWB-10 without a running attempt the stream is live and carries no preview', () => {
+  it('SWB-38 without a running attempt the stream is live and carries no preview', () => {
     const { result, rerender } = openLive();
     rerender({ storyId: STORY, attempt: undefined });
     expect(stream().url).not.toContain('attempt');
@@ -168,7 +168,7 @@ describe('useDevEvents', () => {
     expect(result.current).toEqual({ live: true, preview: 'unavailable' });
   });
 
-  it('SWB-10 says the stream carries no preview, until a new ready', () => {
+  it('SWB-38 says the stream carries no preview, until a new ready', () => {
     const { result } = openLive();
     send({ type: 'preview-unavailable' });
     expect(result.current.preview).toBe('unavailable');

@@ -99,7 +99,7 @@ function ChangesBody({
   changes: Changes;
   headingRef: RefObject<HTMLElement | null>;
 }) {
-  // On purpose before the data: only a further page that fails keeps the earlier rows (SWB-16).
+  // On purpose before the data: only a further page that fails keeps the earlier rows (SWB-39).
   if (!changes.data || changes.isRefetchError) {
     return (
       <FirstRead

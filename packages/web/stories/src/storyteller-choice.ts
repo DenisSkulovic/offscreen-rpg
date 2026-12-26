@@ -70,7 +70,7 @@ export function readDraft(
 
 /**
  * The listed Storytellers, and any with an edited text that a later read no longer lists, so that
- * Select never takes another by accident (STW-46).
+ * Select never takes another by accident (STW-65).
  */
 export function listShownProfiles(
   listed: readonly StorytellerProfile[],
@@ -88,7 +88,7 @@ export function listShownProfiles(
 
 /**
  * Whether Select takes the viewed draft, and the name of another Storyteller whose edited text
- * taking it would replace (STW-46).
+ * taking it would replace (STW-59).
  */
 export function judgeDraft(
   profile: StorytellerProfile,

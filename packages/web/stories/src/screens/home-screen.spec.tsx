@@ -66,6 +66,24 @@ describe('Home', () => {
     expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
   });
 
+  // Not built: an unresolved start takes the place of every action.
+  it.fails(
+    'STW-54 still offers the way into the only story over an unresolved start',
+    () => {
+      window.sessionStorage.setItem(
+        RECORD_KEY,
+        JSON.stringify(startRecord(id(7))),
+      );
+      renderScoped(
+        <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>
+          <HomeScreen ownerTag={OWNER_TAG} />
+        </HydrationBoundary>,
+      );
+      expect(link('Check status')).toBeVisible();
+      expect(link('Continue')).toBeVisible();
+    },
+  );
+
   it('STW-28 STW-2 renders the stories the server read, without reading again', () => {
     const { client } = renderScoped(
       <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>
@@ -82,7 +100,7 @@ describe('Home', () => {
     ['a refusal', () => new HttpResponse(null, { status: 404 }), 1],
     ['a malformed body', () => HttpResponse.json({ view: 'begin' }), 1],
   ])(
-    'STW-5 shows %s as unavailable, never as empty, and retries on request',
+    'STW-1 shows %s as unavailable, never as empty, and retries on request',
     async (...[, failure, attempts]) => {
       let calls = 0;
       server.use(
@@ -113,7 +131,7 @@ describe('Home', () => {
     ['keeps the way into the stories', [story(1)], true],
     ['offers no Begin', [], false],
   ])(
-    'STW-5 after a failed refresh %s and says so',
+    'STW-1 after a failed refresh %s and says so',
     async (_name, items, isKept) => {
       answer({ items });
       const { client } = show();

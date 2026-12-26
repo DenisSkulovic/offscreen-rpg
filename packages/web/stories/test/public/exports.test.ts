@@ -7,7 +7,7 @@ vi.mock('server-only', () => ({}));
 const names = (entry: object) => Object.keys(entry).sort();
 
 describe('public surface', () => {
-  it('STW-39 the root exports exactly the five screens and skeleton', () => {
+  it('STW-39 the root exports exactly the four screens and the skeleton', () => {
     expect(names(root)).toEqual([
       'HomeScreen',
       'LaunchStatusScreen',
@@ -20,7 +20,7 @@ describe('public surface', () => {
     );
   });
 
-  it('STW-40 the server entry exports exactly loadStories', () => {
+  it('STW-39 the server entry exports exactly loadStories', () => {
     expect(names(server)).toEqual(['loadStories']);
     expect(Object.values(server).every((v) => typeof v === 'function')).toBe(
       true,

@@ -17,7 +17,7 @@ describe('what the status screen says', () => {
     );
   });
 
-  it('STW-25 STW-30 before any answer says only that it is checking', () => {
+  it('STW-20 STW-30 before any answer says only that it is checking', () => {
     expect(toAnnouncement(undefined, true)).toBe(
       'Checking whether your story started.',
     );

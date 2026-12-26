@@ -34,7 +34,7 @@ describe('Start status', () => {
     expect(screen.queryByRole('link')).not.toHaveTextContent('Open');
   });
 
-  it('STW-23 STW-22 a playable start shows an explicit Open for the story', async () => {
+  it('STW-22 a playable start shows an explicit Open for the story', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
     answer({ state: 'playable', storyId: id(3) });
     show();
@@ -46,6 +46,22 @@ describe('Start status', () => {
     await waitFor(() => {
       expect(window.sessionStorage.getItem(KEY)).toBeNull();
     });
+  });
+
+  // Not built: the screen says only that the opening failed.
+  it.fails('STW-85 a failed start says why its opening failed', async () => {
+    answer({
+      state: 'failed',
+      storyId: id(3),
+      step: {
+        state: 'failed',
+        reason: 'deadline',
+        retry: { attemptId: id(4), maximum: '1000' },
+      },
+    });
+    show();
+    expect(await screen.findByText(/^The opening of/)).toBeVisible();
+    expect(document.body).toHaveTextContent(/time/);
   });
 
   it('STW-24 a failed start says so, and its retry has the start read again', async () => {
@@ -75,7 +91,7 @@ describe('Start status', () => {
     expect(await screen.findByText(/being written/)).toBeVisible();
   });
 
-  it('STW-25 a read that finds nothing shows the start as not found yet, keeps the record and can be checked again', async () => {
+  it('STW-20 STW-25 a read that finds nothing shows the start as not found yet, keeps the record and can be checked again', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
     answer({ state: 'not_found' });
     show();
@@ -98,7 +114,7 @@ describe('Start status', () => {
     });
   });
 
-  it('STW-25 a failed read is uncertain, keeps the record and can be checked again', async () => {
+  it('STW-20 STW-25 a failed read is uncertain, keeps the record and can be checked again', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
     server.use(
       http.get('*/api/stories/starts/:clientKey', () => HttpResponse.error()),

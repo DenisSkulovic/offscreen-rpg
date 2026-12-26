@@ -15,7 +15,7 @@ export const evidenceKey = (ownerTag: string, storyId: string) =>
 
 /*
  * Every read is audited by the server, so one is sent when the screen or its stream asks, never as
- * an automatic retry, on focus or on reconnect, and nothing stays cached (SWB-23).
+ * an automatic retry, on focus or on reconnect, and nothing stays cached (SWB-23, SWB-43).
  */
 const ON_REQUEST_ONLY = {
   retry: false,

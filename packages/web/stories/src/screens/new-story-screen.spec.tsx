@@ -13,6 +13,7 @@ import {
   profilesAnswer,
   RECORD_KEY,
   refusal,
+  startRecord,
   storedRecord as stored,
   templates,
 } from '../../test/fixtures/api';
@@ -136,7 +137,7 @@ describe('Beginning a story', () => {
     expect(stored()).toBeNull();
   });
 
-  it('STW-41 STW-34 STW-21 a refusal removes the record, names its reason without an amount and keeps the text; the next Begin sends the new maximum', async () => {
+  it('STW-41 STW-69 STW-21 a refusal removes the record, names its reason without an amount and keeps the text; the next Begin sends the new maximum', async () => {
     onStart(
       () => refusal(409, 'maximum_changed', { maximum: '2000000' }),
       arrived,
@@ -278,7 +279,9 @@ describe('Beginning a story', () => {
     expect(stay).toHaveBeenCalledTimes(1);
   });
 
-  it.todo('STW-50 a collection can be looked into before it is attached');
+  it.todo(
+    'STW-50 STW-68 a collection can be looked into before it is attached',
+  );
 
   it.todo(
     'STW-35 an unfinished prompt is saved as a draft with an honest outcome',
@@ -310,7 +313,7 @@ describe('What the form adds to the start', () => {
     expect(posts[0]).toMatchObject({ profile: { id: id(1), revision: 1 } });
   });
 
-  it('STW-43 an unavailable Storyteller is refused at its picker, until another is chosen', async () => {
+  it('STW-14 an unavailable Storyteller is refused at its picker, until another is chosen', async () => {
     onStart(() => refusal(422, 'profile_unavailable'));
     const user = await typed();
     const choose = async (name: string) => {
@@ -344,7 +347,7 @@ describe('What the form adds to the start', () => {
     expect(posts[0]).toMatchObject({ references: [id(21)] });
   });
 
-  it('STW-12 STW-48 the start carries what the developer ticked', async () => {
+  it('STW-48 STW-72 the start carries what the developer ticked', async () => {
     server.use(
       offers('1500000', '700000'),
       http.get('*/api/dev/capabilities', () =>
@@ -368,7 +371,7 @@ describe('What the form adds to the start', () => {
     { recorded: 'scripted', ticked: false },
     { recorded: 'live', ticked: true },
   ])(
-    'STW-48 a refused $recorded record that was sent again is shown, and leaves the box as it was',
+    'STW-74 a refused $recorded record that was sent again is shown, and leaves the box as it was',
     async ({ recorded, ticked }) => {
       const record = {
         clientKey: id(9),
@@ -388,6 +391,46 @@ describe('What the form adds to the start', () => {
       expect(await screen.findByText(/something changed/i)).toBeVisible();
       expect(posts).toEqual([record]);
       expect(box.matches('[aria-checked="true"]')).toBe(ticked);
+    },
+  );
+});
+
+describe('A start sent again after a reload', () => {
+  // Not built: the refusal removes the record, and nothing else holds the text.
+  it.fails(
+    'STW-71 leaves its Story Prompt on New Story when it is refused',
+    async () => {
+      window.sessionStorage.setItem(
+        RECORD_KEY,
+        JSON.stringify(startRecord(id(9), 'A tide that never turns.')),
+      );
+      onStart(() => refusal(503, 'writing_paused'));
+      show();
+      await userEvent.click(button('Send the same start again'));
+      await screen.findByText(/Writing is paused/);
+      expect(
+        screen.getByDisplayValue('A tide that never turns.'),
+      ).toBeVisible();
+    },
+  );
+
+  // Not built, for the same reason.
+  it.fails(
+    'STW-71 leaves its edited storyteller prompt on New Story when it is refused',
+    async () => {
+      window.sessionStorage.setItem(
+        RECORD_KEY,
+        JSON.stringify({
+          ...startRecord(id(9)),
+          profile: { id: id(1), revision: 1 },
+          storytellerPrompt: 'Only rain.',
+        }),
+      );
+      onStart(() => refusal(503, 'writing_paused'));
+      show();
+      await userEvent.click(button('Send the same start again'));
+      await screen.findByText(/Writing is paused/);
+      expect(screen.getByText(/prompt edited/)).toBeVisible();
     },
   );
 });
@@ -430,7 +473,7 @@ describe('A start whose answer comes after the participant left New Story', () =
   it.each([
     ['Home', () => <HomeScreen ownerTag={OWNER_TAG} />],
     ['New Story', () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />],
-  ])('STW-21 is refused with its reason on %s', async (_name, next) => {
+  ])('STW-77 is refused with its reason on %s', async (_name, next) => {
     const release = await leftFor(next, paused);
     release();
     expect(
@@ -441,7 +484,7 @@ describe('A start whose answer comes after the participant left New Story', () =
     expect(stored()).toBeNull();
   });
 
-  it('STW-21 on Home the refusal says which start it speaks of', async () => {
+  it('STW-77 on Home the refusal says which start it speaks of', async () => {
     const release = await leftFor(
       () => <HomeScreen ownerTag={OWNER_TAG} />,
       paused,
@@ -452,7 +495,7 @@ describe('A start whose answer comes after the participant left New Story', () =
     ).toBeVisible();
   });
 
-  it('STW-48 on New Story it speaks only for the mode it was sent in', async () => {
+  it('STW-74 on New Story it speaks only for the mode it was sent in', async () => {
     server.use(offers('1500000', '700000'));
     const release = await leftFor(
       () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />,
@@ -464,7 +507,18 @@ describe('A start whose answer comes after the participant left New Story', () =
     expect(screen.queryByText(/Writing is paused/)).not.toBeInTheDocument();
   });
 
-  it('STW-21 the status screen of another start keeps its own state', async () => {
+  // Not built: the form that comes back starts empty.
+  it.fails('STW-71 leaves its Story Prompt on New Story', async () => {
+    const release = await leftFor(
+      () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />,
+      paused,
+    );
+    release();
+    await screen.findByText(/Writing is paused/);
+    expect(screen.getByDisplayValue('Fish')).toBeVisible();
+  });
+
+  it('STW-77 the status screen of another start keeps its own state', async () => {
     server.use(http.get('*/api/stories/starts/:clientKey', arrived));
     const release = await leftFor(() => status(id(9)), paused);
     release();
@@ -476,7 +530,7 @@ describe('A start whose answer comes after the participant left New Story', () =
     expect(screen.queryByText(/Writing is paused/)).not.toBeInTheDocument();
   });
 
-  it('STW-21 a refusal read on the form that sent the start is not told again', async () => {
+  it('STW-77 a refusal read on the form that sent the start is not told again', async () => {
     onStart(paused);
     server.use(
       http.get('*/api/stories', () => HttpResponse.json({ items: [] })),
@@ -492,7 +546,7 @@ describe('A start whose answer comes after the participant left New Story', () =
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('STW-21 is refused on its status screen, which no longer says that it may arrive', async () => {
+  it('STW-77 is refused on its status screen, which no longer says that it may arrive', async () => {
     server.use(nothingYet());
     const release = await leftFor(status, paused);
     expect(await screen.findByText(/may still arrive/)).toBeVisible();

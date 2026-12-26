@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
+import { ApiError } from '@offscreen/web-http';
 import type { StartState } from '@offscreen/story-play/schemas';
 import { describe, expect, it } from 'vitest';
 import { id, OWNER_TAG, recordRequests } from '../test/fixtures/api';
@@ -14,15 +15,15 @@ import {
 } from './queries';
 
 /** The interval the options choose after `answers` answers of `state`. */
-function intervalAfter(answers: number, state: StartState, failed = false) {
+function intervalAfter(answers: number, state: StartState, error?: ApiError) {
   const options = startStateOptions(OWNER_TAG, id(9));
   const queries = new QueryClient();
   for (let answer = 0; answer < answers; answer += 1) {
     queries.setQueryData(options.queryKey, state);
   }
   const query = queries.getQueryCache().find({ queryKey: options.queryKey });
-  if (failed) {
-    query?.setState({ status: 'error' });
+  if (error) {
+    query?.setState({ status: 'error', error });
   }
   const { refetchInterval } = options;
   if (!query || typeof refetchInterval !== 'function') {
@@ -33,16 +34,31 @@ function intervalAfter(answers: number, state: StartState, failed = false) {
 }
 
 describe('the start state read', () => {
-  it('STW-26 backs off to a bound while being started, and stops at a final state or a failed read', () => {
+  it('STW-26 backs off to a bound while being started, and stops at a final state', () => {
     const writing: StartState = { state: 'being_started', storyId: id(3) };
     expect([1, 2, 3, 4, 5, 6].map((n) => intervalAfter(n, writing))).toEqual([
       1_000, 2_000, 4_000, 8_000, 15_000, 15_000,
     ]);
     expect(intervalAfter(1, { state: 'playable', storyId: id(3) })).toBe(false);
-    expect(intervalAfter(1, writing, true)).toBe(false);
     expect(
       startStateOptions(OWNER_TAG, id(9)).refetchIntervalInBackground,
     ).toBe(false);
+  });
+
+  // Not built: a failed read ends the watching.
+  it.fails(
+    'STW-82 goes on at the next interval after a read that failed for a passing reason',
+    () => {
+      const writing: StartState = { state: 'being_started', storyId: id(3) };
+      const failure = new ApiError(503, 'unavailable');
+      expect(intervalAfter(1, writing, failure)).toBe(1_000);
+    },
+  );
+
+  it('STW-82 a refused read is not followed by another', () => {
+    const writing: StartState = { state: 'being_started', storyId: id(3) };
+    const refused = new ApiError(404, 'not_found');
+    expect(intervalAfter(1, writing, refused)).toBe(false);
   });
 });
 
@@ -87,7 +103,7 @@ describe('the addresses of the reads', () => {
     expect(asked).toEqual(['/api/stories', '/api/stories?cursor=a%2Bb%2F%3D']);
   });
 
-  it('STW-20 STW-48 a client key and a mode stay inside their part of the address', async () => {
+  it('STW-20 STW-72 a client key and a mode stay inside their part of the address', async () => {
     const asked = recordRequests();
     server.use(
       http.get('*/api/stories/starts/*', () =>

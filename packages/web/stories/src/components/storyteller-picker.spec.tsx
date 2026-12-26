@@ -115,7 +115,7 @@ describe('StorytellerPicker', () => {
     ).toBeInTheDocument();
   });
 
-  it('STW-43 STW-30 says in the dialog that storytellers are loading, and lists none', async () => {
+  it('STW-60 STW-30 says in the dialog that storytellers are loading, and lists none', async () => {
     server.use(
       http.get(
         '*/api/storyteller/profiles',
@@ -131,7 +131,7 @@ describe('StorytellerPicker', () => {
     ).toBeInTheDocument();
   });
 
-  it('STW-43 keeps a chosen profile, with its revision, that a later read no longer lists', async () => {
+  it('STW-62 keeps a chosen profile, with its revision, that a later read no longer lists', async () => {
     const { user, dialog, relist, onChange } = await open();
     await view(user, dialog, 'Novelist');
     await user.click(select(dialog));
@@ -191,7 +191,7 @@ describe('StorytellerPicker', () => {
     expect(dialog.getByRole('alert')).toHaveTextContent(/too long/);
   });
 
-  it('STW-46 STW-45 keeps each storyteller’s edits while the dialog is open, and drops them on closing', async () => {
+  it('STW-65 STW-45 keeps each storyteller’s edits while the dialog is open, and drops them on closing', async () => {
     const { user, dialog, reopen } = await open();
     await write(user, box(dialog), ' one');
     await view(user, dialog, 'Novelist');
@@ -205,7 +205,7 @@ describe('StorytellerPicker', () => {
     expect(box(again)).toHaveValue('Observer instructions');
   });
 
-  it('STW-46 says when Select would replace an edited text with another storyteller’s', async () => {
+  it('STW-59 says when Select would replace an edited text with another storyteller’s', async () => {
     const { user, dialog, reopen } = await open();
     await write(user, box(dialog), ' one');
     await user.click(select(dialog));
@@ -218,7 +218,7 @@ describe('StorytellerPicker', () => {
     );
   });
 
-  it('STW-46 an edited choice that leaves the list stays listed and viewed', async () => {
+  it('STW-65 an edited choice that leaves the list stays listed and viewed', async () => {
     const { user, dialog, reopen, relist } = await open();
     await view(user, dialog, 'Novelist');
     await write(user, box(dialog), ' two');
@@ -234,7 +234,7 @@ describe('StorytellerPicker', () => {
     expect(select(again)).toBeDisabled();
   });
 
-  it('STW-46 an edited storyteller dropped by a later read while its dialog is open stays viewed, and Select takes it', async () => {
+  it('STW-65 an edited storyteller dropped by a later read while its dialog is open stays viewed, and Select takes it', async () => {
     const { user, dialog, relist } = await open();
     await view(user, dialog, 'Novelist');
     await write(user, box(dialog), ' two');
@@ -247,7 +247,7 @@ describe('StorytellerPicker', () => {
     ).toBeVisible();
   });
 
-  it('STW-43 STW-47 an edited text stays with the revision that filled it when the list moves on', async () => {
+  it('STW-62 STW-47 an edited text stays with the revision that filled it when the list moves on', async () => {
     const { user, dialog, reopen, relist, onChange } = await open();
     await write(user, box(dialog), ' one');
     await user.click(select(dialog));
@@ -270,7 +270,7 @@ describe('StorytellerPicker', () => {
     expect(select(again)).toBeEnabled();
   });
 
-  it('STW-43 when none can be read the dialog promises nothing about beginning without one', async () => {
+  it('STW-60 when none can be read the dialog promises nothing about beginning without one', async () => {
     server.use(
       http.get('*/api/storyteller/profiles', () => refusal(404, 'not_found')),
     );

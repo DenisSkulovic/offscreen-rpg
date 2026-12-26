@@ -54,7 +54,7 @@ describe('isReadyFor', () => {
 describe('nextPreview', () => {
   const first = nextPreview(undefined, piece(1, 2, 'Once '));
 
-  it('SWB-10 joins pieces that follow on', () => {
+  it('SWB-30 joins pieces that follow on', () => {
     expect(nextPreview(first, piece(3, 3, 'upon'))).toEqual({
       attemptId: LATEST,
       step: 1,
@@ -66,7 +66,7 @@ describe('nextPreview', () => {
     });
   });
 
-  it('SWB-10 a gap clears the text and the attempt stays interrupted', () => {
+  it('SWB-30 a gap clears the text and the attempt stays interrupted', () => {
     const gap = nextPreview(first, piece(7, 7, 'lost'));
     expect(gap).toEqual({
       attemptId: LATEST,
@@ -83,7 +83,7 @@ describe('nextPreview', () => {
     });
   });
 
-  it('SWB-10 keeps where a text joined in the middle began', () => {
+  it('SWB-37 keeps where a text joined in the middle began', () => {
     const middle = nextPreview(undefined, piece(5, 6, 'upon a '));
     expect(nextPreview(middle, piece(7, 7, 'time'))).toMatchObject({
       firstPiece: 5,
@@ -92,7 +92,7 @@ describe('nextPreview', () => {
     });
   });
 
-  it('SWB-10 a new attempt starts again', () => {
+  it('SWB-36 a new attempt starts again', () => {
     const gap = nextPreview(first, piece(7, 7, 'lost'));
     expect(nextPreview(gap, piece(1, 1, 'Anew', { attemptId: id(8) }))).toEqual(
       {
@@ -120,14 +120,14 @@ describe('a preview over several model steps', () => {
     });
   });
 
-  it('SWB-30 numbers that begin again with a new try of a step are no gap, and its text replaces the try before', () => {
+  it('SWB-30 SWB-37 numbers that begin again with a new try of a step are no gap, and its text replaces the try before', () => {
     expect(nextPreview(first, piece(1, 1, 'again'))).toMatchObject({
       text: 'again',
       interrupted: false,
     });
   });
 
-  it('SWB-30 a new try replaces the text of its step only, also after a gap', () => {
+  it('SWB-37 a new try replaces the text of its step only, also after a gap', () => {
     const second = nextPreview(first, next(1, 'upon'));
     expect(nextPreview(second, next(1, 'more'))).toMatchObject({
       text: 'Once more',
@@ -139,7 +139,7 @@ describe('a preview over several model steps', () => {
     });
   });
 
-  it('SWB-30 a new try of a step that was joined late misses no earlier text', () => {
+  it('SWB-37 a new try of a step that was joined late misses no earlier text', () => {
     const late = nextPreview(undefined, piece(4, 4, 'late'));
     expect(nextPreview(late, piece(1, 1, 'whole'))).toMatchObject({
       firstPiece: 1,

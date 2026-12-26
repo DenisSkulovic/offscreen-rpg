@@ -216,7 +216,7 @@ describe('useStart', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('STW-21 STW-25 a refusal before admission of the same start sent again removes the record and names its reason', async () => {
+  it('STW-21 STW-19 a refusal before admission of the same start sent again removes the record and names its reason', async () => {
     onPost(lost, () => refusal(409, 'maximum_changed', { maximum: '2000000' }));
     onRead(nothing);
     const hook = await started();

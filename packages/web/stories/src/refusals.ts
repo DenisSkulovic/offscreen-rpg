@@ -66,7 +66,7 @@ export function startProblem(outcome: StartOutcome | null): string | null {
     : null;
 }
 
-/** Only a refusal made before admission proves that the retry started nothing (STW-24). */
+/** Only a refusal made before admission proves that the retry started nothing (STW-78). */
 export function retryProblem(error: unknown): string {
   if (!isPreAdmissionRefusal(error)) {
     return 'It is not yet known whether your retry was received. Retrying again cannot start it twice.';

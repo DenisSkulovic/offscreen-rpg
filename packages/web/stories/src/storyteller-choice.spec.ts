@@ -13,7 +13,7 @@ describe('an edited storyteller prompt', () => {
 });
 
 describe('who will write', () => {
-  it('STW-43 STW-46 is the chosen Storyteller, and says that its text was edited', () => {
+  it('STW-43 STW-65 is the chosen Storyteller, and says that its text was edited', () => {
     const own = { profile: novelist, prompt: novelist.instructions };
     expect(describeWriter(undefined, own)).toBe('Storyteller: Novelist');
     expect(describeWriter(catalogue(), { ...own, prompt: 'Mine' })).toBe(
