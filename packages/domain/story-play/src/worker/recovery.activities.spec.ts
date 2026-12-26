@@ -36,3 +36,20 @@ it.each([
     assert.equal(vi.getTimerCount(), 0, 'the heartbeat ends with the pass');
   },
 );
+
+// Temporal reports 0 for an Activity whose Workflow set no limit.
+it('SP-110 without a limit a pass gives no sign of life', async () => {
+  const env = new MockActivityEnvironment({ heartbeatTimeoutMs: 0 });
+  // Counted and not run: a beat every 0 ms would never let the clock move on.
+  let timers: number | undefined;
+  const activities = createRecoveryActivities({
+    recover: () => {
+      timers = vi.getTimerCount();
+      return Promise.resolve();
+    },
+  });
+
+  await env.run(() => activities.recoveryPass());
+
+  assert.equal(timers, 0);
+});

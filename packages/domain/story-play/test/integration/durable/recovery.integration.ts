@@ -52,7 +52,8 @@ async function held(
 ) {
   const reached = deferred();
   const gone = deferred();
-  h.internals.bind(h.storyteller(submitting({ text: 'Held.' })), {
+  const storyteller = h.storyteller(submitting({ text: 'Held.' }));
+  h.internals.bind(storyteller, {
     beforeCall: 1,
     reached: () => {
       reached.resolve(undefined);
@@ -62,6 +63,7 @@ async function held(
   await workflows.startAttempt(attemptId);
   await reached.promise;
   return {
+    storyteller,
     release: () => {
       gone.resolve(undefined);
     },
@@ -132,6 +134,12 @@ describe('the limits of an execution', () => {
         )
         .toBe(true);
       assert.equal(await statusOf(real, attemptId), 'RUNNING');
+      const limits = (await eventsOf(real, attemptId)).flatMap(
+        (event) =>
+          event.activityTaskScheduledEventAttributes?.heartbeatTimeout?.seconds?.toNumber() ??
+          [],
+      );
+      assert.deepEqual(limits, [30]);
     } finally {
       step.release();
     }
@@ -163,6 +171,9 @@ describe('the limits of an execution', () => {
     } finally {
       step.release();
     }
+    // Time for the released call to reach the provider, had anything let it.
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    assert.deepEqual(step.storyteller.sends, [0]);
   }, 30_000);
 });
 
@@ -205,7 +216,7 @@ describe('durable recovery', () => {
   });
 
   // About 2.5 s: Temporal gives a lost Worker's attempt away only once its heartbeats have stopped.
-  it('SP-50 SP-57 SP-67 an attempt whose Worker is lost in the middle is finished by another one, repeating no call and no write', async () => {
+  it('SP-50 SP-57 SP-67 SP-260 an attempt whose Worker is lost in the middle is finished by another one, repeating no call and no write', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await admit(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Survived.' }));
