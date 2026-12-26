@@ -1,106 +1,213 @@
-# Stories requirements
+# packages/domain/stories requirements
 
-The requirement set of `@offscreen/stories`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). Statement ID prefix `STY`. It states what must hold, not how the current code does it. Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md), [stories home](../../../docs/product/experience/stories-home.md)); shared authorization and privacy policy stays in [identity and access](../../../docs/system/identity-and-access.md) and [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Realization, mechanisms and known gaps are in the [package README](README.md).
-
-`(not built)` marks selected intent without an implementation. **Needs clarification** marks an unresolved matter; the behavior it describes stays until its owner settles it. **Policy** marks a selected value or technical choice that stays until it is changed with evidence through its owner.
+- **ID prefix:** `STY`
+- **Kind:** server package
+- **Owns:** a story's lasting identity, who may administer, read and play it, its settings with every earlier revision of them, the exact versions of the profile and the collections it uses, the record that keeps a repeated request from counting twice, and unfinished Story Prompts.
+- **Does not own:** writing, publishing and reading passages ([Story Play](../story-play/REQUIREMENTS.md)), profiles ([Storyteller](../storyteller/REQUIREMENTS.md)), documents and who may use a collection ([Document Collections](../../platform/document-collections/REQUIREMENTS.md)), money ([Usage](../../commerce/usage/REQUIREMENTS.md)), or sign-in ([AuthN](../../platform/authn/REQUIREMENTS.md)).
 
 ## Purpose
 
-Stories owns a story's persistent identity, who may administer, read or play it, its immutable creative configuration, and the exact source editions it adopted. Its consumers are Story Play (launch, admission capture, participation checks and story serialization), the API (story list and creative-option constants), the Stories web package (browser-safe shapes), Agents (the denial marker) and the migration registry (tables).
+Stories keeps what a story is, apart from what happens in it: whose it is, the text it began with, and what it is written from.
+Story Play begins every story through it, and asks it who may read or play and which settings a passage is written with.
+Consumers: `@offscreen/story-play` (everything but the member changes and the adjustments, which nobody calls yet), the API (`AuthorityDenied`), `@offscreen/stories-web` and `@offscreen/content-packages` (the limits in `./schemas`), `tools/db-migrations` (`./db`).
+
+## Promises
+
+- **STY-P1** **All of it or nothing.** A new story or an adjustment is saved whole or not at all, and an adjustment never overwrites another that it did not know of.
+  For: [commits](../../../docs/system/data-integrity.md#invariants), [Story Play](../story-play/REQUIREMENTS.md) (SP-15).
+- **STY-P2** **One start, one story.** A start or an adjustment that is sent again counts once, and gets its first answer again, also when nobody knew whether the first try had arrived.
+  For: [one start, one story](../../../docs/product/experience/story-creation.md#invariants), [command identity](../../../docs/system/data-integrity.md#required-behavior), [Story Play](../story-play/REQUIREMENTS.md) (SP-16, SP-18).
+- **STY-P3** **The words are kept.** A Story Prompt and an edited storyteller prompt are kept and handed on exactly as they were written, to the last character. A text that cannot be kept so is refused, not repaired.
+  For: [the prompts are kept](../../../docs/product/experience/story-creation.md#invariants), [Story Play](../story-play/REQUIREMENTS.md) (SP-17).
+- **STY-P4** **Nothing hidden shapes a story.** A story's settings hold what its participants wrote or chose, and nothing else that would change the writing.
+  For: [nothing hidden shapes the writing](../../../docs/product/storyteller/profiles-and-settings.md#invariants).
+- **STY-P5** **A story stays what it was begun as.** It takes in a profile and collections as they are at that moment, if the person may use them, and keeps exactly those. Only an adjustment changes that, and only for the passages begun after it. The one exception is a source that has to go because of the law or for safety. That the Story Prompt and the collections cannot be adjusted is not enforced yet.
+  For: [changing the configuration](../../../docs/product/story/configuration.md#changing-the-configuration), [stories keep what they selected](../../../docs/product/storyteller/profiles-and-settings.md#profiles), [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources).
+- **STY-P6** **Only for those who take part.** Only a member can read or play a story, as far as their rights go. A right that is taken away ends at once. For everybody else the story does not exist.
+  For: [story membership](../../../docs/system/identity-and-access.md#story-membership), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [Story Play](../story-play/REQUIREMENTS.md) (SP-33, SP-99).
+- **STY-P7** **A person finds what they began.** The list shows a person's own stories by title, and no others, and says which have ended. An unfinished Story Prompt waits as a draft, for that person alone. Endings and drafts are not built yet.
+  For: [my stories](../../../docs/product/experience/stories-home.md#my-stories), [drafts](../../../docs/product/experience/story-creation.md#drafts), [Story Play](../story-play/REQUIREMENTS.md) (SP-90, SP-97), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-35, STW-36).
+- **STY-P8** **What must go is gone.** When a story is erased, none of its words stay here, and nothing brings them back. A story that others take part in stays for them. Erasing is not built yet.
+  For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
+- **STY-P10** **Large requests are refused, not cut.** Every text, list and page has a limit, and what is over it is refused before anything happens.
+  For: [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [a Story Prompt's length](../../../docs/product/story/configuration.md#bounds).
+- **STY-P11** **Other parts of Storyhand can rely on it.** The parts that write and show stories learn here all they need to know of a story, and are told plainly when a request was refused and when stored data is damaged.
+  For: [one authority per fact](../../../docs/system/data-integrity.md#invariants), [Story Play](../story-play/REQUIREMENTS.md) (SP-39, SP-176), [Storyteller](../storyteller/REQUIREMENTS.md) (STL-6, STL-21).
+
+## Interface
+
+### Offers
+
+| Name                                                                             | Kind     | Statements                                     |
+| -------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
+| `createStoryServices`, `StoryServices`                                           | function | STY-1                                          |
+| `creation`: `create`, `createInTransaction`                                      | methods  | STY-5, STY-11 to STY-17, STY-29                |
+| `receipts.readCreation`                                                          | method   | STY-4, STY-51                                  |
+| `configurations.save`                                                            | method   | STY-10, STY-18, STY-19, STY-32, STY-55, STY-56 |
+| `captures.readForAdmission`                                                      | method   | STY-23, STY-71                                 |
+| `members`: `requireCurrentLocked`, `requireCurrent`                              | methods  | STY-25, STY-61                                 |
+| `members`: `setCapabilities`, `remove`                                           | methods  | STY-26, STY-60                                 |
+| `stories`: `readTitle`, `readLibraryId`, `readConfigurationRevision`, `lockRoot` | methods  | STY-6, STY-7, STY-41                           |
+| `stories.listForMember`                                                          | method   | STY-28, STY-63                                 |
+| `./schemas`: the limits, the title of an unnamed story, the shapes of the list   | schemas  | STY-3, STY-28, STY-68                          |
+| `./db`: the five tables, their value lists and two limits                        | tables   | STY-2, STY-57                                  |
+
+### Errors
+
+| Error                                              | Means                                                                                       | What changed                              | Statements            |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------- |
+| `invalid-input` with issues                        | A field or the actor is malformed or beyond its limit                                       | Nothing                                   | STY-62                |
+| `not-available`, for a creation with its subject   | The profile or a collection cannot be used, or the actor may not know that the story exists | Nothing                                   | STY-5, STY-31, STY-44 |
+| `copy-first`                                       | The profile is somebody else's and has to be copied first                                   | Nothing                                   | STY-15                |
+| `operation-conflict`; `conflict` of `readCreation` | The client key belongs to another request                                                   | Nothing                                   | STY-51, STY-52        |
+| `stale-revision` with the current one              | The settings have been adjusted in the meantime                                             | Nothing                                   | STY-32                |
+| `last-admin`                                       | The change would leave nobody who administers the story                                     | Nothing                                   | STY-60                |
+| `invalid-cursor`                                   | The place in the list is malformed or somebody else's                                       | Nothing: a read                           | STY-63                |
+| `StoryCreationRefused`, thrown with its outcome    | A creation was refused after it had begun to write                                          | Nothing                                   | STY-14                |
+| `AuthorityDenied`, thrown                          | The person may not read, or may not play                                                    | Nothing                                   | STY-25                |
+| A plain error                                      | What is stored does not fit together                                                        | Nothing                                   | STY-58                |
+| The database's own error                           | A statement or the connection failed                                                        | Unknown when the commit's answer was lost | STY-17, STY-29        |
+
+### Configuration
+
+None: the package reads no setting; its database arrives with each call, and a host may hand it Storyteller's `pins` (STY-1).
 
 ## Required behavior
 
-**Story creation.**
+### Beginning a story
 
-- **STY-11** An authenticated actor creates a story with one request: a client key, a title, the profile (a named exact revision, or the literal `default`), a direction (the Story Prompt), a bounded number of reference collection ids and, optionally, a storyteller prompt.
-- **STY-12** A story keeps the text it was begun with, never the preset or template that offered it: no origin of any kind is stored or compared.
-- **STY-13** On success the story (lifecycle `active`), its first member (the actor, with administer, read and play), its first configuration, its own managed collection (owned by Document Collections, one per story) and the creation receipt exist together, or none of them does.
-- **STY-14** Creation composes into a caller-owned transaction; Story Play's launch uses it that way. Outcomes decided before any write are returned as values. A refusal after a provisional write leaves none of the creation's writes committable, even if the caller catches it, and reaches the caller as the exported `StoryCreationRefused`.
-- **STY-15** The profile revision must be selectable by the actor now. Another user's custom profile is refused as `copy-first`; an unavailable one as `not-available`.
-- **STY-16** Stories resolves `default` to the current default profile revision and each reference collection to its current edition when the story is created, and stores the results as the configuration's pins. Each reference is adopted through Document Collections' adoption of the current edition (DC-101), which reads the edition and its title under the source's lock for the actor; Stories reads none of Document Collections' tables to learn either. A refusal, or a collection with no edition, is `not-available` and creates nothing.
-- **STY-17** The story's identity is stable for the actor's client key: a retried request, including after an uncertain acknowledgement, names the same story and never creates a second one.
-- **STY-4** `receipts.readCreation(tx, actor, key, request?)` compares, inside a caller-owned transaction, the caller's request with the intent the actor's creation under that client key stored, without resolving anything and without writing. A request names the title, the profile as chosen, the direction, the reference collection ids and the storyteller prompt, if any. After the current-membership check it answers `replayed` with the story id, `conflict`, or `none` when no creation used the key, the key is not valid or the actor is no longer a member. Without a request it answers only whether the key was used (`replayed`) or not. Its consumer is Story Play's start ([SP-18, SP-22](../story-play/REQUIREMENTS.md#starting-a-story)).
-- **STY-5** A creation refused as `not-available` names what was not available: the `profile`, or a `reference` with its position in the request. A removed member's replay names neither. Its consumer is Story Play's refusal mapping ([SP-12, SP-39](../story-play/REQUIREMENTS.md#starting-a-story)).
-- **STY-6** `stories.readTitle(tx, storyId)` answers, inside the caller's transaction, the story's title (a blank title reads as `Untitled story`) or `undefined` when no such story exists. It decides no authority: the caller checks current participation first (see Participation). Its consumer is Story Play's story view ([SP-90](../story-play/REQUIREMENTS.md#reading-a-story)), which gives the story's title.
-- **STY-7** `stories.readLibraryId(tx, storyId)` answers, inside the caller's transaction, the id of the story's Library (its managed collection) or `undefined` when no such story exists. It takes no lock and decides no authority: the caller checks current participation first (see Participation). Its consumer is Story Play's Library reads ([SP-96](../story-play/REQUIREMENTS.md#reading-a-story)), which find the Library to read and answer not found for a story erased meanwhile.
-- **STY-50** `stories.readConfigurationRevision(tx, storyId)` answers the number of the story's current configuration revision, or `undefined` when no such story exists, in the caller's transaction, without a lock and without deciding authority ([SP-236](../story-play/REQUIREMENTS.md#the-storytellers-step)).
+- **STY-11** When a signed-in person begins a story, they give a client key, a title, a profile (an exact revision or `default`), a direction (the Story Prompt), the ids of reference collections, which may be none, and optionally a storyteller prompt.
+  The answer names the story and its first configuration revision. (for STY-P1)
+- **STY-13** When a creation succeeds, the story, its creator as a member who may administer, read and play it, its first configuration, its own Library and the record of the request exist together.
+  Otherwise none of them does, whether the transaction is the package's own or the caller's. (for STY-P1)
+- **STY-14** If a creation inside a caller's transaction is refused before it has written anything, the refusal is returned.
+  If it is refused later, `StoryCreationRefused` is thrown, and nothing it wrote can be committed, even when the caller catches the error. (for STY-P1)
+- **STY-15** If the profile revision is one the actor may not newly select ([STL-20](../storyteller/REQUIREMENTS.md#required-behavior)), it is refused: `copy-first` for another person's custom profile, `not-available` for anything else.
+  Without it, a story could be written with a private profile of somebody else. (for STY-P5)
+- **STY-16** When a story is created, `default` means the current default profile revision, and each reference collection means its current edition ([DC-101](../../platform/document-collections/REQUIREMENTS.md#adoption)).
+  The configuration keeps those exact versions. (for STY-P5)
+- **STY-5** If the profile, the default included, or a reference collection is not available, the creation is refused as `not-available`, naming the `profile`, or the `reference` with its position in the request.
+  Nothing takes its place ([default](../../../docs/product/storyteller/profiles-and-settings.md#profiles)). (for STY-P5, STY-P11)
+- **STY-12** A story keeps the text it was begun with, and not which preset or template offered it: no origin is stored or compared.
+  Without it, a hidden origin would stand beside the texts that shape the story. (for STY-P4)
 
-**Configuration revisions.**
+### A request sent again
 
-- **STY-18** A current administrator saves a new configuration by naming the revision it is based on, a client key, the direction, the references and, optionally, a new profile revision. The save succeeds only if that revision is still current; otherwise it is `stale-revision` and reports the current one. Every saved configuration is a new immutable revision, and a story always has exactly one current revision.
-- **STY-19** An unchanged profile revision and an unchanged reference (same collection and edition) carry forward without an upstream recheck. A changed profile or a new or changed reference needs current eligibility, as at creation.
-- **STY-20** Removing a reference detaches its source from later configurations only. A reference held by an earlier revision is not permission to reattach that source or to move its pinned edition into another story.
-- **STY-21** Each reference has a server-chosen, path-safe alias, unique within its revision and unchanged for as long as the reference is carried.
-- **STY-22** A creative change governs only work admitted after it, and an admission keeps the revision it captured ([adjusting a story](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story)). Configuration editing is an intended capability with no participant route (not built).
+- **STY-17** However often one actor sends a creation under one client key, also at the same moment or after a lost answer, there is one story, always with the same id. (for STY-P2)
+- **STY-29** When an actor who still may (STY-31) repeats a creation or a save under its client key, they get the first story and revision again, marked as replayed, and nothing changes.
+  Neither a newer default, edition or revision nor a lost right to a source prevents that.
+  The same key of another actor, or for the other action, is another request. (for STY-P2)
+- **STY-30** Whether a request is the same is decided on the whole request as the caller made it, and never on a digest alone.
+  Which versions Stories resolved from it is not compared.
+  Without it, a newer default profile would turn a repeated start into a conflict. (for STY-P2)
+- **STY-52** If a client key arrives again with a different request, the answer is `operation-conflict` and nothing changes, also when the two run at the same moment. (for STY-P2)
+- **STY-31** A repeated creation is answered only to a current member, and a repeated save only to a current administrator.
+  Anybody else gets `not-available`, which names no subject and does not say that there was a conflict. (for STY-P6)
+- **STY-4** When a caller gives an actor and a client key, `readCreation` answers `replayed` with the story if the actor began one under that key and is still a member, and otherwise `none`.
+  It resolves and writes nothing. (for STY-P2)
+- **STY-51** Where the caller also gives `readCreation` the request, it answers `conflict` if that is not the request the story was begun with. (no reason found)
+- **STY-53** A request recorded in the present format, or in a later one, keeps its answer after any change to how requests are compared: what replayed still replays, and what conflicted still conflicts. (for STY-P2)
 
-- **STY-8** A configuration holds the direction, the profile pin, the storyteller prompt if the participant edited one, and the references, and nothing else that shapes the writing. A request that carries any other creative field is refused.
+### A story's settings
 
-- **STY-9** The storyteller prompt is the text that replaces the pinned profile's body for this story. It is kept exactly and never truncated or repaired; it is within the bound of a profile body ([Storyteller](../storyteller/REQUIREMENTS.md#bounds)), and a text outside it is refused as `invalid-input` before any write. Absent means the profile's own body. A creation without one has the same intent as before this field existed, so receipts stored earlier still replay.
-- **STY-10** A saved configuration carries the storyteller prompt forward unchanged while its profile is the same, including a newer revision of it, and drops it when another profile is chosen.
+- **STY-8** A configuration holds the direction, the exact profile revision, the storyteller prompt if one was written, the references, the note of STY-55 and, once there are any, the [rules family](../../../docs/product/story/configuration.md#the-storys-direction).
+  Nothing else in it shapes the writing, and a request that carries any other creative field is refused. (for STY-P4)
+- **STY-71** When the text of a reference had to go because of the law or for safety, every revision that holds the reference reports that its source was removed ([what must go](../../../docs/product/policies/privacy-and-data.md#invariants)). (not built) (for STY-P5, STY-P8)
+- **STY-9** The storyteller prompt is the text that stands in place of the instructions of the story's profile, for this story alone.
+  Without one, the profile's own instructions stand. (for STY-P4)
+- **STY-21** Each reference has a name that the server chose, which is safe in a path, unique within its revision, and the same for as long as the reference is carried.
+  Without it, the Storyteller could take one collection for another. (for STY-P11)
+- **STY-45** A reference stays at its exact edition, never moves to a newer one by itself, and is carried forward by a save without asking its source, except for STY-71.
+  It gives no right to the collection, to attach it again, or to use its edition in another story. (for STY-P5)
 
-**Admission capture.**
+### Adjusting a story
 
-- **STY-23** Inside a Story Play transaction that already holds the story's serialization, Stories returns the exact configuration of the current revision or of a named admitted revision:
+- **STY-18** When a current administrator saves an adjustment, naming a client key and the revision it is based on, it becomes the story's next revision and the current one.
+  It counts only for work admitted after it; earlier work keeps its revision.
+  A story always has exactly one current revision, which is one of its own. (for STY-P5)
+- **STY-32** If the revision a save is based on is no longer the current one, the save returns `stale-revision` with the current one and changes nothing.
+  Of several saves based on one revision, at most one succeeds. (for STY-P1)
+- **STY-19** A save that keeps the profile revision does not ask Storyteller about it.
+  Another revision is admitted only if the actor may select it now, as at creation. (for STY-P5)
+- **STY-10** When a save keeps the profile, in the same or a newer revision, the storyteller prompt is carried forward unchanged.
+  When it chooses another profile, the storyteller prompt is dropped. (for STY-P5)
+- **STY-56** A save changes only the profile and the note of STY-55.
+  If it names a direction or references other than those the story was begun with, it is refused and changes nothing. (not built) (for STY-P5)
+- **STY-55** When a participant gives the Storyteller a note of guidance, the next revision keeps it word for word, and the direction stays as it was ([adjusting a story](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story)). (not built) (for STY-P3, STY-P5)
 
-  - the direction verbatim;
-  - the profile revision with its body and exactly its skill versions;
-  - the storyteller prompt, or that there is none;
-  - the story's Library id, the managed collection that holds its documents;
-  - each reference with its edition, alias and adoption identity.
+### The settings a passage is written with
 
-  Inconsistent stored data is an integrity failure, never a client outcome.
+- **STY-23** When Story Play has locked a story, it gets the current revision, or an earlier one unchanged by later adjustments: the direction, the profile revision with its instructions and exact skill versions, the storyteller prompt or none, the story's Library, and each reference with its name, collection, edition and both together as `<collection id>@<edition>`. (for STY-P5, STY-P11)
 
-**Participation.**
+### Who takes part
 
-- **STY-24** Administer, read and play are distinct capabilities of a member. Membership is not a grant to spend or to choose for another member.
-- **STY-25** The current-participant check for `read` or `play` refuses an absent member and a member without the capability identically, as `AuthorityDenied`.
-- **STY-26** A current administrator may set a member's capabilities or remove a member. A missing story, a non-member, a non-administrator actor and a missing target all get `not-available`. The last administrator can be neither removed nor stripped of administration (`last-admin`).
-- **STY-27** Only creation adds a member today. Invitations are held. Capability changes and removal have no participant route (not built).
+- **STY-25** To administer, to read and to play are three separate rights of a member; none includes another ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
+  If a person is no member, or lacks the right to `read` or to `play` that is asked for, the check throws `AuthorityDenied`, the same for both. (for STY-P6)
+- **STY-59** `AuthorityDenied` carries the marker `Symbol.for('offscreen.authority-denied')`. (no reason found)
+- **STY-26** A current administrator can set the three rights of a member, and can remove a member. (for STY-P6)
+- **STY-60** If a change that a member makes would leave the story without an administrator, it returns `last-admin` and changes nothing.
+  Without it, one mistaken change would leave nobody who can take a right away. (for STY-P6)
+- **STY-27** Until people can be invited, only the creation of a story makes somebody its member. (for STY-P6)
+- **STY-61** Once a right or a membership has been taken away, no later check grants it until an administrator gives it back.
+  A check that locks the member, or that runs while the story is locked, comes wholly before or after such a loss: the loss waits until the transaction of the check has ended. (for STY-P6)
+- **STY-43** When a right was taken away and given back, or a member was removed and admitted again, Story Play can still tell that this happened, so that work begun before it stays ended ([SP-85](../story-play/REQUIREMENTS.md#publication)). (not built) (for STY-P6)
 
-**Discovery.**
+### Finding a story
 
-- **STY-28** An actor lists the stories they may read, newest membership first, in pages. The cursor is opaque and bound to the actor. It is a position only, never a grant; a malformed cursor or one issued to another actor is `invalid-cursor`. An item carries the story id, the title (a blank title reads as `Untitled story`) and the actor's read and play capabilities.
+- **STY-28** An actor gets the list of the stories they may read and of no others, newest membership first, page by page.
+  Each entry has the story's id, its title, and whether the actor may read and play it. (for STY-P7)
+- **STY-63** A page with more after it gives a cursor, which marks a place in that actor's list and grants nothing.
+  If a cursor is malformed or another actor's, the answer is `invalid-cursor`. (for STY-P6, STY-P7)
+- **STY-6** `readTitle` answers a story's title, or `undefined` when there is no such story.
+  There and in the list, a blank title reads as `Untitled story`.
+  It decides no right: the caller checks that the person takes part. (for STY-P7)
+- **STY-7** `readLibraryId` and `readConfigurationRevision` answer the id of a story's Library and the number of its current revision, or `undefined` when there is no such story.
+  They take no lock and decide no right: the caller checks that the person takes part. (for STY-P11)
+- **STY-65** When a passage has ended a story, the story is `finished`, it stays readable, and the list says that it has ended ([my stories](../../../docs/product/experience/stories-home.md#my-stories)). (not built) (for STY-P7)
 
-**Idempotency.**
+### Drafts
 
-- **STY-29** Each creation and each save is identified by actor, action and client key. A repeat with an equal complete request intent replays the original result (story and revision), marked as replayed. A different intent under the same key is `operation-conflict`, including when the two requests run concurrently. A creation's replay compares the whole stored intent, as a save's does. A creation's intent is the request as the caller made it: the title, the profile as chosen (a named pin or `default`), the reference collection ids in order, the direction and the storyteller prompt, if any. The pins and editions Stories resolved are stored results, not part of the intent, so a later change to the default profile or to a source's current edition never turns a repeat into a conflict. The same key under the other action is an independent operation.
-- **STY-30** Replay equality is decided on the complete intent. A shortcut such as a digest may only speed up a comparison, never decide it.
-- **STY-31** A replay comes only after current authority: a creation replay needs current membership, a save replay current administration. A removed member learns nothing, not even a conflict. The membership check precedes the replay answer and the replay precedes every resolution of `default`, edition and eligibility.
-- **STY-32** Concurrent identical creations produce one story. Concurrent saves on one story produce at most one new revision per base revision.
+- **STY-33** A person can save an unfinished Story Prompt as a draft, and later list, read, replace or delete it.
+  For anybody else the draft does not exist.
+  It is not a story: it has no passage, no member and no spending. (not built) (for STY-P7)
+- **STY-34** A draft keeps its text exactly.
+  If the text is over the limit of a Story Prompt, it is refused and the draft stays as it was. (not built) (for STY-P3, STY-P10)
+- **STY-36** When a draft is saved again under the same client key, the first answer is given again.
+  If a save is based on an older version of the draft, it is refused, never merged. (not built) (for STY-P1, STY-P2)
+- **STY-37** When a story is begun from a draft, the draft goes in the same transaction in which the story appears, so that neither both nor none of them is left. (not built) (for STY-P1)
 
-**Drafts.** (not built) Constrained by [drafts](../../../docs/product/experience/story-creation.md#drafts) and [stories home](../../../docs/product/experience/stories-home.md#my-stories).
+### Erasure
 
-- **STY-33** (not built) A participant can save an unfinished Story Prompt as a draft of their own account, and later read, replace or delete it. A draft is never a story: it has no passage, no member other than its owner and no spending.
-- **STY-34** (not built) A draft keeps its text exactly, within the Story Prompt bound, and is refused, unchanged, above it.
-- **STY-35** (not built) A participant lists only their own drafts; another account's draft, or a missing one, gets the same not-found answer.
-- **STY-36** (not built) Saving a draft twice with the same client key replays the first save; a save based on an older version of the draft is refused, never merged.
-- **STY-37** (not built) Starting a story from a draft removes the draft in the same transaction as the story's creation, so one start never leaves both or neither.
-- **STY-38** (not built) Drafts are personal data within [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md).
+- **STY-49** When a story or a draft is erased, no word of it stays here, in any revision or recorded request: title, direction, storyteller prompt, note, names of references.
+  Nothing gives an erased word back later.
+  Only identities, digests, states and the like may remain, and the answer names them.
+  Stories does this itself and does not depend on Story Play. (not built) (for STY-P8)
+- **STY-67** When the account of a member is deleted, a story with other members stays for them as it is; only that person's membership goes ([requests about personal data](../../../docs/product/policies/privacy-and-data.md#requests-about-personal-data)). (not built) (for STY-P8)
 
-**Public surface.**
+### Public surface
 
-- **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused` and `createStoryServices`. Nothing else is exported. The operations are methods of the services `createStoryServices()` creates, none of which holds a database; a host that gives it Storyteller's `pins` has every pinned revision read through them:
-  - in a transaction or on a client the caller holds: `creation.createInTransaction`, `receipts.readCreation`, `captures.readForAdmission`, `members.requireCurrentLocked` and `members.requireCurrent`, `stories.lockRoot`, `stories.readTitle`, `stories.readLibraryId`, `stories.readConfigurationRevision` and `stories.listForMember`;
-  - in a transaction of their own, on the database given as their first argument: `creation.create`, `configurations.save`, `members.remove` and `members.setCapabilities`.
-- **STY-2** `@offscreen/stories/db` exports at runtime exactly the tables `story`, `storyConfiguration`, `storyConfigurationReference`, `storyMember` and `storyReceipt`, and the constants `MAX_DIRECTION_UNITS`, `MAX_ENCODED_DIRECTION_CHARS`, `RECEIPT_ACTIONS` and `STORY_LIFECYCLES`. Nothing else is exported.
-- **STY-3** `@offscreen/stories/schemas` exports at runtime exactly `STORY_LIMITS`, `STORY_LIST_LIMITS`, `UNTITLED_STORY_TITLE`, `listStoriesQuerySchema`, `memberStoryPageSchema` and `memberStorySchema`. Nothing else is exported.
+- **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused` and `createStoryServices`.
+  The created services are exactly those under [Offers](#offers), and none holds a database.
+  Where the host hands over Storyteller's service for exact profile revisions (`pins`), every one is read through it. (for STY-P11)
+- **STY-2** `@offscreen/stories/db` exports at runtime exactly the five tables under [Owned data](#owned-data), and `MAX_DIRECTION_UNITS`, `MAX_ENCODED_DIRECTION_CHARS`, `RECEIPT_ACTIONS` and `STORY_LIFECYCLES`. (for STY-P11)
+- **STY-3** `@offscreen/stories/schemas` exports at runtime exactly `STORY_LIMITS`, `STORY_LIST_LIMITS`, `UNTITLED_STORY_TITLE`, `listStoriesQuerySchema`, `memberStoryPageSchema` and `memberStorySchema`, and a browser can load it. (for STY-P11)
 
 ## Services
 
-Stories is these seven services, and an eighth when drafts are built ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because different consumers call them in different transactions: Story Play's launch creates a story inside its own transaction (`StoryCreationService`), its start asks about an earlier creation before anything is resolved (`RequestReceiptService`), admission captures settings while it holds the story (`AdmissionCaptureService`), every command and read checks membership (`MembershipService`) and reads or locks the story (`StoryReadingService`), and a settings save has a transaction of its own (`ConfigurationService`) and shares the choice of exact versions with creation (`ConfigurationChoiceService`). A statement no row names holds for the package as a whole, as do the bounds.
+Stories is these seven services, and an eighth when drafts are built ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because different consumers call them in different transactions: Story Play's launch creates a story inside its own transaction (`StoryCreationService`), its start asks about an earlier creation before anything is resolved (`RequestReceiptService`), admission captures settings while it holds the story (`AdmissionCaptureService`), every command and read checks membership (`MembershipService`) and reads or locks the story (`StoryReadingService`), and a settings save has a transaction of its own (`ConfigurationService`) and shares the choice of exact versions with creation (`ConfigurationChoiceService`).
 
-| Service                      | Responsible for                                                               | Statements                            | May call                                              | Not its job                   |
-| ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- | ----------------------------- |
-| `StoryCreationService`       | Creating a story, all or nothing                                              | STY-11 to STY-14                      | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
-| `RequestReceiptService`      | Recognising a repeated request and returning its first result                 | STY-4, STY-17, STY-29 to STY-32       | none                                                  | Writing a story or a revision |
-| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included           | STY-8 to STY-10, STY-18, STY-20       | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
-| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions                 | STY-5, STY-15, STY-16, STY-19, STY-21 | none                                                  | Writing the revision          |
-| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                                 | STY-22, STY-23                        | none                                                  | Choosing or changing settings |
-| `MembershipService`          | Who may administer, read or play                                              | STY-24 to STY-27                      | none                                                  | Invitations                   |
-| `StoryReadingService`        | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-50          | none                                                  | Deciding who may read         |
-| `DraftService` (not built)   | Unfinished Story Prompts                                                      | STY-33 to STY-38                      | none                                                  | Started stories               |
+| Service                      | Responsible for                                                               | Statements                                         | May call                                              | Not its job                   |
+| ---------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| `StoryCreationService`       | Creating a story, all or nothing                                              | STY-11 to STY-14                                   | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
+| `RequestReceiptService`      | Recognising a repeated request and returning its first result                 | STY-4, STY-17, STY-29 to STY-31, STY-51 to STY-53  | none                                                  | Writing a story or a revision |
+| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included           | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56    | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
+| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions                 | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45      | none                                                  | Writing the revision          |
+| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                                 | STY-23                                             | none                                                  | Choosing or changing settings |
+| `MembershipService`          | Who may administer, read or play                                              | STY-25 to STY-27, STY-43, STY-59 to STY-61, STY-70 | none                                                  | Invitations                   |
+| `StoryReadingService`        | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63, STY-65               | none                                                  | Deciding who may read         |
+| `DraftService` (not built)   | Unfinished Story Prompts                                                      | STY-33, STY-34, STY-36, STY-37                     | none                                                  | Started stories               |
 
-Whole package: STY-1 to STY-3 and STY-39 to STY-49.
+Every other statement holds for the package as a whole.
 
 ## Files
 
@@ -151,68 +258,116 @@ Stories is exactly these files ([what this section is](../../../.agents/rules/se
 | `configuration/configuration.errors.ts`         | The refusal that rolls a written save back                                                                                | The creation refusal, which is `story/story.errors.ts`                                  |
 | `creating-a-story/story-creation.service.ts`    | `StoryCreationService`: the order of one creation, its savepoint and its own transaction                                  | Receipt comparison, which is `receipts/request-receipt.service.ts`                      |
 
+## Owned data
+
+The columns are in [the table declarations](src/db/stories.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
+
+| Data                            | Kept until            | Erased by                      | Statements                     |
+| ------------------------------- | --------------------- | ------------------------------ | ------------------------------ |
+| `story`                         | It is erased          | [Nothing yet](#defects-to-fix) | STY-13, STY-18, STY-49         |
+| `story_member`                  | The member is removed | `members.remove`               | STY-26, STY-67                 |
+| `story_configuration`           | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-8, STY-40, STY-49          |
+| `story_configuration_reference` | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-40, STY-45, STY-49, STY-71 |
+| `story_receipt`                 | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-29, STY-40, STY-49         |
+
+- **STY-40** A configuration revision, its references and the record of a request are never changed and never removed, except by an erasure (STY-49) or a removal that the law or safety requires (STY-71).
+  Without it, work under way would be written from other settings, and a repeated request would lose its first answer. (for STY-P2, STY-P5)
+- **STY-57** Stories is the only writer of its tables; another package may point a foreign key at a story or at one of its configuration revisions. (inspection)
+  Without it, a member or a setting could change past the rules above. (for STY-P5, STY-P6)
+
 ## Invariants
 
-- **STY-39** **No partial story.** No part of a creation is committed without all the others, in either a Stories-owned or a caller-owned transaction.
-- **STY-40** **Immutable history.** Configuration revisions, their references and receipts are ordinary historical records: never edited and never removed by ordinary operation, subject only to separately authorized erasure and retention obligations. The current revision is always one of the story's own revisions. Story and membership state change only through the owning operations.
-- **STY-41** **Serialized changes.** Membership changes and configuration saves are serialized with each other and with Story Play's admission and publication on the same story. An admission therefore captures one consistent configuration and one current authority. **Policy:** every caller takes its locks in the [cross-unit lock order](../../../docs/system/data-integrity.md#invariants).
-- **STY-42** **Revocation.** Once a removal or capability loss commits, no later authoritative participant check grants that authority, and a check whose grant an effect relies on is ordered before or after the revocation, never across it. A non-locking check that reads from a snapshot may scope a read, but a consumer must not release a result or apply an effect on its basis; the authoritative check runs in the effect's own transaction. Stories never revives a removed authority.
-- **STY-43** **Execution after revocation.** Removing participation also invalidates the affected unfinished execution under the story and attempt serialization ([story membership](../../../docs/system/identity-and-access.md#story-membership)). Stories owns only the membership change and its ordering. The execution fence, and its proof, belong to Story Play: a membership change alone does not prove the complete guarantee.
-- **STY-44** **Indistinguishable refusal.** A missing story, a non-member and a member without the capability get the same outcome from every operation.
-- **STY-45** **Frozen adoption.** A reference pins one exact edition and is never re-resolved to a newer one. Adoption grants nothing on the source.
-- **STY-46** **Exact text.** The direction round-trips exactly, including NUL; text that is not well-formed Unicode is refused, never repaired. Nothing is truncated.
-- **STY-47** **Trusted inputs stay trusted.** The actor never comes from a client body. (inspection)
-- **STY-48** **Private configuration.** The direction, the storyteller prompt and the receipts are given only to trusted consumers. Discovery returns no configuration, and story read access does not grant the raw private prompt ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)).
-- **STY-49** **Erasure reaches Stories (not built).** Once erasure is authorized:
-  - it must reach every applicable copy Stories holds: the direction and the storyteller prompt of every revision and the free text that receipts retain;
-  - it keeps only the evidence permitted to remain, such as identities, digests, states and recovery or financial records;
-  - it states honestly what remains, rather than claiming completeness;
-  - a replay, a carried-forward save or any later read can never restore erased text.
-
-  Today these copies are outside the reach of Story Play's content erasure, which reaches the same Story Prompt it stores. Stories must not depend on Story Play to close the gap.
-
-  > **Needs clarification.** The invoking authority, deletion of a single story and receipt retention are unselected; what goes with a deleted account, and when, is [decided](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). They remain behind the [participant data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure) activation gate; this set selects none of them.
-
-**Compatibility obligations.** Consumers rely on the following, so a change needs a coordinated migration with them:
-
-- the exported operations and their result kinds;
-- `StoryCreationRefused`, and the `AuthorityDenied` marker `Symbol.for('offscreen.authority-denied')`;
-- the `/schemas` list shapes;
-- the `/db` tables that Story Play references;
-- the adoption identity `<collection_id>@<edition>`.
-
-Stored receipts must keep replaying, or keep conflicting, exactly as they did under any later change to how intents are compared.
+- **STY-41** Changes of members, saves, and what Story Play admits and publishes on one story come one after the other, under one lock on the story, which `lockRoot` takes for Story Play and which decides no right ([lock order](../../../docs/system/data-integrity.md#invariants)).
+  Without it, a passage could be admitted for somebody who was removed at that moment. (for STY-P5, STY-P6)
+- **STY-44** For a missing story, for a person who is no member and for a member without the right, every operation gives the same answer.
+  A member change that names somebody who is no member gives that answer too. (for STY-P6)
+- **STY-46** A direction and a storyteller prompt come back exactly as they were given, the NUL character in a direction included, and are never cut. (for STY-P3)
+- **STY-54** If a text or an identifier holds a broken character (half of a surrogate pair), or NUL anywhere but in a direction, it is refused and not repaired, except for STY-70. (for STY-P3)
+- **STY-70** If the account id that a member change names holds a broken character or NUL, the change returns `invalid-input`. (not built)
+  Without it, NUL gives an error of the database, and a broken character is stored as another one, so that the member is usually not found. (for STY-P11)
+- **STY-47** The actor is handed over by the caller from the session, and is never taken from a request. (inspection) (for STY-P6)
+- **STY-48** The direction, the storyteller prompt, the recorded requests and, to anybody but its owner, a draft are given only to trusted packages: neither the list nor a membership check carries them, and the right to read a story gives none to them ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for STY-P6)
+- **STY-58** If what is stored of a story is incomplete or does not fit together, the operation fails with an error, and does not report it as a refusal. (for STY-P11)
+- **STY-62** If a creation, a save or a member change, or its actor, is malformed, it returns `invalid-input` with every issue, before any query. (for STY-P11)
 
 ## Bounds
 
-All are **limits**: a request beyond one is refused, never truncated.
+- **STY-68** **Limit:** a direction, a storyteller prompt, a title, a client key, an account id, the references of a revision, a page of the list and a cursor stay within the values below; a request beyond one is refused, never cut. (for STY-P10)
 
-| Bound                   | Value                                                 | Standing                                                                                   |
-| ----------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Direction               | 24,000 UTF-16 code units, NUL allowed                 | Product requirement ([configuration](../../../docs/product/story/configuration.md#bounds)) |
-| Title                   | 1–200 code points, no NUL                             | Policy                                                                                     |
-| Client key              | 1–128 characters, no NUL                              | Policy                                                                                     |
-| References per revision | 4                                                     | Policy                                                                                     |
-| Alias                   | 1–48 of `[a-z0-9-]`                                   | Policy, persisted                                                                          |
-| Actor user id           | 1–256 characters                                      | Policy                                                                                     |
-| Story list page         | default 20, maximum 50; cursor at most 512 characters | Policy                                                                                     |
+| Policy value             | Value                                                                                        | Serves |
+| ------------------------ | -------------------------------------------------------------------------------------------- | ------ |
+| Direction                | 24,000 UTF-16 units ([a product limit](../../../docs/product/story/configuration.md#bounds)) | STY-68 |
+| Storyteller prompt       | not blank, and the limit of a [profile's text](../storyteller/REQUIREMENTS.md#bounds)        | STY-68 |
+| Title                    | 1 to 200 code points                                                                         | STY-68 |
+| Client key               | 1 to 128 characters                                                                          | STY-68 |
+| Account id               | 1 to 256 characters                                                                          | STY-68 |
+| References of a revision | 4, each collection once                                                                      | STY-68 |
+| Name of a reference      | 1 to 48 of `[a-z0-9-]`; stored, so a change needs a migration                                | STY-21 |
+| Cursor                   | at most 512 characters                                                                       | STY-68 |
+| Page of the list         | at most 50 stories, 20 when the caller names no number                                       | STY-68 |
 
-No objective is selected, and none is invented for discovery capacity.
+## Best effort
+
+None: nothing is attempted that may be lost; every operation either commits or fails.
+
+## Concerns
+
+| Concern                   | Answer                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| Authorization             | STY-6, STY-7, STY-15, STY-25, STY-26, STY-31, STY-44, STY-61                 |
+| Untrusted input           | STY-8, STY-47, STY-54, STY-62, STY-63, STY-68, STY-70                        |
+| Secrets and personal data | STY-31, STY-33, STY-48                                                       |
+| Concurrent calls          | STY-17, STY-32, STY-41, STY-52, STY-61                                       |
+| Repetition and retry      | STY-17, STY-29 to STY-31, STY-52, STY-53                                     |
+| A dependency fails        | STY-13, STY-17, STY-29, STY-58                                               |
+| Atomicity                 | STY-13, STY-14, STY-18, STY-37                                               |
+| Retention and erasure     | STY-40, STY-49, STY-67, STY-71 and the [open questions](#open-questions)     |
+| Telemetry                 | None: the package logs nothing, and the database package traces its queries. |
+| Paid or external calls    | None: it calls only its database, directly and through its two providers.    |
 
 ## Not required
 
-- Admission, decisions, execution, publication, reader projections, execution fencing and recovery belong to Story Play; money to Usage; managed-collection contents and source access to Document Collections; profiles to Storyteller; sign-in to authentication.
-- **Held as intended capabilities, not rejected.** None is designed or built:
-  - **Home and recency.** One dominant Continue action for the most recently played eligible story, with bounded recent cards. Recency is per user, not the story's last update. It is set by an explicit authorized enter-play or accepted choice, never by a read, and another member's progress never changes it.
-  - **Finding and inspecting stories.** Search, sort and filter of accessible stories, and a details view that does not enter play.
-  - **Editing.** Title, synopsis, cover image and tags. A cover image needs an approved asset owner; no paid image generation is implied.
-  - **Sharing and co-op.** Public reading or private sharing that never implies play; invitations and adding members, with revocation generations; seeing whose decision is required; catching up after an absence with no actions taken without consent. Who pays for generated content in a shared story is an open business rule in [operator accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md).
-  - **Forks** of an earlier checkpoint.
-  - **Rulesets.** Stories governed by a supported ruleset, with the governing rules visible and consequences narrated, depend on a future Mechanics owner.
-- **Archive, finish and deletion.** These are intended capabilities, not yet designed. `archived` is a reserved value that nothing reaches. A story becomes `finished` when Story Play publishes a passage that ends it ([options and choices](../../../docs/product/story/options-and-choices.md#continuing-a-story)), and discovery shows it as ended (not built: nothing reaches `finished`; an ending is held by the first increment's scope, [SP-192](../story-play/REQUIREMENTS.md#bounds)).
+- Admitting, writing, publishing and reading passages, ending the work of somebody who lost a right, and recovery: [Story Play](../story-play/REQUIREMENTS.md). Money: [Usage](../../commerce/usage/REQUIREMENTS.md).
+- What a collection holds and who may use it: [Document Collections](../../platform/document-collections/REQUIREMENTS.md). What it later does with a collection, such as retiring it, does not touch a reference (DC-79).
+- What a profile says and who may select it: [Storyteller](../storyteller/REQUIREMENTS.md). Who is signed in: [AuthN](../../platform/authn/REQUIREMENTS.md). Restoring an account within its 30 days: [privacy and data](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
+- How many stories a person may begin in a time: [the API](../../../apps/api/REQUIREMENTS.md).
+- **Intended, not designed and not rejected.** What each needs from Stories is an [open question](#for-the-tech-lead-to-find-out):
+  - inviting people into a story, seeing whose decision is awaited and catching up after an absence, with nothing decided for the absent person ([participation](../../../docs/product/story/participation.md#participants)); who pays in such a story belongs to [charges and spending](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much);
+  - reading a story in public or sharing it privately, which never includes playing it;
+  - [forks](../../../docs/product/story/continuity-and-history.md#forks) from an earlier passage, and stories under a [rules family](../../../docs/product/story/mechanics.md);
+  - when a person last took part: kept for each person, set by an explicit act of theirs, never by a read or by somebody else;
+  - searching, sorting and filtering the list, and looking at a story's details without entering it;
+  - editing a title, a synopsis, tags and a cover image, which does not include paying for one;
+  - archiving a story (`archived` is a reserved value that nothing sets) and deleting a single one, which first needs its [spending settled](../../../docs/system/financial-integrity.md#invariants).
 
-  > **Needs clarification.** Their semantics, including what discovery and play do for such a story, belong to that later design. Ordinary story retirement requires an affirmative settled disposition of the story's operations ([financial integrity](../../../docs/system/financial-integrity.md#invariants)).
+## Open questions
 
-- **Source withdrawal.** The ordinary upstream lifecycle (visibility, archive, retirement) never affects a carried reference or a captured configuration.
+### Defects to fix
 
-  > **Needs clarification.** A security or legal withdrawal of an adopted edition is distinct from that lifecycle. The Collections withdrawal operation and its erasure fan-out to consuming stories are selected future work, not installed. That work must decide whether a later save may still carry such an edition and whether a later admission may still capture it.
+Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
+
+- **Defect:** nothing here can be erased. The title, the Story Prompt and the storyteller prompt stay for good, in every revision and once more in the recorded request, and the names of references are made from the titles of collections. [Story Play's erasure](../story-play/REQUIREMENTS.md#erasure) does not reach them, and the applications' database role may change neither a revision nor a recorded request. Target: they go with the story, [30 days after its account was deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what others take part in stays. Decides: the tech lead, how. Waits: STY-P8, STY-49, STY-67.
+- **Defect:** a save can replace a story's Story Prompt and its collections, although [a participant cannot rewrite them during the story](../../../docs/product/story/configuration.md#changing-the-configuration). No screen or route offers a save yet. A collection that a save adds, or takes at another edition, is admitted only if the actor may use it at that moment. Target: a save changes the profile and the note of guidance only. Decides: the tech lead, how. Waits: STY-P5, STY-56.
+- **Defect:** a note of guidance cannot be kept, although it is [one of the two adjustments a participant has](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story), and the [erasure rules](../../../docs/system/privacy-and-data-lifecycle.md#erasure) count it among the settings. The other one, choosing another profile, works here and has no route. Decides: the tech lead, together with Story Play, where adjustments are held for a later increment. Waits: STY-55.
+- **Defect:** nothing records that a right was taken away. When it is given back before Story Play's next check, the work that ran at that time goes on, although [it never revives](../../../docs/system/identity-and-access.md#story-membership). No route changes a right yet. Decides: the tech lead, how, before a story can have two members. Waits: STY-43.
+- **Defect:** every story has the same title, `Untitled story`, which Story Play gives it and nothing changes, while a person is to [choose among their stories by title](../../../docs/product/experience/stories-home.md#my-stories). Decides: the owner, [where the name comes from](#questions-for-the-owner). Waits: STY-P7.
+- **Defect:** each page of the list reads and sorts all memberships of the person, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Nothing limits how many stories a person has. Decides: the tech lead, how. Waits: STY-P10.
+- **Defect:** a member change for an account id with a broken character or NUL is not refused, and reaches the database. Decides: the tech lead, how. Waits: STY-70.
+- **Defect:** a person who has just been removed can still get a passage that is published a moment later, because a participant's read and the check before it do not see one state. It is a defect of [Story Play](../story-play/REQUIREMENTS.md#defects-to-fix) (SP-99).
+- **Defect:** when the database refuses a statement, its error can hold the Story Prompt that was being stored. It is a defect of [db](../../foundation/db/REQUIREMENTS.md#open-questions) (DB-67) for every package.
+
+### Questions for the owner
+
+- **Needs clarification:** where does the name of a story come from? Beginning a story asks for none, and every story is called `Untitled story`, so a person with several cannot tell them apart in the list. Recommended: the first words of the Story Prompt are the name, and the person can change it at any time. Decides: the owner. Waits: STY-P7, STY-6.
+- **Needs clarification:** who may adjust a story that several people share, that is, choose another Storyteller or give it a note of guidance? The [product page](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story) says a participant; today it is only somebody who administers the story, which for a story of one person is the same. Recommended: only those who administer it, because it changes the story for everybody; they can give others that right. The product page is changed first. Decides: the owner. Waits: STY-18, STY-55.
+- **Needs clarification:** who looks after a shared story when the account of the last person who administers it is gone? Recommended: the story stays, as a collection without an Owner does. The others go on reading and playing as before, nobody takes over by themselves, and an operator can name somebody new. The product page is changed first. Decides: the owner. Waits: STY-67.
+
+Who may ask for an erasure, how that is checked, and whether a person can delete a single story are open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#not-required).
+
+### For the tech lead to find out
+
+- **Needs clarification:** two things have no user. `readCreation` can compare a whole request, but Story Play asks only whether the key was used. The marker on `AuthorityDenied` was made for the agent package, which no longer reads it; the API and Story Play recognize the class. Both go, with their code, in a change of their own. Decides: the tech lead. Waits: STY-51, STY-59.
+- **Needs clarification:** who uses the check that locks a member, and the shapes of the list in `./schemas`? Only tests do: Story Play checks while it holds the story, and has a list shape of its own. Decides: the tech lead, with the first story of two members. Waits: STY-3, STY-61.
+- **Needs clarification:** what does a passage get, and what does the story show, when a collection it uses had to be [removed by law or for safety](../../../docs/product/policies/privacy-and-data.md#invariants)? The text goes from the edition itself (DC-169), and the reference here stays and says so. Decides: the tech lead, together with Document Collections and Story Play. Waits: STY-71.
+- **Needs clarification:** what do the intended capabilities under [Not required](#not-required) need from Stories? A fork needs a new story with the settings of an earlier passage, and a second member needs an invitation, which no operation here gives. Decides: the tech lead with each design. Waits: STY-27.
+- **Needs clarification:** how fast are a creation, a capture and the list? Nothing was measured. Decides: the tech lead, with a measurement at the [design load](../../../docs/system/performance-and-capacity.md#design-load). Waits: an objective under Bounds.

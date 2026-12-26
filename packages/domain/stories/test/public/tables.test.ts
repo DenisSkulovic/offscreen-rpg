@@ -9,7 +9,7 @@ import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 
 const cfg = (table: PgTable) => getTableConfig(table);
 
-test('STY-12 five relations', () => {
+test('STY-2 five relations', () => {
   const names = [
     tables.story,
     tables.storyMember,
@@ -24,6 +24,20 @@ test('STY-12 five relations', () => {
     'story_configuration_reference',
     'story_receipt',
   ]);
+});
+
+test('STY-12 no table has a column for the preset or template a text came from', () => {
+  for (const table of [
+    tables.story,
+    tables.storyMember,
+    tables.storyConfiguration,
+    tables.storyConfigurationReference,
+    tables.storyReceipt,
+  ]) {
+    for (const { name } of cfg(table).columns) {
+      assert.doesNotMatch(name, /origin|preset|template/, name);
+    }
+  }
 });
 
 test('STY-13 named constraints are present', () => {

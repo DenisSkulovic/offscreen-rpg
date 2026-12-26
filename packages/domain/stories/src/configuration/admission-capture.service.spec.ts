@@ -103,7 +103,7 @@ test('STY-23 STY-45 STY-46 a capture is the current revision exactly, with the p
   ]);
 });
 
-test('STY-22 STY-23 an admitted revision is captured as it was, with no storyteller prompt when it has none', async () => {
+test('STY-23 an admitted revision is captured as it was, with no storyteller prompt when it has none', async () => {
   const { db } = scriptedDatabase([
     storyRoot,
     configuration(1, null),
@@ -116,7 +116,7 @@ test('STY-22 STY-23 an admitted revision is captured as it was, with no storytel
   assert.equal(capture.storytellerPrompt, null);
 });
 
-test('STY-23 a missing story or revision is an integrity failure, never a result', async () => {
+test('STY-58 a missing story or revision is an integrity failure, never a result', async () => {
   for (const [facts, message] of [
     [[root()], 'story not found'],
     [

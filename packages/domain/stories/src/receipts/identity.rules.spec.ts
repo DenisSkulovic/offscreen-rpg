@@ -107,7 +107,7 @@ test('STY-30 intent is canonical JSON and its digest is the sha256 of it', () =>
   assert.equal(canonicalJson([null, undefined, 'é']), '[null,null,"é"]');
 });
 
-test('STY-29 intent is version 2', () => {
+test('STY-53 intent is version 2', () => {
   assert.equal(
     requestIntent('create-story', { userId: 'u1' }, { a: 1 }),
     '{"action":"create-story","actor":"u1","input":{"a":1},"v":2}',

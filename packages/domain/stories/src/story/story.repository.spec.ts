@@ -4,7 +4,7 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import { id, steps } from '../../test/fixtures/scripted.js';
 import { StoryRepository } from './story.repository.js';
 
-test('STY-13 STY-24 a new root is written active at revision 1, then its owner with all three capabilities', async () => {
+test('STY-13 STY-25 a new root is written active at revision 1, then its owner with all three capabilities', async () => {
   const { db, statements } = scriptedDatabase([
     {
       statement: 'insert into "story" ',

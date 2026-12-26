@@ -53,7 +53,7 @@ test('STY-9 STY-46 a configuration revision is written with its direction encode
   ]);
 });
 
-test('STY-19 the references a save carries are keyed by collection with their edition and alias', async () => {
+test('STY-21 STY-45 the references a save carries are keyed by collection with their edition and alias', async () => {
   const { db } = scriptedDatabase([
     {
       statement: 'from "story_configuration_reference"',
