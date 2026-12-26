@@ -1,5 +1,5 @@
 // Specification: the report of an attempt's end, SP-226 and SP-227: its totals are read from the
-// attempt's Usage records. Its spans are proved in attempt-trace.state and turn-trace.state.
+// attempt's Usage records. Its spans are proved in attempt-trace.state and tool-span.state.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';

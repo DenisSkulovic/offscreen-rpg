@@ -118,6 +118,7 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
        $$ begin
             if tg_table_name = 'story_tool_call' then
               if exists (select 1 from harness_fault where kind = 'tool_unknown'
+                  and new.state <> 'unknown'
                   and call = (select count(*) from model_call c join story_attempt a on a.operation_id = c.operation_id where a.id = new.attempt_id)) then
                 raise exception 'injected failure: recording the tool result';
               end if;

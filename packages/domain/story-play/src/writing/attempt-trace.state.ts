@@ -3,6 +3,7 @@
 import { SpanStatusCode, trace, type Span } from '@opentelemetry/api';
 import type { TurnCode } from '@offscreen/agents/turn';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
+import type { RefusedCall } from './turn/turn.types.js';
 
 const SCOPE = 'offscreen.story-play';
 
@@ -61,5 +62,11 @@ export class AttemptTraceState {
     if (outcome !== 'published' && outcome !== 'left') {
       span.setStatus({ code: SpanStatusCode.ERROR });
     }
+  }
+
+  writeRefused(refused: readonly RefusedCall[]): void {
+    throw new Error(
+      `not built: ${this.attempt.attemptId} ${String(refused.length)}`,
+    );
   }
 }

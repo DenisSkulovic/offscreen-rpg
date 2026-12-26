@@ -1,5 +1,6 @@
-// Specification: the spans of an attempt and of its tool calls, SP-223 to SP-226, and
-// that they change nothing (SP-182). A real OpenTelemetry SDK provider collects them; the report of an attempt's end in attempt.service and story-host.client.
+// Specification: the span of a run of an attempt and the spans of its refused calls, SP-223,
+// SP-225, SP-226 and SP-255, and that they change nothing (SP-182). A real OpenTelemetry SDK
+// provider collects them; the span of a call that ran is proved in tool-span.state.
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, vi } from 'vitest';
 import { SpanStatusCode } from '@opentelemetry/api';
@@ -68,6 +69,27 @@ describe('the span of a run', () => {
     assert.deepEqual(events, []);
   });
 
+  it('SP-226 SP-255 writes each refused call with the time of its refusal', () => {
+    const atMs = Date.now() - 5;
+    new AttemptTraceState(runningAttempt).writeRefused([
+      { ordinal: 4, tool: 'submit', code: 'submission-not-run', atMs },
+    ]);
+    const span = onlySpan();
+    assert.equal(span.name, 'execute_tool submit');
+    assert.deepEqual(span.attributes, {
+      ...IDENTITY,
+      'gen_ai.operation.name': 'execute_tool',
+      'gen_ai.tool.name': 'submit',
+      'offscreen.tool.ordinal': 4,
+      'offscreen.tool.outcome': 'recoverable',
+      'error.type': 'submission-not-run',
+    });
+    assert.deepEqual(span.status, { code: SpanStatusCode.ERROR });
+    const millis = ([s, ns]: readonly [number, number]) => s * 1000 + ns / 1e6;
+    assert.equal(millis(span.startTime), atMs);
+    assert.equal(millis(span.endTime), atMs);
+  });
+
   it('SP-182 a run ends the same when the exporter fails', async () => {
     const failing = vi.spyOn(exporter, 'export').mockImplementation(() => {
       throw new Error('export failed');
@@ -88,6 +110,3 @@ it.todo(
   'SP-253 a turn that several Workers ran is one span with every call as its child',
 );
 it.todo('SP-254 an attempt that recovery ends has no span of its turn');
-it.todo(
-  'SP-255 refused calls are written at the end, each with the time of its refusal',
-);

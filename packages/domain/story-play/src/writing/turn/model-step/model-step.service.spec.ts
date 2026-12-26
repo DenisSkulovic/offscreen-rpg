@@ -1,8 +1,11 @@
 // Specification: one paid model step: the route of the attempt's mode (SP-202), the preview (SP-181),
 // the calls of an unused answer (SP-69), the permission it is sent under (SP-207) and the output
-// limit it is funded with (SP-241). Attempts, Spending and the host are stubs.
+// limit it is funded with (SP-241), and what it answers the turn (SP-46, SP-64). Attempts, Spending, the
+// host and the tools are stubs.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
+import { z } from 'zod';
+import { bindLocalTool } from '@offscreen/agents/composition';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { StepSource } from '@offscreen/model-execution';
@@ -11,7 +14,6 @@ import { AttemptCancellation } from '../../../attempts/attempt-cancellation.stat
 import type { FundedStepOptions } from '../../../spending/spending.service.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import { ModelStepService, type AskingTurn } from './model-step.service.js';
-import { ModelStepsState } from './model-steps.state.js';
 import { toWriterModels } from './writer-model.rules.js';
 import {
   route,
@@ -42,7 +44,20 @@ interface Case {
   readonly pieces?: readonly string[];
   /** Whether the host takes a preview piece. */
   readonly taken?: boolean;
+  /** The permission asked before the call finds the attempt withdrawn. */
+  readonly withdrawn?: boolean;
 }
+
+const writeFile = bindLocalTool(
+  {
+    name: 'write_file',
+    description: 'Writes.',
+    kind: 'write',
+    inputSchema: z.strictObject({}),
+    outputSchema: z.strictObject({}),
+  },
+  () => Promise.reject(new Error('a model step runs no tool')),
+);
 
 /** A step whose funded call gives the case's answer to the turn. */
 function stepOver(given: Case) {
@@ -52,11 +67,15 @@ function stepOver(given: Case) {
   const funded: FundedStepOptions[] = [];
   let asked = 0;
   const admitted: unknown[] = [];
+  const described: unknown[] = [];
   const observed: StepObservation = { kind: 'cancelled', code: 'cancelled' };
   const service = new ModelStepService(
     {
-      stopIfWithdrawn: () => {
+      stopIfWithdrawn: (_attempt, cancellation) => {
         asked += 1;
+        if (given.withdrawn === true) {
+          cancellation.stop();
+        }
         return Promise.resolve();
       },
       mayContinue: (_tx, running) => {
@@ -96,14 +115,27 @@ function stepOver(given: Case) {
         unrun.push(...calls);
         return Promise.resolve();
       },
+      bind: (toolScope) => {
+        described.push([
+          toolScope.attempt.attemptId,
+          toolScope.skillVersionIds,
+        ]);
+        return Promise.resolve({
+          bindings: [writeFile],
+          invoke: () => Promise.reject(new Error('a model step runs no tool')),
+        });
+      },
     },
   );
-  const steps = new ModelStepsState();
   const turn: AskingTurn = {
     attempt,
     cancellation: new AttemptCancellation(new AbortController().signal),
-    steps,
-    toolsFor: () => ({}),
+    scope: {
+      own: { collectionId: 'library', edition: 0 },
+      references: [],
+      skillVersionIds: ['skill-1'],
+      nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+    },
   };
   const request: StepRequest = {
     stepId: 'turn-s3',
@@ -116,7 +148,7 @@ function stepOver(given: Case) {
   };
   return {
     service,
-    steps,
+    described,
     offered,
     answered,
     unrun,
@@ -146,14 +178,17 @@ it('SP-181 SP-207: the call is funded under the attempt’s permission, and each
       callId: 'call-1',
     },
   });
-  await made.generate();
+  const answer = await made.generate();
   assert.equal(made.asked(), 1);
+  assert.deepEqual(answer, {
+    observation: { kind: 'cancelled', code: 'cancelled' },
+    withdrawn: false,
+  });
   assert.deepEqual(made.offered, [
     ['attempt-1', 3, 'The door '],
     ['attempt-1', 3, 'opens.'],
   ]);
   assert.deepEqual(made.answered, [true, true]);
-  assert.equal(made.steps.failureReason, undefined);
   assert.deepEqual(made.funded[0]?.traceAttributes, {
     'offscreen.story.id': 'story-1',
     'offscreen.story.attempt.id': 'attempt-1',
@@ -176,8 +211,8 @@ it('SP-69 the tool calls of a failed answer are recorded as never run, under the
       ],
     },
   });
-  await made.generate();
-  assert.equal(made.steps.failureReason, 'cancelled');
+  const answer = await made.generate();
+  assert.equal(answer.failure, 'cancelled');
   assert.deepEqual(made.unrun, [
     { effectKey: 'step-3:call-1', tool: 'write_file', input: { path: 'a' } },
   ]);
@@ -197,12 +232,25 @@ it('SP-241: the call is funded with the route’s output limit, the one its quot
   assert.equal(options.quote(wire), priced(wire));
 });
 
-it('a call that throws is kept and thrown again after the turn', async () => {
-  const made = stepOver({ fails: new Error('lost') });
-  await assert.rejects(made.generate(), /lost/);
-  assert.throws(() => {
-    made.steps.rethrowCrash();
-  }, /lost/);
+it('SP-64 a step that finds the attempt withdrawn answers so', async () => {
+  const made = stepOver({ withdrawn: true });
+  assert.equal((await made.generate()).withdrawn, true);
+});
+
+it('SP-54 the call offers the tools of the attempt’s scope, those of the step alone, and no other name', async () => {
+  const made = stepOver({});
+  await made.generate();
+  assert.deepEqual(made.described, [['attempt-1', ['skill-1']]]);
+  const [options] = made.funded;
+  assert.ok(options);
+  assert.deepEqual(Object.keys(options.toolsFor(['write_file'])), [
+    'write_file',
+  ]);
+  assert.equal(
+    options.toolsFor(['write_file']).write_file,
+    writeFile.definition,
+  );
+  assert.throws(() => options.toolsFor(['made_up']), /made_up/);
 });
 
 it('SP-64 SP-207 the call is sent only while the attempt may go on, and stops with its cancellation', async () => {

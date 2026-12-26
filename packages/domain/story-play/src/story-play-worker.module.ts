@@ -158,12 +158,13 @@ function createWritePassage(
       access,
       config.policy,
     ),
-    new StorytellerTurnService(
-      toolCalls,
-      new ModelStepService(attempts, shared.spending, models, host, toolCalls),
-      (ports) => createTurnService({ ...ports, now: () => clock().getTime() }),
-    ),
+    toolCalls,
+    new ModelStepService(attempts, shared.spending, models, host, toolCalls),
     publication,
+    new StorytellerTurnService(
+      (ports) => createTurnService(ports),
+      () => clock().getTime(),
+    ),
   );
 }
 

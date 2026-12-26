@@ -54,11 +54,10 @@ export interface AnsweredCall {
   readonly filesRead: readonly FileRead[];
 }
 
-/** The tools bound for one turn: how to run a call of them, and which names they are. */
+/** The tools bound for one turn: and how to run a call of them. */
 export interface BoundTools {
   readonly bindings: readonly LocalToolBinding[];
   invoke(call: ToolInvocation, context: CallContext): Promise<AnsweredCall>;
-  readonly names: ReadonlySet<string>;
 }
 
 interface Turn {
@@ -131,7 +130,6 @@ export class ToolCallService {
     return {
       bindings,
       invoke: (call, context) => this.answer(turn, call, context),
-      names: new Set(bindings.map((binding) => binding.name)),
     };
   }
 
