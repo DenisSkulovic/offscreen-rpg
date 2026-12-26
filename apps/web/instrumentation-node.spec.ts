@@ -69,4 +69,6 @@ describe('Node server startup', () => {
     expect(JSON.stringify(fatal.mock.calls)).not.toContain('evil.example');
     expect(startTelemetry).not.toHaveBeenCalled();
   });
+
+  it.todo('WEB-74 the loggers write from the level that LOG_LEVEL names');
 });

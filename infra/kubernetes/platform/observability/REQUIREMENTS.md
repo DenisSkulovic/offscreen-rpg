@@ -16,6 +16,8 @@ Collect the logs, metrics and traces of the applications and the cluster in the 
 - **OBR-6** Where reading container logs needs a host path, that collector runs in a namespace listed as an exception to KUB-22 with the reason, and only it does. (not built)
 - **OBR-7** Deleting the cluster leaves every exported signal in the backend. (demonstration)
 
+> **Needs clarification:** does the Collector admit only declared producers, messages, names and attributes, as [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants) demand and the development group does ([OBG-4](../../../platform/observability/dev/REQUIREMENTS.md#required-behavior))? No statement here says so. The tech lead decides.
+
 ## Not required
 
 - Storing or showing telemetry in the release cluster.
