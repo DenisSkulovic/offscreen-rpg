@@ -78,7 +78,7 @@ export class ModelStepService {
       signal: cancellation.signal,
       onFailed: async (answer) => {
         failure = answer.reason;
-        await this.recordUnusedCalls(attempt, request.stepId, answer);
+        await this.recordUnusedCalls(attempt, request, answer);
       },
     });
     cancellation.throwIfStoppedFromOutside();
@@ -149,19 +149,18 @@ export class ModelStepService {
     return binding.definition;
   }
 
-  /** The tool calls of an answer that is not used are recorded as never run (SP-69). */
+  /** The tool calls of an answer that is not used are recorded as never run (SP-69, SP-250). */
   private async recordUnusedCalls(
     attempt: RunningAttempt,
-    stepId: string,
+    { stepId, exposure }: StepRequest,
     { unusedCalls = [] }: FailedAnswer,
   ): Promise<void> {
-    const step = this.stepNumber(stepId);
     await this.toolCalls.recordNotInvoked(
       attempt,
-      unusedCalls.map((call) => ({
-        effectKey: `step-${String(step)}:${call.toolCallId}`,
-        tool: call.toolName,
-        input: call.input,
+      unusedCalls.map(({ toolName, input }, place) => ({
+        effectKey: `${stepId}:c${String(place)}`,
+        tool: exposure.includes(toolName) ? toolName : 'unknown',
+        input,
       })),
     );
   }

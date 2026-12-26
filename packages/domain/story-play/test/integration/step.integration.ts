@@ -258,7 +258,7 @@ describe('the Storyteller step', () => {
 
     // An end that runs after the story's erasure keeps a row without any of its text.
     const texts = () =>
-      h.rows('select id, content from stored_text where scope_id = $1', [
+      h.rows('select * from stored_text where scope_id = $1 order by id', [
         storyId,
       ]);
     await h.play.eraseStory(storyId);
@@ -272,7 +272,11 @@ describe('the Storyteller step', () => {
     const owner = await h.participant();
     const { attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
-      tools(call('made_up', { said: 'the hidden door' })),
+      tools(
+        Object.assign(call('library_list', { said: 'the hidden door' }), {
+          name: 'made_up',
+        }),
+      ),
     ]);
     await h.runAttempt(attemptId, storyteller);
     const rows = await h.rows(

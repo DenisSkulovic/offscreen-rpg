@@ -62,7 +62,10 @@ export class WritePassageService {
       BriefingService,
       'matchesAdmitted' | 'readToolScope' | 'compose'
     >,
-    private readonly toolCalls: Pick<ToolCallService, 'bind'>,
+    private readonly toolCalls: Pick<
+      ToolCallService,
+      'bind' | 'recordNotInvoked'
+    >,
     private readonly modelStep: Pick<ModelStepService, 'requireWriter'>,
     private readonly publication: Pick<PublicationService, 'publish'>,
   ) {}
@@ -103,7 +106,10 @@ export class WritePassageService {
     return { kind: 'turn', turn, scope, span };
   }
 
-  /** Publishes what the turn sealed, or records why it failed, and writes its span (SP-253). */
+  /**
+   * Records the calls that never ran, publishes what the turn sealed or records why it failed, and
+   * writes its span (SP-250, SP-253).
+   */
   async finish({
     attemptId,
     executionRef,
@@ -115,6 +121,8 @@ export class WritePassageService {
       { attemptId, executionRef },
       mode,
     );
+    // Before the end, so that a repeated end records them again, which adds nothing.
+    await this.toolCalls.recordNotInvoked(attempt, finished.unrun);
     const trace = new AttemptTraceState(attempt);
     const { tally, turnCode, refused } = finished;
     const ended = await trace.under(span, () =>

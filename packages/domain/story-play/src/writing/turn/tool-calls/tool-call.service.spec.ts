@@ -58,7 +58,6 @@ interface Case {
   readonly rows?: (ReturnType<typeof row> | undefined)[];
   readonly stored?: string;
   readonly erased?: boolean;
-  readonly known?: string[];
   readonly lost?: boolean;
   /** The digest the binding reports of the call it ran. */
   readonly intent?: string;
@@ -107,7 +106,6 @@ function serviceOver(given: Case = {}) {
   const found = [...(given.rows ?? [])];
   const records: Pick<ToolCallRepository, keyof ToolCallRepository> = {
     find: () => Promise.resolve(found.shift()),
-    listKnownKeys: () => Promise.resolve(new Set(given.known)),
     saveNotInvoked: (_scope, calls) =>
       Promise.resolve(void unrun.push(...calls)),
     save: (_tx, record) => {
@@ -378,7 +376,7 @@ it('SP-204 work of an erased story keeps its row without its text, and the agent
 });
 
 it('SP-69 SP-250 the calls that never ran are all handed to the record, each with a digest and no input', async () => {
-  const { service, unrun } = serviceOver({ known: ['attempt:s1:c0'] });
+  const { service, unrun } = serviceOver();
   const input = { say: 'a secret' };
   await service.recordNotInvoked(attempt, [
     { effectKey: 'attempt:s1:c0', tool: 'echo', input },

@@ -44,10 +44,10 @@ export class StorytellerTurnService {
       tally: new ToolCallTally(),
       toolNames: new Set(definition.tools.map((tool) => tool.name)),
     };
-    const { code: turnCode } = await this.agentTurn(
+    const { code: turnCode, notInvoked } = await this.agentTurn(
       this.connect(conducted),
     ).takeTurn(definition, turn);
-    const { progress, tally } = conducted;
+    const { progress, tally, toolNames } = conducted;
     progress.rethrowKept();
     const end = decideTurnEnd({
       turnCode,
@@ -55,7 +55,17 @@ export class StorytellerTurnService {
       endedOnRefusedSubmission: tally.endedOnRefusedSubmission,
     });
     const refused = progress.refusedCalls;
-    return { ...end, turnCode, tally: tally.counts, refused };
+    const unrun = notInvoked.map(({ key, toolName, input }) => ({
+      effectKey: key,
+      tool: this.keepName(toolNames, toolName),
+      input,
+    }));
+    return { ...end, turnCode, tally: tally.counts, refused, unrun };
+  }
+
+  /** A name the model made up is never kept (SP-226, SP-250). */
+  private keepName(toolNames: ReadonlySet<string>, name: string): string {
+    return toolNames.has(name) ? name : 'unknown';
   }
 
   /** What Agents calls back while it conducts the turn. */
@@ -101,13 +111,13 @@ export class StorytellerTurnService {
     }
   }
 
-  /** A call Agents refused before it ran; a name the model made up is never kept (SP-226). */
+  /** A call Agents refused before it ran. */
   private countRefusedCall(
     { progress, tally, toolNames }: Turn,
     { ordinal, toolName, code }: RefusedByAgents,
   ): void {
     tally.countNeverRun(toolName);
-    const tool = toolNames.has(toolName) ? toolName : 'unknown';
+    const tool = this.keepName(toolNames, toolName);
     progress.addRefused({ ordinal, tool, code, atMs: this.now() });
   }
 }
