@@ -56,7 +56,10 @@ export class ModelStepService {
     { attemptId, executionRef, scope, request }: ModelStepInput,
     signal: AbortSignal,
   ): Promise<ModelStepAnswer> {
-    const attempt = await this.attempts.readOwned({ attemptId, executionRef });
+    const attempt = await this.attempts.readOwned(
+      { attemptId, executionRef },
+      scope.mode,
+    );
     const cancellation = new AttemptCancellation(signal);
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
     const toolsFor = await this.describeTools({

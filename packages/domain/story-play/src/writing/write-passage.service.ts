@@ -103,20 +103,16 @@ export class WritePassageService {
 
   /** Begins the attempt and answers what its turn is conducted from, or its end (SP-245). */
   async prepare(
-    { attemptId, executionRef }: AttemptExecution,
+    execution: AttemptExecution,
     signal: AbortSignal,
   ): Promise<Preparation> {
-    const begun = await this.attempts.begin(
-      { attemptId, executionRef },
-      (mode) => {
-        this.modelStep.requireWriter(mode);
-      },
-    );
+    const begun = await this.attempts.begin(execution, (mode) => {
+      this.modelStep.requireWriter(mode);
+    });
     if (begun.kind === 'other') {
-      const run = { attemptId, executionRef };
       return {
         kind: 'end',
-        end: await this.finishEarlierRun(run, begun.state),
+        end: await this.finishEarlierRun(execution, begun.state),
       };
     }
     const { attempt } = begun;
@@ -250,13 +246,13 @@ export class WritePassageService {
 
   /** An attempt already sealed or published is published once, or answers its passage (SP-82, SP-175). */
   private async finishEarlierRun(
-    run: Pick<AttemptRun, 'attemptId' | 'executionRef'>,
+    execution: AttemptExecution,
     state: string,
   ): Promise<AttemptEnd> {
     if (state !== 'sealed' && state !== 'published') {
       return { state: 'left', reason: state };
     }
-    const { end } = await this.publish(run);
+    const { end } = await this.publish(execution);
     return end;
   }
 

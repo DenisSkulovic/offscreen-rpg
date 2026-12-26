@@ -260,13 +260,9 @@ it('SP-51 SP-248 an attempt is read for the execution it is bound to, sealed or 
 });
 
 it('SP-52 an attempt read by a call that carries its mode asks Usage nothing', async () => {
-  const { service } = serviceOver({
-    boundTo: 'run-1',
-    tell: (usage) => {
-      usage.answer('findOperation', new Error('unreadable'));
-    },
-  });
+  const { service, usage } = serviceOver({ boundTo: 'run-1' });
   assert.equal((await service.readOwned(run, 'live')).mode, 'live');
+  assert.deepEqual(usage.inputsOf('findOperation'), []);
 });
 
 it('SP-51 an attempt of another execution, of none or gone is not read', async () => {

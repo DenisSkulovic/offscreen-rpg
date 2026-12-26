@@ -81,23 +81,22 @@ export class AttemptService {
     return otherState === undefined
       ? {
           kind: 'running',
-          attempt: await this.readOwned({ attemptId, executionRef }),
+          attempt: await this.readOwned({ attemptId, executionRef }, mode),
         }
       : { kind: 'other', state: otherState };
   }
 
-  /** The attempt of this execution, running, sealed or ended; any other is refused (SP-51, SP-248). */
-  async readOwned({
-    attemptId,
-    executionRef,
-  }: AttemptExecution): Promise<RunningAttempt> {
+  /** This execution's attempt, running, sealed or ended (SP-51, SP-248); a given `mode` is not read. */
+  async readOwned(
+    { attemptId, executionRef }: AttemptExecution,
+    mode?: Mode,
+  ): Promise<RunningAttempt> {
     const found = await this.records.find(attemptId);
     if (found?.attempt.executionRef !== executionRef) {
       throw new Error('the attempt is not this execution’s');
     }
     const { attempt, step } = found;
     const { operationId } = attempt;
-    const { mode } = await this.spending.readOperation(attemptId, operationId);
     if (attempt.startedAt === null) {
       throw new Error('a running attempt has no start time');
     }
@@ -106,7 +105,9 @@ export class AttemptService {
       storyId: step.storyId,
       stepId: step.id,
       kind: toStepKind(step.kind),
-      mode,
+      mode:
+        mode ??
+        (await this.spending.readOperation(attemptId, operationId)).mode,
       actorId: attempt.actorId,
       operationId,
       executionRef,

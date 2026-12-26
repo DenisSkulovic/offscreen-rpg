@@ -126,7 +126,10 @@ export class ToolCallService {
     { attemptId, executionRef, scope, call, filesRead }: ToolCallInput,
     signal: AbortSignal,
   ): Promise<AnsweredCall> {
-    const attempt = await this.attempts.readOwned({ attemptId, executionRef });
+    const attempt = await this.attempts.readOwned(
+      { attemptId, executionRef },
+      scope.mode,
+    );
     const cancellation = new AttemptCancellation(signal);
     const held = new Map(filesRead.map((file) => [file.path, file]));
     const bindings = await this.bindTools({
