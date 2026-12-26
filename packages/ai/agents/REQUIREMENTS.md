@@ -227,7 +227,8 @@ A step is final when it has to finish the work. AGT-31, AGT-105 and AGT-109 say 
 - **AGT-30** If a step gives any other answer, the turn ends with `invalid-answer`. (for AGT-P1)
 - **AGT-31** The last step that the limits allow is final, and under a tool terminal as many last steps as submissions are reserved. (for AGT-P3)
 - **AGT-109** The next step is also final when the tool attempts that are not reserved are used up, the time left is within the final time reserve, only the final reserve of output tokens is left, or fewer input tokens are left than twice what the latest step took. (for AGT-P3)
-- **AGT-113** The instructions of a final step end with an instruction to finish now from the work that is known. It says how to finish, and nothing about what to write.
+- **AGT-113** The instructions of a final step end with an instruction to finish now from the work that is known.
+  It says how to finish, and nothing about what to write.
   Without it, words that nobody can see could shape a passage. (for AGT-P3, AGT-P7)
 - **AGT-33** If no step is left, or under a tool terminal as many final steps were sent as submissions are reserved, and nothing has finished the work, the turn ends with `step-limit`. (for AGT-P1, AGT-P2)
 
