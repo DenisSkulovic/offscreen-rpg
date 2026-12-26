@@ -243,11 +243,8 @@ const call = (toolName = 'echo') => ({
   toolCallId: 'call',
 });
 
-const invoke = async (
-  given: Case,
-  toolName?: string,
-  filesRead: readonly FileRead[] = [],
-) => {
+/** One service and its call, not yet run, stopped from outside or not. */
+async function callOf(given: Case, toolName?: string) {
   const made = serviceOver(given);
   const bound = await made.service.bind(scope);
   const outer = new AbortController();
@@ -255,11 +252,18 @@ const invoke = async (
     outer.abort(given.stoppedBy);
   }
   const cancellation = new AttemptCancellation(outer.signal);
-  const answered = await bound.invoke(call(toolName), {
-    cancellation,
-    filesRead,
-  });
-  return { ...made, bound, cancellation, ...answered };
+  const run = (filesRead: readonly FileRead[] = []) =>
+    bound.invoke(call(toolName), { cancellation, filesRead });
+  return { ...made, bound, cancellation, run };
+}
+
+const invoke = async (
+  given: Case,
+  toolName?: string,
+  filesRead: readonly FileRead[] = [],
+) => {
+  const made = await callOf(given, toolName);
+  return { ...made, ...(await made.run(filesRead)) };
 };
 
 it('SP-57 a call runs, and its result is kept with its row', async () => {
@@ -493,20 +497,6 @@ const failedBeforeEffect = {
   disposition: { kind: 'known-no-effect' },
 } as const;
 
-/** One service and one call of it, stopped from outside or not. */
-async function callOf(given: Case, toolName: string) {
-  const made = serviceOver(given);
-  const bound = await made.service.bind(scope);
-  const outer = new AbortController();
-  if (given.stoppedBy !== undefined) {
-    outer.abort(given.stoppedBy);
-  }
-  const cancellation = new AttemptCancellation(outer.signal);
-  const run = () =>
-    bound.invoke(call(toolName), { cancellation, filesRead: [] });
-  return { ...made, run };
-}
-
 it('SP-57 a write that failed before any effect ends its step with an error, leaves no record, and runs again', async () => {
   const made = await callOf(
     { result: failedBeforeEffect, once: true },
@@ -580,8 +570,12 @@ it('SP-57 SP-204 a failed call of an erased story is still answered', async () =
 });
 
 it('SP-57 a call cancelled from outside before any effect leaves no record; a withdrawn one does', async () => {
-  const outside = await callOf({ result: cancelled }, 'echo');
-  await assert.rejects(outside.run());
+  const reason = new Error('the Worker shuts down');
+  const outside = await callOf(
+    { result: cancelled, stoppedBy: reason },
+    'echo',
+  );
+  await assert.rejects(outside.run(), (error) => error === reason);
   assert.deepEqual(outside.saved, []);
   assert.ok(!outside.done.includes('announce story'));
   const withdrawn = await invoke(

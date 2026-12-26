@@ -458,6 +458,8 @@ describe('the Storyteller step', () => {
       reason: 'model_failure',
     });
     assert.deepEqual(storyteller.sends, [1]);
+    const { state, charged } = await operation(h, attemptId);
+    assert.deepEqual([state, charged], ['failed', '123']);
   });
 
   it('SP-64 MEX-27 a call sent by a process that died is settled at its reservation when the cancelled attempt runs again', async () => {
