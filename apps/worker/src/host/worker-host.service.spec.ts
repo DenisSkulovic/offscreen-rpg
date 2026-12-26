@@ -214,7 +214,7 @@ test('WRK-17: readiness is false while the source is not running, liveness stays
   await h.running;
 });
 
-test('WRK-29: a readiness check that fails answers 503', async () => {
+test('WRK-30: a readiness check that fails answers 503', async () => {
   const h = host({
     ready: () => Promise.reject(new Error('database down')),
   });
@@ -313,7 +313,7 @@ test('WRK-23: a failed cleanup fails the host', async () => {
   );
 });
 
-test('WRK-26: a source that stops without a shutdown having begun fails the host', async () => {
+test('WRK-25: a source that stops without a shutdown having begun fails the host', async () => {
   const h = await ready();
   h.sdk.end();
   await h.running;
@@ -372,7 +372,7 @@ test('WRK-18 WRK-19: a second signal neither asks again nor ends the process ear
   assert.deepEqual(listeners(), before);
 });
 
-test('WRK-21 WRK-24: the source is stopped a bounded time after the drain deadline, and the host fails', async () => {
+test('WRK-21 WRK-23: the source is stopped a bounded time after the drain deadline, and the host fails', async () => {
   const h = await ready();
   h.sdk.onShutdown(() => undefined);
   h.signal();
@@ -400,7 +400,7 @@ test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', as
   ]);
 });
 
-test('WRK-21 WRK-24: a stop that outlives its bound fails the host without waiting on held resources', async () => {
+test('WRK-21 WRK-23: a stop that outlives its bound fails the host without waiting on held resources', async () => {
   const h = await ready();
   h.sdk.onShutdown(() => undefined);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -415,7 +415,7 @@ test('WRK-21 WRK-24: a stop that outlives its bound fails the host without waiti
   assert.equal(await h.probe('/livez'), 'refused');
 });
 
-test('WRK-21 WRK-24: a signal while the role is still starting is bounded too', async () => {
+test('WRK-21 WRK-23: a signal while the role is still starting is bounded too', async () => {
   const h = host();
   const running = h.run();
   await eventually(async () => (await h.probe('/livez')) === 200);
@@ -705,7 +705,7 @@ test('WRK-33 WRK-41: the telemetry settings reach the SDK, and only development 
   }
 });
 
-test('WRK-63: the process exports the unit, Storyteller attempt and model-call scopes, and no other', async () => {
+test('WRK-63 WRK-78: the process exports the unit, Storyteller attempt and model-call scopes, and no other', async () => {
   printed();
   let admitSpan: Parameters<Telemetry>[0]['admitSpan'];
   const h = host({
@@ -732,3 +732,15 @@ test('WRK-63: the process exports the unit, Storyteller attempt and model-call s
     ['offscreen.worker', 'offscreen.story-play', 'offscreen.model-execution'],
   );
 });
+
+test.todo(
+  'WRK-76: a signal that comes while the role is still composed ends the start, and no unit is taken',
+);
+
+test.todo(
+  'WRK-58 WRK-77: a cleanup that hangs is given up after a fixed time, and the process exits nonzero',
+);
+
+test.todo(
+  'WRK-80: an error that nobody handles is one fixed record without its text, and ends the process',
+);

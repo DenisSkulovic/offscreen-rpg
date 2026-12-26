@@ -208,7 +208,7 @@ test('WRK-40: the source reports whether the Temporal frontend serves it, asked 
   assert.equal(sdk.deadlines.at(-1), 120);
 });
 
-test('WRK-37 WRK-38: the queue records the start and the end of each unit it runs', async () => {
+test('WRK-37: the queue records the start and the end of each unit it runs', async () => {
   const { activity, log } = await opened('recorded');
   const attempt = activity({
     kind: 'attemptFinish',

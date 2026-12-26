@@ -12,7 +12,7 @@ test('WRK-19: a shutdown is asked for once', () => {
   stop.finish();
 });
 
-test('WRK-21 WRK-24: a stop expires at its bound, counted from the first request', async () => {
+test('WRK-21 WRK-23: a stop expires at its bound, counted from the first request', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => void vi.useRealTimers());
   const stop = new StopState(1_000);

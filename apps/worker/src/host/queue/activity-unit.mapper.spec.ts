@@ -16,7 +16,7 @@ import {
 
 propagation.setGlobalPropagator(new W3CTraceContextPropagator());
 
-test('WRK-8 WRK-38: a unit is named by its role, queue, Activity type, Workflow run and attempt', () => {
+test('WRK-8 WRK-37: a unit is named by its role, queue, Activity type, Workflow run and attempt', () => {
   assert.deepEqual(
     toActivityUnitIdentity(
       'story-play',
