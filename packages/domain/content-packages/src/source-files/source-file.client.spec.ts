@@ -86,14 +86,14 @@ test('CPK-18 a regular file is read whole, in as many reads as it takes, and clo
   ]);
 });
 
-test('CPK-18 a file at the byte limit is read, and one byte more is refused before it is opened', async () => {
+test('CPK-29 a file at the byte limit is read, and one byte more is refused before it is opened', async () => {
   assert.equal((await source('12345').read(5)).length, 5);
   const { read, events } = source('123456');
   await assert.rejects(read(5), /exceeds byte limit of 5/);
   assert.ok(!events.some((event) => event.startsWith('open')));
 });
 
-test('CPK-18 a limit that is no whole number of bytes is refused', async () => {
+test('CPK-29 a limit that is no whole number of bytes is refused', async () => {
   const { read, events } = source('');
   for (const limit of [-1, 1.5, Number.NaN, Infinity]) {
     await assert.rejects(read(limit), /byte limit is invalid/);
@@ -102,7 +102,7 @@ test('CPK-18 a limit that is no whole number of bytes is refused', async () => {
   assert.equal((await read(0)).length, 0);
 });
 
-test('CPK-18 a link, a folder or a device is never opened, wherever it stands in the path', async () => {
+test('CPK-18 CPK-28 a link, a folder or a device is never opened, wherever it stands in the path', async () => {
   for (const [options, reason] of [
     [{ found: facts('link') }, /rejects symbolic link/],
     [{ found: facts('directory') }, /requires a regular file/],

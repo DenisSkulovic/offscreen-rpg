@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 export const sha256 = (value: string | Uint8Array): string =>
   createHash('sha256').update(value).digest('hex');
 
-/** The template digest as CPK-6 words it, computed without the code under test. */
+/** The template digest as CPK-14 words it, computed without the code under test. */
 export const templateDigestOf = (
   key: string,
   version: number,

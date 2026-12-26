@@ -11,7 +11,7 @@ test('CPK-8 human text is 1 character to the bound it is given', () => {
   assert.equal(accepts('abcde'), false);
 });
 
-test('Bounds: human text is bounded in UTF-16 units, so an emoji counts as two', () => {
+test('CPK-27 human text is bounded in UTF-16 units, so an emoji counts as two', () => {
   assert.equal(accepts('😀😀'), true);
   assert.equal(accepts('😀😀a'), false);
 });

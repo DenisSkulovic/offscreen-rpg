@@ -59,7 +59,7 @@ test('CPK-6 a prepared template is its key, version, title, summary, text and di
   );
 });
 
-test('CPK-7 CPK-9 a body of 24000 UTF-16 units is accepted and one more is refused', () => {
+test('CPK-9 a body of 24000 UTF-16 units is accepted and one more is refused', () => {
   assert.doesNotThrow(() =>
     validateTemplates(catalogue, bodies(encode('a'.repeat(24000)))),
   );
@@ -74,7 +74,7 @@ test('CPK-7 CPK-9 a body of 24000 UTF-16 units is accepted and one more is refus
   );
 });
 
-test('CPK-7 CPK-9 templates refuse malformed, NUL, blank and missing input', () => {
+test('CPK-7 templates refuse malformed, NUL, blank and missing input', () => {
   assert.throws(
     () =>
       validateTemplates(
@@ -96,3 +96,5 @@ test('CPK-7 CPK-9 templates refuse malformed, NUL, blank and missing input', () 
     message: 'Template file is missing: three.md',
   });
 });
+
+test.todo('CPK-26 a body with line endings other than LF is refused');
