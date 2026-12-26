@@ -270,3 +270,20 @@ it('SP-57 a result saved over a row recorded as never run meanwhile is not dropp
   assert.equal(row?.state, 'applied');
   assert.ok(row.resultTextId !== null);
 });
+
+it('SP-250 calls that never ran are kept once, however often they are recorded', async () => {
+  const attempt = await admitted();
+  const { calls } = partsOf(h.internals.config);
+  const unrun = [
+    { effectKey: 's1:c0', tool: 'unknown', inputDigest: '0'.repeat(64) },
+  ];
+  await calls.saveNotInvoked(attempt, unrun);
+  await calls.saveNotInvoked(attempt, unrun);
+  assert.deepEqual(
+    await h.rows(
+      'select effect_key, state from story_tool_call where attempt_id = $1',
+      [attempt.attemptId],
+    ),
+    [{ effect_key: 's1:c0', state: 'not_invoked' }],
+  );
+});

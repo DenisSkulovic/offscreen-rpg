@@ -377,19 +377,18 @@ it('SP-204 work of an erased story keeps its row without its text, and the agent
   assert.deepEqual(unknown.outcome, { kind: 'cancelled', effect: 'none' });
 });
 
-it('SP-69 the calls of an unused answer are recorded as never run, but not twice', async () => {
-  const { service, unrun } = serviceOver({ known: ['step-1:a'] });
+it('SP-69 SP-250 the calls that never ran are all handed to the record, each with a digest and no input', async () => {
+  const { service, unrun } = serviceOver({ known: ['attempt:s1:c0'] });
+  const input = { say: 'a secret' };
   await service.recordNotInvoked(attempt, [
-    { effectKey: 'step-1:a', tool: 'echo', input: {} },
-    { effectKey: 'step-1:b', tool: 'echo', input: {} },
+    { effectKey: 'attempt:s1:c0', tool: 'echo', input },
+    { effectKey: 'attempt:s1:c1', tool: 'echo', input },
   ]);
   await service.recordNotInvoked(attempt, []);
+  const inputDigest = digestCall('echo', input);
   assert.deepEqual(unrun, [
-    {
-      effectKey: 'step-1:b',
-      tool: 'echo',
-      inputDigest: digestCall('echo', {}),
-    },
+    { effectKey: 'attempt:s1:c0', tool: 'echo', inputDigest },
+    { effectKey: 'attempt:s1:c1', tool: 'echo', inputDigest },
   ]);
 });
 

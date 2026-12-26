@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { sql } from 'drizzle-orm';
+import { createPlannedSpans } from '@offscreen/observability/planned-span';
 import {
   call,
   MODEL_FAILURE,
@@ -205,6 +206,84 @@ describe('the Storyteller step', () => {
   });
   afterAll(async () => {
     await h.cleanup();
+  });
+
+  const recorded = (attemptId: string) =>
+    h.rows<{
+      effect_key: string;
+      tool: string;
+      state: string;
+      result_text_id: string | null;
+    }>(
+      `select effect_key, tool, state, result_text_id from story_tool_call
+        where attempt_id = $1 and state = 'not_invoked' order by sequence`,
+      [attemptId],
+    );
+
+  it('SP-250 SP-257 the calls of batches that ran no call are recorded once, without their input, also when the end is repeated', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const batch = Array.from({ length: 17 }, () => call('library_list', {}));
+    const storyteller = h.storyteller([tools(...batch), ...submitting({})]);
+    const published = { state: 'published', passage: 1 } as const;
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), published);
+    const rows = await recorded(attemptId);
+    assert.deepEqual(
+      rows,
+      batch.map((_, place) => ({
+        effect_key: `${attemptId}:s1:c${String(place)}`,
+        tool: 'library_list',
+        state: 'not_invoked',
+        result_text_id: null,
+      })),
+    );
+
+    const { writePassage } = h.internals.workerServices();
+    const again = (effectKey: string) =>
+      writePassage.finish({
+        attemptId,
+        executionRef: `execution-${attemptId}`,
+        mode: 'scripted',
+        span: createPlannedSpans().plan(attemptId),
+        finished: {
+          kind: 'sealed',
+          turnCode: 'ok',
+          tally: { toolCalls: 18, refusedCalls: 17 },
+          refused: [],
+          unrun: [{ effectKey, tool: 'library_list', input: {} }],
+        },
+      });
+    assert.deepEqual(await again(`${attemptId}:s1:c0`), published);
+    assert.deepEqual(await recorded(attemptId), rows);
+
+    // An end that runs after the story's erasure keeps a row without any of its text.
+    const texts = () =>
+      h.rows('select id, content from stored_text where scope_id = $1', [
+        storyId,
+      ]);
+    await h.play.eraseStory(storyId);
+    const erased = await texts();
+    await again(`${attemptId}:s9:c0`);
+    assert.deepEqual(await texts(), erased);
+    assert.equal((await recorded(attemptId)).at(-1)?.result_text_id, null);
+  });
+
+  it('SP-250 a call of a tool that was not offered is recorded as unknown, with a digest of its input only', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller([
+      tools(call('made_up', { said: 'the hidden door' })),
+    ]);
+    await h.runAttempt(attemptId, storyteller);
+    const rows = await h.rows(
+      'select * from story_tool_call where attempt_id = $1',
+      [attemptId],
+    );
+    assert.deepEqual(
+      rows.map((row) => Reflect.get(Object(row), 'tool') as unknown),
+      ['unknown'],
+    );
+    assert.doesNotMatch(JSON.stringify(rows), /hidden door|made_up/);
   });
 
   it('SP-51 an attempt run under another execution is refused with no effect', async () => {

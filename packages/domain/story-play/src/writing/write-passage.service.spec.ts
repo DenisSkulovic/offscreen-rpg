@@ -38,11 +38,19 @@ const sealed: FinishedTurn = {
   turnCode: 'ok',
   tally,
   refused: [],
+  unrun: [],
 };
 const failedTurn = (
   reason: 'deadline' | 'model_failure',
   turnCode: 'deadline' | 'generation-failed',
-): FinishedTurn => ({ kind: 'failed', reason, turnCode, tally, refused: [] });
+): FinishedTurn => ({
+  kind: 'failed',
+  reason,
+  turnCode,
+  tally,
+  refused: [],
+  unrun: [],
+});
 const scope = {
   own: { collectionId: 'library', edition: 0 },
   references: [],
@@ -126,6 +134,15 @@ function composed(answers: Answers) {
     },
     {
       bind: () => answer(['tools'], [submit]),
+      recordNotInvoked: (
+        { attemptId }: { readonly attemptId: string },
+        calls: readonly unknown[],
+      ) => {
+        if (calls.length > 0) {
+          done.push(['unrun', attemptId, calls]);
+        }
+        return Promise.resolve();
+      },
     },
     {
       requireWriter: (mode) => {
@@ -364,6 +381,25 @@ it('SP-257 SP-253 an end that is found recorded already writes no span of the tu
   }
 });
 
-it.todo(
-  'SP-250 every proposed call that never ran is recorded once, under an identity of its own',
-);
+const unrun = [{ effectKey: 'attempt:s1:c0', tool: 'submit', input: {} }];
+
+it('SP-250 the calls that never ran are recorded before the attempt ends, however it ends', async () => {
+  const cases: readonly [Answers, string][] = [
+    [{ turn: { ...sealed, unrun } }, 'publish'],
+    [{ turn: { ...failedTurn('deadline', 'deadline'), unrun } }, 'fail'],
+  ];
+  for (const [given, end] of cases) {
+    const { done } = await write(given);
+    assert.deepEqual(done.at(-2), ['unrun', 'attempt', unrun]);
+    assert.equal(String(done.at(-1)).split(',')[0], end);
+  }
+});
+
+it('SP-250 SP-257 a finish that finds its end recorded hands the calls over again and answers as before', async () => {
+  const { end, done } = await write({
+    turn: { ...sealed, unrun },
+    publication: { state: 'published', passage: 3, foundEnded: true },
+  });
+  assert.deepEqual(end, { state: 'published', passage: 3 });
+  assert.deepEqual(done.at(-2), ['unrun', 'attempt', unrun]);
+});
