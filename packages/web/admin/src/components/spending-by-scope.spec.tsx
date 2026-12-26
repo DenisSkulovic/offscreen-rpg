@@ -9,7 +9,7 @@ import { OBSERVED, OWNER_TAG, usage } from '../../test/fixtures/usage';
 import { SpendingByScope } from './spending-by-scope';
 
 describe('SpendingByScope', () => {
-  it('ADW-6 lists the first page by what each scope covers, with no further page to ask for', () => {
+  it('ADW-49 lists the first page by what each scope covers, with no further page to ask for', () => {
     renderWithClient(
       <SpendingByScope
         ownerTag={OWNER_TAG}
@@ -58,7 +58,7 @@ describe('SpendingByScope', () => {
     onlineManager.setOnline(true);
   });
 
-  it('ADW-6 adds the last page, whose button gives the focus to the heading', async () => {
+  it('ADW-49 ADW-70 adds the last page, whose button gives the focus to the heading', async () => {
     const { spending } = usage().modes.live;
     server.use(
       http.get('*/api/admin/accounts/:userId/usage/spending', () =>

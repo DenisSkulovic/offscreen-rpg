@@ -11,11 +11,11 @@ export class ToolSpanState {
   constructor(private readonly attempt: RunningAttempt) {}
 
   /** A name the model made up is never written. */
-  async traceTool(
+  async traceTool<Answer extends { readonly outcome: ToolOutcome }>(
     call: ToolInvocation,
     bound: boolean,
-    invoke: () => Promise<ToolOutcome>,
-  ): Promise<ToolOutcome> {
+    invoke: () => Promise<Answer>,
+  ): Promise<Answer> {
     const name = bound ? call.toolName : 'unknown';
     const attributes = {
       // What every span of an attempt is found by (SP-225).
@@ -30,8 +30,9 @@ export class ToolSpanState {
       .startActiveSpan(`execute_tool ${name}`, { attributes }, async (span) => {
         let outcome: ToolOutcome | undefined;
         try {
-          outcome = await invoke();
-          return outcome;
+          const answer = await invoke();
+          outcome = answer.outcome;
+          return answer;
         } finally {
           // A tool that throws leaves its effect unknown (AGT-18).
           span.setAttributes({

@@ -35,7 +35,7 @@ const queryLink = (name: string) => screen.queryByRole('link', { name });
 const findLink = (name: string) => screen.findByRole('link', { name });
 
 describe('GrantedAccounts', () => {
-  it('ADW-3 links granted accounts, offers My account and filters locally', async () => {
+  it('ADW-3 ADW-39 ADW-40 links granted accounts, offers My account and filters locally', async () => {
     answer(two);
     const user = show('me');
     expect(await findLink('My account')).toHaveAttribute('href', '/control/me');
@@ -53,7 +53,7 @@ describe('GrantedAccounts', () => {
     expect(link('Ada')).toBeInTheDocument();
   });
 
-  it('ADW-3 the field follows the address when it changes from elsewhere', async () => {
+  it('ADW-39 the field follows the address when it changes from elsewhere', async () => {
     answer(two);
     const user = show('me');
     const filter = await findFilter();
@@ -65,7 +65,7 @@ describe('GrantedAccounts', () => {
     expect(link('Ada')).toBeInTheDocument();
   });
 
-  it('ADW-3 ADW-29 opens with the filter in the address and reads once', async () => {
+  it('ADW-29 ADW-39 opens with the filter in the address and reads once', async () => {
     const list = answer(two);
     window.history.replaceState(null, '', '/control?filter=Ada');
     const user = show('me');
@@ -83,14 +83,14 @@ describe('GrantedAccounts', () => {
     await screen.findByText('No accounts are granted to you.');
   });
 
-  it('ADW-3 has no My account shortcut when the operator is not granted', async () => {
+  it('ADW-40 has no My account shortcut when the operator is not granted', async () => {
     answer([granted('other', 'Grace')]);
     show('me');
     await findLink('Grace');
     expect(queryLink('My account')).not.toBeInTheDocument();
   });
 
-  it('ADW-3 says when no granted account matches the filter', async () => {
+  it('ADW-39 says when no granted account matches the filter', async () => {
     answer(two);
     const user = show('me');
     await user.type(await findFilter(), 'nobody');

@@ -200,9 +200,28 @@ const cancelled: LocalToolBinding['invoke'] = () =>
 it('SP-57 a call whose first copy was cancelled from outside runs again, a read and a write alike', async () => {
   for (const kind of ['read', 'write'] as const) {
     const attempt = await admitted();
-    await (
-      await copy(attempt, kind, cancelled)
-    )();
+    await assert.rejects(await copy(attempt, kind, cancelled));
+    const again = await copy(attempt, kind, answering(kind));
+    assert.deepEqual(await again(), { kind: 'ok', output: kind });
+  }
+});
+
+it('SP-57 a call whose first copy failed before its effect leaves no record and runs again', async () => {
+  for (const kind of ['read', 'write'] as const) {
+    const attempt = await admitted();
+    const failing = await copy(attempt, kind, () =>
+      Promise.resolve({
+        outcome: { kind: 'failed', code: 'operation-error', effect: 'none' },
+        disposition: { kind: 'known-no-effect' },
+      }),
+    );
+    await assert.rejects(failing, /failed before it had any effect/);
+    assert.deepEqual(
+      await h.rows('select 1 from story_tool_call where attempt_id = $1', [
+        attempt.attemptId,
+      ]),
+      [],
+    );
     const again = await copy(attempt, kind, answering(kind));
     assert.deepEqual(await again(), { kind: 'ok', output: kind });
   }

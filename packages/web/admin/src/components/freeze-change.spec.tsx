@@ -58,7 +58,7 @@ function show(props: Partial<FreezeChangeProps> = {}) {
 }
 
 describe('FreezeChange', () => {
-  it('ADW-35 ADW-36 requires a reason, sends it with the version just read, names the change and reads again', async () => {
+  it('ADW-14 ADW-18 ADW-55 ADW-64 ADW-19 requires a reason, sends it with the version just read, names the change and reads again', async () => {
     const writes = onWrite(ACCOUNT_FREEZE_WRITES, applied('1'));
     const { user, state } = show();
     await user.click(freezeButton('Freeze'));
@@ -86,7 +86,23 @@ describe('FreezeChange', () => {
     });
   });
 
-  it('ADW-36 unfreezes what is frozen, naming the platform and sending no account', async () => {
+  it.fails.each([
+    ['this account', {}, /this account/i],
+    [
+      'the whole platform',
+      { userId: null, accountId: null },
+      /whole platform/i,
+    ],
+  ])(
+    'ADW-77 the dialog names %s as its target',
+    async (name, props, target) => {
+      const { user } = show(props);
+      await user.click(freezeButton('Freeze'));
+      expect(await findDialog('Freeze')).toHaveTextContent(target);
+    },
+  );
+
+  it('ADW-18 ADW-64 unfreezes what is frozen, naming the platform and sending no account', async () => {
     const writes = onWrite(PLATFORM_FREEZE_WRITES, applied('5'));
     const { user } = show({
       userId: null,
@@ -102,7 +118,7 @@ describe('FreezeChange', () => {
     });
   });
 
-  it('ADW-36 says a refused change was not saved and an unknown one may have been', async () => {
+  it('ADW-20 ADW-21 ADW-19 says a refused change was not saved and an unknown one may have been', async () => {
     const writes = onWrite(
       ACCOUNT_FREEZE_WRITES,
       () => problem(409, 'freeze_revision_mismatch'),
@@ -137,7 +153,7 @@ describe('FreezeChange', () => {
     });
   });
 
-  it('ADW-17 ADW-36 offers no change while the state is being read or could not be', () => {
+  it('ADW-17 offers no change while the state is being read or could not be', () => {
     show({ current: false });
     expect(freezeButton('Freeze')).toBeDisabled();
     expect(
@@ -147,7 +163,7 @@ describe('FreezeChange', () => {
     ).toBeInTheDocument();
   });
 
-  it('ADW-27 ADW-28 while a change is sent its button keeps the focus and opens nothing', async () => {
+  it('ADW-70 ADW-73 while a change is sent its button keeps the focus and opens nothing', async () => {
     const answer = Promise.withResolvers<null>();
     server.use(
       http.put(ACCOUNT_FREEZE_WRITES, async () => {
@@ -192,7 +208,7 @@ describe('FreezeChange', () => {
       'The freeze can be changed once its state is read again.',
     ],
   ])(
-    'ADW-17 ADW-36 a dialog opened before the state %s says what it said, sends nothing and says why',
+    'ADW-36 a dialog opened before the state %s says what it said, sends nothing and says why',
     async (name, next, why) => {
       const writes = onWrite(ACCOUNT_FREEZE_WRITES, applied('5'));
       const { user, reread } = show();

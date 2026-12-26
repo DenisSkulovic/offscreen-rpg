@@ -4,7 +4,7 @@ import { redirectSchema } from './wire';
 const accepts = (answer: unknown) => redirectSchema.safeParse(answer).success;
 
 describe('redirectSchema', () => {
-  it('BLW-4 the browser is only ever sent to an https address', () => {
+  it('BLW-18 the browser is only ever sent to an https address', () => {
     expect(
       accepts({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' }),
     ).toBe(true);

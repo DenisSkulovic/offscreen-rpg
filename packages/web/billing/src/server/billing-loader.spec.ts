@@ -29,7 +29,7 @@ async function firstView() {
 }
 
 describe('loadBilling', () => {
-  it('BLW-1 reads the view with the cookie and the owner tag, for the first render', async () => {
+  it('BLW-1 BLW-9 reads the view with the cookie and the owner tag, for the first render', async () => {
     const seen: (string | null)[] = [];
     server.use(
       http.get('http://api.test/api/billing', ({ request }) => {
@@ -53,7 +53,7 @@ describe('loadBilling', () => {
     ],
     ['does not answer', () => HttpResponse.error()],
   ])(
-    'BLW-1 leaves the read to the screen when billing %s',
+    'BLW-7 BLW-8 leaves the read to the screen when billing %s',
     async (_, answer) => {
       onRead(answer);
       await expect(firstView()).resolves.toBeUndefined();

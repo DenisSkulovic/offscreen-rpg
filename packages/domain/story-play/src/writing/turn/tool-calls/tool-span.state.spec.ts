@@ -27,9 +27,11 @@ describe('the span of a tool call', () => {
   it('SP-223 SP-225 carries the tool, its ordinal and a bounded refusal code, never its input or detail', async () => {
     await new ToolSpanState(runningAttempt).traceTool(invocation, true, () =>
       Promise.resolve({
-        kind: 'recoverable',
-        code: 'input-too-large',
-        detail: 'secret-place.md is too large',
+        outcome: {
+          kind: 'recoverable',
+          code: 'input-too-large',
+          detail: 'secret-place.md is too large',
+        },
       }),
     );
     const span = onlySpan();
@@ -47,7 +49,7 @@ describe('the span of a tool call', () => {
 
   it('SP-223 a success is no error, and a tool the agent does not have is named unknown', async () => {
     await new ToolSpanState(runningAttempt).traceTool(invocation, false, () =>
-      Promise.resolve({ kind: 'ok', output: 'secret' }),
+      Promise.resolve({ outcome: { kind: 'ok', output: 'secret' } }),
     );
     const { name, attributes, status } = onlySpan();
     assert.equal(name, 'execute_tool unknown');

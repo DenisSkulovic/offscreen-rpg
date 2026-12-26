@@ -13,3 +13,15 @@ it('SP-50 the caller’s cancellation, before or during the turn, cancels it', (
   assert.equal(during.isCancelled, true);
   assert.equal(new AttemptCancellation(outer.signal).isCancelled, true);
 });
+
+it('SP-64 a stop from outside passes on its reason, before or during the turn, and cancels nothing', () => {
+  const outer = new AbortController();
+  const during = new AttemptCancellation(outer.signal);
+  const reason = new Error('the Worker shuts down');
+  outer.abort(reason);
+  const before = new AttemptCancellation(outer.signal);
+  for (const cancellation of [during, before]) {
+    assert.ok(cancellation.signal.reason === reason, 'the outer reason');
+    assert.equal(cancellation.wasStopped, false);
+  }
+});
