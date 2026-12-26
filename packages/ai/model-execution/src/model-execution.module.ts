@@ -111,7 +111,7 @@ export interface StoredImageServices {
   readonly images: StoredImageService;
 }
 
-/** Creates the service that reads and deletes the stored images of jobs, without the story's hooks. */
+/** Creates the service that reads and deletes the stored images of jobs, without the consumer's hooks. */
 export function createStoredImageServices({
   db,
   generators,

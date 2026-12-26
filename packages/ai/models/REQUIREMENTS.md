@@ -15,7 +15,7 @@ Consumers: `@offscreen/model-execution` (each model call, its cost and the readi
 
 - **MOD-P1** **Sent at most once, and only with leave.** A request reaches the supplier at most once, and only after the caller has said yes to exactly that message. Nothing is sent again or repaired by itself.
   For: [dispatch](../../../docs/system/financial-integrity.md#required-behavior), [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-8).
-- **MOD-P2** **What was asked is what is sent.** The message holds the instructions, the conversation, the tools and the limits of the request, and goes to the address, the model and the hosts that were chosen for it. Nothing that a story or a model writes changes where it goes.
+- **MOD-P2** **What was asked is what is sent.** The message holds the instructions, the conversation, the tools and the limits of the request, and goes to the address, the model and the hosts that were chosen for it. Nothing that stands in the message or that a model writes changes where it goes.
   For: [the Storyteller's instructions and the Story Prompt reach it word for word](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [no authority from content](../../../docs/system/security-boundaries.md#invariants), [no route stands in for another](../../../docs/system/financial-integrity.md#required-behavior).
 - **MOD-P3** **Private words and the key are guarded.** Every request demands a host that neither keeps nor collects what it receives, the key goes to the supplier alone, and no result holds it.
   For: [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [the supplier's data-policy controls](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#revisit-when).
@@ -29,7 +29,7 @@ Consumers: `@offscreen/model-execution` (each model call, its cost and the readi
   For: [an unknown outcome is never made a known one](../../../docs/system/durability-and-recovery.md#invariants), [a call never sent costs nothing](../../../docs/system/financial-integrity.md#required-behavior), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-10).
 - **MOD-P8** **No call without end.** Every call and every look at the supplier's record has a limit on its time and its size, and whoever stops a call is not kept waiting.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior).
-- **MOD-P9** **Test play spends nothing and is otherwise the same.** A scripted supplier can stand in for the real one. It reaches no network, is booked under its own name and never answers in place of the real one; everything else works as in a real call.
+- **MOD-P9** **A scripted call spends nothing and is otherwise the same.** A scripted supplier can stand in for the real one. It reaches no network, is booked under its own name and never answers in place of the real one; everything else works as in a real call.
   For: [scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior), [automated checks are provider-free](../../../docs/system/engineering-environment.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-121, SP-203).
 - **MOD-P10** **A call can be followed.** The caller learns what the supplier stated of the tokens used and of how the answer ended, and a developer can watch the answer, without the model's own reasoning, as it is written. Watching changes nothing.
   For: [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior), [developer inspection](../../../docs/system/identity-and-access.md#operator-and-developer-access), [Agents](../agents/REQUIREMENTS.md) (AGT-36), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-181).
@@ -134,10 +134,10 @@ The interface specification is [`transport.types.ts`](src/execution/transport/tr
 - **MOD-145** If the effect-id header names are not a list, `createModelServices` throws a `TypeError`. (for MOD-P11)
 - **MOD-146** If a scripted transport has no script function, `createModelServices` throws a `TypeError`. (for MOD-P9, MOD-P11)
 - **MOD-38** A transport reports the billing supplier it sends through, independent of any route configuration: a live transport `openrouter`, a scripted transport `scripted` (for [SP-203](../../domain/story-play/REQUIREMENTS.md#required-behavior)).
-  Without it, real spending could be booked as test play, or the other way round. (for MOD-P9)
+  Without it, real spending could be booked as scripted, or the other way round. (for MOD-P9)
 - **MOD-2** If a request goes to any URL other than the configured endpoint, the transport refuses it with `TransportRefusedError`.
   Nothing is sent.
-  Without it, the story and the key could go to an address that nobody chose. (for MOD-P2, MOD-P3)
+  Without it, the text and the key could go to an address that nobody chose. (for MOD-P2, MOD-P3)
 - **MOD-148** If a request has any method other than `POST`, the transport refuses it with `TransportRefusedError`.
   Nothing is sent. (no reason found)
 - **MOD-149** If a request is larger than the request bound, the transport refuses it with `TransportRefusedError`.
@@ -150,7 +150,7 @@ The interface specification is [`transport.types.ts`](src/execution/transport/tr
   Without it, a caller that is still deciding would count as one that said yes. (for MOD-P1)
 - **MOD-44** The bytes sent are exactly the bytes the permit port saw. (for MOD-P1)
 - **MOD-4** A redirect response is never followed.
-  Without it, the story and the key would go to an address that the answer names. (for MOD-P2, MOD-P3)
+  Without it, the text and the key would go to an address that the answer names. (for MOD-P2, MOD-P3)
 - **MOD-151** If the provider answers with a redirect, the step fails.
   Without it, somebody else's page could be read as the model's answer. (for MOD-P6)
 - **MOD-5** If a response body is larger than the response bound, the step fails. (for MOD-P8)
@@ -158,7 +158,7 @@ The interface specification is [`transport.types.ts`](src/execution/transport/tr
 - **MOD-45** A scripted transport answers from the caller's script, which receives the exact permitted bytes. (for MOD-P9)
 - **MOD-152** A scripted transport reaches no network. (for MOD-P9)
 - **MOD-46** A live transport never runs a script.
-  Without it, a participant could get an invented passage in a real story. (for MOD-P9)
+  Without it, a scripted answer could be taken for a real one. (for MOD-P9)
 
 ### Wire
 
@@ -183,7 +183,7 @@ Constrained by [the amount held derives from the exact final request](../../../d
 - **MOD-95** Every request carries the configured provider routing. (for MOD-P2, MOD-P3)
 - **MOD-49** Nothing in a request's instructions, messages or tools changes the model, the routing, provider options or headers. (for MOD-P2)
 - **MOD-9** If the routing allows fallbacks, `createModelServices` throws a `TypeError`.
-  Without it, a host that nobody chose could read the story and ask its own price. (for MOD-P2, MOD-P3)
+  Without it, a host that nobody chose could read the text and ask its own price. (for MOD-P2, MOD-P3)
 - **MOD-153** If the routing does not require the parameters, `createModelServices` throws a `TypeError`.
   Without it, a host could take the request and ignore its tools or its limit. (for MOD-P2)
 - **MOD-154** If the routing does not deny data collection, `createModelServices` throws a `TypeError`. (for MOD-P3)
@@ -261,7 +261,7 @@ A step is possibly sent when its outcome does not state that it is proven unsent
 - **MOD-116** If a possibly sent step has no result to accept and its reply gave no usable token total, the step is `unknown`, whatever else happened.
   This holds also for a known failure, such as an HTTP 500. (no reason found)
 - **MOD-59** A complete, valid reply is accepted whatever it states of its token counts and cost.
-  Without it, a good passage would be thrown away for want of a number. (for MOD-P5)
+  Without it, a good answer would be thrown away for want of a number. (for MOD-P5)
 - **MOD-173** MOD-59 holds as well where the adapter cannot read the reply's usage block `(not built)`. (for MOD-P5)
 - **MOD-19** The outcome reports the provider's input and output token counts only as the provider reported them. (for MOD-P5, MOD-P10)
 - **MOD-117** A count the provider did not report is absent, never zero.
@@ -442,7 +442,7 @@ None: the package stores nothing; its consumers keep what it answers.
 - **MOD-26** No amount that is held or booked is derived from a floating-point number: a reported cost is the supplier's own text `(not built)`. (for MOD-P5)
 - **MOD-27** An outcome is plain data: it holds no provider client, function, stream or credential, so a consumer may store it ([durable execution never holds secrets or clients](../../../docs/system/security-boundaries.md#secrets-and-credentials)). (for MOD-P3)
 - **MOD-28** The package reads no ambient configuration: the model, routing, endpoint and credential come only from the configuration a composition root passes. (inspection)
-  Without it, a stray setting of the machine could send a story to another place. (for MOD-P2)
+  Without it, a stray setting of the machine could send private text to another place. (for MOD-P2)
 
 ## Bounds
 
@@ -529,8 +529,8 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Needs clarification:** may one word stand for two endings? `refused` stands both for a call that never left and for one that was sent and answered with a tool call where none was offered. Whoever reads only that word takes a call that was paid for as one that never left; the outcome does say beside it which of the two it was. Nobody was found who is hurt today. Recommended: `refused` only for a call that was not sent. Decides: the tech lead. Waits: MOD-55, MOD-114.
 - **Needs clarification:** why is a known failure called unknown? A supplier that answers with an HTTP 401 or 500 has plainly failed, and yet the call ends as `unknown`, because the reply gave no count of tokens. Model Execution sends neither kind again and charges both alike, so nobody was found who is hurt, except whoever reads the trace of a call. [Service structure](../../../work/open/service-structure/EPIC.md) has noted the same. Recommended: call it failed when the supplier's answer says so. Decides: the tech lead. Waits: MOD-P7, MOD-116.
 - **Needs clarification:** under which name does each host appear in the supplier's record? Only OpenAI's is known here, from earlier evidence. For any other host the name of the route is compared letter by letter, and where the record writes it otherwise, it counts as another call's: the reading ends (USG-187) and the estimate stays for good. Recommended: check the name when a route is set up. Decides: the tech lead. Waits: MOD-22, MOD-73.
-- **Needs clarification:** may a live route use an address without encryption? MOD-142 takes HTTP as well as HTTPS, and nothing in the Worker's settings refuses it, so the key and the story could cross the network in the open. Recommended: HTTPS only for a live transport. Decides: the tech lead. Waits: MOD-P3, MOD-142.
-- **Needs clarification:** who learns that the supplier refuses our own account, because its credit is used up or its key no longer holds? Every story then fails like after an ordinary model failure. The evidence holds the status (MOD-121), and nothing was found that watches for it. Recommended: an alert on 401 and 402. Decides: the tech lead. Waits: MOD-P10, MOD-121.
+- **Needs clarification:** may a live route use an address without encryption? MOD-142 takes HTTP as well as HTTPS, and nothing in the Worker's settings refuses it, so the key and the text could cross the network in the open. Recommended: HTTPS only for a live transport. Decides: the tech lead. Waits: MOD-P3, MOD-142.
+- **Needs clarification:** who learns that the supplier refuses our own account, because its credit is used up or its key no longer holds? Every call then fails like after an ordinary model failure. The evidence holds the status (MOD-121), and nothing was found that watches for it. Recommended: an alert on 401 and 402. Decides: the tech lead. Waits: MOD-P10, MOD-121.
 - **Needs clarification:** which three facts still need a statement? That the package writes no log, which its tests check without one; that the text of an error it throws or hands on holds nothing private; and that a request holds no words but the caller's. The first two are its part of [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants). Recommended: add them, each with its test. Decides: the tech lead. Waits: MOD-P2, MOD-P3, MOD-77, MOD-92.
 - **Needs clarification:** who reads why a record gave no cost? Ten reasons are told apart, and Model Execution treats all of them alike and records none. Recommended: count them in its trace of a pass, so that an operator sees why estimates stay. Decides: the tech lead. Waits: MOD-133.
 - **Needs clarification:** is a supplier that falls silent to be given up before the deadline? MOD-126 allows it and nobody sets it; the deadline ends such a call anyway, only later. Recommended: set it in the Worker once it is measured how long models pause. Decides: the tech lead. Waits: MOD-126.

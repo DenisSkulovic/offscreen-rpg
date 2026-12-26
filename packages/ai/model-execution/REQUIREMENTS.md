@@ -20,7 +20,7 @@ These are the component requirements of `@offscreen/model-execution`. Statement 
 
 ## Purpose
 
-Let any server-side consumer make a paid model call, or run an agent whose steps are paid model calls, under the guarantees of [financial integrity](../../../docs/system/financial-integrity.md#required-behavior), with or without a story. Let any server-side consumer likewise generate an image through a funded asynchronous provider job, under the same guarantees, so that the lifecycle of a paid job (reserve, authorize, submit once, poll, settle, store, deliver, dispose) has one owner and the next consumer of a generated image does not copy it. Consumers: Story Play's attempt (SP-58) and illustration (SP-208), and the standalone integration test that proves the mechanism outside a story (MEX-04).
+Let any server-side consumer make a paid model call, or run an agent whose steps are paid model calls, under the guarantees of [financial integrity](../../../docs/system/financial-integrity.md#required-behavior), whatever the call is for. Let any server-side consumer likewise generate an image through a funded asynchronous provider job, under the same guarantees, so that the lifecycle of a paid job (reserve, authorize, submit once, poll, settle, store, deliver, dispose) has one owner and the next consumer of a generated image does not copy it. Consumers: Story Play's attempt (SP-58) and illustration (SP-208), and the standalone integration test that proves the mechanism without Story Play (MEX-04).
 
 ## Promises
 
@@ -36,20 +36,20 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
   For: [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [refusals and recovery](../../../docs/system/financial-integrity.md#required-behavior), [writing paused, failed and illustration states](../../../docs/product/experience/reading-and-choosing.md#states), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-110, SP-115, SP-215, SP-221).
 - **MEX-P6** **The right image, or none.** The consumer is given an image only when it is complete, not flagged by the supplier, accounted for and still wanted, and later reads back exactly the image that was stored or learns why it cannot.
   For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [a result is delivered only after the operation is clear](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-216, SP-217, SP-240).
-- **MEX-P7** **Erasure reaches what was asked and made.** Once a consumer has erased a story, the texts of its calls can no longer be read, no new call or image is started for it, and its images are deleted here and at the supplier, which is asked until it confirms. One image cannot be found at the supplier: one whose order was lost before the supplier told us its number.
+- **MEX-P7** **Erasure reaches what was asked and made.** Once a consumer has erased what its calls or images were for, the texts of those calls can no longer be read, no new call or image is started for it, and its images are deleted here and at the supplier, which is asked until it confirms. One image cannot be found at the supplier: one whose order was lost before the supplier told us its number.
   For: [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [erasure is not undone](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-218).
-- **MEX-P8** **Nothing private leaks.** No log, trace, failure reason or record that outlives a story holds a private text, a prompt, the address of a picture or a credential, and images are stored where only the system can read them.
+- **MEX-P8** **Nothing private leaks.** No log, trace, failure reason or record that outlives an erasure holds a private text, a prompt, the address of a picture or a credential, and images are stored where only the system can read them.
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [media is never at a public address](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story).
 - **MEX-P9** **A model call can be followed.** Those who may look can see what a call was asked, how it ended, what it used and cost and what was unusual about it, and a developer can watch the answer as it is written. Watching changes nothing. Of an image, what was unusual about its cost is logged.
   For: [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-181, SP-225, SP-227).
-- **MEX-P10** **One way to pay for models.** Any server-side package can make a paid call, run an agent or order an image through the same small set of operations, with or without a story, and brings only what is its own.
+- **MEX-P10** **One way to pay for models.** Any server-side package can make a paid call, run an agent or order an image through the same small set of operations, whatever it is for, and brings only what is its own.
   For: [every provider call goes through the guarded path](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-58, SP-214), [migrations](../../../tools/db-migrations/README.md), [Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-65).
 - **MEX-P11** **No work without end.** Every call, every image and every pass that cleans up or corrects has a limit on its time, an unsent call is tried again only a few times, and waiting for a supplier never holds up anybody else's paid work.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [bounded retries](../../../docs/system/durability-and-recovery.md#bounds), [a transaction contains only store work](../../../docs/system/data-integrity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
 
 ## Services
 
-Eight services, because a text call and an image job have different transactions, and the web server opens, lists and reads image jobs without the provider or story hooks that running one needs.
+Eight services, because a text call and an image job have different transactions, and the web server opens, lists and reads image jobs without the provider or the consumer's hooks that running one needs.
 
 | Service                     | Responsible for                                                                                      | Statements                                                                                                                                     | May call                                | Not its job                                  |
 | --------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------- |
@@ -132,14 +132,14 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51, MEX-169 to MEX-188 and MEX-193 hold fo
 - **MEX-2** Before anything of a call is reserved or sent, its exact input text is stored in the consumer's text scope and its deadline is fixed, in one transaction under the consumer's scope lock.
   Without it, a crash could leave a call that nobody knows was sent, or what it asked. (for MEX-P1, MEX-P9)
 - **MEX-60** If a call's input cannot be stored, the call is not sent.
-  For an erased story the text store reports no error but an erased scope, and a call that overlooks it would send the erased text to a supplier. (for MEX-P1, MEX-P7)
+  For an erased scope the text store reports no error but that it is erased, and a call that overlooks it would send the erased text to a supplier. (for MEX-P1, MEX-P7)
 - **MEX-61** A replay keeps the stored deadline.
   Without it, a call that is run again and again would never run out of time. (for MEX-P11)
 - **MEX-189** The send is given the stored deadline of its call, at which Models ends the step (MOD-56).
   Without it, a supplier that never finishes its answer would keep the call open without end. (for MEX-P11)
 - **MEX-3** The first call of an operation fixes the operation's text scope.
   A call naming another scope for that operation, or a row whose scope differs from the caller's, fails with an error before any lock, write, read or send.
-  Without it, a text could be filed under another story, and erasing its own story would not reach it. (for MEX-P7)
+  Without it, a text could be filed under another scope, and erasing its own scope would not reach it. (for MEX-P7)
 
 **Dispatch.** Constrained by [dispatch](../../../docs/system/financial-integrity.md#required-behavior).
 
@@ -153,13 +153,13 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51, MEX-169 to MEX-188 and MEX-193 hold fo
 - **MEX-100** If the allocation does not cover the call's route, the refusal is logged as a configuration fault. (for MEX-P9)
 - **MEX-101** If a reservation is refused for good, the call ends failed with the reason: `work_limit` for an exhausted allocation (attempts or amount), `deadline` for an expired operation, and `model_failure` for any other final refusal except a freeze (MEX-102). (for MEX-P5)
 - **MEX-102** If a reservation is refused as `frozen` ([USG-70](../../commerce/usage/REQUIREMENTS.md#freezing-spending)), the call ends failed as `paused`, unsent.
-  Without it, a person whose writing is only paused would be told that it failed. (for MEX-P2, MEX-P5)
+  Without it, a person whose work is only paused would be told that it failed. (for MEX-P2, MEX-P5)
 - **MEX-6** Immediately before the send, one finance transaction takes, in order, the finance lock, the consumer's scope lock and the consumer's `admit` check, then authorizes the one send. (for MEX-P2)
 - **MEX-103** When `admit` returns false, the reservation is released in that same transaction and the call fails as `cancelled`.
   Nothing is sent. (for MEX-P2)
 - **MEX-104** If an authorization is refused as `frozen`, the reservation is released in that transaction and the call fails as `paused`. (for MEX-P2, MEX-P5)
 - **MEX-105** The consumer's `admit` returns false when its subject no longer exists. (inspection)
-  Without it, a call could go out for a story that was erased. (for MEX-P2, MEX-P7)
+  Without it, a call could go out for something that was erased. (for MEX-P2, MEX-P7)
 - **MEX-190** The consumer's `admit` only reads and makes no Usage call. (inspection) (no reason found)
 - **MEX-8** A call is sent at most once per authorization, through Models with a one-use permit bound to the sha256 of the exact wire. (for MEX-P1, MEX-P2)
 - **MEX-106** Every stop before the send (deadline, cancellation, a refused authorization) leaves the call unsent and releases its reservation exactly once. (for MEX-P2)
@@ -289,9 +289,9 @@ One funded asynchronous image job: the consumer opens its Usage operation, and t
 - **MEX-129** The consumer's hooks are passed in-process when the Activities are composed, and one consumer serves one composition. (inspection)
   Passed in any other way, the consumer's part could not commit together with the job's. (for MEX-P5)
 - **MEX-31** Every job transaction takes the finance lock, then the consumer's `lock` for the subject. (inspection)
-  Without it, two transactions could wait for each other, or a story could be erased while its image is being delivered. (for MEX-P7, MEX-P11)
-- **MEX-32** The consumer's `admit(tx, subject)` answers `continue`, `stop` (the subject exists and may not continue, such as a requester who lost the capability) or `gone` (the subject no longer exists, such as an erased story).
-  Without the difference, an ended image would write into an erased story, or an existing story would never learn that its image failed. (for MEX-P5, MEX-P7)
+  Without it, two transactions could wait for each other, or a subject could be erased while its image is being delivered. (for MEX-P7, MEX-P11)
+- **MEX-32** The consumer's `admit(tx, subject)` answers `continue`, `stop` (the subject exists and may not continue, such as a requester who lost the capability) or `gone` (the subject no longer exists, such as an erased one).
+  Without the difference, an ended image would write into an erased subject, or an existing subject would never learn that its image failed. (for MEX-P5, MEX-P7)
 - **MEX-130** The consumer's `admit(tx, subject)` only reads and makes no Usage call. (inspection) (no reason found)
 
 **Submission.** Carries SP-214 and SP-215.
@@ -311,9 +311,9 @@ One funded asynchronous image job: the consumer opens its Usage operation, and t
 - **MEX-36** A job whose submission outcome is unknown, whose transition another run already made, or whose attempt is not provably unsent is never submitted again, and ends as `submission_unknown` (or `no_attempt`). (for MEX-P1, MEX-P5)
 - **MEX-146** However a job is proven unsent, its attempt is released and the job ends as failed. (for MEX-P2, MEX-P5)
 - **MEX-37** The prompt of a job is what the consumer's `prompt(tx, subject)` answers at submission, so MEX-2's recorded input does not apply to an image job.
-  Without it, a prompt could be read earlier and carried along, and the text of a passage erased since then would still be sent. (for MEX-P7)
+  Without it, a prompt could be read earlier and carried along, and a text erased since then would still be sent. (for MEX-P7)
 - **MEX-147** This package never stores a prompt. (inspection)
-  Without it, there would be another copy of a private passage for an erasure to find. (for MEX-P7, MEX-P8)
+  Without it, there would be another copy of a private text for an erasure to find. (for MEX-P7, MEX-P8)
 - **MEX-148** If a job has no prompt, a prompt the generator refuses, or a quote that differs from the reserved amount, it ends unsent and released as `prompt_unavailable`. (for MEX-P2, MEX-P5)
 
 **Waiting.** Carries SP-214.
@@ -346,7 +346,7 @@ One funded asynchronous image job: the consumer opens its Usage operation, and t
   Without it, every release could throw away images that are paid for. (for MEX-P4, MEX-P5)
 - **MEX-42** The image is acquired only after settlement and only when `admit` (in a short transaction of its own) answers `continue`. (for MEX-P3, MEX-P7)
 - **MEX-157** The image is stored privately under a key derived from the job id.
-  Without it, an image could be seen at a public address, or not be found when its story is erased. (for MEX-P7, MEX-P8)
+  Without it, an image could be seen at a public address, or not be found when its subject is erased. (for MEX-P7, MEX-P8)
 - **MEX-158** If an object is already stored under the job's key, it is the same bytes, or the job ends as `stored_image_differs`. (for MEX-P6)
 
 **Finishing.** Carries SP-216 and SP-218.
@@ -354,7 +354,7 @@ One funded asynchronous image job: the consumer opens its Usage operation, and t
 - **MEX-43** When, in the finish transaction, `admit` answers `continue`, Usage says that delivery is clear and the stored image is recorded, the job calls `finish(delivered)` and closes the operation delivered. (for MEX-P6)
 - **MEX-136** On `stop`, or a delivery not clear, the finish transaction closes the operation failed and calls `finish(failed, reason)`. (for MEX-P5, MEX-P6)
 - **MEX-137** On `gone`, the finish transaction closes the operation failed and calls no consumer write.
-  Without it, an erased story would be written to again. (for MEX-P5, MEX-P7)
+  Without it, an erased subject would be written to again. (for MEX-P5, MEX-P7)
 - **MEX-138** If Usage does not release the attempt of an unsent job, or does not close the operation of a job that ends, the step fails and the job does not end.
   Without it, an image would count as over while its money stays held. (for MEX-P2, MEX-P5)
 - **MEX-139** The consumer's `finish` writes and cannot refuse. (inspection)
@@ -375,7 +375,7 @@ One funded asynchronous image job: the consumer opens its Usage operation, and t
 **Disposal and recovery.** Carries SP-116, SP-218 and SP-221.
 
 - **MEX-47** `imageJobs.queueDisposals(tx, jobIds)` queues, in the consumer's transaction and with no finance lock, the stored image and provider job of each listed job that reached the provider. (for MEX-P7)
-- **MEX-168** A stored image has at most one queued disposal, and it holds only the job id (which names the stored image), the provider request id, the route, and its queueing and last attempt times: no subject, story, participant or text. (for MEX-P8)
+- **MEX-168** A stored image has at most one queued disposal, and it holds only the job id (which names the stored image), the provider request id, the route, and its queueing and last attempt times: no subject, account or text. (for MEX-P8)
 - **MEX-48** `images.drain` works the queue longest-waiting first (since queueing for a disposal never attempted), ties by id, and records each attempt just before it starts, so a disposal that keeps failing never holds back a newer one. (for MEX-P7)
 - **MEX-159** `images.drain` stops when its budget (MEX-176) is spent or the caller's signal aborts, so the pass never delays the caller's other recovery. (for MEX-P11)
 - **MEX-160** A disposal ends only when the stored image is deleted (OBJ-34) and the provider confirmed its copies deleted or reports no such job (PIX-26); until then it is retried on every later pass. (for MEX-P7)
@@ -393,7 +393,7 @@ The schema is `modelCall`, `modelImageJob` and `modelImageJobDisposal` in [`src/
 - **MEX-178** The operation of a `model_call` row is a Usage operation and its physical attempt is a Usage attempt, both by foreign key. (inspection)
   Without it, a call could be on record whose money nobody can find. (for MEX-P3)
 - **MEX-179** The input and result texts of a `model_call` row are texts of its own scope, by a composite foreign key.
-  Without it, erasing a story could miss a text that belongs to it. (for MEX-P7)
+  Without it, erasing a scope could miss a text that belongs to it. (for MEX-P7)
 - **MEX-180** The reservation key of a `model_call` row is unique in its operation.
   Without it, two sends could share one reservation. (for MEX-P1)
 - **MEX-181** The state of a `model_call` row is one of `recorded`, `reserved`, `authorized`, `accepted`, `settled` and `released`.
@@ -403,7 +403,7 @@ The schema is `modelCall`, `modelImageJob` and `modelImageJobDisposal` in [`src/
   Without it, other code could mark a sent call as unsent. (for MEX-P1)
 - **MEX-25** When a call's scope is erased, the row, its evidence and Usage's records stay in place and its texts become unreadable. (for MEX-P3, MEX-P7)
 - **MEX-193** A `model_call` row and its `evidence` hold no input, output or error text: they name the stored texts by id. (inspection)
-  Without it, an erasure would leave a part of the story in the record that stays. (for MEX-P7, MEX-P8)
+  Without it, an erasure would leave a part of the erased text in the record that stays. (for MEX-P7, MEX-P8)
 - **MEX-51** A `model_image_job` row is identified by its id and, uniquely, by its operation, a Usage operation by foreign key. (for MEX-P1)
 - **MEX-182** A delivered `model_image_job` row holds the content type, size, digest and dimensions of its stored image.
   Without them, the image could not be checked when it is read, nor its place be kept on the page (SP-213). (for MEX-P6)
@@ -411,7 +411,7 @@ The schema is `modelCall`, `modelImageJob` and `modelImageJobDisposal` in [`src/
   Without it, a job could stand in a state that no step and no recovery (MEX-50) knows, and stay open. (for MEX-P5)
 - **MEX-184** Only this package writes `model_image_job`; a consumer may join it read-only. (inspection)
   Without it, other code could mark a submitted job as unsent. (for MEX-P1)
-- **MEX-185** Job rows are kept after the consumer erases its subject: they hold no story, passage, participant or text, and the subject id names a record the consumer deletes. (inspection)
+- **MEX-185** Job rows are kept after the consumer erases its subject: they hold no account and no text, and the subject id names a record the consumer deletes. (inspection)
   Without them, a job still running at the erasure could not be ended; how long ended rows stay is an [open question](#open-questions). (for MEX-P5, MEX-P8)
 - **MEX-186** Only this package writes `model_image_job_disposal`. (inspection)
   Without it, an entry could be removed before its image is deleted. (for MEX-P7)
@@ -467,8 +467,8 @@ The schema is `modelCall`, `modelImageJob` and `modelImageJobDisposal` in [`src/
 
 Here a page above this set, or a statement of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** a step is interrupted before its question was sent, and is taken up again with a different question, for example because a new version of Storyhand words it differently. The new question is sent, while the record still shows the old one, which was never sent. The [system](../../../docs/system/data-integrity.md#required-behavior) refuses the same identity with a different intent. The money is right either way, since what is held and charged is that of the question sent; it is the record that is untrue. A question taken up after a release (MEX-62) has the same fault. Target: only the recorded question is ever sent. Decides: the tech lead, how. Waits: MEX-1, MEX-2.
-- **Defect:** a submission of an image ends without a clear answer but with the supplier's number for it, and another run has ended the job meanwhile. The number is then forgotten, so the supplier is never asked to delete that image when its story is erased. The money is right; what suffers is the erasure. Target: the number is kept and the image queued for disposal, as MEX-145 says. Decides: the tech lead, how. Waits: MEX-144, MEX-145.
+- **Defect:** a step is interrupted before its question was sent, and is taken up again with a different question, for example because a new version of the consumer words it differently. The new question is sent, while the record still shows the old one, which was never sent. The [system](../../../docs/system/data-integrity.md#required-behavior) refuses the same identity with a different intent. The money is right either way, since what is held and charged is that of the question sent; it is the record that is untrue. A question taken up after a release (MEX-62) has the same fault. Target: only the recorded question is ever sent. Decides: the tech lead, how. Waits: MEX-1, MEX-2.
+- **Defect:** a submission of an image ends without a clear answer but with the supplier's number for it, and another run has ended the job meanwhile. The number is then forgotten, so the supplier is never asked to delete that image when its subject is erased. The money is right; what suffers is the erasure. Target: the number is kept and the image queued for disposal, as MEX-145 says. Decides: the tech lead, how. Waits: MEX-144, MEX-145.
 - **Defect:** one lost answer throws away an image that is made and paid for. When the read of the result or the download gets no answer, the job ends at once as `result_unavailable` or `image_unavailable`, although the time of the job is not up and the same read could succeed a moment later. While an image is being made, such an answer only means to wait (MEX-150). A refusal that will never change (a 4xx other than 408 and 429) comes back from [Images](../images/REQUIREMENTS.md) as the same `unavailable` (PIX-45), so the two have to be told apart first. Target: a read that may still succeed is repeated until the job's deadline, and a lasting refusal ends the job. Decides: the tech lead, how. Waits: MEX-P4, MEX-155.
 - **Defect:** the estimate for a live image is never corrected, although its supplier states the cost of each request in its billing records ([Images](../images/REQUIREMENTS.md#defects-to-fix)). Waits: MEX-P3, MEX-133.
 - **Defect:** an image that the supplier could not make because of its own fault is charged at the full amount held (MEX-132), while fal [never charges a server error](https://fal.ai/docs/documentation/model-apis/faq.md). Target: a job that fal reports failed with a server error (5xx) costs nothing. A 422 may be charged, so it stays an estimate until the billing record is read; so does an order after whose answer nobody can tell whether a job was made. [Images](../images/REQUIREMENTS.md#defects-to-fix) has to tell these apart first. Decides: the tech lead, how. Waits: MEX-P3, MEX-132.
@@ -477,16 +477,16 @@ Here a page above this set, or a statement of it, says one thing and the build d
 
 ### Questions for the owner
 
-- **Needs clarification:** who learns that an image of an erased story could not be deleted? Today the attempt is repeated at every pass without end and only a line in the log says so; if the supplier's setup was removed meanwhile, it can never succeed. By then the person will have been told that the story is gone. Choices: an alert, a page in Admin, or both. Recommended: an alert when an image has waited for more than a day. Decides: the owner. Waits: MEX-P7, MEX-160.
+- **Needs clarification:** who learns that an image of an erased subject could not be deleted? Today the attempt is repeated at every pass without end and only a line in the log says so; if the supplier's setup was removed meanwhile, it can never succeed. By then the person will have been told that everything is gone. Choices: an alert, a page in Admin, or both. Recommended: an alert when an image has waited for more than a day. Decides: the owner. Waits: MEX-P7, MEX-160.
 
 ### For the tech lead to find out
 
 - **Needs clarification:** is the price list to be kept with each cost? It goes with every settlement and was [meant for working out a cost again](../../../work/open/late-charge/ISSUE.md); nothing was found that reads it, and [Usage](../../commerce/usage/REQUIREMENTS.md#open-questions) asks the same. Choices: keep it, so that an old cost can be explained and corrected when a price was wrong, or stop recording it. Recommended: keep it; it is a few numbers, and an estimate is worked out from them. Decides: the tech lead, once for both sets. Waits: MEX-66, USG-153.
 - **Needs clarification:** may the second serialization of every request go? The permit already refuses any bytes but those the money was held for (MEX-8), and [Models](../models/REQUIREMENTS.md) promises the same bytes for the same request (MOD-48). Without MEX-4 such a call would be reserved, refused at the send and released. Recommended: remove it. Decides: the tech lead. Waits: MEX-4.
-- **Needs clarification:** when do the records of calls and images go? They hold no story, but they belong to the money records of Usage and are to go with them, not before; nothing removes them today. How long private content and payment records stay is for [privacy and data](../../../docs/product/policies/privacy-and-data.md) to say; whether what was spent on models counts as a payment record is a question for [Usage](../../commerce/usage/REQUIREMENTS.md). Decides: the tech lead. Waits: MEX-25, MEX-185.
+- **Needs clarification:** when do the records of calls and images go? They hold no private text, but they belong to the money records of Usage and are to go with them, not before; nothing removes them today. How long private content and payment records stay is for [privacy and data](../../../docs/product/policies/privacy-and-data.md) to say; whether what was spent on models counts as a payment record is a question for [Usage](../../commerce/usage/REQUIREMENTS.md). Decides: the tech lead. Waits: MEX-25, MEX-185.
 - **Needs clarification:** what goes wrong without these five, which were found in the code without a reason? The consumer's check may only read, for a call and for an image; image jobs composed without generators and storage answer that nothing is there; a pass with nothing to correct leaves no trace; and an index serves the order of the deletions. Recommended: find the reason, or remove the statement and leave the matter to the code. Decides: the tech lead. Waits: MEX-190, MEX-130, MEX-166, MEX-127, MEX-187.
 - **Needs clarification:** which tests are to prove four statements that no test reaches? The tests that name MEX-162 have one generator only, so a changed route would not be seen; no prompt or image address passes through a failing submission or acquisition in those that name MEX-177; no test tries a call record without its Usage operation or attempt (MEX-178, by inspection); and the answers in the tests carry no token counts, so MEX-192 rests on the answer being stored whole. Recommended: a case for each of them but MEX-178, whose keys the schema shows. Decides: the tech lead. Waits: MEX-162, MEX-177, MEX-178, MEX-192.
-- **Needs clarification:** should an image be cancelled at the supplier as soon as its story is erased or its requester loses access? Today that is noticed only when the image is ready, and it is paid for. The [system](../../../docs/system/durability-and-recovery.md#required-behavior) wants a cancellation to reach running work. Recommended: ask `admit` at each status read, once it is known whether a cancelled image costs less. Decides: the tech lead. Waits: MEX-39, MEX-43.
+- **Needs clarification:** should an image be cancelled at the supplier as soon as its subject is erased or its requester loses access? Today that is noticed only when the image is ready, and it is paid for. The [system](../../../docs/system/durability-and-recovery.md#required-behavior) wants a cancellation to reach running work. Recommended: ask `admit` at each status read, once it is known whether a cancelled image costs less. Decides: the tech lead. Waits: MEX-39, MEX-43.
 - **Needs clarification:** what happens to the money of an image when Usage refuses both its stated cost and its quote? MEX-135 ends the job, and the amount stays held with only a line in the log, which MEX-27 rules out. No case was found in which Usage would refuse the quote. Recommended: let the step fail and be run again instead of ending the job. Decides: the tech lead. Waits: MEX-27, MEX-135.
 - **Needs clarification:** how is the progress of an image seen? A model call leaves a trace (MEX-53); an image job leaves none, only its record and a few log lines. Recommended: one span for each step of a job. Decides: the tech lead. Waits: MEX-P9.
 - **Needs clarification:** what does a consumer receive when a step of an image job is not acknowledged? The step fails with an error of its own, and running it again continues from the record; no statement says so, as MEX-20 does for a call. Recommended: state it. Decides: the tech lead. Waits: MEX-131.

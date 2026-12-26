@@ -97,7 +97,7 @@ The package reads no environment. These are the members of `ImageGeneratorConfig
 - **PIX-28** If the model is not a fal endpoint id (`owner/alias` and optional further segments, of letters, digits, `.`, `_` and `-`), or its owner is `workflows` or `comfy`, `createImageGenerator` throws a `TypeError`.
   Those two keep a job's progress at another address, so an image that was paid for could never be found. (for PIX-P8)
 - **PIX-2** A generator reports its billing supplier, `fal` or `scripted`, and its configured model.
-  Without it, real spending could be booked as test play, or the other way round. (for PIX-P7, PIX-P8)
+  Without it, real spending could be booked as scripted, or the other way round. (for PIX-P7, PIX-P8)
 
 ### Request
 
@@ -118,7 +118,7 @@ Constrained by [the amount held derives from the exact final request](../../../d
 - **PIX-34** If the prompt holds a control character (U+0000 to U+001F, or U+007F) other than a line feed, `prepare` throws a `RangeError` and returns nothing. (no reason found)
 - **PIX-27** `fitPrompt(text)` replaces each character that PIX-34 refuses by a space, cuts the text to the prompt bound without splitting a character, and changes nothing else.
   `prepare` accepts the result, unless the text has no characters.
-  Without it, a long passage could never be drawn. (for PIX-P8)
+  Without it, no image could be made from a long text. (for PIX-P8)
 
 ### Submission
 
@@ -164,7 +164,7 @@ Constrained by [unknown outcomes are read, never repeated](../../../docs/system/
 - **PIX-46** A `failed` outcome names the supplier's error type, or `unrecognized`, and a `succeeded` one the type and the size that the supplier states, where it states them. (no reason found)
 - **PIX-47** A `not_sent`, `unknown`, `unavailable` or `invalid` outcome of a submission, a call or a download names its reason, one of a fixed list. (no reason found)
 - **PIX-12** If the request id given to `status`, `result`, `cancel` or `dispose` is not 1 to 128 letters, digits and `-`, the call throws a `TypeError` and sends nothing.
-  Without it, an id that holds a `/` could lead to another job, whose picture, perhaps from somebody else's story, would then be read, stopped or deleted. (for PIX-P3, PIX-P5)
+  Without it, an id that holds a `/` could lead to another job, whose picture, perhaps somebody else's, would then be read, stopped or deleted. (for PIX-P3, PIX-P5)
 
 ### Cost
 
@@ -309,7 +309,7 @@ None: every call answers its caller, and nothing is done beside it.
 - Keeping an image's address out of logs, records and the steps of a job: [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-177).
 - Deciding when the supplier's copies are deleted, and asking until it confirms: [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-47, MEX-160).
 - Judging whether an image is harmless beyond the supplier's own check: [open for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
-- Pictures as input, editing an image, several images for one job, other suppliers, and a choice of model by the participant.
+- Pictures as input, editing an image, several images for one job, other suppliers, and a choice of model by the person who gets the image.
 - Being called back by the supplier, and streaming the progress of a job.
 
 ## Open questions
