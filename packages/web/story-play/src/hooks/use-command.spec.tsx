@@ -23,7 +23,7 @@ import {
 import { breakStorage } from '../../test/fixtures/storage';
 import { server } from '../../test/server';
 import { type CommandBody, storyViewOptions } from '../queries';
-import { useCommand } from './use-command';
+import { type Command, useCommand } from './use-command';
 
 const CHOICE = 'passages/1/choice';
 const choose: CommandBody = {
@@ -575,5 +575,89 @@ describe('useCommand: resolving a record', () => {
     await waitFor(() => {
       expect(stored()).toBeNull();
     });
+  });
+});
+
+/** Optional only while the hook does not offer it. */
+function pressSendAgain(result: Screen) {
+  const command: Command & { sendAgain?: () => void } = result.current.command;
+  command.sendAgain?.();
+}
+
+function sendAgain(result: Screen) {
+  act(() => {
+    pressSendAgain(result);
+  });
+}
+
+describe('useCommand: sending again', () => {
+  it('SPW-59 SPW-8 sends the record once for a double press, and stays blocked while it is out', async () => {
+    window.sessionStorage.setItem(RECORD, record);
+    serveStory(() => first);
+    const answer = held(accepted);
+    const sent = servePost(CHOICE, answer.respond);
+    const { result, client } = await commandOnScreen();
+    act(() => {
+      pressSendAgain(result);
+      pressSendAgain(result);
+    });
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    check(result);
+    expect(client.getMutationCache().getAll()).toHaveLength(1);
+    expect(result.current.command.status).toBe('resending');
+    answer.release();
+    await waitFor(() => {
+      expect(result.current.command.status).toBe('idle');
+    });
+    expect(sent).toEqual([
+      {
+        url: `${API}/${CHOICE}`,
+        body: { option: 1, maximum: '12000' },
+        stored: record,
+      },
+    ]);
+    expect(stored()).toBeNull();
+  });
+
+  it('SPW-59 SPW-13 a refusal that proves nothing was started clears the record and says why', async () => {
+    window.sessionStorage.setItem(RECORD, record);
+    serveStory(() => first);
+    servePost(CHOICE, () => problem(503, 'writing_paused'));
+    const { result } = await commandOnScreen();
+    sendAgain(result);
+    await waitFor(() => {
+      expect(result.current.command.notice).toBe('writingPaused');
+    });
+    expect(stored()).toBeNull();
+  });
+
+  it.each([
+    ['not_found', () => problem(404, 'not_found')],
+    ['a server failure', () => problem(500, 'internal_error')],
+    ['a lost answer', () => HttpResponse.error()],
+  ])('SPW-59 %s keeps the record', async (_name, answer) => {
+    window.sessionStorage.setItem(RECORD, record);
+    serveStory(() => first);
+    servePost(CHOICE, answer);
+    const { result } = await commandOnScreen();
+    sendAgain(result);
+    await waitFor(() => {
+      expect(result.current.command.notice).toBe('stillUnknown');
+    });
+    expect(stored()).toBe(record);
+    expect(result.current.command.status).toBe('unconfirmed');
+  });
+
+  it('SPW-59 SPW-24 sends nothing for a story this session has been refused, and keeps the record', async () => {
+    window.sessionStorage.setItem(RECORD, record);
+    serveStory(() => problem(404, 'not_found'));
+    const sent = servePost(CHOICE, accepted);
+    const { result, client } = await commandOnScreen();
+    sendAgain(result);
+    await ended(client, 'success');
+    expect(sent).toHaveLength(0);
+    expect(stored()).toBe(record);
   });
 });

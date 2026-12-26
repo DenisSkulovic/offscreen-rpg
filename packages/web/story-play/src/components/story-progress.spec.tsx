@@ -34,6 +34,40 @@ describe('StoryProgress', () => {
     expect(check).toBeEnabled();
   });
 
+  it('SPW-59 offers to send an unconfirmed request again, by keyboard too', async () => {
+    const command = commandState({ status: 'unconfirmed' });
+    render(<StoryProgress command={command} connection="live" />);
+    within(unconfirmed())
+      .getByRole('button', { name: 'Send it again' })
+      .focus();
+    await userEvent.keyboard('{Enter}');
+    expect(command.sendAgain).toHaveBeenCalledOnce();
+  });
+
+  it('SPW-59 SPW-77 while sending again keeps the button, and neither button acts', async () => {
+    const command = commandState({ status: 'resending' });
+    render(<StoryProgress command={command} connection="live" />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Send it again' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    expect(command.sendAgain).not.toHaveBeenCalled();
+    expect(command.checkStatus).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Send it again' })).toBeEnabled();
+  });
+
+  it('SPW-59 cannot send again while the status is being checked', () => {
+    render(
+      <StoryProgress
+        command={commandState({ status: 'checking' })}
+        connection="live"
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Send it again' }),
+    ).toBeDisabled();
+  });
+
   it('SPW-6 SPW-12 a request being sent is not yet unconfirmed', () => {
     render(
       <StoryProgress

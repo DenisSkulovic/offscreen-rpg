@@ -27,6 +27,12 @@ const chosenFrom = (option: number) =>
   view({ ...passage(1, 'x'), chosen: option }, { continuation: step });
 
 describe('story text', () => {
+  it('SPW-59 an unknown outcome says that sending again cannot start it twice', () => {
+    expect(noticeText('stillUnknown')).toBe(
+      'It is not yet known whether your request was received. Sending it again cannot start it twice.',
+    );
+  });
+
   it('SPW-25 says only the activity the server reports', () => {
     expect(stepText({ state: 'writing', activity: 'researching' })).toBe(
       'The Storyteller is researching.',
@@ -112,6 +118,7 @@ describe('story text', () => {
       false,
       /not confirmed yet/,
     ],
+    ['a request being sent again', still, 'resending', false, /^Sending your/],
     ['a request being checked', still, 'checking', false, /not confirmed yet/],
     ['a step being written', writing, 'idle', true, /^The next passage is/],
     ['a settled step', still, 'idle', true, /^A new passage is ready\.$/],
