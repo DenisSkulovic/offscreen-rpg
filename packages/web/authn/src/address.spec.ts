@@ -45,4 +45,14 @@ describe('failedSignInAddress', () => {
       destination: '/stories?page=2',
     });
   });
+
+  it.fails(
+    'AW-4 the notice shows although Better Auth adds the code of the failure',
+    () => {
+      const address = `${failedSignInAddress('/stories')}&error=access_denied`;
+      const { searchParams } = new URL(address, 'https://web.test');
+      const error = searchParams.getAll('error');
+      expect(readSignInAddress({ error }).failed).toBe(true);
+    },
+  );
 });

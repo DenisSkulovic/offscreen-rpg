@@ -39,6 +39,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-16** Every route requires a verified session unless it is declared public. A route declared neither way requires a session.
 - **API-17** The public routes are exactly the health probes, three Better Auth operations (social sign-in, the GitHub callback and sign-out), the Stripe webhook (API-77) and, in the local entry points only, the API's description (API-82). No other path under `/api/auth` reaches the SDK.
 - **API-18** A missing, expired or revoked session answers `401`, and an unavailable identity store `503`. An unexpected failure of the session lookup never authenticates.
+- **API-88** When the API would answer the GitHub callback with an error body, for a request over the limit too, it redirects the browser to a page of the Web application that says that signing in failed ([signing in](../../docs/product/experience/first-contact.md#signing-in)) `(not built)`.
 - **API-19** Only the request's cookie header is passed to session verification.
 - **API-20** The operation receives only the verified session's user as the actor. An actor named in the body, a header or the query is never read.
 - **API-21** The API authorizes no resource itself: the owning operation does, and the API maps its refusal. A resource the caller may not read and a missing one answer the same `404` body, byte for byte apart from its request id.

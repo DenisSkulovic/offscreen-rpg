@@ -1,8 +1,12 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { authOperation } from '../../test/fixtures/auth-api';
 import { Scoped } from '../../test/fixtures/scope';
+import { currentUser } from '../../test/fixtures/users';
+import { server } from '../../test/server';
+import { OwnerScope } from './owner-scope';
 import { SignOutButton } from './sign-out-button';
 
 describe('SignOutButton', () => {
@@ -18,5 +22,24 @@ describe('SignOutButton', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Sign-out could not be confirmed, so you may still be signed in.',
     );
+  });
+
+  it.fails('AW-29 carries the owner tag of its page', async () => {
+    const tags: (string | null)[] = [];
+    server.use(
+      http.post('*/api/auth/sign-out', ({ request }) => {
+        tags.push(request.headers.get('x-offscreen-owner'));
+        return HttpResponse.json({ message: 'x' }, { status: 403 });
+      }),
+    );
+    const { ownerTag } = currentUser();
+    render(
+      <OwnerScope ownerTag={ownerTag}>
+        <SignOutButton />
+      </OwnerScope>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('alert');
+    expect(tags).toEqual([ownerTag]);
   });
 });
