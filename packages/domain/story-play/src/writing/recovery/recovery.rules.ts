@@ -8,14 +8,18 @@ import type { RecoveryLimits } from './recovery.types.js';
 export const DEFAULT_RECOVERY_LIMITS: RecoveryLimits = {
   intervalMs: 60_000,
   rows: 100,
-  runTimeoutMs: 10 * 60_000,
+  runTimeoutMs: 5 * 60_000,
 };
+
+/** The longest one try of a step of an attempt lasts: that of a model call (SP-258, SP-259). */
+export const LONGEST_STEP_TRY_MS = 330_000;
 
 /**
  * The longest an attempt's Workflow runs (SP-262): the deadline of the turn, one try of a model
  * call and one try of the end. The engine not knowing a run after this is its answer (SP-111).
  */
-export const ATTEMPT_RUN_TIMEOUT_MS = 15.5 * 60 * 1000;
+export const ATTEMPT_RUN_TIMEOUT_MS =
+  5 * 60_000 + LONGEST_STEP_TRY_MS + 5 * 60_000;
 
 /** What recovery does with an attempt now, or once its execution has ended. */
 export type RecoveryPlan =

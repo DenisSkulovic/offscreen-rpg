@@ -24,6 +24,7 @@ export const attemptWorkflowsPath = join(
 
 export { toNoticeChannel } from '../watching/progress/notice.rules.js';
 export { STEP_DEADLINE_MS } from '../story-play-config.module.js';
+export { LONGEST_STEP_TRY_MS } from '../writing/recovery/recovery.rules.js';
 export { createStoryPlayWorkerServices } from '../story-play-worker.module.js';
 export type { StoryPlayWorkerServices } from '../story-play-worker.module.js';
 export {

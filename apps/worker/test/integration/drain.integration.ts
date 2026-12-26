@@ -15,6 +15,11 @@ import {
 
 const queue = env.TEMPORAL_TASK_QUEUE;
 
+/** The most requests for Workflow tasks that the Worker holds open. */
+const OPEN_REQUESTS = 10;
+/** Each open request takes one unit, so more than these show whether a new one was made. */
+const LATE_UNITS = OPEN_REQUESTS + 2;
+
 /** New Workflows go to the Worker's build: the operator's step after a rollout. */
 async function makeCurrent({ workflowService }: Connection): Promise<boolean> {
   await workflowService.setWorkerDeploymentCurrentVersion({
@@ -45,7 +50,7 @@ beforeEach(async () => {
   client = new Client({ connection });
 });
 
-test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, takes no other, and exits zero', async () => {
+test('WRK-19 WRK-20 WRK-23 a stopped Worker finishes the unit in flight, asks for no other, and exits zero', async () => {
   const start = (workflowId: string) =>
     client.workflow.start('storyRecoveryWorkflow', {
       workflowId,
@@ -64,7 +69,10 @@ test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, takes no other
 
   worker.signal('SIGTERM');
   await becomes(worker.ready, 503, 1);
-  const late = await start('late');
+  const late = [];
+  for (let unit = 1; unit <= LATE_UNITS; unit += 1) {
+    late.push(await start(`late-${String(unit)}`));
+  }
   assert.ok(worker.isRunning());
   await database.admin.query('COMMIT');
 
@@ -74,8 +82,14 @@ test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, takes no other
     (event) => event.activityTaskCompletedEventAttributes,
   );
   assert.equal(ends?.length, 1);
-  const { events: untouched } = await late.fetchHistory();
-  assert.ok(
-    !untouched?.some((event) => event.workflowTaskStartedEventAttributes),
+  // WRK-20: the longest try of the recovery pass is inside the smallest drain the role accepts.
+  const bound = events?.find(
+    (event) => event.activityTaskScheduledEventAttributes,
+  )?.activityTaskScheduledEventAttributes?.startToCloseTimeout?.seconds;
+  assert.equal(Number(bound), 300);
+  const histories = await Promise.all(late.map((unit) => unit.fetchHistory()));
+  const taken = histories.filter(({ events: ofUnit }) =>
+    ofUnit?.some((event) => event.workflowTaskStartedEventAttributes),
   );
+  assert.ok(taken.length <= OPEN_REQUESTS, String(taken.length));
 });

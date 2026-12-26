@@ -15,6 +15,7 @@ import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import type { DataConverter } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
+import { trace } from '@opentelemetry/api';
 import type { Context } from '@temporalio/activity';
 import { WorkflowFailedError } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
@@ -240,7 +241,15 @@ export async function provisionDurable(
     typeof createAttemptActivities
   >[0] => ({
     writePassage: {
-      prepare: (execution, signal) => writePassage.prepare(execution, signal),
+      // Inside a span, as the Worker's host runs every Activity (WRK-37).
+      prepare: (execution, signal) =>
+        trace
+          .getTracer('story-play-spec')
+          .startActiveSpan('attemptPrepare', (span) =>
+            writePassage.prepare(execution, signal).finally(() => {
+              span.end();
+            }),
+          ),
       finish: (input) => around('finish', () => writePassage.finish(input)),
     },
     modelStep: {
