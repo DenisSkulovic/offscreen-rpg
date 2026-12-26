@@ -68,6 +68,10 @@ interface Case {
   readonly withdrawn?: boolean;
   /** What `echo` and `submit` come to instead of running. */
   readonly result?: Awaited<ReturnType<LocalToolBinding['invoke']>>;
+  /** `echo` and `submit` come to `result` once only, and run after it. */
+  readonly once?: boolean;
+  /** The run is stopped from outside before the call, with this reason. */
+  readonly stoppedBy?: Error;
 }
 
 /** The binding, saying which digest it ran the call under, as a host tool of Agents does. */
@@ -158,7 +162,10 @@ function serviceOver(given: Case = {}) {
       ? binding
       : {
           ...binding,
-          invoke: () => {
+          invoke: (input, context) => {
+            if (given.once === true && ran > 0) {
+              return binding.invoke(input, context);
+            }
             ran += 1;
             return Promise.resolve(result);
           },
@@ -236,19 +243,27 @@ const call = (toolName = 'echo') => ({
   toolCallId: 'call',
 });
 
+/** One service and its call, not yet run, stopped from outside or not. */
+async function callOf(given: Case, toolName?: string) {
+  const made = serviceOver(given);
+  const bound = await made.service.bind(scope);
+  const outer = new AbortController();
+  if (given.stoppedBy !== undefined) {
+    outer.abort(given.stoppedBy);
+  }
+  const cancellation = new AttemptCancellation(outer.signal);
+  const run = (filesRead: readonly FileRead[] = []) =>
+    bound.invoke(call(toolName), { cancellation, filesRead });
+  return { ...made, bound, cancellation, run };
+}
+
 const invoke = async (
   given: Case,
   toolName?: string,
   filesRead: readonly FileRead[] = [],
 ) => {
-  const made = serviceOver(given);
-  const bound = await made.service.bind(scope);
-  const cancellation = new AttemptCancellation(new AbortController().signal);
-  const answered = await bound.invoke(call(toolName), {
-    cancellation,
-    filesRead,
-  });
-  return { ...made, bound, cancellation, ...answered };
+  const made = await callOf(given, toolName);
+  return { ...made, ...(await made.run(filesRead)) };
 };
 
 it('SP-57 a call runs, and its result is kept with its row', async () => {
@@ -477,9 +492,90 @@ const cancelled = {
   disposition: { kind: 'known-no-effect' },
 } as const;
 
+const failedBeforeEffect = {
+  outcome: { kind: 'failed', code: 'operation-error', effect: 'none' },
+  disposition: { kind: 'known-no-effect' },
+} as const;
+
+it('SP-57 a write that failed before any effect ends its step with an error, leaves no record, and runs again', async () => {
+  const made = await callOf(
+    { result: failedBeforeEffect, once: true },
+    'submit',
+  );
+  await assert.rejects(made.run(), /submit failed before it had any effect/);
+  assert.equal(made.saved.length, 0);
+  assert.ok(!made.done.includes('announce story'));
+  const { outcome } = await made.run();
+  assert.deepEqual(outcome, { kind: 'ok', output: { sealed: true } });
+  assert.deepEqual(
+    made.saved.map((r) => r.state),
+    ['applied'],
+  );
+});
+
+it('SP-57 a read that failed with an operation error leaves no record either', async () => {
+  const made = await callOf({ result: failedBeforeEffect }, 'echo');
+  await assert.rejects(made.run(), /echo failed before it had any effect/);
+  assert.deepEqual(made.saved, []);
+});
+
+it('SP-64 a call stopped from outside before any effect ends with the reason it was stopped with', async () => {
+  const reason = new Error('the Worker shuts down');
+  for (const result of [cancelled, failedBeforeEffect]) {
+    const made = await callOf({ result, stoppedBy: reason }, 'submit');
+    await assert.rejects(made.run(), (error) => error === reason);
+    assert.deepEqual(made.saved, []);
+  }
+});
+
+it('SP-57 a refusal, an ended attempt, a failed projection and a withdrawn call stay answers', async () => {
+  for (const code of [
+    'attempt-ended',
+    'projection-failed',
+    'operation-refused-after-effect',
+  ]) {
+    const outcome = { kind: 'failed', code, effect: 'none' } as const;
+    const made = await invoke(
+      { result: { ...failedBeforeEffect, outcome } },
+      'submit',
+    );
+    assert.deepEqual(made.outcome, outcome);
+    assert.equal(made.saved.length, 1, code);
+  }
+  const refused = await invoke(
+    {
+      result: {
+        ...failedBeforeEffect,
+        outcome: { kind: 'recoverable', code: 'file-exists' },
+      },
+    },
+    'submit',
+  );
+  assert.equal(refused.saved.length, 1);
+  const withdrawn = await invoke(
+    { result: failedBeforeEffect, withdrawn: true },
+    'submit',
+  );
+  assert.deepEqual(withdrawn.outcome, failedBeforeEffect.outcome);
+  assert.equal(withdrawn.saved.length, 1);
+});
+
+it('SP-57 SP-204 a failed call of an erased story is still answered', async () => {
+  const { outcome, saved } = await invoke(
+    { result: failedBeforeEffect, erased: true },
+    'submit',
+  );
+  assert.deepEqual(outcome, { kind: 'cancelled', effect: 'none' });
+  assert.deepEqual(saved, []);
+});
+
 it('SP-57 a call cancelled from outside before any effect leaves no record; a withdrawn one does', async () => {
-  const outside = await invoke({ result: cancelled });
-  assert.deepEqual(outside.outcome, cancelled.outcome);
+  const reason = new Error('the Worker shuts down');
+  const outside = await callOf(
+    { result: cancelled, stoppedBy: reason },
+    'echo',
+  );
+  await assert.rejects(outside.run(), (error) => error === reason);
   assert.deepEqual(outside.saved, []);
   assert.ok(!outside.done.includes('announce story'));
   const withdrawn = await invoke(

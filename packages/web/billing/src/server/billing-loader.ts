@@ -17,7 +17,7 @@ interface BillingLoaderInput {
 }
 
 /**
- * The first render's membership read, for the page's `HydrationBoundary` (BLW-1). A failed read is
+ * The first render's membership read, for the page's `HydrationBoundary` (BLW-1, BLW-7). A failed read is
  * left out: the screen then reads in the browser, where a refusal and an outage are told apart.
  */
 export async function loadBilling({

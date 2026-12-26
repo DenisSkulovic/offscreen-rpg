@@ -5,12 +5,12 @@ export class AttemptCancellation {
 
   constructor(outer: AbortSignal) {
     if (outer.aborted) {
-      this.controller.abort();
+      this.controller.abort(outer.reason);
     }
     outer.addEventListener(
       'abort',
       () => {
-        this.controller.abort();
+        this.controller.abort(outer.reason);
       },
       { once: true },
     );
@@ -27,6 +27,13 @@ export class AttemptCancellation {
 
   get isCancelled(): boolean {
     return this.controller.signal.aborted;
+  }
+
+  /** A stop from outside is no withdrawal: the step ends with its reason, not an answer (SP-64). */
+  throwIfStoppedFromOutside(): void {
+    if (!this.stopped) {
+      this.signal.throwIfAborted();
+    }
   }
 
   stop(): void {

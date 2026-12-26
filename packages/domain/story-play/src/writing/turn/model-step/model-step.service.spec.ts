@@ -48,6 +48,8 @@ interface Case {
   readonly taken?: boolean;
   /** The permission asked before the call finds the attempt withdrawn. */
   readonly withdrawn?: boolean;
+  /** The run is stopped from outside while the model is called, with this reason. */
+  readonly stoppedBy?: Error;
 }
 
 const writeFile = bindLocalTool(
@@ -71,6 +73,7 @@ function stepOver(given: Case) {
   const admitted: unknown[] = [];
   const described: unknown[] = [];
   const observed: StepObservation = { kind: 'cancelled', code: 'cancelled' };
+  const outer = new AbortController();
   const service = new ModelStepService(
     {
       stopIfWithdrawn: (_attempt, cancellation) => {
@@ -89,6 +92,9 @@ function stepOver(given: Case) {
       fundModelSteps: (_attempt, _invoker, options) => {
         funded.push(options);
         return async () => {
+          if (given.stoppedBy !== undefined) {
+            outer.abort(given.stoppedBy);
+          }
           if (given.fails !== undefined) {
             throw given.fails;
           }
@@ -131,7 +137,7 @@ function stepOver(given: Case) {
   );
   const turn: AskingTurn = {
     attempt,
-    cancellation: new AttemptCancellation(new AbortController().signal),
+    cancellation: new AttemptCancellation(outer.signal),
     scope: {
       own: { collectionId: 'library', edition: 0 },
       references: [],
@@ -255,6 +261,17 @@ it('SP-241: the call is funded with the route’s output limit, the one its quot
 
 it('SP-64 a step that finds the attempt withdrawn answers so', async () => {
   const made = stepOver({ withdrawn: true });
+  assert.equal((await made.generate()).withdrawn, true);
+});
+
+it('SP-64 a step stopped from outside answers nothing and ends with the reason it was stopped with', async () => {
+  const reason = new Error('the Worker shuts down');
+  const made = stepOver({ stoppedBy: reason });
+  await assert.rejects(made.generate(), (error) => error === reason);
+});
+
+it('SP-64 a withdrawn attempt is answered as withdrawn, also when its run is stopped from outside', async () => {
+  const made = stepOver({ withdrawn: true, stoppedBy: new Error('stopping') });
   assert.equal((await made.generate()).withdrawn, true);
 });
 

@@ -76,13 +76,10 @@ export class PublicationService {
     try {
       sealed = await this.readSealedTexts(attemptId);
     } catch (error) {
-      if (
-        error instanceof PublicationCancelled ||
-        error instanceof StoryErased
-      ) {
-        return { state: 'cancelled' };
+      // An erased story's texts cannot be read; the locked row decides how the attempt stands.
+      if (!(error instanceof StoryErased)) {
+        throw error;
       }
-      throw error;
     }
     return await this.attempts.publishSealed(
       attemptId,

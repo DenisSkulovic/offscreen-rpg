@@ -518,6 +518,7 @@ Here a page above this set, a promise of it or the set of a consumer says one th
 - **Defect:** the one consumer runs the whole turn inside one Temporal Activity, and not as Workflow code with an Activity for each call ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-69.
 - **Defect:** nobody compares the tools of a task with those that were admitted ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P4, AGT-40.
 - **Defect:** calls that never ran are not recorded, and those of a batch that ends the work are told to nobody ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P11, AGT-19, AGT-80.
+- **Defect:** the cause of a failed tool call is lost. When a tool throws something that is no refusal, the outcome names only `operation-error`, so an operator cannot find out what failed. Target: the cause reaches the caller, free of content where the observability rules demand it, before the switch of step 8 ([TURN-01](../../../work/open/turn-steps/PROPOSAL.md)). Decides: the tech lead, how. Waits: AGT-P10, AGT-P11.
 
 ### Questions for the owner
 

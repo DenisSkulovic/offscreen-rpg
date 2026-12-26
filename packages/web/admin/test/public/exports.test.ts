@@ -18,7 +18,7 @@ describe('public surface', () => {
     }
   });
 
-  it('ADW-33 the server entry exports exactly loadAdminEntry', () => {
+  it('ADW-32 the server entry exports exactly loadAdminEntry', () => {
     expect(Object.keys(server)).toEqual(['loadAdminEntry']);
     expect(typeof server.loadAdminEntry).toBe('function');
   });

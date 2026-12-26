@@ -4,7 +4,7 @@ import { ControlSection } from './control-section';
 
 describe('ControlSection', () => {
   it.each([2, 3] as const)(
-    'ADW-27 is a region named by its level %i heading',
+    'ADW-68 is a region named by its level %i heading',
     (level) => {
       render(
         <ControlSection title="Freeze" level={level}>
