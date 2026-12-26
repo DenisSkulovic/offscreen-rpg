@@ -1,44 +1,152 @@
-# Kind cluster requirements
+# infra/kind requirements
 
-Component requirements of `infra/kind/`, ID prefix `KND`. **Owns:** the local Kubernetes cluster on a workstation on which the release definition is rehearsed. **Does not own:** anything deployed into it ([release definition](../kubernetes/REQUIREMENTS.md)), the values of its environment (`infra/kubernetes/environments/kind.yaml`, which the release definition owns), or development, which needs no cluster ([local environments](../../docs/system/engineering-environment.md#local-environments)). The source map and operating steps are in the [README](README.md).
+- **ID prefix:** `KND`
+- **Kind:** infrastructure unit
+- **Owns:** the local Kubernetes cluster on a workstation on which the release definition is rehearsed, its image registry, and the Secrets of that environment.
+- **Does not own:** anything deployed into it and the values of its environment, `infra/kubernetes/environments/kind.yaml` ([release definition](../kubernetes/REQUIREMENTS.md)), the images ([infra/images](../images/REQUIREMENTS.md)), or development, which needs no cluster ([local environments](../../docs/system/engineering-environment.md#local-environments)).
 
 ## Purpose
 
-Give one workstation a disposable Kubernetes cluster that meets every [cluster requirement](../kubernetes/REQUIREMENTS.md#required-behavior) of the release definition, so the release is rehearsed on a real cluster ([environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity)). Kind is one place to run the release; nothing in the release definition depends on it.
+This unit gives one workstation a disposable Kubernetes cluster that meets every [cluster requirement](../kubernetes/REQUIREMENTS.md#what-a-cluster-must-provide) of the release definition, so that a release is rehearsed on a real cluster.
+Kind is one place to run the release; nothing in the release definition depends on it.
+Consumers: the operator who rehearses a release ([create the cluster](../../docs/runbooks/release/create-cluster.md)), and the [release definition](../kubernetes/REQUIREMENTS.md).
+
+## Promises
+
+- **KND-P1** **A release can be tried on one machine, for nothing.** A real cluster is there after a few known commands, gets its programs in the same way as a hosted one, and is thrown away when it is no longer needed.
+  For: [the release path is rehearsed for real](../../docs/system/compatibility-and-delivery.md#environment-parity), [the decision for Kind](../../docs/decisions/0014-kubernetes-deployment.md#decision), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-P1).
+- **KND-P2** **The cluster and its passwords stay with the operator.** It and everything it offers answer only on the workstation itself, and its passwords are shown to no other program there. One gap is left: while they are made, another program on the machine could read them.
+  For: [local environments](../../docs/system/engineering-environment.md#local-environments), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
+- **KND-P3** **Throwing it away hurts nothing else.** The cluster goes with all its data, and everything else on the machine stays as it was.
+  For: [only what it owns](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-P4).
+- **KND-P4** **The machine stays usable.** The rehearsal leaves room for development beside it. That is an aim: it was never measured with everything running.
+  For: [local environments keep the workstation's headroom](../../docs/system/performance-and-capacity.md#admission-and-bounds), [the footprint on a workstation](../../docs/decisions/0014-kubernetes-deployment.md#decision-drivers).
+- **KND-P5** **What happened can still be read when the cluster is gone.** Its records go to a place outside of it. This is not built yet.
+  For: [release observability](../kubernetes/platform/observability/REQUIREMENTS.md) (OBR-7), [runtime evidence](../../.agents/rules/runtime-evidence.md).
+
+## Interface
+
+The commands and their order are in the [README](README.md#use).
+
+### Offers
+
+| Name                                                                | Kind               | Statements            |
+| ------------------------------------------------------------------- | ------------------ | --------------------- |
+| `cluster.yaml`, for `kind create cluster` and `kind delete cluster` | Kind configuration | KND-1 to KND-3, KND-5 |
+| `registry.sh start`, `registry.sh connect`                          | commands           | KND-1, KND-4, KND-5   |
+| `secrets.sh`                                                        | command            | KND-11, KND-12        |
+
+### Errors
+
+| Error                                                | Means                                         | What changed | Statements |
+| ---------------------------------------------------- | --------------------------------------------- | ------------ | ---------- |
+| Kind's refusal of a name that is taken               | The cluster exists already                    | Nothing      | KND-1      |
+| `usage: … start\|connect`                            | The registry command is not one of the two    | Nothing      | KND-1      |
+| `set GITHUB_CLIENT_ID …`, `set GITHUB_CLIENT_SECRET` | A value that only the operator has is missing | Nothing      | KND-11     |
+
+### Configuration
+
+| Setting                                    | Required                                        | Checked by   | Statements |
+| ------------------------------------------ | ----------------------------------------------- | ------------ | ---------- |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | For `secrets.sh`, in the operator's environment | `secrets.sh` | KND-11     |
 
 ## Required behavior
 
-**The cluster.**
+### The cluster
 
-- **KND-1** One Kind configuration file defines the cluster; creating it is Kind's own `create cluster` with that file and deleting it is `delete cluster` with the name the file gives; creation is preceded only by starting the local registry and followed only by pointing the nodes at it (KND-4), as Kind documents for a local registry. (demonstration)
-- **KND-2** The node image is pinned by version and digest, and its Kubernetes version is within the range the release definition supports (KUB-6).
+- **KND-1** One Kind configuration file defines the cluster; creating it is Kind's own `create cluster` with that file and deleting it is `delete cluster` with the name the file gives. (demonstration)
+  Only starting the local registry comes before, and only pointing the nodes at it comes after (KND-4). (for KND-P1)
+- **KND-2** The node image is pinned by version and digest, and its Kubernetes version is within the range the release definition supports ([KUB-6](../kubernetes/REQUIREMENTS.md#what-a-cluster-must-provide)). (for KND-P1)
 - **KND-3** The cluster has a default StorageClass with dynamic provisioning and a network plugin that enforces NetworkPolicy (KUB-7, KUB-11). (demonstration)
+  Without the plugin, a rehearsal would not show that a program is cut off from what it needs. (for KND-P1)
 
-**Images.**
+### Images and Secrets
 
-- **KND-4** A local image registry on the workstation serves images to the cluster's nodes, which pull from it like any registry (KUB-9); images are never loaded onto nodes directly. (not built)
+- **KND-4** A local image registry on the workstation serves images to the cluster's nodes, which pull from it like any registry ([KUB-9](../kubernetes/REQUIREMENTS.md#one-description-for-every-cluster)); images are never loaded onto nodes directly. (not built: the older way that loads them is still in the repository)
+  Without it, the rehearsal would skip a step on which a real release can fail. (for KND-P1)
+- **KND-11** `secrets.sh` creates the Secrets that this environment needs, and never replaces one that exists. (inspection)
+  Without it, a second run would sign everybody out, and running programs would hold a database password that no longer works. (for KND-P1)
+- **KND-12** No value of a Secret is given to a program as a command argument. (not built)
+  Without it, every other program on the machine can read it while the command runs. (for KND-P2)
 
-**Workstation boundary.** Constrained by [local environments](../../docs/system/engineering-environment.md#local-environments).
+### The border of the workstation
 
-- **KND-5** The API server, the registry and every port the cluster publishes bind to loopback only.
-- **KND-6** The Gateway is reachable from the workstation on one published port, mapped to the Gateway's NodePort named in the Kind environment values (KUB-10).
-- **KND-7** The cluster's name and kubeconfig context appear only in this unit and in the Kind environment values; nothing else in `infra/kubernetes/` refers to them.
+Constrained by [local environments](../../docs/system/engineering-environment.md#local-environments).
 
-**Telemetry.**
+- **KND-5** The cluster publishes one port, which leads to the Gateway's NodePort named in the Kind environment's values (KUB-10); that port, the API server and the registry bind to loopback only. (for KND-P1, KND-P2)
 
-- **KND-9** The Kind environment exports its telemetry to the release instance of the workstation's [observability group](../platform/observability/dev/REQUIREMENTS.md) (OBG-33), outside the cluster (OBR-3). (not built) (demonstration)
+### Telemetry
 
-**Deletion.**
+- **KND-9** The Kind environment sends its telemetry out of the cluster (OBR-3), to the part of the workstation's [observability group](../platform/observability/dev/REQUIREMENTS.md) that keeps a release's records (OBG-33). (not built) (demonstration) (for KND-P5)
 
-- **KND-8** Deleting the cluster deletes every volume and database inside it, and nothing else: other Docker containers, volumes, networks and kubeconfig contexts are unchanged. The registry and its images survive. (demonstration)
+### Deletion
+
+- **KND-8** Deleting the cluster deletes every volume and database inside it, and nothing else: other Docker containers, volumes, networks and kubeconfig contexts are unchanged. (demonstration)
+  The registry and its images survive. (for KND-P3)
+
+## Services
+
+None: the unit is a Kind configuration and two short scripts around Kind and `kubectl`, and holds no server-side logic.
+
+## Files
+
+None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
+
+## Owned data
+
+| Data                                                 | Kept until                          | Erased by                 | Statements    |
+| ---------------------------------------------------- | ----------------------------------- | ------------------------- | ------------- |
+| Every volume, database and Secret inside the cluster | The cluster is deleted              | `kind delete cluster`     | KND-8, KND-11 |
+| The images in the local registry                     | The registry's container is removed | The operator, with Docker | KND-8         |
+
+## Invariants
+
+None: the borders of the cluster are its required behavior (KND-5, KND-8).
 
 ## Bounds
 
-- **KND-10** **Objective:** with the full composition running and ordinary local traffic, the cluster's node uses at most 6 GiB of memory, measured as the node container's memory usage, so the workstation keeps headroom for development. (demonstration) (not built: never measured)
+- **KND-10** **Objective:** with the full composition running and ordinary local traffic, the cluster's node uses at most 6 GiB of memory, measured as the node container's memory usage. (demonstration) (not built: never measured) (for KND-P4)
+
+## Best effort
+
+None: the cluster is there or its creation fails; nothing in it is meant to last.
+
+## Concerns
+
+| Concern                   | Answer                                                                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Authorization             | None: whoever uses the workstation's account may do everything with the cluster; KND-5 keeps others out.       |
+| Untrusted input           | None: only the operator's commands and two values of theirs come in.                                           |
+| Secrets and personal data | KND-11, KND-12                                                                                                 |
+| Concurrent calls          | None: one operator on one machine runs the commands one after another.                                         |
+| Repetition and retry      | KND-11; `registry.sh` changes nothing when it is run again, and Kind refuses a second cluster of that name.    |
+| A dependency fails        | None: when Docker, Kind or `kubectl` fails, the command stops there, and the cluster is deleted and made anew. |
+| Atomicity                 | None: a cluster that was made only halfway is deleted; nothing in it is worth keeping.                         |
+| Retention and erasure     | KND-8                                                                                                          |
+| Telemetry                 | KND-9                                                                                                          |
+| Paid or external calls    | None: everything runs on the workstation; only public images are fetched.                                      |
 
 ## Not required
 
 - More than one node, high availability, or data that survives deleting the cluster. Backups in this environment protect against database failure, not against deleting the cluster.
 - Access from another machine.
 - A guard script around Kind: Kind refuses to create a cluster that exists, and deletion names the cluster.
-- Keeping the kubeconfig's current context when the cluster is created. Kind makes the new cluster current, as it documents; development needs no cluster, and every release command names its context instead of reading the current one (KUB-12, KUB-18).
+- Keeping the kubeconfig's current context when the cluster is created. Kind makes the new cluster current, as it documents; development needs no cluster, and every release command names its context instead of reading the current one ([KUB-12](../kubernetes/REQUIREMENTS.md#previewing-and-applying)).
+- That nothing but this unit and its environment file names the cluster: the [release definition](../kubernetes/REQUIREMENTS.md#one-description-for-every-cluster) (KUB-1).
+
+## Open questions
+
+### Defects to fix
+
+- **KND-12:** `secrets.sh` hands every value to `kubectl` as `--from-literal=…`, the operator's GitHub secret among them. Decides: the tech lead, how; `kubectl` can read them from its input instead.
+- **KND-4:** the registry works, but the older way that loads images onto nodes is still in the repository ([known gaps](README.md#known-gaps)).
+- **KND-9:** the collector in the cluster and the release instance of the observability group do not exist yet ([known gaps](README.md#known-gaps)).
+- **KND-10:** the memory was only seen with Web, the API and PostgreSQL running, at about a third of the aim.
+
+### Questions for the owner
+
+No question about a person, money or the product was found.
+
+### For the tech lead to find out
+
+None is open: whether the definition still runs is settled by its next run on a cluster, which waits by decision ([release definition](../kubernetes/README.md)).

@@ -164,7 +164,10 @@ export const SERVICE = {
 };
 export const POD_DISRUPTION_BUDGET = {
   name: 'PodDisruptionBudget',
-  spec: z.object({ selector: z.object({ matchLabels: strings }) }),
+  spec: z.object({
+    maxUnavailable: z.number(),
+    selector: z.object({ matchLabels: strings }),
+  }),
 };
 /** Whom a rule admits, whole: a field these tests do not expect must show up in a comparison. */
 const peer = z.record(z.string(), z.unknown());

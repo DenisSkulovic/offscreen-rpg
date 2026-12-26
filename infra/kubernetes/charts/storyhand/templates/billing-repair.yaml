@@ -11,7 +11,6 @@ spec:
   # A run starts on time or is skipped, and is over before the next is due (WL-23).
   schedule: "*/5 * * * *"
   concurrencyPolicy: Forbid
-  # Also needed after an outage: without it, a CronJob that missed 100 runs never starts again.
   startingDeadlineSeconds: 30
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3

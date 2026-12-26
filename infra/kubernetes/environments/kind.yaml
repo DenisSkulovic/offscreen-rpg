@@ -1,4 +1,4 @@
-# The local Kind environment (infra/kind). The only file that names the Kind cluster (KND-7).
+# The local Kind environment (infra/kind). The only file that names the Kind cluster (KUB-1).
 environment:
   name: kind
 kubeContext: kind-storyhand-local
