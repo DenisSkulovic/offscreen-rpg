@@ -98,7 +98,7 @@ async function measureAtThreshold(): Promise<number> {
   return THRESHOLD - (readReference(probe).size - THRESHOLD);
 }
 
-test('TP-22 TP-29 an encrypted payload at the threshold stays inline', async () => {
+test('TP-10 TP-22 an encrypted payload at the threshold stays inline', async () => {
   const atThreshold = await measureAtThreshold();
   const { encode, calls } = setup();
 
@@ -318,6 +318,9 @@ test.each([
   },
 );
 
+// Accepted, not built: both are taken, and the first large payload fails with `invalid-key`.
+test.todo('TP-16 the namespaces "." and ".." are refused before any I/O');
+
 test.each([{ namespace: 'n' }, { namespace: `Az.0_9-${'x'.repeat(121)}` }])(
   'TP-16 TP-19 the namespace "$namespace" is accepted and names the key',
   async ({ namespace }) => {
@@ -346,7 +349,7 @@ test('TP-18 a reference written in the documented format decodes', async () => {
   expect(serialize(must(decoded))).toStrictEqual(serialize(original));
 });
 
-test('TP-19 TP-35 objects are stored, encrypted, under temporal/<namespace>/<sha256 of the stored bytes>', async () => {
+test('TP-19 objects are stored, encrypted, under temporal/<namespace>/<sha256 of the stored bytes>', async () => {
   const { encode, memory, calls } = setup();
 
   await encode([sized(THRESHOLD * 2)]);
