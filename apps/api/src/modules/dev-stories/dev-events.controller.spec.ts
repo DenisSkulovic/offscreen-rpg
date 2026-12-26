@@ -36,7 +36,7 @@ async function* changes(signal: AbortSignal) {
 
 async function* batches() {
   await Promise.resolve();
-  yield { from: 1, to: 2, text: 'ab' };
+  yield { step: 1, from: 1, to: 2, text: 'ab' };
 }
 
 function developer({
@@ -126,6 +126,7 @@ test('SP-149 a stream that names an attempt also carries its preview batches', a
         JSON.stringify({
           type: 'preview',
           attemptId: ATTEMPT,
+          step: 1,
           from: 1,
           to: 2,
           text: 'ab',

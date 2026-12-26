@@ -34,7 +34,7 @@ export class ModelStepService {
     >,
     private readonly spending: Pick<SpendingService, 'fundModelSteps'>,
     private readonly models: WriterModels,
-    private readonly host: Pick<StoryHostClient, 'offerPreview'>,
+    private readonly host: Pick<StoryHostClient, 'openPreview'>,
     private readonly toolCalls: Pick<ToolCallService, 'recordNotInvoked'>,
   ) {}
 
@@ -77,7 +77,7 @@ export class ModelStepService {
         'offscreen.story.id': attempt.storyId,
         'offscreen.story.attempt.id': attempt.attemptId,
       },
-      preview: (text) => this.host.offerPreview(attempt.attemptId, text),
+      preview: this.host.openPreview(attempt.attemptId, turn.steps.currentStep),
       onResult: (answer) => this.receive(turn, answer),
     });
     return await callFunded(request);
