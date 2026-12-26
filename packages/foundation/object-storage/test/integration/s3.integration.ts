@@ -99,7 +99,7 @@ test('OBJ-17 OBJ-31 an object longer than the limit is too-large', async () => {
   );
 });
 
-test('OBJ-18 OBJ-39 a missing key is missing; a missing bucket is unavailable', async () => {
+test('OBJ-18 a missing key is missing; a missing bucket is unavailable', async () => {
   await expect(storageOf().get('absent/a', 8)).rejects.toMatchObject(
     storageError('missing'),
   );
@@ -108,7 +108,7 @@ test('OBJ-18 OBJ-39 a missing key is missing; a missing bucket is unavailable', 
   ).rejects.toMatchObject(storageError('unavailable'));
 });
 
-test('OBJ-34 OBJ-40 a deleted object is missing, and deleting an absent key succeeds', async () => {
+test('OBJ-34 a deleted object is missing, and deleting an absent key succeeds', async () => {
   const s = storageOf();
   await s.putIfAbsent('gone/a', Buffer.from('alpha'), 'text/plain');
   await s.delete('gone/a');

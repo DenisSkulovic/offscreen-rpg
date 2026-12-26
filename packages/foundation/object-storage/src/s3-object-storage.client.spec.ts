@@ -64,7 +64,7 @@ test.each([
   },
 );
 
-test('OBJ-8 OBJ-37 each prefix on a bucket stores, reads and deletes only its own objects', async () => {
+test('OBJ-8 OBJ-37 each of two sibling prefixes on a bucket stores, reads and deletes only its own objects', async () => {
   const { client, sent, objects, storage } = setup();
   const tenant = new S3ObjectStorage(client, 'bucket', 'tenant/a');
   const other = new S3ObjectStorage(client, 'bucket', 'tenant/b');
@@ -161,7 +161,7 @@ test.each([
   { operation: 'delete', thrown: failure('InternalError', 500) },
   { operation: 'delete', thrown: failure('NoSuchKey', 404) },
 ] as const)(
-  'OBJ-13 OBJ-18 OBJ-25 OBJ-34 OBJ-39 OBJ-41 OBJ-43 a $operation that fails with $thrown is unavailable after one attempt and keeps it as the cause',
+  'OBJ-13 OBJ-18 OBJ-25 OBJ-41 OBJ-43 a $operation that fails with $thrown is unavailable after one attempt and keeps it as the cause',
   async ({ operation, thrown }) => {
     const { sent, storage } = setup({ send: throwing(thrown) });
 
@@ -356,7 +356,7 @@ test('OBJ-32 destroy destroys the SDK client, once per call of it and not before
   expect(destroy.mock.calls).toStrictEqual([[]]);
 });
 
-test('OBJ-34 OBJ-40 delete removes the object under its stored key, and a key with no object also succeeds', async () => {
+test('OBJ-34 delete removes the object under its stored key, and a key with no object also succeeds', async () => {
   const { sent, storage } = setup({ prefix: 'p' });
   await storage.putIfAbsent('a', Buffer.from('1'), 'text/plain');
 

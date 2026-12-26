@@ -177,7 +177,7 @@ test('OBJ-18 OBJ-26 OBJ-34 a deleted object is missing and can be written again,
   ).resolves.toBe('written');
 });
 
-test('OBJ-26 OBJ-40 deleting an absent key succeeds', async () => {
+test('OBJ-26 OBJ-34 deleting an absent key succeeds', async () => {
   const { storage } = setup();
 
   await storage.delete('never/written');
