@@ -138,7 +138,7 @@ afterAll(async () => {
   await testDb.close();
 });
 
-test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refuses stale or foreign input', async () => {
+test('AD-12 AD-13 AD-14 AD-45 AD-47 a change sets one mode lifetime limit, replays, and refuses stale or foreign input', async () => {
   const player = await newPlayer();
   const { accountId } = player;
   const ops = operations(allOn(player.targetUserId));
@@ -213,7 +213,7 @@ test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refu
   });
 });
 
-test('AD-11 spending comes one page at a time, resumed from the last scope', async () => {
+test('AD-39 AD-40 spending comes one page at a time, resumed from the last scope', async () => {
   const { targetUserId, accountId } = await newPlayer();
   await testDb.admin.query(
     `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd, held_microusd)
@@ -267,7 +267,7 @@ test('AD-11 spending comes one page at a time, resumed from the last scope', asy
   assert.ok(none.ok && none.value.status === 'missingAccount');
 });
 
-test('a disclosure and a change attempt are each audited with their subject', async () => {
+test('AD-24 a disclosure and a change attempt are each audited with their subject', async () => {
   const player = await newPlayer();
   const { targetUserId } = player;
   const ops = operations(allOn(targetUserId));
@@ -326,7 +326,7 @@ test('AD-29 a grant that expires while the change is open has expired for its la
   });
 });
 
-test('AD-15 AD-28 after Usage wrote, a failed final check never says "not saved"', async () => {
+test('AD-28 after Usage wrote, a failed final check never says "not saved"', async () => {
   const player = await newPlayer();
   const { targetUserId, accountId } = player;
   const ops = operations(allOn(targetUserId));
@@ -355,7 +355,7 @@ test('AD-15 AD-28 after Usage wrote, a failed final check never says "not saved"
   }
 });
 
-test('AD-24 AD-32 the ordinary login is refused every read and change of the audit', async () => {
+test('AD-58 the ordinary login is refused every read and change of the audit', async () => {
   await testDb.admin.query('set role game_runtime');
   try {
     for (const statement of [
@@ -382,7 +382,7 @@ const everyAccount = () => [
   grant('account.allowance.set', null),
 ];
 
-test('a first allowance creates the account once, and a refused one creates nothing', async () => {
+test('AD-14 AD-44 a first allowance creates the account once, and a refused one creates nothing', async () => {
   const newcomer = { targetUserId: await newUser(), accountId: null };
   const player = await newPlayer();
   const ops = operations(everyAccount());
@@ -409,7 +409,7 @@ test('a first allowance creates the account once, and a refused one creates noth
   );
 });
 
-test('a first allowance under a command ID already spent elsewhere conflicts and leaves no account', async () => {
+test('AD-44 AD-47 a first allowance under a command ID already spent elsewhere conflicts and leaves no account', async () => {
   const ops = operations(everyAccount());
   const spent = change(await newPlayer());
   assert.ok((await ops.setAllowance(callerWith(), spent)).ok);
@@ -431,7 +431,7 @@ test('a first allowance under a command ID already spent elsewhere conflicts and
   assert.equal(accounts.rowCount, 0);
 });
 
-test('AD-27 freezing an account and the platform is recorded, replayed, refused when stale and audited', async () => {
+test('AD-14 AD-16 AD-43 AD-45 AD-47 freezing an account and the platform is recorded, replayed, refused when stale and audited', async () => {
   const player = await newPlayer();
   const ops = operations(everyAccount());
   const caller = callerWith();
@@ -507,6 +507,92 @@ async function spendEstimate(
   );
 }
 
+/** Every row that Usage keeps, by table. */
+async function everythingInUsage(): Promise<Map<string, string[]>> {
+  const rows = new Map<string, string[]>();
+  const tables = await testDb.admin.query<{ name: string }>(
+    `select table_name as name from information_schema.tables
+      where table_schema = 'public' and table_name like 'usage\\_%' order by 1`,
+  );
+  for (const { name } of tables.rows) {
+    const found = await testDb.admin.query<{ row: string }>(
+      `select to_jsonb(t)::text as row from "${name}" t order by 1`,
+    );
+    rows.set(
+      name,
+      found.rows.map(({ row }) => row),
+    );
+  }
+  return rows;
+}
+
+/** The tables in which a row was added, altered or removed, and how many. */
+const differences = (
+  before: Map<string, string[]>,
+  after: Map<string, string[]>,
+) =>
+  [...before].flatMap(([table, rows]) => {
+    const now = after.get(table) ?? [];
+    const lost = rows.filter((row) => !now.includes(row));
+    const added = now.filter((row) => !rows.includes(row));
+    return lost.length + added.length === 0
+      ? []
+      : [{ table, lost: lost.length, added: added.length }];
+  });
+
+test('AD-27 an allowance change alters only its own limit, and a freeze no limit, cost or held money', async () => {
+  const player = await newPlayer();
+  const ops = operations(everyAccount());
+  const caller = callerWith();
+  await spendEstimate(player);
+  // Money still held for a running call, beside the 40 microdollars that are settled.
+  await testDb.admin.query(
+    `update usage_allocation set reserved_microusd = 30
+      where operation_id in (select id from usage_operation where account_id = $1)`,
+    [player.accountId],
+  );
+  const freeze = {
+    ...player,
+    frozen: true,
+    expectedVersion: null,
+    reason: 'why',
+  };
+  assert.ok((await ops.setAllowance(caller, change(player))).ok);
+  assert.ok(
+    (await ops.setAllowance(caller, change(player, { mode: 'scripted' }))).ok,
+  );
+  const start = await everythingInUsage();
+  assert.ok(
+    (await ops.setFreeze(caller, { ...freeze, commandId: randomUUID() })).ok,
+  );
+  const frozen = await everythingInUsage();
+  assert.deepEqual(differences(start, frozen), [
+    { table: 'usage_freeze_change', lost: 0, added: 1 },
+  ]);
+  // Below what is already settled and held.
+  assert.ok(
+    (
+      await ops.setAllowance(
+        caller,
+        change(player, { limitMicrousd: '10', expectedVersion: '1' }),
+      )
+    ).ok,
+  );
+  assert.deepEqual(differences(frozen, await everythingInUsage()), [
+    { table: 'usage_limit', lost: 1, added: 1 },
+    { table: 'usage_limit_change', lost: 0, added: 1 },
+  ]);
+  const limits = await testDb.admin.query(
+    `select mode, amount_microusd::text as amount from usage_limit
+      where account_id = $1 order by mode`,
+    [player.accountId],
+  );
+  assert.deepEqual(limits.rows, [
+    { mode: 'live', amount: '10' },
+    { mode: 'scripted', amount: '5000000' },
+  ]);
+});
+
 test('AD-11 the staff login reads which spending is an estimate that may still change', async () => {
   const player = await newPlayer();
   await spendEstimate(player);
@@ -581,7 +667,7 @@ test('AD-17 the account list reads Usage only, needs the every-account grant and
   }
 });
 
-test('AD-15 AD-30 a change in flight at shutdown is saved and answers outcome_unknown', async () => {
+test('AD-15 AD-54 a change in flight at shutdown is saved and answers outcome_unknown', async () => {
   const ops = operations(everyAccount());
   const command = change({ targetUserId: await newUser(), accountId: null });
   const saved = async () =>

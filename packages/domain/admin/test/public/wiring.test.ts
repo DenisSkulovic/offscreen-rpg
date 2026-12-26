@@ -33,7 +33,7 @@ const player = {
   answer: [{ id: 'player', name: 'Ada', createdAt: new Date(0) }],
 };
 
-test('AD-4 AD-22 AD-29 the runtime login serves AuthN and the audit, the allowance login Usage and the grant clock', async () => {
+test('AD-22 AD-29 the runtime login serves AuthN and the audit, the allowance login Usage and the grant clock', async () => {
   const runtime = scriptedDatabase([
     player,
     { statement: 'insert into "admin"."access_audit"', values: [ENVIRONMENT] },
@@ -52,7 +52,7 @@ test('AD-4 AD-22 AD-29 the runtime login serves AuthN and the audit, the allowan
   assert.ok((await operations.readPlatformFreeze(caller)).ok);
 });
 
-test('AD-20 the given clock decides when a grant expired, the machine’s when none is given', async () => {
+test('AD-21 the given clock decides when a grant expired, the machine’s when none is given', async () => {
   const past = grants('2000-01-01T00:00:00.000Z');
   const services = (now?: () => Date) =>
     createAdminServices({
