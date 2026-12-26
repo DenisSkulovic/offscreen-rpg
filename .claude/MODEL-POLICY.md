@@ -34,7 +34,7 @@ It dispatches under [parallel dispatch](../.agents/references/coordination.md#pa
 - `utility-worker` for non-trivial deterministic chores;
 - `evidence-runner` for assigned factual checks.
 
-Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. The blind reading and the independent review of a requirement set each run in a fresh `general-purpose` agent. Any other exception needs a concrete need the named agents cannot meet, explained before dispatch. Never delegate a whole issue record to one developer. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
+Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. The two directions of a requirement set's [review](../.agents/rules/requirement-sets.md#review) each run in a fresh `general-purpose` agent. Any other exception needs a concrete need the named agents cannot meet, explained before dispatch. Never delegate a whole issue record to one developer. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
 
 Launch from the repository root (Claude Code v2.1.269 or later; confirm the installed version and the loaded agent roster):
 
@@ -47,13 +47,13 @@ claude --model sonnet
 
 **Dispatch.**
 
-- Up to six agents run at once. Fill the slots only with independent work that is ready, and never beyond what the owner can review: [at most three pull requests wait](../.agents/rules/pull-requests.md#order-and-number-waiting).
+- Up to six agents run at once, those of a workflow included. The client does not count workflow agents, so leave room for them before you start one. Fill the slots only with independent work that is ready, and never beyond what the owner can review: [at most three pull requests wait](../.agents/rules/pull-requests.md#order-and-number-waiting).
 - One heavy command (tests, build, lint, type check, push) runs at a time on a machine, across every agent and session. On the owner's workstation a personal hook makes the others wait. When it answers `NOT RUN: another heavy command held the lock`, do other work and try again; never work around it.
 - Do not nest agents, queue workers behind the cap, or spawn replacements for routine reports.
 - Wait on long checks through a completion notification or a bounded wait, not repeated polling turns. Look at progress only for a material failure, a resource risk or a scheduling decision.
 - Keep the assigned verification and its timeouts.
 
-**Workflows.** A dynamic workflow (a script that runs several agents) is allowed for a sequence that repeats for many units, when the owner has asked for that work to be run with agents. Aim for fewer than five agents in a run. Its agents follow the same rules as any other: the model table, one worktree for each writer, and no merging. Ultracode stays off, because it ignores the agent limit.
+**Workflows.** A dynamic workflow (a script that runs several agents) is allowed for a sequence that repeats for many units, when the owner has asked for that work to be run with agents. Aim for fewer than five agents in a run. Its agents follow the same rules as any other: the model table (the script names each agent's model, or it runs on the session's), one worktree for each writer, and no merging. Ultracode stays off, because it ignores the agent limit.
 
 These environment variables limit ordinary agent spawning and the agents of one workflow run. They do not limit total tokens, spending, resumed agents or other sessions.
 
