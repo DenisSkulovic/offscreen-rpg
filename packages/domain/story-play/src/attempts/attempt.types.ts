@@ -6,8 +6,17 @@ import type {
   storyAttempt,
   storyStep,
 } from '../db/tables/progression.table.js';
+import type {
+  AttemptEndReport,
+  CallTally,
+} from '../story/attempt-end.types.js';
 
 export type AttemptRow = typeof storyAttempt.$inferSelect;
+
+/** How an attempt ended, and the tool calls of its run where the run that ended it made them. */
+export type AttemptEnding = Pick<AttemptEndReport, 'outcome' | 'reason'> & {
+  readonly tally?: Readonly<CallTally> | undefined;
+};
 
 /** An attempt and the step it is an attempt at. */
 export interface StepRow {
@@ -15,11 +24,18 @@ export interface StepRow {
   readonly step: typeof storyStep.$inferSelect;
 }
 
-export type PublishOutcome =
+export type PublishOutcome = (
   | { readonly state: 'published'; readonly passage: number }
   | { readonly state: 'fenced' }
   | { readonly state: 'cancelled' }
-  | { readonly state: 'refused' };
+  | { readonly state: 'refused' }
+) &
+  FoundEnded;
+
+/** Set when the attempt had ended before the call: it then gives no report and no span (SP-257). */
+interface FoundEnded {
+  readonly foundEnded?: true;
+}
 
 /** An attempt and the Workflow run that runs it. */
 export interface AttemptExecution {
@@ -40,7 +56,8 @@ export interface FailingAttempt {
 }
 
 /** The reason on record, or `other`: the attempt is sealed or ended elsewhere and was left as it is. */
-export type FailedAttempt = { readonly reason: FailureReason } | 'other';
+export type FailedAttempt =
+  ({ readonly reason: FailureReason } & FoundEnded) | 'other';
 
 /**
  * Writes the passage a sealed attempt submitted and answers its number, inside the transaction that
@@ -64,6 +81,4 @@ export interface EndedAttempt {
   readonly outcome: PublishOutcome;
   /** Absent when there is no such attempt. */
   readonly storyId?: string;
-  /** This call published or fenced the attempt; a repeat only reads what an earlier one did (SP-224). */
-  readonly endedAttempt: boolean;
 }

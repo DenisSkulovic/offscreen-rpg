@@ -1,8 +1,37 @@
 import type { AttemptEndReport } from '../story/attempt-end.types.js';
 import type { AttemptView } from '@offscreen/usage/composition';
+import type { Mode } from '../story/story-play.types.js';
+import { toStepKind } from './attempt.rules.js';
+import type { AttemptEnding, StepRow } from './attempt.types.js';
+
+/** What the host is told of an ended attempt, from its step, its operation and how it ended (SP-224). */
+export function describeAttemptEnd(
+  ended: {
+    readonly attempt: Pick<StepRow['attempt'], 'id'>;
+    readonly step: Pick<StepRow['step'], 'storyId' | 'kind'>;
+  },
+  operation: {
+    readonly mode: Mode;
+    readonly attempts: readonly AttemptView[];
+  },
+  ending: AttemptEnding,
+): AttemptEndReport {
+  const { attempt, step } = ended;
+  const { outcome, reason, tally } = ending;
+  return {
+    storyId: step.storyId,
+    attemptId: attempt.id,
+    stepKind: toStepKind(step.kind),
+    mode: operation.mode,
+    outcome,
+    ...(reason !== undefined && { reason }),
+    ...calculateAttemptTotals(operation.attempts),
+    ...tally,
+  };
+}
 
 /** The model calls sent or possibly sent, and what Usage has settled of them (SP-227). */
-export function calculateAttemptTotals(
+function calculateAttemptTotals(
   calls: readonly AttemptView[],
 ): Pick<
   AttemptEndReport,
