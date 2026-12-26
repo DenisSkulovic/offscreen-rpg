@@ -20,10 +20,10 @@ The [`@offscreen/content-packages` requirement set](../../packages/domain/conten
 
 2. Record the change in `releases.json`. A changed item gets a new `version` and a new inventory entry; never edit a recorded digest. To withdraw an item, set its entry's `listed` to `false`, and delete its files only after that.
 
-3. Build the package and run its integration tests, which read `content/starter`.
+3. Run the unit tests of the package, which read `content/starter`.
 
    ```sh
-   pnpm test:integration --filter=@offscreen/content-packages
+   pnpm test:unit --filter=@offscreen/content-packages
    ```
 
    A new or changed item without a matching entry fails with `release-unrecorded`, or with `release-mismatch`, whose message names the computed digest to record.
@@ -45,7 +45,6 @@ Both commands exit 0. The API serves the new release after its next start.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| The test passes but the change is not checked | Turbo returned a cached result | Rerun with `--force` |
 | `release-incomplete` | A listed entry has no files on disk | Restore the files, or delist the entry first |
 | `verify:history` fails | A recorded entry disappeared or its digest changed | Restore the recorded item and add the change as a new version |
 | The reader refuses a file | A link, a special file or a path outside the tree | Use ordinary files inside `content/starter` |
