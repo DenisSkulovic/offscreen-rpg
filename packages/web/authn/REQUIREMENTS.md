@@ -24,8 +24,8 @@ Consumers: the Web application (the pages and the scope around them), and every 
   For: [getting around](../../../docs/product/experience/getting-around.md#required-behavior), [personal settings](../../../docs/product/experience/settings.md#personal-settings).
 - **AW-P6** **Everybody can use these pages.** They work with a keyboard and with a screen reader, which also hears what is going on.
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [settings](../../../docs/product/experience/settings.md#accessibility).
-- **AW-P7** **Every screen reads in the same way.** Coming back to something within half a minute does not load it again. A passing fault is tried once more before a person sees a failure, and a failure in one part of a page leaves the rest alone. The tests of the other screens run by the same rules.
-  For: [policy lives on the client](../../../.agents/rules/web-data.md#policy-lives-on-the-client), [Library screens](../library/REQUIREMENTS.md) (LW-23), [Stories screens](../stories/REQUIREMENTS.md), [Story Play screens](../story-play/REQUIREMENTS.md).
+- **AW-P7** **Every screen reads by the same rules.** Unless a screen states an exception, coming back to something within half a minute does not load it again, and a passing fault is tried once more before a person sees a failure. A failure in one part of a page leaves the rest alone. The tests of the other screens run by the same rules.
+  For: [policy lives on the client](../../../.agents/rules/web-data.md#policy-lives-on-the-client), [Library screens](../library/REQUIREMENTS.md), [Stories screens](../stories/REQUIREMENTS.md), [Story Play screens](../story-play/REQUIREMENTS.md).
 
 ## Interface
 
@@ -111,7 +111,7 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
   It does not reload by itself: a server that keeps refusing would make the page reload without end. (for AW-P3)
 - **AW-31** When a sign-out or a new sign-in in another tab ends the session of an open page, that page stops showing anything private and asks for a reload, without waiting until it next asks the server. (not built)
   Without it, the account page of another tab still shows a name and an email address after signing out. (for AW-P3)
-- **AW-37** Every private page is wrapped in `PageIdentity`, which shows it only to its own session; if that stands outside an owner scope, it throws, and the page is not shown.
+- **AW-37** `PageIdentity`, which wraps every private page ([rule](../../../.agents/rules/stack-web.md)), shows it only to its own session; if it stands outside an owner scope, it throws, and the page is not shown.
   Without it, a private page would be shown that nothing protects. (for AW-P3)
 - **AW-18** The notice of an ended scope is a page of its own, with one `main` and one `h1`, and takes the focus when it is shown.
   Without the focus, a person who does not see the screen would not learn where the page went. (for AW-P6)
@@ -119,7 +119,7 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
 
 ### The policy of reads and commands
 
-- **AW-20** A read counts as fresh for 30 seconds, and is tried once more only after a transient failure ([web-http](../http/REQUIREMENTS.md), WH-28). (for AW-P7)
+- **AW-20** Unless a feature states an exception, a read counts as fresh for 30 seconds, and is tried once more only after a transient failure ([web-http](../http/REQUIREMENTS.md), WH-28). (for AW-P7)
 - **AW-35** A command is sent at once or fails: it is never retried, not held back while the browser is offline, and not sent when the connection returns.
   Without it, a change that the person has given up could take effect later. (for AW-P4)
 - **AW-21** Any failure but those of AW-17 is left to the screen that asked; the scope and its cache go on. (for AW-P7)

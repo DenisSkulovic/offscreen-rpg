@@ -174,7 +174,7 @@ None: the package stores nothing; an answer belongs to its caller.
   The API's answers forbid the same; an answer that comes from something in between may not. (for WH-P1)
 - **WH-20** An error exposes only its status, its code and the validated fields of the refusal.
   Its message never holds a response body, a URL, a path, a cookie, an owner tag or a token. (for WH-P1)
-- **WH-21** Browser code cannot import the server entry. (inspection)
+- **WH-21** Browser code cannot import the server entry, and nothing that the browser entry imports needs a server-only module. (inspection)
   Without it, a screen could use the operation that sends a call to any address its caller names. (for WH-P1)
 
 ## Bounds
