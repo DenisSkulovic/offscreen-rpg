@@ -153,8 +153,7 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
   When every migration is recorded, it changes nothing. (for DB-P4)
 - **DB-19** The pending migrations apply in one transaction: either all of them and their ledger entries commit, or none does. (for DB-P4)
 - **DB-20** A refused run rejects with `MigrationRefusedError`, whose `reason` names the failed check, and has changed nothing in the database. (for DB-P4)
-- **DB-21** If the history in `folder` cannot be read, or its timestamps are not strictly increasing, the run is refused before connecting.
-  The reason is `folder` when it cannot be read, so that a mistyped folder is seen as one, and `history` when what was read is not acceptable.
+- **DB-21** If the history in `folder` cannot be read, or its timestamps are not strictly increasing, the run is refused before connecting, with the reason `folder` for the first and `history` for the second.
   Without it, a migration dated before the last one would be left out unseen. (for DB-P4)
 - **DB-22** If the target URL carries a parameter other than its TLS settings and application name, the run is refused before connecting.
   Without it, a parameter could lead the run to another role, schema or limit. (for DB-P4)
