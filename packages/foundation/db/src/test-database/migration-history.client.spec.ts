@@ -21,8 +21,8 @@ test('DB-57 the history is its journal and the file of each migration through th
   });
 });
 
-test('DB-75 a relative name starts at the repository above the working directory', () => {
-  vi.spyOn(process, 'cwd').mockReturnValue(import.meta.dirname);
+test('DB-75 a relative name starts at the repository of this package, from whatever folder the run starts', () => {
+  vi.spyOn(process, 'cwd').mockReturnValue(parse(import.meta.dirname).root);
 
   const history = new MigrationHistoryClient(
     relative(REPOSITORY, HISTORY),
@@ -34,16 +34,10 @@ test('DB-75 a relative name starts at the repository above the working directory
   ]);
 });
 
-test('DB-75 a folder without a journal is refused by the name of the variable', () => {
+test('DB-75 a folder without a journal is refused by the name of the variable and the command', () => {
   const naming = () => new MigrationHistoryClient(import.meta.dirname);
 
-  expect(naming).toThrow(/^DB_TEST_MIGRATIONS .*meta\/_journal\.json/);
-});
-
-test('DB-75 a relative name outside any repository is refused by the name of the variable', () => {
-  vi.spyOn(process, 'cwd').mockReturnValue(parse(import.meta.dirname).root);
-
-  const naming = () => new MigrationHistoryClient('history');
-
-  expect(naming).toThrow(/^DB_TEST_MIGRATIONS .*pnpm-workspace\.yaml/);
+  expect(naming).toThrow(
+    /^DB_TEST_MIGRATIONS .*meta\/_journal\.json\. .*scripts\/test-services\.sh start/,
+  );
 });
