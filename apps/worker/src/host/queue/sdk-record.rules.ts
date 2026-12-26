@@ -26,7 +26,7 @@ function grpcStatus(error: unknown): string | undefined {
 }
 
 /**
- * What is written of a record, or nothing (WRK-35). The SDK puts an error's text after a colon in
+ * What is written of a record, or nothing (WRK-75). The SDK puts an error's text after a colon in
  * its message; Temporal Core's messages have no fixed part, so its record says only that it is one.
  */
 export function sdkRecord(
