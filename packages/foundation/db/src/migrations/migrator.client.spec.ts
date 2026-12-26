@@ -100,3 +100,8 @@ test('DB-30 a connection error between queries does not crash the process', asyn
 
   await expect(run).resolves.toBeUndefined();
 });
+
+// (not built)
+test.todo(
+  'DB-70 a run whose server stops answering ends by a deadline of its own',
+);

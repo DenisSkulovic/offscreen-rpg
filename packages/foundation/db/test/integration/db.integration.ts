@@ -729,7 +729,7 @@ test('DB-43 a connection past its lifetime finishes its transaction, then is rep
   }
 });
 
-test('DB-7 a connection that stops answering the check is discarded, and the next check uses a new one', async () => {
+test('DB-10 a connection that stops answering the check is discarded, and the next check uses a new one', async () => {
   const f = await provision();
   const proxy = await stallableProxy(f.target.connectionString);
   const database = createDatabase(
