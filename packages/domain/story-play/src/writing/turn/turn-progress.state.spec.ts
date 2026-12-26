@@ -20,6 +20,20 @@ it('SP-50 the first error of a step stops the turn and is thrown after it, uncha
   );
 });
 
+it('SP-50 a step that threw no value at all is thrown again as it was', () => {
+  // A thrown value that is no error, or nothing at all, is still an unknown outcome.
+  const progress = new TurnProgressState();
+  progress.keepError(undefined);
+  assert.equal(progress.isStopped, true);
+  let thrown = false;
+  try {
+    progress.rethrowKept();
+  } catch (error) {
+    thrown = error === undefined;
+  }
+  assert.equal(thrown, true);
+});
+
 it('SP-64 SP-46 a withdrawn answer stops the turn, and a failed model call says why', () => {
   const progress = new TurnProgressState();
   progress.note({ withdrawn: false });
