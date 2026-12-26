@@ -81,8 +81,7 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
 - **ADW-3** The first list shows exactly the accounts that the API returns. (for ADW-P1, ADW-P3)
 - **ADW-39** The filter of the first list works in the browser and asks the server for nothing.
   Without it, each letter that is typed would leave a row in the record. (for ADW-P9)
-- **ADW-4** When the API returns no account, the first list says that nothing is granted, and shows no count.
-  A count would tell an operator of accounts that they may not see. (for ADW-P1)
+- **ADW-4** When the API returns no account, the first list says that nothing is granted, and shows no count ([finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account)). (for ADW-P1)
 - **ADW-40** The first list has a shortcut to the operator's own account exactly when that is among its accounts, and the second list marks it. (no reason found)
 - **ADW-34** The second list shows each of Usage's records by its user ID, never by a name or an email address, linked to that account's page, with when the record was created, whether it is frozen, and for each mode its allowance and the money spent. (for ADW-P1, ADW-P3)
 - **ADW-43** The second list comes one page at a time, with a control for the next page and one back to the first, both there as soon as there is more than one page.
@@ -130,7 +129,7 @@ Constrained by [setting the limit](../../../docs/product/experience/operator-acc
 - **ADW-15** The form shows what the new limit would leave after all that the mode already counts (settled and held), labelled as a preview, not a reservation.
   If that is less than nothing, nothing is sent until the operator confirms that those amounts remain owed; another amount needs a new confirmation. (for ADW-P4)
 - **ADW-79** ADW-15 holds also for a first limit of a mode that has already spent. (not built)
-  Without it, the first limit could stop the account at once, unnoticed. (for ADW-P4)
+  Without it, an operator could give an account a first limit so that it can spend, and not notice that it still cannot. (for ADW-P4)
 
 ### Freezing spending
 
@@ -189,7 +188,7 @@ Constrained by [the rule for every screen](../../../.agents/rules/web-interface.
 - **ADW-69** That something is loading, is being sent or was saved is announced politely; a refusal or a failure is an alert. (for ADW-P8)
 - **ADW-82** That another page of the second list is being read is announced too. (not built) (for ADW-P8)
 - **ADW-24** When the outcome of a change arrives, the focus moves to it. (for ADW-P8)
-- **ADW-70** A button that is busy because it was pressed keeps the focus, and so does a control of ADW-43 that leads to no further page.
+- **ADW-70** A button that is busy because it was pressed keeps the focus, and so do the two controls of ADW-43 where they lead nowhere.
   When the last page of spending takes its button away, the heading of the spending gets the focus.
   Without it, whoever uses the keyboard would start again at the top of the page. (for ADW-P8)
 - **ADW-71** A text that a person wrote, a name or a reason, has its own direction.
@@ -304,7 +303,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** an operator's right ends while a change is on its way. Admin answers that the outcome is unknown ([AD-28](../../domain/admin/REQUIREMENTS.md#what-became-of-a-change)), the read that follows is refused, and the page shows only "not available": not a word about the change, which may have been saved. It is the same for a freeze. Target: ADW-62. Decides: the tech lead, how. Waits: ADW-P6, ADW-62.
 - **Defect:** an operator may no longer enter Control and sends a change. Admin answers `forbidden`, which means that nothing was saved (AD-15), and the page says that nobody knows. Target: ADW-78. Decides: the tech lead, how. Waits: ADW-P6, ADW-78.
 - **Defect:** the dialog of a freeze has the same words for one account and for everybody, though the product gives each action [one target and a stated effect](../../../docs/product/policies/operator-authority.md#acting). Target: ADW-77. Decides: the tech lead, the words. Waits: ADW-P4, ADW-77.
-- **Defect:** an account has spent, but its mode has no lifetime limit. The form then neither shows what a first one would leave nor asks for a confirmation, though such a limit [counts what was spent before](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit) and may stop the account at once. The figures that Admin sends hold no total for such a mode. Target: ADW-79. Decides: the tech lead, how. Waits: ADW-P4, ADW-79.
+- **Defect:** an account has spent, but its mode has no lifetime limit. The form then neither shows what a first one would leave nor asks for a confirmation, though such a limit [counts what was spent before](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit) and may leave the account unable to spend. The figures that Admin sends hold no total for such a mode. Target: ADW-79. Decides: the tech lead, how. Waits: ADW-P4, ADW-79.
 - **Defect:** an amount that is too large is refused with the words about decimal places. Target: ADW-80. Decides: the tech lead, the words. Waits: ADW-P4, ADW-80.
 - **Defect:** when the platform's freeze cannot be read again, the page says so and keeps the old state, but not from when it is; the product shows [what is delayed as delayed](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending). Target: ADW-81. Decides: the tech lead, how. Waits: ADW-P2, ADW-81.
 - **Defect:** while the second list reads another page, a screen reader hears nothing. Target: ADW-82. Decides: the tech lead, how. Waits: ADW-P8, ADW-82.

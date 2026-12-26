@@ -33,7 +33,7 @@ export interface AllowanceDraftProps {
   onSubmit: (command: AllowanceCommand) => void;
 }
 
-/** The typed limit and its reason, checked when the button is pressed (ADW-13 to ADW-18, ADW-14). */
+/** The typed limit and its reason, checked when the button is pressed (ADW-13 to ADW-15, ADW-18). */
 export function AllowanceDraft({
   target,
   countedMicrousd,

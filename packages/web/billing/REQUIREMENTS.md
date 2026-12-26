@@ -102,7 +102,7 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 - **BLW-5** When the page was opened this way, the screen, once it has a view, posts `/api/billing/refresh` once.
   Until that is answered it says "Confirming your membership" and shows no state and no button; being opened this way never makes a membership active. (for BLW-P2)
 - **BLW-27** The answer replaces the membership read before, also when an older read is still under way, and is what the page then shows, unless BLW-29 applies. (for BLW-P1, BLW-P2)
-- **BLW-29** If there is no answer, or the membership is still a checkout in progress after it, the page says that it could not be confirmed yet, and shows somebody who could subscribe neither a state nor Subscribe.
+- **BLW-29** If there is no answer, or the membership is still a checkout in progress after it, the page says that it could not be confirmed yet and asks to reload it in a moment, and shows somebody who could subscribe neither a state nor Subscribe.
   They may have paid. (for BLW-P2)
 - **BLW-30** Without an answer, somebody who could not subscribe, such as a member who comes back from Manage membership, still sees the membership as last known, with that button.
   Without it, a member would lose sight of what they have. (for BLW-P1)
