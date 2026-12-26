@@ -40,7 +40,7 @@ const TOKEN_SECONDS = 300;
 const TOKEN_URL =
   'https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3';
 
-/** PIX-23: no provider retry, no fallback endpoint, no stored payload, private expiring output. */
+/** PIX-38 to PIX-41: no provider retry, no fallback endpoint, no stored payload, private expiring output. */
 const SUBMIT_HEADERS = {
   'content-type': 'application/json',
   'x-fal-no-retry': '1',
@@ -114,7 +114,7 @@ export class FalImageClient implements ImageProviderClient {
     return readDisposeResponse(await this.send('DELETE', url, signal));
   }
 
-  /** PIX-13, PIX-14: a trusted URL only, read with a short-lived storage token, never the key. */
+  /** PIX-13, PIX-52: a trusted URL only, read with a short-lived storage token, never the key. */
   async acquire(
     image: ProviderImage,
     expected: { readonly width: number; readonly height: number },

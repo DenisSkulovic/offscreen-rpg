@@ -22,7 +22,7 @@ export function trustedMediaUrl(raw: string): URL | undefined {
   return url.protocol === 'https:' && falMedia && plain ? url : undefined;
 }
 
-/** PIX-13: the storage read token of an exchange's answer, or why it gave none. */
+/** PIX-52: the storage read token of an exchange's answer, or why it gave none. */
 export function readTokenResponse(
   sent: Sent,
 ): { readonly token: string } | { readonly reason: CallFailure } {

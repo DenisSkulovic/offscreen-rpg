@@ -11,7 +11,7 @@ import {
 
 const request = { prompt: 'A lighthouse at dusk', width: 512, height: 512 };
 
-test('PIX-1 a model is owner/alias with optional path segments, outside the workflows and comfy namespaces', () => {
+test('PIX-28 a model is owner/alias with optional path segments, outside the workflows and comfy namespaces', () => {
   for (const model of ['fal-ai/flux', 'fal-ai/flux/schnell', 'a_b/c.d/e-1']) {
     assert.doesNotThrow(() => {
       checkModelAndPrice(model, 1);
@@ -70,7 +70,7 @@ test('PIX-12 a request id is 1 to 128 letters, digits and hyphens', () => {
   assert.equal(isRequestId(7), false);
 });
 
-test('PIX-3 the prepared request asks for exactly one bounded image, the same bytes every time', () => {
+test('PIX-3 PIX-29 PIX-30 PIX-31 PIX-33 PIX-60 the prepared request asks for exactly one bounded image, the same bytes every time', () => {
   const job = prepareJob(request, 3000);
   assert.equal(
     job.body,
@@ -94,7 +94,7 @@ test('PIX-4 the quote rounds the area up to whole megapixels at the unit price',
   assert.equal(quote(1024, 1024), 6000n);
 });
 
-test('PIX-5 PIX-20 an out-of-bounds request throws RangeError', () => {
+test('PIX-5 PIX-20 PIX-34 PIX-58 an out-of-bounds request throws RangeError', () => {
   for (const bad of [
     { prompt: '' },
     { prompt: 'x'.repeat(2001) },

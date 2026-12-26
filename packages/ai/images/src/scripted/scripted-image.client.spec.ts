@@ -36,7 +36,7 @@ async function submitted(client: ScriptedImageClient): Promise<string> {
   return outcome.requestId;
 }
 
-test("PIX-15 a request id carries the clock's time and the size, and is a request id", async () => {
+test("PIX-54 a request id carries the clock's time and the size, and is a request id", async () => {
   const { client } = scripted();
   const id = await submitted(client);
   assert.match(id, /^[A-Za-z0-9-]{1,128}$/u);
@@ -44,7 +44,7 @@ test("PIX-15 a request id carries the clock's time and the size, and is a reques
   assert.notEqual(await submitted(client), id);
 });
 
-test('PIX-15 a scripted job is queued, running, then completed after its delay, and succeeds with a PNG acquired through validation', async () => {
+test('PIX-15 PIX-53 PIX-56 a scripted job is queued, running, then completed after its delay, and succeeds with a PNG acquired through validation', async () => {
   const { client, clock } = scripted();
   const id = await submitted(client);
   assert.deepEqual(await client.status(id), { kind: 'queued' });
@@ -61,7 +61,7 @@ test('PIX-15 a scripted job is queued, running, then completed after its delay, 
   assert.equal(acquired.height, 512);
 });
 
-test('PIX-15 another client with the same script answers a job the same, from its request id', async () => {
+test('PIX-54 another client with the same script answers a job the same, from its request id', async () => {
   const first = scripted();
   const id = await submitted(first.client);
   const second = scripted({}, { now: first.clock.now + 5000 });
@@ -69,14 +69,14 @@ test('PIX-15 another client with the same script answers a job the same, from it
   assert.equal((await second.client.result(id)).kind, 'succeeded');
 });
 
-test('PIX-15 a lost submission with a request id can be read by that id', async () => {
+test('PIX-54 PIX-55 a lost submission with a request id can be read by that id', async () => {
   const { client } = scripted({ submit: 'lost_with_id' });
   const outcome = await client.submit(job);
   assert.ok(outcome.kind === 'unknown' && outcome.requestId !== undefined);
   assert.equal((await client.status(outcome.requestId)).kind, 'queued');
 });
 
-test('PIX-15 an invalid scripted image goes through the same validation', async () => {
+test('PIX-55 PIX-56 an invalid scripted image goes through the same validation', async () => {
   const { client, clock } = scripted({ image: 'invalid' });
   const id = await submitted(client);
   clock.now += 1000;
@@ -88,7 +88,7 @@ test('PIX-15 an invalid scripted image goes through the same validation', async 
   });
 });
 
-test('PIX-15 a scripted generator refuses a live URL or an unknown id, and finds a mismatched size', async () => {
+test('PIX-15 PIX-56 a scripted generator refuses a live URL or an unknown id, and finds a mismatched size', async () => {
   const { client, clock } = scripted();
   const id = await submitted(client);
   clock.now += 1000;
@@ -108,14 +108,14 @@ test('PIX-15 a scripted generator refuses a live URL or an unknown id, and finds
   );
 });
 
-test('PIX-15 an unknown request id is not_found, and its result expired', async () => {
+test('PIX-43 an unknown request id is not_found, and its result expired', async () => {
   const { client } = scripted();
   const id = '764cabcf-b745-4b3e-ae38-1200304cf45b';
   assert.deepEqual(await client.status(id), { kind: 'not_found' });
   assert.deepEqual(await client.result(id), { kind: 'expired' });
 });
 
-test('PIX-15 PIX-25 PIX-26 cancel and dispose answer from the script', async () => {
+test('PIX-55 cancel and dispose answer from the script', async () => {
   const { client } = scripted({ cancel: 'finished', dispose: 'not_finished' });
   assert.deepEqual(await client.cancel(), { kind: 'finished' });
   assert.deepEqual(await client.dispose(), { kind: 'not_finished' });

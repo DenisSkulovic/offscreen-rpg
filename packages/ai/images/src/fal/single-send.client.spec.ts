@@ -58,7 +58,7 @@ function streamed(chunks: number[][], headers: Record<string, string> = {}) {
   return { state, response: () => new Response(body, { headers }) };
 }
 
-test('PIX-7 one request leaves, unbound, with its method, headers and body, following no redirect', async () => {
+test('PIX-7 PIX-36 one request leaves, unbound, with its method, headers and body, following no redirect', async () => {
   const { client, calls } = answering(
     () => new Response(null, { status: 307, headers: { location: 'x' } }),
   );
@@ -119,7 +119,7 @@ test('PIX-22 every request is given a deadline of 30 s, whose end is deadline', 
   assert.equal(calls[0]?.init.signal?.aborted, true);
 });
 
-test("PIX-8 the caller's abort ends the request as aborted, also with a deadline past", async () => {
+test("PIX-8 PIX-22 the caller's abort ends the request as aborted, also with a deadline past", async () => {
   const { controller: deadline } = deadlineOf();
   for (const alsoLate of [false, true]) {
     const caller = new AbortController();

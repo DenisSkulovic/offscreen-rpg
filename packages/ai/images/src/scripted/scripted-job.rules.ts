@@ -9,7 +9,7 @@ import type {
 } from '../image-job/image-generator.types.js';
 
 export const SCRIPTED_URL = 'scripted://image/';
-// The submission time and the size travel in the id, so any process answers it the same (PIX-15).
+// The submission time and the size travel in the id, so any process answers it the same (PIX-54).
 const SCRIPTED_ID = /^scripted-(\d{1,15})-(\d{1,4})x(\d{1,4})-[0-9a-f-]{36}$/u;
 
 /** A job as its id states it. */
@@ -101,7 +101,7 @@ export function scriptedResult(
   };
 }
 
-/** The scripted answer of a cancel or dispose; a refusal carries a fixed label (PIX-16). */
+/** The scripted answer of a cancel or dispose; a refusal carries a fixed label (PIX-47). */
 export function scriptedCancel(script: Script): CancelOutcome {
   const kind = script.cancel ?? 'cancelled';
   return kind === 'unavailable' ? { kind, reason: 'http_status' } : { kind };

@@ -61,7 +61,7 @@ test('PIX-6 the permit is asked once, with the exact bytes, before the client is
   assert.deepEqual(calls, [['submit', job, signal]]);
 });
 
-test('PIX-6 PIX-18 a send without the permit never reaches the client', async () => {
+test('PIX-35 a send without the permit never reaches the client', async () => {
   const { service, calls } = serviceOver();
   const job = service.prepare(request);
   for (const answer of [false, 'yes', 1, undefined]) {
@@ -75,7 +75,7 @@ test('PIX-6 PIX-18 a send without the permit never reaches the client', async ()
   assert.equal(calls.length, 0);
 });
 
-test('PIX-6 an already aborted signal sends nothing and asks no permit', async () => {
+test('PIX-35 an already aborted signal sends nothing and asks no permit', async () => {
   const { service, calls } = serviceOver();
   let asked = 0;
   assert.deepEqual(

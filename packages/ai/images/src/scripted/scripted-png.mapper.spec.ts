@@ -3,7 +3,7 @@ import { test } from 'vitest';
 import { crc32, inflateSync } from 'node:zlib';
 import { greyPng } from './scripted-png.mapper.js';
 
-test('PIX-15 the scripted image is a whole grey RGB PNG of the requested size', () => {
+test('PIX-56 the scripted image is a whole grey RGB PNG of the requested size', () => {
   const bytes = Buffer.from(greyPng(3, 2));
   assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   const chunks: [string, Buffer][] = [];

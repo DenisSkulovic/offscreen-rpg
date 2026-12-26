@@ -5,7 +5,7 @@ import type {
 import { isRecord, parseJson } from './http-body.mapper.js';
 import type { Sent } from './http.types.js';
 
-/** PIX-25. */
+/** PIX-50. */
 export function readCancelResponse(sent: Sent): CancelOutcome {
   if (sent.kind === 'failed') {
     return { kind: 'unavailable', reason: sent.reason };
@@ -39,7 +39,7 @@ function allDeleted(bytes: Uint8Array): boolean {
   );
 }
 
-/** PIX-26. */
+/** PIX-51. */
 export function readDisposeResponse(sent: Sent): DisposeOutcome {
   if (sent.kind === 'failed') {
     return { kind: 'unavailable', reason: sent.reason };
