@@ -1,8 +1,8 @@
 # TURN-01 | Each model call and each tool call of a turn is its own step
 
-**State:** Exploring
+**State:** Baselined
 
-**Type:** design proposal, architecturally significant. **Standing:** approved by the owner on 2026-12-26, with histories and their stored payloads expiring within 7 days instead of being deleted when a story is erased. Reviewed twice, and three prototypes are done. Next: step 1, the requirements. No production code is written.
+**Type:** design proposal, architecturally significant. **Standing:** approved by the owner on 2026-12-26, with histories and their stored payloads expiring within 7 days instead of being deleted when a story is erased. Reviewed twice, and three prototypes are done. Steps 1 to 7 and the first parts of step 8 are on `main`; next are the switch itself and what follows it.
 
 ## Problem
 

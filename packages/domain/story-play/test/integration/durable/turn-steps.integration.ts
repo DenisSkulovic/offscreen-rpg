@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { context as telemetry } from '@opentelemetry/api';
 import { Context } from '@temporalio/activity';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { admit, granted } from '../../fixtures/admit.js';
 import { deferred } from '../../fixtures/deferred.js';
 import {
@@ -377,35 +377,37 @@ describe('a step that keeps failing', () => {
 describe('an execution cancelled from outside', () => {
   const held = harness();
 
-  it('SP-247 records no end of its turn and takes no further step', async () => {
-    const { h } = held;
-    const { attemptId } = await begin(h);
-    const reached = deferred();
-    const gone = deferred();
-    h.atStep({ part: 'modelStep', nth: 1, when: 'before' }, async () => {
-      reached.resolve(undefined);
-      await gone.promise;
-    });
-    await h.execute(attemptId, h.storyteller(submitting({ text: 'No.' })));
-    await reached.promise;
+  it.each([
+    { how: 'goes on', thrown: undefined },
+    { how: 'throws', thrown: new Error('wire not captured') },
+  ])(
+    'SP-64 SP-247 records no end of its turn and takes no further step when its step $how',
+    async ({ thrown }) => {
+      const { h } = held;
+      const { attemptId } = await begin(h);
+      const reached = deferred();
+      h.atStep({ part: 'modelStep', nth: 1, when: 'before' }, async () => {
+        reached.resolve(undefined);
+        // The step goes on only once its Activity was told of the cancellation.
+        await Context.current().cancelled.catch(() => undefined);
+        if (thrown !== undefined) {
+          throw thrown;
+        }
+      });
+      await h.execute(attemptId, h.storyteller(submitting({ text: 'No.' })));
+      await reached.promise;
 
-    await execution(temporal, attemptId).cancel();
-    await expect
-      .poll(async () =>
-        (await eventsOf(temporal, attemptId)).some(
-          (event) => event.activityTaskCancelRequestedEventAttributes,
-        ),
-      )
-      .toBe(true);
-    gone.resolve(undefined);
+      await execution(temporal, attemptId).cancel();
 
-    assert.equal(await closedAs(temporal, attemptId), 'CANCELLED');
-    assert.deepEqual(
-      (await stepsOf(temporal, attemptId)).map(([name]) => name),
-      ['attemptPrepare', 'attemptModelStep'],
-    );
-    assert.equal(await stateOf(h, attemptId), 'running');
-  }, 20_000);
+      assert.equal(await closedAs(temporal, attemptId), 'CANCELLED');
+      assert.deepEqual(
+        (await stepsOf(temporal, attemptId)).map(([name]) => name),
+        ['attemptPrepare', 'attemptModelStep'],
+      );
+      assert.equal(await stateOf(h, attemptId), 'running');
+    },
+    20_000,
+  );
 });
 
 describe('a permission lost between two steps', () => {

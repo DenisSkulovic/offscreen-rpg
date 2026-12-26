@@ -559,11 +559,15 @@ it('SP-57 the error of a failed call says what kind of thing was thrown, and not
   });
 });
 
-it('SP-64 a call stopped from outside before any effect ends with the reason it was stopped with', async () => {
+// The Activity of the step ends it with the stop, whatever the service threw.
+it('SP-57 SP-64 a call stopped from outside before any effect ends with an error and leaves no record', async () => {
   const reason = new Error('the Worker shuts down');
   for (const result of [cancelled, failedBeforeEffect]) {
     const made = callOf({ result, stoppedBy: reason }, 'submit');
-    await assert.rejects(made.run(), (error) => error === reason);
+    await assert.rejects(
+      made.run(),
+      /^Error: the tool submit failed before it had any effect/,
+    );
     assert.deepEqual(made.saved, []);
   }
 });
@@ -612,7 +616,7 @@ it('SP-57 SP-204 a failed call of an erased story is still answered', async () =
 it('SP-57 a call cancelled from outside before any effect leaves no record; a withdrawn one does', async () => {
   const reason = new Error('the Worker shuts down');
   const outside = callOf({ result: cancelled, stoppedBy: reason }, 'echo');
-  await assert.rejects(outside.run(), (error) => error === reason);
+  await assert.rejects(outside.run(), /the tool echo failed/);
   assert.deepEqual(outside.saved, []);
   assert.ok(!outside.done.includes('announce story'));
   const withdrawn = await invoke(

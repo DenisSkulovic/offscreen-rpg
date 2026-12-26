@@ -28,6 +28,10 @@ test.each([
   assert.deepEqual(sameBindSource(reported, P, machine()), { ok: true, via });
 });
 
+test.todo(
+  'DEV-41 a file that was replaced, as by a pull, is still this checkout’s',
+);
+
 test('the exact path needs no wslpath', () => {
   const io = machine((m) => {
     m.wslFails = true;

@@ -40,23 +40,26 @@ const answers = (model: unknown, grokApproved: boolean) => [
 const ALLOWED = [true, 'allow'];
 const DENIED = [false, 'deny'];
 
-test('Auto utility and Composer Standard are allowed default subagent routes', () => {
+test('AH-41 Auto utility and Composer Standard are allowed default subagent routes', () => {
   expect(answers(AUTO, false)).toEqual(ALLOWED);
   expect(answers(COMPOSER, false)).toEqual(ALLOWED);
 });
 
-test.each(GROK_WITH_APPROVAL)('without approval %s is denied', (model) => {
-  expect(answers(model, false)).toEqual(DENIED);
-});
+test.each(GROK_WITH_APPROVAL)(
+  'AH-41 without approval %s is denied',
+  (model) => {
+    expect(answers(model, false)).toEqual(DENIED);
+  },
+);
 
 test.each([AUTO, ...GROK_WITH_APPROVAL])(
-  'with named local approval %s is allowed',
+  'AH-41 with named local approval %s is allowed',
   (model) => {
     expect(answers(model, true)).toEqual(ALLOWED);
   },
 );
 
-test.each(BLOCKED)('approval does not enable %s', (model) => {
+test.each(BLOCKED)('AH-41 approval does not enable %s', (model) => {
   expect(answers(model, true)).toEqual(DENIED);
 });
 
@@ -67,11 +70,11 @@ test.each([
   [[]],
   ['oops'],
   [{ subagent_model: {} }],
-])('missing or malformed payload fails closed: %j', (payload) => {
+])('AH-41 missing or malformed payload fails closed: %j', (payload) => {
   expect(evaluate(payload, { grokApproved: true }).permission).toBe('deny');
 });
 
-test('unapproved Grok cannot silently fall back and opt-in is not inherited via payload', () => {
+test('AH-41 unapproved Grok cannot silently fall back and opt-in is not inherited via payload', () => {
   const permission = (payload: object) =>
     evaluate(payload, { grokApproved: false }).permission;
   expect(

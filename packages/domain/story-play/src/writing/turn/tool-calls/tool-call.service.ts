@@ -142,7 +142,7 @@ export class ToolCallService {
     );
     // Thrown once the span is written, so that it says what the copy came to.
     if (toRunAgain === true) {
-      this.endWithError(call, cancellation, cause);
+      this.endWithError(call, cause);
     }
     return {
       outcome,
@@ -191,12 +191,7 @@ export class ToolCallService {
   }
 
   /** The error says what kind of thing failed, and holds no content (SP-57, SP-174). */
-  private endWithError(
-    { toolName }: ToolInvocation,
-    cancellation: AttemptCancellation,
-    cause: unknown,
-  ): never {
-    cancellation.throwIfStoppedFromOutside();
+  private endWithError({ toolName }: ToolInvocation, cause: unknown): never {
     throw new Error(
       `the tool ${toolName} failed before it had any effect: ${describeCause(cause)}`,
     );

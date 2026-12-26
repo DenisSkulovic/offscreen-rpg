@@ -2,7 +2,7 @@
 
 **Type:** guide. **Task:** See this checkout's tables, how they relate and what is in them, as a map, in a database client or from the terminal. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
 
-Each kind of data and the package that owns it are in the [information view](../architecture/information.md). What the commands guarantee is in the [development environment requirements](../../infra/development/REQUIREMENTS.md#required-behavior) (DEV-22 to DEV-25): their login can change nothing, and it cannot read the rows of `account`, `session` and `verification`, which hold live credentials.
+Each kind of data and the package that owns it are in the [information view](../architecture/information.md). What the commands guarantee is in the [development environment requirements](../../infra/development/REQUIREMENTS.md#required-behavior) (DEV-22 to DEV-25, DEV-38): their login can change nothing, and it cannot read the rows of `account`, `session` and `verification`, which hold live credentials.
 
 ## Prerequisites
 

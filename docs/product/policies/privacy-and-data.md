@@ -42,6 +42,8 @@ Deleting an account closes it at once and removes its private content after 30 d
 | A Storyteller profile shared with others, or public | A shared one stays whole, a public one with its current version. What nobody else could read is deleted, except a version that somebody else's story uses. If it has no Owner left, nobody inherits it, and an administrator can name a new one |
 | Records of payments, and of what operators did | Kept for 5 years, or longer where the law requires it, then deleted |
 
+Copies in backups are gone within 40 days after that, so about 70 days after the deletion. `(not built)`
+
 ## Invariants
 
 - **Private by default.** A story is never visible beyond its participants without a recorded, case-specific reason.

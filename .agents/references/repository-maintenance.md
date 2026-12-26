@@ -1,6 +1,6 @@
 # Repository maintenance | periodic code health assessment
 
-**Owns:** the periodic repository health assessment: finding accumulated low-quality code, unnecessary abstraction, stale code, redundant tests and tooling, and planning noise before they need another large cleanup (preventive maintenance in the [ISO/IEC 14764](../../WORKFLOW.md#two-kinds-of-change) sense). **Does not own:** the structure gate and its thresholds ([code quality](../rules/code-quality.md#structure-gate)), or documentation integrity ([documentation](../rules/documentation.md)).
+**Owns:** the periodic repository health assessment: finding accumulated low-quality code, unnecessary abstraction, stale code, redundant tests and tooling, and planning noise before they need another large cleanup (preventive maintenance in the [ISO/IEC 14764](../../WORKFLOW.md#two-kinds-of-change) sense). **Does not own:** the structure gate and its thresholds ([code quality](../rules/code-quality.md#structure-gate)), or how documentation is written and corrected ([documentation](../rules/documentation.md)).
 
 AI-assisted construction must stay ownable by a human engineer.
 
@@ -10,6 +10,7 @@ A green build, an approved design, a high test count or a reassuring handoff rep
 
 - At the next working session after a substantial construction period.
 - Then periodically: a short trend check daily during rapid growth, and a deeper review every few working days or on abnormal growth.
+- Each round also reads one area of `docs/` against the statements of the [documentation requirements](../../docs/REQUIREMENTS.md#required-behavior) that are marked `(inspection)`.
 
 It is an owner-requested investigation. It is not a CI gate, a quota, a standing selection of construction work or a report every developer must produce.
 
