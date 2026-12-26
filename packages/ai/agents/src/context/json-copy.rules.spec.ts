@@ -20,7 +20,7 @@ test('AGT-74 a value of exactly the depth and node caps is copied, one more of e
   rejects(() => jsonCopy([1, 2, 3, 4, 5], caps), 'limit');
 });
 
-test('AGT-22 only plain JSON data is copied', () => {
+test('AGT-103 only plain JSON data is copied', () => {
   const copied = [null, true, 0, 'a'];
   assert.deepEqual(jsonCopy(copied, caps), copied);
   const refused: unknown[] = [
@@ -39,7 +39,7 @@ test('AGT-22 only plain JSON data is copied', () => {
   }
 });
 
-test('AGT-22 a record is a plain object holding no defined key beyond those allowed', () => {
+test('AGT-103 a record is a plain object holding no defined key beyond those allowed', () => {
   assert.deepEqual(record({ a: 1, b: undefined }, ['a']), {
     a: 1,
     b: undefined,
@@ -50,7 +50,7 @@ test('AGT-22 a record is a plain object holding no defined key beyond those allo
   assert.equal(isPlain(new Map()), false);
 });
 
-test('AGT-1 a rejection is read as its reason and anything else thrown goes on', () => {
+test('AGT-24 AGT-103 a rejection is read as its reason and anything else thrown goes on', () => {
   assert.equal(rejectionOf(new ContextRejectedError('limit')), 'limit');
   const other = new Error('other');
   assert.throws(

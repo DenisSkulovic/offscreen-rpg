@@ -295,7 +295,7 @@ export function malformedAdmissions(): readonly Readonly<{
   ];
 }
 
-/** Lowered limits that leave no usable turn (AGT-3). */
+/** Lowered limits that leave no usable turn (AGT-85). */
 export function unusableAdmissions(): readonly Readonly<{
   label: string;
   definition: TurnDefinition;

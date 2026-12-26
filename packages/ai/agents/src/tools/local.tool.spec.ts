@@ -58,7 +58,7 @@ const appliedWith = (id: unknown) => (_input: Note, observe: ObserveEffect) => {
   return { id };
 };
 
-test('AGT-47 construction refuses a bad tool name and a non-strict input schema', () => {
+test('AGT-47 AGT-122 construction refuses a bad tool name and a non-strict input schema', () => {
   const make = (name: string, inputSchema: z.ZodType) =>
     new LocalTool(
       {
@@ -87,7 +87,7 @@ test('AGT-47 construction refuses a bad tool name and a non-strict input schema'
   assert.doesNotThrow(() => make('a'.repeat(64), z.strictObject({})));
 });
 
-test('AGT-43 a binding exposes its name, kind and a frozen definition without anything executable', () => {
+test('AGT-125 a binding exposes its name, kind and a frozen definition without anything executable', () => {
   const { binding } = tool();
   assert.equal(binding.name, 'save_note');
   assert.equal(binding.kind, 'write');
@@ -97,7 +97,7 @@ test('AGT-43 a binding exposes its name, kind and a frozen definition without an
   assert.ok(Object.isFrozen(binding));
 });
 
-test('AGT-48 checks before the operation refuse and never run it', async () => {
+test('AGT-48 AGT-131 AGT-132 AGT-133 AGT-134 checks before the operation refuse and never run it', async () => {
   const { binding, state } = tool({ maxInputBytes: 64 });
   const aborted = new AbortController();
   aborted.abort();
@@ -191,7 +191,7 @@ test('AGT-52 an output that fails its schema or limit is projection-failed with 
   assert.equal(unknown.outcome.kind, 'unknown');
 });
 
-test('AGT-48 AGT-73 a tool takes 1024 input bytes unless it says otherwise', async () => {
+test('AGT-73 AGT-131 a tool takes 1024 input bytes unless it says otherwise', async () => {
   const { binding, state } = tool({ body: appliedWith('x') });
   const text = (bytes: number) => ({ text: 'a'.repeat(bytes - 11) });
   const within = await binding.invoke(text(1024), ctx());

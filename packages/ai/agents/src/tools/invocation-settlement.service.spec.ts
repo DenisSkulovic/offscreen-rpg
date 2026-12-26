@@ -50,7 +50,7 @@ const refusesAs = (
     { kind },
   );
 
-test('AGT-50 an applied report is never replaced, and an unresolved one never becomes no effect', async () => {
+test('AGT-50 AGT-135 an applied report is never replaced, and an unresolved one never becomes no effect', async () => {
   const kept = await operate((observe) => {
     applied(observe);
     none(observe);
@@ -73,7 +73,7 @@ test('AGT-50 an applied report is never replaced, and an unresolved one never be
   });
 });
 
-test('AGT-51 a read has no effect unless reported; a write without a report is unknown', async () => {
+test('AGT-51 AGT-136 a read has no effect unless reported; a write without a report is unknown', async () => {
   const read = await operate(() => 'x', { kind: 'read' });
   assert.deepEqual(read.outcome, { kind: 'ok', output: 'x' });
   const unknown = { kind: 'unknown', recoveryRef: 'turn-1:e0' };
@@ -94,7 +94,7 @@ test('AGT-52 the effect is fixed before the output is checked', async () => {
   assert.equal((await operate(() => 'x', { project })).outcome.kind, 'unknown');
 });
 
-test('AGT-53 a refusal counts only with a known no effect; other errors fail with the known effect', async () => {
+test('AGT-53 AGT-137 AGT-138 a refusal counts only with a known no effect; other errors fail with the known effect', async () => {
   assert.deepEqual((await refusesAs('recoverable', 'stale', none)).outcome, {
     kind: 'recoverable',
     code: 'stale',
@@ -132,7 +132,7 @@ test('AGT-53 a refusal counts only with a known no effect; other errors fail wit
   assert.equal((await boom()).outcome.kind, 'unknown');
 });
 
-test('AGT-54 only a denied LocalToolRefusal is an authority refusal', async () => {
+test('AGT-138 only a denied LocalToolRefusal is an authority refusal', async () => {
   for (const name of [
     'PermissionError',
     'AuthorityDenied',

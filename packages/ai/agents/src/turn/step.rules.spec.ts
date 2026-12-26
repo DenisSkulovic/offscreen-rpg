@@ -94,7 +94,7 @@ test('AGT-9 AGT-11 AGT-82 a batch that is inadmissible is not offered as merely 
   );
 });
 
-test('AGT-26 AGT-27 AGT-28 AGT-30 what an answer means under each terminal and phase', () => {
+test('AGT-26 AGT-27 AGT-30 AGT-105 what an answer means under each terminal and phase', () => {
   const object = { a: 1 };
   const cases = [
     ['text', false, { text: 'a' }, 'text'],
@@ -130,7 +130,7 @@ test('AGT-22 AGT-24 rejected messages end a turn by their reason', () => {
   assert.equal(rejected('incompatible'), 'context-incompatible');
 });
 
-test('AGT-7 each unsuccessful step has its code', () => {
+test('AGT-7 AGT-87 AGT-88 AGT-89 each unsuccessful step has its code', () => {
   const cases = [
     ['failed', 'x', 'generation-failed'],
     ['unknown', 'x', 'generation-unresolved'],

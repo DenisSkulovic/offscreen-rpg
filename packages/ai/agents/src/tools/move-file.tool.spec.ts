@@ -32,7 +32,7 @@ test('AGT-58 move_file moves one file as one mutation under the call effect key 
   );
 });
 
-test('AGT-58 move_file refuses an existing destination and a missing source as recoverable with no effect, and moves nothing', async () => {
+test('AGT-64 AGT-140 move_file refuses an existing destination and a missing source as recoverable with no effect, and moves nothing', async () => {
   const { by, store } = await harness({
     files: { 'a.txt': 'one', 'b.txt': 'two' },
   });
@@ -58,7 +58,7 @@ test('AGT-58 move_file refuses an existing destination and a missing source as r
   assert.deepEqual(missing.disposition, { kind: 'known-no-effect' });
 });
 
-test('AGT-58 move_file refuses an input key it does not declare and a missing path before the provider', async () => {
+test('AGT-61 AGT-132 move_file refuses an input key it does not declare and a missing path before the provider', async () => {
   const { by, store, calls } = await harness({ files: { 'a.txt': 'one' } });
   for (const input of [
     { source: 'a.txt', destination: 'b.txt', overwrite: true },
@@ -72,7 +72,7 @@ test('AGT-58 move_file refuses an input key it does not declare and a missing pa
   assert.equal(calls.length, 0);
 });
 
-test('AGT-58 move_file makes one moveFile call that overwrites nothing, and needs a filesystem', async () => {
+test('AGT-139 move_file makes one moveFile call that overwrites nothing, and needs a filesystem', async () => {
   const { fs } = createMemoryFilesystem();
   const moved: unknown[] = [];
   fs.moveFile = (...args) => {

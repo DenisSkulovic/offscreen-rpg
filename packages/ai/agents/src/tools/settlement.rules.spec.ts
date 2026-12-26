@@ -1,10 +1,10 @@
-// Specification of what a thrown error means once the effect is known (AGT-53, AGT-54).
+// Specification of what a thrown error means once the effect is known (AGT-53, AGT-137, AGT-138).
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { LocalToolRefusal } from './invocation.errors.js';
 import { thrownOutcome } from './settlement.rules.js';
 
-test('AGT-53 a refusal is its kind with its code only while the effect is known to be none', () => {
+test('AGT-53 AGT-137 a refusal is its kind with its code only while the effect is known to be none', () => {
   const stale = new LocalToolRefusal('recoverable', 'stale', 'r2');
   assert.deepEqual(thrownOutcome(stale, 'none'), {
     kind: 'recoverable',
@@ -34,7 +34,7 @@ test('AGT-53 a refusal is its kind with its code only while the effect is known 
   }
 });
 
-test('AGT-53 AGT-54 no other error is a refusal, whatever it claims', () => {
+test('AGT-138 no other error is a refusal, whatever it claims', () => {
   for (const name of [
     'Error',
     'PermissionError',

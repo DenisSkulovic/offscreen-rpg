@@ -13,7 +13,7 @@ function sink(isWrite: boolean, ...facts: EffectFact[]) {
   return state;
 }
 
-test('AGT-50 an applied report is never replaced, and an unresolved one never becomes no effect', () => {
+test('AGT-50 AGT-135 an applied report is never replaced, and an unresolved one never becomes no effect', () => {
   for (const later of [none, unresolved]) {
     assert.equal(sink(true, applied, later).known(), 'applied');
   }
@@ -23,7 +23,7 @@ test('AGT-50 an applied report is never replaced, and an unresolved one never be
   assert.equal(sink(true, none, unresolved).known(), undefined);
 });
 
-test('AGT-51 a read has no effect unless reported; a write without a report has none known', () => {
+test('AGT-51 AGT-136 a read has no effect unless reported; a write without a report has none known', () => {
   assert.equal(sink(false).known(), 'none');
   assert.equal(sink(false, unresolved).known(), undefined);
   assert.equal(sink(false, applied).known(), 'applied');

@@ -96,7 +96,7 @@ test('AGT-59 skill and skill_read are reads serving the pinned skill; skill_sear
   assert.equal(read.outcome.output, 'line one\nline two\n');
 });
 
-test('AGT-59 reading a skill script returns its text and runs nothing', async () => {
+test('AGT-142 reading a skill script returns its text and runs nothing', async () => {
   const by = byName(service.bindSkillTools(await skillWorkspace()));
   const script = await by('skill_read').invoke(
     { skillName: 'evidence-review', path: 'scripts/run.sh' },
@@ -106,7 +106,7 @@ test('AGT-59 reading a skill script returns its text and runs nothing', async ()
   assert.equal(script.outcome.output, '#!/bin/sh\necho ran\n');
 });
 
-test('AGT-59 binding the skills of a workspace without skills throws', () => {
+test('AGT-143 binding the skills of a workspace without skills throws', () => {
   assert.throws(
     () => service.bindSkillTools(createWorkspace(createMemoryFilesystem().fs)),
     /no skills/,
@@ -129,7 +129,7 @@ const bind = (workspace: ReturnType<typeof createWorkspace>) =>
     resolveWorkspace: () => workspace,
   });
 
-test('AGT-60 binding refuses a workspace whose tool configuration differs or that has no static filesystem', async () => {
+test('AGT-60 AGT-144 binding refuses a workspace whose tool configuration differs or that has no static filesystem', async () => {
   const differing = [
     createWorkspace(createMemoryFilesystem().fs, {
       tools: { enabled: true },
@@ -151,7 +151,7 @@ test('AGT-60 binding refuses a workspace whose tool configuration differs or tha
   await assert.rejects(bind(dynamic), /static filesystem/);
 });
 
-test('AGT-60 a call given a differing workspace or one without a static filesystem fails with workspace-config-mismatch and no effect', async () => {
+test('AGT-145 a call given a differing workspace or one without a static filesystem fails with workspace-config-mismatch and no effect', async () => {
   const noReadGuard = withTools({
     [writeKey]: { enabled: true, name: 'write_file' },
   });

@@ -68,7 +68,7 @@ test('AGT-41 two bindings of one name fail composition', () => {
   });
 });
 
-test('AGT-41 the allowlist only removes tools, keeps declared order and refuses an unbound name', () => {
+test('AGT-119 AGT-120 the allowlist only removes tools, keeps declared order and refuses an unbound name', () => {
   assert.deepEqual(names({ allowedTools: ['submit_text', 'ping'] }), [
     'ping',
     'submit_text',
@@ -81,7 +81,7 @@ test('AGT-41 the allowlist only removes tools, keeps declared order and refuses 
   });
 });
 
-test("AGT-41 an invalid definition fails composition with the validation's code", () => {
+test("AGT-121 an invalid definition fails composition with the validation's code", () => {
   assert.equal(
     code({ limits: { maxSteps: 10_001, maxToolCalls: 1 } }),
     'malformed',
@@ -92,7 +92,7 @@ test("AGT-41 an invalid definition fails composition with the validation's code"
   );
 });
 
-test('AGT-42 a tool terminal must be one of the definition’s own write tools', () => {
+test('AGT-124 a tool terminal must be one of the definition’s own write tools', () => {
   const result = compose({ terminal: { tool: 'submit_text' } });
   assert.ok(result.ok);
   assert.deepEqual(result.definition.terminal, { tool: 'submit_text' });
