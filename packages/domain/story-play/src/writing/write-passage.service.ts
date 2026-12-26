@@ -12,6 +12,7 @@ import type { AttemptExecution } from '../attempts/attempt.types.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { CallTally } from '../story/attempt-end.types.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
+import type { Mode } from '../story/story-play.types.js';
 import type { BriefedToolContext } from '../tools/story-tool.types.js';
 import { AttemptTraceState, type RunEnd } from './attempt-trace.state.js';
 import type { BriefingService } from './briefing/briefing.service.js';
@@ -60,6 +61,7 @@ type Preparation =
 
 /** What finishes an attempt: how its turn ended, and the span planned for it. */
 export interface FinishInput extends AttemptExecution {
+  readonly mode: Mode;
   readonly span: PlannedSpan;
   readonly finished: FinishedTurn;
 }
@@ -98,7 +100,8 @@ export class WritePassageService {
     );
     // A run stopped from outside records no end of its turn and publishes nothing (SP-64).
     cancellation.throwIfStoppedFromOutside();
-    return await this.finish({ ...execution, span, finished });
+    const { mode } = prepared.scope;
+    return await this.finish({ ...execution, mode, span, finished });
   }
 
   /** Begins the attempt and answers what its turn is conducted from, or its end (SP-245). */
@@ -143,10 +146,14 @@ export class WritePassageService {
   async finish({
     attemptId,
     executionRef,
+    mode,
     span,
     finished,
   }: FinishInput): Promise<AttemptEnd> {
-    const attempt = await this.attempts.readOwned({ attemptId, executionRef });
+    const attempt = await this.attempts.readOwned(
+      { attemptId, executionRef },
+      mode,
+    );
     const trace = new AttemptTraceState(attempt);
     const { tally, turnCode, refused } = finished;
     const ended = await trace.under(span, () =>

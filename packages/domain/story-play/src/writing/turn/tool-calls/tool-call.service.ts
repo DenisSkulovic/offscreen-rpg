@@ -28,6 +28,7 @@ import {
   type StoredOutcome,
 } from './tool-call.rules.js';
 import { ToolSpanState } from './tool-span.state.js';
+import type { ToolStepAnswer } from '../turn.types.js';
 
 type Invoked = Awaited<ReturnType<LocalToolBinding['invoke']>>;
 type Recorded = NonNullable<Awaited<ReturnType<ToolCallRepository['find']>>>;
@@ -51,14 +52,6 @@ export interface ToolCallInput extends AttemptExecution {
   readonly scope: BriefedToolContext;
   readonly call: ToolInvocation;
   readonly filesRead: readonly FileRead[];
-}
-
-/** What a call came to, and the files read once it has run. */
-export interface AnsweredCall {
-  readonly outcome: ToolOutcome;
-  readonly filesRead: readonly FileRead[];
-  /** The attempt may not go on (SP-64). */
-  readonly withdrawn: boolean;
 }
 
 /** One call as it runs here: its attempt, its tool where the turn has one, and its cancellation. */
@@ -125,7 +118,7 @@ export class ToolCallService {
   async answerCall(
     { attemptId, executionRef, scope, call, filesRead }: ToolCallInput,
     signal: AbortSignal,
-  ): Promise<AnsweredCall> {
+  ): Promise<ToolStepAnswer> {
     const attempt = await this.attempts.readOwned(
       { attemptId, executionRef },
       scope.mode,

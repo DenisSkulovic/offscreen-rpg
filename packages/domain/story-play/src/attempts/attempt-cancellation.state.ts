@@ -1,4 +1,4 @@
-/** The stop of one turn: from outside, through the caller's signal, or because its permission ended. */
+/** The stop of one turn or of one part of it: from outside, through the caller's signal, or because its permission ended. */
 export class AttemptCancellation {
   private readonly controller = new AbortController();
   private stopped = false;

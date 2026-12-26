@@ -86,10 +86,10 @@ export class AttemptService {
       : { kind: 'other', state: otherState };
   }
 
-  /** This execution's attempt, running, sealed or ended (SP-51, SP-248); a given `mode` is not read. */
+  /** This execution's attempt, running, sealed or ended (SP-51, SP-248), in the mode it was admitted in. */
   async readOwned(
     { attemptId, executionRef }: AttemptExecution,
-    mode?: Mode,
+    mode: Mode,
   ): Promise<RunningAttempt> {
     const found = await this.records.find(attemptId);
     if (found?.attempt.executionRef !== executionRef) {
@@ -98,16 +98,14 @@ export class AttemptService {
     const { attempt, step } = found;
     const { operationId } = attempt;
     if (attempt.startedAt === null) {
-      throw new Error('a running attempt has no start time');
+      throw new Error('a bound attempt has no start time');
     }
     return {
       attemptId,
       storyId: step.storyId,
       stepId: step.id,
       kind: toStepKind(step.kind),
-      mode:
-        mode ??
-        (await this.spending.readOperation(attemptId, operationId)).mode,
+      mode,
       actorId: attempt.actorId,
       operationId,
       executionRef,

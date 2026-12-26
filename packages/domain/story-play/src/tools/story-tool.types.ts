@@ -33,7 +33,7 @@ export interface ToolScope extends BriefedToolContext {
   readonly filesRead: Map<string, FileRead>;
 }
 
-/** A tool of the Storyteller, or a group of them, bound anew for each turn. */
+/** A tool of the Storyteller, or a group of them, bound anew for each model step and tool call. */
 export interface StoryTool {
   bind(scope: ToolScope): Promise<LocalToolBinding[]>;
 }
