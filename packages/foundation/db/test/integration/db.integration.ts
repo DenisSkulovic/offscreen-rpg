@@ -755,6 +755,39 @@ test('DB-10 a connection that stops answering the check is discarded, and the ne
   }
 });
 
+test('DB-10 DB-74 a transaction whose connection stops answering rejects within twice the statement bound', async () => {
+  const f = await provision();
+  const proxy = await stallableProxy(f.target.connectionString);
+  const database = createDatabase(
+    readDatabaseConfig({
+      DATABASE_URL: proxy.url,
+      DB_POOL_MAX: '1',
+      DB_STATEMENT_TIMEOUT_MS: '200',
+    }),
+    () => {
+      void 0;
+    },
+  );
+  try {
+    const started = Date.now();
+    await assert.rejects(
+      database.db.transaction(async (tx) => {
+        proxy.state.stalled = true;
+        await tx.execute(sql`
+  SELECT
+    1
+`);
+      }),
+    );
+    // Twice the 200 ms and the margin of one second; the rest is for a slow machine.
+    assert.ok(Date.now() - started < 4000);
+    assert.equal(database.db.$client.totalCount, 0);
+  } finally {
+    await proxy.close(); // ends a hung query before the pool closes
+    await database.close();
+  }
+});
+
 test('DB-10 a query on a connection that stops answering rejects within the statement bound', async () => {
   const f = await provision();
   const proxy = await stallableProxy(f.target.connectionString);

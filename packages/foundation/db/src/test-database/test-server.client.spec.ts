@@ -107,7 +107,7 @@ test('DB-55 DB-56 a server that has the roles and a finished template only copie
   ]);
 });
 
-test('DB-55 an unfinished template is dropped and made anew, and the mark comes last', async () => {
+test('DB-73 an unfinished template is dropped and made anew, and the mark comes last', async () => {
   const {
     TestServerClient: server,
     log,
@@ -176,7 +176,7 @@ test('DB-53 the lock is released when a role cannot be created, and nothing is c
   expect(log.at(-1)).toBe(UNLOCK);
 });
 
-test('DB-53 DB-55 a history that fails leaves the template unmarked, and releases the lock', async () => {
+test('DB-53 DB-73 a history that fails leaves the template unmarked, and releases the lock', async () => {
   const failure = new Error('migration failed');
   const { TestServerClient: server, log } = await setup(
     [...UNPREPARED, { statement: 'REVOKE CREATE ON SCHEMA' }],
@@ -189,7 +189,7 @@ test('DB-53 DB-55 a history that fails leaves the template unmarked, and release
   expect(log.slice(-2)).toStrictEqual(['the history applied', UNLOCK]);
 });
 
-test('DB-53 DB-55 a schema that cannot be prepared ends its session and releases the lock', async () => {
+test('DB-53 DB-73 a schema that cannot be prepared ends its session and releases the lock', async () => {
   const failure = new Error('no grant');
   const {
     TestServerClient: server,

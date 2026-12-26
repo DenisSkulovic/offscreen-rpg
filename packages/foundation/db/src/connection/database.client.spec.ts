@@ -355,3 +355,8 @@ test('DB-68 the error of a refused statement leads to the code, the severity and
 test.todo(
   'DB-67 the error of a failed statement, and what it wraps, holds none of its values',
 );
+
+// (not built)
+test.todo(
+  'DB-71 a wait that took too long, for a connection or an answer, rejects with a code of its own',
+);

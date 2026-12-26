@@ -109,3 +109,8 @@ test('DB-2 every invalid variable is named', () => {
     new Error('Invalid database configuration: DATABASE_URL, DB_POOL_MAX'),
   );
 });
+
+// (not built)
+test.todo(
+  'DB-72 a URL with a parameter other than its TLS settings is refused by name',
+);
