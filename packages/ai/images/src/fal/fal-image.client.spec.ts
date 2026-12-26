@@ -126,6 +126,25 @@ test.fails(
   },
 );
 
+test.fails(
+  'PIX-42 an order whose answer is too large keeps the request id its header named',
+  async () => {
+    const oversized = () =>
+      new Response('{}', {
+        status: 200,
+        headers: {
+          'content-length': '100000000',
+          'x-fal-request-id': ID,
+        },
+      });
+    assert.deepEqual(await client(oversized).fal.submit(job, undefined), {
+      kind: 'unknown',
+      reason: 'malformed',
+      requestId: ID,
+    });
+  },
+);
+
 test('PIX-26 a job may be deleted again, with one more request and its own answer', async () => {
   const deleted = json(200, { cdn_delete_results: [] });
   const { fal, calls } = client(deleted, deleted, json(404, {}));
