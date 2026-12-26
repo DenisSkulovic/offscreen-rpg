@@ -87,16 +87,21 @@ function refusedByRestricted(pod: PodSpec): string[] {
   return [...host, ...volumes, ...containersOf(pod).flatMap(ofContainer)];
 }
 
-test('KUB-3 KUB-4 a platform service that is attached from outside renders no resources', () => {
-  const objectsOf = (mode: string) => {
+test.each([
+  ['in-cluster', [true, true]],
+  ['external', [false, false]],
+])(
+  'KUB-3 KUB-4 a platform service renders resources only in the cluster, none when attached from outside: %s',
+  (mode, rendered) => {
     const objects = render({ 'services.postgres.mode': mode });
-    return ['cloudnative-pg', 'postgres'].map(
-      (release) => ofRelease(objects, release).length > 0,
+    assert.deepEqual(
+      ['cloudnative-pg', 'postgres'].map(
+        (release) => ofRelease(objects, release).length > 0,
+      ),
+      rendered,
     );
-  };
-  assert.deepEqual(objectsOf('in-cluster'), [true, true]);
-  assert.deepEqual(objectsOf('external'), [false, false]);
-});
+  },
+);
 
 test('KUB-4 the applications receive the same keys for an in-cluster or external store', () => {
   const keysOf = (objects: readonly KubernetesObject[]) =>
@@ -144,15 +149,24 @@ test.each([
   },
 );
 
-test('KUB-8 Gateway API CRDs are installed unless the cluster provides them', () => {
-  const installed = (provided: string) =>
-    ofKind(
+test.each([
+  ['false', true],
+  ['true', false],
+])(
+  'KUB-8 Gateway API CRDs are installed unless the cluster provides them: provided %s',
+  (provided, installed) => {
+    const definitions = ofKind(
       render({ 'gatewayApi.provided': provided }),
       RESOURCE_DEFINITION,
-    ).some(({ spec }) => spec.group === 'gateway.networking.k8s.io');
-  assert.equal(installed('false'), true);
-  assert.equal(installed('true'), false);
-});
+    );
+    assert.equal(
+      definitions.some(
+        ({ spec }) => spec.group === 'gateway.networking.k8s.io',
+      ),
+      installed,
+    );
+  },
+);
 
 test.each(['ClusterIP', 'NodePort', 'LoadBalancer'])(
   'KUB-10 the Gateway exposure is a value: %s',
