@@ -38,8 +38,6 @@ test('OBS-25 a declared record is exported with the key, resource, kind, attribu
   expect(diagnostics).toStrictEqual([]);
 });
 
-test.todo('OBS-59 an export that failed is not tried again');
-
 test('OBS-28 OBS-29 shutdown resolves at its bound though the collector takes the export and never answers, and reports it', async () => {
   let taken: () => void = () => undefined;
   const has = new Promise<void>((resolve) => {

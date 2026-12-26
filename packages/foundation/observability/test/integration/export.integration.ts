@@ -76,7 +76,7 @@ test('OBS-9 every signal carries the service name, a new instance id per start a
 });
 
 test.todo(
-  'OBS-60 a setting of the environment that is not an option changes nothing',
+  'OBS-60 a telemetry setting of the environment that is not an option changes nothing',
 );
 test.todo(
   'OBS-51 a planned span is plain data, and its number follows from its key',
