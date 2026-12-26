@@ -26,11 +26,17 @@ const invalid = (names: string) => `Invalid Worker configuration: ${names}`;
 
 const redis = (user: string) => `redis://${user}:secret-canary@127.0.0.1:1`;
 
-/** A release deployment over its live route. */
+const periods = (history: string, payload: string) => ({
+  TEMPORAL_HISTORY_RETENTION: history,
+  TEMPORAL_PAYLOAD_EXPIRY: payload,
+});
+
+/** A release deployment over its live route, with periods inside the bound. */
 const release = (deployment: 'production' | 'staging') => ({
   ...liveEnv,
   OFFSCREEN_DEPLOYMENT: deployment,
   WORKFLOW_BUNDLE_PATH: 'b.js',
+  ...periods('3d', '4d'),
 });
 
 test('WRK-2: an empty environment is refused by setting names, each named once', () => {
@@ -55,6 +61,7 @@ test('WRK-50: scripted routes are refused outside the development deployment', (
         ...env,
         OFFSCREEN_DEPLOYMENT: deployment,
         WORKFLOW_BUNDLE_PATH: 'b.js',
+        ...periods('3d', '4d'),
       }),
       invalid('WRITER_ROUTES, OFFSCREEN_DEPLOYMENT'),
     );
@@ -230,15 +237,115 @@ test('WRK-2: object storage settings are read, and a missing one is refused by n
   );
 });
 
-test.todo(
-  'WRK-67 a release without the declared periods of histories and payloads is refused',
+test.each([
+  {
+    missing: ['TEMPORAL_HISTORY_RETENTION', 'TEMPORAL_PAYLOAD_EXPIRY'],
+    deployment: 'production' as const,
+  },
+  {
+    missing: ['TEMPORAL_HISTORY_RETENTION'],
+    deployment: 'staging' as const,
+  },
+  { missing: ['TEMPORAL_PAYLOAD_EXPIRY'], deployment: 'staging' as const },
+])(
+  'WRK-67 a $deployment Worker that is not told $missing is refused',
+  ({ missing, deployment }) => {
+    const given = without(release(deployment), ...missing);
+
+    const message = refusal(given);
+
+    assert.equal(message, invalid(missing.join(', ')));
+  },
 );
-test.todo(
-  'WRK-68 periods that together exceed the bound for an erased story are refused',
+
+test('WRK-67 a release is accepted with its periods, read in seconds', () => {
+  const given = { ...release('production'), ...periods('72h', '5760m') };
+
+  const config = readWorkerConfig(given);
+
+  assert.equal(config.TEMPORAL_HISTORY_RETENTION, 259_200);
+  assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 345_600);
+});
+
+test('WRK-67 development goes on without the periods', () => {
+  const config = readWorkerConfig(env);
+
+  assert.equal(config.TEMPORAL_HISTORY_RETENTION, undefined);
+  assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, undefined);
+});
+
+test.each([
+  { value: '3' },
+  { value: '3w' },
+  { value: '3 d' },
+  { value: '1.5d' },
+  { value: '0d' },
+  { value: '-1d' },
+  { value: 'd' },
+  { value: '' },
+])('WRK-67 a period written as "$value" is refused', ({ value }) => {
+  const given = {
+    ...release('staging'),
+    TEMPORAL_HISTORY_RETENTION: value,
+  };
+
+  const message = refusal(given);
+
+  assert.equal(message, invalid('TEMPORAL_HISTORY_RETENTION'));
+});
+
+// 7 days are 517470 s of expiry, 15.5 minutes of execution and one day for the deletion.
+test.each([
+  { history: '1d', payload: '517470s' },
+  { history: '1d', payload: '143h' },
+])(
+  'WRK-68 an expiry of $payload is inside the bound of 7 days',
+  ({ history, payload }) => {
+    const given = { ...release('staging'), ...periods(history, payload) };
+
+    const config = readWorkerConfig(given);
+
+    assert.ok(config.TEMPORAL_PAYLOAD_EXPIRY);
+  },
 );
-test.todo(
-  'WRK-69 payloads that expire before an execution and its history are over are refused',
+
+test.each([
+  { history: '1d', payload: '517471s' },
+  { history: '1d', payload: '144h' },
+  { history: '6d', payload: '4d' },
+])(
+  'WRK-68 a history of $history with an expiry of $payload passes the bound and is refused',
+  ({ history, payload }) => {
+    const given = { ...release('staging'), ...periods(history, payload) };
+
+    const message = refusal(given);
+
+    assert.equal(
+      message,
+      invalid('TEMPORAL_HISTORY_RETENTION, TEMPORAL_PAYLOAD_EXPIRY'),
+    );
+  },
 );
+
+// An execution takes 930 s at most, and its history of one day follows.
+test('WRK-69 an expiry at the end of the execution and its history is accepted', () => {
+  const given = { ...release('staging'), ...periods('1d', '87330s') };
+
+  const config = readWorkerConfig(given);
+
+  assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 87_330);
+});
+
+test('WRK-69 an expiry one second before the execution and its history are over is refused', () => {
+  const given = { ...release('production'), ...periods('1d', '87329s') };
+
+  const message = refusal(given);
+
+  assert.equal(
+    message,
+    invalid('TEMPORAL_HISTORY_RETENTION, TEMPORAL_PAYLOAD_EXPIRY'),
+  );
+});
 
 test.todo(
   'WRK-71 a drain deadline not above the longest try of a step is refused',

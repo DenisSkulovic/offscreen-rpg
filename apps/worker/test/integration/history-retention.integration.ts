@@ -1,0 +1,104 @@
+// What a Temporal server reports as its namespace's retention, and what the built Worker of a
+// release does with it. Needs TEMPORAL_CLI and DB_TEST_ADMIN_URL.
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Connection } from '@temporalio/client';
+import { bundleWorkflowCode } from '@temporalio/worker';
+import { beforeAll, afterAll, onTestFinished, test } from 'vitest';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import { attemptWorkflowsPath } from '@offscreen/story-play/worker';
+import { failureConverterPath } from '@offscreen/temporal-payloads';
+import { HistoryRetentionClient } from '../../src/roles/history-retention.client.js';
+import { env, WRITER_ROUTES_LIVE } from '../fixtures/env.js';
+import {
+  becomes,
+  startTemporal,
+  startWorker,
+} from '../fixtures/running-worker.js';
+
+const namespace = env.TEMPORAL_NAMESPACE;
+let directory: string;
+let bundlePath: string;
+
+/** The prebuilt Workflows that a release's Worker is given. */
+beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'worker-bundle-'));
+  bundlePath = join(directory, 'workflows.js');
+  const { code } = await bundleWorkflowCode({
+    workflowsPath: attemptWorkflowsPath,
+    failureConverterPath,
+  });
+  await writeFile(bundlePath, code);
+});
+
+afterAll(() => rm(directory, { recursive: true, force: true }));
+
+/** A server whose namespace keeps its histories for three days. */
+async function temporalKeepingThreeDays() {
+  const { address } = await startTemporal();
+  const connection = await Connection.connect({ address });
+  onTestFinished(() => connection.close());
+  await connection.workflowService.updateNamespace({
+    namespace,
+    config: { workflowExecutionRetentionTtl: { seconds: 259_200 } },
+  });
+  return { address, connection };
+}
+
+/** The built Worker of a staging release over its live route; it is given nothing to write. */
+const startRelease = (
+  address: string,
+  databaseUrl: string,
+  retention: string,
+) =>
+  startWorker({
+    OFFSCREEN_DEPLOYMENT: 'staging',
+    WRITER_ROUTES: WRITER_ROUTES_LIVE,
+    MODELS_API_KEY: 'k',
+    WORKFLOW_BUNDLE_PATH: bundlePath,
+    TEMPORAL_ADDRESS: address,
+    DATABASE_URL: databaseUrl,
+    TEMPORAL_HISTORY_RETENTION: retention,
+    TEMPORAL_PAYLOAD_EXPIRY: '5d',
+  });
+
+async function testDatabaseUrl() {
+  const database = await createTestDatabase();
+  onTestFinished(() => database.close());
+  return database.urls.runtime;
+}
+
+test('WRK-70 the retention of the namespace is the one that Temporal reports', async () => {
+  const { connection } = await temporalKeepingThreeDays();
+  const client = new HistoryRetentionClient(
+    connection.workflowService,
+    namespace,
+  );
+
+  const seconds = await client.read();
+
+  assert.equal(seconds, 259_200);
+});
+
+test('WRK-70 a release whose declared retention is the reported one starts', async () => {
+  const { address } = await temporalKeepingThreeDays();
+
+  const worker = await startRelease(address, await testDatabaseUrl(), '3d');
+
+  await becomes(worker.ready, 200, 20);
+}, 30_000);
+
+test('WRK-70 a release whose declared retention is not the reported one is refused', async () => {
+  const { address } = await temporalKeepingThreeDays();
+
+  const worker = await startRelease(address, await testDatabaseUrl(), '2d');
+
+  await becomes(() => Promise.resolve(worker.isRunning()), false, 20);
+  assert.equal(await worker.exited, 1);
+  assert.equal(
+    worker.printed().stderr,
+    'Invalid Worker configuration: TEMPORAL_HISTORY_RETENTION\n',
+  );
+}, 30_000);
