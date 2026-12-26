@@ -17,19 +17,19 @@ An owner is here a story or a collection: whatever a consumer names as the scope
 
 - **TV-P1** **What was written comes back.** A text is read exactly as it was stored, to the last character, however many versions lie between. One that is damaged, missing or erased is reported as that, and is never repaired, shortened or shown as empty.
   For: [history is exact and persistent](../../../docs/product/foundations/vision.md#history-is-exact-and-persistent), [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-76), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-164).
-- **TV-P2** **A stored text stays as it is until it is erased.** The database itself refuses every other change to it, and refuses to let the applications delete one.
+- **TV-P2** **The words of a stored text stay the same until it is erased.** The database itself refuses every other change, and refuses to let the applications delete one. Only when a text that it is built on is erased may the same words be stored in another form; that is not built yet.
   For: [history is exact and persistent](../../../docs/product/foundations/vision.md#history-is-exact-and-persistent), [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-154).
-- **TV-P3** **What must go is gone.** When a story or a collection is erased, the content of all its texts goes, in every version, also where only a difference was kept. None comes back, and what arrives later is not kept either. What was not erased stays whole. Erasing one text while the others of its owner stay is not built yet.
-  For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [erasure is not undone](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [Document Collections](../../platform/document-collections/REQUIREMENTS.md#erasure) (DC-66, DC-138, DC-139), [Story Play](../../domain/story-play/REQUIREMENTS.md#erasure) (SP-130, SP-204).
-- **TV-P4** **Texts of two owners never mix.** Every story and every collection has texts of its own, also when two hold the same words. None reads or builds on a text of another, and erasing one leaves the other whole. No refusal by this package repeats the words of a text.
+- **TV-P3** **What must go is gone.** When a story or a collection is erased, the content of all its texts goes, in every version, also where only a difference was kept. None comes back, what arrives later is not kept either, and whoever writes or asks is told. An erasure can be asked for again. What was not erased stays whole. Erasing one text while the others of its owner stay is not built yet.
+  For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [erasure is not undone](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [Document Collections](../../platform/document-collections/REQUIREMENTS.md#erasure) (DC-66, DC-138, DC-139, DC-169), [Story Play](../../domain/story-play/REQUIREMENTS.md#erasure) (SP-130, SP-204).
+- **TV-P4** **Texts stay with their owner.** Every story and every collection has texts of its own, also when two hold the same words. None reads or builds on a text of another, and erasing one leaves the other whole. No refusal by this package repeats the words of a text.
   For: [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [a deletion never deletes another participant's history](../../../docs/product/policies/privacy-and-data.md#requests-about-personal-data), [nothing passes between forks](../../../docs/system/data-integrity.md#required-behavior), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 - **TV-P5** **Old texts stay readable.** A text stored by an earlier build is read by every later one, whatever changes in how new texts are stored.
   For: [history is exact and persistent](../../../docs/product/foundations/vision.md#history-is-exact-and-persistent), [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-70).
-- **TV-P6** **Many versions take little room.** A new version of a text usually takes only the room of what changed, and never more than the text itself.
+- **TV-P6** **Many versions take little room.** A new version of a text usually takes only the room of what changed, and never more than the text itself. A package can use a text that it already has again instead of storing the same words twice.
   For: [the store is never exhausted](../../../docs/system/performance-and-capacity.md#purpose), [Document Collections](../../platform/document-collections/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md).
-- **TV-P7** **Large texts cannot bring a process down.** A text over 8 MiB is refused, never cut. Large texts are worked on a few at a time, some wait, and the rest are told at once to come back later, with nothing half done. The number of versions behind a text that must be read with it has an end.
+- **TV-P7** **Large texts cannot bring a process down.** A text over 8 MiB is refused, never cut. Large texts are worked on a few at a time, some wait, and the rest are told at once to come back later, with nothing half done. Storing a small text does not wait for them. The number of versions behind a text that must be read with it has an end.
   For: [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-81, DC-84).
-- **TV-P8** **One store for every package.** Every server-side package stores, reads and erases texts through the same few operations. They run inside its own transaction, so its texts and its other changes are kept together or not at all, and the slow part can be done before that.
+- **TV-P8** **One store for every package.** Every package that keeps its texts here stores, reads and erases them through the same few operations, one or many at once. They run inside its own transaction, so its texts and its other changes are kept together or not at all, and the slow part can be done before that.
   For: [commits](../../../docs/system/data-integrity.md#invariants), [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-67), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-130), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-2).
 
 ## Interface
@@ -98,23 +98,25 @@ The frame format is persisted by the consumers. Its interface specification is t
 ### Decoding
 
 - **TV-8** `decodeChain(framesRootFirst, expectedDigest)` decodes the frames in order, each delta against the text decoded before it, and returns the text only when its digest equals `expectedDigest`. (for TV-P1)
-- **TV-9** `decodeFrom(baseText, framesAfterBase, expectedDigest)` does the same starting from an already decoded ancestor.
-  Without it, every version read with others would be decoded from its first ancestor again. (for TV-P7)
+- **TV-9** `decodeFrom(baseText, framesAfterBase, expectedDigest)` does the same starting from an already decoded ancestor. (for TV-P1)
 - **TV-10** If a frame has an unknown encoding, a payload that is not a `Buffer`, an empty compressed payload or content that does not decode, or the result exceeds the text limit or fails the digest, the call fails with `CorruptContentError` and returns no text. (for TV-P1)
 - **TV-80** If the chain given to `decodeChain` is empty or starts with a delta, the call fails with `CorruptContentError` and returns no text. (for TV-P1)
 - **TV-23** If the decoded bytes are not well-formed UTF-8, the call fails with `CorruptContentError` and returns no text, even when they match `expectedDigest`; a decoded text is never repaired with replacement characters. (for TV-P1)
 
 ### Delta-chain admissibility
 
-The consumer supplies the facts about the base (`depth`, `chainBytes`, `liveDependents`); this package only applies the policy to them.
+The consumer supplies the facts about the base (`depth`, `chainBytes`, `liveDependents`); this package only applies the [policy](#bounds) to them.
+A chain is a text stored whole, its root, with the deltas built on it, one on the other.
+`depth` is the number of deltas above the root up to the base, `chainBytes` their size, and `liveDependents` the number of texts, not erased, that are stored as a delta against the base itself: each has to be stored anew if the base is erased (TV-83).
 
 - **TV-11** `deltaAllowed(base, textBytes, policy?)` is true only when the base has fewer live dependents than the policy allows, the new delta stays within the maximum depth, and rebuilding the new text, counted as `(depth + 2) × textBytes`, stays within the reconstruction cap.
-  Without it, reading one text could mean decoding a line of others without end. (for TV-P7)
+  Without it, reading one text, or erasing one (TV-83), could be work without end. (for TV-P3, TV-P7)
 - **TV-12** `acceptDelta(base, { textBytes, deltaBytes, fullBytes? }, policy?)` is true only when the chain's delta bytes stay within the chain factor times the text size, and the delta is either under a quarter of the text or, where `fullBytes` is given, smaller than the full frame. (for TV-P6)
 
 ### Codec admission
 
 Constrained by [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
+The admission threshold is a size in bytes, one of the [policy values](#bounds).
 
 - **TV-13** A metered call holds one process-wide permit for its whole duration: every frame, the digest check and the result. (for TV-P7)
 - **TV-51** Encoding is metered when the text or base exceeds the admission threshold. (for TV-P7)
@@ -130,7 +132,8 @@ Constrained by [work is bounded by construction](../../../docs/system/performanc
   The types `ContentEncoding`, `DeltaBase`, `Frame` and `TextEncodingService` are part of the contract. (for TV-P8)
 - **TV-43** `@offscreen/text-versioning/store` exports to an ES module at runtime exactly `createTextStore`, which gives the `TextStoreService`; the types `PreparedText` and `TextStoreService` are part of the contract. (for TV-P8)
 - **TV-44** `@offscreen/text-versioning/db` exports to an ES module at runtime exactly `storedText` and `textScope`. (for TV-P8)
-- **TV-53** The `./db` tables and the store's executors use the same Drizzle declarations as `@offscreen/db`, so a consumer's foreign keys to `stored_text` and its queries type-check without casts. (analysis) (for TV-P8)
+- **TV-53** The `./db` tables and the store's executors use the same Drizzle declarations as `@offscreen/db`, so a consumer's foreign keys to `stored_text` and its queries type-check without casts. (analysis)
+  Without it, each consumer would have to describe these tables again. (for TV-P8)
 - **TV-54** `createTextEncoding()` gives the `TextEncodingService`; all that a process creates, those inside its stores included, share one admission limiter.
   Without it, each consumer would add its own share of memory. (for TV-P7)
 - **TV-45** The root entry does no I/O and importing it loads no database module; only `./store` and `./db` import `@offscreen/db` and `drizzle-orm`. (inspection) (no reason found)
@@ -144,17 +147,20 @@ Story Play's story lock and Document Collections' collection lock are the locks 
 - **TV-78** Every store operation runs on the executor or transaction the caller gives it, and opens, commits or rolls back nothing itself. (for TV-P8)
 - **TV-81** If the database fails or refuses a statement, the operation rejects with the database's error.
   Without it, a text that was not stored would pass for a stored one. (for TV-P8)
-- **TV-27** A caller of `TextStoreService`'s `putTexts` or `eraseScope` holds, in the same transaction, a lock that serializes every write and erasure of that scope. (inspection)
-  Without it, writers at the same moment could pass the limits of a chain (TV-61), or fail instead of storing an erased text (TV-30). (for TV-P3, TV-P7)
+- **TV-27** A caller of `putTexts`, `eraseScope` or the erasure of chosen texts (TV-82) holds, in the same transaction, a lock that serializes every write and erasure of that scope. (inspection)
+  Without it, a delta could be kept past the limits of a chain or on a text just erased (TV-61). (for TV-P1, TV-P7)
 - **TV-57** The store takes no lock that serializes the writers of a scope. (inspection)
   Without it, two packages could wait for each other for good, because the [order of locks](../../../docs/system/data-integrity.md#invariants) does not know that lock. (for TV-P8)
 - **TV-28** `prepareText(text, base?)` does no database work, so a caller can run it before taking its lock. (for TV-P8)
 - **TV-58** Without a base, or with a base equal to the text, `prepareText` returns the text's digest, its size and its full frame. (for TV-P8)
 - **TV-79** With another text as base, and that base's id, `prepareText` returns the text's digest, its size and a delta frame against it, and also the full frame unless the delta is under a quarter of the text.
   Without the full frame, a delta that is not kept would be compressed again while others wait for the lock. (for TV-P6, TV-P8)
-- **TV-29** `putTexts` stores each prepared text in its scope, which it creates if needed, under a new id that the store mints, and returns the ids in input order. (for TV-P8)
+- **TV-29** `putTexts` stores each prepared text in its scope under a new id that the store mints, and returns the ids in input order. (for TV-P8)
+- **TV-60** `putTexts` creates the scope if needed. (for TV-P8)
 - **TV-61** `putTexts` keeps a prepared delta only when the base is a live text of the same scope with the prepared base digest and `deltaAllowed` and `acceptDelta` admit it, counting dependents added earlier in the same call; otherwise it stores the full frame.
   Without it, a difference from the wrong text could be kept, and never be read. (for TV-P1, TV-P4)
+- **TV-62** A write never fails because a delta is refused. (not built)
+  Without it, saving could fail only for how the text would have been stored. (for TV-P6, TV-P8)
 - **TV-30** When the scope is erased, `putTexts` stores every given text already erased, with no frame and no base. (for TV-P3)
 - **TV-63** When the scope is erased, `putTexts` reports the scope as erased.
   Without it, a caller would go on working with the text, and could send it to a supplier. (for TV-P3)
@@ -163,7 +169,7 @@ Story Play's story lock and Document Collections' collection lock are the locks 
 - **TV-65** `readTexts` gives `missing` when the scope holds no text of that id, including an id of another scope. (for TV-P1, TV-P4)
 - **TV-66** `readTexts` gives `corrupt` when the text's chain is broken, starts with a delta, is longer than 33 rows or does not decode to its digest (TV-10, TV-23, TV-80).
   The other texts of the same call are read. (for TV-P1)
-- **TV-68** If codec capacity is exhausted, `prepareText`, `putTexts` and `readTexts` reject with `CodecBusyError`, and no text is stored or returned.
+- **TV-68** If codec capacity is exhausted, `prepareText` and `readTexts` reject with `CodecBusyError` and return nothing.
   Without it, a busy moment would look like a damaged text. (for TV-P1, TV-P7)
 - **TV-32** `readTexts` follows every chain the store has ever admitted: up to 32 deltas above a root, the deepest the chain policy allows now or allowed earlier. (for TV-P5)
 - **TV-33** `findLiveTextsByDigest` gives, for each digest, the live text of the scope with that digest that was stored first (by creation, then id), and nothing for a digest with no live text.
@@ -183,17 +189,21 @@ Constrained by [erasure](../../../docs/system/privacy-and-data-lifecycle.md#eras
   Without it, an erasure whose answer was lost could not be asked for again. (for TV-P3)
 - **TV-71** `eraseScope` does no codec work.
   Without it, a busy process or a damaged text could stop an erasure. (for TV-P3)
-- **TV-82** The store can erase chosen texts of a scope: it removes their frames and bases, as `eraseScope` does for all of them, and the scope itself is not erased. (not built) (for TV-P3)
-- **TV-83** After some texts of a scope are erased, every other text of it reads back exactly, also one stored as the difference from an erased one. (not built) (for TV-P1, TV-P3)
+- **TV-82** The store can erase chosen texts of a scope that is not erased: it removes their frames and bases, each then reads as `erased` and keeps what TV-69 names, and the scope stays live. (not built) (for TV-P3)
+- **TV-86** Erasing chosen texts that are already erased succeeds and changes nothing. (not built)
+  Without it, an erasure whose answer was lost could not be asked for again. (for TV-P3)
+- **TV-87** A damaged text does not stop the erasure of chosen texts, also when it is built on one of them; it goes on to read as `corrupt`. (not built)
+  Without it, a text that must go would stay because of another. (for TV-P1, TV-P3)
+- **TV-83** After some texts of a scope are erased, every other text of it that could be read before reads back exactly, under its own id, also one stored as the difference from an erased one. (not built) (for TV-P1, TV-P3)
 
 ## Services
 
 What this section is: [service list](../../../.agents/rules/service-structure.md#the-service-list). A statement no row names holds for the package as a whole.
 
-| Service               | Responsible for                                                                                              | Statements                                                                                                 | May call              | Not its job               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------- |
-| `TextEncodingService` | Compressing a text, making a delta against another, decoding and verifying a chain, within the memory permit | TV-1 to TV-3, TV-5 to TV-10, TV-13 to TV-15, TV-21, TV-23, TV-49, TV-51, TV-52, TV-80                      | none                  | Storing anything          |
-| `TextStoreService`    | Storing, reading and erasing the texts of one scope                                                          | TV-28 to TV-35, TV-42, TV-55, TV-58, TV-61, TV-63 to TV-66, TV-68 to TV-71, TV-76 to TV-79, TV-81 to TV-83 | `TextEncodingService` | Locking the scope (TV-27) |
+| Service               | Responsible for                                                                                              | Statements                                                                                                        | May call              | Not its job               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------- |
+| `TextEncodingService` | Compressing a text, making a delta against another, decoding and verifying a chain, within the memory permit | TV-1 to TV-3, TV-5 to TV-10, TV-13 to TV-15, TV-21, TV-23, TV-49, TV-51, TV-52, TV-80                             | none                  | Storing anything          |
+| `TextStoreService`    | Storing, reading and erasing the texts of one scope                                                          | TV-28 to TV-35, TV-42, TV-55, TV-58, TV-60 to TV-66, TV-68 to TV-71, TV-76 to TV-79, TV-81 to TV-83, TV-86, TV-87 | `TextEncodingService` | Locking the scope (TV-27) |
 
 ## Files
 
@@ -231,14 +241,16 @@ What this section is: [file list](../../../.agents/rules/service-structure.md#th
 
 The store is the authority for scopes and stored texts. The schema is [`src/store/stored-text.table.ts`](src/store/stored-text.table.ts) and the migrations of [`@offscreen/db`](../db/REQUIREMENTS.md).
 
-| Data          | Kept until                                      | Erased by                                       | Statements                   |
-| ------------- | ----------------------------------------------- | ----------------------------------------------- | ---------------------------- |
-| `text_scope`  | Never deleted: kept for its consumer's lifetime | `eraseScope` marks it erased                    | TV-37 to TV-39, TV-73        |
-| `stored_text` | Never deleted: kept for its consumer's lifetime | `eraseScope` removes its frame and base (TV-35) | TV-36 to TV-39, TV-55, TV-72 |
+| Data          | Kept until                                      | Erased by                                       | Statements                          |
+| ------------- | ----------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
+| `text_scope`  | Never deleted: kept for its consumer's lifetime | `eraseScope` marks it erased                    | TV-37 to TV-39, TV-73               |
+| `stored_text` | Never deleted: kept for its consumer's lifetime | `eraseScope` removes its frame and base (TV-35) | TV-36 to TV-39, TV-55, TV-72, TV-85 |
 
 - **TV-55** A stored text belongs to exactly one scope, an id its consumer names. (for TV-P4)
 - **TV-36** Every delta base, and every consumer reference to a stored text, is a foreign key that includes the scope, so PostgreSQL refuses a reference to a text of another scope. (for TV-P4)
 - **TV-37** Whichever role issues the change, PostgreSQL admits no change to a live text but its erasure: frame and base removed, every other column unchanged. (for TV-P2)
+- **TV-85** When the base of a live text is erased, PostgreSQL admits, beside the erasure of TV-37, that the text gets another frame, base and place in a chain; its id, scope, digest and size stay unchanged. (not built)
+  Without it, a text could not outlive the one it is built on (TV-83). (for TV-P1, TV-P3)
 - **TV-72** PostgreSQL admits no change to an erased text, whichever role issues it. (for TV-P3)
 - **TV-73** Whichever role issues the change, PostgreSQL admits no change to a scope but setting its erased mark once; the mark is never cleared. (for TV-P3)
 - **TV-74** PostgreSQL never admits a live text into an erased scope, whichever role inserts it, even from a writer that holds no lock. (for TV-P3)
@@ -265,7 +277,8 @@ The store is the authority for scopes and stored texts. The schema is [`src/stor
   A frame that requires more fails as corrupt instead of allocating. (for TV-P7)
 - **TV-42** **Limit:** `readTexts` reads at most 33 rows per chain. (for TV-P7)
 - **TV-76** **Limit:** `readTexts` holds at most 64 MiB of decoded ancestors per call. (for TV-P7)
-- **TV-77** **Limit:** the number of database statements `readTexts` issues does not grow with the number of ids. (for TV-P7)
+- **TV-77** **Limit:** the number of database statements `readTexts` issues does not grow with the number of ids.
+  Without it, a page of a hundred texts would wait for a hundred answers. (for TV-P8)
 
 | Policy value                                                                                                       | Value                                                                           | Serves                       |
 | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ---------------------------- |
@@ -275,29 +288,30 @@ The store is the authority for scopes and stored texts. The schema is [`src/stor
 ## Best effort
 
 - **TV-22** A delta is attempted to be much smaller than the full text when the base and the text share content.
-  A poor delta is permitted: `acceptDelta` lets the consumer store a full frame instead, and delta size never affects correctness. (for TV-P6)
+  A poor delta is permitted: the store keeps the full frame instead (TV-61), and delta size never affects correctness. (for TV-P6)
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Authorization             | TV-37, TV-38; who may read or erase a text is the consumers' question.                                 |
-| Untrusted input           | TV-5, TV-10, TV-20, TV-21, TV-23                                                                       |
-| Secrets and personal data | TV-18, TV-35, TV-84; an error of the database is another matter ([Open questions](#defects-to-fix)).   |
-| Concurrent calls          | TV-13, TV-14, TV-27, TV-57, TV-74                                                                      |
-| Repetition and retry      | TV-70; `putTexts` called twice stores twice, so whoever repeats a command sees to it that it does not. |
-| A dependency fails        | TV-14, TV-68, TV-78, TV-81                                                                             |
-| Atomicity                 | TV-78                                                                                                  |
-| Retention and erasure     | TV-35, TV-39, TV-69, TV-82, TV-83                                                                      |
-| Telemetry                 | None: the package writes no log, metric or trace.                                                      |
-| Paid or external calls    | None: it compresses in process and calls only the caller's PostgreSQL.                                 |
+| Concern                   | Answer                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Authorization             | TV-37, TV-38; who may read or erase a text is the consumers' question.                                            |
+| Untrusted input           | TV-5, TV-10, TV-20, TV-21, TV-23                                                                                  |
+| Secrets and personal data | TV-18, TV-35, TV-84; an error of the database: [defects](#defects-to-fix); encryption: [not here](#not-required). |
+| Concurrent calls          | TV-13, TV-14, TV-27, TV-57, TV-74                                                                                 |
+| Repetition and retry      | TV-70, TV-86; `putTexts` called twice stores twice, so whoever repeats a command sees to it that it does not.     |
+| A dependency fails        | TV-14, TV-68, TV-78, TV-81                                                                                        |
+| Atomicity                 | TV-78                                                                                                             |
+| Retention and erasure     | TV-35, TV-39, TV-69, TV-82, TV-83, TV-85 to TV-87                                                                 |
+| Telemetry                 | None: the package writes no log, metric or trace.                                                                 |
+| Paid or external calls    | None: it compresses in process and calls only the caller's PostgreSQL.                                            |
 
 ## Not required
 
 - Deciding which earlier text is a delta's base or is reused, what a text means, who may read it, and how writers of a scope are serialized: the consumers ([Document Collections](../../platform/document-collections/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md)).
 - Authorization: the consumers.
 - When erasure may happen, and who may ask for it: the consumers; for the whole system [it is open](../../../docs/system/privacy-and-data-lifecycle.md#not-required).
-- Finding the same words in another story or collection, such as in a copy: this package knows only the scope that it is asked about. Which copies must go with an original is a [question of Document Collections](../../platform/document-collections/REQUIREMENTS.md#questions-for-the-owner).
+- Finding the same words in another story or collection: this package knows only the scope that it is asked about. Where a text has to go everywhere, [Document Collections](../../platform/document-collections/REQUIREMENTS.md#erasure) finds its copies and has each erased (DC-169).
+- Encrypting stored texts: they are compressed, not encrypted, and whoever may read the tables can read them ([open question](#for-the-tech-lead-to-find-out)).
 - Derived copies of stored text, such as search projections: their owners keep them and dispose of them ([DC-67](../../platform/document-collections/REQUIREMENTS.md#invariants)).
 - Byte-identical frames for the same input across versions or settings. A stored text is identified by its id and checked by its digest, never by its payload bytes.
 - Bounding memory the caller holds (texts, frames, results), the inputs of waiting callers, unmetered calls, or a caller's operation that makes several codec calls. Such an operation takes a permit per call and can be refused partway through; the consumer bounds it.
@@ -308,7 +322,8 @@ The store is the authority for scopes and stored texts. The schema is [`src/stor
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** only all texts of a story or a collection can be erased, not one of them. [Document Collections](../../platform/document-collections/REQUIREMENTS.md#erasure) needs one: when a single text has to go, and when part of an erased collection stays for a story that uses it. The database would already let one be erased, but every version kept as the difference from it could then no longer be read. TV-37 also refuses to store such a version anew in its place. Decides: the tech lead, how. Waits: TV-P3, TV-82, TV-83.
+- **Defect:** only all texts of a story or a collection can be erased, not one of them. [Document Collections](../../platform/document-collections/REQUIREMENTS.md#erasure) needs one: when a single text has to go, and when part of an erased collection stays for a story that uses it. The database would already let one be erased, but every version kept as the difference from it could then no longer be read. Target: those versions are stored anew under their own ids, with the same words. TV-37 forbids that today; TV-85 is the one exception it gets, and a wrong frame would still read as `corrupt`, never as other words. Decides: the tech lead, how. Waits: TV-P2, TV-P3, TV-37, TV-82, TV-83, TV-85 to TV-87.
+- **Defect:** a write can fail because a delta is refused. When the delta is under a quarter of the text, no full frame is prepared (TV-79). If the base then takes no further text, `putTexts` compresses the whole text itself, while others wait for the lock, and rejects with `CodecBusyError` when the text is over the admission threshold and the codec is full. Recommended: `prepareText` always gives the full frame of a text over that threshold. Decides: the tech lead, how. Waits: TV-P8, TV-62, TV-79.
 - **Defect:** when the database refuses a statement, its error can hold the words of the text that was being stored. It is a defect of [db](../db/REQUIREMENTS.md#open-questions) (DB-67) for every package.
 
 ### Questions for the owner
@@ -318,6 +333,7 @@ None was found.
 ### For the tech lead to find out
 
 - **Needs clarification:** how much can one read cost at most? The limits of a chain count the size of the new text only (TV-11), so a short text that was cut from one of 8 MiB is kept as a difference, and reading it reads the long one too. Nor does anything here limit how many texts one call asks for, and it holds the stored form of all of them at once, with their ancestors. Recommended: count the size of the root as well, and state who limits the number. Decides: the tech lead. Waits: TV-P7, TV-11, TV-61.
-- **Needs clarification:** who needs the digest and the size of an erased text? The [system](../../../docs/system/privacy-and-data-lifecycle.md#erasure) permits them to remain, but whoever can read the database and guesses a short text could check the guess with the digest. Only the id and the state are needed to say that a text was erased. Recommended: remove both unless a consumer needs them. Decides: the tech lead. Waits: TV-69.
+- **Needs clarification:** should the digest of a text stay when the text is erased? The [system](../../../docs/system/privacy-and-data-lifecycle.md#erasure) permits it. But a digest without a secret part lets anybody who can read the database check a guess at a short text, and shows that two owners had the same words. Nothing needs it to keep the text away: that is the id and the state. Recommended: remove it with the text, once the copies are found (DC-169), and keep the size, which the lists of documents and working files read. The list of documents for a consumer reads the digest too (DC-135) and has to do without. Decides: the tech lead. Waits: TV-37, TV-69.
+- **Needs clarification:** are the texts encrypted where they are stored? No page asks for it, and none says that the disk or the backups of the database are encrypted. Recommended: the platform encrypts both, as hosted databases do, and the system page says so; not this package, because the search texts of Document Collections hold the same words beside it. Decides: the tech lead. Waits: nothing here.
 - **Needs clarification:** who uses the codec without the store? No package calls `createTextEncoding`, `deltaAllowed` or `acceptDelta`, reads `CHAIN_POLICY` or passes a policy of its own; `MAX_TEXT_BYTES` is read only by a test of Document Collections. So nobody was found either who needs a root entry that loads no database module. Recommended: ask it of each when the next consumer comes, and remove none before that. Decides: the tech lead; the owner before one is removed. Waits: TV-25, TV-45.
-- **Needs clarification:** what goes wrong when more than 16 texts are built on one, or when a later one of several equal texts is found instead of the first? No reason was found for either. Decides: the tech lead. Waits: TV-11, TV-33.
+- **Needs clarification:** what goes wrong when a later one of several equal texts is found instead of the first? No reason was found. Decides: the tech lead. Waits: TV-33.
