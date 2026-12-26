@@ -141,7 +141,7 @@ Work management organizes effort; it is not the engineering method. We use the o
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | **Initiative**      | A large outcome reached through several epics or design proposals                                                                     | Only when several of them must converge on one demonstrable result |
 | **Design proposal** | The work of exploring requirements and design for significant work (an RFC). Its output is a baseline: approved requirements and ADRs | Level 3; level 2 when a decision needs a durable home              |
-| **Epic**            | The issues that implement one approved design increment, with their own integration branch                                            | When an increment needs several issues                             |
+| **Epic**            | The issues that implement one approved design increment, landing on `main` one pull request at a time                                 | When an increment needs several issues                             |
 | **Issue**           | One independently mergeable, verifiable outcome. **The basic unit of work**                                                           | Always                                                             |
 | **Subtask**         | One bounded piece of an issue, assigned to one developer or agent (`T01`, `T02`…)                                                     | When an issue is split for parallel or delegated work              |
 
@@ -207,13 +207,13 @@ Roles are responsibilities, not people, clients or models. One agent may hold se
 | Baseline approval | Owner                                   | The requirements and ADRs as the target to build and accept against | Starting construction                                           |
 | Selection         | Owner                                   | Starting a named issue or batch and its routine lifecycle           | Successor work, unassigned heavy proof, live or paid operations |
 | Review verdict    | Independent reviewer                    | Nothing by itself; it is an input to the next decision              | Anything                                                        |
-| Merge             | Coordinator, integrator                 | Integrating verified source into its target                         | Runtime certification or exposure                               |
+| Merge             | Owner for `main`; integrator elsewhere  | Integrating verified source into its target                         | Runtime certification or exposure                               |
 | Acceptance        | Owner, or the test lead where delegated | The exact revision at the evidence level presented                  | Later revisions; missing proof treated as PASS                  |
 | Release           | Owner                                   | Making a capability available to users                              | Anything beyond that capability                                 |
 
 ## Branches and integration
 
-`main` is the trunk. Each issue has its own short-lived branch and linked worktree. An epic has an integration branch that its issues merge into, and that branch merges to `main` at coherent checkpoints. `main` changes only through a pull request that the owner merges by hand. Merges to an epic branch are serialized under a lock. Every merge passes the structure gate taken from the target's own copy. [Git lifecycle](.agents/rules/git-lifecycle.md) owns the procedure.
+`main` is the trunk. Each issue has its own short-lived branch and linked worktree. `main` changes only through a pull request that the owner merges by hand. Each issue is one pull request: one change of one kind, small enough to follow by scrolling. Larger work is an epic, planned as a sequence of them. Only an epic whose steps cannot each leave `main` working has an integration branch, which reaches `main` at coherent checkpoints; merges to it are serialized under a lock. Every merge passes the structure gate taken from the target's own copy. [Pull requests](.agents/rules/pull-requests.md) owns their kinds, size, splitting and description, and [Git lifecycle](.agents/rules/git-lifecycle.md) the procedure.
 
 ## Verification and validation
 
@@ -250,8 +250,8 @@ Roles are responsibilities, not people, clients or models. One agent may hold se
 | Design proposal             | The work item that explores and proposes a baseline for significant work (an RFC)           |
 | Design review               | An independent technical review of a design proposal                                        |
 | Developer                   | The role that builds and simplifies the implementation                                      |
-| Epic                        | The issues implementing one approved design increment, with an integration branch           |
-| Epic branch                 | The integration branch of an epic                                                           |
+| Epic                        | The issues implementing one approved design increment, landing one pull request at a time   |
+| Epic branch                 | The integration branch of an epic whose steps cannot each leave `main` working              |
 | Increment                   | The smallest coherent useful outcome delivered by one pass through the lifecycle            |
 | Initiative                  | A large outcome reached through several epics or design proposals                           |
 | Integrator                  | The role that serializes merges to shared branches and edits to shared records              |
@@ -262,6 +262,7 @@ Roles are responsibilities, not people, clients or models. One agent may hold se
 | Merge                       | Integrating a branch into its target                                                        |
 | Plan review                 | An independent check that a plan meets the Definition of Ready                              |
 | Prototype                   | A small executable experiment that settles an uncertain design question                     |
+| Pull request                | One issue's change to `main`, of one kind, read and merged by the owner                     |
 | Qualification testing       | System-level verification of an integrated increment (12207)                                |
 | Requirement ID              | The stable identifier of one component requirement statement (`TV-7`), named by its tests   |
 | Rigor level                 | The tailored depth of process for a piece of work                                           |

@@ -141,7 +141,7 @@ The reviewer reads the **resulting** mechanism, not only the diff and not the au
   - Never force-push or switch the primary checkout.
   - Never overwrite, stash away or discard work you did not create.
   - Each issue gets its own linked worktree, and closing the issue removes that worktree and deletes its branch ([lifetime](.agents/rules/git-lifecycle.md#worktree-and-branch-lifetime)). Keeping one needs a named, exceptional reason.
-  - **`main` changes only through a pull request that the owner merges by hand on GitHub** ([procedure](.agents/rules/git-lifecycle.md#pull-request-to-main)). Open it, bring its CI to green, hand over the link. Never merge one, enable auto-merge, push to `main` or change its protection. Merges into an epic branch take its merge lock.
+  - **`main` changes only through a pull request that the owner merges by hand on GitHub** ([procedure](.agents/rules/git-lifecycle.md#pull-request-to-main)). Each is one change of one kind, small enough for the owner to follow by scrolling, planned before it is built ([pull requests](.agents/rules/pull-requests.md)). Open it, bring its CI to green, hand over the link. Never merge one, enable auto-merge, push to `main` or change its protection. Merges into an epic branch take its merge lock.
   - Read the [commit policy](.agents/rules/git-commits.md) before committing.
 - **Verify the exact target before changing anything.** Safe, bounded, provider-free local experiments are already allowed ([resource authority](.agents/rules/decision-rights.md#resource-authority-and-live-operations)).
 - **Report evidence exactly.** PASS, FAIL and NOT RUN are different claims, and so are a merge, verification at a checkpoint and owner acceptance.
@@ -168,8 +168,8 @@ This file is the only one always loaded. Load only what the task needs.
 | Recording, superseding or auditing a decision record (ADR), or approving a baseline with a consequential choice | [Decision records](.agents/rules/decision-records.md) |
 | Doing one issue end to end | [Issue workflow](.agents/skills/issue-workflow/SKILL.md) |
 | Choosing specialist roles, briefing or handing off | [Roles](.agents/references/roles.md) |
-| Planning issues and subtasks | [Planning](.agents/references/planning.md) |
-| Coordinating a selected issue or epic, or merging | [Coordination](.agents/references/coordination.md), [Git lifecycle](.agents/rules/git-lifecycle.md) |
+| Planning issues and subtasks | [Planning](.agents/references/planning.md), [pull requests](.agents/rules/pull-requests.md) |
+| Coordinating a selected issue or epic, opening a pull request, or merging | [Coordination](.agents/references/coordination.md), [Git lifecycle](.agents/rules/git-lifecycle.md), [pull requests](.agents/rules/pull-requests.md) |
 | Developer on one assigned subtask | The subtask, its named anchors, and [planning: subtasks](.agents/references/planning.md#subtasks) |
 | Plan review before selection | [Plan review](.agents/rules/review-policy.md#plan-review) |
 | Review of a design or built result | [Review policy](.agents/rules/review-policy.md); for designs, [design review](.agents/rules/design.md#independent-design-review) |

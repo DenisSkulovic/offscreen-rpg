@@ -49,6 +49,7 @@ Strict formats and strict patterns are what makes this project succeed. A little
 | Product, technical, operations pages | [Documentation](documentation.md), which links the rule of each type                                                  | `pnpm docs:check`, review                                     |
 | Decision record                      | [Decision records](decision-records.md)                                                                               | `pnpm docs:check`, review                                     |
 | Work item                            | [Work layout](../../work/README.md#layout), with the [issue record](../skills/issue-workflow/assets/issue-record.md)  | `pnpm check:work`, review                                     |
+| Pull request                         | [Pull requests](pull-requests.md), with its [template](../../.github/pull_request_template.md)                        | Review                                                        |
 | Commit                               | [Commit messages](git-commits.md)                                                                                     | The `commit-msg` hook                                         |
 
 An artifact that fits no row has no format yet. Raise that before you write one.

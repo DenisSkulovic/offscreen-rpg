@@ -166,7 +166,7 @@ The rules in this repository, this one above all, **stand above every pattern ob
 
 1. **Notice it.** Before you write in a file or package, compare it with this rule. Do not infer "the convention here" from the code.
 2. **Never copy it.** New operations in a package that does not comply yet are written as services from the first line, with a module to create them, even when every neighbour is a loose function. How often a pattern occurs gives it no standing.
-3. **Reshape what you change.** A change to an operation's steps, queries, decisions or parameters moves that operation to this structure in the same issue, with behavior unchanged except for what was asked. Only a changed value, message or type may stay in place.
+3. **Reshape what you change.** A change to an operation's steps, queries, decisions or parameters moves that operation to this structure, in a [refactoring of its own](pull-requests.md#one-pull-request-one-change) that lands just before it, or with it when the move is small, with behavior unchanged except for what was asked. Only a changed value, message or type may stay in place.
 4. **Raise the rest.** Name every other violation you met, with its path, the rule it breaks and what should replace it: in your handoff if you are a developer or reviewer, to the owner if you speak with them. Whoever coordinates records it in the open work item that owns that package's conversion, or opens an issue. Silence about a violation you saw is itself a finding.
 5. **When a rule and the code disagree about behavior,** the requirements decide, not the code and not this rule. When a rule itself looks wrong, say so and argue; until the owner changes it, follow it.
 

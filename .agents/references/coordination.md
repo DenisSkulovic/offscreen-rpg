@@ -45,7 +45,7 @@ For each subtask verification record:
 
 ## Closing the issue
 
-When the issue's own gate passes, archive the issue record in the same selection, transfer outstanding epic obligations to the epic plan without marking them passed, reconcile catalogs and inbound links, and merge into the recorded target under [closing an issue](../rules/git-lifecycle.md#closing-an-issue). An epic's issue merges into its epic branch, never `main`. Before starting, check the target (`git ls-tree -r --name-only <target> work/archive/`) so an archived issue is not rerun. If indispensable issue-level verification is pending, record **In verification**, keep the worktree and do not merge. When a merge releases a dependent, prioritize it. Retire the clean merged worktree afterwards. No automatic next issue.
+When the issue's own gate passes, archive the issue record in the same selection, transfer outstanding epic obligations to the epic plan without marking them passed, reconcile catalogs and inbound links, and merge into the recorded target under [closing an issue](../rules/git-lifecycle.md#closing-an-issue). That target is `main`, through a [pull request](../rules/pull-requests.md), unless the epic has an epic branch. Before starting, check the target (`git ls-tree -r --name-only <target> work/archive/`) so an archived issue is not rerun. If indispensable issue-level verification is pending, record **In verification**, keep the worktree and do not merge. When a merge releases a dependent, prioritize it. Retire the clean merged worktree afterwards. No automatic next issue.
 
 Never claim Done from a structural check, a developer's completion or a commit count. Guards detect structural defects, not semantic correctness.
 

@@ -44,6 +44,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [verification](rules/verification.md)                      | Test levels, verification points, retiring code and tests, verification records   |
 | [runtime-evidence](rules/runtime-evidence.md)              | When to consult logs, traces, metrics, workflow history and recorded model calls, and which answers what |
 | [git-lifecycle](rules/git-lifecycle.md)                    | Branches, worktrees, locked merges, the structure gate at merge, issue closure    |
+| [pull-requests](rules/pull-requests.md) | What one pull request to `main` holds: its kind, size, splitting, order, description and comments |
 | [git-commits](rules/git-commits.md)                        | Commit message format and evidence                                                |
 | [documentation](rules/documentation.md)                    | Requirement sets, current-state editing, page structure, retrieval, reconciliation |
 | [product-documentation](rules/product-documentation.md)    | Product document types, boundaries and the compliance audit                        |
