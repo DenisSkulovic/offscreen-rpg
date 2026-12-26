@@ -3,7 +3,9 @@
 // script made by the latest `h.storyteller(...)` unless `execute` binds another one.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import { Client, type WorkflowClientInterceptor } from '@temporalio/client';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { deferred } from '../../fixtures/deferred.js';
 import {
   provisionDurable,
   startTemporal,
@@ -11,6 +13,7 @@ import {
 } from '../../fixtures/durable-harness.js';
 import {
   STORY_RECOVERY_SCHEDULE_ID,
+  storyAttemptWorkflowId,
   StoryWorkflowClient,
 } from '../../../src/worker/index.js';
 import {
@@ -41,12 +44,123 @@ async function admit(h: DurableHarness, owner: Participant) {
   return { storyId: started.storyId, attemptId };
 }
 
+/** The attempt's Workflow, started on a live Worker that is held just before its first model call. */
+async function held(
+  h: DurableHarness,
+  attemptId: string,
+  workflows: StoryWorkflowClient,
+) {
+  const reached = deferred();
+  const gone = deferred();
+  h.internals.bind(h.storyteller(submitting({ text: 'Held.' })), {
+    beforeCall: 1,
+    reached: () => {
+      reached.resolve(undefined);
+    },
+    gone: gone.promise,
+  });
+  await workflows.startAttempt(attemptId);
+  await reached.promise;
+  return {
+    release: () => {
+      gone.resolve(undefined);
+    },
+  };
+}
+
+function execution(host: TemporalHost, attemptId: string) {
+  return host.env.client.workflow.getHandle(storyAttemptWorkflowId(attemptId));
+}
+
+async function eventsOf(host: TemporalHost, attemptId: string) {
+  const history = await execution(host, attemptId).fetchHistory();
+  return history.events ?? [];
+}
+
+const statusOf = async (host: TemporalHost, attemptId: string) =>
+  (await execution(host, attemptId).describe()).status.name;
+
+/** A three-hundredth of the run timeout that Story Play asks for, so a case can wait for it. */
+const hurried: WorkflowClientInterceptor = {
+  startWithDetails: (input, next) =>
+    next({
+      ...input,
+      options: {
+        ...input.options,
+        workflowRunTimeout: Number(input.options.workflowRunTimeout) / 300,
+      },
+    }),
+};
+
 let temporal: TemporalHost;
 beforeAll(async () => {
   temporal = await startTemporal({ losesWorkers: true });
 });
 afterAll(async () => {
   await temporal.close();
+});
+
+// The limits are the Workflow's own here: this file's other server shortens the sign of life.
+describe('the limits of an execution', () => {
+  let real: TemporalHost;
+  let h: DurableHarness;
+  beforeAll(async () => {
+    real = await startTemporal();
+    h = await provisionDurable(real);
+  });
+  afterAll(async () => {
+    await h.cleanup();
+    await real.close();
+  });
+
+  it('SP-261 a cancelled execution waits for the step it is running', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await admit(h, owner);
+    const workflows = new StoryWorkflowClient(real.env.client, h.taskQueue);
+    const step = await held(h, attemptId, workflows);
+
+    try {
+      await execution(real, attemptId).cancel();
+      await expect
+        .poll(async () =>
+          (await eventsOf(real, attemptId)).some(
+            (event) => event.activityTaskCancelRequestedEventAttributes,
+          ),
+        )
+        .toBe(true);
+      assert.equal(await statusOf(real, attemptId), 'RUNNING');
+    } finally {
+      step.release();
+    }
+    await expect.poll(() => statusOf(real, attemptId)).not.toBe('RUNNING');
+  }, 20_000);
+
+  // About 3 s: the run timeout of 15.5 minutes, cut to a three-hundredth.
+  it('SP-262 an execution that cannot go on ends in time, and recovery ends its attempt', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await admit(h, owner);
+    const client = new Client({
+      connection: real.env.connection,
+      namespace: real.env.namespace ?? 'default',
+      dataConverter: real.dataConverter,
+      interceptors: { workflow: [hurried] },
+    });
+    const workflows = new StoryWorkflowClient(client, h.taskQueue);
+    const step = await held(h, attemptId, workflows);
+
+    try {
+      await expect
+        .poll(() => statusOf(real, attemptId), { timeout: 10_000 })
+        .toBe('TIMED_OUT');
+      await h.runRecovery();
+      assert.deepEqual(await h.awaitEnd(attemptId), {
+        state: 'failed',
+        reason: 'model_failure',
+      });
+    } finally {
+      step.release();
+    }
+  }, 30_000);
 });
 
 describe('a start that failed after commit', () => {
@@ -114,6 +228,23 @@ describe('durable recovery', () => {
     assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
   });
 
+  // About 3 s: the step is held for longer than the file's shortened limit of 2 s.
+  it('SP-260 a step that takes longer than the limit is not taken as lost while its Worker gives its sign of life', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await admit(h, owner);
+    const workflows = new StoryWorkflowClient(temporal.env.client, h.taskQueue);
+    const step = await held(h, attemptId, workflows);
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    step.release();
+
+    await execution(temporal, attemptId).result();
+
+    const tries = (await eventsOf(temporal, attemptId)).flatMap(
+      (event) => event.activityTaskStartedEventAttributes?.attempt ?? [],
+    );
+    assert.deepEqual(tries, [1]);
+  }, 20_000);
+
   it('SP-110 every Worker keeps one recovery schedule at start, and a later one brings its interval up to date', async () => {
     const client = new StoryWorkflowClient(temporal.env.client, 'recovery');
     await client.keepRecoverySchedule({ intervalMs: 3_600_000 });
@@ -135,11 +266,6 @@ it.todo(
 );
 it.todo(
   'SP-244 a file read before the loss of a Worker can be changed after it',
-);
-it.todo('SP-260 a step whose Worker gives no sign of life is run elsewhere');
-it.todo('SP-261 a cancelled execution waits for the step it is running');
-it.todo(
-  'SP-262 an execution that cannot go on ends in time, and recovery ends its attempt',
 );
 it.todo('SP-263 a step whose stored payload is gone is not tried again');
 

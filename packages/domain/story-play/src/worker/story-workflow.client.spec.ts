@@ -135,9 +135,7 @@ it('SP-50 an attempt is one Workflow under its own id, and may start again only 
   await client.startAttempt('a1');
   const [[, type, options] = []] = calls;
   assert.equal(type, 'storyAttemptWorkflow');
-  const { workflowRunTimeout, ...rest } = startOptions.parse(options);
-  // One day, after which recovery takes an unknown run as ended (SP-111).
-  assert.equal(workflowRunTimeout, 86_400_000);
+  const { workflowRunTimeout: _, ...rest } = startOptions.parse(options);
   assert.deepEqual(rest, {
     workflowId: 'story-attempt-a1',
     taskQueue: 'queue',
@@ -226,4 +224,10 @@ it('SP-114 a scheduled pass is ended after ten minutes', async () => {
   assert.equal(action.workflowRunTimeout, 600_000);
 });
 
-it.todo('SP-262 an attempt is started with the time its execution may take');
+it('SP-262 an attempt is started with the time its execution may take', async () => {
+  const { calls, client } = clientOver();
+  await client.startAttempt('a1');
+  const [[, , options] = []] = calls;
+  // 15.5 minutes, after which recovery also takes an unknown run as ended (SP-111).
+  assert.equal(startOptions.parse(options).workflowRunTimeout, 930_000);
+});

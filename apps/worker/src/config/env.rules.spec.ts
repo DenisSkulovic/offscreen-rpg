@@ -294,9 +294,9 @@ test.each([
   assert.equal(message, invalid('TEMPORAL_HISTORY_RETENTION'));
 });
 
-// 7 days are 5 days of expiry, one day for the longest run and one day for the deletion.
+// 7 days are the longer period, 15.5 minutes for the longest run and one day for the deletion.
 test.each([
-  { history: '1d', payload: '432000s' },
+  { history: '1d', payload: '517470s' },
   { history: '3d', payload: '5d' },
 ])(
   'WRK-68 an expiry of $payload is inside the bound of 7 days',
@@ -310,8 +310,8 @@ test.each([
 );
 
 test.each([
-  { history: '1d', payload: '432001s' },
-  { history: '1d', payload: '121h' },
+  { history: '1d', payload: '517471s' },
+  { history: '1d', payload: '144h' },
   { history: '6d', payload: '5d' },
 ])(
   'WRK-68 a history of $history with an expiry of $payload passes the bound and is refused',
@@ -327,16 +327,16 @@ test.each([
   },
 );
 
-// A run takes a day at most, and its history of one day follows.
+// A run takes 15.5 minutes at most, and its history of one day follows.
 test('WRK-69 an expiry later than the run and its history is accepted', () => {
-  const given = { ...release('staging'), ...periods('1d', '172801s') };
+  const given = { ...release('staging'), ...periods('1d', '87331s') };
 
   const config = readWorkerConfig(given);
 
-  assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 172_801);
+  assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 87_331);
 });
 
-test.each([{ payload: '172800s' }, { payload: '172799s' }])(
+test.each([{ payload: '87330s' }, { payload: '87329s' }])(
   'WRK-69 an expiry of $payload, not later than the run and its history, is refused',
   ({ payload }) => {
     const given = { ...release('production'), ...periods('1d', payload) };
