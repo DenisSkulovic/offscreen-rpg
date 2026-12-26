@@ -80,7 +80,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB apply
    ```
 
-   Expected: every release reports deployed. The migration Job completed before the applications changed. Repeating the step changes nothing.
+   Expected: every release reports deployed. The migration Job completed before the applications changed. Repeating the step after a success changes nothing. **After a failure, never repeat it with the same digests:** it passes over the failed release and brings in the new applications without their migration. Take the [way back](#back-out).
 
 ## Verification
 
@@ -115,7 +115,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 
 - **Before step 4:** nothing has changed except images in the registry.
 - **After step 4:** the schema is never rewound. If the applications fail, either repair forward with a new build through this runbook, or, if the previous version is compatible with the migrated schema, [roll back](roll-back.md). Never remove a release, delete the cluster or reset the database to back out.
-- **The migration Job failed or its outcome is unknown:** the applications were not changed. Keep the Job, its Pod and its logs; the Job is never retried. Escalate. A new attempt is a new image digest, after the outcome is reconciled against the migration ledger.
+- **The migration Job failed or its outcome is unknown:** the applications were not changed. Keep the Job, its Pod and its logs, and save the log now, because the cluster deletes the Job after 7 days; the Job is never retried. Escalate. A new attempt is a new image digest, after the outcome is reconciled against the migration ledger.
 
 ## Escalation
 

@@ -38,7 +38,7 @@ test('IMG-1 images build from the pinned base, package manager and lockfile, pru
   assert.match(read('package.json'), /"packageManager": "pnpm@11\.19\.0"/);
 });
 
-test('IMG-2 only the build identity is a build argument; no secret or origin is baked in', () => {
+test('IMG-2 IMG-6 only the build identity is a build argument; no secret or origin is baked in', () => {
   for (const [name, full] of Object.entries(DOCKERFILES)) {
     const text = full.replace(/^\s*#.*$/gm, '');
     const args = [...text.matchAll(/^ARG (\w+)/gm)].map((m) => m[1]);
@@ -56,7 +56,7 @@ test('IMG-2 only the build identity is a build argument; no secret or origin is 
   }
 });
 
-test('IMG-3 runtime images run as a nonroot numeric user with a direct node command', () => {
+test('IMG-3 IMG-13 runtime images run as a nonroot numeric user with a direct node command', () => {
   assert.match(DOCKERFILES.api, /^USER 1000:1000$/m);
   assert.match(
     DOCKERFILES.api,
@@ -131,7 +131,7 @@ test('IMG-6 the Web image is the standalone output with no baked API origin', ()
   assert.match(nextConfig, /PHASE_DEVELOPMENT_SERVER/);
 });
 
-test('IMG-2 the build context excludes secrets, VCS, build output and non-image trees', () => {
+test('IMG-14 the build context excludes secrets, VCS, build output and non-image trees', () => {
   const ignore = read('.dockerignore')
     .split('\n')
     .map((line) => line.trim())
@@ -164,7 +164,20 @@ test('IMG-2 the build context excludes secrets, VCS, build output and non-image 
   }
 });
 
-test.todo('IMG-7 the Worker image is built like the others');
+test.todo(
+  'IMG-4 the API image holds no source or test of the packages it uses',
+);
+test.todo(
+  'IMG-7 the Worker image is built like the others, with its Workflows as a bundle',
+);
+test.todo('IMG-9 one command publishes the images and reports their digests');
+test.todo('IMG-8 a build without its source revision fails');
+test.todo(
+  'IMG-12 the API image carries the starter content and the built-in Storytellers',
+);
+test.todo(
+  'IMG-14 the build context has no environment file or key in any folder',
+);
 
 test('IMG-8 every image carries its source revision', () => {
   for (const [name, text] of Object.entries(DOCKERFILES)) {
