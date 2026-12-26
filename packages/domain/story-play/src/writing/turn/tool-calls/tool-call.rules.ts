@@ -12,6 +12,15 @@ export interface StoredOutcome {
 
 type Invoked = Awaited<ReturnType<LocalToolBinding['invoke']>>;
 
+/** The tool that ends a turn: its effect is the seal of the attempt. */
+export const SUBMIT = 'submit';
+
+/** What an accepted submission answers, for one that is not run again (SP-248). */
+export const decideSealedSubmission = (attemptId: string): Invoked => ({
+  outcome: { kind: 'ok', output: { sealed: true } },
+  disposition: { kind: 'known-applied', receiptRef: attemptId },
+});
+
 const SYNTHESIZED: ToolOutcome = { kind: 'ok', output: 'done' };
 
 export const digestCall = (tool: string, input: unknown): string =>
@@ -60,6 +69,22 @@ export function describeResult(
     outcome: kept ? outcome : undefined,
   };
 }
+
+/** A copy cancelled from outside, not withdrawn, that had no effect: the call has not run (SP-57). */
+export const isAbandoned = (
+  outcome: ToolOutcome,
+  wasWithdrawn: boolean,
+): boolean =>
+  !wasWithdrawn && outcome.kind === 'cancelled' && outcome.effect === 'none';
+
+/** A read changes nothing, so its record without a result has no answer yet (SP-57). */
+export const isUnanswered = (
+  kind: LocalToolBinding['kind'] | undefined,
+  {
+    state,
+    resultTextId,
+  }: { readonly state: string; readonly resultTextId: string | null },
+): boolean => kind === 'read' && state === 'applied' && resultTextId === null;
 
 /** SP-204: the agent gets no result of work that finished after its story was erased. */
 export const decideErasedAnswer = (

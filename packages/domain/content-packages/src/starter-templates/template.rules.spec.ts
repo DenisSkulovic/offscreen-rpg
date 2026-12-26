@@ -34,7 +34,7 @@ test('CPK-13 five synthetic templates match a hand-computed digest vector', () =
   assert.equal(new Set(prepared.map((t) => t.digest)).size, 5);
 });
 
-test('CPK-14 the digest counts the body in bytes and keeps a byte order mark', () => {
+test('CPK-13 the digest counts the body in bytes and keeps a byte order mark', () => {
   const body = '\uFEFFé😀\n';
   const [first] = validateTemplates(catalogue, bodies(encode(body)));
   assert.equal(first?.text, body);
@@ -59,7 +59,7 @@ test('CPK-6 a prepared template is its key, version, title, summary, text and di
   );
 });
 
-test('CPK-7 CPK-9 a body of 24000 UTF-16 units is accepted and one more is refused', () => {
+test('CPK-9 a body of 24000 UTF-16 units is accepted and one more is refused', () => {
   assert.doesNotThrow(() =>
     validateTemplates(catalogue, bodies(encode('a'.repeat(24000)))),
   );
@@ -74,7 +74,7 @@ test('CPK-7 CPK-9 a body of 24000 UTF-16 units is accepted and one more is refus
   );
 });
 
-test('CPK-7 CPK-9 templates refuse malformed, NUL, blank and missing input', () => {
+test('CPK-7 templates refuse malformed, NUL, blank and missing input', () => {
   assert.throws(
     () =>
       validateTemplates(

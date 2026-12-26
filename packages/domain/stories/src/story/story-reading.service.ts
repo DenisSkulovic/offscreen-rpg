@@ -61,7 +61,7 @@ export class StoryReadingService {
     return await this.stories.findLibraryId(tx, storyId);
   }
 
-  /** STY-50: the story's current configuration revision, or `undefined` when no such story exists. Takes no lock. */
+  /** STY-7: the story's current configuration revision, or `undefined` when no such story exists. Takes no lock. */
   async readConfigurationRevision(
     tx: Db | Tx,
     storyId: string,

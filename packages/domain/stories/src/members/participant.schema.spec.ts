@@ -20,7 +20,7 @@ test('STY-25 a capability check asks for read or play and nothing else', () => {
   }
 });
 
-test('STY-26 a member change names a story UUID and a user id of 1 to 256 characters, and nothing else', () => {
+test('STY-26 STY-68 a member change names a story UUID and a user id of 1 to 256 characters, and nothing else', () => {
   const ok = (value: unknown) => memberTargetSchema.safeParse(value).success;
   assert.equal(ok({ ...target, userId: 'u'.repeat(256) }), true);
   for (const value of [
@@ -33,7 +33,7 @@ test('STY-26 a member change names a story UUID and a user id of 1 to 256 charac
   }
 });
 
-test('STY-24 STY-26 a capability change states all three capabilities as booleans', () => {
+test('STY-26 a capability change states all three capabilities as booleans', () => {
   const ok = (value: unknown) => capabilitiesSchema.safeParse(value).success;
   assert.equal(ok(grants), true);
   for (const change of [

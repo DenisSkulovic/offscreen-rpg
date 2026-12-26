@@ -15,10 +15,20 @@ export interface BriefedToolContext {
   readonly nextPolicy: Pick<StepPolicy, 'steps' | 'toolCalls' | 'tokens'>;
 }
 
+/** A file of the workspace the Storyteller has read, and how it stood then; times are ISO 8601. */
+export interface FileRead {
+  readonly path: string;
+  readonly readAt: string;
+  readonly modifiedAtRead: string;
+  readonly scope?: string;
+}
+
 /** The turn a tool is bound to. */
 export interface ToolScope extends BriefedToolContext {
   readonly attempt: RunningAttempt;
   readonly signal: AbortSignal;
+  /** The files read, by path: those given to the call that runs. */
+  readonly filesRead: Map<string, FileRead>;
 }
 
 /** A tool of the Storyteller, or a group of them, bound anew for each turn. */

@@ -12,7 +12,7 @@ import {
 
 const item = { key: 'tide', version: 1, digest: 'a'.repeat(64) };
 
-test('CPK-2 CPK-5 a recorded item with its digest answers whether it is listed', () => {
+test('CPK-3 a recorded item with its digest answers whether it is listed', () => {
   for (const listed of [true, false]) {
     assert.equal(
       requireInventoryEntry(
@@ -25,7 +25,7 @@ test('CPK-2 CPK-5 a recorded item with its digest answers whether it is listed',
   }
 });
 
-test('CPK-2 an item with no entry of its kind, key and version is unrecorded', () => {
+test('CPK-20 an item with no entry of its kind, key and version is unrecorded', () => {
   for (const fields of [{ kind: 'experience' }, { key: 'b' }, { version: 2 }]) {
     assert.throws(
       () =>
@@ -42,7 +42,7 @@ test('CPK-2 an item with no entry of its kind, key and version is unrecorded', (
   }
 });
 
-test('CPK-2 CPK-14 an item whose digest differs from its entry is a mismatch', () => {
+test('CPK-21 an item whose digest differs from its entry is a mismatch', () => {
   assert.throws(
     () =>
       requireInventoryEntry(inventoryOf(inventoryEntry()), 'template', {
@@ -56,7 +56,7 @@ test('CPK-2 CPK-14 an item whose digest differs from its entry is a mismatch', (
   );
 });
 
-test('CPK-2 a listed entry with no matched item is incomplete; a delisted one needs none', () => {
+test('CPK-22 a listed entry with no matched item is incomplete; a delisted one needs none', () => {
   assert.throws(
     () => {
       requireListedItems(inventoryOf(inventoryEntry()), new Set());
@@ -78,7 +78,7 @@ test('CPK-2 a listed entry with no matched item is incomplete; a delisted one ne
   });
 });
 
-test('CPK-3 CPK-5 only the listed items are selected, in the order they were read', () => {
+test('CPK-3 only the listed items are selected, in the order they were read', () => {
   const read = ['c', 'a', 'b'].map((key) => ({ ...item, key }));
   const inventory = inventoryOf(
     inventoryEntry({ key: 'a' }),
@@ -91,7 +91,7 @@ test('CPK-3 CPK-5 only the listed items are selected, in the order they were rea
   );
 });
 
-test('CPK-2 CPK-17 one unrecorded or unmatched item refuses the whole selection', () => {
+test('CPK-2 CPK-20 CPK-21 one unrecorded or unmatched item refuses the whole selection', () => {
   const inventory = inventoryOf(inventoryEntry());
   assert.throws(
     () => selectListed(inventory, [item, { ...item, key: 'new' }]),

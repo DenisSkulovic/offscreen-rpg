@@ -39,7 +39,7 @@ export class RequestReceiptService {
   ) {}
 
   /**
-   * STY-4: whether the actor's creation under `key` exists and agrees with `request`. It
+   * STY-4, STY-51: whether the actor's creation under `key` exists and agrees with `request`. It
    * resolves and writes nothing. A removed member, an invalid key and an unused key are `none`.
    */
   async readCreation(

@@ -55,7 +55,7 @@ const inventoried = (...entries: readonly object[]) => ({
   'releases.json': JSON.stringify(inventoryOf(...entries)),
 });
 
-test('CPK-2 CPK-18 one read takes the inventory, the catalogue and each body from the canonical root, each within its byte bound', async () => {
+test('CPK-2 CPK-29 one read takes the inventory, the catalogue and each body from the canonical root, each within its byte bound', async () => {
   const tree = releaseTree();
   await tree.read();
   const root = resolve('.');
@@ -76,7 +76,7 @@ test('CPK-3 CPK-4 a matching tree is a release of its listed templates', async (
   assert.equal(release.getTemplate('two')?.text, bodies.two);
 });
 
-test('CPK-5 a delisted entry is hidden from the listing and by key', async () => {
+test('CPK-3 CPK-4 a delisted entry is hidden from the listing and by key', async () => {
   const release = await releaseTree(
     inventoried(entryFor('one'), entryFor('two', { listed: false })),
   ).read();
@@ -87,7 +87,7 @@ test('CPK-5 a delisted entry is hidden from the listing and by key', async () =>
   assert.equal(release.getTemplate('two'), undefined);
 });
 
-test('CPK-2 CPK-14 one edited byte with an unchanged inventory is refused at read', async () => {
+test('CPK-2 CPK-21 one edited byte with an unchanged inventory is refused at read', async () => {
   const tree = releaseTree({ 'templates/two.md': 'Premise two!\n' });
   await assert.rejects(tree.read(), (error) => {
     assert.ok(error instanceof StarterReleaseError);
@@ -100,20 +100,20 @@ test('CPK-2 CPK-14 one edited byte with an unchanged inventory is refused at rea
   });
 });
 
-test('CPK-2 CPK-17 an item missing from the inventory refuses the whole tree as unrecorded', async () => {
+test('CPK-2 CPK-20 an item missing from the inventory refuses the whole tree as unrecorded', async () => {
   await assert.rejects(releaseTree(inventoried(entryFor('one'))).read(), {
     code: 'release-unrecorded',
   });
 });
 
-test('CPK-2 a listed entry with no matching item is refused as incomplete', async () => {
+test('CPK-22 a listed entry with no matching item is refused as incomplete', async () => {
   const next = entryFor('one', { version: 2, digest: 'f'.repeat(64) });
   await assert.rejects(releaseTree(inventoried(...recorded, next)).read(), {
     code: 'release-incomplete',
   });
 });
 
-test('CPK-5 delisted entries with no files, also of the retired experience kind, are accepted', async () => {
+test('CPK-22 delisted entries with no files, also of the retired experience kind, are accepted', async () => {
   const release = await releaseTree(
     inventoried(
       ...recorded,
@@ -128,7 +128,7 @@ test('CPK-5 delisted entries with no files, also of the retired experience kind,
   assert.equal(release.listTemplates().length, 2);
 });
 
-test('CPK-2 a duplicate inventory entry is refused before any template is read', async () => {
+test('CPK-24 a duplicate inventory entry is refused before any template is read', async () => {
   const tree = releaseTree(inventoried(...recorded, entryFor('one')));
   await assert.rejects(tree.read(), /once in the inventory/);
   assert.deepEqual(
@@ -137,7 +137,7 @@ test('CPK-2 a duplicate inventory entry is refused before any template is read',
   );
 });
 
-test('CPK-17 an inventory or catalogue that is not JSON is refused by its name', async () => {
+test('CPK-2 CPK-23 an inventory or catalogue that is not JSON is refused by its name', async () => {
   for (const path of ['releases.json', 'templates/templates.json']) {
     await assert.rejects(releaseTree({ [path]: '{' }).read(), {
       message: `${path} is not valid JSON`,
@@ -145,7 +145,7 @@ test('CPK-17 an inventory or catalogue that is not JSON is refused by its name',
   }
 });
 
-test('CPK-18 a refusal of the source boundary refuses the release', async () => {
+test('CPK-2 CPK-18 a refusal of the source boundary refuses the release', async () => {
   const tree = releaseTree({
     'templates/templates.json': JSON.stringify(
       catalogueOf(catalogueEntry('three')),
@@ -164,3 +164,7 @@ test('CPK-2 the shipped starter content is accepted as a release', async () => {
   );
   assert.ok(release.listTemplates().length > 0);
 });
+
+test.todo(
+  'CPK-33 an error about the content of a descriptor names its file, and a duplicate its key',
+);

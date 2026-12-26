@@ -4,14 +4,25 @@ import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { readText, storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
 import type { StoryHostClient } from '../../../story/story-host.client.js';
-import type { StoryTool, ToolScope } from '../../../tools/story-tool.types.js';
+import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
+import type { AttemptService } from '../../../attempts/attempt.service.js';
+import type { RunningAttempt } from '../../../story/running-attempt.types.js';
+import type {
+  FileRead,
+  StoryTool,
+  ToolScope,
+} from '../../../tools/story-tool.types.js';
 import type { ToolCallRepository } from './tool-call.repository.js';
 import {
   decideErasedAnswer,
   decideRecordedAnswer,
+  decideSealedSubmission,
   describeResult,
   digestCall,
+  isAbandoned,
+  isUnanswered,
   parseStoredOutcome,
+  SUBMIT,
   type StoredOutcome,
 } from './tool-call.rules.js';
 
@@ -31,17 +42,32 @@ export interface UnrunCall {
   readonly input: unknown;
 }
 
+/** What the turn gives a call beside the call itself. */
+export interface CallContext {
+  readonly cancellation: AttemptCancellation;
+  readonly filesRead: readonly FileRead[];
+}
+
+/** What a call came to, and the files read once it has run. */
+export interface AnsweredCall {
+  readonly outcome: ToolOutcome;
+  readonly filesRead: readonly FileRead[];
+}
+
 /** The tools bound for one turn: how to run a call of them, and which names they are. */
 export interface BoundTools {
   readonly bindings: readonly LocalToolBinding[];
-  invoke(call: ToolInvocation): Promise<ToolOutcome>;
+  invoke(call: ToolInvocation, context: CallContext): Promise<AnsweredCall>;
   readonly names: ReadonlySet<string>;
 }
 
 interface Turn {
+  readonly attempt: RunningAttempt;
   readonly scope: CallScope;
   readonly byName: ReadonlyMap<string, LocalToolBinding>;
   readonly signal: AbortSignal;
+  /** What the tools hold as read; it is the list of the call that runs. */
+  readonly filesRead: Map<string, FileRead>;
 }
 
 /** What one call came to, to be recorded. */
@@ -49,13 +75,21 @@ interface CallResult {
   readonly state: 'applied' | 'not_invoked' | 'unknown';
   readonly inputDigest: string;
   readonly outcome: ToolOutcome | undefined;
+  /** This copy of the call committed the change (SP-249). */
+  readonly committed: boolean;
+  /** The kind of the tool that ran; absent where none did. */
+  readonly kind?: LocalToolBinding['kind'];
+  /** This copy was cancelled before it did anything, and makes no record (SP-57). */
+  readonly abandoned?: boolean;
 }
 
 /**
- * The tools of a turn, and the record of every call, run once (SP-54, SP-57, SP-229). A redelivered
- * call answers its recorded result and never runs again; a write whose commit is recorded but whose
- * result was not stored answers a success; a call whose acknowledgement was lost and that left no row
- * is recorded `unknown`, for good. Every call, reads included, ends with a row.
+ * The tools of a turn, and the record of every call, run once (SP-54, SP-57, SP-229, SP-248, SP-249).
+ * A redelivered call answers its recorded result and never runs again, and two copies that both ran
+ * are answered from one record; a write whose commit is recorded but whose
+ * result was not stored answers a success, while a read without one runs again; a call whose
+ * acknowledgement was lost and that left no row is recorded `unknown`, which only a copy that
+ * committed changes. Every call that ran to an end, reads included, has a row.
  */
 export class ToolCallService {
   constructor(
@@ -73,23 +107,30 @@ export class ToolCallService {
       'inTransaction' | 'lockStory'
     >,
     private readonly host: Pick<StoryHostClient, 'announceSilently'>,
+    private readonly attempts: Pick<
+      AttemptService,
+      'stopIfWithdrawn' | 'hasSealed'
+    >,
   ) {}
 
   /** Binds the tools in their order. */
-  async bind(toolScope: ToolScope): Promise<BoundTools> {
+  async bind(given: Omit<ToolScope, 'filesRead'>): Promise<BoundTools> {
+    const toolScope = { ...given, filesRead: new Map<string, FileRead>() };
     const bindings: LocalToolBinding[] = [];
     for (const tool of this.tools) {
       bindings.push(...(await tool.bind(toolScope)));
     }
     const { storyId, attemptId } = toolScope.attempt;
     const turn: Turn = {
+      attempt: toolScope.attempt,
       scope: { storyId, attemptId },
       byName: new Map(bindings.map((b) => [b.name, b])),
       signal: toolScope.signal,
+      filesRead: toolScope.filesRead,
     };
     return {
       bindings,
-      invoke: (call) => this.invoke(turn, call),
+      invoke: (call, context) => this.answer(turn, call, context),
       names: new Set(bindings.map((binding) => binding.name)),
     };
   }
@@ -118,15 +159,34 @@ export class ToolCallService {
     }
   }
 
-  private async invoke(
-    { scope, byName, signal }: Turn,
+  private async answer(
+    turn: Turn,
     call: ToolInvocation,
+    { cancellation, filesRead }: CallContext,
+  ): Promise<AnsweredCall> {
+    turn.filesRead.clear();
+    for (const file of filesRead) {
+      turn.filesRead.set(file.path, file);
+    }
+    const outcome = await this.invoke(turn, call, cancellation);
+    return { outcome, filesRead: [...turn.filesRead.values()] };
+  }
+
+  private async invoke(
+    turn: Turn,
+    call: ToolInvocation,
+    cancellation: AttemptCancellation,
   ): Promise<ToolOutcome> {
+    const { attempt, scope, byName, signal } = turn;
     const recorded = await this.records.find(scope.attemptId, call.effectKey);
-    if (recorded !== undefined) {
+    if (await this.isSealedSubmission(attempt, call, recorded)) {
+      return this.acceptSubmission(scope, call, recorded);
+    }
+    await this.attempts.stopIfWithdrawn(attempt, cancellation);
+    const binding = byName.get(call.toolName);
+    if (recorded !== undefined && !isUnanswered(binding?.kind, recorded)) {
       return this.answerRecorded(scope.storyId, recorded);
     }
-    const binding = byName.get(call.toolName);
     if (binding === undefined) {
       return this.refuseUnknown(scope, call);
     }
@@ -134,7 +194,36 @@ export class ToolCallService {
       effectKey: call.effectKey,
       signal,
     });
-    return this.settle(scope, call, { kind: binding.kind, result });
+    return this.settle(scope, call, {
+      kind: binding.kind,
+      result,
+      abandoned: isAbandoned(result.outcome, cancellation.wasStopped),
+    });
+  }
+
+  /** A submission this execution sealed, and was not refused for this call (SP-248). */
+  private async isSealedSubmission(
+    attempt: RunningAttempt,
+    call: ToolInvocation,
+    recorded: Recorded | undefined,
+  ): Promise<boolean> {
+    return (
+      call.toolName === SUBMIT &&
+      recorded?.state !== 'not_invoked' &&
+      (await this.attempts.hasSealed(attempt))
+    );
+  }
+
+  /** Answered as accepted; a call the Worker stopped before recording is recorded now. */
+  private async acceptSubmission(
+    scope: CallScope,
+    call: ToolInvocation,
+    recorded: Recorded | undefined,
+  ): Promise<ToolOutcome> {
+    const accepted = decideSealedSubmission(scope.attemptId);
+    return recorded === undefined
+      ? this.settle(scope, call, { kind: 'write', result: accepted })
+      : accepted.outcome;
   }
 
   private async answerRecorded(
@@ -166,79 +255,89 @@ export class ToolCallService {
     scope: CallScope,
     call: ToolInvocation,
   ): Promise<ToolOutcome> {
-    const erased = await this.record(scope, call, {
+    const refused: CallResult = {
       state: 'not_invoked',
       inputDigest: digestCall(call.toolName, call.input),
       outcome: undefined,
+      committed: false,
+    };
+    return this.record(scope, call, {
+      result: refused,
+      answer: { kind: 'recoverable', code: 'unknown-tool' },
     });
-    return erased
-      ? decideErasedAnswer('not_invoked')
-      : { kind: 'recoverable', code: 'unknown-tool' };
   }
 
+  /** A commit whose acknowledgement was lost left its row, which `record` then answers from. */
   private async settle(
     scope: CallScope,
     call: ToolInvocation,
     {
       kind,
       result,
-    }: { readonly kind: LocalToolBinding['kind']; readonly result: Invoked },
+      abandoned = false,
+    }: {
+      readonly kind: LocalToolBinding['kind'];
+      readonly result: Invoked;
+      readonly abandoned?: boolean;
+    },
   ): Promise<ToolOutcome> {
-    const inputDigest =
-      result.custody?.intentSha256 ?? digestCall(call.toolName, call.input);
-    const { outcome } = result;
-    if (outcome.kind === 'unknown') {
-      return this.settleUnknown(scope, call, { outcome, inputDigest });
-    }
-    const described = describeResult(kind, result);
-    const erased = await this.record(scope, call, {
-      ...described,
-      inputDigest,
+    const { outcome, disposition, custody } = result;
+    const described =
+      outcome.kind === 'unknown'
+        ? { state: 'unknown' as const, outcome: undefined }
+        : describeResult(kind, result);
+    return this.record(scope, call, {
+      result: {
+        ...described,
+        inputDigest:
+          custody?.intentSha256 ?? digestCall(call.toolName, call.input),
+        committed: kind === 'write' && disposition.kind === 'known-applied',
+        kind,
+        abandoned,
+      },
+      answer: outcome,
     });
-    return erased ? decideErasedAnswer(described.state) : outcome;
-  }
-
-  /** A commit whose acknowledgement was lost left its row: that is a success, not an unknown. */
-  private async settleUnknown(
-    scope: CallScope,
-    call: ToolInvocation,
-    lost: { readonly outcome: ToolOutcome; readonly inputDigest: string },
-  ): Promise<ToolOutcome> {
-    const row = await this.records.find(scope.attemptId, call.effectKey);
-    if (row !== undefined) {
-      await this.host.announceSilently(scope.storyId);
-      return this.answerRecorded(scope.storyId, row);
-    }
-    await this.record(scope, call, {
-      state: 'unknown',
-      inputDigest: lost.inputDigest,
-      outcome: undefined,
-    });
-    return lost.outcome;
   }
 
   /**
-   * Stores the call's row and result; a row a write's own transaction made only gains its result.
-   * Returns true when the story is erased: the row is kept without its result text (SP-204).
+   * Records the call and answers it: with `answer`, or from the record another copy of it left
+   * (SP-249), or, when the story is erased, with no result (SP-204).
    */
   private async record(
     scope: CallScope,
     call: ToolInvocation,
-    result: CallResult,
-  ): Promise<boolean> {
-    const erased = await this.save(scope, call, result);
-    if (result.state !== 'not_invoked') {
+    {
+      result,
+      answer,
+    }: { readonly result: CallResult; readonly answer: ToolOutcome },
+  ): Promise<ToolOutcome> {
+    const { erased, standing } = await this.save(scope, call, result);
+    const state = standing?.state ?? result.state;
+    const abandoned = result.abandoned === true && standing === undefined;
+    if (state !== 'not_invoked' && !abandoned) {
       // The activity readers see comes from the calls that ran (SP-92, SP-180).
       await this.host.announceSilently(scope.storyId);
     }
-    return erased;
+    if (erased && state !== 'unknown') {
+      return decideErasedAnswer(state === 'applied' ? state : 'not_invoked');
+    }
+    return standing === undefined
+      ? answer
+      : this.answerRecorded(scope.storyId, standing);
   }
 
+  /**
+   * Stores the call's row and result under the story's lock. A row that is there is changed by the
+   * copy that committed the change, and a read's row without a result by the copy that has one; any
+   * other copy gets it back as `standing`. An erased story keeps the row without its result text
+   * (SP-204).
+   */
   private async save(
     { storyId, attemptId }: CallScope,
     call: ToolInvocation,
-    { state, inputDigest, outcome }: CallResult,
-  ): Promise<boolean> {
+    result: CallResult,
+  ): Promise<{ readonly erased: boolean; readonly standing?: Recorded }> {
+    const { state, inputDigest, outcome, committed } = result;
     const prepared =
       outcome === undefined
         ? undefined
@@ -246,6 +345,15 @@ export class ToolCallService {
     return await this.access.inTransaction(async (tx) => {
       await this.access.lockStory(tx, storyId);
       const erased = await this.texts.isScopeErased(tx, storyId);
+      const identity = { attemptId, effectKey: call.effectKey };
+      const row = await this.records.find(attemptId, call.effectKey, tx);
+      if (row === undefined && result.abandoned) {
+        return { erased };
+      }
+      const unanswered = row !== undefined && isUnanswered(result.kind, row);
+      if (row !== undefined && !committed && !unanswered) {
+        return { erased, standing: row };
+      }
       const resultTextId =
         prepared === undefined || erased
           ? null
@@ -253,19 +361,19 @@ export class ToolCallService {
               storyId,
               await this.texts.putTexts(tx, storyId, [prepared]),
             );
-      const identity = { attemptId, effectKey: call.effectKey };
-      await this.records.save(tx, {
-        ...identity,
-        storyId,
-        tool: call.toolName,
-        inputDigest,
-        state,
-        resultTextId,
-      });
-      if (resultTextId !== null) {
+      if (row === undefined) {
+        await this.records.save(tx, {
+          ...identity,
+          storyId,
+          tool: call.toolName,
+          inputDigest,
+          state,
+          resultTextId,
+        });
+      } else {
         await this.records.attachResult(tx, identity, resultTextId);
       }
-      return erased;
+      return { erased };
     });
   }
 }

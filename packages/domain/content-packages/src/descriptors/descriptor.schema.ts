@@ -6,5 +6,5 @@ export const contentHashSchema = z
 
 export const starterKeySchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
-/** Release versions are persisted in Stories' signed 32-bit origin version column. */
+/** A whole number that a signed 32-bit integer holds. */
 export const releaseVersionSchema = z.int().min(1).max(2_147_483_647);

@@ -9,7 +9,7 @@ import { starterReleaseInventorySchema } from './inventory.schema.js';
 const accepts = (value: unknown) =>
   starterReleaseInventorySchema.safeParse(value).success;
 
-test('CPK-5 an inventory records templates and the retired experience kind, listed or not', () => {
+test('CPK-10 an inventory records templates and the retired experience kind, listed or not', () => {
   assert.equal(
     accepts(
       inventoryOf(
@@ -23,7 +23,7 @@ test('CPK-5 an inventory records templates and the retired experience kind, list
   assert.equal(accepts(inventoryOf()), true);
 });
 
-test('CPK-2 a repeated (kind, key, version) is refused', () => {
+test('CPK-24 a repeated (kind, key, version) is refused', () => {
   assert.throws(
     () =>
       starterReleaseInventorySchema.parse(
@@ -36,7 +36,7 @@ test('CPK-2 a repeated (kind, key, version) is refused', () => {
   );
 });
 
-test('CPK-2 CPK-17 another format, kind or field and a bad identity are refused', () => {
+test('CPK-23 CPK-27 another format, kind or field and a bad identity are refused', () => {
   assert.equal(
     accepts({ ...inventoryOf(), format: 'offscreen.starter-releases.v2' }),
     false,

@@ -47,7 +47,9 @@ export const WITH_WORKER = {
   'replicas.worker': '1',
   'services.temporal.mode': 'external',
   'services.temporal.external.address': 'temporal.spec.example:7233',
+  'services.temporal.external.historyRetention': '72h',
   'services.objectStorage.mode': 'external',
+  'services.objectStorage.external.payloadExpiry': '5d',
 };
 /** Stripe's settings and the scheduled repair (WL-21). */
 export const WITH_BILLING = { 'billing.enabled': 'true' };

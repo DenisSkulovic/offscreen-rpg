@@ -140,7 +140,7 @@ test('STY-29 the receipt of a save keeps the whole request, so its repeat replay
   });
 });
 
-test('STY-18 STY-44 a save that is not admitted answers why and writes nothing', async () => {
+test('STY-18 STY-32 STY-44 a save that is not admitted answers why and writes nothing', async () => {
   for (const [facts, outcome] of [
     [[root()], { kind: 'not-available' }],
     [[root(1), member('alice')], { kind: 'not-available' }],
@@ -160,7 +160,7 @@ test('STY-18 STY-44 a save that is not admitted answers why and writes nothing',
   }
 });
 
-test('STY-29 STY-32 Idempotency: a save whose key a concurrent save took conflicts and rolls back; a lost connection is no refusal', async () => {
+test('STY-52 Idempotency: a save whose key a concurrent save took conflicts and rolls back; a lost connection is no refusal', async () => {
   const taken = saving([]);
   assert.deepEqual(await service.save(taken.db, alice, save), {
     kind: 'operation-conflict',
@@ -173,7 +173,7 @@ test('STY-29 STY-32 Idempotency: a save whose key a concurrent save took conflic
   );
 });
 
-test('STY-23 a story without its current configuration is an integrity failure', async () => {
+test('STY-58 a story without its current configuration is an integrity failure', async () => {
   const { db } = scriptedDatabase([
     ...current.slice(0, 3),
     { statement: 'from "story_configuration" where', values: [storyId, 1] },
@@ -201,7 +201,7 @@ test('STY-19 STY-44 Configuration revisions: a changed profile or a new referenc
   }
 });
 
-test('STY-19 an unadoptable source rolls the save back', async () => {
+test('an unadoptable source rolls the save back', async () => {
   const { db, statements } = scriptedDatabase([
     ...current,
     carriedReference,
@@ -214,7 +214,7 @@ test('STY-19 an unadoptable source rolls the save back', async () => {
   assert.equal(statements.at(-1)?.text, 'rollback');
 });
 
-test('STY-10 STY-19 STY-20 Configuration revisions: a save with another profile drops the storyteller prompt and carries an unchanged reference under its alias without a recheck', async () => {
+test('STY-10 STY-21 STY-45 Configuration revisions: a save with another profile drops the storyteller prompt and carries an unchanged reference under its alias without a recheck', async () => {
   const { db } = scriptedDatabase([
     ...current,
     ...selectable,
@@ -259,7 +259,7 @@ test('STY-10 a save with a newer revision of the same profile keeps the storytel
   assert.equal(result.kind, 'saved');
 });
 
-test('STY-47 a save by a malformed actor is invalid input before any query', async () => {
+test('STY-47 STY-62 a save by a malformed actor is invalid input before any query', async () => {
   const { db, statements } = scriptedDatabase();
   const refused = await service.save(db, { userId: '' }, save);
   assert.equal(refused.kind, 'invalid-input');
@@ -328,5 +328,14 @@ test('STY-13 STY-16 STY-21 a first configuration is revision 1: default is the c
 });
 
 // Selected intent without an implementation; each becomes a test when it is built.
-test.todo('STY-22 a participant edits the configuration of a started story');
-test.todo('STY-49 authorized erasure reaches every copy Stories holds');
+test.todo('STY-55 a save keeps a note of guidance word for word');
+test.todo(
+  'STY-56 a save that names another direction or other references is refused',
+);
+test.todo(
+  'STY-49 an erasure leaves no word of a story in Stories and nothing gives one back',
+);
+test.todo('STY-71 a reference whose text had to go says so');
+test.todo(
+  'STY-67 a story with other members stays when the account of one is deleted',
+);

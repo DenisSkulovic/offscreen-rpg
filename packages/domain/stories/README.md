@@ -67,18 +67,12 @@ The requirement set names every service and file: [Services](REQUIREMENTS.md#ser
 
 ## Known gaps
 
+What the build does not keep of its requirements is under [Defects to fix](REQUIREMENTS.md#defects-to-fix).
+
 - **Unexposed operations.** `configurations.save`, `members.setCapabilities` and
   `members.remove` have no production caller or route; only tests (here and in
   Story Play) call them.
-- **Erasure does not reach Stories.** `story_configuration.direction` and
-  `story_receipt.intent` keep the premise and title verbatim.
-  Story Play's content erasure does not reach them, and the runtime privileges
-  above prevent any in-place erasure ([requirements](REQUIREMENTS.md#invariants)).
-  Whole-story deletion is not provided either.
 - **Lifecycle.** Every story is `active`; nothing sets `archived` or `finished`.
-- **Participation read outside Stories.** Story Play's home read
-  (`reads/home.ts`) joins `story_member` and filters `can_read` itself instead of
-  calling a Stories check.
 - **Managed collection namespace lead.** The managed collection's creation key
   is derived publicly from the actor and the client key, and it shares the
   actor's ordinary collection creation namespace `(creator, operationId)`. An
@@ -86,7 +80,3 @@ The requirement set names every service and file: [Services](REQUIREMENTS.md#ser
   story creation with that key is then refused as `operation-conflict`, because
   the stored creation digest differs. This is a lead for an identity and
   namespace investigation, not a selected objective.
-- **List performance lead.** `story_member_user_id_story_id_idx` does not match
-  the list order `(created_at, story_id)` within a user, so each page sorts all
-  of the actor's memberships. This is a lead for when a workload exists, not a
-  selected objective.

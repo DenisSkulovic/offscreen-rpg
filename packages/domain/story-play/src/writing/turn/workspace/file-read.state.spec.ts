@@ -20,7 +20,7 @@ it('SP-54 a cleared record is read again', () => {
   state.recordRead('b.md', READ);
   state.clearReadRecord('a.md');
   assert.equal(state.getReadRecord('a.md'), undefined);
-  assert.equal(state.getReadRecord('b.md')?.modifiedAtRead, READ);
+  assert.deepEqual(state.getReadRecord('b.md')?.modifiedAtRead, READ);
   state.clear();
   assert.equal(state.getReadRecord('b.md'), undefined);
 });
