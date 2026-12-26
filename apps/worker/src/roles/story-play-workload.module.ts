@@ -24,11 +24,11 @@ export function createStoryPlayWorkload(deps: {
   readonly services: StoryPlayWorkerServices;
   readonly workflows: Pick<StoryWorkflowClient, 'keepRecoverySchedule'>;
 }): StoryPlayWorkload {
-  const { imageJobs, writePassage, recovery } = deps.services;
+  const { imageJobs, recovery } = deps.services;
   return {
     workflowsPath: attemptWorkflowsPath,
     activities: {
-      ...createAttemptActivities(writePassage),
+      ...createAttemptActivities(deps.services),
       // Registered where illustrations are offered.
       ...(imageJobs && createIllustrationActivities(imageJobs)),
       ...createRecoveryActivities(recovery),

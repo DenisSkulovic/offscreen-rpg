@@ -8,10 +8,10 @@ import { AttemptCancellation } from './attempt-cancellation.state.js';
 it('SP-50 the caller’s cancellation, before or during the turn, cancels it', () => {
   const outer = new AbortController();
   const during = new AttemptCancellation(outer.signal);
-  assert.equal(during.isCancelled, false);
+  assert.equal(during.signal.aborted, false);
   outer.abort();
-  assert.equal(during.isCancelled, true);
-  assert.equal(new AttemptCancellation(outer.signal).isCancelled, true);
+  assert.equal(during.signal.aborted, true);
+  assert.equal(new AttemptCancellation(outer.signal).signal.aborted, true);
 });
 
 it('SP-64 a stop from outside passes on its reason, before or during the turn, and cancels nothing', () => {

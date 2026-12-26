@@ -6,7 +6,6 @@ import {
   RECONCILIATION_BUDGET_MS,
   type ModelExecutionServices,
 } from '@offscreen/model-execution';
-import { createTurnService } from '@offscreen/agents/turn';
 import type { AttemptService } from './attempts/attempt.service.js';
 import { IllustrationAnswerService } from './illustrations/illustration-answer.service.js';
 import type { IllustrationService } from './illustrations/illustration.service.js';
@@ -33,7 +32,6 @@ import { RecoveryService } from './writing/recovery/recovery.service.js';
 import type { UpkeepTask } from './writing/recovery/recovery.types.js';
 import { ModelStepService } from './writing/turn/model-step/model-step.service.js';
 import type { WriterModels } from './writing/turn/model-step/writer-model.types.js';
-import { StorytellerTurnService } from './writing/turn/storyteller-turn.service.js';
 import { WritePassageService } from './writing/write-passage.service.js';
 import {
   createSharedServices,
@@ -79,7 +77,7 @@ export function createStoryPlayWorkerServices(
       ),
     });
   return {
-    writePassage: createWritePassage(config, shared, {
+    ...createWriting(config, shared, {
       attempts,
       publication,
       submission,
@@ -139,17 +137,24 @@ interface WritingParts {
   readonly models: WriterModels;
 }
 
-/** One attempt from begin to end: the briefing, the turn with its tools, the publication. */
-function createWritePassage(
+/** The parts of one attempt: its beginning and end, its model step and its tool calls. */
+function createWriting(
   config: StoryPlayConfig,
   shared: SharedServices,
   writing: WritingParts,
 ) {
   const { attempts, publication, host, models } = writing;
-  const { db, clock } = config;
+  const { db } = config;
   const { access, library, texts } = shared;
   const toolCalls = createToolCalls(shared, db, writing);
-  return new WritePassageService(
+  const modelStep = new ModelStepService(
+    attempts,
+    shared.spending,
+    models,
+    host,
+    toolCalls,
+  );
+  const writePassage = new WritePassageService(
     attempts,
     new BriefingService(
       new BriefingRepository(db),
@@ -159,13 +164,10 @@ function createWritePassage(
       config.policy,
     ),
     toolCalls,
-    new ModelStepService(attempts, shared.spending, models, host, toolCalls),
+    modelStep,
     publication,
-    new StorytellerTurnService(
-      (ports) => createTurnService(ports),
-      () => clock().getTime(),
-    ),
   );
+  return { writePassage, modelStep, toolCalls };
 }
 
 /** The Storyteller's tools, in the order it is told of them. */

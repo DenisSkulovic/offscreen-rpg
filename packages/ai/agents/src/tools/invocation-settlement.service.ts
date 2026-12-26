@@ -31,7 +31,10 @@ export class InvocationSettlementService {
       return sink.result({ kind: 'cancelled', effect });
     }
     if (!ran.ok) {
-      return sink.result(thrownOutcome(ran.error, effect));
+      const outcome = thrownOutcome(ran.error, effect);
+      const broke =
+        outcome.kind === 'failed' && outcome.code === 'operation-error';
+      return { ...sink.result(outcome), ...(broke && { cause: ran.error }) };
     }
     const projected = project(ran.value);
     return sink.result(
