@@ -409,7 +409,7 @@ services_status() {
   done
 }
 
-# Looking at the data (DEV-22 to DEV-25, DEV-38, DEV-39): the login game_viewer can change nothing. Its password goes to the
+# Looking at the data (DEV-22 to DEV-25, DEV-38): the login game_viewer can change nothing. Its password goes to the
 # database and to the map's reader on stdin, never in argv.
 DATA_DIR="$ROOT/.offscreen-dev-runtime/data"
 TBLS_IMAGE='ghcr.io/k1low/tbls:v1.97.0@sha256:4d602901a7f47821735d4cf75faf528ee300c40a4ed56dcd88c4cabf8403d1c3'
