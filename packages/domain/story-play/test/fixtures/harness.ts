@@ -376,8 +376,6 @@ export interface DurableHarness extends Harness {
   ): Promise<void>;
   /** Starts a Worker in the place of a lost one. */
   replaceWorker(): Promise<void>;
-  /** Stops the Worker that runs; a Workflow started then waits for the next one. */
-  stopWorker(): Promise<void>;
   /** Starts a Worker of another build beside what runs, and sends new executions to it. */
   deploy(buildId: string): Promise<void>;
   /** Starts the illustration's real workflow; the same call twice is a duplicate start. */

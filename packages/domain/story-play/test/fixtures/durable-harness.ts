@@ -43,6 +43,7 @@ const SHORT_HEARTBEAT = join(
   'short-heartbeat.interceptor.ts',
 );
 const END_TIMEOUT_MS = 60_000;
+const CURRENT_TIMEOUT_MS = 5_000;
 /** The build of a harness's Workers, until a case deploys another. */
 export const FIRST_BUILD = 'build-1';
 
@@ -65,31 +66,7 @@ export interface TemporalHost {
   readonly workflowBundle: WorkflowBundleWithSourceMap;
   /** The converter of `env.client` and of every Worker. */
   readonly dataConverter: DataConverter;
-  /** What the server's Clients and Workers keep outside the history (TP-10). */
-  readonly storedPayloads: {
-    count(): number;
-    /** Every object goes, as a lifecycle rule removes it. */
-    expire(): Promise<void>;
-  };
   close(): Promise<void>;
-}
-
-/** Object storage in memory that can lose what it holds. */
-function payloadStorage() {
-  const storage = new MemoryObjectStorage();
-  const keys: string[] = [];
-  const put = storage.putIfAbsent.bind(storage);
-  storage.putIfAbsent = (key, ...rest) => {
-    keys.push(key);
-    return put(key, ...rest);
-  };
-  return {
-    storage,
-    count: () => keys.length,
-    async expire() {
-      await Promise.all(keys.map((key) => storage.delete(key)));
-    },
-  };
 }
 
 /**
@@ -111,11 +88,10 @@ function pinnedTo(
 export async function startTemporal({
   losesWorkers = false,
 } = {}): Promise<TemporalHost> {
-  const storedPayloads = payloadStorage();
   // As `apps/worker/src/roles/story-play.module.ts` builds it, under a key of the run.
   const dataConverter = createDataConverter({
     keyRing: new KeyRing({ current: { id: 'test', key: randomBytes(32) } }),
-    claimCheck: { storage: storedPayloads.storage, namespace: 'default' },
+    claimCheck: { storage: new MemoryObjectStorage(), namespace: 'default' },
   });
   const env = await TestWorkflowEnvironment.createLocal({
     client: { dataConverter },
@@ -139,7 +115,7 @@ export async function startTemporal({
       }),
       workflowInterceptorModules: losesWorkers ? [SHORT_HEARTBEAT] : [],
     });
-    return { env, workflowBundle, dataConverter, storedPayloads, close };
+    return { env, workflowBundle, dataConverter, close };
   } catch (error) {
     await close();
     throw error;
@@ -212,7 +188,8 @@ export async function provisionDurable(
   };
   /** New executions go to this build, once the server has heard from one of its Workers. */
   const makeCurrent = async (buildId: string) => {
-    const until = Date.now() + END_TIMEOUT_MS;
+    // Short enough that the server's refusal shows before the case or its hook times out.
+    const until = Date.now() + CURRENT_TIMEOUT_MS;
     for (;;) {
       try {
         await env.client.workflowService.setWorkerDeploymentCurrentVersion({
@@ -247,7 +224,6 @@ export async function provisionDurable(
   const durable: DurableHarness = {
     ...h,
     taskQueue,
-    stopWorker,
     async deploy(buildId) {
       await startWorker(buildId);
       await makeCurrent(buildId);
