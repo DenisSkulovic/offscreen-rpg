@@ -4,8 +4,6 @@ import type {
   WritePassageService,
 } from '../writing/write-passage.service.js';
 
-const HEARTBEAT_MS = 5_000;
-
 export interface AttemptActivities {
   /** One attempt: begin, the turn, its publication. A rerun publishes what an earlier run sealed. */
   attemptRun(input: { attemptId: string }): Promise<AttemptEnd>;
@@ -27,10 +25,15 @@ export function createAttemptActivities(
     async attemptRun({ attemptId }) {
       const context = Context.current();
       const ref = executionRef();
-      // Heartbeats carry the Workflow's cancellation to the signal below.
-      const beat = setInterval(() => {
-        context.heartbeat();
-      }, HEARTBEAT_MS);
+      // Heartbeats carry the Workflow's cancellation to the signal below. Six to the limit that
+      // the Workflow set (SP-260); without a limit, Temporal wants none.
+      const { heartbeatTimeoutMs } = context.info;
+      const beat =
+        heartbeatTimeoutMs === undefined
+          ? undefined
+          : setInterval(() => {
+              context.heartbeat();
+            }, heartbeatTimeoutMs / 6);
       try {
         return await passages.write({
           attemptId,
