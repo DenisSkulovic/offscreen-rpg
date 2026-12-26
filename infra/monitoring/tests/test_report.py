@@ -102,6 +102,7 @@ class ReportAggregationTest(unittest.TestCase):
         self.assertEqual(pulse["metrics"]["MemAvailable"]["min"], 500_000 * 1024)
 
     def test_weighted_count_merge_not_mean_of_means(self) -> None:
+        """REC-12."""
         sparse = observe_fast_window(
             window_start_mono_ns=0,
             clock=_clock_at(10.0),
@@ -118,6 +119,7 @@ class ReportAggregationTest(unittest.TestCase):
         self.assertNotAlmostEqual(merged["mean"], wrong)
 
     def test_absent_metric_stays_null_not_zero(self) -> None:
+        """REC-16."""
         clock = _clock_at(30.0)
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         minute = rollup_minute(
@@ -133,6 +135,7 @@ class ReportAggregationTest(unittest.TestCase):
         self.assertEqual(merged["count"], 0)
 
     def test_counter_reset_emits_reset_not_negative_delta(self) -> None:
+        """REC-15."""
         scope = "install:boot:host"
         records = [
             {
@@ -186,6 +189,7 @@ class ReportAggregationTest(unittest.TestCase):
         self.assertEqual(len(stale), 1)
 
     def test_nested_double_count_flag(self) -> None:
+        """REC-11."""
         value = 42_000
         records = [
             {"kind": "docker_snapshot", "container": {"memoryBytes": value}},
@@ -194,6 +198,7 @@ class ReportAggregationTest(unittest.TestCase):
         self.assertTrue(nested["doubleCountRisk"])
 
     def test_incomplete_operation_span(self) -> None:
+        """REC-26."""
         records = [
             {
                 "kind": "operation",
@@ -205,11 +210,13 @@ class ReportAggregationTest(unittest.TestCase):
         self.assertEqual(spans["correlationNote"], "temporal overlap only; no automatic causality")
 
     def test_clock_jump_collected(self) -> None:
+        """REC-9."""
         records = [{"kind": "host_window", "clockJump": {"detected": True, "deltaSeconds": 20.0}}]
         jumps = collect_clock_jumps(records)
         self.assertEqual(len(jumps), 1)
 
     def test_process_rss_and_pss_separate(self) -> None:
+        """REC-11."""
         records = [
             {
                 "kind": "process_snapshot",
@@ -274,6 +281,7 @@ def _rollup(rollup, windows: list[dict], bucket_start_s: int, *, session: str = 
 
 class HostEvidenceSelectionTest(unittest.TestCase):
     def test_same_samples_in_raw_minute_and_hour_count_once(self) -> None:
+        """REC-13."""
         raw = _session_windows(0, 60, 1000)
         minute = _rollup(rollup_minute, raw, 0)
         hour = _rollup(rollup_hour, raw, 0)
@@ -289,6 +297,7 @@ class HostEvidenceSelectionTest(unittest.TestCase):
         self.assertEqual([(item["label"], item["windowsFromFinerEvidence"], item["nominalWindows"]) for item in detail], [("hour", 60, 3600)])
 
     def test_older_minute_rollup_and_recent_sparse_raw_keep_weighted_mean(self) -> None:
+        """REC-13."""
         older = _rollup(rollup_minute, _session_windows(0, 60, 1000), 0)
         recent = _session_windows(60, 10, 4000, ticks=2)
         merged = merge_host_metric_stats([older, *recent], "MemAvailable")
@@ -298,6 +307,7 @@ class HostEvidenceSelectionTest(unittest.TestCase):
         self.assertTrue(merged["coverage"]["complete"])
 
     def test_older_hour_bucket_survives_raw_expiry(self) -> None:
+        """REC-13."""
         older = _rollup(rollup_hour, _session_windows(0, 120, 1000), 0)
         recent = _session_windows(3600, 5, 3000)
         merged = merge_host_metric_stats([older, *recent], "MemAvailable")
@@ -306,6 +316,7 @@ class HostEvidenceSelectionTest(unittest.TestCase):
         self.assertEqual(merged["min"], 1000 * KIB)
 
     def test_partially_overlapping_bucket_neither_duplicates_nor_claims_complete(self) -> None:
+        """REC-13."""
         bucket = _session_windows(0, 60, 1000)
         minute = _rollup(rollup_minute, bucket, 0)
         retained = bucket[30:]
@@ -318,6 +329,7 @@ class HostEvidenceSelectionTest(unittest.TestCase):
         self.assertEqual((detail["label"], detail["observedWindows"], detail["windowsFromFinerEvidence"]), ("minute", 60, 30))
 
     def test_fully_covered_hour_bucket_counts_once_and_is_complete(self) -> None:
+        """REC-13."""
         windows = _session_windows(0, 3600, 1000)
         minutes = [_rollup(rollup_minute, windows[i : i + 60], i) for i in range(0, 3600, 60)]
         hour = _rollup(rollup_hour, windows, 0)
@@ -327,6 +339,7 @@ class HostEvidenceSelectionTest(unittest.TestCase):
         self.assertTrue(merged["coverage"]["complete"])
 
     def test_matching_counts_of_different_windows_are_not_a_replacement(self) -> None:
+        """REC-13."""
         bucket = _session_windows(0, 60, 1000)
         minute = _rollup(rollup_minute, bucket[:30], 0)
         merged = merge_host_metric_stats([minute, *bucket[30:]], "MemAvailable")
@@ -351,6 +364,7 @@ class HostEvidenceSelectionTest(unittest.TestCase):
             self.assertFalse(merged["coverage"]["complete"])
 
     def test_malformed_rollup_intervals_are_unusable(self) -> None:
+        """REC-13."""
         def broken(**changes: object) -> dict:
             minute = _rollup(rollup_minute, _session_windows(0, 60, 1000), 0)
             minute["rollup"].update(changes)
@@ -398,6 +412,7 @@ class HostEvidenceSelectionTest(unittest.TestCase):
         self.assertFalse(merged["coverage"]["complete"])
 
     def test_distinct_session_and_boot_identities_are_not_deduplicated(self) -> None:
+        """REC-9."""
         raw_a = _session_windows(0, 60, 1000)
         raw_b = _session_windows(0, 60, 1000, session="session-b")
         other_boot = _rollup(
@@ -411,6 +426,7 @@ class HostEvidenceSelectionTest(unittest.TestCase):
         self.assertEqual(merged["coverage"]["excludedOverlapping"], 0)
 
     def test_empty_and_missing_metric_evidence_stays_unknown(self) -> None:
+        """REC-16."""
         empty = merge_host_metric_stats([], "MemAvailable")
         self.assertEqual((empty["min"], empty["max"], empty["mean"], empty["count"]), (None, None, None, 0))
         window = _session_windows(0, 1, 1000)[0]
@@ -420,6 +436,7 @@ class HostEvidenceSelectionTest(unittest.TestCase):
         self.assertIsNone(unknown["min"])
 
     def test_record_without_interval_is_disclosed_not_counted(self) -> None:
+        """REC-13."""
         window = _session_windows(0, 1, 1000)[0]
         del window["window"]["startMonotonicNs"]
         merged = merge_host_metric_stats([window], "MemAvailable")
@@ -472,6 +489,7 @@ class ReportIntegrationTest(unittest.TestCase):
         self.assertEqual(payload["recordCount"], 0)
 
     def test_status_not_installed(self) -> None:
+        """REC-27."""
         missing = self.root / "does-not-exist"
         def _netdata_down(_url: str) -> dict:
             raise OSError("down")
@@ -484,10 +502,12 @@ class ReportIntegrationTest(unittest.TestCase):
         self.assertEqual(payload["companion"]["state"], "not_installed")
 
     def test_companion_stopped_without_heartbeat(self) -> None:
+        """REC-27."""
         state = companion_service_state(self.root, clock=self.clock)
         self.assertEqual(state["state"], "stopped")
 
     def test_companion_running_with_recent_heartbeat(self) -> None:
+        """REC-27."""
         heartbeat = {
             "schemaVersion": SCHEMA_VERSION,
             "kind": "coverage",
@@ -567,6 +587,7 @@ class ReportIntegrationTest(unittest.TestCase):
         self.assertFalse(payload["netdata"]["available"])
 
     def test_query_span_limit_negative(self) -> None:
+        """REC-61."""
         clock = _clock_at(1_000_000_000.0)
         with self.assertRaises(ReportError):
             resolve_query_window(

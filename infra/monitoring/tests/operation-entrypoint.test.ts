@@ -14,7 +14,7 @@ test.each([
   [{ exitCode: 2, refused: true }, 'failure', 'refused'],
   [{ exitCode: 130 }, 'failure', 'cancelled'],
   [{ exitCode: 1 }, 'failure', 'failure'],
-])('the outcome %o is recorded as %s, %s', (outcome, event, result) => {
+])('REC-29 the outcome %o is recorded as %s, %s', (outcome, event, result) => {
   const { options, records } = recordingOptions();
   assert.equal(
     runTrackedEntrypoint('safe.op', () => outcome, options),
@@ -24,7 +24,7 @@ test.each([
   assert.deepEqual([last?.event, last?.result], [event, result]);
 });
 
-test('a command that throws is recorded as a failure, and its error reaches the caller', () => {
+test('REC-29 a command that throws is recorded as a failure, and its error reaches the caller', () => {
   const { options, records } = recordingOptions();
   assert.throws(
     () =>
@@ -40,7 +40,7 @@ test('a command that throws is recorded as a failure, and its error reaches the 
   assert.equal(records().at(-1)?.operation.result, 'failure');
 });
 
-test('an operation inside another names it as its parent', () => {
+test('REC-28 an operation inside another names it as its parent', () => {
   const { options, records } = recordingOptions();
   const done = () => ({ exitCode: 0 });
   runTrackedEntrypoint(
@@ -58,7 +58,7 @@ test('an operation inside another names it as its parent', () => {
   );
 });
 
-test('a blank installation name in the environment does not fail the command', () => {
+test('REC-31 a blank installation name in the environment does not fail the command', () => {
   vi.stubEnv('OFFSCREEN_MONITOR_INSTALLATION_ID', '');
   const { options, records } = recordingOptions();
   const { installationId: _, ...unnamed } = options;

@@ -95,6 +95,7 @@ class ParseProcStatTest(unittest.TestCase):
         self.assertEqual(parsed.starttime_ticks, 99)
 
     def test_starttime_validation_observed(self) -> None:
+        """REC-4."""
         proc = FakeProcRoot({100: _proc_bundle(100, "node")})
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         observation = observe_process(proc, 100, scope)
@@ -104,6 +105,7 @@ class ParseProcStatTest(unittest.TestCase):
 
 class ProcessSafetyTest(unittest.TestCase):
     def test_secret_argv_used_for_category_never_persisted(self) -> None:
+        """REC-54."""
         cmdline = f"node\x00--token={SECRET_TOKEN}\x00".encode("utf-8")
         proc = FakeProcRoot({200: _proc_bundle(200, "node", cmdline=cmdline)})
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
@@ -134,6 +136,7 @@ class ProcessSafetyTest(unittest.TestCase):
 
 class ProcessRaceTest(unittest.TestCase):
     def test_exited_when_start_ticks_change(self) -> None:
+        """REC-10."""
         proc = FakeProcRoot()
         proc.processes[300] = _proc_bundle(300, "worker", starttime=10)
         proc.processes[300]["stat"] = _stat_line(300, "worker", starttime=10)
@@ -156,6 +159,7 @@ class ProcessRaceTest(unittest.TestCase):
         self.assertEqual(observation.state, ProcessObservationState.EXITED)
 
     def test_reused_pid_detected_between_cycles(self) -> None:
+        """REC-10."""
         proc = FakeProcRoot({400: _proc_bundle(400, "node", starttime=50)})
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         _, _, prior_keys = collect_process_cycle_records(
@@ -175,6 +179,7 @@ class ProcessRaceTest(unittest.TestCase):
         self.assertGreaterEqual(coverage["counts"]["observed"], 1)
 
     def test_child_removed_reported_exited(self) -> None:
+        """REC-4."""
         proc = FakeProcRoot({401: _proc_bundle(401, "child", starttime=12)})
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         first, _ = observe_all_processes(proc, scope)
@@ -225,12 +230,14 @@ class RecordEncodingTest(unittest.TestCase):
 
 class DeniedAccountingTest(unittest.TestCase):
     def test_denied_pid_reported(self) -> None:
+        """REC-4, REC-17."""
         proc = FakeProcRoot({600: _proc_bundle(600, "secret")}, denied_pids={600})
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         observation = observe_process(proc, 600, scope)
         self.assertEqual(observation.state, ProcessObservationState.DENIED)
 
     def test_listing_unavailable_sets_accounting_flag(self) -> None:
+        """REC-17."""
         proc = FakeProcRoot(listing_error="permission denied on /proc")
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         _, coverage = observe_all_processes(proc, scope)

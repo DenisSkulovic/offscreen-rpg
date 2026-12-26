@@ -78,6 +78,7 @@ class InjectableClockTest(unittest.TestCase):
         self.assertEqual(key.as_dict()["pid"], 4242)
 
     def test_clock_jump_detected(self) -> None:
+        """REC-9."""
         detector = ClockJumpDetector()
         jumped, _ = detector.observe(1_000.0, 0)
         self.assertFalse(jumped)
@@ -123,6 +124,7 @@ class WriterAndReaderTest(unittest.TestCase):
         self.assertIn(writer.collector_session, lock_path.read_text(encoding="utf-8"))
 
     def test_concurrent_writer_refused(self) -> None:
+        """REC-33."""
         first = self.store.open_stream("fast-raw")
         with self.assertRaises(ConcurrentWriterError):
             StreamWriter(
@@ -184,6 +186,7 @@ class RetentionTest(unittest.TestCase):
         return path
 
     def test_retention_drops_oldest_by_size(self) -> None:
+        """REC-59."""
         tiny_limits = {"fast-raw": (300, 72 * 3600)}
         retention = RetentionManager(
             self.store.state_root,
@@ -200,6 +203,7 @@ class RetentionTest(unittest.TestCase):
         self.assertGreaterEqual(report.streams["fast-raw"].dropped_segments, 1)
 
     def test_retention_drops_by_age(self) -> None:
+        """REC-59."""
         tiny_limits = {"process": (1024 * 1024, 3600)}
         retention = RetentionManager(
             self.store.state_root,
@@ -220,6 +224,7 @@ class RetentionTest(unittest.TestCase):
         self.assertIsNotNone(stats.newest)
 
     def test_active_segment_protected(self) -> None:
+        """REC-34."""
         writer = self.store.open_stream("runtime", segment_max_bytes=10_000)
         writer.append(_base_record())
         active_path = writer.active_path
@@ -236,6 +241,7 @@ class RetentionTest(unittest.TestCase):
         self.assertTrue(active_path.exists())
 
     def test_foreign_and_unknown_prefix_not_deleted(self) -> None:
+        """REC-34."""
         foreign = self.root_dir / "foreign.txt"
         foreign.write_text("leave", encoding="utf-8")
         unknown = self._write_closed_segment("unknown-2026110100.jsonl", b"nope")
@@ -281,6 +287,7 @@ class RecordValidationTest(unittest.TestCase):
             encode_record(huge)
 
     def test_complete_round_trip(self) -> None:
+        """REC-8."""
         root_dir = _private_dir()
         clock = InjectableClock()
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")

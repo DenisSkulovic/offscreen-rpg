@@ -122,6 +122,7 @@ def _collector(
 
 class MonotonicWorkerTest(unittest.TestCase):
     def test_no_overlapping_in_flight(self) -> None:
+        """REC-70."""
         inflight = {"active": False}
 
         def work() -> None:
@@ -137,6 +138,7 @@ class MonotonicWorkerTest(unittest.TestCase):
         self.assertFalse(worker.overlapped())
 
     def test_overrun_skips_catch_up(self) -> None:
+        """REC-70."""
         calls: list[float] = []
 
         worker = MonotonicWorker("demo", 5.0, lambda: calls.append(worker._next_deadline_s))
@@ -151,10 +153,12 @@ class MonotonicWorkerTest(unittest.TestCase):
 
 class CollectorSchedulingTest(unittest.TestCase):
     def test_heartbeat_every_five_seconds(self) -> None:
+        """REC-21."""
         collector, _, _ = _collector(max_ticks=300)
         self.assertGreaterEqual(collector.state.heartbeats, 2)
 
     def test_worker_exception_records_gap(self) -> None:
+        """REC-17."""
         state_root = _private_dir()
         config = CollectorConfig(
             installation_id=INSTALLATION_ID,
@@ -201,6 +205,7 @@ class CollectorSchedulingTest(unittest.TestCase):
         self.assertGreater(len(records), 0)
 
     def test_low_memory_suspends_optional_pss(self) -> None:
+        """REC-35."""
         low_mem_kib = 1_000_000  # below 4GiB threshold
         collector, _, state_root = _collector(mem_kib=low_mem_kib, max_ticks=600)
         self.assertTrue(collector.state.heartbeats >= 1)
@@ -242,6 +247,7 @@ class CollectorSchedulingTest(unittest.TestCase):
 
 class CollectorCoverageTest(unittest.TestCase):
     def test_status_record_includes_storage_and_rss(self) -> None:
+        """REC-21."""
         _, _, state_root = _collector(max_ticks=1200)
         health_paths = list(state_root.glob("health-*.jsonl"))
         self.assertTrue(health_paths)
@@ -254,6 +260,7 @@ class CollectorCoverageTest(unittest.TestCase):
         self.assertTrue(found)
 
     def test_no_secret_argv_in_persisted_streams(self) -> None:
+        """REC-54."""
         secret = "collector-secret-abc"
         proc = FakeProcRoot(
             {
@@ -314,6 +321,7 @@ class HostCadenceCollectorTest(unittest.TestCase):
         self.assertGreater(len(host_windows), 2)
 
     def test_slow_workers_never_overlap(self) -> None:
+        """REC-70."""
         fake_clock = FakeClock()
         state_root = _private_dir()
         config = CollectorConfig(
@@ -354,6 +362,7 @@ class HostCadenceCollectorTest(unittest.TestCase):
         self.assertEqual(overlapped, [])
 
     def test_missed_fast_deadline_skips_without_catchup_burst(self) -> None:
+        """REC-2."""
         fake_clock = FakeClock()
         state_root = _private_dir()
         config = CollectorConfig(
@@ -464,6 +473,7 @@ class FastCollectionTest(unittest.TestCase):
         return [sample["values"]["MemAvailable"] // 1024 if sample["values"] else None for sample in window["samples"]]
 
     def test_all_five_eligible_slots_are_observed(self) -> None:
+        """REC-1."""
         visits = [W + slot * FAST_TICK_NS + 3 * MS for slot in range(5)]
         self.visit(*visits)
         [window] = self.records("fast-raw")
@@ -475,6 +485,7 @@ class FastCollectionTest(unittest.TestCase):
         self.assertEqual(self.values(window), [1000, 2000, 3000, 4000, 5000])
 
     def test_missed_interior_slot_keeps_later_values_in_their_slots(self) -> None:
+        """REC-2."""
         late = W + 2 * FAST_TICK_NS + 150 * MS  # past the 100ms grace: missed, not read
         self.visit(W, W + FAST_TICK_NS, late, W + 3 * FAST_TICK_NS, W + 4 * FAST_TICK_NS)
         [window] = self.records("fast-raw")
@@ -484,6 +495,7 @@ class FastCollectionTest(unittest.TestCase):
         self.assertTrue(window["window"]["partial"])
 
     def test_repeated_visits_to_one_slot_read_once(self) -> None:
+        """REC-2."""
         self.visit(W, W + 1 * MS, W + 50 * MS, W + 99 * MS, W + 199 * MS)
         self.assertEqual(self.meminfo.reads, 1)
         # Low-memory admission uses the latest real observation, without another read.
@@ -493,6 +505,7 @@ class FastCollectionTest(unittest.TestCase):
         self.assertEqual(self.values(window), [1000, None, None, None, None])
 
     def test_large_gap_advances_directly_without_catch_up(self) -> None:
+        """REC-2."""
         resumed = W + 3 * 3600 * FAST_WINDOW_NS + 7 * FAST_WINDOW_NS
         self.visit(W, resumed + 2 * FAST_TICK_NS + 1 * MS, resumed + 3 * FAST_TICK_NS)
         windows = self.records("fast-raw")
@@ -530,6 +543,7 @@ class FastCollectionTest(unittest.TestCase):
         )
 
     def test_shutdown_flushes_active_window_and_rollups(self) -> None:
+        """REC-3."""
         self.visit(W, W + FAST_TICK_NS)
         [window] = self.records("fast-raw")
         self.assertEqual(window["window"]["observedCount"], 2)
@@ -560,6 +574,7 @@ class FastCollectionTest(unittest.TestCase):
         ]
 
     def test_flush_delay_past_the_grace_leaves_the_slot_missed(self) -> None:
+        """REC-2."""
         nxt = W + FAST_WINDOW_NS
         self.visit(W, W + FAST_TICK_NS, W + 2 * FAST_TICK_NS)
         self.delay_previous_window_flush(150 * MS)
@@ -604,6 +619,7 @@ class FastCollectionTest(unittest.TestCase):
         self.assertEqual(gap["coverage"]["skippedWindows"], 1)
 
     def test_skipped_whole_windows_are_one_disclosed_gap(self) -> None:
+        """REC-3."""
         resumed = W + 3 * 3600 * FAST_WINDOW_NS + 7 * FAST_WINDOW_NS
         self.visit(*(W + slot * FAST_TICK_NS for slot in range(5)))
         self.visit(*(resumed + slot * FAST_TICK_NS + 2 * MS for slot in range(5)))
@@ -702,6 +718,7 @@ def _collector_on_state(
 
 class CollectorCompositionProofTest(unittest.TestCase):
     def test_restart_distinct_session_preserves_prior_records(self) -> None:
+        """REC-7."""
         state_root = _private_dir()
         first, _ = _collector_on_state(state_root, max_ticks=1200)
         second, _ = _collector_on_state(state_root, max_ticks=1200)

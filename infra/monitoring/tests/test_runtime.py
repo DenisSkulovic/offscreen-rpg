@@ -165,6 +165,7 @@ class ParseUnitsTest(unittest.TestCase):
         self.assertEqual(limit, 1024 * 1024 * 1024)
 
     def test_cache_subtracted_working_set(self) -> None:
+        """REC-11."""
         metrics = parse_docker_stats_json(
             {"MemUsage": "300 MiB / 1 GiB", "Cache": "50 MiB", "PIDs": "3"}
         )
@@ -194,6 +195,7 @@ class VerifyKubeconfigTest(unittest.TestCase):
         self.assertIn("kind-offscreen-release", joined)
 
     def test_context_mismatch_blocks_kube_verification(self) -> None:
+        """REC-42."""
         runner = _kubeconfig_runner(self.tmp, port=RELEASE_API_PORT)
         config = _release_config(self.tmp, context="kind-wrong")
         ok, _, gap = verify_kubeconfig_identity(config, runner)
@@ -201,6 +203,7 @@ class VerifyKubeconfigTest(unittest.TestCase):
         self.assertIn("allowlist", gap)
 
     def test_release_port_enforced(self) -> None:
+        """REC-42."""
         runner = _kubeconfig_runner(self.tmp, port=RELEASE_API_PORT + 1)
         config = _release_config(self.tmp)
         ok, _, gap = verify_kubeconfig_identity(config, runner)
@@ -237,6 +240,7 @@ class DockerEndpointTest(_FakeDockerTest):
     """Proofs 1-4: a local Unix socket only, named explicitly, never re-resolved mid-cycle."""
 
     def test_local_unix_socket_context_binds_every_daemon_command(self) -> None:
+        """REC-37, REC-39."""
         host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
         records, _, state, _ = self._cycle(self._collector())
         self.assertEqual(state, DockerAccessState.OK)
@@ -252,6 +256,7 @@ class DockerEndpointTest(_FakeDockerTest):
         self.assertNotIn(host, json.dumps(records))  # the endpoint is never persisted
 
     def test_non_local_or_malformed_endpoints_refuse_without_daemon_commands(self) -> None:
+        """REC-37, REC-38."""
         regular_file = Path(self.docker.local_socket("probe").removeprefix("unix://")).parent / "f"
         regular_file.write_text("", encoding="utf-8")
         cases = {
@@ -289,6 +294,7 @@ class DockerEndpointTest(_FakeDockerTest):
                 self.assertEqual(self.docker.calls, [])
 
     def test_missing_or_refused_daemon_identity_refuses_container_commands(self) -> None:
+        """REC-40."""
         self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
         cases = {
             '""': "unreadable",
@@ -311,6 +317,7 @@ class DockerEndpointTest(_FakeDockerTest):
         self.assertEqual(state, DockerAccessState.DENIED)
 
     def test_context_mutation_after_resolution_cannot_redirect_the_cycle(self) -> None:
+        """REC-39."""
         first = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
         other = self.docker.local_socket("other")
         self.docker.daemon_ids[other] = "daemon-b"
@@ -327,6 +334,7 @@ class DockerEndpointTest(_FakeDockerTest):
         self.assertEqual([s["docker"]["containerId"] for s in snapshots], [FULL_ID_A])
 
     def test_ambient_connection_overrides_never_reach_runtime_commands(self) -> None:
+        """REC-39."""
         tmp = Path(tempfile.mkdtemp(prefix="offscreen-fake-docker-"))
         self.addCleanup(shutil.rmtree, tmp, True)
         fake = tmp / "docker"
@@ -363,6 +371,7 @@ class DockerEndpointTest(_FakeDockerTest):
 
 class DockerSnapshotTest(_FakeDockerTest):
     def test_happy_path_records_without_secrets(self) -> None:
+        """REC-6, REC-63."""
         self.docker.add_daemon(
             "local", "daemon-a", [FakeContainer(FULL_ID_A, "foo", mem_usage="100 MiB / 2 GiB")]
         )
@@ -378,6 +387,7 @@ class DockerSnapshotTest(_FakeDockerTest):
             self.assertNotIn(forbidden, json.dumps(snapshot))
 
     def test_docker_cli_absent(self) -> None:
+        """REC-17."""
         def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
             return CommandOutcome(ok=False, status=None, stdout="", stderr="", missing=True)
 
@@ -393,7 +403,7 @@ class DockerSnapshotTest(_FakeDockerTest):
         self.assertEqual(records[0]["scopeId"], build_scope_id(INSTALLATION_ID, BOOT_ID, "docker:default"))
 
     def test_short_malformed_or_mismatched_ids_are_never_attributed(self) -> None:
-        """Proof 8: only a full ID that inspect confirms becomes a sample; stats use it."""
+        """REC-10: Proof 8: only a full ID that inspect confirms becomes a sample; stats use it."""
         host = self.docker.add_daemon(
             "local", "daemon-a", [FakeContainer(FULL_ID_A, "good"), FakeContainer(FULL_ID_B, "b")]
         )
@@ -426,7 +436,7 @@ class DockerSnapshotTest(_FakeDockerTest):
         self.assertEqual(stats, [FULL_ID_A])
 
     def test_stats_must_name_exactly_the_requested_full_id(self) -> None:
-        """H03: measurements are attributed only from one object whose ID is the full ID asked."""
+        """REC-10: H03: measurements are attributed only from one object whose ID is the full ID asked."""
         host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
         measure = {"MemUsage": "999MiB / 1GiB", "CPUPerc": "9%", "PIDs": "9"}
         line = lambda **ident: json.dumps({**ident, **measure})  # noqa: E731
@@ -499,7 +509,7 @@ class DockerSnapshotTest(_FakeDockerTest):
         self.assertTrue(all(s["docker"]["duplicateName"] for s in snapshots))
 
     def test_restart_detection_and_daemon_identities_never_share_state(self) -> None:
-        """Proof 5: each daemon has its own scope and its own prior start times."""
+        """REC-10, REC-40: Proof 5: each daemon has its own scope and its own prior start times."""
         container_a = FakeContainer(FULL_ID_A, "app", started_at="2026-01-01T00:00:00Z")
         host_a = self.docker.add_daemon("local", "daemon-a", [container_a])
         host_b = self.docker.local_socket("daemon-b")
@@ -558,6 +568,7 @@ class DaemonReplacementTest(_FakeDockerTest):
         self.assertEqual(records[0]["scopeId"], unverified)
 
     def test_daemon_swapped_behind_the_same_socket_contaminates_nothing(self) -> None:
+        """REC-41."""
         container = FakeContainer(FULL_ID_A, "app", started_at="2026-01-01T00:00:00Z")
         host = self.docker.add_daemon("local", "daemon-a", [container])
         collector = self._collector()
@@ -580,6 +591,7 @@ class DaemonReplacementTest(_FakeDockerTest):
         self.assertFalse(snapshot["docker"]["staleIdentity"])  # no impostor start time stored
 
     def test_socket_replaced_or_removed_during_the_cycle_is_discarded(self) -> None:
+        """REC-41."""
         host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
         path = Path(host.removeprefix("unix://"))
         for swap in (lambda: self.docker.replace_socket(host), path.unlink):
@@ -588,6 +600,7 @@ class DaemonReplacementTest(_FakeDockerTest):
                 self._assert_discarded(records, "docker socket replaced during cycle")
 
     def test_failed_confirmation_discards_the_cycle(self) -> None:
+        """REC-41."""
         host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
 
         def refuse_info() -> None:
@@ -599,6 +612,7 @@ class DaemonReplacementTest(_FakeDockerTest):
         self._assert_discarded(records, "docker info denied")
 
     def test_empty_listing_is_accepted_only_from_the_same_daemon(self) -> None:
+        """REC-41."""
         host = self.docker.add_daemon("local", "daemon-a", [])
         records = self._replaced_cycle(
             self._collector(), "ps", lambda: self.docker.daemon_ids.__setitem__(host, "daemon-b")
@@ -631,6 +645,7 @@ class KindInventoryTest(_FakeDockerTest):
         return verify_local_runtime(self.config, self.docker)
 
     def test_exact_release_inventory_is_verified_with_ids(self) -> None:
+        """REC-42."""
         report = self._verify(
             kind_node(CONTROL_PLANE, "c" * 64), kind_node(WORKER, "d" * 64),
             FakeContainer(FULL_ID_A, "unrelated"),
@@ -647,6 +662,7 @@ class KindInventoryTest(_FakeDockerTest):
         self.assertFalse([args for args in self.docker.calls if args and args[0] == "kind"])
 
     def test_inventory_violations_refuse_nested_probes(self) -> None:
+        """REC-42."""
         cp, wk = "c" * 64, "d" * 64
         cases = {
             "foreign cluster label": [kind_node(CONTROL_PLANE, cp), kind_node(WORKER, wk, cluster="other")],
@@ -678,6 +694,7 @@ class KindInventoryTest(_FakeDockerTest):
                 self.assertEqual(len(report["gaps"]), 1)
 
     def test_malformed_duplicate_or_mismatched_ids_refuse(self) -> None:
+        """REC-42."""
         cp, wk = "c" * 64, "d" * 64
         listings = {
             "short id": f"{cp[:12]}\n{wk}\n",
@@ -705,6 +722,7 @@ class KindInventoryTest(_FakeDockerTest):
         self.assertIsNone(verify_local_runtime(self.config, self.docker)["kind"])
 
     def test_unresolved_endpoint_refuses_without_listing_nodes(self) -> None:
+        """REC-42."""
         self.docker.contexts["local"] = "tcp://127.0.0.1:2375"
         report = verify_local_runtime(self.config, self.docker)
         self.assertFalse(report["kubeProbesPermitted"])
@@ -714,6 +732,7 @@ class KindInventoryTest(_FakeDockerTest):
 
 class VerifyLocalRuntimeTest(unittest.TestCase):
     def test_context_mismatch_zero_kube_probes(self) -> None:
+        """REC-42."""
         runner = RecordingRunner({})
         config = _release_config(Path("/tmp/unused-kubeconfig"), context="kind-foreign-context")
         report = verify_local_runtime(config, runner)
@@ -783,6 +802,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertEqual((outcome.status, outcome.stdout, outcome.stderr), (0, "out", "err"))
 
     def test_nonzero_exit_keeps_complete_output_and_fails(self) -> None:
+        """REC-51."""
         outcome = run_bounded_command(
             _python("import sys; print('partial'); sys.stderr.write('denied'); sys.exit(3)"),
             timeout_s=10,
@@ -797,6 +817,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertFalse(outcome.ok)
 
     def test_stdin_delivered_to_exact_eof(self) -> None:
+        """REC-50."""
         payload = bytes(range(256)) * 1200  # 300 KiB, larger than a pipe buffer
         outcome = run_bounded_command(
             _python(
@@ -848,15 +869,19 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertTrue(all(_terminated(pid) for pid in self._pids()))
 
     def test_stdout_flood_overflows_and_is_killed(self) -> None:
+        """REC-69."""
         self._flood("sys.stdout")
 
     def test_stderr_flood_overflows_and_is_killed(self) -> None:
+        """REC-69."""
         self._flood("sys.stderr")
 
     def test_combined_streams_share_one_budget(self) -> None:
+        """REC-69."""
         self._flood("sys.stdout, sys.stderr", budget=700)  # 512 + 512 > 700, each alone < 700
 
     def test_exact_budget_is_complete_and_one_more_byte_overflows(self) -> None:
+        """REC-69."""
         def run(total: int):
             code = (
                 "import sys\n"
@@ -873,6 +898,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertTrue(over.output_truncated)
 
     def test_hung_child_ignoring_sigterm_times_out_and_is_killed(self) -> None:
+        """REC-52, REC-68."""
         code = self._record_pid() + (
             "import signal, time\n"
             "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
@@ -886,6 +912,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertTrue(_terminated(self._pids()[0]))
 
     def test_descendant_holding_inherited_pipes_is_killed_with_the_group(self) -> None:
+        """REC-52."""
         grandchild = self._record_pid() + "import time; time.sleep(60)\n"
         code = self._record_pid() + (
             "import subprocess, sys\n"
@@ -903,6 +930,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertTrue(all(_terminated(pid) for pid in pids))
 
     def test_timeout_while_both_streams_are_active(self) -> None:
+        """REC-68."""
         code = (
             "import sys, time\n"
             "while True:\n"
@@ -916,6 +944,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertEqual((outcome.stdout, outcome.stderr), ("", ""))
 
     def test_unconfirmed_termination_refuses_further_commands(self) -> None:
+        """REC-53."""
         with unittest.mock.patch.object(
             subprocess.Popen, "wait", side_effect=subprocess.TimeoutExpired("cmd", 1.0)
         ):
@@ -932,6 +961,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertIsNone(runtime._unconfirmed_command)
 
     def test_incomplete_or_nonzero_outcome_cannot_be_ok(self) -> None:
+        """REC-51."""
         for flag in ("timed_out", "missing", "output_truncated"):
             with self.assertRaises(ValueError):
                 CommandOutcome(ok=True, status=0, stdout="", stderr="", **{flag: True})
@@ -953,6 +983,7 @@ class BoundedCommandTest(unittest.TestCase):
         return unittest.mock.patch.object(runtime.subprocess, "Popen", RecordingPopen)
 
     def test_setup_failure_after_spawn_kills_reaps_and_closes(self) -> None:
+        """REC-52."""
         code = "import time; time.sleep(60)\n"
 
         def failing_selector() -> None:
@@ -973,6 +1004,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertIsNone(runtime._unconfirmed_command)
 
     def test_child_that_closes_its_output_but_stays_alive_times_out(self) -> None:
+        """REC-68."""
         code = self._record_pid() + "import os, time; os.close(1); os.close(2); time.sleep(60)\n"
         started = time.monotonic()
         outcome = run_bounded_command(_python(code), timeout_s=0.5)
@@ -981,6 +1013,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertTrue(_terminated(self._pids()[0]))
 
     def test_output_readiness_seen_after_the_deadline_is_a_timeout(self) -> None:
+        """REC-68."""
         real_selector = runtime.selectors.DefaultSelector
 
         class LateSelector(real_selector):  # type: ignore[misc, valid-type]
@@ -999,6 +1032,7 @@ class BoundedCommandTest(unittest.TestCase):
             self.assertEqual(outcome.stdout, "")
 
     def test_exit_observed_after_the_deadline_is_a_timeout(self) -> None:
+        """REC-68."""
         real_waitid = os.waitid
 
         def late_waitid(*args):
@@ -1011,6 +1045,7 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertEqual(outcome.stdout, "")
 
     def test_failed_group_signal_still_closes_pipes_and_fences(self) -> None:
+        """REC-53."""
         code = self._record_pid() + "import time; time.sleep(60)\n"
 
         def refused_killpg(pgid: int, sig: int) -> None:
@@ -1029,6 +1064,7 @@ class BoundedCommandTest(unittest.TestCase):
             run_bounded_command(_python("print('refused')"), timeout_s=5)
 
     def test_refused_group_signal_after_a_successful_exit_is_disclosed_and_fenced(self) -> None:
+        """REC-53."""
         # The leader exits 0 with complete output; a same-group descendant stays alive with its
         # output pipes closed, so only the group signal could have ended it.
         descendant = "import time; time.sleep(60)\n"

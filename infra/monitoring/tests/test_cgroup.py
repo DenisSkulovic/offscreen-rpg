@@ -152,6 +152,7 @@ def _seed_proc(proc_root: Path, pid: int, *, starttime: int = 1000, comm: str = 
 
 class CgroupProbeScriptTest(unittest.TestCase):
     def test_peak_file_retained_when_current_drops(self) -> None:
+        """REC-14."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "cgroup"
             proc = Path(tmp) / "proc"
@@ -177,6 +178,7 @@ class CgroupProbeScriptTest(unittest.TestCase):
             self.assertEqual(row["memory"]["events"]["oom_kill"], 3)
 
     def test_process_start_ticks_identity(self) -> None:
+        """REC-10."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "cgroup"
             proc = Path(tmp) / "proc"
@@ -190,6 +192,7 @@ class CgroupProbeScriptTest(unittest.TestCase):
             self.assertEqual(proc_row["starttimeTicks"], 5555)
 
     def test_ambiguous_cgroup_refused(self) -> None:
+        """REC-16."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "cgroup"
             proc = Path(tmp) / "proc"
@@ -217,6 +220,7 @@ class CgroupProbeScriptTest(unittest.TestCase):
                 self.assertEqual(row["state"], "gap")
 
     def test_no_cgroup_mutation(self) -> None:
+        """REC-44."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "cgroup"
             proc = Path(tmp) / "proc"
@@ -255,6 +259,7 @@ class CgroupProbeScriptTest(unittest.TestCase):
 
 class CgroupPythonTest(unittest.TestCase):
     def test_lifetime_peak_survives_gauge_drop(self) -> None:
+        """REC-14."""
         state = CgroupLifetimeState()
         first = state.merge_memory({"current": 500, "peak": 800})
         self.assertEqual(first["lifetimePeakBytes"], 800)
@@ -263,6 +268,7 @@ class CgroupPythonTest(unittest.TestCase):
         self.assertTrue(second["gaugeBelowLifetimePeak"])
 
     def test_oom_kill_delta_and_reset(self) -> None:
+        """REC-15."""
         track = CgroupCounterTrack()
         delta, reset = track.observe(2)
         self.assertIsNone(delta)
@@ -275,6 +281,7 @@ class CgroupPythonTest(unittest.TestCase):
         self.assertTrue(reset)
 
     def test_pid_reuse_distinct_identity(self) -> None:
+        """REC-10."""
         first = process_identity_key(NODE, {"pid": 99, "starttimeTicks": 111})
         second = process_identity_key(NODE, {"pid": 99, "starttimeTicks": 222})
         self.assertNotEqual(first, second)
@@ -287,6 +294,7 @@ class CgroupPythonTest(unittest.TestCase):
         self.assertEqual(len(gaps), 2)
 
     def test_docker_exec_argv_addresses_the_verified_node_id_only(self) -> None:
+        """REC-43."""
         argv = cgroup_docker_exec_argv(ENDPOINT, KindNode(NODE, NODE_ID))
         self.assertEqual(
             argv, ["--host", ENDPOINT.host, "exec", "-i", NODE_ID, KIND_CGROUP_PROBE_PATH]
@@ -408,14 +416,17 @@ class CgroupIncompleteOutputTest(unittest.TestCase):
         self.assertIn("cgroup_snapshot", [record["kind"] for record in records])
 
     def test_nonzero_exit_with_valid_ndjson_is_not_a_sample(self) -> None:
+        """REC-51."""
         code = f"import sys; sys.stdin.read(); print({_VALID_PROBE_LINE!r}); sys.exit(1)"
         self._assert_no_sample(_local_probe(code), "unreadable")
 
     def test_overflowing_output_with_valid_ndjson_is_not_a_sample(self) -> None:
+        """REC-51."""
         code = f"import sys; sys.stdin.read(); print({_VALID_PROBE_LINE!r}); print('x' * 4096)"
         self._assert_no_sample(_local_probe(code, max_output_bytes=1024), "unreadable")
 
     def test_timed_out_probe_after_valid_ndjson_is_not_a_sample(self) -> None:
+        """REC-51."""
         code = (
             f"import sys, time; sys.stdin.read(); print({_VALID_PROBE_LINE!r}, flush=True); "
             "time.sleep(60)"
@@ -440,6 +451,7 @@ class CgroupNodeIdentityTest(unittest.TestCase):
         return record["coverage"]["reason"]
 
     def test_verified_node_is_probed_by_full_id(self, _refuse: object) -> None:
+        """REC-43."""
         records, access = _cgroup_cycle(self.collector)
         self.assertEqual(access.value, "gap")  # the worker has no pod containers in this fixture
         self.assertIn("cgroup_snapshot", [record["kind"] for record in records])
@@ -449,6 +461,7 @@ class CgroupNodeIdentityTest(unittest.TestCase):
         self.assertEqual(stdin_text.split(), [CONTAINER_ID])
 
     def test_node_replaced_before_the_cycle_is_never_executed(self, _refuse: object) -> None:
+        """REC-43."""
         host = self.docker.contexts["default"]
         self.docker.containers[host][0] = kind_node(NODE, "e" * 64)  # same name, new container
         records, access = _cgroup_cycle(self.collector)
@@ -459,6 +472,7 @@ class CgroupNodeIdentityTest(unittest.TestCase):
         self.assertEqual(self.docker.exec_calls, [])
 
     def test_node_replaced_after_admission_is_not_reached_by_name(self, _refuse: object) -> None:
+        """REC-43."""
         host = self.docker.contexts["default"]
         replacement = kind_node(NODE, "e" * 64)
 
@@ -476,6 +490,7 @@ class CgroupNodeIdentityTest(unittest.TestCase):
         self.assertNotIn("cgroup_snapshot", [record["kind"] for record in records])
 
     def test_changed_daemon_identity_refuses_exec(self, _refuse: object) -> None:
+        """REC-43."""
         other = self.docker.local_socket("other")
         self.docker.daemon_ids[other] = "daemon-b"
         self.docker.containers[other] = [kind_node(NODE, NODE_ID), kind_node(WORKER, WORKER_ID)]
@@ -487,6 +502,7 @@ class CgroupNodeIdentityTest(unittest.TestCase):
         self.assertEqual(self.docker.exec_calls, [])
 
     def test_unresolvable_endpoint_refuses_exec(self, _refuse: object) -> None:
+        """REC-43."""
         self.docker.contexts["default"] = "ssh://user@remote"
         records, _ = _cgroup_cycle(self.collector)
         self.assertEqual(
@@ -519,16 +535,19 @@ class CgroupNodeIdentityTest(unittest.TestCase):
     def test_daemon_replaced_behind_the_socket_during_exec_discards_the_probe(
         self, _refuse: object
     ) -> None:
+        """REC-41."""
         host = self.docker.contexts["default"]
         self._swap_during_exec(lambda: self.docker.daemon_ids.__setitem__(host, "daemon-b"))
         self.assertEqual(self.reason, "docker daemon identity changed during cycle")
 
     def test_socket_replaced_during_exec_discards_the_probe(self, _refuse: object) -> None:
+        """REC-41."""
         host = self.docker.contexts["default"]
         self._swap_during_exec(lambda: self.docker.replace_socket(host))
         self.assertEqual(self.reason, "docker socket replaced during cycle")
 
     def test_daemon_replaced_after_the_inventory_read_refuses_exec(self, _refuse: object) -> None:
+        """REC-41, REC-43."""
         host = self.docker.contexts["default"]
 
         def swap_after_inventory(args: list[str]) -> None:
