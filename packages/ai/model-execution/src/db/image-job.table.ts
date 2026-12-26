@@ -27,7 +27,7 @@ const listOf = (values: readonly string[]) =>
   sql.raw(values.map((value) => `'${value}'`).join(','));
 
 /**
- * One funded image job (MEX-51). It holds no story, passage, participant or text: the subject is
+ * One funded image job (MEX-51). It holds no account and no text: the subject is
  * the consumer's opaque id. The prompt is never stored. Only this package writes it.
  */
 export const modelImageJob = pgTable(

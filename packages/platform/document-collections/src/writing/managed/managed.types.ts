@@ -5,7 +5,7 @@ import type { NotAvailable } from '../../operations/operation.types.js';
 /**
  * Trusted manager context, built by the consuming owner after it has verified its own
  * persisted association, actor/task/purpose and live fence. Never browser- or
- * model-supplied; this package performs no game-membership check.
+ * model-supplied; this package does not check who may act for the scope.
  */
 export interface ManagerContext {
   readonly scopeId: string;

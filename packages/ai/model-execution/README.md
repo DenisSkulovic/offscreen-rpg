@@ -16,11 +16,11 @@ The services and every file are listed in [Services](REQUIREMENTS.md#services) a
 
 ## Refuses
 
-Admitting the task, opening the operation, choosing routes and allocations, membership and cancellation policy, what a result means, tool effects and workspaces belong to the consumer. Money belongs to [Usage](../../commerce/usage/README.md), the provider protocol to [Models](../models/README.md), the turn loop to [Agents](../agents/README.md), and text storage and erasure to [Text Versioning](../../foundation/text-versioning/README.md). The package imports no Stories or Story Play code.
+Admitting the task, opening the operation, choosing routes and allocations, membership and cancellation policy, what a result means, tool effects and workspaces belong to the consumer. Money belongs to [Usage](../../commerce/usage/README.md), the provider protocol to [Models](../models/README.md), the turn loop to [Agents](../agents/README.md), and text storage and erasure to [Text Versioning](../../foundation/text-versioning/README.md). The package imports no code of a consumer.
 
 ## Known gaps
 
-A crash between settlement and `onResult` loses the unused proposals of a cancelled call. This is inherited from Story Play.
+A crash between settlement and `onResult` loses the unused proposals of a cancelled call. The behavior came with the code, which first stood in Story Play.
 
 ## Development
 

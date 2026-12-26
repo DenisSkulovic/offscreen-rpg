@@ -14,11 +14,11 @@ import {
   requestJson,
 } from '@offscreen/web-http';
 
-const home = await requestJson({
-  path: '/api/stories/home',
+const items = await requestJson({
+  path: '/api/items',
   ownerTag,
   signal,
-  schema: homeViewSchema,
+  schema: itemsSchema,
   problemSchema,
 });
 ```
@@ -37,12 +37,12 @@ The call resolves only when the HTTP status is exactly the expected status and t
 import { problemSchema } from '@offscreen/web-http';
 import { requestJson } from '@offscreen/web-http/server';
 
-const home = await requestJson({
+const items = await requestJson({
   origin: apiOrigin,
   cookie,
-  path: '/api/stories/home',
+  path: '/api/items',
   ownerTag,
-  schema: homeViewSchema,
+  schema: itemsSchema,
   problemSchema,
 });
 ```

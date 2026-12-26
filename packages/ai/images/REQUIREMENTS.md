@@ -97,7 +97,7 @@ The package reads no environment. These are the members of `ImageGeneratorConfig
 - **PIX-28** If the model is not a fal endpoint id (`owner/alias` and optional further segments, of letters, digits, `.`, `_` and `-`), or its owner is `workflows` or `comfy`, `createImageGenerator` throws a `TypeError`.
   Those two keep a job's progress at another address, so an image that was paid for could never be found. (for PIX-P8)
 - **PIX-2** A generator reports its billing supplier, `fal` or `scripted`, and its configured model.
-  Without it, real spending could be booked as test play, or the other way round. (for PIX-P7, PIX-P8)
+  Without it, real spending could be booked as scripted, or the other way round. (for PIX-P7, PIX-P8)
 
 ### Request
 
@@ -118,7 +118,7 @@ Constrained by [the amount held derives from the exact final request](../../../d
 - **PIX-34** If the prompt holds a control character (U+0000 to U+001F, or U+007F) other than a line feed, `prepare` throws a `RangeError` and returns nothing. (no reason found)
 - **PIX-27** `fitPrompt(text)` replaces each character that PIX-34 refuses by a space, cuts the text to the prompt bound without splitting a character, and changes nothing else.
   `prepare` accepts the result, unless the text has no characters.
-  Without it, a long passage could never be drawn. (for PIX-P8)
+  Without it, no image could be made from a long text. (for PIX-P8)
 
 ### Submission
 
@@ -164,7 +164,7 @@ Constrained by [unknown outcomes are read, never repeated](../../../docs/system/
 - **PIX-46** A `failed` outcome names the supplier's error type, or `unrecognized`, and a `succeeded` one the type and the size that the supplier states, where it states them. (no reason found)
 - **PIX-47** A `not_sent`, `unknown`, `unavailable` or `invalid` outcome of a submission, a call or a download names its reason, one of a fixed list. (no reason found)
 - **PIX-12** If the request id given to `status`, `result`, `cancel` or `dispose` is not 1 to 128 letters, digits and `-`, the call throws a `TypeError` and sends nothing.
-  Without it, an id that holds a `/` could lead to another job, whose picture, perhaps from somebody else's story, would then be read, stopped or deleted. (for PIX-P3, PIX-P5)
+  Without it, an id that holds a `/` could lead to another job, whose picture, perhaps somebody else's, would then be read, stopped or deleted. (for PIX-P3, PIX-P5)
 
 ### Cost
 
@@ -309,7 +309,7 @@ None: every call answers its caller, and nothing is done beside it.
 - Keeping an image's address out of logs, records and the steps of a job: [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-177).
 - Deciding when the supplier's copies are deleted, and asking until it confirms: [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-47, MEX-160).
 - Judging whether an image is harmless beyond the supplier's own check: [open for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
-- Pictures as input, editing an image, several images for one job, other suppliers, and a choice of model by the participant.
+- Pictures as input, editing an image, several images for one job, other suppliers, and a choice of model by the person who gets the image.
 - Being called back by the supplier, and streaming the progress of a job.
 
 ## Open questions
@@ -326,10 +326,10 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### Questions for the owner
 
-No new question was found. Two that decide about live illustrations are already open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#erasure): whether the text of a passage may be sent to an image supplier at all, and whether its pictures need more than the supplier's own safety check.
+No new question was found. Two that decide about live images are already open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#erasure): whether private text may be sent to an image supplier at all, and whether its pictures need more than the supplier's own safety check.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** does fal do what it is asked? Its documentation does not say in full whether a shared model keeps to the private files and the hour, what a deletion that lists no files means (PIX-51 takes it as confirmed), and whether a job cancelled in the queue is charged. Recommended: one permitted live call that checks each before live illustrations are enabled. Decides: the tech lead; the owner permits the call. Waits: PIX-P5, PIX-25, PIX-40, PIX-41, PIX-51.
-- **Needs clarification:** who notices that the price or the model no longer fits? The price is typed in by hand and compared with nothing, and any model is accepted, although the quote and the request suit only one that charges by the megapixel, such as `fal-ai/flux/schnell`. With another, more could be charged than was held. Recommended: accept only that model, and compare the price with fal's list when live illustrations are enabled. Decides: the tech lead. Waits: PIX-P2, PIX-4, PIX-28.
+- **Needs clarification:** does fal do what it is asked? Its documentation does not say in full whether a shared model keeps to the private files and the hour, what a deletion that lists no files means (PIX-51 takes it as confirmed), and whether a job cancelled in the queue is charged. Recommended: one permitted live call that checks each before live images are enabled. Decides: the tech lead; the owner permits the call. Waits: PIX-P5, PIX-25, PIX-40, PIX-41, PIX-51.
+- **Needs clarification:** who notices that the price or the model no longer fits? The price is typed in by hand and compared with nothing, and any model is accepted, although the quote and the request suit only one that charges by the megapixel, such as `fal-ai/flux/schnell`. With another, more could be charged than was held. Recommended: accept only that model, and compare the price with fal's list when live images are enabled. Decides: the tech lead. Waits: PIX-P2, PIX-4, PIX-28.
 - **Needs clarification:** what goes wrong without these eight? The size limits of an image and their steps of 16, for which fal names no such rule; JPEG as the format; the number of inference steps, which is also what the supplier takes by itself; the same bytes and their SHA-256; the refusal of control characters; the supplier's error type and its own statement of type and size; the reason beside an outcome; and the billed units. Nobody was found who reads any of the last four. Recommended: log the reasons and the error type, so that an operator can see why an image failed, compare the billed units with the quote, keep a largest size, and drop the rest. Decides: the tech lead. Waits: PIX-31, PIX-33, PIX-34, PIX-46, PIX-47, PIX-48, PIX-58, PIX-60.

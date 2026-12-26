@@ -8,12 +8,12 @@
 ## Purpose
 
 One compiler baseline for the monorepo, so strict typing is the same everywhere and is weakened nowhere without a project-wide reason ([engineering environment](../../../docs/system/engineering-environment.md#engineering-system)).
-It is developer tooling configuration: it holds no runtime settings, secrets, participant configuration or model policy.
+It is developer tooling configuration: it holds no runtime settings, secrets, settings of an account or model policy.
 Consumers: every workspace of the repository, through its `tsconfig.json`, its scripts and its tests.
 
 ## Promises
 
-Nobody outside the team feels this package. Its promises are to the people and agents who build Storyhand.
+Nobody outside the team feels this package. Its promises are to the people and agents who build the application.
 
 - **CFG-P1** **One set of rules for all code.** Every part of the repository is compiled under the same strict rules. Its unit tests run under the same limits, and server tests under the same settings. They are written once, every part gets them from here, and no kind of code gets looser ones.
   For: [strict checking and one way to do each recurring thing](../../../docs/system/engineering-environment.md#engineering-system), [compiler safety](../../../.agents/rules/typescript.md#compiler-safety).

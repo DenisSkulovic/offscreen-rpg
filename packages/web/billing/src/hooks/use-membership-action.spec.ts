@@ -89,7 +89,7 @@ describe('useMembershipAction', () => {
     });
   });
 
-  it('BLW-17 an answer that comes after the participant left the page takes them nowhere', async () => {
+  it('BLW-17 an answer that comes after the person left the page takes them nowhere', async () => {
     const assign = leaving();
     const late = holdPost('checkout', () =>
       HttpResponse.json({ url: CHECKOUT_URL }),

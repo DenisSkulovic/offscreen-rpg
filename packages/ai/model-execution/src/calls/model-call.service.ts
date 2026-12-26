@@ -196,7 +196,7 @@ export class ModelCallService {
     return reset ?? this.readRecorded(input);
   }
 
-  /** The stored row; one erased with its story since then ends the call as its cutoff does. */
+  /** The stored row; one erased with its scope since then ends the call as its cutoff does. */
   private async readRecorded(input: ModelCallInput): Promise<Row | 'deadline'> {
     return (await this.rows.find(input)) ?? 'deadline';
   }
