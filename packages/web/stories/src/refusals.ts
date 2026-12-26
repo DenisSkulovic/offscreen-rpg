@@ -13,7 +13,7 @@ const isPreAdmissionRefusal = (error: unknown): error is RefusedError =>
 
 /**
  * Whether a start was refused before admission. `not_found` does not prove it of a start sent
- * again: it may have been admitted before the participant lost access to its story (STW-76).
+ * again: it may have been admitted before the participant lost access to its story (STW-21).
  */
 export const isStartRefusal = (
   error: unknown,

@@ -15,7 +15,7 @@ export interface StorytellerChoice {
 export const isEdited = ({ profile, prompt }: StorytellerChoice) =>
   prompt !== profile.instructions;
 
-/** Who will write; without a choice, the server's default (STW-61). */
+/** Who will write; without a choice, the server's default (STW-43). */
 export function describeWriter(
   profiles: CatalogueProfiles | undefined,
   value: StorytellerChoice | undefined,
@@ -35,7 +35,7 @@ export function describeWriter(
     : 'Storyteller: the default storyteller';
 }
 
-/** What is wrong with a text beyond Storyteller's bound, if anything (STW-64). */
+/** What is wrong with a text beyond Storyteller's bound, if anything (STW-46). */
 export function describeProblem(
   text: string,
   size: number,
@@ -70,7 +70,7 @@ export function readDraft(
 
 /**
  * The listed Storytellers, and any with an edited text that a later read no longer lists, so that
- * Select never takes another by accident (STW-66).
+ * Select never takes another by accident (STW-65).
  */
 export function listShownProfiles(
   listed: readonly StorytellerProfile[],

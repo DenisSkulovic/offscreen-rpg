@@ -7,7 +7,7 @@ export interface StoriesReadProps {
   };
 }
 
-/** Beside stories read before, which could not be refreshed (STW-5). */
+/** Beside stories read before, which could not be refreshed (STW-1). */
 export function StoriesFailure({ list }: StoriesReadProps) {
   return (
     <ReadFailure

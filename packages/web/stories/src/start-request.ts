@@ -48,7 +48,7 @@ function toWriter(chosen: StorytellerChoice) {
   };
 }
 
-/** A Begin was refused for its Storyteller: the picker says so, not the form (STW-63). */
+/** A Begin was refused for its Storyteller: the picker says so, not the form (STW-14). */
 export const refusesWriter = (last: LastStart | null): boolean =>
   last !== null &&
   !last.resent &&

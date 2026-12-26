@@ -158,7 +158,7 @@ export function useRefusalLeftBehind(ownerTag: string) {
 /**
  * Sends a new start, or the recorded one again (STW-16). A lost answer is followed by one read by
  * client key, never an automatic resend. The scope does not cancel the request: its answer still
- * resolves the record (STW-75).
+ * resolves the record (STW-19).
  */
 async function sendOnce(
   client: QueryClient,
