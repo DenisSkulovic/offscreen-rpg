@@ -528,7 +528,7 @@ describe('Now: choosing', () => {
       await waitFor(() => {
         expect(button).toBeEnabled();
       });
-      await userEvent.dblClick(button);
+      await userEvent.click(button);
       await waitFor(() => {
         expect(sent).toHaveLength(2);
       });
