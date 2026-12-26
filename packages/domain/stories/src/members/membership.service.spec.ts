@@ -43,7 +43,7 @@ test('STY-24 STY-25 STY-44 Participation: read and play each need their own capa
   }
 });
 
-test('STY-41 STY-42 the current check share-locks the member row, and the snapshot read locks nothing', async () => {
+test('STY-61 the current check share-locks the member row, and the snapshot read locks nothing', async () => {
   for (const [check, select] of [
     [
       service.requireCurrentLocked.bind(service),
@@ -93,7 +93,7 @@ const admins = (n: number): ExpectedStatement => ({
 const target = { storyId, userId: 'alice' };
 const demoted = { ...target, canAdmin: false, canRead: true, canPlay: true };
 
-test('STY-26 Participation: the last administrator is neither removed nor stripped of administration; with another one both apply', async () => {
+test('STY-60 Participation: the last administrator is neither removed nor stripped of administration; with another one both apply', async () => {
   const facts = (n: number) => [
     root(1),
     member('alice', [true, true, true]),
@@ -162,7 +162,7 @@ test('STY-24 STY-26 a change writes the three capabilities asked for to the targ
   assert.deepEqual(statements.at(-2)?.values, [true, false, false, id(4)]);
 });
 
-test('STY-26 administrators are counted only when one would be lost', async () => {
+test('STY-60 administrators are counted only when one would be lost', async () => {
   // Counting is no expected statement here, so it would be refused.
   const keeping = scriptedDatabase([
     root(1),
@@ -212,7 +212,7 @@ test('STY-26 STY-44 Participation: a missing story, a non-member, a non-administ
   }
 });
 
-test('STY-26 STY-47 Participation: a member change by a malformed actor or for a malformed target is invalid input before any query', async () => {
+test('STY-47 STY-62 Participation: a member change by a malformed actor or for a malformed target is invalid input before any query', async () => {
   const { db, statements } = scriptedDatabase();
   for (const [actor, input] of [
     [{ userId: '' }, demoted],
@@ -229,4 +229,8 @@ test('STY-26 STY-47 Participation: a member change by a malformed actor or for a
   assert.equal(statements.length, 0);
 });
 
-test.todo('STY-27 a participant changes or removes a member');
+// Selected intent without an implementation; each becomes a test when it is built.
+test.todo('STY-43 a right that was taken away and given back is not the same');
+test.todo(
+  'STY-70 a member change for an account id with NUL or half a character is invalid input',
+);

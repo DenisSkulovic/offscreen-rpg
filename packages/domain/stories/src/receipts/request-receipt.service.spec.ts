@@ -72,7 +72,7 @@ function creationDb(isMember: boolean, intent = storedIntent) {
   ]);
 }
 
-test('STY-4 readCreation replays a request that agrees on the fields it names, and writes nothing', async () => {
+test('STY-4 STY-51 readCreation replays a request that agrees on the fields it names, and writes nothing', async () => {
   const { db, statements } = creationDb(true);
   for (const request of [undefined, promptRequest]) {
     assert.deepEqual(
@@ -90,7 +90,7 @@ test('STY-4 readCreation replays a request that agrees on the fields it names, a
   ]);
 });
 
-test('STY-4 readCreation reports a conflict when a field differs', async () => {
+test('STY-51 readCreation reports a conflict when a field differs', async () => {
   const { db } = creationDb(true);
   for (const request of [
     { ...promptRequest, title: 'Other' },
@@ -105,7 +105,7 @@ test('STY-4 readCreation reports a conflict when a field differs', async () => {
   }
 });
 
-test('STY-4 readCreation never replays an intent stored in an earlier format', async () => {
+test('STY-51 STY-53 readCreation never replays an intent stored in an earlier format', async () => {
   const { db } = creationDb(true, storedIntent.replace('"v":2', '"v":1'));
   assert.deepEqual(
     await db.transaction((tx) =>
@@ -164,7 +164,7 @@ const replayOfCreation = async (facts: ExpectedStatement[]) => {
   return { result, statements };
 };
 
-test('STY-29 STY-31 Idempotency: a creation replays for a current member, conflicts on another intent, and tells a removed member nothing', async () => {
+test('STY-29 STY-31 STY-52 Idempotency: a creation replays for a current member, conflicts on another intent, and tells a removed member nothing', async () => {
   const again = async (intent: string, can?: Capabilities) => {
     const { result } = await replayOfCreation([
       receipt('create-story', intent),
@@ -216,7 +216,7 @@ test('STY-31 STY-44 a creation replay of a missing story is not-available, and a
   assert.equal(fresh.result, undefined);
 });
 
-test('STY-13 a creation receipt without a result is an integrity failure', async () => {
+test('STY-58 a creation receipt without a result is an integrity failure', async () => {
   for (const result of [{ story_id: null }, { revision: null }]) {
     await assert.rejects(
       replayOfCreation([receipt('create-story', creationIntent, 'd', result)]),
@@ -239,7 +239,7 @@ const admit = async (facts: ExpectedStatement[]) => {
   return { result, statements };
 };
 
-test('STY-29 STY-30 Idempotency: a save replays its first result after later revisions; a different or earlier-format intent conflicts, whatever its digest', async () => {
+test('STY-29 STY-30 STY-52 STY-53 Idempotency: a save replays its first result after later revisions; a different or earlier-format intent conflicts, whatever its digest', async () => {
   const after = async (stored: ExpectedStatement) =>
     (await admit([root(3), administrator, stored])).result;
   assert.deepEqual(await after(receipt('save-configuration', saveIntent)), {
@@ -258,7 +258,7 @@ test('STY-29 STY-30 Idempotency: a save replays its first result after later rev
   }
 });
 
-test('STY-29 a save receipt of another story, or without a result, conflicts', async () => {
+test('STY-52 a save receipt of another story, or without a result, conflicts', async () => {
   for (const result of [{ story_id: id(99) }, { revision: null }]) {
     const stored = receipt(
       'save-configuration',
@@ -274,7 +274,7 @@ test('STY-29 a save receipt of another story, or without a result, conflicts', a
   }
 });
 
-test('STY-18 STY-44 only a current administrator of an existing story is admitted, and only on the current revision', async () => {
+test('STY-18 STY-32 STY-44 only a current administrator of an existing story is admitted, and only on the current revision', async () => {
   for (const [facts, outcome] of [
     [[root()], { kind: 'not-available' }],
     [[root(1), member('alice')], { kind: 'not-available' }],

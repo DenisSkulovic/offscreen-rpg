@@ -10,14 +10,14 @@ const cursorOf = (value: unknown) =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
 const withTime = (createdAt: string) => cursorOf([bound, createdAt, storyId]);
 
-test('STY-28 a cursor gives its actor the position it was made from, and no other actor anything', () => {
+test('STY-63 a cursor gives its actor the position it was made from, and no other actor anything', () => {
   const position = { createdAt: at, storyId };
   const cursor = encodeStoryCursor('u', position);
   assert.deepEqual(decodeStoryCursor('u', cursor), position);
   assert.equal(decodeStoryCursor('other', cursor), undefined);
 });
 
-test('STY-28 a time as PostgreSQL writes it is a position', () => {
+test('STY-63 a time as PostgreSQL writes it is a position', () => {
   for (const createdAt of [
     '2026-01-31 00:00:00+00',
     '2028-02-29 23:59:59.1-05:30',
@@ -29,7 +29,7 @@ test('STY-28 a time as PostgreSQL writes it is a position', () => {
   }
 });
 
-test('STY-28 a malformed cursor gives no position', () => {
+test('STY-63 a malformed cursor gives no position', () => {
   for (const cursor of [
     '',
     'not-a-cursor',

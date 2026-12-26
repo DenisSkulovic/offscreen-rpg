@@ -17,7 +17,7 @@ test('STY-1 the root exposes exactly the factory and the two markers', () => {
   ]);
 });
 
-test('STY-1 the factory holds exactly the operations', () => {
+test('STY-1 STY-27 the factory holds exactly the operations, and none of them adds a member', () => {
   const operations = Object.entries<object>({
     ...root.createStoryServices(),
   }).flatMap(([name, service]) =>
@@ -101,7 +101,7 @@ test('STY-3 ./schemas exposes exactly the browser-safe definitions', () => {
   ]);
 });
 
-test('STY-25 AuthorityDenied is an error that carries the marker Agents reads', () => {
+test('STY-25 STY-59 AuthorityDenied is an error that carries its marker', () => {
   const error = new root.AuthorityDenied();
   assert.equal(error.name, 'AuthorityDenied');
   assert.ok(error instanceof Error);

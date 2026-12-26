@@ -74,7 +74,7 @@ test('STY-29 STY-31 a repeated creation replays its stored result for a current 
   assert.equal(statements.length, 5);
 });
 
-test('STY-31 STY-44 Idempotency: a creation whose story is gone tells nothing, and one whose managed collection another request made conflicts', async () => {
+test('STY-31 STY-44 STY-52 Idempotency: a creation whose story is gone tells nothing, and one whose managed collection another request made conflicts', async () => {
   const gone = scriptedDatabase([
     receipt('create-story', creationIntent),
     root(),
@@ -96,7 +96,7 @@ test('STY-31 STY-44 Idempotency: a creation whose story is gone tells nothing, a
   });
 });
 
-test('STY-5 STY-14 STY-15 STY-39 a refused creation names the profile or the position of the reference, and rolls back', async () => {
+test('STY-5 STY-13 STY-14 STY-15 a refused creation names the profile or the position of the reference, and rolls back', async () => {
   for (const [facts, change, outcome] of [
     [
       [profileRoot()],
@@ -129,7 +129,7 @@ test('STY-5 STY-14 STY-15 STY-39 a refused creation names the profile or the pos
   }
 });
 
-test('STY-14 STY-39 inside a caller transaction a refusal is thrown out of a savepoint that rolls back', async () => {
+test('STY-14 inside a caller transaction a refusal is thrown out of a savepoint that rolls back', async () => {
   const { db, statements } = scriptedDatabase([...beginning, profileRoot()]);
   await db.transaction(async (tx) => {
     await assert.rejects(
@@ -211,7 +211,7 @@ test('STY-16 Creation: default is the current default revision, and each referen
   ]);
 });
 
-test('STY-29 STY-32 Idempotency: a creation that loses to a concurrent identical one replays its story; a lost connection is no refusal', async () => {
+test('STY-17 STY-29 Idempotency: a creation that loses to a concurrent identical one replays its story; a lost connection is no refusal', async () => {
   let digest: unknown;
   const { db } = scriptedDatabase([
     { ...unused('create-story'), times: 1 },
@@ -247,7 +247,7 @@ test('STY-29 STY-32 Idempotency: a creation that loses to a concurrent identical
   );
 });
 
-test('STY-17 a managed collection that exists without a story receipt is an integrity failure', async () => {
+test('STY-58 a managed collection that exists without a story receipt is an integrity failure', async () => {
   let digest: unknown;
   const { db } = scriptedDatabase([
     unused('create-story'),
@@ -268,7 +268,7 @@ test('STY-17 a managed collection that exists without a story receipt is an inte
   });
 });
 
-test('STY-29 STY-39 Idempotency: a creation commits under its key, and conflicts and rolls back when the key was taken meanwhile', async () => {
+test('STY-13 STY-52 Idempotency: a creation commits under its key, and conflicts and rolls back when the key was taken meanwhile', async () => {
   for (const [written, kind, end] of [
     [[{ key: 'k' }], 'created', 'commit'],
     [[], 'operation-conflict', 'rollback'],
@@ -319,7 +319,7 @@ test('STY-8 a creation that carries any other creative field is refused before a
   );
 });
 
-test('STY-47 a creation by a malformed actor is invalid input before any query', async () => {
+test('STY-47 STY-62 a creation by a malformed actor is invalid input before any query', async () => {
   const { db, statements } = scriptedDatabase();
   const refused = await service.create(db, { userId: '' }, input);
   assert.equal(refused.kind, 'invalid-input');

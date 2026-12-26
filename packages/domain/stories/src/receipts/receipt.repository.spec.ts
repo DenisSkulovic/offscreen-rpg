@@ -4,7 +4,7 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import { alice, storyId } from '../../test/fixtures/scripted.js';
 import { ReceiptRepository } from './receipt.repository.js';
 
-test('STY-29 STY-32 a receipt is written unless its actor, action and key are taken, never overwritten', async () => {
+test('STY-29 STY-52 a receipt is written unless its actor, action and key are taken, never overwritten', async () => {
   for (const [rows, written] of [
     [[{ key: 'k' }], true],
     [[], false],
