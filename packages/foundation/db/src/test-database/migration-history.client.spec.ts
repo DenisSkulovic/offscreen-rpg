@@ -1,26 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, parse, resolve } from 'node:path';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { parse, relative, resolve } from 'node:path';
+import { expect, test, vi } from 'vitest';
 
 import { MigrationHistoryClient } from './migration-history.client.js';
 
 /** Three migrations in its journal, and no file for the third: reading that one would fail. */
 const HISTORY = resolve(import.meta.dirname, '../../test/fixtures/history');
-
-/** A repository of its own with a history in `history/`, and a process working deep inside it. */
-function repository(): string {
-  const root = mkdtempSync(join(tmpdir(), 'repository-'));
-  onTestFinished(() => {
-    rmSync(root, { recursive: true, force: true });
-  });
-  writeFileSync(join(root, 'pnpm-workspace.yaml'), '');
-  mkdirSync(join(root, 'history/meta'), { recursive: true });
-  writeFileSync(join(root, 'history/meta/_journal.json'), '{"entries":[]}');
-  mkdirSync(join(root, 'packages/a'), { recursive: true });
-  vi.spyOn(process, 'cwd').mockReturnValue(join(root, 'packages/a'));
-  return root;
-}
+const REPOSITORY = resolve(import.meta.dirname, '../../../../..');
 
 test('DB-57 the history is its journal and the file of each migration through the named one', () => {
   const histories = new MigrationHistoryClient(HISTORY);
@@ -37,23 +22,26 @@ test('DB-57 the history is its journal and the file of each migration through th
 });
 
 test('DB-75 a relative name starts at the repository above the working directory', () => {
-  repository();
+  vi.spyOn(process, 'cwd').mockReturnValue(import.meta.dirname);
 
-  const history = new MigrationHistoryClient('history').read();
+  const history = new MigrationHistoryClient(
+    relative(REPOSITORY, HISTORY),
+  ).read('0000_a');
 
-  expect(history).toStrictEqual({ 'meta/_journal.json': '{"entries":[]}' });
+  expect(Object.keys(history)).toStrictEqual([
+    'meta/_journal.json',
+    '0000_a.sql',
+  ]);
 });
 
 test('DB-75 a folder without a journal is refused by the name of the variable', () => {
-  const root = repository();
-
-  const naming = () => new MigrationHistoryClient(join(root, 'packages'));
+  const naming = () => new MigrationHistoryClient(import.meta.dirname);
 
   expect(naming).toThrow(/^DB_TEST_MIGRATIONS .*meta\/_journal\.json/);
 });
 
 test('DB-75 a relative name outside any repository is refused by the name of the variable', () => {
-  vi.spyOn(process, 'cwd').mockReturnValue(parse(tmpdir()).root);
+  vi.spyOn(process, 'cwd').mockReturnValue(parse(import.meta.dirname).root);
 
   const naming = () => new MigrationHistoryClient('history');
 
