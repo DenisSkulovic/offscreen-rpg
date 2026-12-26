@@ -12,7 +12,7 @@ Consumers: Billing.
 
 ## Promises
 
-- **PRC-P1** **One offer, at the price the makers set at Stripe.** There is one thing to buy, a monthly membership. Its price is chosen at Stripe and is set nowhere in Storyhand, and nobody who buys can choose another.
+- **PRC-P1** **One offer, at the price the makers set at Stripe.** There is one thing to buy, a monthly membership. Its price is chosen at Stripe and is set nowhere else, and nobody who buys can choose another.
   For: [the offer](../../../docs/product/policies/membership-and-payments.md#the-offer), [only your own](../../../docs/product/policies/membership-and-payments.md#invariants), [customer payments](../../../docs/system/financial-integrity.md#required-behavior), [Billing](../billing/REQUIREMENTS.md) (BIL-51, BIL-93).
 - **PRC-P2** **No price, no offer.** Where payments are not set up, nothing is for sale and everything else works. A setting that cannot be a price is refused by its name, and what it holds is never shown.
   For: [unavailable](../../../docs/product/experience/membership.md#required-behavior), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Billing](../billing/REQUIREMENTS.md) (BIL-1, BIL-36, BIL-39, BIL-40).
@@ -52,7 +52,7 @@ Consumers: Billing.
 - **PRC-7** The error of PRC-3 names the setting and not its value.
   Without it, a secret pasted into the wrong setting would stand in the error. (for PRC-P2)
 - **PRC-5** The amount and the currency of an offer are the Stripe Price's; an offer carries neither.
-  Without it, Storyhand could name one price while Stripe charges another. (for PRC-P1)
+  Without it, the application could name one price while Stripe charges another. (for PRC-P1)
 
 ### Public surface
 
@@ -108,7 +108,7 @@ None: no work is started that could be lost.
 
 ## Not required
 
-- Plan versions, tiers, tariffs, credit offers, currencies and amounts held in Storyhand: later increments ([membership and payments](../../../docs/product/policies/membership-and-payments.md#not-required)).
+- Plan versions, tiers, tariffs, credit offers, currencies and amounts held here: later increments ([membership and payments](../../../docs/product/policies/membership-and-payments.md#not-required)).
 
 ## Open questions
 

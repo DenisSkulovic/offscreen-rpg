@@ -20,7 +20,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
   For: [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [dispatch](../../../docs/system/financial-integrity.md#required-behavior).
 - **USG-P3** **Only admitted work spends, and it gives back the rest.** Money is spent only by the task it was admitted for, on the calls and in the time it was admitted for, from the account that pays for that task, and what the task does not use is free again when it ends.
   For: [who pays and dispatch](../../../docs/system/financial-integrity.md#required-behavior).
-- **USG-P4** **Every cost counts, exactly and where it belongs.** What a call cost counts in full, also when its work failed, under the right account, kind of usage, supplier and period, and test play never mixes with real money.
+- **USG-P4** **Every cost counts, exactly and where it belongs.** What a call cost counts in full, also when its work failed, under the right account, kind of usage, supplier and period, and scripted work never mixes with real money.
   For: [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [exact amounts and counted once](../../../docs/system/financial-integrity.md#invariants).
 - **USG-P5** **An unknown cost is an estimate until the supplier states it.** It counts at once, is marked as an estimate, is corrected at most once, and holds nobody up.
   For: [an unknown cost is estimated](../../../docs/product/policies/charges-and-spending.md#invariants), [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Model Execution](../../ai/model-execution/REQUIREMENTS.md), which reads the suppliers' figures.
@@ -32,7 +32,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
   For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md), [Model Execution](../../ai/model-execution/REQUIREMENTS.md).
 - **USG-P9** **Spending can be explained.** An operator sees what an account may spend, has spent and still holds, by kind, supplier and model, how much of it may still change, and whether spending is frozen; the packages that spend see what each of their calls cost and used.
   For: [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending), [finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account), [Admin](../../domain/admin/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md).
-- **USG-P10** **The record lasts and holds nothing private.** What was spent, limited or frozen is never lost or rewritten, also when its story is erased, and the record of a cost never contains what a story says.
+- **USG-P10** **The record lasts and holds nothing private.** What was spent, limited or frozen is never lost or rewritten, also when what it was spent on is erased, and the record of a cost never contains what was sent or answered.
   For: [liabilities survive](../../../docs/system/financial-integrity.md#invariants), [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 - **USG-P11** **A caller always learns what happened.** Every change ends as done, refused for a stated reason with nothing changed, or unknown and safe to ask again, and it never waits long for others or slows down as history grows.
   For: [refusals and recovery](../../../docs/system/financial-integrity.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
@@ -177,7 +177,7 @@ None: the package reads no setting; its database arrives with each call, and its
 ### Opening an operation
 
 - **USG-113** When its allocations are admitted, `openOperation` opens one operation for one task, identified by a task key, in one mode, for one paying account, and returns `opened`. (for USG-P3)
-- **USG-114** An operation has its allocations, a maximum number of attempts, a deadline and an attribution: the acting user, the purpose and an optional story. (for USG-P3, USG-P9)
+- **USG-114** An operation has its allocations, a maximum number of attempts, a deadline and an attribution: the acting user, the purpose and, optionally, the consumer's id of what the work is for (`storyId`). (for USG-P3, USG-P9)
 - **USG-115** An allocation is a distinct route with a maximum amount of at least 1 micro-USD. (for USG-P3)
 - **USG-9** When an operation is opened, every allocation is held, all at once, against every limit of its mode whose payer is the platform or the account and whose scope is one of the allocation's five ([admission](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P1)
 - **USG-116** Allocations of one operation that share a scope add up there. (for USG-P1)
@@ -522,7 +522,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-39** Nothing in Usage expires or is deleted. (for USG-P10)
 - **USG-244** Limit changes, freeze changes, window attributions and settlement records are only ever added, and none is rewritten: a correction is a new record (USG-176), and an attempt shows its current cost. (for USG-P10)
 - **USG-245** A limit's identity is never reused for another limit. (inspection) (for USG-P10)
-- **USG-246** When a story is erased or its user loses access, the records of its spending stay ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)). (inspection) (for USG-P10)
+- **USG-246** When what the money was spent on is erased, or its user loses access, the records of the spending stay ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)). (inspection) (for USG-P10)
 - **USG-247** The database role of the applications can delete nothing of Usage and can rewrite no record of USG-244 ([threat model](../../../docs/architecture/threat-model.md)). (for USG-P10)
 - **USG-248** The database role of the applications can neither write a limit or a limit change nor record a freeze ([AD-59](../../domain/admin/REQUIREMENTS.md#local-setup)). (for USG-P6)
 - **USG-40** A settlement record holds only the provider's identity for the effect, the cost and its basis, the measurements, the price list, who reported it and when, never a prompt, a provider payload or a credential. (for USG-P10)
@@ -558,7 +558,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 
 ## Bounds
 
-- **USG-46** **Limit:** a key, source, provider, item, purpose, story id, charge identity, user or execution reference has 1 to 256 UTF-8 bytes without a NUL character, which PostgreSQL cannot store. (for USG-P11)
+- **USG-46** **Limit:** a key, source, provider, item, purpose, id of what the work is for, charge identity, user or execution reference has 1 to 256 UTF-8 bytes without a NUL character, which PostgreSQL cannot store. (for USG-P11)
 - **USG-277** **Limit:** the id of an account or an operation is a UUID. (for USG-P11)
 - **USG-263** **Limit:** the operator of a limit change or a freeze change has 1 to 256 UTF-8 bytes and its reason 1 to 1,024. (for USG-P11)
 - **USG-264** **Limit:** an operation allows 1 to 1,000 attempts. (for USG-P11)
@@ -612,9 +612,9 @@ None: every change is recorded or refused, every read answers from committed rec
 ## Not required
 
 - Working out what a call will cost: the caller's quote, from the route's price ([Models](../../ai/models/REQUIREMENTS.md)). Usage holds and books the amounts it is given.
-- Limits per story: a story is never a budget ([who pays](../../../docs/system/financial-integrity.md#required-behavior)).
+- Limits for a single thing that the money is spent on: such a thing is never a budget ([who pays](../../../docs/system/financial-integrity.md#required-behavior)).
 - Sliding windows, which count the spending of the last fixed interval at every instant: deferred by the owner for their cost. Elapsed windows start at first use instead.
-- Deciding who may read or change an account or a limit: [Admin](../../domain/admin/README.md) for operators, the [domain](../../../docs/system/identity-and-access.md#authorization) for participants.
+- Deciding who may read or change an account or a limit: [Admin](../../domain/admin/README.md) for operators, the [domain](../../../docs/system/identity-and-access.md#authorization) for the person whose account it is.
 - Payments, invoices, refunds and renewing allowances: [Billing](../billing/README.md) and [Pricing](../pricing/README.md). A cost is never refunded.
 - Pausing a task when its account runs out and continuing when it is topped up: the [continuation design](../../../work/backlog/usage-exhaustion-continuation/PROPOSAL.md).
 - Reading a provider's record of an estimated call: [model execution](../../ai/model-execution/REQUIREMENTS.md) reads it and calls `correctAttempt` or `postponeReconciliation`. Usage keeps which estimates are due and applies the reported cost.
@@ -628,7 +628,7 @@ None: every change is recorded or refused, every read answers from committed rec
 - **Needs clarification:** who reads the price list, the reports that moved no money, and who booked a charge? They are recorded, and nobody outside Usage was found to use them. Decides: the owner. Waits: USG-153, USG-251, USG-252.
 - **Needs clarification:** may the rule for operations without an allocation go? It appears to describe only records carried over from the earlier ledger. Decides: the tech lead. Waits: USG-243.
 - **Needs clarification:** what sets the shortest and longest recurring period, and why is a wrong page size of the account list moved into range when the other reads refuse one? Decides: the tech lead. Waits: USG-268, USG-275.
-- **Needs clarification:** where does a participant lower their own limit? The [product](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much) promises it, no unit provides it, and USG-248 lets only operators write limits. Decides: the owner. Waits: USG-P6.
+- **Needs clarification:** where does a person lower their own limit? The [product](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much) promises it, no unit provides it, and USG-248 lets only operators write limits. Decides: the owner. Waits: USG-P6.
 - **Needs clarification:** where does an operator set limits per kind, supplier, model or period, set a live platform ceiling, or remove a limit? Usage offers all of it; Admin sets only the lifetime allowance, and local scripts set the platform's scripted limits. Decides: the owner. Waits: USG-P6.
 - **Needs clarification:** does spending made while a limit was removed count once it is set again? The [product](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit) says no; USG-99 does so for recurring periods only, and USG-108 counts it for lifetime and calendar limits. Decides: the owner. Waits: USG-99, USG-108.
 - **Needs clarification:** may a removed recurring limit be replaced by one of another length, which starts afresh? The length is part of its identity (USG-85), so a used-up allowance is given again early. Decides: the owner. Waits: USG-P6.

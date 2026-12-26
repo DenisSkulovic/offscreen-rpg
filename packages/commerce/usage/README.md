@@ -19,7 +19,7 @@ Other consumers:
 - **Migrations** in `packages/foundation/db/migrations/`: `0019_usage_ledger` moves every earlier Usage table whole into the `usage_archive` schema, creates the ledger, carries accounts, limits and money forward, and revokes from `game_runtime` delete and truncate everywhere, update of change and settlement records, and insert and update of limits.
 - **Grants, local development only:** [admin-allowance-grants.sql](../../../infra/development/admin-allowance-grants.sql) for the `game_admin_allowance` login, checked by `@offscreen/admin` at startup (`src/db/permissions.ts`).
 - **Local provisioning:** the `pnpm dev:play` commands in `infra/development/` set accounts and limits with the migrator login.
-- **Story Play erasure** never deletes Usage rows.
+- **An erasure by a consumer** never deletes Usage rows.
 
 ## Source map
 
@@ -29,7 +29,7 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 
 ## Known gaps
 
-- **Deferred.** Sliding windows, participant-facing period ends (the read exposes them), finer-grained locking, and a budget-management screen.
+- **Deferred.** Sliding windows, showing people when a period ends (the read exposes it), finer-grained locking, and a budget-management screen.
 - **Failed work closed before it counted.** Operations closed as failed while an account's limits left their cost out keep those meters: what they had spent by then stays on the platform's only, a hold settled later counts on both, and reconciliation (USG-38) does not hold for the account. No migration restates them; development databases are disposable.
 - **The scope key has two owners.** `usage_meter.scope_key` has no `COLLATE "C"`, and its encoding has two owners, the generated column (`db/tables/meter.table.ts`) and `buildScopeKey` (`meters/meter.rules.ts`): a divergence would count a limit as zero.
 - **Story Play reads a whole operation for one figure.** Development inspection calls `findOperation` (five queries) for each attempt's settled cost, and `AttemptOperationService.read` does the same for the operation's mode; a light read would serve both.
