@@ -69,7 +69,7 @@ test.each([
   { secretKey: 'xsk_test_51abc' },
   { secretKey: 'sk_test_51abc sk_live_51abc' },
 ])(
-  'BIL-37 BIL-40 the secret key $secretKey is refused, and not repeated',
+  'BIL-37 BIL-40 BIL-149 the secret key $secretKey is refused, and not repeated',
   ({ secretKey }) => {
     const env = { ...VALID, STRIPE_SECRET_KEY: secretKey };
 
@@ -85,7 +85,7 @@ test.each([
   { webhookSecret: 'xwhsec_abc' },
   { webhookSecret: 'whsec_abc def' },
 ])(
-  'BIL-38 BIL-40 the webhook secret $webhookSecret is refused, and not repeated',
+  'BIL-38 BIL-40 BIL-149 the webhook secret $webhookSecret is refused, and not repeated',
   ({ webhookSecret }) => {
     const env = { ...VALID, STRIPE_WEBHOOK_SECRET: webhookSecret };
 
@@ -95,7 +95,7 @@ test.each([
   },
 );
 
-test('BIL-39 BIL-40 a Price that is not a Price ID is refused by its setting, and not repeated', () => {
+test('BIL-39 BIL-40 BIL-149 a Price that is not a Price ID is refused by its setting, and not repeated', () => {
   const env = { ...VALID, STRIPE_MEMBERSHIP_PRICE_ID: 'prod_1' };
 
   expect(() => findBillingConfig(env)).toThrow(

@@ -103,7 +103,7 @@ export class StripeEventService {
           code: after.code,
           isFinal,
         });
-        // The row keeps the error's code; the caller learns that the event is given up (BIL-88).
+        // The row keeps the error's code; the caller learns that the event is given up (BIL-153).
         return isFinal
           ? { kind: 'processed', outcome: 'failed' }
           : { kind: 'failed', code: after.code };

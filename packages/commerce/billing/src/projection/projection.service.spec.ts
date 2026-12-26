@@ -45,7 +45,7 @@ function setup(facts: readonly ExpectedStatement[], fake: FakeStripe) {
   };
 }
 
-test('BIL-16 BIL-18 BIL-19 a subscription is written with its latest invoice under the ticket taken before the read', async () => {
+test('BIL-16 BIL-18 BIL-19 BIL-145 a subscription is written with its latest invoice under the ticket taken before the read', async () => {
   const { projectionService, statements } = setup(
     [
       ticket,
@@ -98,7 +98,7 @@ test('BIL-140 an invoice without a subscription is written alone', async () => {
   expect(paths()).toStrictEqual(['/v1/invoices/in_2']);
 });
 
-test('BIL-16 a subscription Stripe has not invoiced yet is written without an invoice', async () => {
+test('BIL-16 BIL-145 a subscription Stripe has not invoiced yet is written without an invoice', async () => {
   const fake = makeStripe({ status: 'trialing' });
   Object.assign(fake.subscriptions.get('sub_1') ?? {}, {
     latest_invoice: null,

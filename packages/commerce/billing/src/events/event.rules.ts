@@ -15,7 +15,7 @@ export type EventErrorDecision =
   | { readonly kind: 'gone' }
   | { readonly kind: 'retry' | 'failed'; readonly code: string };
 
-/** An event is attempted at most this many times before it is left for an operator (BIL-133). */
+/** An event is attempted at most this many times before it is left for an operator (BIL-88, BIL-89). */
 export const MAX_ATTEMPTS = 10;
 
 /** The id of the object an event is about, when its payload names one (BIL-79). */

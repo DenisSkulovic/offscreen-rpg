@@ -56,7 +56,7 @@ export function toReturnedUrl(returnUrl: string): string {
   return `${returnUrl}?checkout=returned`;
 }
 
-/** The exact request an operation commits and sends (BIL-51 to BIL-54). */
+/** The exact request an operation commits and sends (BIL-51 to BIL-54, BIL-148, BIL-152, BIL-155). */
 export function checkoutRequest(
   input: CheckoutRequestInput,
 ): Stripe.Checkout.SessionCreateParams {
@@ -107,7 +107,7 @@ export function createdSession(
   };
 }
 
-/** What a session settles its operation as, and which subscription to read (BIL-68, BIL-70). */
+/** What a session settles its operation as, and which subscription to read (BIL-68, BIL-70, BIL-146). */
 export function readSession(
   session: Pick<Stripe.Checkout.Session, 'status' | 'subscription'>,
 ): SessionReading {

@@ -31,7 +31,7 @@ export interface OperationFailure {
 
 /**
  * A new operation's row. Its idempotency key is derived from its id, so it is fixed the
- * moment the row commits (BIL-32, BIL-129).
+ * moment the row commits (BIL-45, BIL-55, BIL-129).
  */
 export function pendingOperation(input: NewOperation): PendingOperation {
   return {

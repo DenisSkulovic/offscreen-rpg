@@ -4,7 +4,7 @@ import { operationFailure, pendingOperation } from './operation.rules.js';
 
 const RETRY_LATER = { kind: 'retry_later' };
 
-test('BIL-32 BIL-129 a new operation is pending, with a key fixed by its id', () => {
+test('BIL-45 BIL-55 BIL-129 a new operation is pending, with a key fixed by its id', () => {
   const createdAt = new Date('2026-12-22T12:00:00Z');
   const request = { customer: { metadata: { storyhand_user_id: 'user_1' } } };
   const input = { id: 'op_1', userId: 'user_1', createdAt, request };

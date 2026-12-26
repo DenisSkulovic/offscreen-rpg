@@ -46,7 +46,7 @@ export function isRecentlySynced(
   );
 }
 
-/** The account's own view of what Billing holds for it (BIL-22, BIL-99, BIL-102 to BIL-104). */
+/** The account's own view of what Billing holds for it (BIL-22, BIL-99, BIL-102 to BIL-104, BIL-143, BIL-144). */
 export function accountView(facts: AccountFacts, now: Date): BillingView {
   const current = currentSubscription(facts.subscriptions);
   const canSubscribe = current === undefined || hasEnded(current);

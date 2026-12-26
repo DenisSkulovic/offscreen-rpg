@@ -40,7 +40,7 @@ export const billingCustomer = pgTable(
 
 /**
  * One Stripe mutation whose outcome can be lost, committed with its key and exact request
- * before it is sent (BIL-45, BIL-55, BIL-32). At most one in flight per account and kind (BIL-7).
+ * before it is sent (BIL-45, BIL-55). At most one in flight per account and kind (BIL-7).
  */
 export const billingOperation = pgTable(
   'billing_operation',
@@ -78,7 +78,7 @@ export const billingOperation = pgTable(
   ],
 );
 
-/** Projection of a Stripe subscription; Stripe is the authority (BIL-16, BIL-128). */
+/** Projection of a Stripe subscription; Stripe is the authority (BIL-16). */
 export const billingSubscription = pgTable(
   'billing_subscription',
   {
@@ -129,7 +129,7 @@ export const billingInvoice = pgTable(
   ],
 );
 
-/** A verified Stripe event: identity and processing state only, never its payload (BIL-79). */
+/** A verified Stripe event: identity and processing state only, never its payload (BIL-31, BIL-79). */
 export const billingEvent = pgTable(
   'billing_event',
   {
