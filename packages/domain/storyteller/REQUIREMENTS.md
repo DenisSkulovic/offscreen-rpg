@@ -335,7 +335,7 @@ Storyteller is exactly these files ([what this section is](../../../.agents/rule
 
 ## Owned data
 
-The columns are in [the table declarations](src/db/tables/index.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
+The columns are in [the table declarations](src/db/tables/index.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
 | Data                                 | Kept until                    | Erased by                      | Statements             |
 | ------------------------------------ | ----------------------------- | ------------------------------ | ---------------------- |

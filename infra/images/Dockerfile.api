@@ -48,6 +48,8 @@ LABEL org.opencontainers.image.revision=$BUILD_ID
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=1000:1000 /app ./
+# The history that the migration Job's command is given; tools/ is not in the pruned workspace.
+COPY --chown=1000:1000 tools/db-migrations/migrations ./tools/db-migrations/migrations
 USER 1000:1000
 EXPOSE 3001
 CMD ["node", "apps/api/dist/src/main.js"]

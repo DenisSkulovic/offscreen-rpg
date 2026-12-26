@@ -34,7 +34,8 @@ its lock (Document Collections, after its version check) calls it there.
 
 `pnpm test:unit --filter=@offscreen/text-versioning` runs the unit tests after the package build.
 The integration tests need a disposable PostgreSQL (loopback superuser, never a real instance):
-`DB_TEST_ADMIN_URL=postgres://postgres:PASSWORD@127.0.0.1:PORT/postgres pnpm test:integration --filter=@offscreen/text-versioning`.
+`eval "$(scripts/test-services.sh start)"`, then
+`pnpm test:integration --filter=@offscreen/text-versioning`.
 `test/qualification/codec.mts` is an opt-in codec capacity run; its header says how to run it.
 The encoder's compression parameters and their reasons are commented in
 [`src/encoding/compression.rules.ts`](src/encoding/compression.rules.ts).

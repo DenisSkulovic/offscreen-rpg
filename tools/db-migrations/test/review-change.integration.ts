@@ -36,7 +36,7 @@ describe('reviewMigrationChange against a git fixture', () => {
           ],
           { cwd: dir, stdio: 'ignore', env: { PATH: process.env.PATH } },
         );
-      const migrations = path.join(dir, 'packages/foundation/db/migrations');
+      const migrations = path.join(dir, 'tools/db-migrations/migrations');
       mkdirSync(path.join(migrations, 'meta'), { recursive: true });
       writeFileSync(
         path.join(migrations, 'meta/_journal.json'),

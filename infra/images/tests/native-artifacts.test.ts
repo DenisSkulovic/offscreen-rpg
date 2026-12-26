@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { test } from 'vitest';
@@ -108,6 +108,22 @@ test('IMG-4 IMG-5 the API image has production dependencies only and the migrati
     /packages\/foundation\/db\/dist\/src\/migrations\/migrate\.entry\.js/,
   );
   assert.match(chartJob, /workingDir: \/app/);
+});
+
+test('IMG-5 the API image holds the history that the migration command is given', () => {
+  const chartJob = read(
+    'infra/kubernetes/charts/storyhand/templates/migration.yaml',
+  );
+  const folder = /migrate\.entry\.js, ([^\]]+)\]/.exec(chartJob)?.[1] ?? '';
+  assert.ok(existsSync(join(repoRoot, folder, 'meta/_journal.json')), folder);
+  const runtime = DOCKERFILES.api.slice(DOCKERFILES.api.indexOf('AS runtime'));
+  assert.ok(
+    runtime.includes(`\nCOPY --chown=1000:1000 ${folder} ./${folder}\n`),
+    `the runtime stage does not copy ${folder}`,
+  );
+  // The context leaves tools/ out; the folder must be let in again after that.
+  const ignore = read('.dockerignore').split('\n');
+  assert.ok(ignore.indexOf(`!${folder}`) > ignore.indexOf('tools'), folder);
 });
 
 test('IMG-5 the API image keeps the command that the billing repair runs', () => {

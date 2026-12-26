@@ -16,6 +16,7 @@ const root = resolve(import.meta.dirname, '../../../..');
 /** Every variable a run needs, with a Temporal CLI that is not there. */
 const complete = {
   DB_TEST_ADMIN_URL: 'postgres://postgres:x@127.0.0.1:5432/postgres',
+  DB_TEST_MIGRATIONS: 'migrations',
   CACHE_TEST_REDIS_URL: 'redis://u:p@127.0.0.1:6379',
   TEMPORAL_CLI: '/nonexistent/temporal',
   E2E_S3_ENDPOINT: 'http://127.0.0.1:9000',
@@ -42,11 +43,18 @@ test('the Temporal CLI digest is the one the test services provide', () => {
 
 test('missing variables are NOT RUN, by name', () => {
   expect(() => checkPreconditions({})).toThrow(
-    /NOT RUN: unset DB_TEST_ADMIN_URL, CACHE_TEST_REDIS_URL, TEMPORAL_CLI/,
+    /NOT RUN: unset DB_TEST_ADMIN_URL, DB_TEST_MIGRATIONS, CACHE_TEST_REDIS_URL/,
   );
   expect(() =>
     checkPreconditions({ ...complete, TEMPORAL_CLI: undefined }),
   ).toThrow(/NOT RUN: unset TEMPORAL_CLI/);
+});
+
+test('the test services name every variable a run needs', () => {
+  const services = readFileSync(join(root, 'scripts/test-services.sh'), 'utf8');
+  for (const name of Object.keys(complete)) {
+    expect(services).toContain(`\nexport ${name}=`);
+  }
 });
 
 test('a provider key is NOT RUN', () => {

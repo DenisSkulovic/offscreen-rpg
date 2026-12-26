@@ -94,7 +94,7 @@ beforeAll(async () => {
       expectedDatabase: migrate.DB_MIGRATE_EXPECTED_DATABASE,
       expectedRole: migrate.DB_MIGRATE_EXPECTED_ROLE,
     },
-    join(REPO, 'packages/foundation/db/migrations'),
+    join(REPO, 'tools/db-migrations/migrations'),
   );
   psql(
     [],

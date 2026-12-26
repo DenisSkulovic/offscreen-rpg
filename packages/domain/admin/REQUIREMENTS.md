@@ -284,7 +284,7 @@ The folder column counts type-only imports.
 
 ## Owned data
 
-The columns are in [the table's declaration](src/db/access-audit.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
+The columns are in [the table's declaration](src/db/access-audit.table.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
 | Data                             | Kept until                                                                                                                    | Erased by                      | Statements                        |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------- |
