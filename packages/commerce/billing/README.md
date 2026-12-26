@@ -73,7 +73,7 @@ Production hardening, in rough priority order:
 - **Stripe rate limits** (lower in test mode) are not budgeted; `refreshAccount` is bounded only by the route rate limit and a 10-second quiet period.
 - **A reused checkout URL is not re-checked** while more than a minute of its hour remains; if that session completed but its events were lost and the subscription was then cancelled, the participant reaches a finished session until it expires.
 - **Webhook endpoint configuration** (the event types sent, secret rotation with two secrets) is manual.
-- **Account deletion** removes neither the Stripe Customer nor Billing's rows; retention is unspecified, as for Entitlements.
+- **Account deletion** removes neither the Stripe Customer nor Billing's rows; what must go and what stays is [settled](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) and not built.
 - **Live mode** is refused everywhere. Enabling it needs the owner's authorization, a migration relaxing the `livemode = false` checks, tax and invoicing decisions, and a security review.
 - **Membership grants nothing yet.** Credits per paid invoice (keyed by `billing_invoice.stripe_invoice_id`) and subscription-derived Entitlements are later increments.
 - **A cancel date set by hand** in the Dashboard is not shown as such: one after the current period appears only when its last period starts, and one before the period's end may be shown as the period's end. The Customer Portal never sets either.
