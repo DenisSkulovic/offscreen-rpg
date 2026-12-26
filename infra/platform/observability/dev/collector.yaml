@@ -1,5 +1,5 @@
 # Admission of the development Grafana group (infra/platform/observability/dev/REQUIREMENTS.md, OBG-3
-# to OBG-7). Each producer declares the log messages, metric names and span scopes it sends, and the
+# to OBG-6, OBG-16). Each producer declares the log messages, metric names and span scopes it sends, and the
 # attribute keys of each. `transform/declare` marks a record, point or span that carries an
 # undeclared key; `filter/admission` drops it whole, with every unknown producer, deployment and
 # name. Values are bounded by the producers' own specification tests, so they are not checked here.
