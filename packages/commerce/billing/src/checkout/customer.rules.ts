@@ -8,7 +8,7 @@ const CUSTOMER_REPLAY_MS = 23 * 60 * MINUTE_MS;
 /** Stripe's search index may lag a create; trust "not found" only this long after the last attempt (BIL-48). */
 const SEARCH_LAG_MS = 5 * MINUTE_MS;
 
-/** A pending Customer create is replayed while its key is kept and holds no server error (BIL-4, BIL-46). */
+/** A pending Customer create is replayed while its key is kept and holds no server error (BIL-4, BIL-46, BIL-151). */
 export function decideCustomerStep(
   operation: Pick<Operation, 'errorCode' | 'createdAt'>,
   now: Date,

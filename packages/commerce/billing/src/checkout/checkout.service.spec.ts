@@ -61,7 +61,7 @@ test.each([
   },
 );
 
-test('BIL-44 BIL-45 a new Customer carries only the user id, and its operation is stored with the key and that request', async () => {
+test('BIL-44 BIL-45 BIL-150 a new Customer carries only the user id, and its operation is stored with the key and that request', async () => {
   const { checkoutService, fake, statements } = setup(given.CREATING);
 
   const answer = await checkoutService.ensureCustomer(USER);
@@ -111,7 +111,7 @@ test.each([
   { ageMs: 23 * HOUR_MS, errorCode: null },
   { ageMs: 0, errorCode: 'api_error' },
 ])(
-  'BIL-46 BIL-47 a create $ageMs ms old with the error $errorCode is searched for, not sent again, and what is found is mapped',
+  'BIL-46 BIL-47 BIL-151 a create $ageMs ms old with the error $errorCode is searched for, not sent again, and what is found is mapped',
   async (operation) => {
     const script = [...given.makeResuming(operation), ...given.RECORDING];
     const stripe = given.makeStripeWithCustomer();
@@ -207,7 +207,7 @@ test.each([
   },
 );
 
-test('BIL-5 BIL-51 BIL-52 BIL-53 BIL-54 BIL-55 BIL-57 BIL-148 a new checkout asks for the subscriptions, stores its key and exact request, sends that and answers with its URL', async () => {
+test('BIL-5 BIL-51 BIL-52 BIL-53 BIL-54 BIL-55 BIL-57 BIL-148 BIL-152 BIL-155 a new checkout asks for the subscriptions, stores its key and exact request, sends that and answers with its URL', async () => {
   const { checkoutService, fake, statements } = setup(given.NEW_CHECKOUT);
   vi.setSystemTime(AT.getTime() + 999);
 

@@ -74,7 +74,7 @@ test('BIL-88 BIL-119 the tenth failure gives the event up: its row keeps the cod
   expect(await world.listProcessed()).toStrictEqual([id]);
 });
 
-test('BIL-24 BIL-114 a sweep of two takes the events of a minute ago that were never attempted, then the least recently attempted', async () => {
+test('BIL-24 BIL-114 BIL-154 a sweep of two takes the events of a minute ago that were never attempted, then the least recently attempted', async () => {
   const world = await openWorld();
   const { subscription } = await world.subscribe();
   const recent = await world.store(UPDATED, subscription);

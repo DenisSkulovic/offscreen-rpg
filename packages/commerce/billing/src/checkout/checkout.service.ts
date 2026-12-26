@@ -111,7 +111,7 @@ export class CheckoutService {
     return await this.records.listExpiredCheckouts(this.db, limit);
   }
 
-  /** The account's one Customer, created with only our user id when it has none (BIL-3, BIL-44). */
+  /** The account's one Customer, created with only our user id when it has none (BIL-3, BIL-44, BIL-150). */
   async ensureCustomer(userId: string): Promise<CustomerResult> {
     const mapped = await this.findCustomerId(userId);
     if (mapped !== undefined) {
@@ -143,7 +143,7 @@ export class CheckoutService {
     }
   }
 
-  /** Replays a pending Customer create with its key, or searches; never starts another operation (BIL-4, BIL-46 to BIL-50). */
+  /** Replays a pending Customer create with its key, or searches; never starts another operation (BIL-4, BIL-46 to BIL-50, BIL-151). */
   async resumeCustomer(
     operation: Operation,
   ): Promise<CustomerResult | UnsettledCustomer> {

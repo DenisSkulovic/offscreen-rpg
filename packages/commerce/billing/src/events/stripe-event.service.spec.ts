@@ -168,7 +168,7 @@ test('BIL-12 a live-mode event is refused and nothing is written', async () => {
   expect(statements).toStrictEqual([]);
 });
 
-test('BIL-79 BIL-147 an event is stored as its id, type, object id and creation time, without its payload', async () => {
+test('BIL-31 BIL-79 BIL-147 an event is stored as its id, type, object id and creation time, without its payload', async () => {
   const { stripeEventService, statements } = setup([makeInsert()]);
 
   await stripeEventService.receiveEvent(BODY, SIGNATURE);
@@ -280,7 +280,7 @@ test.each([{ attempts: 1 }, { attempts: 9 }])(
   },
 );
 
-test('BIL-88 a failure on the tenth attempt marks the event processed as failed', async () => {
+test('BIL-88 BIL-153 a failure on the tenth attempt marks the event processed as failed', async () => {
   const fake = new FakeStripe();
   fake.fail('/v1/subscriptions/', 'server_error');
   const { stripeEventService } = setup(

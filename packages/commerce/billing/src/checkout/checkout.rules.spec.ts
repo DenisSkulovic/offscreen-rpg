@@ -62,7 +62,7 @@ test.each([
   },
 );
 
-test('BIL-51 BIL-52 BIL-53 BIL-54 BIL-148 the request is for one of the offer, names the account, returns to the page and expires an hour after the operation', () => {
+test('BIL-51 BIL-52 BIL-53 BIL-54 BIL-148 BIL-152 BIL-155 the request is for one of the offer, names the account, returns to the page and expires an hour after the operation', () => {
   const request = checkoutRequest({
     createdAt: new Date(AT.getTime() + 999),
     customerId: CUSTOMER,
