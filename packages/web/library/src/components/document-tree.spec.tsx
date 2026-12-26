@@ -12,7 +12,7 @@ import {
 import { DocumentTree } from './document-tree';
 
 describe('document tree', () => {
-  it('LW-1 nests the documents under the folders of their paths, each with its own address', () => {
+  it('LW-25 LW-26 nests the documents under the folders of their paths, each with its own address, one at hand marked', () => {
     render(
       <DocumentTree
         storyId={STORY}
@@ -35,7 +35,7 @@ describe('document tree', () => {
     expect(screen.getByRole('link', { name: 'b.txt (at hand)' })).toBeVisible();
   });
 
-  it('LW-17 shows each name in its own direction, apart from the words beside it', () => {
+  it('LW-33 shows each name in its own direction, apart from the words beside it', () => {
     render(
       <DocumentTree
         storyId={STORY}
@@ -48,7 +48,7 @@ describe('document tree', () => {
     expect(screen.getByText('قلعة.txt')).toHaveAttribute('dir', 'auto');
   });
 
-  it('LW-17 marks only the open document as current', () => {
+  it('LW-32 marks only the open document as current', () => {
     render(
       <DocumentTree
         storyId={STORY}

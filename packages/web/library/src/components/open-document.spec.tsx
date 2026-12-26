@@ -66,7 +66,7 @@ describe('open document region', () => {
     expect(screen.getByText('Loading the document')).toBeVisible();
   });
 
-  it('LW-5 LW-17 renders a Markdown path as Markdown', async () => {
+  it('LW-5 LW-33 renders a Markdown path as Markdown', async () => {
     answers('notes/a.MD', '# Heading in markdown');
     renderWithClient(<Region />);
     expect(
@@ -85,11 +85,13 @@ describe('open document region', () => {
     ).not.toBeInTheDocument();
   });
 
+  it.todo('LW-5 follows the media type of the document, not its name');
+
   it.each([
     ['erased', 'The text of this version was erased.'],
     ['corrupt', 'The text of this version could not be read.'],
   ])(
-    'LW-5 names %s text instead of showing it as empty',
+    'LW-27 names %s text instead of showing it as empty',
     async (content, notice) => {
       answers('notes/a.txt', '', content);
       renderWithClient(<Region />);

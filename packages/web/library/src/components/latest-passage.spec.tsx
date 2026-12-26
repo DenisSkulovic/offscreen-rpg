@@ -63,7 +63,7 @@ describe('an archive opened without a passage', () => {
     });
   });
 
-  it('LW-13 a story with no passages yet says so, and calls nothing unavailable', async () => {
+  it('LW-30 a story with no passages yet says so, and calls nothing unavailable', async () => {
     passagesAnswer(() => HttpResponse.json({ items: [] }));
     show();
     expect(
@@ -73,7 +73,7 @@ describe('an archive opened without a passage', () => {
     expect(addressQuery().has('passage')).toBe(false);
   });
 
-  it('LW-13 the first passage published meanwhile is found when the reader comes back', async () => {
+  it('LW-30 the first passage published meanwhile is found when the reader comes back', async () => {
     passagesAnswer(() => HttpResponse.json({ items: [] }));
     show();
     await screen.findByText('This story has no passages yet.');

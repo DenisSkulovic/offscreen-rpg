@@ -64,7 +64,7 @@ describe('version history region', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('LW-13 a document with one version has no earlier versions', async () => {
+  it('LW-4 a document with one version has no earlier versions', async () => {
     historyAnswers(() => HttpResponse.json([{ versionId: V2, passage: 2 }]));
     renderWithClient(<Region />);
     expect(
@@ -91,7 +91,7 @@ describe('version history region', () => {
     ).toBeVisible();
   });
 
-  it('LW-12 Try again as of another passage keeps the focus while the history is read', async () => {
+  it('LW-28 Try again as of another passage keeps the focus while the history is read', async () => {
     const view = renderWithClient(<Region />);
     await screen.findByRole('link', { name: 'Version from passage 2' });
     historyAnswers(() => refusal(409, 'writing_unavailable'));
