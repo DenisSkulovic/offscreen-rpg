@@ -330,4 +330,4 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 
 ## Open questions
 
-- **Defect:** the API cannot stop cleanly while Redis has never answered since its start. Closing the story services first waits for the subscription to their notices, which waits for the first connection ([CA-48](../../packages/foundation/cache/REQUIREMENTS.md#command-client)). A shutdown then runs into the drain deadline and exits nonzero, and a failed startup never exits. Target: closing ends the subscription also while it is still waiting. Decides: the tech lead, how. Waits: API-58, API-59, API-83.
+- **Defect:** the API cannot stop cleanly while Redis has not answered, or has fallen silent. Closing the story services first waits for the subscriptions to notices and previews and for their release, and both wait for Redis ([CA-47, CA-48](../../packages/foundation/cache/REQUIREMENTS.md#command-client)). A shutdown then runs into the drain deadline and exits nonzero, and a failed startup never exits. Target: closing ends both subscriptions, whatever Redis does. Decides: the tech lead, how. Waits: API-58, API-59, API-83.

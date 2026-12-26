@@ -18,11 +18,11 @@ Consumers: the API, the Worker, and Story Play, which receives both connections 
   For: [optional dependencies never fail readiness](../../../docs/system/observability-and-operability.md#health), [losing a derived copy loses no truth](../../../docs/system/data-integrity.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md) (API-29), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-31).
 - **CA-P2** **A slow Redis never holds up its caller.** Each command gets an answer or an error within a short fixed time, and an error at once when there is no connection. The error does not say that nothing happened. But nothing is sent again by itself, and nobody receives the answer to another's command.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [every action is acknowledged at once](../../../docs/product/policies/responsiveness.md#required-behavior), [the API](../../../apps/api/REQUIREMENTS.md) (API-29).
-- **CA-P3** **A listener knows when it may have missed something.** Whoever listens for messages receives each one that arrives, whatever other listeners do. A message sent during a break is lost, and after the break every listener is told so, and reads the truth again. That a connection which stays open but has fallen silent counts as a break is not built yet.
+- **CA-P3** **A listener knows when it may have missed something.** Whoever listens for messages receives each one that arrives and learns where it came from, whatever other listeners do. A message sent during a break is lost, and after the break every listener is told so, and reads the truth again. That a connection which stays open but has fallen silent counts as a break is not built yet.
   For: [progress hints](../../../docs/system/data-integrity.md#required-behavior), [0009](../../../docs/decisions/0009-redis-progress-hints.md#consequences), [Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort) (SP-180).
 - **CA-P4** **Memory spares the database and stays small.** A value that many share is found in the memory of the program exactly as it was kept, instead of being read each time. It is forgotten after a set time, and values kept together are not all forgotten together. All of them never take more than the space they were given.
   For: [design load](../../../docs/system/performance-and-capacity.md#design-load), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Storyteller](../../domain/storyteller/REQUIREMENTS.md#required-behavior) (STL-48).
-- **CA-P5** **Passwords and private words stay out of the records.** Redis is entered only under a user's name and password, never as the default user. The refusal of a wrong address, the reports of trouble and the measurements never hold the address, the password, a key or a value. The error of a single call can name them, so its caller must not record it.
+- **CA-P5** **Passwords and private words stay out of the records.** Redis is entered only under a user's name and password, never as the default user. The refusal of a wrong address, the reports of trouble and the measurements never hold the address, the password, a key or a value. What a single call throws comes from Redis itself and can name them.
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [separate Redis users](../../../docs/decisions/0009-redis-progress-hints.md#decision).
 - **CA-P6** **An operator sees what a cache is worth.** For each cache in memory, the measurements show how often it helped, how long a read without it takes and whether it is too small. Trouble with a connection to Redis is reported when it happens.
   For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [what is recorded of a cache](../../../.agents/rules/caching.md#what-is-recorded-and-proved), [development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md) (OBG-39).
@@ -69,7 +69,8 @@ Constrained by the separate Redis users of [0009](../../../docs/decisions/0009-r
 - **CA-1** When `REDIS_URL` is unset, `findRedisConfig(env)` returns `undefined`.
   Without it, a program could not start without Redis. (for CA-P1)
 - **CA-2** When `REDIS_URL` is a `redis:` or `rediss:` URL with a host, a user other than `default`, a password and no database other than 0, the call returns it unchanged as `url`.
-  It may leave out the port. (for CA-P7)
+  It may leave out the port.
+  Redis delivers messages across its databases, so another number would promise a separation that is not there. (for CA-P7)
 - **CA-25** Where the URL names no port, the client connects to port 6379. (analysis)
   Another port would leave the program without Redis, although its address is right. (for CA-P7)
 - **CA-4** If `REDIS_URL` is set to anything else, including a URL with a query, a fragment, whitespace or a control character, the call throws an error with a fixed message that carries neither the value nor a cause. (for CA-P5, CA-P7)
@@ -82,16 +83,16 @@ The client's type is the official SDK's own, exported from [`src/command.client.
 - **CA-5** `createRedisClient(url, report)` returns a client of the official `redis` SDK and opens no connection: its caller calls `connect()` and `destroy()`.
   Without it, whoever makes a client would have to wait for Redis. (for CA-P1, CA-P7)
 - **CA-48** `connect()` of a client or a subscriber resolves once Redis accepts the connection.
-  Until then it tries again by itself, and rejects only when its caller ends the client or the subscriber. (demonstration)
-  So a caller that waits for it, waits for as long as Redis is gone. (for CA-P1)
+  Until then it tries again by itself, and rejects only when its caller ends the client or the subscriber.
+  Without it, a program that started before Redis would never reach it. (for CA-P1)
 - **CA-6** While the client is not connected (before `connect()`, while it reconnects and after `destroy()`), a command rejects at once and is never sent later. (for CA-P2)
-- **CA-7** If a command has no reply within the command deadline, it rejects, whether or not it was already sent.
+- **CA-7** If a command has no reply within the command deadline ([policy](#bounds)), it rejects, whether or not it was already sent.
   A sent command may still have run on the server. (for CA-P2)
 - **CA-26** When a reply arrives after its command's deadline, it is discarded, and later commands receive their own replies. (for CA-P2)
 - **CA-8** If the connection drops, the commands waiting on it reject and none of them is sent again.
   Without it, one request of a person could count twice against their limit. (for CA-P2)
 - **CA-27** When the connection drops, the client reconnects by itself until it is destroyed. (for CA-P1)
-- **CA-47** If a connection of a client or a subscriber has brought no answer for the idle socket timeout, it counts as dropped (CA-8, CA-13, CA-27). (not built)
+- **CA-47** If Redis has answered nothing on a connection for the idle socket timeout ([policy](#bounds)), not even the regular ping, the connection counts as dropped (CA-8, CA-13, CA-27). (not built)
   Without it, every command waits for its deadline and listeners hear nothing, for as long as the silence lasts. (for CA-P1, CA-P3)
 
 ### Error report
@@ -107,7 +108,7 @@ The interface is `RedisSubscriber` in [`src/subscriber.types.ts`](src/subscriber
 
 - **CA-10** `createSubscriber(client, report)` returns a subscriber with a connection of its own to the client's server, under the client's user; it never uses a connection of `client`.
   Only its `connect()` opens that connection.
-  A connection that listens takes no other command, so on a shared one every command would fail. (for CA-P2)
+  A connection that listens takes no other command, so on a shared one every command would fail. (for CA-P2, CA-P7)
 - **CA-11** `subscribe(channel, listener)` resolves once the server has confirmed the subscription.
   Without it, a caller would believe that it hears while messages still pass it by. (for CA-P3)
 - **CA-30** While subscribed, a listener receives each message published on its channel, as published. (for CA-P3)
@@ -116,7 +117,7 @@ The interface is `RedisSubscriber` in [`src/subscriber.types.ts`](src/subscriber
 - **CA-13** When a lost subscriber connection is restored, its subscriptions are restored first, and then every listener is called once with `undefined`: messages may have been missed, so the listener reads its truth again. (for CA-P3)
 - **CA-14** Once the release that a subscription returned has resolved, its listener is not called again, and every other listener keeps receiving, including those on the same channel. (for CA-P3)
 - **CA-15** If a listener throws, the exception is discarded, every other listener still receives the same message or the same notice of a gap (CA-13), and the connection keeps running. (for CA-P1, CA-P3)
-- **CA-16** Neither the command deadline nor a quiet channel ends a subscription or its connection.
+- **CA-16** Neither the command deadline nor a quiet channel, on which nobody publishes while Redis still answers, ends a subscription or its connection.
   With them, a slow confirmation would leave a program without messages, and each quiet spell would make every listener read again for nothing. (for CA-P3)
 - **CA-18** After `close()`, no listener is called and the connection is closed.
   Without it, the program could not end. (for CA-P1)
@@ -192,7 +193,8 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
 
 ## Bounds
 
-- **CA-20** **Limit:** the client holds at most the queue limit of commands waiting to be sent or answered; a further command rejects at once. (for CA-P2)
+- **CA-20** **Limit:** the client holds at most the queue limit of commands waiting to be sent or answered; a further command rejects at once.
+  Without it, commands could pile up behind a slow Redis until the program has no memory left. (for CA-P1)
 - **CA-21** **Limit:** a connection attempt that is not established within the connect timeout fails, and the next attempt waits for the reconnect delay. (inspection)
   Without it, an address where nobody answers would hold up the return for minutes. (for CA-P1)
 - **CA-22** **Limit:** the delay before a reconnection grows with each failure in a row, carries random jitter and never exceeds its cap plus the jitter. (for CA-P1)
@@ -200,7 +202,8 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
 
 ## Best effort
 
-- **CA-35** A message published while the subscriber is not connected is lost; the listener learns of the gap by CA-13. (analysis) (for CA-P3)
+- **CA-35** A message published while the subscriber is not connected is never delivered later. (analysis)
+  Whoever counted on that would skip the read that CA-13 asks for. (for CA-P3)
 
 ## Concerns
 
@@ -224,6 +227,7 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
 - Channel names, message content and when to publish: [Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort).
 - Connecting at startup, readiness and draining before `destroy()`: the hosts ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)).
 - Retrying a failed command: the caller, which knows whether it may run twice ([retries](../../../docs/system/durability-and-recovery.md#required-behavior)).
+- Keeping the error of a command out of the records: the caller, because it can name an address or a key ([no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants)).
 - Connection pools for blocking commands or `WATCH` transactions: the consumer that needs one uses the SDK's own.
 
 ## Open questions
@@ -232,8 +236,9 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
 
 Here a promise of this set, or of a unit that uses it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** a connection that stays open but answers nothing is not given up, as when the server hangs. The idle socket timeout does not end it, because the client's own regular ping counts as activity. Meanwhile every command waits for its full deadline, and the listeners are not told. The screen of a story then reads by itself ([Story Play Web](../../web/story-play/REQUIREMENTS.md), SPW-26), so a new passage appears seconds later. Decides: the tech lead, how. Waits: CA-P3, CA-47.
-- **Defect:** the API cannot stop cleanly while Redis has never answered since its start ([the API](../../../apps/api/REQUIREMENTS.md#open-questions)). For this set it means only that `connect()` waits (CA-48).
+- **Defect:** a connection that stays open but answers nothing is not given up, as when the server hangs. There are two causes. On the client, each ping that gets no answer is followed by the next, and sending it counts as activity, so the idle socket timeout never ends the connection. The subscriber has no idle socket timeout, and its first unanswered ping stays open, so no other is sent and nothing is reported. Meanwhile every command waits for its full deadline, and the listeners are not told. The screen of a story then reads by itself ([Story Play Web](../../web/story-play/REQUIREMENTS.md), SPW-26), so a new passage appears seconds later. Recommended: give the subscriber an idle socket timeout longer than the time between two pings, which a quiet channel survives; the client needs a way of its own. Decides: the tech lead, how. Waits: CA-P3, CA-47.
+- **Defect:** an outage is reported again with every attempt to connect, every second or two, although [an outage is logged once](../../../.agents/rules/caching.md#when-the-cache-fails). Decides: the tech lead, how. Waits: CA-9.
+- **Defect:** the API cannot stop cleanly while Redis has not answered, or has fallen silent ([the API](../../../apps/api/REQUIREMENTS.md#open-questions)). For this set it means only that `connect()` waits (CA-48), and that a release waits on a silent connection (CA-47).
 
 ### Questions for the owner
 
@@ -243,6 +248,6 @@ None was found: what is lost without Redis, and what may be cached at all, is al
 
 - **Needs clarification:** what is the interface of the cache in Redis? What it must guarantee is in the [caching rule](../../../.agents/rules/caching.md#how-it-is-built), which also says how erased content leaves it. Decides: the tech lead, together with the first cache that passes the rule. Waits: every read cached in Redis; no package writes its own cache meanwhile.
 - **Needs clarification:** which command deadline and queue limit does a real cache need? Today's values are estimates. Decides: the tech lead, when the first consumer that caches has measured its load ([capacity](../../../docs/system/performance-and-capacity.md#required-behavior)). Waits: nothing until then.
-- **Needs clarification:** what does an operator need to know about trouble with Redis? The report comes with every failed attempt, every second or two for as long as Redis is gone. It says neither whether the login was refused or nobody answered, nor when the trouble is over. Recommended: report the beginning with one of a few fixed causes, and the end. Decides: the tech lead. Waits: CA-9.
+- **Needs clarification:** what does an operator need to know about trouble with Redis? A report says neither whether the login was refused or nobody answered, nor when the trouble is over. Recommended: report the beginning with one of a few fixed causes, and the end. Decides: the tech lead. Waits: CA-9.
 - **Needs clarification:** what holds when a release fails? While the connection is down, a release is refused, and its listener is called again once the connection is back. The one consumer releases only when it closes everything. Recommended: from the moment of the release, the listener is not called, whatever the connection does. Decides: the tech lead. Waits: CA-14.
-- **Needs clarification:** who needs `subscribe`, for one channel? Both consumers listen by pattern. And what goes wrong with a database other than 0? Recommended: keep both as they are until somebody needs the opposite. Decides: the tech lead; the owner before `subscribe` is removed. Waits: CA-2, CA-11.
+- **Needs clarification:** who needs `subscribe`, for one channel? Both consumers listen by pattern. Recommended: keep it. Decides: the tech lead; the owner before it is removed. Waits: CA-11.
