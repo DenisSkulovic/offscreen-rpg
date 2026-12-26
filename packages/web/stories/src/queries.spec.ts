@@ -33,7 +33,7 @@ function intervalAfter(answers: number, state: StartState, failed = false) {
 }
 
 describe('the start state read', () => {
-  it('STW-26 backs off to a bound while being started, and stops at a final state or a failed read', () => {
+  it('STW-26 STW-82 backs off to a bound while being started, and stops at a final state or a failed read', () => {
     const writing: StartState = { state: 'being_started', storyId: id(3) };
     expect([1, 2, 3, 4, 5, 6].map((n) => intervalAfter(n, writing))).toEqual([
       1_000, 2_000, 4_000, 8_000, 15_000, 15_000,
@@ -87,7 +87,7 @@ describe('the addresses of the reads', () => {
     expect(asked).toEqual(['/api/stories', '/api/stories?cursor=a%2Bb%2F%3D']);
   });
 
-  it('STW-20 STW-48 a client key and a mode stay inside their part of the address', async () => {
+  it('STW-20 STW-73 a client key and a mode stay inside their part of the address', async () => {
     const asked = recordRequests();
     server.use(
       http.get('*/api/stories/starts/*', () =>
@@ -131,7 +131,7 @@ describe('the commands', () => {
     expect(seen).toEqual([OWNER_TAG, input]);
   });
 
-  it('STW-24 a retry names the story and the attempt and sends the maximum', async () => {
+  it('STW-24 STW-79 a retry names the story and the attempt and sends the maximum', async () => {
     const seen: unknown[] = [];
     server.use(
       http.post('*/api/stories/:s/attempts/:a/retry', async (info) => {

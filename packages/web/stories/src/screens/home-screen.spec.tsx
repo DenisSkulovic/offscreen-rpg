@@ -66,6 +66,24 @@ describe('Home', () => {
     expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
   });
 
+  // Not built: an unresolved start takes the place of every action.
+  it.fails(
+    'STW-54 still offers the way into the only story over an unresolved start',
+    () => {
+      window.sessionStorage.setItem(
+        RECORD_KEY,
+        JSON.stringify(startRecord(id(7))),
+      );
+      renderScoped(
+        <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>
+          <HomeScreen ownerTag={OWNER_TAG} />
+        </HydrationBoundary>,
+      );
+      expect(link('Check status')).toBeVisible();
+      expect(link('Continue')).toBeVisible();
+    },
+  );
+
   it('STW-28 STW-2 renders the stories the server read, without reading again', () => {
     const { client } = renderScoped(
       <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>

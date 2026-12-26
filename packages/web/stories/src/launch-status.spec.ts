@@ -24,7 +24,7 @@ describe('what the status screen says', () => {
     expect(toAnnouncement(undefined, false)).toBe('');
   });
 
-  it('STW-25 STW-30 offers a check until an answer settles the start, also while the first read is under way', () => {
+  it('STW-81 STW-30 offers a check until an answer settles the start, also while the first read is under way', () => {
     expect(offersCheck(undefined, true)).toBe(true);
     expect(offersCheck(undefined, false)).toBe(true);
     expect(offersCheck(writing, true)).toBe(true);

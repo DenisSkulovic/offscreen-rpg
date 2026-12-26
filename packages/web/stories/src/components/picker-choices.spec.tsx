@@ -40,7 +40,7 @@ async function open(patch: Partial<ComponentProps<typeof PickerChoices>> = {}) {
 const button = (name: string) => screen.getByRole('button', { name });
 
 describe('PickerChoices', () => {
-  it('STW-42 STW-43 views the initial item, and Select takes the one viewed, from the keyboard', async () => {
+  it('STW-42 STW-43 STW-58 views the initial item, and Select takes the one viewed, from the keyboard', async () => {
     const onSelect = await open({ initialId: 'b' });
     expect(screen.getByRole('region', { name: 'Item b' })).toHaveTextContent(
       'About b',
@@ -60,7 +60,7 @@ describe('PickerChoices', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it('STW-42 a note describes Select, which is off for an item that cannot be selected', async () => {
+  it('STW-59 a note describes Select, which is off for an item that cannot be selected', async () => {
     await open({
       items: [{ ...item('a'), note: 'It replaces yours.', selectable: false }],
     });
@@ -68,7 +68,7 @@ describe('PickerChoices', () => {
     expect(button('Select')).toBeDisabled();
   });
 
-  it('STW-42 STW-30 says that it is loading', async () => {
+  it('STW-60 STW-30 says that it is loading', async () => {
     await open({ items: [], read: catalogueRead(undefined) });
     expect(screen.getByRole('status')).toHaveTextContent('Loading the things');
     expect(
@@ -76,12 +76,12 @@ describe('PickerChoices', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('STW-42 says that there is nothing to list', async () => {
+  it('STW-60 says that there is nothing to list', async () => {
     await open({ items: [], read: catalogueRead({}) });
     expect(screen.getByText('There are no things.')).toBeVisible();
   });
 
-  it('STW-42 STW-30 alerts when it cannot be read, and reads again on request', async () => {
+  it('STW-60 STW-30 alerts when it cannot be read, and reads again on request', async () => {
     const read = catalogueRead(undefined, true);
     await open({ items: [], read });
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -91,7 +91,7 @@ describe('PickerChoices', () => {
     expect(read.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('STW-42 keeps what was read when a refresh fails, with a notice', async () => {
+  it('STW-60 keeps what was read when a refresh fails, with a notice', async () => {
     await open({ read: catalogueRead({}, true) });
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The things could not be refreshed.',

@@ -35,7 +35,7 @@ describe('PremiseField', () => {
     expect(field()).toHaveValue(over);
   });
 
-  it('STW-11 calls a blank prompt wrong only once Begin was pressed', () => {
+  it('STW-56 calls a blank prompt wrong only once Begin was pressed', () => {
     const { unmount } = show(' ');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     unmount();

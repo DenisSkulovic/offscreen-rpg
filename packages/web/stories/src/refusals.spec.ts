@@ -40,14 +40,14 @@ describe('which failures prove that nothing was started', () => {
     expect(isStartRefusal(error, false)).toBe(false);
   });
 
-  it('STW-21 of a start sent again, not found does not prove it, and another refusal does', () => {
+  it('STW-76 STW-21 of a start sent again, not found does not prove it, and another refusal does', () => {
     expect(isStartRefusal(new ApiError(404, 'not_found'), true)).toBe(false);
     expect(isStartRefusal(new ApiError(503, 'writing_paused'), true)).toBe(
       true,
     );
   });
 
-  it('STW-21 STW-34 a refusal carries its code, and a maximum only where the server reports one', () => {
+  it('STW-21 STW-69 a refusal carries its code, and a maximum only where the server reports one', () => {
     const outcomeOf = (error: ApiError) =>
       isStartRefusal(error, false) && refusedOutcome(error);
     expect(
@@ -65,7 +65,7 @@ describe('which failures prove that nothing was started', () => {
 describe('what a start that did not go says', () => {
   it.each([
     [
-      'STW-34 a changed maximum',
+      'STW-69 a changed maximum',
       { refused: 'maximum_changed', maximum: '2000000' },
       /^Something changed, so nothing was started\. Begin again\.$/,
     ],
@@ -111,26 +111,35 @@ describe('what a start that did not go says', () => {
       expect(startProblem(outcome)).toBeNull();
     },
   );
-
-  it.todo(
-    'STW-14 each pre-admission refusal reason is named, distinct from failure',
-  );
 });
 
 describe('what a retry that failed says', () => {
   it.each([
     ['maximum_changed', /nothing was started\. Retry the opening again/],
     ['not_retryable', /The retry was refused\. Nothing was started/],
-  ])('STW-24 %s started nothing', (code, words) => {
+  ])('STW-78 %s started nothing', (code, words) => {
     expect(retryProblem(new ApiError(409, code))).toMatch(words);
   });
+
+  // Not built: every refused retry but a changed maximum reads the same.
+  it.fails(
+    'STW-80 names an allowance that is not enough and writing that is paused',
+    () => {
+      expect(retryProblem(new ApiError(402, 'allowance_used_up'))).toMatch(
+        /allowance/,
+      );
+      expect(retryProblem(new ApiError(503, 'writing_paused'))).toMatch(
+        /paused/,
+      );
+    },
+  );
 
   it.each([
     ['a lost connection', new ApiError(0, 'transport')],
     ['a timeout', new ApiError(0, 'timeout')],
     ['a server failure', new ApiError(500, 'internal')],
     ['an outcome the server does not know', new ApiError(503, 'unknown')],
-  ])('STW-24 after %s it is not known', (_name, error) => {
+  ])('STW-78 after %s it is not known', (_name, error) => {
     const text = retryProblem(error);
     expect(text).toMatch(/not yet known whether your retry was received/);
     expect(text).not.toMatch(/refused|nothing was started/i);

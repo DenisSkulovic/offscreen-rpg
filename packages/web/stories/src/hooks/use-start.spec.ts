@@ -134,7 +134,7 @@ describe('useStart', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('STW-25 a read that is refused keeps the record: the start stays uncertain', async () => {
+  it('STW-81 a read that is refused keeps the record: the start stays uncertain', async () => {
     onPost(lost);
     onRead(() => refusal(404, 'unknown_route'));
     const hook = await started();
@@ -151,7 +151,7 @@ describe('useStart', () => {
     expect(storedRecord()).toBeNull();
   });
 
-  it('STW-19 STW-25 a read that finds nothing keeps the record while the lost start commits later', async () => {
+  it('STW-75 STW-81 a read that finds nothing keeps the record while the lost start commits later', async () => {
     const committed = new Set<string>();
     onPost(lost);
     // The response is lost and the transaction commits only after the browser has read.
@@ -180,7 +180,7 @@ describe('useStart', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('STW-16 STW-25 a start that never arrived is sent again only by the participant, with the same key and request', async () => {
+  it('STW-16 STW-81 a start that never arrived is sent again only by the participant, with the same key and request', async () => {
     onPost(lost, arrived);
     onRead(nothing);
     const hook = await started();
@@ -216,7 +216,7 @@ describe('useStart', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('STW-21 STW-25 a refusal before admission of the same start sent again removes the record and names its reason', async () => {
+  it('STW-21 STW-75 a refusal before admission of the same start sent again removes the record and names its reason', async () => {
     onPost(lost, () => refusal(409, 'maximum_changed', { maximum: '2000000' }));
     onRead(nothing);
     const hook = await started();
@@ -230,7 +230,7 @@ describe('useStart', () => {
     expect(lastOf(hook)?.mode).toBe('live');
   });
 
-  it('STW-21 a start sent again and answered not found keeps its record and is read by its key', async () => {
+  it('STW-76 a start sent again and answered not found keeps its record and is read by its key', async () => {
     const missing = () => refusal(404, 'not_found');
     onPost(lost, missing);
     onRead(nothing);
@@ -314,7 +314,7 @@ describe('useStart', () => {
     expect(storedRecord()).toBeNull();
   });
 
-  it('STW-19 an answer that arrives after the session scope is over resolves the record and moves nobody', async () => {
+  it('STW-75 an answer that arrives after the session scope is over resolves the record and moves nobody', async () => {
     const scope = new AbortController();
     onPost(() => {
       scope.abort();

@@ -59,7 +59,7 @@ describe('ReferenceCatalogue', () => {
     ]);
   });
 
-  it('STW-44 STW-7 reads more on request, lists a repeated collection once, and gives the focus to the list at the end', async () => {
+  it('STW-7 STW-55 reads more on request, lists a repeated collection once, and gives the focus to the list at the end', async () => {
     server.use(
       http.get('*/api/collections', ({ request }) =>
         HttpResponse.json(
@@ -85,14 +85,14 @@ describe('ReferenceCatalogue', () => {
     expect(more).not.toBeInTheDocument();
   });
 
-  it('STW-44 STW-30 says that it loads, then that there is none', async () => {
+  it('STW-60 STW-30 says that it loads, then that there is none', async () => {
     answer(() => HttpResponse.json({ items: [] }));
     show();
     expect(screen.getByRole('status')).toHaveTextContent('Loading');
     expect(await screen.findByText('There are none.')).toBeVisible();
   });
 
-  it('STW-44 STW-30 alerts when it cannot be read, and reads again on request', async () => {
+  it('STW-60 STW-30 alerts when it cannot be read, and reads again on request', async () => {
     answer(() => refusal(404, 'not_found'));
     show();
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -104,7 +104,7 @@ describe('ReferenceCatalogue', () => {
     expect(await box(11)).toBeEnabled();
   });
 
-  it('STW-44 STW-7 says that the list is not complete when more cannot be read', async () => {
+  it('STW-7 says that the list is not complete when more cannot be read', async () => {
     server.use(
       http.get('*/api/collections', ({ request }) =>
         request.url.includes('cursor')
@@ -122,7 +122,7 @@ describe('ReferenceCatalogue', () => {
     expect(await box(11)).toBeEnabled();
   });
 
-  it('STW-44 keeps what was read when a refresh fails, with a notice', async () => {
+  it('STW-60 keeps what was read when a refresh fails, with a notice', async () => {
     server.use(collectionsAnswer);
     const { client } = show();
     await box(11);

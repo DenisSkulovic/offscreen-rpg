@@ -40,7 +40,7 @@ describe('StoryPresetPicker', () => {
     expect(screen.getByText('The fish strike.')).toHaveAttribute('dir', 'auto');
   });
 
-  it('STW-42 Select fills with the viewed preset', async () => {
+  it('STW-58 Select fills with the viewed preset', async () => {
     const onChange = await open();
     await view('Lighthouse');
     expect(screen.queryByText('The fish strike.')).not.toBeInTheDocument();
@@ -48,7 +48,7 @@ describe('StoryPresetPicker', () => {
     expect(onChange.mock.calls).toEqual([[{ premise: 'A keeper waits.' }]]);
   });
 
-  it('STW-42 views the preset whose text the field holds, and disables Select for it and for one without text', async () => {
+  it('STW-42 STW-58 views the preset whose text the field holds, and disables Select for it and for one without text', async () => {
     await open('A keeper waits.');
     expect(screen.getByText('A keeper waits.')).toBeVisible();
     expect(select()).toBeDisabled();
@@ -57,7 +57,7 @@ describe('StoryPresetPicker', () => {
     expect(select()).toBeDisabled();
   });
 
-  it('STW-42 says when Select would replace own words, as its description', async () => {
+  it('STW-59 says when Select would replace own words, as its description', async () => {
     await open('My own');
     expect(select()).toHaveAccessibleDescription(
       /replaces what you have written/,
@@ -66,7 +66,7 @@ describe('StoryPresetPicker', () => {
     expect(screen.queryByText(/replaces/)).not.toBeInTheDocument();
   });
 
-  it('STW-42 a preset whose text the field already holds is disabled, whichever preset filled it', async () => {
+  it('STW-58 a preset whose text the field already holds is disabled, whichever preset filled it', async () => {
     const items = [
       template('a', 'One', 'Same.'),
       template('b', 'Two', 'Same.'),
@@ -76,7 +76,7 @@ describe('StoryPresetPicker', () => {
     expect(select()).toBeDisabled();
   });
 
-  it('STW-42 says that there are no presets', async () => {
+  it('STW-60 says that there are no presets', async () => {
     await open('', { items: [] });
     expect(screen.getByText('There are no story presets yet.')).toBeVisible();
   });

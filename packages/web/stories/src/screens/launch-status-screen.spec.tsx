@@ -75,7 +75,7 @@ describe('Start status', () => {
     expect(await screen.findByText(/being written/)).toBeVisible();
   });
 
-  it('STW-25 a read that finds nothing shows the start as not found yet, keeps the record and can be checked again', async () => {
+  it('STW-25 STW-81 a read that finds nothing shows the start as not found yet, keeps the record and can be checked again', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
     answer({ state: 'not_found' });
     show();
@@ -98,7 +98,7 @@ describe('Start status', () => {
     });
   });
 
-  it('STW-25 a failed read is uncertain, keeps the record and can be checked again', async () => {
+  it('STW-25 STW-81 a failed read is uncertain, keeps the record and can be checked again', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
     server.use(
       http.get('*/api/stories/starts/:clientKey', () => HttpResponse.error()),
@@ -118,7 +118,7 @@ describe('Start status', () => {
     ['found nothing', () => HttpResponse.json({ state: 'not_found' })],
     ['failed', () => HttpResponse.error()],
   ])(
-    'STW-25 STW-30 after a read that %s, the check keeps the focus while it reads again',
+    'STW-81 STW-30 after a read that %s, the check keeps the focus while it reads again',
     async (_name, first) => {
       server.use(http.get('*/api/stories/starts/:clientKey', first));
       show();

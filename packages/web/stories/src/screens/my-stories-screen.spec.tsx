@@ -42,7 +42,7 @@ describe('My stories', () => {
     expect(client.isFetching()).toBe(0);
   });
 
-  it('STW-7 pages with the server cursor and keeps earlier rows', async () => {
+  it('STW-7 STW-55 pages with the server cursor and keeps earlier rows', async () => {
     const cursors: (string | null)[] = [];
     server.use(
       http.get('*/api/stories', ({ request }) => {

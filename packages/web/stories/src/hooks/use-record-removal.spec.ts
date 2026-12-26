@@ -10,7 +10,7 @@ import {
 import { useRecordRemoval } from './use-record-removal';
 
 describe('useRecordRemoval', () => {
-  it('STW-19 STW-25 keeps the record until the start is found, then removes it', () => {
+  it('STW-75 STW-81 keeps the record until the start is found, then removes it', () => {
     window.sessionStorage.setItem(
       RECORD_KEY,
       JSON.stringify(startRecord(id(9))),

@@ -21,7 +21,7 @@ const show = (status: 'idle' | 'pending') => {
 };
 
 describe('UnresolvedStart', () => {
-  it('STW-25 STW-16 alerts that the start is uncertain, checks it or sends it again from the keyboard', async () => {
+  it('STW-81 STW-16 alerts that the start is uncertain, checks it or sends it again from the keyboard', async () => {
     const { onSendAgain } = show('idle');
     expect(screen.getByRole('alert')).toHaveTextContent('We do not know yet');
     expect(screen.getByRole('link', { name: 'Check status' })).toHaveAttribute(

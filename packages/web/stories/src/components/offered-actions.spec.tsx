@@ -62,7 +62,7 @@ describe('the actions offered for a start', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('STW-25 STW-16 a start not found yet is never called not started, and only its own tab can send it again', () => {
+  it('STW-25 STW-81 a start not found yet is never called not started, and only its own tab can send it again', () => {
     const elsewhere = show({ state: 'not_found' });
     expect(screen.getByRole('alert')).toHaveTextContent(
       'no record of this start yet',
@@ -84,7 +84,7 @@ describe('the actions offered for a start', () => {
     );
   });
 
-  it('STW-24 STW-30 a retry sends the reported maximum, keeps the focus while it waits, and is sent once', async () => {
+  it('STW-79 STW-30 a retry sends the reported maximum, keeps the focus while it waits, and is sent once', async () => {
     const answer = Promise.withResolvers<Response>();
     const sent = onRetry(() => answer.promise);
     show(failed);
@@ -115,7 +115,7 @@ describe('the actions offered for a start', () => {
       'The retry was refused. Nothing was started.',
     ],
   ])(
-    'STW-24 STW-30 a retry that was %s alerts, and can be pressed again',
+    'STW-78 STW-30 a retry that was %s alerts, and can be pressed again',
     async (_name, answer, words) => {
       onRetry(answer);
       show(failed);
