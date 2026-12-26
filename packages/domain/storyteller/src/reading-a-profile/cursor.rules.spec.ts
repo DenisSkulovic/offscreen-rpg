@@ -54,7 +54,7 @@ test('STL-64 catalogue cursors are refused unless they are in the exact form', (
   }
 });
 
-test('STL-87 a page is 50 entries unless asked, and never more', () => {
+test('STL-85 a page is 50 entries unless asked, and never more', () => {
   assert.deepEqual(readPageInput({}), { limit: 50, after: undefined });
   for (const limit of [0, 51, 2.5, -1]) {
     assert.throws(() => readPageInput({ limit }), String(limit));

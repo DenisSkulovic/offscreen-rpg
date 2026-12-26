@@ -11,7 +11,7 @@ const columns = (table: PgTable) =>
     .columns.map((column) => column.name)
     .sort();
 
-test('STL-2 eight relations with the specified columns', () => {
+test('STL-1 eight relations with the specified columns', () => {
   const expected = new Map<PgTable, [string, string[]]>([
     [
       tables.storytellerProfile,
@@ -123,7 +123,7 @@ test('STL-74 STL-80 revision is unique per profile and the revision-skill key co
   assert.equal(link.foreignKeys.length, 2);
 });
 
-test('STL-38 STL-43 builtin_key presence, role and digest shape are database checks', () => {
+test('STL-14 STL-43 builtin_key presence, role and digest shape are database checks', () => {
   const names = (table: PgTable) =>
     getTableConfig(table).checks.map((c) => c.name);
   assert.ok(

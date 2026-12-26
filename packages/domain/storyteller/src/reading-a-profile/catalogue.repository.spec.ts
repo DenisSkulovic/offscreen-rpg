@@ -25,7 +25,7 @@ test('STL-18 the active list offers built-in and public profiles beside those sh
   );
 });
 
-test('STL-66 the archived list asks only for custom profiles the caller owns, and continues after its last entry', async () => {
+test('STL-17 the archived list asks only for custom profiles the caller owns, and continues after its last entry', async () => {
   const { db } = scriptedDatabase([
     {
       statement:

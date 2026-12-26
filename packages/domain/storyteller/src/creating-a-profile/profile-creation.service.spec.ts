@@ -207,7 +207,7 @@ test('STL-36 STL-77 a retried create is answered only to a member of the profile
   );
 });
 
-test('STL-37 STL-42 a completed copy replays without its source being read', async () => {
+test('STL-37 STL-16 a completed copy replays without its source being read', async () => {
   const digest = requestDigest('clone', {
     sourceProfileId: id(8),
     sourceRevisionId: id(2),
@@ -226,7 +226,7 @@ test('STL-37 STL-42 a completed copy replays without its source being read', asy
   assert.ok(queries()[1]?.text.endsWith('for share'));
 });
 
-test('STL-16 STL-40 STL-68 a new copy needs current read access to the source', async () => {
+test('STL-16 STL-40 STL-35 a new copy needs current read access to the source', async () => {
   const sources: ExpectedStatement[][] = [
     [noRoot],
     [root(), roleOf('alice')],
@@ -242,7 +242,7 @@ test('STL-16 STL-40 STL-68 a new copy needs current read access to the source', 
   }
 });
 
-test('STL-41 a public reader may copy only the current head', async () => {
+test('STL-13 a public reader may copy only the current head', async () => {
   const { db } = scriptedDatabase([
     noReceipt,
     root({ is_public: true }),
@@ -256,7 +256,7 @@ test('STL-41 a public reader may copy only the current head', async () => {
   });
 });
 
-test('STL-16 STL-41 STL-42 a member copies an older revision, and a public reader the head, into a new private profile it owns', async () => {
+test('STL-16 STL-13 a member copies an older revision, and a public reader the head, into a new private profile it owns', async () => {
   for (const [role, script] of [
     ['READER', [exact(2)]],
     [undefined, [exact(2), head(2)]],
@@ -297,3 +297,8 @@ test('STL-16 a copy keeps a presentation from before today’s bound as it is', 
     ),
   );
 });
+
+// (not built)
+test.todo(
+  'STL-53 a copy refuses a revision whose text does not match its digest',
+);

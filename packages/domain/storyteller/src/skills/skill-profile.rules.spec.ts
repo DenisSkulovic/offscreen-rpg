@@ -49,7 +49,7 @@ test('STL-44 a binary file is refused whatever its name', () => {
   );
 });
 
-test('STL-44 STL-86 paths are at most 256 characters and 4 segments, under references or assets, of safe segments only', () => {
+test('STL-44 STL-85 paths are at most 256 characters and 4 segments, under references or assets, of safe segments only', () => {
   // `references/` and `.md` are 14 characters.
   assert.equal(
     refusal({ [`references/${'a'.repeat(242)}.md`]: file() }),
@@ -82,7 +82,7 @@ test('STL-44 STL-86 paths are at most 256 characters and 4 segments, under refer
   }
 });
 
-test('STL-86 SKILL.md is at most 64 KiB and every other file at most 32 KiB', () => {
+test('STL-85 SKILL.md is at most 64 KiB and every other file at most 32 KiB', () => {
   assert.equal(refusal({ 'SKILL.md': file(64 * KIB) }), undefined);
   assert.deepEqual(refusal({ 'SKILL.md': file(64 * KIB + 1) }), {
     code: 'file-too-large',
@@ -95,7 +95,7 @@ test('STL-86 SKILL.md is at most 64 KiB and every other file at most 32 KiB', ()
   });
 });
 
-test('STL-86 a skill holds at most 32 files and 256 KiB in all', () => {
+test('STL-85 a skill holds at most 32 files and 256 KiB in all', () => {
   assert.equal(refusal({ ...skill, ...files(31) }), undefined);
   assert.deepEqual(refusal({ ...skill, ...files(32) }), {
     code: 'too-many-files',
@@ -107,7 +107,7 @@ test('STL-86 a skill holds at most 32 files and 256 KiB in all', () => {
   });
 });
 
-test('STL-44 STL-86 a skill name is at most 64 characters of lowercase words joined by hyphens', () => {
+test('STL-44 STL-85 a skill name is at most 64 characters of lowercase words joined by hyphens', () => {
   const name = (value: unknown) =>
     readFrontmatter({ name: value, description: 'd' });
   assert.deepEqual(name('a'.repeat(64)), { name: 'a'.repeat(64) });
@@ -126,7 +126,7 @@ test('STL-44 STL-86 a skill name is at most 64 characters of lowercase words joi
   }
 });
 
-test('STL-44 STL-86 a skill description is nonblank and at most 1024 characters', () => {
+test('STL-44 STL-85 a skill description is nonblank and at most 1024 characters', () => {
   const described = (description: unknown) =>
     readFrontmatter({ name: 'pacing', description });
   assert.deepEqual(described('d'.repeat(1024)), { name: 'pacing' });

@@ -60,7 +60,7 @@ const highestRecorded = (max: number) => ({
   answer: [{ max }],
 });
 
-test('STL-23 STL-43 STL-70 a recorded release replays, other content under its sequence conflicts, and an older sequence is stale', async () => {
+test('STL-23 STL-43 a recorded release replays, other content under its sequence conflicts, and an older sequence is stale', async () => {
   const recorded = (digest: string) => ({
     statement: 'from "storyteller_builtin_release"',
     values: [novelistId, 2],
@@ -231,7 +231,7 @@ test('STL-24 STL-26 STL-71 the first release of a profile appends revision 1 wit
   });
 });
 
-test('STL-72 stored skill bytes that are not the skill refuse the publication before the profile', async () => {
+test('STL-44 stored skill bytes that are not the skill refuse the publication before the profile', async () => {
   const withSkill = await withFixtureSkills(second, ['scene-beats']);
   const { db } = scriptedDatabase([
     { statement: 'pg_advisory_xact_lock' },
@@ -372,7 +372,7 @@ test('STL-75 a release whose skill set cannot mount writes no profile', async ()
   });
 });
 
-test('STL-29 STL-69 a release records its operator and source reference, and leaves the archive state alone', async () => {
+test('STL-71 STL-69 a release records its operator and source reference, and leaves the archive state alone', async () => {
   const { db, statements } = scriptedDatabase([
     ...rootHolding('novelist'),
     highestRecorded(1),
@@ -457,4 +457,9 @@ test.fails(
     }
     assert.ok(statements.some(({ text }) => text.startsWith('insert into ')));
   },
+);
+
+// (not built)
+test.todo(
+  'STL-90 the record of a release, and of an archiving or restoring, says why it was done',
 );

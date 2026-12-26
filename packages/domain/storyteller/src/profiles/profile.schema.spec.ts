@@ -69,7 +69,7 @@ test('STL-85 STL-88 presentation: empty by default, at most 1,024 UTF-8 bytes as
   assert.ok(!parse({ presentation: many }));
 });
 
-test('STL-86 at most 8 distinct skill versions per revision, none by default', () => {
+test('STL-85 at most 8 distinct skill versions per revision, none by default', () => {
   const id = (n: number) =>
     `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
   const ids = (n: number) => Array.from({ length: n }, (_, i) => id(i + 1));
@@ -95,7 +95,7 @@ test('STL-85 a request key is 1 to 128 characters', () => {
   );
 });
 
-test('STL-87 a page holds 1 to 50 whole entries', () => {
+test('STL-85 a page holds 1 to 50 whole entries', () => {
   for (const limit of [1, 50]) {
     assert.equal(pageLimitSchema.parse(limit), limit);
   }
@@ -104,7 +104,7 @@ test('STL-87 a page holds 1 to 50 whole entries', () => {
   }
 });
 
-test('STL-15 STL-65 enabling names the revision and disabling names none', () => {
+test('STL-15 enabling names the revision and disabling names none', () => {
   const expectedRevisionId = '00000000-0000-4000-8000-000000000001';
   const ok = (value: object) => visibilityChangeSchema.safeParse(value).success;
   assert.ok(ok({ isPublic: true, expectedRevisionId }));

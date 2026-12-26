@@ -59,7 +59,7 @@ const AFTER_SKILLS = [
   'Every reply must call a tool: a reply without a tool call does not end your turn.',
 ];
 
-test('STL-6 STL-7 STL-58 STL-59 STL-60 STL-61 STL-62 the instructions are exactly the fixed technical text and the profile word for word', () => {
+test('STL-6 STL-7 STL-58 STL-59 STL-61 STL-62 the instructions are exactly the fixed technical text and the profile word for word', () => {
   assert.equal(
     composeOrientation(profile, opening).instructions,
     `${[...BEFORE_SKILLS, ...AFTER_SKILLS].join('\n')}\n\nWriter profile:\n${INSTRUCTIONS}`,

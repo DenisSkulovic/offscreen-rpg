@@ -81,7 +81,7 @@ const operations = {
   visibility: (db) => changes.setVisibility(db, { ...scope, isPublic: false }),
 } satisfies Record<string, Operation>;
 
-test('STL-11 STL-12 STL-14 STL-15 STL-17 STL-22 STL-35 STL-68 each change is allowed by the current role alone, checked before any receipt', async () => {
+test('STL-11 STL-12 STL-14 STL-15 STL-17 STL-22 STL-35 each change is allowed by the current role alone, checked before any receipt', async () => {
   const owner: MemberRole[] = ['OWNER'];
   const editors: MemberRole[] = ['OWNER', 'EDITOR'];
   const allowed: Record<
@@ -267,7 +267,7 @@ test('STL-34 a new save from a revision that is no longer the head is stale', as
   });
 });
 
-test('STL-11 STL-63 saving the head unchanged returns the head; changed text appends the next revision, under the root lock', async () => {
+test('STL-11 saving the head unchanged returns the head; changed text appends the next revision, under the root lock', async () => {
   const saved = async (headBody: string) => {
     const script = scriptedDatabase([
       root(),
@@ -439,7 +439,7 @@ test('STL-14 an owner sets a membership, and only the named one is removed', asy
   );
 });
 
-test('STL-14 STL-38 the last owner is neither demoted nor removed; with another owner both apply', async () => {
+test('STL-14 the last owner is neither demoted nor removed; with another owner both apply', async () => {
   const change = async (
     action: 'set-member' | 'remove-member',
     others: string[],
@@ -492,7 +492,7 @@ test('STL-17 STL-32 archiving and restoring change only the archive flag', async
   }
 });
 
-test('STL-15 STL-65 enabling public read needs the current head; disabling needs no expectation', async () => {
+test('STL-15 enabling public read needs the current head; disabling needs no expectation', async () => {
   const visibility = (...script: ExpectedStatement[]) =>
     scriptedDatabase([
       root(),
@@ -526,7 +526,7 @@ test('STL-15 STL-65 enabling public read needs the current head; disabling needs
   assert.ok(disabled.status === 'applied' && disabled.revisionId === null);
 });
 
-test('STL-15 STL-65 STL-89 visibility: enabling names the expected head and disabling names none, or the input is refused before any query', async () => {
+test('STL-15 STL-89 visibility: enabling names the expected head and disabling names none, or the input is refused before any query', async () => {
   for (const change of [
     { isPublic: true },
     { isPublic: false, expectedRevisionId: id(2) },
@@ -572,3 +572,8 @@ test('STL-73 a save writes nothing to the console', async () => {
     [],
   );
 });
+
+// (not built)
+test.todo(
+  'STL-53 a restore refuses a revision whose text does not match its digest',
+);

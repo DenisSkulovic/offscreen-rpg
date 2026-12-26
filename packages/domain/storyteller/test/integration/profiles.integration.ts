@@ -104,7 +104,7 @@ test('STL-14 a sole owner cannot demote themselves or leave', async () => {
   assert.equal(leave.status, 'last-owner');
 });
 
-test('STL-14 STL-38 of two owners removing each other at once one stays', async () => {
+test('STL-14 of two owners removing each other at once one stays', async () => {
   const pin = await world.newProfile('o1-last');
   await world.share('o1-last', pin, 'o2-last', 'OWNER');
   const remove = (actorId: string, targetUserId: string) => () =>
@@ -208,7 +208,7 @@ test('STL-20 an owner selects a revision of their own profile', async () => {
   });
 });
 
-test('STL-20 STL-40 STL-68 a pin that joins a profile one may select with another person’s private revision is not available', async () => {
+test('STL-20 STL-40 STL-35 a pin that joins a profile one may select with another person’s private revision is not available', async () => {
   const own = await world.newProfile('u-graft');
   const secret = await world.newProfile('u-secret');
   assert.deepEqual(

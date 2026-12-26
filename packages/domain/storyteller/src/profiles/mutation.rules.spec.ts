@@ -56,7 +56,7 @@ test('STL-34 only the current head is the expected head', () => {
   });
 });
 
-test('STL-38 only taking ownership from a current owner drops an owner', () => {
+test('STL-14 only taking ownership from a current owner drops an owner', () => {
   assert.ok(dropsOwner('OWNER', 'EDITOR'));
   assert.ok(dropsOwner('OWNER', 'READER'));
   assert.ok(dropsOwner('OWNER', null));

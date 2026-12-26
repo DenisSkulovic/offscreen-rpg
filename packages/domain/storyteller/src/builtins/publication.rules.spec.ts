@@ -111,7 +111,7 @@ test('STL-25 release content follows the custom save contract, its skills sorted
   assert.equal(readReleaseContent(manifest, body, new Map()), undefined);
 });
 
-test('STL-23 STL-70 a recorded sequence replays under the same digest and conflicts under another', () => {
+test('STL-23 a recorded sequence replays under the same digest and conflicts under another', () => {
   const release = {
     profileId: 'p',
     sourceSequence: 2,

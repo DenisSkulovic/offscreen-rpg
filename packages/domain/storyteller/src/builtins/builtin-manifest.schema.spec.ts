@@ -51,7 +51,7 @@ test('STL-25 a source sequence is 1 to 2147483646', () => {
   }
 });
 
-test('STL-25 STL-86 a manifest names at most 8 skills, each once, by a skill name and a tree digest', () => {
+test('STL-25 STL-85 a manifest names at most 8 skills, each once, by a skill name and a tree digest', () => {
   const many = (n: number) =>
     Array.from({ length: n }, (_, i) => skill(`s${String(i)}`));
   assert.ok(ok({ skills: many(8) }));

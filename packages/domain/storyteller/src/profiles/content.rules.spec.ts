@@ -42,7 +42,7 @@ test('STL-36 digest canonicalization ignores key order and skill order, binds sc
   assert.deepEqual(content.skillVersionIds, [two, one]);
 });
 
-test('STL-63 content equals the head only when every part of it does', () => {
+test('STL-11 content equals the head only when every part of it does', () => {
   const head: RevisionRow = {
     id: 'r',
     profileId: 'p',

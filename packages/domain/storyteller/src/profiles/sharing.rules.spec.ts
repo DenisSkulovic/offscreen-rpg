@@ -43,7 +43,7 @@ test("STL-40 another user's unshared profile is indistinguishable from a missing
   );
 });
 
-test('STL-11 STL-14 STL-41 edit and manage rules', () => {
+test('STL-11 STL-14 STL-13 edit and manage rules', () => {
   assert.ok(canEdit(custom({ role: 'EDITOR' })));
   assert.ok(!canEdit(custom({ role: 'READER' })));
   assert.ok(!canEdit(custom({ isPublic: true })));
@@ -70,7 +70,7 @@ test('STL-15 visibility: only an owner of an active custom profile', () => {
   );
 });
 
-test('STL-13 STL-41 STL-66 reading the head: collaborators, and anyone when public or built-in; an archived profile only its owner', () => {
+test('STL-13 STL-17 reading the head: collaborators, and anyone when public or built-in; an archived profile only its owner', () => {
   assert.ok(canReadCurrent(custom({ role: 'READER' })));
   assert.ok(canReadCurrent(custom({ isPublic: true })));
   assert.ok(canReadCurrent({ ...custom({}), kind: 'builtin' }));
@@ -83,7 +83,7 @@ test('STL-13 STL-41 STL-66 reading the head: collaborators, and anyone when publ
   );
 });
 
-test('STL-16 STL-66 a copy needs a reader of an active profile', () => {
+test('STL-16 STL-17 a copy needs a reader of an active profile', () => {
   assert.ok(canCopy(custom({ role: 'READER' })));
   assert.ok(canCopy(custom({ isPublic: true })));
   assert.ok(canCopy({ ...custom({}), kind: 'builtin' }));

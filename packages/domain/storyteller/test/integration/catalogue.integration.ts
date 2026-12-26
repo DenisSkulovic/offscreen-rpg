@@ -34,7 +34,7 @@ async function selectable(actorId: string) {
   return page.items;
 }
 
-test('STL-66 archived profiles are listed to their owners alone', async () => {
+test('STL-17 archived profiles are listed to their owners alone', async () => {
   const profile = await world.newProfile('owner');
   await world.makePublic('owner', profile);
   await world.share('owner', profile, 'co-owner', 'OWNER');
@@ -52,7 +52,7 @@ test('STL-66 archived profiles are listed to their owners alone', async () => {
   assert.deepEqual(await listedIds('stranger', 'archived'), []);
 });
 
-test('STL-18 STL-40 STL-66 the active list shows what is one’s own, shared, public or built in, and nothing private or archived', async () => {
+test('STL-18 STL-40 STL-17 the active list shows what is one’s own, shared, public or built in, and nothing private or archived', async () => {
   const own = await world.newProfile('reader');
   const shared = await world.newProfile('owner');
   await world.share('owner', shared, 'reader', 'READER');
@@ -141,7 +141,7 @@ test('STL-19 the default is the newest revision of the novelist', async () => {
   assert.deepEqual(found.pin, head);
 });
 
-test('STL-19 STL-20 STL-66 an archived novelist is neither the default nor selectable, and another built-in still is', async () => {
+test('STL-19 STL-20 STL-17 an archived novelist is neither the default nor selectable, and another built-in still is', async () => {
   const novelist = await world.publish(builtin('novelist'));
   const observer = await world.publish(builtin('observer'));
   await world.services.builtins.setArchived(world.db, 'novelist', true);

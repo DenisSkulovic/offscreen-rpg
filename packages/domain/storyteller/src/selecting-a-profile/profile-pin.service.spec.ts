@@ -104,7 +104,7 @@ test('STL-21 a pinned revision is read exactly, with its skills, without asking 
   assert.equal(queries().length, 2);
 });
 
-test('STL-21 STL-33 a captured revision that is missing or does not match its digest is an integrity failure', async () => {
+test('STL-21 a captured revision that is missing or does not match its digest is an integrity failure', async () => {
   await assert.rejects(
     pins.readRevision(scriptedDatabase([missingPinned(2)]).db, pin),
     /profile revision missing/,
@@ -208,7 +208,7 @@ test.each(['builtin', 'custom'])(
   },
 );
 
-test('STL-33 STL-48 a built-in revision that fails its digest is not kept', async () => {
+test('STL-21 STL-48 a built-in revision that fails its digest is not kept', async () => {
   const service = remembering();
   const broken = pinned(2, { kind: 'builtin', body_sha256: 'f'.repeat(64) });
   await assert.rejects(
@@ -224,7 +224,7 @@ test('STL-33 STL-48 a built-in revision that fails its digest is not kept', asyn
   assert.equal(queries().length, 2);
 });
 
-test('STL-52 a built-in revision is read every time unless the cache is on', async () => {
+test('STL-48 a built-in revision is read every time unless the cache is on', async () => {
   const { pins: service } = createStorytellerServices();
   const answers = () =>
     scriptedDatabase([pinned(2, { kind: 'builtin' }), linked]);
@@ -248,7 +248,7 @@ const named = (ids: readonly string[], answer: Record<string, string>[]) =>
     },
   ]);
 
-test('STL-46 the names of several revisions are one read, each revision asked for once', async () => {
+test('STL-5 the names of several revisions are one read, each revision asked for once', async () => {
   const { db, queries } = named(
     [id(2), id(3)],
     [
@@ -267,13 +267,13 @@ test('STL-46 the names of several revisions are one read, each revision asked fo
   assert.equal(queries().length, 1);
 });
 
-test('STL-46 no revisions are no read', async () => {
+test('STL-5 no revisions are no read', async () => {
   const { db, queries } = scriptedDatabase();
   assert.deepEqual(await pins.readNames(db, []), new Map());
   assert.deepEqual(queries(), []);
 });
 
-test('STL-33 a missing revision among them is an integrity failure', async () => {
+test('STL-5 a missing revision among them is an integrity failure', async () => {
   const { db } = named([id(2), id(3)], [{ id: id(2), name: 'Novelist' }]);
   await assert.rejects(
     pins.readNames(db, [id(2), id(3)]),
@@ -353,3 +353,12 @@ test('STL-74 a skill source holds exactly the pinned versions, by name, each ask
     ['beats', 'voice'],
   );
 });
+
+// (not built): the value goes to the database.
+test.fails(
+  'STL-93 the names of revisions are not asked for by something that is no id',
+  async () => {
+    const { db } = named(['p'], [{ id: 'p', name: 'Novelist' }]);
+    await assert.rejects(pins.readNames(db, ['p']));
+  },
+);

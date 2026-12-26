@@ -51,7 +51,7 @@ const ACCESS: [object, MemberRole | undefined, boolean, boolean][] = [
   [{ is_archived: true, is_public: true }, undefined, false, false],
 ];
 
-test('STL-13 STL-40 STL-41 a profile is read by its members, and by anyone when public or built-in', async () => {
+test('STL-13 STL-40 a profile is read by its members, and by anyone when public or built-in', async () => {
   for (const [patch, role, readable] of ACCESS) {
     const { db, queries } = scriptedDatabase([
       root(patch),
@@ -120,7 +120,7 @@ test('STL-40 a missing profile, and one without a revision, are not available', 
   );
 });
 
-test('STL-13 STL-41 a public reader reads the current head by its revision id and no older one, and no history', async () => {
+test('STL-13 a public reader reads the current head by its revision id and no older one, and no history', async () => {
   const older = scriptedDatabase([
     root({ is_public: true }),
     roleOf('bob'),
@@ -148,7 +148,7 @@ test('STL-13 STL-41 a public reader reads the current head by its revision id an
   });
 });
 
-test('STL-13 STL-33 a collaborator reads an older revision exactly, and a missing one is not replaced by the head', async () => {
+test('STL-13 a collaborator reads an older revision exactly, and a missing one is not replaced by the head', async () => {
   const older = scriptedDatabase([
     root(),
     roleOf('bob', 'READER'),
@@ -291,7 +291,7 @@ test('STL-18 STL-64 a list page maps its entries, continues after the last one a
   );
 });
 
-test('STL-18 STL-66 the list is the active one unless the archived one is asked for', async () => {
+test('STL-18 STL-17 the list is the active one unless the archived one is asked for', async () => {
   const { db } = scriptedDatabase([
     {
       statement: 'from "storyteller_profile"',
@@ -344,6 +344,11 @@ test.fails(
     ]);
     await assert.rejects(reading.getRevision(db, 'bob', profileId, id(2)));
   },
+);
+
+// (not built)
+test.todo(
+  'STL-53 no list, page of a history or skill file shows a text that does not match its digest',
 );
 
 // (not built)
