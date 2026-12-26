@@ -469,7 +469,10 @@ it('SP-57 a call cancelled from outside before any effect leaves no record; a wi
   assert.deepEqual(outside.outcome, cancelled.outcome);
   assert.deepEqual(outside.saved, []);
   assert.ok(!outside.done.includes('announce story'));
-  const withdrawn = await invoke({ result: cancelled, withdrawn: true });
+  const withdrawn = await invoke(
+    { result: cancelled, withdrawn: true },
+    'submit',
+  );
   assert.deepEqual(
     withdrawn.saved.map((r) => r.state),
     ['not_invoked'],
@@ -495,7 +498,7 @@ it('SP-57 a read recorded without a result runs again, and its result is stored'
   assert.ok(done.includes('attach result-text'));
 });
 
-it('SP-249 while the committed copy’s answer is not stored, the other copy is answered with a plain success', async () => {
+it('SP-266 while the committed copy’s answer is not stored, the other copy is answered with a plain success', async () => {
   const { outcome, done } = await invoke(
     {
       rows: [undefined, row('applied')],
@@ -540,7 +543,7 @@ it('SP-54 a call is given the files read and returns them, and keeps none itself
 });
 
 it('SP-54 a call answered from its record returns the files it was given', async () => {
-  const { filesRead } = await invoke({ rows: [row('applied')] }, 'read_file', [
+  const { filesRead } = await invoke({ rows: [row('applied')] }, 'submit', [
     fileRead('a.md'),
   ]);
   assert.deepEqual(filesRead, [fileRead('a.md')]);
