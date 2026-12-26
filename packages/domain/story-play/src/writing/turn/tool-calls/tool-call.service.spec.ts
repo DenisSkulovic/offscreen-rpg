@@ -330,7 +330,7 @@ it('SP-57: a call with no stored result is answered by its state alone, and neve
   }
 });
 
-it('SP-57: a stored result is answered as it was, with a refusal’s named problems', async () => {
+it('SP-282: a stored result is answered as it was, with a refusal’s named problems', async () => {
   const refused = { kind: 'recoverable', code: 'invalid-proposal' };
   const ok = { kind: 'ok', output: 'Wrote.' };
   const synthesized = { kind: 'ok', output: 'done' };
@@ -410,7 +410,7 @@ it('SP-57 SP-204 the result is stored with its row under the story’s lock, aft
   ]);
 });
 
-it('SP-57 a call whose acknowledgement was lost and that left no row is recorded unknown', async () => {
+it('SP-279 a call whose acknowledgement was lost and that left no row is recorded unknown', async () => {
   const { outcome, saved, ran } = await invoke({ lost: true });
   assert.deepEqual(outcome, { kind: 'unknown', recoveryRef: 'attempt:e0' });
   assert.equal(ran(), 1);
@@ -515,7 +515,7 @@ const failedBeforeEffect = {
   disposition: { kind: 'known-no-effect' },
 } as const;
 
-it('SP-57 a write that failed before any effect ends its step with an error, leaves no record, and runs again', async () => {
+it('SP-280 a write that failed before any effect ends its step with an error, leaves no record, and runs again', async () => {
   const made = callOf({ result: failedBeforeEffect, once: true }, 'submit');
   await assert.rejects(made.run(), /submit failed before it had any effect/);
   assert.equal(made.saved.length, 0);
@@ -528,13 +528,13 @@ it('SP-57 a write that failed before any effect ends its step with an error, lea
   );
 });
 
-it('SP-57 a read that failed with an operation error leaves no record either', async () => {
+it('SP-280 a read that failed with an operation error leaves no record either', async () => {
   const made = callOf({ result: failedBeforeEffect }, 'echo');
   await assert.rejects(made.run(), /echo failed before it had any effect/);
   assert.deepEqual(made.saved, []);
 });
 
-it('SP-57 the error of a failed call says what kind of thing was thrown, and nothing of its message', async () => {
+it('SP-281 the error of a failed call says what kind of thing was thrown, and nothing of its message', async () => {
   class QueryError extends Error {
     override name = 'QueryError';
   }
@@ -557,7 +557,7 @@ it('SP-57 the error of a failed call says what kind of thing was thrown, and not
 });
 
 // The Activity of the step ends it with the stop, whatever the service threw.
-it('SP-57 SP-64 a call stopped from outside before any effect ends with an error and leaves no record', async () => {
+it('SP-280 SP-301 a call stopped from outside before any effect ends with an error and leaves no record', async () => {
   const reason = new Error('the Worker shuts down');
   for (const result of [cancelled, failedBeforeEffect]) {
     const made = callOf({ result, stoppedBy: reason }, 'submit');
@@ -569,7 +569,7 @@ it('SP-57 SP-64 a call stopped from outside before any effect ends with an error
   }
 });
 
-it('SP-57 a refusal, an ended attempt, a failed projection and a withdrawn call stay answers', async () => {
+it('SP-282 a refusal, an ended attempt, a failed projection and a withdrawn call stay answers', async () => {
   for (const code of [
     'attempt-ended',
     'projection-failed',
@@ -610,7 +610,7 @@ it('SP-57 SP-204 a failed call of an erased story is still answered', async () =
   assert.deepEqual(saved, []);
 });
 
-it('SP-57 a call cancelled from outside before any effect leaves no record; a withdrawn one does', async () => {
+it('SP-280 a call cancelled from outside before any effect leaves no record; a withdrawn one does', async () => {
   const reason = new Error('the Worker shuts down');
   const outside = callOf({ result: cancelled, stoppedBy: reason }, 'echo');
   await assert.rejects(outside.run(), /the tool echo failed/);
@@ -636,7 +636,7 @@ it('SP-249 a cancelled copy is answered from the record the other copy left', as
   assert.deepEqual(saved, []);
 });
 
-it('SP-57 a read recorded without a result runs again, and its result is stored', async () => {
+it('SP-283 a read recorded without a result runs again, and its result is stored', async () => {
   const { outcome, done, ran } = await invoke({
     rows: [row('applied'), row('applied')],
   });

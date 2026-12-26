@@ -6,7 +6,7 @@ import {
   STORY_PLAY_REFUSAL_STATUS,
 } from './refusals.schema.js';
 
-it('SP-39 every code but start_conflict is declared among those that prove nothing was started', () => {
+it('SP-272 every code but start_conflict is declared among those that prove nothing was started', () => {
   assert.equal(Object.keys(STORY_PLAY_REFUSAL_STATUS).length, 14);
   assert.deepEqual(
     Object.keys(STORY_PLAY_REFUSAL_STATUS).filter(

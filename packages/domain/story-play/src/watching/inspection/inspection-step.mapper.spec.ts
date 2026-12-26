@@ -117,6 +117,25 @@ it('SP-140 each step shows only its own attempts and their tool calls', () => {
   assert.deepEqual(two.workspace, []);
 });
 
+it('SP-140 each attempt gives its state, and a failed one why it failed', () => {
+  const [shown] = toInspectionSteps(
+    records({
+      attempts: [
+        attempt('x', 'one', { failureReason: 'deadline' }),
+        attempt('y', 'one', { state: 'running' }),
+      ],
+    }),
+    texts,
+  );
+  assert.deepEqual(
+    shown?.attempts.map((a) => [a.state, a.failure]),
+    [
+      ['failed', 'deadline'],
+      ['running', null],
+    ],
+  );
+});
+
 it('SP-140 a tool call state outside the closed set is an error', () => {
   assert.throws(
     () =>

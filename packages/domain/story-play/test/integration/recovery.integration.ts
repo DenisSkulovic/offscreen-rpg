@@ -52,7 +52,7 @@ describe('the recovery pass', () => {
     await h.cleanup();
   });
 
-  it('SP-110 SP-171 SP-173 publishes a sealed attempt whose execution ended, without asking the Storyteller again', async () => {
+  it('SP-110 SP-82 SP-58 publishes a sealed attempt whose execution ended, without asking the Storyteller again', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await admittedStep(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Sealed text.' }));
@@ -70,7 +70,7 @@ describe('the recovery pass', () => {
     const published = granted(await h.play.readPassage(owner, storyId, 2));
     assert.equal(published.text, 'Sealed text.');
     assert.equal((await viewOf(h, owner, storyId)).continuation, null);
-    // SP-171: publishing only closes the operation; it charges nothing more.
+    // SP-302: publishing only closes the operation; it charges nothing more.
     assert.deepEqual(await h.operationOf(attemptId), {
       ...sealed,
       state: 'delivered',

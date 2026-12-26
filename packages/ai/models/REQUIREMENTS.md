@@ -351,7 +351,7 @@ Constrained by [a known charge is recorded once, at the exact supplier amount, m
 
 ### Prepared native step
 
-[Model Execution](../model-execution/REQUIREMENTS.md#required-behavior) runs a step's lifecycle around it, for [SP-58 and SP-65 to SP-69](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step).
+[Model Execution](../model-execution/REQUIREMENTS.md#required-behavior) runs a step's lifecycle around it, for [SP-58 and SP-69](../../domain/story-play/REQUIREMENTS.md#paying-for-model-calls).
 
 - **MOD-35** A prepared native step has no financial port.
   Without it, two packages would decide about money. (for MOD-P11)

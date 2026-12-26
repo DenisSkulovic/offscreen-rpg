@@ -21,7 +21,7 @@ import { toToolRefusal } from './workspace.rules.js';
 import type { WorkspaceService } from './workspace.service.js';
 
 /**
- * The file tools and the captured profile's skill tools (SP-54, SP-70 to SP-73). Each file call gets
+ * The file tools and the captured profile's skill tools (SP-54, SP-71 to SP-73). Each file call gets
  * its own workspace whose filesystem records that call with its revisions.
  */
 export class FileTool implements StoryTool {

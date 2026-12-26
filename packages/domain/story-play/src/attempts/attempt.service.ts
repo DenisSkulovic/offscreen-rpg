@@ -61,7 +61,7 @@ export class AttemptService {
     >,
   ) {}
 
-  /** The same execution delivered again finds its attempt running and continues it (SP-175). */
+  /** The same execution delivered again finds its attempt running and continues it (SP-51). */
   async begin(
     { attemptId, executionRef }: AttemptExecution,
     requireWriter: (mode: Mode) => void,

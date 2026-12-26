@@ -239,7 +239,7 @@ it('SP-57 a missing file, a directory read as a file and a missing folder are ea
   }
 });
 
-it('SP-230 every file tool takes the longest paths a submission may name', async () => {
+it('SP-288 every file tool takes the longest paths a submission may name', async () => {
   const longest = '\u0001'.repeat(512);
   for (const [name, input] of [
     ['read_file', { path: longest }],

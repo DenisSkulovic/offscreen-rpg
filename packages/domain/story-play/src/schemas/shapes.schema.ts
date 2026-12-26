@@ -17,7 +17,7 @@ export const startInputSchema = z
     clientKey: clientKeySchema,
     mode: modeSchema,
     maximum: microusdSchema,
-    // Zod's own maximum counts characters; the bound is UTF-16 units (SP-191).
+    // Zod's own maximum counts characters; the bound is UTF-16 units (SP-17).
     prompt: z
       .string()
       .max(STORY_LIMITS.directionUnits)

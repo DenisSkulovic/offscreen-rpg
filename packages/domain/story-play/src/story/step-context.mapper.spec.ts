@@ -21,7 +21,7 @@ it('SP-53 the step’s context carries the direction and never the storyteller p
   );
 });
 
-it('SP-230 the step’s context says how many calls one model step may propose', () => {
+it('SP-289 the step’s context says how many calls one model step may propose', () => {
   const policy = { cap: '1', steps: 2, toolCalls: 3, tokens: 4, deadlineMs: 5 };
   const { limits } = stepContext({
     capture,

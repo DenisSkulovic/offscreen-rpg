@@ -23,6 +23,22 @@ afterAll(async () => {
   await h.cleanup();
 });
 
+/** The tables of Story Play; what Stories and the Library keep is theirs to erase (STY-49, DC-66). */
+const OWN_TABLES: ReadonlySet<string> = new Set(
+  [
+    'story_attempt',
+    'story_choice',
+    'story_document_class',
+    'story_illustration',
+    'story_inspection_audit',
+    'story_passage',
+    'story_setting',
+    'story_step',
+    'story_tool_call',
+    'story_workspace_revision',
+  ].map((table) => `public.${table}`),
+);
+
 function granted<T>(result: Result<T>): T {
   if (isRefusal(result)) {
     assert.fail(`refused: ${result.refused}`);
@@ -110,6 +126,70 @@ describe('erasing a story', () => {
     }
   });
 
+  it.fails(
+    'SP-318 leaves no title, option, path, name of a reference or proposal of the story in a row of Story Play',
+    async () => {
+      const owner = await h.participant();
+      const words = {
+        title: marker('title'),
+        option: marker('option'),
+        passage: marker('inline'),
+        path: marker('path'),
+        atHand: marker('athand'),
+        reference: marker('alias'),
+      };
+      const reference = await h.referenceLibrary(owner, words.reference);
+      await reference.publish('world/old.md', 'Old lore.');
+      const { storyId } = granted(
+        await h.play.start(owner, {
+          clientKey: randomUUID(),
+          mode: 'scripted',
+          maximum: h.policy.opening.scripted.cap,
+          prompt: 'A garden behind a wall.',
+          references: [reference.libraryId],
+        }),
+      );
+      const kept = `notes/${words.atHand}.md`;
+      const storyteller = h.storyteller([
+        tools(
+          call('write_file', {
+            path: `notes/${words.path}.md`,
+            content: 'A bell.',
+          }),
+          call('write_file', { path: kept, content: 'A gate.' }),
+        ),
+        ...submitting({
+          passage: { text: words.passage },
+          title: words.title,
+          options: [{ label: words.option }, { label: 'Go' }],
+          publish: [{ file: kept, path: kept }],
+          atHand: [kept],
+        }),
+      ]);
+      assert.deepEqual(await h.runAttempt(lastAttempt(), storyteller), {
+        state: 'published',
+        passage: 1,
+      });
+
+      await h.play.eraseStory(storyId);
+
+      const left: string[] = [];
+      for (const [kind, word] of Object.entries(words)) {
+        const tables = await tablesContaining(h, word);
+        left.push(
+          ...tables
+            .filter((table) => OWN_TABLES.has(table))
+            .map((table) => `${kind} in ${table}`),
+        );
+      }
+      assert.deepEqual(left, []);
+    },
+  );
+
+  it.todo(
+    'SP-334 a text or image removed by law or for safety is gone from every story, and the story says so',
+  );
+
   it('SP-130 every read of an erased story, inspection too, says erased and substitutes nothing', async () => {
     const owner = await h.participant();
     const [text, scratch] = [marker('passage'), marker('scratch')];
@@ -132,7 +212,7 @@ describe('erasing a story', () => {
     assert.ok(!reads.includes(text) && !reads.includes(scratch));
   });
 
-  it('SP-130 keeps the Usage record of the story and the content of another', async () => {
+  it('SP-322 keeps the Usage record of the story and the content of another', async () => {
     const [owner, other] = [await h.participant(), await h.participant()];
     const { storyId } = await h.startedStory(owner, 1);
     const attemptId = lastAttempt();
@@ -183,7 +263,7 @@ describe('erasing a story', () => {
     assert.equal(kept.cap, operation.cap);
   });
 
-  it('SP-131 a call sent before the erasure is settled at its reservation once its execution ended', async () => {
+  it('SP-131 SP-322 a call sent before the erasure is settled at its reservation once its execution ended', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     const attemptId = await chooseFirst(owner, storyId);
@@ -208,7 +288,7 @@ describe('erasing a story', () => {
     );
   });
 
-  it('SP-204 a model result delivered after erasure is settled with no result text and reaches no passage, and the attempt fails cancelled', async () => {
+  it('SP-319 a model result delivered after erasure is settled with no result text and reaches no passage, and the attempt fails cancelled', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     const attemptId = await chooseFirst(owner, storyId);

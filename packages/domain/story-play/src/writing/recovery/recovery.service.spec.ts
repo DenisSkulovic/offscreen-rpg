@@ -106,7 +106,7 @@ async function pass(given: Given = {}) {
 const kinds = (events: unknown[][]) => events.map(([kind]) => kind);
 const running = () => Promise.resolve('running' as const);
 
-it('SP-116 each examination is recorded just before it, also when it throws', async () => {
+it('SP-314 each examination is recorded just before it, also when it throws', async () => {
   const { outcome, events } = await pass({
     rows: [attempt(), attempt({ id: B })],
     answer: (id) =>
@@ -124,7 +124,7 @@ it('SP-116 each examination is recorded just before it, also when it throws', as
   );
 });
 
-it('SP-116 a pass that stops records nothing for the attempts it did not reach', async () => {
+it('SP-314 a pass that stops records nothing for the attempts it did not reach', async () => {
   const controller = new AbortController();
   const { events } = await pass({
     rows: [attempt(), attempt({ id: B })],
@@ -250,7 +250,7 @@ it('SP-114 SP-199 a pass takes attempts up to its row limit, 100 by default', as
   }
 });
 
-it('SP-221 each other task takes the row limit and the signal, whatever becomes of the attempts and of the others', async () => {
+it('SP-317 each other task takes the row limit and the signal, whatever becomes of the attempts and of the others', async () => {
   const controller = new AbortController();
   const taken: unknown[] = [];
   const task: UpkeepTask = (limits, signal) => {

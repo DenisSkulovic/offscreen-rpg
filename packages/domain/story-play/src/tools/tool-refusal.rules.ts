@@ -1,6 +1,6 @@
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 
-/** SP-57: what to do about each refusal of a read of the Library or the passages. */
+/** SP-285: what to do about each refusal of a read of the Library or the passages. */
 const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
   [
     'not-found',

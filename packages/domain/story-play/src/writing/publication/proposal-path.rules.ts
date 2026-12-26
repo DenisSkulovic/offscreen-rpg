@@ -1,4 +1,4 @@
-// SP-62: what a proposal's paths get wrong against the paths the Library holds.
+// SP-293, SP-294: what a proposal's paths get wrong against the paths the Library holds.
 import {
   pathSetCollision,
   pathViolation,
@@ -94,7 +94,7 @@ function folderCollisions(
       ];
 }
 
-/** Every change the proposal names wrongly, against the paths the Library holds (SP-62). */
+/** Every change the proposal names wrongly, against the paths the Library holds (SP-293, SP-294). */
 export function changeProblems(
   proposal: Pick<Proposal, 'publish' | 'remove' | 'atHand'>,
   live: ReadonlyMap<string, unknown>,

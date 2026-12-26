@@ -1,4 +1,4 @@
-// Specification: the step's private workspace (SP-70 to SP-74, SP-174).
+// Specification: the step's private workspace (SP-43, SP-71 to SP-74, SP-174).
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 // The tool inputs used here ({ path }, { query }, {}) are the ones the interface implies;
 // E1-INTERFACE.md fixes only the input of `write_file` and `submit`.
@@ -197,7 +197,7 @@ describe('the workspace', () => {
     await h.cleanup();
   });
 
-  it('SP-70 SP-43 a retry works in the workspace its failed attempt left, and the step has one workspace', async () => {
+  it('SP-43 a retry works in the workspace its failed attempt left, and the step has one workspace', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const failing = h.storyteller([
@@ -244,7 +244,7 @@ describe('the workspace', () => {
     );
   });
 
-  it('SP-74 SP-70 a later step does not see the workspace of an earlier step', async () => {
+  it('SP-74 a later step does not see the workspace of an earlier step', async () => {
     const owner = await h.participant();
     const { storyId } = await openStory(
       h,

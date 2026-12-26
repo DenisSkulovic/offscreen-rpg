@@ -8,7 +8,7 @@ import type { IllustrationRepository } from './illustration.repository.js';
 import { toEnded, toPrompt, type JobOutcome } from './illustration.rules.js';
 
 /**
- * What the story answers to the image job (SP-214, SP-216); the subject is the illustration's id.
+ * What the story answers to the image job (SP-214, SP-216, SP-312, SP-313); the subject is the illustration's id.
  * A record that is gone is a subject that is gone (SP-218). The job's own rules are model
  * execution's (its set, Image jobs).
  */

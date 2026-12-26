@@ -11,7 +11,7 @@ import type {
 
 export { STEP_DEADLINE_MS } from './steps/admission/step-admission.rules.js';
 
-/** SP-211: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
+/** SP-309: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
 function illustrationGenerators(
   deployment: StoryPlayEnvironment['deployment'],
 ): NonNullable<StoryPlayConfig['illustrations']>['generators'] {

@@ -123,7 +123,7 @@ it('SP-224 SP-182 the host gets the report; nothing is read without a sink, and 
   await hostOver({ attemptEnded: down }).client.reportAttemptEnd(down);
 });
 
-it('SP-227 a report that never finishes is left behind after 5 seconds', async () => {
+it('SP-327 a report that never finishes is left behind after 5 seconds', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => {
     vi.useRealTimers();
