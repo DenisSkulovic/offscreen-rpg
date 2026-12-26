@@ -38,13 +38,13 @@ These pages were read as search summaries.
 
 **What is lost in a crash, today and with B:**
 
-| The Worker stops                            | Today                                                                                     | With B                                                           |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Between two steps, well before the deadline | The turn walks through all recorded steps again; an edit of a file read before is refused | It goes on at the next step                                      |
-| While the model is writing                  | The answer is lost, an estimated cost counts, the attempt fails                           | The same: the call may have been sent, so it is never sent again |
-| While a tool runs                           | Its record answers, or its effect is unknown                                              | The same                                                         |
-| Close to the deadline, back before it       | Recorded replies can be refused, and the attempt fails                                    | It goes on                                                       |
-| Back only after the deadline                | The attempt fails; the workspace is kept for a retry                                      | The same, also when a reply had arrived just before              |
+| The Worker stops                            | Today                                                                                                                        | With B                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Between two steps, well before the deadline | The turn walks through all recorded steps again; an edit of a file read before is refused                                    | It goes on at the next step                                      |
+| While the model is writing                  | The answer is lost, an estimated cost counts, the attempt fails                                                              | The same: the call may have been sent, so it is never sent again |
+| While a tool runs                           | A write that was committed answers from its record, any other call runs again; a later edit of a file read before is refused | The same, without that refusal                                   |
+| Close to the deadline, back before it       | Recorded replies can be refused, and the attempt fails                                                                       | It goes on                                                       |
+| Back only after the deadline                | The attempt fails unless its passage was already sealed; the workspace is kept for a retry                                   | The same, also when a reply had arrived just before              |
 
 ## Final shape
 
@@ -61,23 +61,26 @@ storyAttemptWorkflow(attemptId)                       Workflow code, no I/O
   attemptFinish(outcome)                              Activity: publish what was sealed, or record why it failed
 ```
 
-- **`StorytellerTurnService` keeps its name and gets the loop alone.** It is a class with its steps injected: Activities in the Workflow, the same operations called directly in the in-process tests. It gathers what `attemptFinish` needs from the answers: the reason of a failure, whether the last submission was refused, the counts, and the calls that never ran.
+- **`StorytellerTurnService` keeps its name and gets the loop alone.** It is a class with its steps injected: Activities in the Workflow, the same operations called directly in the in-process tests. What cannot run in a Workflow leaves it: composing the tools goes to prepare, the spans of tool calls to the tool Activity and those of refused calls to finish, and prepare gives the deadline as a number. It gathers what `attemptFinish` needs from the answers: the reason of a failure, whether the last submission was refused, the counts, and the calls that never ran.
 - **`WritePassageService` becomes the two ends,** prepare (bind the execution, check what was captured, brief, compose the definition) and finish. The number of services stays; the owner approves the changed lists of services and files with the requirements.
 - **A crash is not a failed passage.** Agents turns an error of a port into an end of the turn. So the service keeps the first error of an Activity, answers "cancelled" to the turn, and throws the error after it. The Workflow then ends without `attemptFinish`, and recovery decides, as today. A cancelled Workflow does the same.
-- **Each Activity finds everything from the attempt id and its input,** whichever Worker runs it, and checks the execution and the permission to go on. A model step needs only the descriptions of the tools and opens no skill or workspace; a tool call opens what its one tool needs.
+- **Each Activity finds everything from the attempt id and its input,** whichever Worker runs it, and checks the execution and the permission to go on. A tool call opens what its one tool needs. Today the descriptions of the tools come from binding them to a workspace and its skills, so a model step has to do that as well; step 4 finds out whether the prepared definition can hold the schemas, which would spare it.
 - **The files read travel with the turn.** `attemptToolCall` takes the list of files read and gives it back; the Workflow holds it. The records cannot tell it (prototype 3). When a tool call answers from its record, a file read by it may be missing from the list; the Storyteller is then asked to read it again, which is safe.
+- **One report of an end.** The try of `attemptFinish` that changes the attempt from running to ended reports it (SP-224); a repeat finds it ended and reports nothing. If the Worker dies between the two, the report is lost and the database still holds the end.
 - **A repeated submission.** A submission sealed by this run is answered as accepted before the permission to go on is asked, or it would look withdrawn.
-- **Two copies of one tool call.** A copy that finds a record made since it began answers from it, and never writes its own refusal over it.
+- **Two copies of one tool call.** The copy that commits its effect attaches the result to the record. A copy that was refused or changed nothing never attaches anything to a record that is already there, and answers from that record instead. Both are decided under the story's lock.
 - **Activity ids are the effect key and the step id.** Without them a replay does not notice two calls that changed places (prototype 1).
 - **Previews** carry the step's number beside their own, and a new try of a step starts a new batch. Readers of the preview are changed with it.
 - **Tracing.** The run's span can no longer stay open in one process. Trace context goes from the Workflow to its Activities by a Workflow interceptor (WRK-59, not built), with Temporal's maintained OpenTelemetry package if prototype 2 confirms it.
 
-| Activity           | One try at most                                     | Heartbeat  | Tries                                    | After the last try |
-| ------------------ | --------------------------------------------------- | ---------- | ---------------------------------------- | ------------------ |
-| `attemptPrepare`   | 2 minutes                                           | none       | 5                                        | recovery decides   |
-| `attemptModelStep` | 10 minutes; the turn's deadline ends it well before | 30 seconds | 3; the call's record answers each repeat | recovery decides   |
-| `attemptToolCall`  | 2 minutes                                           | 30 seconds | 3; the call's record answers each repeat | recovery decides   |
-| `attemptFinish`    | 5 minutes                                           | none       | 5; it reports an end once (SP-224)       | recovery decides   |
+| Activity           | One try at most | Tries                                    | After the last try |
+| ------------------ | --------------- | ---------------------------------------- | ------------------ |
+| `attemptPrepare`   | 2 minutes       | 5                                        | recovery decides   |
+| `attemptModelStep` | 5 minutes       | 3; the call's record answers each repeat | recovery decides   |
+| `attemptToolCall`  | 2 minutes       | 3; the call's record answers each repeat | recovery decides   |
+| `attemptFinish`    | 5 minutes       | 5                                        | recovery decides   |
+
+All four send a heartbeat every 5 seconds and count as lost after 30, wait 5 seconds before a second try and twice as long before each next one, and are waited for when they are cancelled. No try is longer than the time that the Worker gives its work to end (WRK-20).
 
 A heartbeat that is missed while the first copy still writes ends the call as today: the second copy settles it, and the answer of the first is not used.
 
@@ -100,8 +103,9 @@ A heartbeat that is missed while the first copy still writes ends the call as to
 ## Requirements that change
 
 - **Story Play:** SP-50 (steps, and what a lost Worker repeats, as in the table above), SP-149 (preview numbers), SP-223, SP-226 and SP-227 (where the trace and the counts of a turn come from), SP-234 (one briefing for all steps), the lists of services and files. New: finished steps stay finished after the loss of a Worker, with the files read. The defect of the unrecorded calls is fixed here, because `attemptFinish` receives them all.
-- **Model Execution:** MEX-82 speaks of running a step again, not the turn.
-- **Worker:** WRK-59 is built. **New:** a Worker of the release refuses to start with story writing while the expiry of histories or of their stored payloads is not declared.
+- **Model Execution:** MEX-82 speaks of running a step again, not the turn; MEX-81 says that its tries for an unsent call count for each try of the step.
+- **Durability and recovery (system):** a paid step is never _sent_ again by itself; running it again to read its record is allowed. Today it says that such a step is never retried.
+- **Worker:** WRK-59 is built. **New:** a Worker of the release refuses to start with story writing while the expiry of histories and of their stored payloads is not declared, or is longer together than the bound that the privacy page states.
 - **Agents:** none changes.
 - **Decision 0008 and the concept page** say that erasing a story deletes its histories, and no code does. The records are not edited; the owner decides below.
 
@@ -117,13 +121,13 @@ Prototype 1 measured the largest turn, 40 model steps and 80 tool calls, with Ac
 | 2 KB                  | 4 MB                                                              |
 | 16 KB                 | 28 MB, over Temporal's warning at 10 MB, under its limit of 50 MB |
 
-Payloads over 128 KiB leave the history for object storage, which the prototype did not include. The durable test of step 7 measures the largest turn with it and has to stay under 10 MB; if it does not, the size at which a payload leaves is lowered.
+Payloads over 128 KiB leave the history for object storage, which the prototype did not include. The durable test of step 8 measures the largest turn with it and has to stay under 10 MB; if it does not, the size at which a payload leaves is lowered.
 
 After a crash Temporal waits about 10 seconds before another Worker takes over the Workflow. That setting is left as it is.
 
 **More story text is stored.** Every model step carries the conversation into the history, encrypted. Histories are kept three days in development, but stored large payloads never expire (OS-8, not built). An erased story must not live on there, so story writing stays off in the release environment until both expiries are declared, and the Worker checks it.
 
-**For the owner, with the approval:** histories are not deleted at the moment a story is erased; they lapse a few days later, encrypted until then. Recommended: accept that, with at most 7 days for histories and stored payloads together, and record it in a decision that replaces that sentence of 0008. Deleting each history at once would add an operation of its own that can fail, for text that is unreadable outside our systems and gone within the week.
+**For the owner, with the approval:** histories are not deleted at the moment a story is erased; they lapse a few days later, encrypted until then. Recommended: accept that, with at most 7 days for histories and stored payloads together, and record it in a decision that replaces that sentence of 0008. The seven days become a stated bound of the system's privacy page. Deleting each history at once would add an operation of its own that can fail, and would still leave the large payloads in object storage until they expire, for text that is unreadable outside our systems and gone within the week.
 
 ## Prototypes before the plan
 
@@ -131,29 +135,30 @@ After a crash Temporal waits about 10 seconds before another Worker takes over t
 2. **One trace: open, before the requirements.** Do a turn's Activities join one trace through the maintained interceptor, with the payload converter in place, and does Phoenix still show a turn as one agent run?
 3. **The files read from the records: done, no.** The table holds a digest of a call's input and no path. The list travels with the turn instead.
 
-Not shown by a prototype: the converter, pinned builds and a cancelled Workflow. The durable tests of steps 6 and 7 cover them.
+Not shown by a prototype: the converter, pinned builds and a cancelled Workflow. The durable tests of steps 7 and 8 cover them.
 
 ## Order of work
 
-| Step | Pull request                                                                                           | Depends on                        |
-| ---- | ------------------------------------------------------------------------------------------------------ | --------------------------------- |
-| 1    | The requirements above, the decision on histories and the concept page                                 | the owner's approval, prototype 2 |
-| 2    | Trace context reaches Activities                                                                       | 1                                 |
-| 3    | A tool call is safe to run again: a repeated submission, two copies, the files read given and returned | 1                                 |
-| 4    | Prepare, turn and finish are separate, still inside the one Activity; errors are kept and thrown       | 1                                 |
-| 5    | Previews are numbered by step                                                                          | 1                                 |
-| 6    | The durable tests run with the converter, pinned builds and interceptors of the real Worker            | 2                                 |
-| 7    | The Workflow runs the turn over four Activities; the old Activity is deleted                           | 3, 4, 5, 6                        |
-| 8    | Calls that never ran are recorded                                                                      | 7                                 |
+| Step | Pull request                                                                                                                                         | Depends on                        |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| 1    | The requirements above, the decision on histories and the concept page                                                                               | the owner's approval, prototype 2 |
+| 2    | Trace context reaches Activities                                                                                                                     | 1                                 |
+| 3    | A tool call is safe to run again: a repeated submission, two copies, the files read given and returned                                               | 1                                 |
+| 4    | Prepare, turn and finish are separate, still inside the one Activity; errors are kept and thrown; spans and counts come from where they will be made | 1                                 |
+| 5    | Previews are numbered by step                                                                                                                        | 1                                 |
+| 6    | The Worker checks the declared expiries before it writes stories in the release                                                                      | 1                                 |
+| 7    | The durable tests run with the converter, pinned builds and interceptors of the real Worker                                                          | 2                                 |
+| 8    | The Workflow runs the turn over four Activities; the old Activity is deleted                                                                         | 3, 4, 5, 7                        |
+| 9    | Calls that never ran are recorded                                                                                                                    | 8                                 |
 
-Steps 2 to 5 can be built at the same time. Until step 7 the running system keeps its present shape.
+Steps 2 to 6 can be built at the same time. Until step 8 the running system keeps its present shape.
 
 ## Tests and switch-over
 
 - About 90 calls in 16 integration files run an attempt in process. They keep doing so with the same `StorytellerTurnService`. To be honest evidence, the driver sends every input and answer of a step through JSON and wraps errors as Temporal does.
 - With a real Temporal and the real Worker's converter: a Worker killed in each row of the table under Alternatives, each with the result that the table states. No case may send a call twice or pay twice.
 - A recorded history is replayed in a test, so that a change of the loop that a running turn cannot survive fails ([HEALTH-20](../repository-health/health-20-workflow-replay/ISSUE.md)).
-- **Switch-over:** the Worker pins a run to the build that started it. Development databases hold nothing of value, and no release runs Temporal, so no story has to be carried over. Going back is reverting step 7.
+- **Switch-over:** the Worker pins a run to the build that started it. Development databases hold nothing of value, and no release runs Temporal, so no story has to be carried over. Going back is reverting step 8.
 
 ## Risks
 
@@ -161,5 +166,5 @@ Steps 2 to 5 can be built at the same time. Until step 7 the running system keep
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
 | The loop's code must now stay the same for running turns           | Pinned builds; the replay test with explicit Activity ids; a turn lasts five minutes |
 | A model step is charged twice after a lost report                  | Its record answers first; the durable test kills the Worker at that moment           |
-| The history grows past the warning                                 | Measured in step 7 with the largest turn                                             |
+| The history grows past the warning                                 | Measured in step 8 with the largest turn                                             |
 | The trace of a turn falls apart and the quality evaluation with it | Prototype 2 before the requirements                                                  |
