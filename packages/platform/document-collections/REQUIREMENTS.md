@@ -15,14 +15,14 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 
 - **DC-P1** **What was written is what is read.** A document comes back exactly as it was written, to the last character. A text that is damaged or missing is reported as that, and is never repaired, replaced or shown as empty.
   For: [history is exact and persistent](../../../docs/product/foundations/vision.md#history-is-exact-and-persistent), [exact matters come from the exact record](../../../docs/product/storyteller/memory-and-research.md#current-truth-and-history), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-164).
-- **DC-P2** **The past stays as it was.** Every set of changes makes a new state of the collection, and every earlier state can still be read, with nothing in it that came later. A document stays the same document when it is renamed, changed, removed or brought back.
+- **DC-P2** **The past stays as it was.** Every set of changes that changes something makes a new state of the collection. Every earlier state can still be read, with nothing in it that came later, unless it was erased (DC-P11). A document stays the same document when it is renamed, changed, removed or brought back.
   For: [current truth and history](../../../docs/product/storyteller/memory-and-research.md#current-truth-and-history), [a record keeps its identity](../../../docs/product/storyteller/memory-and-research.md#recording-what-the-story-depends-on), [forks](../../../docs/product/story/continuity-and-history.md#forks), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-55, SP-147, SP-162).
 - **DC-P3** **All of a change or none of it.** Changes that belong together are kept together or not at all. Whoever changes something that has changed in the meantime is told so and overwrites nothing.
   For: [commits](../../../docs/system/data-integrity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-81).
 - **DC-P4** **A change sent again counts once.** It gets its first answer again, also when nobody knew whether the first try had arrived.
   For: [command identity](../../../docs/system/data-integrity.md#required-behavior), [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-82).
-- **DC-P5** **Read only by those who may.** A collection starts private. Its Owners decide who reads it and who changes it, and can take it out of use. What they take away ends with the next request. Everybody else gets the same answer as if it did not exist, and no name, number or address opens anything by itself.
-  For: [authorization](../../../docs/system/identity-and-access.md#authorization), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-44).
+- **DC-P5** **Read only by those who may.** A collection starts private. Its Owners decide who reads it and who changes it, and can take it out of use. What they take away ends with the next request. Everybody else gets the same answer as if it did not exist, and no name, number or address opens anything by itself. The record of a change and the reason of a refusal hold no words of a document. That a title or a path can still stand in the address of a request is a defect.
+  For: [authorization](../../../docs/system/identity-and-access.md#authorization), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-44).
 - **DC-P6** **A story's Library changes only with its story.** Only the story itself can change its Library, together with the passage that it publishes. Nobody can open, share or edit it as if it were a collection of their own.
   For: [publication](../../../docs/product/storyteller/library-and-workbench.md#publication), [the workspace is never the story](../../../docs/product/storyteller/library-and-workbench.md#invariants), [Stories](../../domain/stories/REQUIREMENTS.md) (STY-13), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-81).
 - **DC-P7** **What a story took in, it keeps.** A story can take in a collection that the person may use at that moment, as it then is. From then on the story reads exactly that, whatever is later changed, taken away or put out of use, and it gets no right to the collection itself.
@@ -33,9 +33,9 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
   For: [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-96).
 - **DC-P10** **Large things are refused, not cut.** A text, a set of changes, a page and a search each have a limit on their size or their time. What is over it is refused before anything happens, comes in further pages, or is said to be incomplete.
   For: [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-62).
-- **DC-P11** **Private words stay in their place, and go when they must.** The record of a change and the reason of a refusal hold no text of a document. An erased text is gone from every version and every search, and what was not erased stays whole; erasing is not built yet.
-  For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
-- **DC-P12** **One store for every package.** Every server-side package keeps and reads documents through the same few operations, as part of its own work. It can check a change before making it, and a refusal says what was wrong.
+- **DC-P11** **What must go is gone.** An erased text is gone from every version and every search and does not come back, and what was not erased stays whole. Erasing is not built yet.
+  For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
+- **DC-P12** **One store for every package.** Every server-side package keeps, reads and searches documents through the operations of this one, inside its own transaction where it needs that, and none sees the inside. It can check a change before making it, and a refusal says what was wrong.
   For: [one authority per fact](../../../docs/system/data-integrity.md#invariants), [Stories](../../domain/stories/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-62, SP-81), [the API](../../../apps/api/REQUIREMENTS.md).
 
 ## Interface
@@ -45,15 +45,15 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 | Name                                                                                                         | Kind      | Statements                                           |
 | ------------------------------------------------------------------------------------------------------------ | --------- | ---------------------------------------------------- |
 | `createDocumentCollectionServices`, `DocumentCollectionServices`                                             | function  | DC-125                                               |
-| `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`          | methods   | DC-1 to DC-9, DC-104, DC-105, DC-161                 |
+| `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`          | methods   | DC-1 to DC-9, DC-104, DC-105, DC-161, DC-165, DC-167 |
 | `catalogue.listCollections`                                                                                  | method    | DC-48, DC-113, DC-159, DC-163                        |
-| `writing`: `applyBatch`, `editDocument`                                                                      | methods   | DC-16 to DC-28, DC-128 to DC-131                     |
+| `writing`: `applyBatch`, `editDocument`                                                                      | methods   | DC-16 to DC-28, DC-128 to DC-131, DC-165             |
 | `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition`                | methods   | DC-30, DC-32 to DC-38, DC-98, DC-132                 |
 | `adoption`: `requireAdoptableEdition`, `adoptCurrentEdition`                                                 | methods   | DC-63 to DC-65, DC-101, DC-121                       |
 | `reading`: `readDocumentAt`, `listDocumentsAt`, `listDocumentsByPathAt`                                      | methods   | DC-39 to DC-41, DC-47, DC-100, DC-102, DC-135        |
 | `reading`: `readDocumentHistory`, `readEditionChanges`, `readVersionMetadata`                                | methods   | DC-42 to DC-45, DC-47, DC-99                         |
 | `members`: `readCurrentEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, the two previews    | methods   | DC-29, DC-40 to DC-42, DC-46, DC-92, DC-159, DC-164  |
-| `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES` | methods   | DC-50 to DC-53, DC-58, DC-59, DC-114, DC-115, DC-157 |
+| `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES` | methods   | DC-50 to DC-53, DC-58, DC-59, DC-114, DC-115         |
 | `grep`: `grepEdition`, `boundedMatch`                                                                        | methods   | DC-39, DC-54 to DC-58, DC-118, DC-137                |
 | `mountEdition`: a read-only filesystem over one edition                                                      | function  | DC-60 to DC-62, DC-120                               |
 | `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES`                                  | functions | DC-85, DC-103                                        |
@@ -83,7 +83,7 @@ Every refusal changes nothing (DC-122).
 | `BoundedMatchStopped`                              | A matcher the caller holds reached its bound                       | Nothing                                   | DC-56                       |
 | Text Versioning's integrity error                  | A stored body is missing or corrupt                                | Nothing                                   | DC-76                       |
 | Text Versioning's busy error                       | Decoding capacity is exhausted                                     | Nothing                                   | DC-81                       |
-| The database's own error                           | A statement or the connection failed                               | Unknown when the commit's answer was lost | DC-80, DC-160               |
+| The database's own error                           | A statement or the connection failed                               | Unknown when the commit's answer was lost | DC-80                       |
 
 ### Configuration
 
@@ -93,8 +93,8 @@ None: the package reads no setting; its database arrives with each call.
 
 ### Refusals
 
-- **DC-122** A refusal is returned as a typed result and has no effect. (for DC-P3)
-- **DC-123** An operation throws only for a failure of infrastructure, integrity or programming, and for the refusals of grep and of the filesystem view.
+- **DC-122** A refusal has no effect, and is returned as a typed result except where DC-123 says that it is thrown. (for DC-P3)
+- **DC-123** An operation throws only for a failure of infrastructure, integrity or programming, for the refusals of grep and of the filesystem view, and with a consumer's own error from its authorization (DC-47).
   Without it, a caller could take a failure for a refusal, or for an empty answer. (for DC-P12)
 
 ### Ordinary collections
@@ -109,7 +109,11 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-5** Every member reads every retained edition; Owners and Editors change content; only Owners change membership, visibility and lifecycle. (for DC-P5)
 - **DC-6** If a member who is not an Owner changes a membership or retires or restores the collection, or a Reader edits content, the operation returns `forbidden`. (for DC-P5)
 - **DC-7** If demoting or revoking an Owner would leave the collection without one, the operation returns `last_owner`.
-  Without it, a shared collection could be left that nobody can manage. (for DC-P5)
+  Without it, one wrong step would leave a collection that nobody can manage; the deletion of an account is another case (DC-168). (for DC-P5)
+- **DC-168** When the account of its only Owner is deleted, a collection that has other members, or is public, stays as it is: its members keep the access they had, and none of them becomes its Owner by that. (not built)
+  Without it, a person who leaves would take from others what they share. (for DC-P5)
+- **DC-167** When an administrator gives an ordinary collection a new Owner, also one without any, that account becomes an Owner, and its editions, other members and visibility stay as they were. (not built)
+  Without it, nobody could manage a collection again whose Owner has left. (for DC-P5)
 
 ### Retirement
 
@@ -148,6 +152,8 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-19** A body is well-formed Unicode text without NUL, and is read back exactly as written, with its byte order mark, line ends and final newline. (for DC-P1)
 - **DC-129** If a body is ill-formed or contains NUL, the change returns `invalid_input`.
   Without it, the text would be stored altered, or fail as if the database were broken. (for DC-P1)
+- **DC-165** If a title, a label or a media type is not well-formed Unicode, or the account id of a membership holds NUL, the operation returns `invalid_input`. (not built)
+  Without it, another character would be stored in its place, or the refusal would look like a broken database. (for DC-P1)
 
 ### Changing content
 
@@ -165,7 +171,7 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-131** If the document to restore is not removed, or the named version is unknown, the batch returns `conflict`. (for DC-P3)
 - **DC-27** If two changes of a batch name one document, or the batch has no change, it returns `invalid_input`.
   Without it, nobody could say which of the two changes counts. (for DC-P3)
-- **DC-28** When a batch changes no document and no title, it returns `no_op`: no edition is created, and the operation id is spent on that outcome.
+- **DC-28** When the changes of a batch alter no document and no title, it returns `no_op`: no edition is created, and the operation id is spent on that outcome.
   Without it, a change that did nothing would do something when it is sent again. (for DC-P4)
 
 ### Repeating an operation
@@ -173,7 +179,7 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-30** When an operation id arrives again with the same input, the operation returns its first outcome and has no new effect, also when the base it named is no longer current ([command identity](../../../docs/system/data-integrity.md#required-behavior)). (for DC-P4)
 - **DC-105** If an operation id arrives again with a different input, the operation returns `operation_conflict`.
   Without it, a second change would be answered as done and never made. (for DC-P4)
-- **DC-31** A repeat is answered for the actor of the first call while they are a member, also after a demotion or the retirement; a former member receives `not_available`. (for DC-P4, DC-P5)
+- **DC-31** A repeat of anything but a creation (DC-161) is answered for the actor of the first call while they are a member, also after a demotion or the retirement; a former member receives `not_available`. (for DC-P4, DC-P5)
 - **DC-161** If a creation is repeated by its creator, who is no longer a member, it returns `not_available`. (not built) (for DC-P5)
 
 ### Managed collections
@@ -181,7 +187,7 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-32** When a trusted consumer creates a managed collection, it is bound for good to the given manager scope, has a first edition and no members, and commits or rolls back with the consumer's transaction ([publication](../../../docs/product/storyteller/library-and-workbench.md#publication)). (for DC-P6)
 - **DC-33** `prepareManagedEdition` checks a candidate against the exact base it must name, without a database, and returns `invalid_input` for an invalid one.
   Without it, the Storyteller could not be told what to correct before the passage is published. (for DC-P12)
-- **DC-34** When a candidate is committed inside the consumer's transaction, it becomes the next edition and commits or rolls back with it; an empty candidate creates an edition too. (for DC-P6)
+- **DC-34** When a candidate is committed inside the consumer's transaction, it becomes the next edition and commits or rolls back with it; a candidate without any change creates an edition too. (for DC-P6)
 - **DC-132** If the base of a candidate is not the current edition, committing returns `conflict`; if its scope is not the collection's, `not_available`. (for DC-P3, DC-P6)
 - **DC-35** Every ordinary operation on a managed collection returns `not_available`. (for DC-P6)
 - **DC-98** `managed.readCurrentEdition` returns the number, title and creation time of the current edition inside the consumer's transaction, or `not_available` when the collection is missing, not managed or of another scope.
@@ -200,10 +206,10 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-40** A listing returns the documents live at the edition in bytewise path order, a page at a time, with a continuation after the last path; a preview refuses an unreadable continuation with `invalid_cursor`. (for DC-P8, DC-P10)
 - **DC-41** A document is read whole or as a UTF-16 range `[start, end)`, without an end up to the end of the document; a range out of bounds or through a surrogate pair returns `invalid_range`.
   Without it, a reader could get half a character or a silently shorter text. (for DC-P1)
-- **DC-42** A document's history lists the versions that began at or before the named edition, newest first, a page at a time. (for DC-P2)
-- **DC-112** The history of a document that is not in the collection returns `not_available`.
+- **DC-42** A document's history lists the versions that began at or before the named edition, newest first, a page at a time; for a document that is not in the collection it returns `not_available`.
   Without it, a wrong id would look like a document without a past. (for DC-P2)
-- **DC-43** The changes of an edition list the documents whose version ended, began or was replaced at it, with both version ids and paths, a page at a time in document-id order. (for DC-P2)
+- **DC-43** The changes of an edition list the documents whose version ended, began or was replaced at it, with both version ids and paths, a page at a time in document-id order.
+  Without it, nobody could see what a passage changed in the Library, except by comparing two whole states. (for DC-P2)
 - **DC-44** Given pairs of a document and a version, the metadata read returns the title and labels of each pair live at the named edition; any other pair is absent. (no reason found)
 - **DC-45** Every document, version and hit a read returns carries its document id and version id, from the edition the read named. (for DC-P8)
 - **DC-102** A consumer's listing can be narrowed to the paths that begin with a given text, taken literally, or to one exact path; a path without a live document lists nothing. (for DC-P8)
@@ -216,12 +222,12 @@ None: the package reads no setting; its database arrives with each call.
 
 ### Reads a consumer authorizes
 
-- **DC-47** A consumer reads an exact edition inside a transaction in which its own authorization runs first, before any row of the collection is read ([adopted sources](../../../docs/system/identity-and-access.md#adopted-sources)). (for DC-P5)
-- **DC-133** If the consumer's authorization throws, nothing is read and its error reaches the caller. (for DC-P5)
+- **DC-47** A consumer reads an exact edition inside a transaction in which its own authorization runs first, before any row of the collection is read ([adopted sources](../../../docs/system/identity-and-access.md#adopted-sources)); if that throws, nothing is read and its error reaches the caller. (for DC-P5)
 - **DC-134** A consumer's read never asks for the source's members, visibility or retirement. (for DC-P7)
 - **DC-135** A consumer's listing gives the digest of each document's text.
   Without it, a publisher could not see that a new document repeats the text of another, except by reading them all. (for DC-P12)
-- **DC-164** The listing for members gives no digest. (no reason found)
+- **DC-164** The listing for members gives no digest.
+  Without it, the browser, which accepts no field that the shape of the answer does not name, would refuse the whole list. (for DC-P8)
 - **DC-99** A document's history runs inside the caller's transaction when it is given one.
   Without it, a page could show the history of a story that was changed while it was read. (for DC-P12)
 
@@ -239,17 +245,16 @@ None: the package reads no setting; its database arrives with each call.
   Without it, one collection without documents makes the whole list unreadable. (for DC-P8)
 - **DC-113** A catalogue continuation is bound to the actor, scope and filter; an unreadable or foreign one returns `invalid_cursor`, and an invalid filter `invalid_query`.
   Without it, a page could leave out collections and nobody would know. (for DC-P8)
-- **DC-49** The catalogue lists active public collections for discovery. (not built) (no reason found)
+- **DC-49** The catalogue lists active public collections for discovery. (not built) (for DC-P8)
 
 ### Search
 
 - **DC-50** A content search ranks the documents live at an exact edition by their lexical relevance to the query, by score, then path, then document id, a page at a time ([working from the sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources)). (for DC-P8)
-- **DC-114** Each hit of a content search carries its score and, where one is found, the 1-based line of its best match. (for DC-P8)
-- **DC-157** Each hit of a content search carries an excerpt of at most 200 UTF-16 code units, from the piece of text that matched best: its best line, as far as it lies in that piece, or, where none is found, the first line with words. (for DC-P8)
+- **DC-114** Each hit of a content search carries its score, the 1-based line of its best match where one is found, and an excerpt of at most 200 UTF-16 code units from the piece of text that matched best: that line, as far as it lies in the piece, or, where none is found, the first line with words. (for DC-P8)
 - **DC-51** A metadata search returns the documents live at an exact edition whose path, title or a label contains the query in the same letter case, in path then document-id order. (for DC-P8)
 - **DC-52** A search answers for every retained edition with the same kind of result, whether or not its text is indexed.
   Without it, an old state would seem not to hold the words. (for DC-P8)
-- **DC-53** If a query is empty, too long, contains NUL or has no positive term, the search returns `invalid_query`. (for DC-P12)
+- **DC-53** If a query is empty, too long, contains NUL or has no positive term, the search returns `invalid_query`. (for DC-P10, DC-P12)
 - **DC-115** A search continuation is bound to the edition, mode and query; an unreadable or foreign one returns `invalid_cursor`.
   Without it, a page could leave out hits and nobody would know. (for DC-P8)
 - **DC-59** `rankWorkingBodies` scores a consumer's own texts as a content search does, and returns each score, best line and excerpt, so that both merge into one order. (no reason found)
@@ -278,24 +283,25 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-101** When a consumer adopts without naming an edition, admission returns the current one: a publication that races it is either the edition adopted or follows the consumer's commit.
   Without it, the story could take in another state than the one it recorded. (for DC-P7)
 - **DC-64** If the collection is missing, private to the actor, retired or managed, or the edition does not exist, admission returns `not_available`. (for DC-P5)
-- **DC-121** When an adopted edition has unindexed text within the ranking bounds of DC-89, admission indexes it; a larger one is searched on demand.
-  Without it, every search of a state that is no longer current would unpack all its texts again. (for DC-P10)
+- **DC-121** When an adopted edition has unindexed text within the ranking bounds of DC-89, admission indexes it; a larger one is searched on demand. (no reason found)
 - **DC-65** When an authenticated public reader adopts, only the current edition is admitted; if the named one is no longer current, admission returns `conflict`. (not built) (for DC-P5)
 
 ### Erasure
 
-- **DC-66** When a document version's content is erased, every read of that version and of every edition that holds it reports it as erased, substitutes nothing, and no search or grep returns its text ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)). (not built) (for DC-P11)
+- **DC-66** When a document version's content is erased, every read of that version and of every edition that holds it reports it as erased, substitutes nothing, and its search text is removed with it, so that no search or grep returns it ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)). (not built) (for DC-P11)
 - **DC-138** Erasure reaches every version and document of the collection with the identical body. (not built)
   Without it, the erased words would still be read in another document or version. (for DC-P11)
 - **DC-139** After an erasure every other version stays readable byte for byte, also one stored as a difference from the erased body. (not built) (for DC-P1, DC-P11)
 - **DC-140** If an erasure cannot complete, it changes nothing and can be repeated. (not built) (for DC-P3, DC-P11)
-- **DC-141** The search text of an erased body is removed in the same transaction. (not built) (for DC-P11)
-- **DC-162** When a collection is erased, none of its texts, titles, paths and labels, of any edition, is kept, nor who its members were. (not built)
-  Without it, a person's Library would outlive their deleted account. (for DC-P11)
+- **DC-162** When a collection is erased, none of its texts, titles, paths and labels, of any edition, is kept, nor who its members were; only an edition that a remaining story uses is kept, whole. (not built)
+  Without it, a person's Library would outlive their deleted account, or a story would lose what it took in. (for DC-P7, DC-P11)
+- **DC-166** What was erased does not come back: no repeated operation, no restored document (DC-26) and no later edition holds it again. (not built)
+  Without it, an erased text would return with the next restored document. (for DC-P11)
 
 ### Public surface
 
-- **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `prepareManagedEdition`, `rankingPrefix` and `windowUtf16`. (for DC-P12)
+- **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `prepareManagedEdition`, `rankingPrefix` and `windowUtf16`.
+  Without it, a part of the inside could become something that other packages build on. (for DC-P12)
 - **DC-125** The created services are exactly `collections`, `catalogue`, `writing`, `managed`, `adoption`, `reading`, `members`, `search`, `grep` and `mountEdition`.
   Without it, a package could read a text without anybody asking whether it may. (for DC-P5, DC-P12)
 - **DC-96** `@offscreen/document-collections/schemas` exports at runtime exactly `DOCUMENT_LIMITS`, `collectionDocumentPageSchema`, `collectionDocumentSchema`, `collectionPageSchema`, `collectionsQuerySchema`, `documentRangeQuerySchema`, `documentSummarySchema`, `documentsQuerySchema` and `editionParamSchema`. (for DC-P12)
@@ -306,20 +312,20 @@ None: the package reads no setting; its database arrives with each call.
 More than eight, in one package: its reads, writes, search and grep serve different callers in different transactions over the same tables, and the tables have one owner.
 A statement no row names holds for the package as a whole.
 
-| Service                    | Responsible for                                                                       | Statements                                                                 | May call                                     | Not its job                            |
-| -------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------- |
-| `CollectionService`        | Creates, retires and restores collections and changes their memberships               | DC-1 to DC-4, DC-6 to DC-10, DC-12 to DC-15, DC-93, DC-104, DC-126, DC-161 | none                                         | Changing documents                     |
-| `CatalogueService`         | The collections an actor can adopt now                                                | DC-48, DC-49, DC-113, DC-163                                               | none                                         | Admitting an adoption                  |
-| `EditionWritingService`    | Turns one batch of changes into the next edition, for every writer                    | DC-16 to DC-28, DC-128 to DC-131                                           | `DocumentTextService`                        | Deciding who a managed writer is       |
-| `ManagedCollectionService` | The collections a trusted consumer publishes to                                       | DC-32 to DC-38, DC-98, DC-132                                              | `CollectionService`, `EditionWritingService` | Membership of ordinary collections     |
-| `AdoptionService`          | Pins an edition for a consumer                                                        | DC-63 to DC-65, DC-101, DC-121                                             | `DocumentTextService`                        | Reading the adopted edition            |
-| `EditionReadingService`    | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-100, DC-102, DC-112, DC-133 to DC-135     | `DocumentTextService`                        | Admitting a member                     |
-| `EditionFileService`       | A fixed edition as files and directories                                              | DC-60 to DC-62, DC-120                                                     | `DocumentTextService`                        | Opening a transaction or authorizing   |
-| `MemberReadingService`     | What a member may see now: the current edition, documents, history and previews       | DC-11, DC-29, DC-46, DC-92, DC-164                                         | `DocumentTextService`                        | A consumer's reads of a pinned edition |
-| `SearchService`            | Ranked search, in a transaction it opens or the caller's                              | DC-50 to DC-53, DC-59, DC-114, DC-115, DC-157                              | `SnapshotService`, `DocumentTextService`     | Exact text search                      |
-| `GrepService`              | Exact text search, with its bounded matchers and the one cap on workers per process   | DC-54 to DC-56, DC-137                                                     | `DocumentTextService`                        | Ranking                                |
-| `DocumentTextService`      | Stores, reads and indexes the texts of documents                                      | DC-66, DC-76, DC-138 to DC-142, DC-145                                     | none                                         | Deciding who may read                  |
-| `SnapshotService`          | One repeatable-read transaction for a read, tried again once when it cannot serialize | DC-77                                                                      | none                                         | What is read in it                     |
+| Service                    | Responsible for                                                                       | Statements                                                                         | May call                                     | Not its job                            |
+| -------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------- |
+| `CollectionService`        | Creates, retires and restores collections and changes their memberships               | DC-1 to DC-4, DC-6 to DC-10, DC-12 to DC-15, DC-93, DC-104, DC-126, DC-161, DC-167 | none                                         | Changing documents                     |
+| `CatalogueService`         | The collections an actor can adopt now                                                | DC-48, DC-49, DC-113, DC-163                                                       | none                                         | Admitting an adoption                  |
+| `EditionWritingService`    | Turns one batch of changes into the next edition, for every writer                    | DC-16 to DC-28, DC-128 to DC-131, DC-165                                           | `DocumentTextService`                        | Deciding who a managed writer is       |
+| `ManagedCollectionService` | The collections a trusted consumer publishes to                                       | DC-32 to DC-38, DC-98, DC-132                                                      | `CollectionService`, `EditionWritingService` | Membership of ordinary collections     |
+| `AdoptionService`          | Pins an edition for a consumer                                                        | DC-63 to DC-65, DC-101, DC-121                                                     | `DocumentTextService`                        | Reading the adopted edition            |
+| `EditionReadingService`    | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-100, DC-102, DC-134, DC-135                       | `DocumentTextService`                        | Admitting a member                     |
+| `EditionFileService`       | A fixed edition as files and directories                                              | DC-60 to DC-62, DC-120                                                             | `DocumentTextService`                        | Opening a transaction or authorizing   |
+| `MemberReadingService`     | What a member may see now: the current edition, documents, history and previews       | DC-11, DC-29, DC-46, DC-92, DC-164                                                 | `DocumentTextService`                        | A consumer's reads of a pinned edition |
+| `SearchService`            | Ranked search, in a transaction it opens or the caller's                              | DC-50 to DC-53, DC-59, DC-114, DC-115                                              | `SnapshotService`, `DocumentTextService`     | Exact text search                      |
+| `GrepService`              | Exact text search, with its bounded matchers and the one cap on workers per process   | DC-54 to DC-56, DC-137                                                             | `DocumentTextService`                        | Ranking                                |
+| `DocumentTextService`      | Stores, reads and indexes the texts of documents                                      | DC-66, DC-76, DC-138 to DC-140, DC-142, DC-145, DC-162, DC-166                     | none                                         | Deciding who may read                  |
+| `SnapshotService`          | One repeatable-read transaction for a read, tried again once when it cannot serialize | DC-77                                                                              | none                                         | What is read in it                     |
 
 ## Files
 
@@ -474,9 +480,9 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
   Without it, one mistake in the code could leave two documents in the place of one. (for DC-P2)
 - **DC-70** Collections, editions, documents, versions and bodies are kept for the life of the collection; only an erasure (DC-66, DC-162) removes content. (inspection) (for DC-P2)
 - **DC-154** The database role of the applications can neither delete a stored body nor change it, except by erasure ([TV-37, TV-38](../../foundation/text-versioning/REQUIREMENTS.md#owned-data)). (for DC-P2)
-- **DC-71** Another unit may hold a foreign key to a collection and to an exact edition; every other read and write goes through this package. (inspection)
+- **DC-71** Another unit may hold a foreign key to a collection, to an exact edition and to a document; every other read and write goes through this package. (inspection)
   Without it, a package could read past the question who may. (for DC-P5)
-- **DC-72** The record of an operation holds its actor, action, digest of the input and outcome, never a text. (inspection) (for DC-P11)
+- **DC-72** The record of an operation holds its actor, action, digest of the input and outcome, never a text. (inspection) (for DC-P5)
 
 ## Invariants
 
@@ -487,22 +493,21 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 - **DC-75** Concurrent writes to one collection behave as if they came one after the other: none is lost or overwritten, and one with a stale version or base is refused. (for DC-P3)
 - **DC-76** Every read verifies the digest of every body it returns; a missing or corrupt body fails the operation with an integrity error, and is neither reported as `not_available` nor replaced. (for DC-P1)
 - **DC-77** A search, a grep and each read of a file see one consistent state of the edition.
-  Without it, a hit could vanish because somebody saved a change during the search. (for DC-P8)
-- **DC-78** A search or grep that could not examine its whole scope says `incomplete`, and what it still returns is admitted, named and ordered as in a complete one.
+  Without it, a hit could vanish because somebody saved a change during the search. (for DC-P2, DC-P8)
+- **DC-78** A search or grep that could not examine its whole scope says `incomplete`, and what it still returns is admitted, named, ordered and continued as in a complete one.
   A limit the caller chose is not incompleteness. (for DC-P8, DC-P10)
 - **DC-79** A committed adoption reads its exact edition for good, whatever is later edited, revoked, hidden or retired at the source. (for DC-P7)
 - **DC-148** A retirement or revocation either precedes the admission of an adoption or follows the consumer's commit.
-  Without it, a story could take in material after the right to it had ended. (for DC-P7)
+  Without it, a story could take in material after the right to it had ended. (for DC-P5, DC-P7)
 - **DC-80** A write is reported only after it commits; a caller who does not know whether it did repeats the operation id and receives the committed outcome or a first execution, never a second edition. (for DC-P4)
 - **DC-152** A committed edition survives a restart of the process and of the database ([durability](../../../docs/system/durability-and-recovery.md)). (inspection) (for DC-P2)
 - **DC-81** If decoding capacity is exhausted, the operation fails with [Text Versioning's busy error](../../foundation/text-versioning/REQUIREMENTS.md#required-behavior) and changes nothing.
-  Without it, a busy moment would leave half a change, or look like a damaged text. (for DC-P10)
+  Without it, a busy moment would leave half a change, or look like a damaged text. (for DC-P1, DC-P3)
 - **DC-82** No call to a network, an object store or another outside service happens inside a write transaction. (inspection)
-  Without it, everybody who changes the collection would wait for a stranger's network. (for DC-P10)
-- **DC-83** Refusals and errors name fields, rules and identifiers, never the text of a document. (for DC-P11)
-- **DC-160** An error of the database that reaches the caller holds no text of a document. (not built) (for DC-P11)
+  Without it, an effect outside would remain of a change that was taken back. (for DC-P3)
+- **DC-83** Refusals and the package's own errors name fields, rules and identifiers, never the text of a document. (for DC-P5)
 - **DC-159** A continuation that stands in the address of a request holds no title, path or other written text. (not built)
-  Without it, the words of a private collection stand in the address of a request. (for DC-P11)
+  Without it, the words of a private collection stand in the address of a request. (for DC-P5)
 - **DC-149** Each issue of an `invalid_input` begins with its field, with `(input)` for the input as a whole, or with `manager` for the manager a trusted caller names. (for DC-P12)
 
 ## Bounds
@@ -540,20 +545,20 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 ## Best effort
 
 - **DC-91** The order of a content search is the same each time, but no degree of relevance is promised: a phrase that crosses two ranked pieces of a text may not rank, while grep still finds it. (inspection)
-  Without it, a caller could rely on a ranking that nobody checked. (for DC-P8)
+  Without it, a phrase that was not found could be taken for one that is not there. (for DC-P8)
 
 ## Concerns
 
 | Concern                   | Answer                                                                                                     |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Authorization             | DC-5, DC-46, DC-47, DC-73, DC-74, DC-143, DC-144                                                           |
-| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-136, DC-149                           |
-| Secrets and personal data | DC-72, DC-83, DC-159, DC-160                                                                               |
+| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-136, DC-149, DC-165                   |
+| Secrets and personal data | DC-72, DC-83, DC-159                                                                                       |
 | Concurrent calls          | DC-23, DC-75, DC-77, DC-101, DC-148                                                                        |
 | Repetition and retry      | DC-30, DC-31, DC-80, DC-105, DC-161                                                                        |
-| A dependency fails        | DC-76, DC-80, DC-81, DC-133, DC-152, DC-160                                                                |
+| A dependency fails        | DC-47, DC-76, DC-80, DC-81, DC-152                                                                         |
 | Atomicity                 | DC-20, DC-32, DC-34, DC-122                                                                                |
-| Retention and erasure     | DC-66, DC-70, DC-138 to DC-141, DC-154, DC-162 and the [open questions](#open-questions)                   |
+| Retention and erasure     | DC-66, DC-70, DC-138 to DC-140, DC-154, DC-162, DC-166, DC-168 and the [open questions](#open-questions)   |
 | Telemetry                 | None: the package logs nothing. A bounded answer says so (DC-78), and the database package traces queries. |
 | Paid or external calls    | None: it calls only its database, and its own worker threads.                                              |
 
@@ -572,25 +577,23 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** nothing here can be erased. When an account is deleted, its Library and its own collections stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts) can already erase all texts of one collection (TV-35). Titles, paths, labels, members and search texts have no such way, and the applications' database role may not remove titles and paths. Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-141, DC-162.
+- **Defect:** nothing here can be erased. When an account is deleted, its Library and its own collections stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts) can already erase all texts of one collection (TV-35). Titles, paths, labels, members and search texts have no such way, and the applications' database role may not remove titles and paths. Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-162, DC-166, DC-168.
 - **Defect:** a collection that holds no document yet makes a page of the list unreadable: the list names it at edition 0, which the shape of the answer does not allow, so the browser refuses the whole page that names it. Looking inside it is refused as well. No screen can make such a collection yet. Decides: the tech lead, how. Waits: DC-P8, DC-163.
-- **Defect:** the continuation of the catalogue holds the title of the last collection, and that of a preview the path of the last document, in a form that anybody can read back. Both stand in the address of a request, and [derived identifiers never hold private text](../../../docs/system/privacy-and-data-lifecycle.md#invariants). Target: they hold an id, as the list of a story's documents does ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-96). Decides: the tech lead, how. Waits: DC-P11, DC-159.
-- **Defect:** when the database refuses a statement, the error that reaches the caller holds the values of the statement, and so the text of the document that was being stored. The Worker and the API write no such message to their logs. Decides: the tech lead, whether this package or [db](../../foundation/db/REQUIREMENTS.md) takes the values out. Waits: DC-P11, DC-83, DC-160.
+- **Defect:** the continuation of the catalogue holds the title of the last collection, and that of a preview the path of the last document, in a form that anybody can read back. Both stand in the address of a request, and [derived identifiers never hold private text](../../../docs/system/privacy-and-data-lifecycle.md#invariants). Target: they hold an id, as the list of a story's documents does ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-96). Decides: the tech lead, how. Waits: DC-P5, DC-159.
+- **Defect:** when the database refuses a statement, its error can hold the text of the document that was being stored. It is a defect of [db](../../foundation/db/REQUIREMENTS.md#open-questions) (DB-67) for every package.
 - **Defect:** some work grows without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Every edit and every publication reads the entries of all live documents, and nothing limits how many a collection holds. A page of the catalogue groups the editions of all collections of everybody. The view lists a folder whole. Decides: the tech lead, the limit and how. Waits: DC-P10.
 - **Defect:** a person who created a collection, and is no longer a member, still gets it named as theirs when the creation is sent again. A [replay checks authority first](../../../docs/system/data-integrity.md#required-behavior). They learn only an id that they had, and can read nothing with it. Decides: the tech lead, how. Waits: DC-P5, DC-161.
+- **Defect:** a title, a label or a media type that holds half a character is accepted, and the database stores another character in its place; an account id with a NUL character fails as an error of the database. A path, a text and a search refuse both. Decides: the tech lead, how. Waits: DC-P1, DC-165.
 
 ### Questions for the owner
 
-- **Needs clarification:** who looks after a shared collection when its only Owner has deleted their account? It [stays for the others](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), but nobody could then add or remove a member or take it out of use. Recommended: the person names a new Owner before the deletion, and if they do not, the Editor who has been a member longest becomes the Owner; with Readers only, it stays readable and unchanged. Decides: the owner. Waits: DC-7, DC-162.
-- **Needs clarification:** when a text has to go because of the law or for safety, does it also go from the stories of other people that already use it? An ordinary withdrawal leaves them as they are (DC-79). Recommended: yes, and those stories say that a source was removed. Decides: the owner. Waits: DC-79, DC-138.
+- **Needs clarification:** when a text has to go because of the law or for safety, does it also go from copies in other collections, and from the Libraries and sources of other people's stories? An ordinary withdrawal leaves them as they are (DC-79). Recommended: yes, and those stories say that a source was removed; passages that are already written stay. Decides: the owner. Waits: DC-79, DC-138.
 
 Who may ask for an erasure, and how the request is checked, is open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#not-required). Until that is decided, nobody may invoke one.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** what may a person do with a collection of their own? The owner wants people to make, fill, share, publish and copy collections, but no product page describes any of it, and no screen or route writes one. So nothing above this set says why a collection can be copied or listed for everybody, or edited by two people at once, or why a member asks for the current edition by itself. Taking a collection out of use has no page either. Recommended: write the product page before the first of these gets a screen, and give these statements their reasons from it. Decides: the tech lead proposes the page, the owner approves it. Waits: DC-8, DC-13, DC-23, DC-29, DC-49.
+- **Needs clarification:** what may a person do with a collection of their own? The owner wants people to make, fill, share, publish and copy collections, but no product page describes any of it, and no screen or route writes one. So nothing above this set says why a collection can be copied, or edited by two people at once, or why a member asks for the current edition by itself. The record of where [imported material](../../../docs/product/storyteller/library-and-workbench.md) came from is in no set either. Recommended: write the product page before the first of these gets a screen, and give these statements their reasons from it. Decides: the tech lead proposes the page, the owner approves it. Waits: DC-13, DC-23, DC-29.
 - **Needs clarification:** who uses the exact text search, the view as files, the ranking of a consumer's own texts and the metadata of exact versions? No package calls them; the Storyteller lists, reads and searches by words. They were made for agent tools, and the Storyteller's [research](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources) could use an exact search. Recommended: decide it for each together with the next agent tools, and remove none before that. Decides: the tech lead; the owner before one is removed. Waits: DC-44, DC-54, DC-59, DC-60, DC-62, DC-137.
-- **Needs clarification:** what goes wrong without these three? One stored text for two identical documents saves space; a page limit that is rounded instead of refused, with 50 or 100 as the usual page; and a listing for members without the digests. Nobody was found who relies on any of them. Decides: the tech lead. Waits: DC-142, DC-155, DC-164.
-- **Needs clarification:** may another package refer to a document? DC-71 names a collection and an exact edition, and Story Play's table of spoiler classes also refers to a document. Recommended: allow it, since an id grants nothing (DC-144). Decides: the tech lead. Waits: DC-71.
-- **Needs clarification:** what happens to a title, a label or a media type that holds half a character? A path, a text and a search refuse it; these three accept it, and the database then stores another character in its place. The account id of a new member may even hold a NUL character, which fails as an error of the database. Recommended: refuse all of them as DC-129 does. Decides: the tech lead. Waits: DC-3, DC-86, DC-129.
+- **Needs clarification:** what goes wrong without these three? One stored text for two identical documents saves space. A page limit is rounded instead of refused, with 50 or 100 as the usual page. Indexing at adoption makes later searches faster, and without it they still find the same. Nobody was found who relies on any of them. Decides: the tech lead. Waits: DC-121, DC-142, DC-155.
 - **Needs clarification:** how fast are a search, an edit and an adoption, and how long does an adoption hold up everybody else who uses that collection? Nothing was measured, and taking in a large collection indexes up to 64 MiB of it while the others wait. Decides: the tech lead, with a measurement at the [design load](../../../docs/system/performance-and-capacity.md#design-load). Waits: an objective under Bounds.

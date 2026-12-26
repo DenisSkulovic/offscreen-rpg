@@ -130,7 +130,7 @@ export class MemberReadingService {
         beforeEdition,
         fetch: limit + 1,
       });
-      // A first page with no version: the document is not in this collection (DC-112).
+      // A first page with no version: the document is not in this collection (DC-42).
       if (rows.length === 0 && beforeEdition === undefined) {
         return NOT_AVAILABLE;
       }
