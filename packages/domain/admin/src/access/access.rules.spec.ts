@@ -46,7 +46,7 @@ test('AD-19 the trusted grants are a frozen copy of what was given', () => {
   assert.equal(trusted.environment, ENVIRONMENT);
 });
 
-test('AD-35 a grant is dead at the instant it expires, and works one millisecond before', () => {
+test('AD-21 a grant is dead at the instant it expires, and works one millisecond before', () => {
   const dying = grant('account.summary.read', 'player', {
     expiresAt: NOW.toISOString(),
   });

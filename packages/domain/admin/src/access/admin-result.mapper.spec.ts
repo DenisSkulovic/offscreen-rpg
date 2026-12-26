@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { refused, succeeded } from './admin-result.mapper.js';
 
-test('AD-53 a success carries its value and a refusal only its code', () => {
+test('AD-31 a success carries its value and a refusal only its code', () => {
   assert.deepEqual(succeeded({ version: '1' }), {
     ok: true,
     value: { version: '1' },

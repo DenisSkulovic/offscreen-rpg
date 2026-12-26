@@ -84,7 +84,7 @@ test('AD-36 without Control nothing is read or audited', async () => {
   assert.deepEqual(events, []);
 });
 
-test('AD-50 a refused grant without a target is not audited', () => {
+test('AD-9 a refused grant without a target is not_available', () => {
   const stack = adminStack({ grants: [enter] });
   assert.equal(
     code(stack.access.checkUntargeted(stack.caller, 'account.usage.read')),
@@ -93,7 +93,7 @@ test('AD-50 a refused grant without a target is not audited', () => {
   assert.deepEqual(stack.events, []);
 });
 
-test('AD-6 AD-35 a lapsed grant is not found and an every-account grant is', () => {
+test('AD-6 AD-21 a lapsed grant is not found and an every-account grant is', () => {
   const lapsed = grant('account.usage.read', 'player', {
     expiresAt: NOW.toISOString(),
   });
@@ -138,7 +138,7 @@ test('AD-20 grants of another environment are refused when the service is create
   );
 });
 
-test('AD-9 AD-23 AD-52 a granted user who does not exist is refused like an ungranted one', async () => {
+test('AD-9 AD-23 a granted user who does not exist is refused like an ungranted one', async () => {
   const stack = adminStack({ grants: [enter, ...allOn('gone')] });
   assert.deepEqual(
     await stack.access.checkExistingTarget(

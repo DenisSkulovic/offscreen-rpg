@@ -97,7 +97,7 @@ test('AD-13 AD-15 AD-45 every Usage refusal has its answer for each kind of chan
   }
 });
 
-test('AD-14 AD-47 AD-48 a saved change, a replay, a conflict and an unknown commit', () => {
+test('AD-14 AD-15 AD-47 a saved change, a replay, a conflict and an unknown commit', () => {
   const decide = (answer: Parameters<typeof decideChangeResult>[1]) =>
     decideChangeResult(changes.freeze, answer);
   const receipt = (status: string) => ({

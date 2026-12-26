@@ -79,7 +79,7 @@ test('AD-55 anything that does not match this checkout is refused, without echoi
   );
 });
 
-test('AD-55 AD-66 The private profile is small and exact: a file that is too large, or has extra or missing keys, is refused', () => {
+test('AD-55 The private profile is small and exact: a file that is too large, or has extra or missing keys, is refused', () => {
   assert.throws(
     () => parseLocalAdminProfile('x'.repeat(64 * 1024 + 1), expected),
     /too large/,
@@ -126,7 +126,7 @@ test('AD-4 the profile gives its own user, designation, expiry and login, and no
   }
 });
 
-test('AD-66 a profile of 64 KiB is read and one byte more is too large', () => {
+test('AD-55 a profile of 64 KiB is read and one byte more is too large', () => {
   const sized = (bytes: number) => `${'x'.repeat(bytes - 1)}\n`;
   assert.throws(
     () => parseLocalAdminProfile(sized(64 * 1024), expected),

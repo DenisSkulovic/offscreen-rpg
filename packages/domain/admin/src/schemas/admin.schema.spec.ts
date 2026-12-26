@@ -64,7 +64,7 @@ test('AD-5 AD-20 a grant names one known action and the right kind of target', (
   }
 });
 
-test('AD-66 a grant’s user IDs are limited by UTF-8 bytes, not characters', () => {
+test('AD-20 a grant’s user IDs are limited by UTF-8 bytes, not characters', () => {
   const withTarget = (resourceUserId: string) => ({
     ...grant,
     resourceUserId,
@@ -92,7 +92,7 @@ test('AD-20 a grant list refuses duplicates and more than 200 entries', () => {
   assert.ok(!accepts(adminGrantsSchema, many));
 });
 
-test('AD-7 AD-37 me and account responses carry no extra facts', () => {
+test('AD-7 AD-8 me and account responses carry no extra facts', () => {
   const me = { environment: grant.environment, actions: ['control.enter'] };
   assert.ok(accepts(adminMeSchema, me));
   assert.ok(
@@ -121,7 +121,7 @@ const change = {
   reason: 'local development',
 };
 
-test('AD-66 AD-67 an allowance cap is a canonical whole number within bigint', () => {
+test('AD-46 AD-67 an allowance cap is a canonical whole number within bigint', () => {
   assert.ok(accepts(setAllowanceSchema, change));
   assert.ok(
     accepts(setAllowanceSchema, { ...change, limitMicrousd: MAX_BIGINT }),
@@ -374,7 +374,7 @@ test('AD-20 one actor, action, target and environment is granted once across des
   );
 });
 
-test('AD-37 an account list holds at most 200 summaries with no other fact', () => {
+test('AD-8 an account list holds at most 200 summaries with no other fact', () => {
   const summary = { userId: 'p', name: 'n', createdAt: AT };
   const list = (count: number) => ({
     accounts: Array.from({ length: count }, () => summary),
@@ -390,7 +390,7 @@ test('AD-37 an account list holds at most 200 summaries with no other fact', () 
   );
 });
 
-test('AD-66 a spending page holds 100 scopes at most, a scope part 256 bytes and a query 2048 characters', () => {
+test('AD-46 a spending page holds 100 scopes at most, a scope part 256 bytes and a query 2048 characters', () => {
   const page = (count: number) => ({
     status: 'page',
     observedAt: AT,
@@ -431,7 +431,7 @@ test('AD-46 a user without an account has no limit version', () => {
   );
 });
 
-test('AD-53 a refusal’s body carries its code and request ID and no detail', () => {
+test('AD-31 a refusal’s body carries its code and request ID and no detail', () => {
   const problem = {
     type: 'about:blank',
     title: 'Not found',

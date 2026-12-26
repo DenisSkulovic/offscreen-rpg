@@ -48,18 +48,28 @@ test.todo(
   'AD-18 features of a granted account are read and changed under a grant',
 );
 
-test.todo('AD-33 a granted operator gives a collection a new Owner');
+test.todo(
+  'AD-33 a granted operator gives a shared or public collection a new Owner, never a private one',
+);
 
 test.todo('AD-34 a grant that is taken back ends at once');
 
 test.todo(
-  'AD-49 a grant for one account that the database clock says has expired leaves a denial row',
+  'AD-50 reading the platform freeze, a refusal without an account and one by the database clock leave a row',
 );
+
+test.todo('AD-52 a denial row names a user who exists and nothing otherwise');
 
 test.todo('AD-62 a row of the record is deleted when its 5 years end');
 
 test.todo(
   'AD-63 a summary and the list are withheld when the database clock says the grant has expired',
+);
+
+test.todo('AD-70 the record keeps the reason an operator gives for a look');
+
+test.todo(
+  'AD-71 how a passage was written is shown under a grant of its own, for a case and after its row',
 );
 
 test('AD-7 AD-36 me lists the caller actions and refuses anyone without Control', async () => {
@@ -158,7 +168,7 @@ test('AD-5 AD-9 each account read needs its own grant on that user', async () =>
   assert.deepEqual(stack.usage.statements, []);
 });
 
-test('AD-22 AD-37 AD-42 a granted summary is disclosed with exactly its four facts, after its audit row', async () => {
+test('AD-8 AD-22 AD-42 a granted summary is disclosed with exactly its four facts, after its audit row', async () => {
   const stack = setup();
   assert.deepEqual(await stack.reading.readAccount(stack.caller, 'player'), {
     ok: true,
@@ -198,7 +208,7 @@ test('AD-6 AD-9 the every-account Usage read of a user who does not exist is not
   assert.equal(stack.audit[0][0].subjectUserId, null);
 });
 
-test('AD-66 a display name of 4096 bytes is shown and a longer one refused, not cut', async () => {
+test('AD-26 a display name of 4096 bytes is shown and a longer one refused, not cut', async () => {
   const fits = setup({ name: 'é'.repeat(2048) });
   assert.ok((await fits.reading.readAccount(fits.caller, 'player')).ok);
   const long = setup({ name: `${'é'.repeat(2048)}a` });
@@ -222,7 +232,7 @@ test('AD-21 a grant expiring during a read withholds the response', async () => 
   assert.equal(code(result), 'forbidden');
 });
 
-test('AD-35 a grant is dead at the instant it expires', async () => {
+test('AD-21 a grant is dead at the instant it expires', async () => {
   const stack = setup({
     grants: [
       enter,
@@ -356,7 +366,7 @@ const figures = {
   meters: meters(1),
 };
 
-test('AD-10 AD-11 AD-38 the usage read gives each mode its own limits and provisional money, and both freezes', async () => {
+test('AD-10 AD-11 the usage read gives each mode its own limits and provisional money, and both freezes', async () => {
   const stack = setup({ ledger: figures });
   const result = await stack.reading.readUsage(stack.caller, 'player');
   assert.ok(result.ok && result.value.status === 'account');
@@ -402,7 +412,7 @@ test('AD-40 a user with no Usage account is missingAccount, with the platform’
   });
 });
 
-test('AD-39 AD-68 a spending page holds 50 scopes, reads one more and resumes after the given one', async () => {
+test('AD-39 a spending page holds 50 scopes, reads one more and resumes after the given one', async () => {
   const cursor = { source: 'a', provider: null, item: null };
   for (const [count, next] of [
     [50, null],
@@ -424,7 +434,7 @@ test('AD-39 AD-68 a spending page holds 50 scopes, reads one more and resumes af
   }
 });
 
-test('AD-26 AD-41 a failed or refused Usage read releases no partial figures and audits nothing', async () => {
+test('AD-26 a failed or refused Usage read releases no partial figures and audits nothing', async () => {
   const stack = setup({
     ledger: {
       ...figures,
@@ -452,7 +462,7 @@ test('AD-26 AD-41 a failed or refused Usage read releases no partial figures and
   assert.deepEqual(refused.audit, []);
 });
 
-test('AD-43 AD-50 the platform freeze is read under its own grant and not audited', async () => {
+test('AD-43 the platform freeze is read under its own grant', async () => {
   const staff = setup({
     grants: everyAccount,
     ledger: { platformFreeze: 2 },
@@ -548,7 +558,7 @@ test('AD-29 a grant expired by the database clock releases and audits no account
   }
 });
 
-test('AD-9 AD-50 the list and the platform freeze are refused without the grant, with no denial row', async () => {
+test('AD-9 AD-46 the list and the platform freeze are refused without the grant, and the list with a bad cursor', async () => {
   const shell = setup({ grants: [enter, ...allOn('player')] });
   assert.equal(
     code(await shell.reading.listUsageAccounts(shell.caller, {})),

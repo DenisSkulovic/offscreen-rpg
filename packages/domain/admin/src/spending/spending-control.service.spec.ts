@@ -64,7 +64,7 @@ const account = { ...platform, targetUserId: 'player', accountId: ID };
 
 const applied = { ok: true, value: { status: 'applied', version: '1' } };
 
-test('AD-12 AD-22 AD-25 AD-51 an allowance change is audited before Usage records the operator, amount and reason', async () => {
+test('AD-12 AD-22 AD-24 AD-25 an allowance change is audited before Usage records the operator, amount and reason', async () => {
   const stack = setup();
   assert.deepEqual(
     await stack.controls.setAllowance(stack.caller, command),
@@ -126,7 +126,7 @@ test('AD-44 a user with no account gets the account and its first limit in one t
   assert.deepEqual(stack.usage.control(), ['begin', 'commit']);
 });
 
-test('AD-44 AD-48 an account that cannot be created rolls back and sets no limit', async () => {
+test('AD-15 AD-44 an account that cannot be created rolls back and sets no limit', async () => {
   const stack = setup({ grants: [enter, ...allOn('other')] });
   // AuthN knows `other`; this Usage ledger never holds the inserted account.
   const result = await stack.controls.setAllowance(stack.caller, {
@@ -191,7 +191,7 @@ test('AD-5 AD-9 AD-36 each change needs its own grant', async () => {
   }
 });
 
-test('AD-5 AD-50 the platform grant freezes no account and the account grant no platform', async () => {
+test('AD-5 the platform grant freezes no account and the account grant no platform', async () => {
   const platformOnly = setup({
     grants: [enter, grant('platform.freeze.set', null)],
   });
@@ -367,7 +367,7 @@ const lost = (statement: RegExp): LedgerFacts => ({
   ],
 });
 
-test('AD-31 AD-48 an unacknowledged commit is outcome_unknown and logged by its code', async () => {
+test('AD-15 AD-31 an unacknowledged commit is outcome_unknown and logged by its code', async () => {
   const stack = setup({ grants: everyAccount, ledger: lost(/^commit$/) });
   assert.equal(
     code(await stack.controls.setPlatformFreeze(stack.caller, platform)),
@@ -385,7 +385,7 @@ test('AD-15 AD-31 a database failure before the body finished saved nothing and 
   assert.deepEqual(stack.failures, ['allowance-write transaction_failed']);
 });
 
-test('AD-48 an unexpected failure around the write is outcome_unknown, never "not saved"', async () => {
+test('AD-15 an unexpected failure around the write is outcome_unknown, never "not saved"', async () => {
   const stack = setup({
     grants: everyAccount,
     ledger: {
@@ -416,7 +416,7 @@ test('AD-28 a session that ended after the write withholds the receipt as itself
   }
 });
 
-test('AD-48 a failure after Usage saved the change is outcome_unknown, never "not saved"', async () => {
+test('AD-15 a failure after Usage saved the change is outcome_unknown, never "not saved"', async () => {
   let asked = 0;
   let broken = false;
   const stack = setup({

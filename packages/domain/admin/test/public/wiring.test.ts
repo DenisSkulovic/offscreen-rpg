@@ -52,7 +52,7 @@ test('AD-22 AD-29 the runtime login serves AuthN and the audit, the allowance lo
   assert.ok((await operations.readPlatformFreeze(caller)).ok);
 });
 
-test('AD-35 the given clock decides when a grant expired, the machine’s when none is given', async () => {
+test('AD-21 the given clock decides when a grant expired, the machine’s when none is given', async () => {
   const past = grants('2000-01-01T00:00:00.000Z');
   const services = (now?: () => Date) =>
     createAdminServices({

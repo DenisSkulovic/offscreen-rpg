@@ -38,7 +38,7 @@ const listed = (userId: string) => ({
 const users = (count: number) =>
   Array.from({ length: count }, (_, i) => listed(`user-${String(i + 10)}`));
 
-test('AD-38 AD-43 a freeze is shown with a text version and an ISO instant, none as null', () => {
+test('AD-11 AD-43 a freeze is shown with a text version and an ISO instant, none as null', () => {
   assert.deepEqual(toFreeze(state), wired);
   assert.equal(toFreeze(undefined), null);
 });
@@ -74,7 +74,7 @@ test('AD-17 the account list shows exact decimal totals and only these fields', 
   });
 });
 
-test('AD-68 next is the last shown user, and only when one row more was read', () => {
+test('AD-17 next is the last shown user, and only when one row more was read', () => {
   assert.equal(toAccountPage(users(2), 2, AT).next, null);
   const more = toAccountPage(users(3), 2, AT);
   assert.equal(more.accounts.length, 2);
@@ -96,7 +96,7 @@ const page = (count: number) =>
     2,
   );
 
-test('AD-39 AD-68 next is the last shown scope, and only when one scope more was read', () => {
+test('AD-39 next is the last shown scope, and only when one scope more was read', () => {
   assert.equal(page(2).next, null);
   assert.equal(page(0).next, null);
   assert.deepEqual(page(3), {

@@ -41,7 +41,7 @@ test('AD-2 @offscreen/admin/schemas exports exactly its declared runtime names',
   ]);
 });
 
-test('AD-3 @offscreen/admin/db exports exactly its declared runtime names', () => {
+test('AD-2 @offscreen/admin/db exports exactly its declared runtime names', () => {
   assert.deepEqual(Object.keys(api3).sort(), ['accessAudit', 'adminSchema']);
 });
 
