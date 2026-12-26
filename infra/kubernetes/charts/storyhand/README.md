@@ -19,7 +19,7 @@ The chart is installed twice: as `storyhand-migration` with `component: migratio
 
 ## Expiry periods of the Worker
 
-A Worker of the release does not start until it is told how long histories and stored payloads live (WL-24). For external services an environment says it in `services.temporal.external.historyRetention` and `services.objectStorage.external.payloadExpiry`, with the values that the services apply, such as `72h` and `4d`.
+A Worker of the release does not start until it is told how long histories and stored payloads live (WL-24). For external services an environment says it in `services.temporal.external.historyRetention` and `services.objectStorage.external.payloadExpiry`, with the values that the services apply, such as `72h` and `5d`. With a Worker, an environment that names neither does not render.
 
 ## Known gaps
 
