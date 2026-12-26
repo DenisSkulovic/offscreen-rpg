@@ -959,6 +959,9 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
+      '@offscreen/temporal-payloads':
+        specifier: workspace:*
+        version: link:../../foundation/temporal-payloads
       '@opentelemetry/context-async-hooks':
         specifier: 2.12.1
         version: 2.12.1(@opentelemetry/api@1.10.0)

@@ -1,15 +1,22 @@
 // The durable harness: the in-process harness plus the real Workflows on the Temporal test
 // server (VERIFICATION.md, Durable). The Temporal CLI path is `TEMPORAL_CLI`.
+//
+// The release's Worker is composed by `apps/worker`, which no package may import. Its converter is
+// the shared one; its build and versioning options are repeated here (`pinnedTo`).
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { createStoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
+import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
+import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
+import type { DataConverter } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
 import { WorkflowFailedError } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
   bundleWorkflowCode,
   Worker,
+  type WorkerOptions,
   type WorkflowBundleWithSourceMap,
 } from '@temporalio/worker';
 import {
@@ -36,6 +43,9 @@ const SHORT_HEARTBEAT = join(
   'short-heartbeat.interceptor.ts',
 );
 const END_TIMEOUT_MS = 60_000;
+const CURRENT_TIMEOUT_MS = 5_000;
+/** The build of a harness's Workers, until a case deploys another. */
+export const FIRST_BUILD = 'build-1';
 
 function cliPath(): string {
   const cli = process.env.TEMPORAL_CLI;
@@ -54,14 +64,37 @@ const sleep = (ms: number) =>
 export interface TemporalHost {
   readonly env: TestWorkflowEnvironment;
   readonly workflowBundle: WorkflowBundleWithSourceMap;
+  /** The converter of `env.client` and of every Worker. */
+  readonly dataConverter: DataConverter;
   close(): Promise<void>;
+}
+
+/**
+ * As `TaskQueueService.workerOptions` of `apps/worker/src/host/queue/task-queue.service.ts` sets
+ * it (WRK-45, WRK-46).
+ */
+function pinnedTo(
+  deploymentName: string,
+  buildId: string,
+): NonNullable<WorkerOptions['workerDeploymentOptions']> {
+  return {
+    useWorkerVersioning: true,
+    version: { deploymentName, buildId },
+    defaultVersioningBehavior: 'PINNED',
+  };
 }
 
 /** Starts a Temporal test server and bundles the Workflows; `losesWorkers` shortens how long a lost Worker goes unnoticed. */
 export async function startTemporal({
   losesWorkers = false,
 } = {}): Promise<TemporalHost> {
+  // As `apps/worker/src/roles/story-play.module.ts` builds it, under a key of the run.
+  const dataConverter = createDataConverter({
+    keyRing: new KeyRing({ current: { id: 'test', key: randomBytes(32) } }),
+    claimCheck: { storage: new MemoryObjectStorage(), namespace: 'default' },
+  });
   const env = await TestWorkflowEnvironment.createLocal({
+    client: { dataConverter },
     server: {
       executable: { type: 'existing-path', path: cliPath() },
       ip: '127.0.0.1',
@@ -77,9 +110,12 @@ export async function startTemporal({
   try {
     const workflowBundle = await bundleWorkflowCode({
       workflowsPath: WORKFLOWS,
+      ...(dataConverter.failureConverterPath !== undefined && {
+        failureConverterPath: dataConverter.failureConverterPath,
+      }),
       workflowInterceptorModules: losesWorkers ? [SHORT_HEARTBEAT] : [],
     });
-    return { env, workflowBundle, close };
+    return { env, workflowBundle, dataConverter, close };
   } catch (error) {
     await close();
     throw error;
@@ -88,7 +124,7 @@ export async function startTemporal({
 
 /** A harness of its own database and task queue on the file's Temporal server. */
 export async function provisionDurable(
-  { env, workflowBundle }: TemporalHost,
+  { env, workflowBundle, dataConverter }: TemporalHost,
   options: ProvisionOptions = {},
 ): Promise<DurableHarness> {
   const taskQueue = `story-play-spec-${randomUUID()}`;
@@ -136,30 +172,62 @@ export async function provisionDurable(
     ...recovery,
   };
 
-  let worker: Worker | undefined;
-  let running: Promise<void> | undefined;
-  const startWorker = async () => {
-    worker = await Worker.create({
+  let workers: { worker: Worker; running: Promise<void> }[] = [];
+  /** A polling Worker of the build. */
+  const startWorker = async (buildId: string) => {
+    const worker = await Worker.create({
       connection: env.nativeConnection,
       namespace,
       taskQueue,
       workflowBundle,
       activities,
+      dataConverter,
+      workerDeploymentOptions: pinnedTo(taskQueue, buildId),
     });
-    running = worker.run();
+    workers.push({ worker, running: worker.run() });
+  };
+  /** New executions go to this build, once the server has heard from one of its Workers. */
+  const makeCurrent = async (buildId: string) => {
+    // Short enough that the server's refusal shows before the case or its hook times out.
+    const until = Date.now() + CURRENT_TIMEOUT_MS;
+    for (;;) {
+      try {
+        await env.client.workflowService.setWorkerDeploymentCurrentVersion({
+          namespace,
+          deploymentName: taskQueue,
+          buildId,
+        });
+        return;
+      } catch (error) {
+        if (Date.now() > until) {
+          throw error;
+        }
+        await sleep(50);
+      }
+    }
   };
   const stopWorker = async () => {
-    worker?.shutdown();
-    await running?.catch(() => undefined);
-    worker = undefined;
-    running = undefined;
+    const stopping = workers;
+    workers = [];
+    for (const { worker } of stopping) {
+      worker.shutdown();
+    }
+    await Promise.all(
+      stopping.map(({ running }) => running.catch(() => undefined)),
+    );
   };
-  await startWorker();
+  await startWorker(FIRST_BUILD);
+  await makeCurrent(FIRST_BUILD);
   /** Lets the Worker that was lost end, once its case is over. */
   let endLost: (() => Promise<void>) | undefined;
 
   const durable: DurableHarness = {
     ...h,
+    taskQueue,
+    async deploy(buildId) {
+      await startWorker(buildId);
+      await makeCurrent(buildId);
+    },
     async execute(attemptId: string, storyteller: ScriptedStoryteller) {
       h.internals.bind(storyteller);
       await realStart(attemptId);
@@ -178,13 +246,16 @@ export async function provisionDurable(
       await realStart(attemptId);
       await reached.promise;
       // Its attempt never returns, so the Worker stops polling now and does not end.
-      worker?.shutdown();
-      const ending = running;
-      worker = undefined;
-      running = undefined;
+      const lost = workers;
+      workers = [];
+      for (const { worker } of lost) {
+        worker.shutdown();
+      }
       endLost = async () => {
         gone.reject(new Error('the case of the lost Worker is over'));
-        await ending?.catch(() => undefined);
+        await Promise.all(
+          lost.map(({ running }) => running.catch(() => undefined)),
+        );
       };
     },
     async awaitEnd(attemptId: string): Promise<AttemptEnd> {
@@ -277,7 +348,7 @@ export async function provisionDurable(
         recovering = false;
       }
     },
-    replaceWorker: startWorker,
+    replaceWorker: () => startWorker(FIRST_BUILD),
     async cleanup() {
       await endLost?.();
       await stopWorker();

@@ -150,7 +150,7 @@ Not shown by a prototype: the converter, pinned builds and a cancelled Workflow.
 | 4    | Prepare, turn and finish are separate, still inside the one Activity; errors are kept and thrown; spans and counts come from where they will be made | 1, 2                 |
 | 5    | Previews are numbered by step                                                                                                                        | 1                    |
 | 6    | The Worker checks the declared expiries before it writes stories in the release                                                                      | 1                    |
-| 7    | The durable tests run with the converter, pinned builds and interceptors of the real Worker                                                          | 1                    |
+| 7    | The durable tests run with the converter and the pinned builds of the real Worker                                                                    | 1                    |
 | 8    | The Workflow runs the turn over four Activities; the old Activity is deleted                                                                         | 3, 4, 5, 7           |
 | 9    | Calls that never ran are recorded                                                                                                                    | 8                    |
 
@@ -163,6 +163,7 @@ Found while building step 3, for step 8: a tool call that was cancelled from out
 - About 90 calls in 16 integration files run an attempt in process. They keep doing so with the same `StorytellerTurnService`. To be honest evidence, the driver sends every input and answer of a step through JSON and wraps errors as Temporal does.
 - With a real Temporal and the real Worker's converter: a Worker killed in each row of the table under Alternatives, each with the result that the table states. No case may send a call twice or pay twice.
 - A recorded history is replayed in a test, so that a change of the loop that a running turn cannot survive fails ([HEALTH-20](../repository-health/health-20-workflow-replay/ISSUE.md)).
+- Step 8 adds an integration case in `apps/worker` that checks the parent of every call in the trace. Observation of Activities belongs to the app, which the tests of a package cannot import. That the trace also continues the request which began the passage needs WRK-59.
 - **Switch-over:** the Worker pins a run to the build that started it. Development databases hold nothing of value, and no release runs Temporal, so no story has to be carried over. Going back is reverting step 8.
 
 ## Risks
@@ -172,4 +173,4 @@ Found while building step 3, for step 8: a tool call that was cancelled from out
 | The loop's code must now stay the same for running turns | Pinned builds; the replay test with explicit Activity ids; a turn lasts five minutes |
 | A model step is charged twice after a lost report        | Its record answers first; the durable test kills the Worker at that moment           |
 | The history grows past the warning                       | Measured in step 8 with the largest turn                                             |
-| The trace of a turn falls apart                          | Prototype 2; the durable tests check the parent of every call                        |
+| The trace of a turn falls apart                          | Prototype 2; a test of the Worker checks each call's parent                          |

@@ -83,6 +83,8 @@ test('WRK-46: nothing is asked of a queue that is not open', async () => {
   assert.deepEqual(sdk.events, []);
 });
 
+// A change to the versioning options is repeated in `pinnedTo` of Story Play's durable harness
+// (packages/domain/story-play/test/fixtures/durable-harness.ts), which cannot import this app.
 test('WRK-46 WRK-47 WRK-48: the source polls its queue, pinned to its build, with its caps and drain deadline', async () => {
   for (const bundle of [undefined, '/bundle.js']) {
     const { queue, sdk } = queueOf('queue', {
