@@ -20,7 +20,7 @@ Consumers: `@offscreen/web` (the development workbench page and its development 
   For: [operator and developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access), [authentication](../../../docs/system/identity-and-access.md#authentication), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-62).
 - **SWB-P4** **What is shown is true.** A failure is as visible as a success. What is missing, withheld or unreadable is called that, never shown as zero or as nothing. Text that is still being written is marked as provisional. The cost of an attempt that still runs is not yet marked as unfinished.
   For: [honest observations](../../../docs/system/observability-and-operability.md#invariants).
-- **SWB-P5** **A developer can see why a story turned out as it did.** For any attempt they see what the model was given and what it answered, the tools it used, what it wrote and published, and what it cost. Amounts of text, times and what the attempt began from are not shown yet.
+- **SWB-P5** **A developer can see why a story turned out as it did.** For any attempt they see what the model was given and what it answered, the tools it used, what it wrote and published, and what it cost. An attempt they pick stays picked, also after a reload. Amounts of text, times and what the attempt began from are not shown yet.
   For: [a developer needs to see everything the Storyteller does](../../../docs/product/foundations/stakeholders.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-140).
 - **SWB-P6** **It keeps up by itself.** While a story is being written, an open panel follows it without a reload, also when the live connection is lost for a while.
   For: [live changes](../../../.agents/rules/web-data.md#live-changes), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-148).
@@ -28,7 +28,7 @@ Consumers: `@offscreen/web` (the development workbench page and its development 
   For: [accessibility of our screens](../../../.agents/rules/web-interface.md#accessibility).
 - **SWB-P8** **The record of looks stays true.** The server records every look at a story. So the workbench reads nothing of it while its panels are closed, and does not ask again only because somebody comes back to the window.
   For: [sensitive reads are audited](../../../docs/system/observability-and-operability.md#telemetry), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-141).
-- **SWB-P9** **The pages around it add nothing.** A page puts the workbench in its place and asks one question first: whether it exists for this person.
+- **SWB-P9** **A page only gives it a place.** The page around the workbench asks one question first, whether it exists for this person, and decides nothing else about what is shown.
   For: [Web](../../../apps/web/REQUIREMENTS.md) (WEB-1, WEB-62).
 
 ## Interface
@@ -76,7 +76,7 @@ Constrained by [development and release separation](../../../docs/system/securit
 ### Which attempt is shown
 
 - **SWB-5** When the owner or the story changes, nothing read for the previous one stays on screen, and an answer for an earlier selection is never shown. (for SWB-P3, SWB-P4)
-- **SWB-6** A picked attempt stays selected while updates arrive; without a pick, the view follows the latest attempt. (for SWB-P5)
+- **SWB-6** A picked attempt stays selected while updates arrive; without a pick, the view follows the latest attempt. (for SWB-P5, SWB-P6)
 - **SWB-21** The selected attempt lives in the address, survives a reload and is a browser history entry. (for SWB-P5)
 
 ### Staying current
@@ -108,7 +108,7 @@ Constrained by [authorization](../../../docs/system/identity-and-access.md#autho
 Constrained by [honest observations](../../../docs/system/observability-and-operability.md#invariants).
 
 - **SWB-32** The view shows of the chosen attempt its model calls with their inputs and outputs, its tool calls, its expense and the documents it published.
-  Of its step it shows the admitted configuration, the workspace files with their differences, and the Library changes of the passage. (for SWB-P5)
+  Of its step it shows the configuration recorded when the step was created (SP-146), the workspace files with their differences, and the Library changes of the passage. (for SWB-P5)
 - **SWB-11** Each attempt shows its status, and a failed attempt its code, as visibly as a successful one. (for SWB-P4)
 - **SWB-12** Missing, not recorded, corrupt, truncated, partial and not applicable facts are each named as such, never shown as zero or as an empty list. (for SWB-P4)
 - **SWB-13** Amounts are exact, without floating-point rounding, and scripted amounts are labelled as synthetic. (for SWB-P4)
@@ -117,8 +117,8 @@ Constrained by [honest observations](../../../docs/system/observability-and-oper
 - **SWB-14** Evidence text is shown as literal text in its own direction, never interpreted as markup ([trust boundaries](../../../docs/system/security-boundaries.md#trust-boundaries)).
   Without it, a story could put its own controls or links into the workbench. (for SWB-P1, SWB-P4)
 - **SWB-15** Evidence that the API withholds, such as the bodies and differences of Library documents, is shown as unavailable with its reason, never as empty. (for SWB-P4)
-- **SWB-26** A step's admitted configuration says beside its profile that the story has its own storyteller prompt, when it has one ([SP-146](../../domain/story-play/REQUIREMENTS.md#development-inspection)), and never shows the text. (for SWB-P5)
-- **SWB-29** The view shows what the chosen attempt consumed: input and output token counts, measured or named as partial or unknown, the amounts reserved and booked, and the allowance at its admission. (not built) (for SWB-P5)
+- **SWB-26** The recorded configuration says beside the profile that the story has its own storyteller prompt, when it has one ([SP-146](../../domain/story-play/REQUIREMENTS.md#development-inspection)), and never shows the text. (for SWB-P5)
+- **SWB-29** The view shows what the chosen attempt consumed: input and output token counts, measured or named as partial or unknown, the amounts reserved, and the allowance at its admission. (not built) (for SWB-P5)
 - **SWB-33** The view shows what the chosen attempt was given: the configured skills, the pinned references, and the story context it started from, meaning the passage before it and the chosen option. (not built) (for SWB-P5)
 - **SWB-34** The view shows how the chosen attempt went: when each step and tool call was created, sent and ended; child steps with the tool call they belong to; each tool's version and receipt; the state of each dispatch to a provider; and the edition, provenance and document roles of its publication. (not built) (for SWB-P5)
 
@@ -128,14 +128,14 @@ Constrained by [accessibility](../../../.agents/rules/web-interface.md#accessibi
 
 - **SWB-16** Each panel shows distinctly that it is loading (announced politely), that a read failed (an alert with a retry), that there is nothing (a message), and what was read. (for SWB-P4, SWB-P7)
 - **SWB-39** A failed read hides the earlier rows, except when only a further page of Library changes failed: then they stay.
-  Without the first, evidence would stay though the access to it may have ended. (for SWB-P3)
+  Without the first, evidence would stay while nobody knows whether the developer may still look. (for SWB-P3)
 - **SWB-40** The button that reads more Library changes shows that it is busy, takes no second press and keeps the focus, as "Try again" does.
   When the last page removes it, the focus goes to the heading of the Library changes. (for SWB-P7)
 - **SWB-17** The side panels can be opened, closed and resized by keyboard as window splitters, around a center that keeps its position. (for SWB-P2, SWB-P7)
 - **SWB-18** At narrow widths one side panel shows at a time and the page scrolls normally. (for SWB-P7)
-- **SWB-19** The workbench keeps one heading outline. (for SWB-P7)
+- **SWB-19** The full workbench keeps one heading outline. (for SWB-P7)
 - **SWB-41** Around a player screen, the heading of that screen comes before the headings of the panels. (not built) (for SWB-P7)
-- **SWB-42** When concealment removes a panel that held the focus, the focus moves to the main content. (for SWB-P7)
+- **SWB-42** When a refused read removes a panel that held the focus, the focus moves to the main content. (for SWB-P7)
 - **SWB-20** Its controls, links, page frame, title, loading and read failures are the design system's.
   Without it, they could miss the keyboard operation and the visible focus that the [design system](../design-system/REQUIREMENTS.md) provides. (for SWB-P7)
 
@@ -199,7 +199,7 @@ Story Workbench is exactly these files ([what this section is](../../../.agents/
 - **SWB-43** A read is sent when a panel opens, when the developer asks, and by the stream and the intervals of SWB-8, SWB-9 and SWB-28.
   It is never retried, nor sent again on focus or when the browser reconnects; offline it fails at once instead of waiting to be sent.
   Every one is recorded as a look ([SP-141](../../domain/story-play/REQUIREMENTS.md#development-inspection)). (for SWB-P8)
-- **SWB-27** When an inspection read is refused because the session changed, everything read leaves the screen and the cache at once, with the page's owner scope ([AW-17](../authn/REQUIREMENTS.md)). (for SWB-P3)
+- **SWB-27** When an inspection read is refused because the session changed, everything read leaves the screen and the cache at once, together with the rest of the page ([AW-17](../authn/REQUIREMENTS.md)). (for SWB-P3)
 
 ## Bounds
 
@@ -249,4 +249,5 @@ No new question was found.
 
 ### For the tech lead to find out
 
+- **Needs clarification:** why may the Library changes stay when a further page of them cannot be read, although any other failed read hides what was shown? A further page that is refused because access ended hides everything (SWB-2, SWB-27), and the attempts are read again all the time. Recommended: let them stay, as in every list. Decides: the tech lead. Waits: SWB-39.
 - **Not built yet:** what an attempt consumed, what it was given and how it went in time. Story Play does not disclose these facts to a developer yet ([SP-140 to SP-149](../../domain/story-play/REQUIREMENTS.md#development-inspection)), so it comes first. Decides: the tech lead, when. Waits: SWB-P5, SWB-29, SWB-33, SWB-34.
