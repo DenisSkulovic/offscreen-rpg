@@ -73,7 +73,10 @@ export function toCallInput(
     }),
     deadline: new Date(request.remaining.deadlineAt),
     request: {
-      maxOutputTokens: request.remaining.outputTokens,
+      maxOutputTokens: Math.min(
+        source.maxOutputTokens,
+        request.remaining.outputTokens,
+      ),
       instructions: request.instructions,
       messages: [...request.messages],
       tools: source.toolsFor(request.exposure),
