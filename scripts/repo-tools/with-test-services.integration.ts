@@ -14,12 +14,20 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { expect, onTestFinished, test, vi } from 'vitest';
 
 const WRAPPER = join(import.meta.dirname, '../with-test-services.sh');
 
+/** Like the Docker client, it takes some time and ends on a signal, even one its parent ignores. */
+const SLOW_DOCKER = `
+  for (const name of ['SIGINT', 'SIGHUP', 'SIGTERM']) process.on(name, () => process.exit(1));
+  setTimeout(() => {
+    require('node:fs').appendFileSync(process.argv[2], process.argv[1] + ' done\\n');
+  }, 300);`;
+
 /** A checkout of its own with the wrapper, whose Docker answers with `dockerStatus`. */
-function checkout({ dockerStatus = 0, startStatus = 0 } = {}) {
+function checkout({ dockerStatus = 0, startStatus = 0, slow = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'with-test-services-'));
   onTestFinished(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -35,6 +43,7 @@ function checkout({ dockerStatus = 0, startStatus = 0 } = {}) {
   executable(
     'scripts/test-services.sh',
     `echo "$*" >> '${calls}'
+     ${slow ? `'${process.execPath}' -e "${SLOW_DOCKER}" "$1" '${calls}'` : ''}
      [ "$1" = start ] || exit 0
      echo 'export DB_TEST_ADMIN_URL=postgres://started'
      exit ${String(startStatus)}`,
@@ -115,6 +124,45 @@ for (const signal of ['SIGINT', 'SIGHUP', 'SIGTERM'] as const) {
     expect(calls()).toEqual(STARTED_AND_REMOVED);
   });
 }
+
+test('a second signal does not interrupt the removal', async () => {
+  const { start, calls } = checkout({ slow: true });
+  const run = start('echo running; exec sleep 60');
+  await vi.waitFor(() => {
+    expect(run.output()).toBe('running\n');
+  });
+  run.signal('SIGINT');
+  await vi.waitFor(() => {
+    expect(calls()).toContain('stop integration');
+  });
+  await setTimeout(100);
+  run.signal('SIGINT');
+  await run.ended();
+  expect(calls().at(-1)).toBe('stop done');
+});
+
+test('a signal while the services start lets the start end, and then removes them', async () => {
+  const { start, calls } = checkout({ slow: true });
+  const run = start('echo ran');
+  await vi.waitFor(() => {
+    expect(calls()).toEqual(['start integration']);
+  });
+  await setTimeout(100);
+  run.signal('SIGINT');
+  expect(await run.ended()).toEqual({ status: 130, output: '' });
+  expect(calls()).toEqual([
+    'start integration',
+    'start done',
+    'stop integration',
+    'stop done',
+  ]);
+});
+
+test('a process that the command leaves behind does not refuse the next run', async () => {
+  const { start } = checkout();
+  await start('sleep 5 >/dev/null 2>&1 &').ended();
+  expect((await start('echo ran').ended()).status).toBe(0);
+});
 
 test('services that are already named are used and left alone', async () => {
   const { start, calls } = checkout();
