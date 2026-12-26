@@ -7,7 +7,7 @@ Storyteller profiles: reusable creative instructions a story is written with, an
 ## How it is built
 
 - **Tables.** Eight tables in [`db/tables/`](src/db/tables): profile root, revision, member, receipt and built-in release in `profiles.table.ts`; skill version, skill blob and revision-skill link in `skills.table.ts`; `index.ts` is the `./db` entrypoint. Foreign keys restrict deletes, and the runtime role cannot update or delete revisions, revision-skill links or releases.
-- **Services.** `createStorytellerServices()` creates the six [services](REQUIREMENTS.md#services) once; none holds a database. With `cacheBuiltins` its `pins` keep the built-in revisions they read in memory ([STL-48 to STL-52](REQUIREMENTS.md#built-ins-in-memory)). A transaction that publishes a revision and then reads it could keep one that is rolled back; no story can reach that copy, because the revision's id is random and a stored pin has a foreign key to it. History reads load the skill links of a whole page in one statement.
+- **Services.** `createStorytellerServices()` creates the six [services](REQUIREMENTS.md#services) once; none holds a database. With `cacheBuiltins` its `pins` keep the built-in revisions they read in memory ([STL-48 to STL-51](REQUIREMENTS.md#built-ins-in-memory)). A transaction that publishes a revision and then reads it could keep one that is rolled back; no story can reach that copy, because the revision's id is random and a stored pin has a foreign key to it. History reads load the skill links of a whole page in one statement.
 - **Concurrency.** Every mutation of an existing profile locks the root row `FOR UPDATE`, then authorizes, then checks its receipt, then writes (`ProfileChangeService`). Single-profile reads, new selection and copy sources lock it `FOR SHARE`. There is no head column: the head is the highest revision number, read under the lock.
 - **Receipts.** Create and copy receipts are keyed by actor, action and key; others also by profile. A new custom root's id is a UUID v5 over actor, action, key and request digest; a built-in root's id is a UUID v5 over its key.
 - **Catalogue.** Each page is one SQL statement at the default isolation level, with eligibility filtered and the head revision joined before the keyset limit. No explicit transaction or root lock. The opaque cursor is canonical Base64URL of `[created_at, id]` (the exact PostgreSQL timestamp text, so microseconds survive), at most 512 characters, validated before SQL; the history cursor and the page-size rule sit beside it.
@@ -52,9 +52,9 @@ Intended product operations, kept although nothing calls them yet: create, save,
 
 - **Management API and UI.** No API route or web screen reaches the custom profile lifecycle or the active/archived catalogue.
 - **Portrait, and reading a profile's skills** ([STL-31, STL-76](REQUIREMENTS.md#skills-and-portrait)).
-- **Erasure** of a deleted account's profiles and of what has to go ([STL-81 to STL-83](REQUIREMENTS.md#erasure)).
-- **Damage** is found only by the read for a story ([STL-53](REQUIREMENTS.md#invariants)).
-- **A record of archiving a built-in.** `storyteller-publish` prints the operator's label only ([STL-90](REQUIREMENTS.md#built-in-profiles)).
+- **Erasure** of a deleted account's profiles and of what has to go ([STL-81, STL-83, STL-92](REQUIREMENTS.md#erasure)).
+- **Damage** is found only by the read for a story and by the default ([STL-53](REQUIREMENTS.md#invariants)).
+- **A record of who archives a built-in, and why a release was made.** `storyteller-publish` prints the operator's label of an archiving and asks for no reason ([STL-90](REQUIREMENTS.md#built-in-profiles)).
 
 **4. Deferred platform or product obligations**
 
