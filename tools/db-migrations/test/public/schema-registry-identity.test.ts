@@ -232,7 +232,7 @@ function parseJournal(text: string): { idx: number; tag: string }[] {
 }
 
 function loadTerminalSnapshot(): TerminalSnapshot {
-  const meta = path.resolve('../../packages/foundation/db/migrations/meta');
+  const meta = path.resolve('migrations/meta');
   const journal = parseJournal(
     readFileSync(path.join(meta, '_journal.json'), 'utf8'),
   );
@@ -596,10 +596,8 @@ test('MIG-1 model-execution tables in the registry are exactly its tables by obj
   );
 });
 
-test('DB-33 the migration journal on this branch is unchanged', () => {
-  const journalPath = path.resolve(
-    '../../packages/foundation/db/migrations/meta/_journal.json',
-  );
+test('MIG-25 the migration journal on this branch is unchanged', () => {
+  const journalPath = path.resolve('migrations/meta/_journal.json');
   const journalText = readFileSync(journalPath, 'utf8');
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);

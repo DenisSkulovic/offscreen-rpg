@@ -7,8 +7,8 @@ import { z } from 'zod';
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
 export const JOURNAL_GIT_PATH =
-  'packages/foundation/db/migrations/meta/_journal.json';
-export const MIGRATIONS_GIT_PREFIX = 'packages/foundation/db/migrations';
+  'tools/db-migrations/migrations/meta/_journal.json';
+export const MIGRATIONS_GIT_PREFIX = 'tools/db-migrations/migrations';
 
 export const journalEntrySchema = z.object({
   idx: z.number(),

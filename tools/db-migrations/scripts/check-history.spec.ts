@@ -3,14 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
-import { migrationsDir, validateHistory } from './check-history.ts';
+import { migrationsDir, toolRoot, validateHistory } from './check-history.ts';
 import { checkSchema, inventory } from './check-schema.ts';
 
 /** The content of each file that differs in a case or is there beside the real ones; `null` for one that is not there. */
 type Edits = Readonly<Record<string, string | null>>;
 
-/** The history in db's own test fixtures: a journal and its SQL, without any snapshot. */
-const NO_SNAPSHOT = path.join(migrationsDir, '../test/fixtures/migrations');
+/** A history of the tool's test fixtures: a journal and its SQL, without any snapshot. */
+const NO_SNAPSHOT = path.join(
+  toolRoot,
+  'test/fixtures/history-without-snapshot',
+);
 
 /** The repository's history as if the named files held other text, or were missing. */
 const filesWith = (edits: Edits) => ({
