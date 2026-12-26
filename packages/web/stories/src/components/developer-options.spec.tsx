@@ -19,7 +19,7 @@ const show = (
 };
 
 describe('DeveloperOptions', () => {
-  it('STW-12 STW-48 STW-29 offers labelled, unticked checkboxes that report what they are turned to, from pointer and keyboard', async () => {
+  it('STW-48 STW-29 offers labelled, unticked checkboxes that report what they are turned to, from pointer and keyboard', async () => {
     const onChange = show({ inspect: true, scripted: true });
     const inspect = screen.getByRole('checkbox', {
       name: 'Inspect (developer)',
@@ -45,7 +45,7 @@ describe('DeveloperOptions', () => {
     expect(screen.getByText(/not a live provider/)).toBeInTheDocument();
   });
 
-  it('STW-12 STW-48 offers nothing where the server offers nothing', () => {
+  it('STW-48 offers nothing where the server offers nothing', () => {
     show({ inspect: false, scripted: false });
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });

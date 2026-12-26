@@ -200,7 +200,7 @@ function Configuration({ configuration }: Pick<Step, 'configuration'>) {
   );
 }
 
-/** The status stays, so that a screen reader hears it change (SWB-10). */
+/** The status stays, so that a screen reader hears it change (SWB-38). */
 function PreviewPane({ preview }: Pick<StepsPanelProps, 'preview'>) {
   const text =
     preview !== 'unavailable' && !preview?.interrupted

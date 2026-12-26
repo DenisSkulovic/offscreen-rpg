@@ -124,7 +124,7 @@ describe('useInspectionEvidence', () => {
     expect(evidence.current.steps.isSuccess).toBe(true);
   });
 
-  it('SWB-9 SWB-23 polls only while there is no live stream', async () => {
+  it('SWB-9 SWB-43 polls only while there is no live stream', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const api = inspectionApi();
     const evidence = openPanel();
@@ -143,7 +143,7 @@ describe('useInspectionEvidence', () => {
     expect(api.requests).toHaveLength(sent + 2);
   });
 
-  it('SWB-23 a failed read is not sent again when the browser reconnects', async () => {
+  it('SWB-43 a failed read is not sent again when the browser reconnects', async () => {
     const api = inspectionApi();
     api.answer(refusal(503, 'unavailable'));
     const evidence = openPanel();
@@ -158,7 +158,7 @@ describe('useInspectionEvidence', () => {
     expect(api.requests).toHaveLength(sent);
   });
 
-  it('SWB-23 a read asked for offline is tried at once and not sent on reconnect', async () => {
+  it('SWB-43 a read asked for offline is tried at once and not sent on reconnect', async () => {
     const api = inspectionApi();
     const evidence = openPanel();
     await waitFor(() => {

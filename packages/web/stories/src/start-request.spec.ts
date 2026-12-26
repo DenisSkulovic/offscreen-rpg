@@ -14,12 +14,12 @@ describe('the start the form makes', () => {
     });
   });
 
-  it('STW-11 STW-48 is none with a wrong prompt or without a maximum', () => {
+  it('STW-11 STW-72 is none with a wrong prompt or without a maximum', () => {
     expect(toStartRequest({ ...draft, premise: '  ' }, '5')).toBeNull();
     expect(toStartRequest(draft, null)).toBeNull();
   });
 
-  it('STW-12 STW-44 STW-48 carries the collections, the inspection and the scripted mode that were chosen', () => {
+  it('STW-44 STW-48 STW-72 carries the collections, the inspection and the scripted mode that were chosen', () => {
     const references = [{ collectionId: id(21), title: 'Lore' }];
     expect(
       toStartRequest(
@@ -34,7 +34,7 @@ describe('the start the form makes', () => {
     });
   });
 
-  it('STW-43 STW-47 names the chosen revision, with its text only when that was edited', () => {
+  it('STW-62 STW-47 names the chosen revision, with its text only when that was edited', () => {
     const chosen = {
       profile: { ...profile(1, 'Novelist'), headRevision: 3 },
       prompt: 'Novelist instructions',
@@ -56,18 +56,18 @@ describe('what the last start says of the chosen mode', () => {
   const outcome = { refused: 'maximum_changed', maximum: '9' } as const;
   const last: LastStart = { mode: 'live', resent: false, outcome };
 
-  it('STW-48 a refused Begin speaks, and lends its maximum, only in its own mode', () => {
+  it('STW-74 a refused Begin speaks, and lends its maximum, only in its own mode', () => {
     expect(outcomeInMode(last, 'live')).toEqual({ outcome, maximum: '9' });
     expect(outcomeInMode(last, 'scripted')).toEqual({ outcome: null });
   });
 
-  it('STW-48 a refused start sent again speaks in every mode, and lends its maximum only in its own', () => {
+  it('STW-74 a refused start sent again speaks in every mode, and lends its maximum only in its own', () => {
     const resent = { ...last, resent: true };
     expect(outcomeInMode(resent, 'scripted')).toEqual({ outcome });
     expect(outcomeInMode(resent, 'live')).toEqual({ outcome, maximum: '9' });
   });
 
-  it('STW-48 any other outcome speaks in every mode, and there is none before a start', () => {
+  it('STW-74 any other outcome speaks in every mode, and there is none before a start', () => {
     const lost = { ...last, outcome: 'not_found' } as const;
     expect(outcomeInMode(lost, 'scripted')).toEqual({ outcome: 'not_found' });
     expect(outcomeInMode(null, 'live')).toEqual({ outcome: null });
