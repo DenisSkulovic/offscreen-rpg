@@ -93,7 +93,8 @@ The format of the variable is in [`src/key-ring.schema.ts`](src/key-ring.schema.
 
 Constrained by [size-bounded input](../../../docs/system/performance-and-capacity.md#required-behavior).
 
-- **TP-10** Only an encrypted payload larger than the claim threshold of 128 KiB is written to object storage; any other stays inline.
+- **TP-10** Only an encrypted payload larger than the claim threshold of 32 KiB is written to object storage; any other stays inline.
+  The longest turn of a story hands Temporal about 250 payloads. At 32 KiB each they come to about 8 MB, whatever they hold, which keeps its history below 10 MB ([SP-265](../../domain/story-play/REQUIREMENTS.md#bounds)).
   Without the difference, every small step would wait for object storage, or a large one would not fit into the history. (for TP-P3)
 - **TP-37** In place of a stored payload, the history holds a reference with its digest and size, and nothing else.
   Without it, a history could still grow with the text, or show something of it. (for TP-P1, TP-P3)
@@ -175,10 +176,10 @@ The formats are the labels in [`src/payload.types.ts`](src/payload.types.ts), th
 
 The limits are stated where they act: what stays inline (TP-10), what is stored at most (TP-14) and what a decoding reads at most (TP-11).
 
-| Policy value                                                                       | Value         | Serves       |
-| ---------------------------------------------------------------------------------- | ------------- | ------------ |
-| `CLAIM_THRESHOLD_BYTES`                                                            | 131,072 bytes | TP-10        |
-| `maximumObjectBytes` of [object storage](../object-storage/REQUIREMENTS.md#bounds) | OBJ-30        | TP-11, TP-14 |
+| Policy value                                                                       | Value        | Serves       |
+| ---------------------------------------------------------------------------------- | ------------ | ------------ |
+| `CLAIM_THRESHOLD_BYTES`                                                            | 32,768 bytes | TP-10        |
+| `maximumObjectBytes` of [object storage](../object-storage/REQUIREMENTS.md#bounds) | OBJ-30       | TP-11, TP-14 |
 
 ## Best effort
 
