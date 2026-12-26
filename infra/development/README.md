@@ -130,7 +130,7 @@ These need a real Docker engine and run separately from the source checks: first
 
 ## Known gaps
 
-- Not yet built to the [requirements](REQUIREMENTS.md): a digest for the image of PostgreSQL (DEV-2), the check of free memory and disk (DEV-32), a storage key for one bucket (DEV-40), services that stay recognized after a pull (DEV-41), a command that deletes a checkout's data (DEV-50) and a preview of a start (DEV-56). The launcher's engine and bind-source verification ([`docker-engine.ts`](docker-engine.ts), [`docker-identity.ts`](docker-identity.ts)) and per-service ownership checks are not required (DEV, Not required) and are retired by conformance ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- Not yet built to the [requirements](REQUIREMENTS.md): a digest for the image of PostgreSQL (DEV-2), the check of free memory and disk (DEV-32), a storage key for one bucket (DEV-40), services that stay recognized after a pull (DEV-41), a command that deletes a checkout's data (DEV-50), a preview of a start (DEV-56) and the Worker's health port in every setup (DEV-58). The launcher's engine and bind-source verification ([`docker-engine.ts`](docker-engine.ts), [`docker-identity.ts`](docker-identity.ts)) and per-service ownership checks are not required (DEV, Not required) and are retired by conformance ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
 
 - The behavior after a lost migration `COMMIT` acknowledgement is not verified.
 - Stopping the optional Redis service under bind-source verification exits 1, and the file watcher and credential-rewrite paths are not verified against the verifier.

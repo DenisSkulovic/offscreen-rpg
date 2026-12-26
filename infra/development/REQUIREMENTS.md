@@ -17,7 +17,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
   For: [local environments](../../docs/system/engineering-environment.md#local-environments), [operable by a person](../../docs/system/observability-and-operability.md#operator-control), [run Storyhand locally](../../docs/guides/fresh-clone-bootstrap.md#day-to-day).
 - **DEV-P2** **Nothing is lost by itself.** Stories, accounts and settings survive a stop, a restart and a repeated setup, and only an explicit command changes the structure of the data. A command that empties a checkout on purpose, and a look at what a start would change, are not built yet.
   For: [explicit, preserving lifecycle](../../docs/system/engineering-environment.md#local-environments), [data survives everything but teardown](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
-- **DEV-P3** **Two checkouts never touch each other.** Each has its own services, data, passwords and sign-in, and a command works on its own checkout only. No other computer can reach any of it, and what a person sends to sign in never goes to a program of another checkout.
+- **DEV-P3** **Two checkouts never touch each other.** Each has its own services, data, passwords and sign-in, and a command works on its own checkout only. No other computer can reach any of it, and what a person sends to sign in never goes to a program of another checkout. One gap is left: signing in to one checkout's Phoenix ends the sign-in to another's.
   For: [independent checkouts](../../docs/system/engineering-environment.md#local-environments), [distinct cookie names](../../docs/system/security-boundaries.md#development-and-release-separation), [bound to an explicit target](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
 - **DEV-P4** **The computer keeps room for other work.** Only what was set up runs, and no service can take more than its share of memory. That a start is refused when too little memory or disk is left is not built yet.
   For: [local environments keep the workstation's headroom](../../docs/system/performance-and-capacity.md#admission-and-bounds), [no mandatory always-on services](../../docs/system/engineering-environment.md#local-environments).
@@ -106,12 +106,14 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 ### One checkout, its own services
 
 - **DEV-5** A checkout has two Compose projects, one for Phoenix and one for all else, named after its folder.
-  Its ports, its secrets and the names of its sign-in cookies, Grafana's included, are its own too, so that two checkouts run side by side.
-  Without cookie names of its own, one sign-in would end the other. (for DEV-P3)
+  Its ports, its secrets and the names of its sign-in cookies, those of the application and of Grafana, are its own too.
+  Without it, two could not run side by side, and one sign-in would end the other. (for DEV-P3)
 - **DEV-6** Every published port binds to `127.0.0.1`. (for DEV-P3)
 - **DEV-7** Setup writes the files of a checkout, or of a service, once, and changes nothing in Docker.
-  If one of them exists, or two ports of the checkout would be equal, it refuses and leaves everything as it is.
-  Without it, a repeated setup would replace the password of a database that keeps the old one. (for DEV-P2)
+  If one of them exists, or two ports of the checkout would be equal, it refuses and changes nothing (one port: DEV-58).
+  Without it, a second setup would replace the password of a database that keeps the old one. (for DEV-P2)
+- **DEV-58** The setup of every service also refuses the port on which the Worker tells its health. (not built)
+  Without it, the Worker or that service fails at its start. (for DEV-P1)
 - **DEV-34** The secrets that setup makes are random, differ from each other and stand in files that only their owner can read, and no command prints one. (for DEV-P5)
 - **DEV-35** If a settings file belongs to another checkout, can be read by others, is a link, or holds a line that it may not hold, whatever needs it is refused, and no value from it is printed. (for DEV-P3, DEV-P5)
 - **DEV-8** A command acts only on the two projects of its checkout.
@@ -123,7 +125,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 ### Database
 
 - **DEV-9** When the database is empty, its first start creates two logins, one for changing the structure and one for the running applications.
-  The second reads and writes rows and takes the next value of a sequence, and creates nothing, temporary tables included.
+  The second reads and writes rows and takes the next value of a sequence, sets none, and creates nothing, temporary tables included.
   Without it, a statement could work here that the release refuses. (for DEV-P5, DEV-P11)
 - **DEV-10** Only `pnpm dev:migrate` changes the structure of the database ([schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes)). (inspection)
   Without it, starting an unfinished branch could change the data for good. (for DEV-P2)
@@ -152,9 +154,9 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 
 - **DEV-12** `pnpm dev` starts the API and Web, and the Worker where story writing is set up, against this checkout's running services.
   If one that they need does not run, it starts nothing and names `pnpm dev:up`. (for DEV-P1)
-- **DEV-42** Each process gets only what its role needs: Web no service's credential, and none a password of Grafana or Phoenix.
-  The API and the Worker get the database login of running applications, and the API that of local Admin while it is on.
-  The keys of a live model and for sending to Phoenix reach the Worker alone. (for DEV-P5)
+- **DEV-42** Each process gets only what it needs: Web no service credential, none a password or signing secret of Grafana or Phoenix.
+  The API and the Worker get the database login of running applications and no stronger one, except the API that of local Admin while it is on.
+  Only the Worker gets a live model's key and Phoenix's. (for DEV-P5)
 - **DEV-13** Web reaches the API over TLS with a certificate that is made once for each checkout and that Web alone trusts.
   Without it, another program on that port could be handed somebody's sign-in. (for DEV-P3)
 - **DEV-43** While `pnpm dev` runs, an edit reaches the API and Web by itself, and one that does not compile leaves the version that runs as it is.
@@ -199,12 +201,12 @@ These commands use the login that may change the structure, which on a developer
 ### Starting, stopping and starting afresh
 
 - **DEV-26** `pnpm dev:up` starts the database and each of Redis, Temporal and object storage that is set up; `pnpm dev:up:grafana` starts the Grafana group as well.
-  One that runs by an unchanged definition stays as it is.
+  A start leaves a service that runs by an unchanged definition as it is.
   One that does not start is named, with its reason, and the others start all the same. (for DEV-P1)
 - **DEV-27** `pnpm dev:stop` stops every service of this checkout; one that does not stop is named, and the others stop all the same. (for DEV-P1, DEV-P4)
 - **DEV-49** `pnpm dev:status` prints one line for each service: up, not healthy, stopped, not set up or unknown.
   This, `ps` and `logs` only read. (for DEV-P1)
-- **DEV-14** Stopping, restarting or replacing a service keeps its volumes. (for DEV-P2)
+- **DEV-14** No command but that of DEV-50 deletes a volume: stopping, restarting or replacing a service keeps its volumes. (for DEV-P2)
 - **DEV-50** Deleting the data of a checkout, its Grafana group and Phoenix included, is a command of its own, which names the projects and asks for confirmation. (not built)
   Without it, a person deletes volumes by hand and can take those of another checkout. (for DEV-P2, DEV-P3)
 
@@ -285,7 +287,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** the key to object storage that the API and the Worker hold may read and write every bucket and manage the store, against [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials). Decides: the tech lead, how. Waits: DEV-P5, DEV-40.
 - **Defect:** the image of PostgreSQL has a version and no digest, in [`compose.yaml`](../../compose.yaml). Decides: the tech lead. Waits: DEV-P11, DEV-2.
 - **Defect:** nothing shows what a start would change, though the [lifecycle](../../docs/system/observability-and-operability.md#infrastructure-lifecycle) asks for it. Decides: the tech lead, how. Waits: DEV-P2, DEV-56.
-- **Defect:** a `prepare` that stops half-way cannot be run again: its settings file then exists, and it refuses. For the same reason it publishes no newer built-in Storytellers. Decides: the tech lead, how. Waits: DEV-11.
+- **Defect:** only the setup of Phoenix compares its port with the one on which the Worker tells its health; that of the Grafana group, Redis, Temporal and object storage takes the same one without a word ([`optional-ports.ts`](config/optional-ports.ts)). Decides: the tech lead. Waits: DEV-P1, DEV-58.
 - **Defect:** `pnpm dev:data map` fetches its drawing program outside the lockfile. Its own version is exact, those of its many parts are not, against [third-party code](../../docs/system/security-boundaries.md#third-party-code). Decides: the tech lead, how. Waits: DEV-24.
 - **Defect:** `provision-live` reads the table of users itself: [authn](../../packages/platform/authn/REQUIREMENTS.md#open-questions), AN-36.
 

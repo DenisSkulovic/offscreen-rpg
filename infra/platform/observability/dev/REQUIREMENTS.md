@@ -102,9 +102,9 @@ Constrained by [navigable operator view](../../../../docs/system/observability-a
 - **OBG-11** Every Grafana interface requires a login; there is no anonymous access and no sign-up. (for OBG-P4)
 - **OBG-12** Grafana starts with the group's three data sources and its dashboards, which cannot be changed in the interface. (for OBG-P1)
 - **OBG-13** From a log record that carries a trace id, Grafana opens that trace. (for OBG-P1)
-- **OBG-14** The Overview dashboard shows whether runtime data is fresh, whether each store is up, and for the API and Web the request rate, server errors and latency by route; for Web also its Core Web Vitals at the 75th percentile. (for OBG-P1)
-- **OBG-32** For each Worker role and source, the Overview dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40).
-  It also shows how Activities and attempts ended. (not built) (for OBG-P1)
+- **OBG-14** The Overview dashboard shows whether runtime data is fresh, whether each store is up, and for the API and Web the request rate, server errors and latency by route; for Web also its Core Web Vitals at the 75th percentile.
+  It also shows how long the Worker's Activities took, which failed, and how attempts of the Storyteller ended. (for OBG-P1)
+- **OBG-32** For each Worker role and source, the Overview dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built) (for OBG-P1)
 - **OBG-15** The Node runtime dashboard shows, for each process, event loop utilization, heap use, database pool connections, limits and waiting callers, and query rate and latency. (for OBG-P1)
 - **OBG-16** The Telemetry dashboard shows, for each kind of signal (logs, metrics and spans), how much the Collector received, dropped and exported; every dropped log record, metric point and span counts. (for OBG-P3, OBG-P5)
 - **OBG-17** Every dashboard query runs without error against the group, and a series with no data shows as no data, never as zero. (for OBG-P5)
