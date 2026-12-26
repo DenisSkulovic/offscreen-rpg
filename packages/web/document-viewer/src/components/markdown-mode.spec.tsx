@@ -43,6 +43,22 @@ describe('untrusted content', () => {
 });
 
 describe('reading', () => {
+  it.fails('DV-18 words that look like raw HTML are shown as text', () => {
+    view('The door to <The Tower> opens.');
+    expect(
+      screen.getByText('The door to <The Tower> opens.'),
+    ).toBeInTheDocument();
+  });
+
+  it.fails.each([
+    ['paragraph', 'قلعة'],
+    ['heading', '# قلعة'],
+    ['list item', '- قلعة'],
+  ])('DV-19 a %s has its own direction', (...[, body]) => {
+    view(body);
+    expect(screen.getByText('قلعة')).toHaveAttribute('dir', 'auto');
+  });
+
   it('DV-4 DV-5 an https link is a native link with no referrer or opener', () => {
     view('[safe](https://example.com/doc)');
     const link = screen.getByRole('link', { name: 'safe' });
@@ -60,7 +76,7 @@ describe('reading', () => {
     expect(screen.getByRole('heading', { name: 'Part' }).tagName).toBe('H4');
   });
 
-  it('DV-7 a fragment link reaches its heading through a prefixed identifier', () => {
+  it('DV-7 DV-16 a fragment link reaches its heading through a prefixed identifier', () => {
     view('[Go](#part)\n\n## Part');
     const heading = screen.getByRole('heading', { name: 'Part' });
     expect(heading.id).not.toBe('part');
@@ -104,7 +120,7 @@ describe('reading', () => {
     expect(link).toHaveFocus();
   });
 
-  it('DV-8 a code block scrolls in its own keyboard-reachable region', () => {
+  it('DV-17 a code block scrolls in its own keyboard-reachable region', () => {
     view('```\nconst a = 1;\n```');
     expect(screen.getByText('const a = 1;').closest('pre')).toHaveAttribute(
       'tabindex',

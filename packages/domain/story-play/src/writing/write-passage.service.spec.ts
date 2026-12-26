@@ -1,8 +1,9 @@
 // Specification: the two ends of writing a passage and the turn between them: the order of an attempt
 // and how it ends (SP-50, SP-52, SP-64, SP-82, SP-172, SP-202), what a turn is prepared with (SP-197,
-// SP-245) and what the run's span says (SP-223, SP-255). Each step is a fake here; whole attempts
-// are proved in step.integration.
+// SP-245) and the one span of the turn (SP-223, SP-253 to SP-255). Each step is a fake here; whole
+// attempts are proved in step.integration.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { beforeEach, it } from 'vitest';
 import { context, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
@@ -285,22 +286,25 @@ it('SP-50 SP-64 the steps of the turn are the attempt’s model step and its bou
   ]);
 });
 
-it('SP-223 SP-225 the run is one span, and every step of it runs as its child', async () => {
+it('SP-253 SP-223 the turn is one span, and every step of it runs as its child', async () => {
   await write({
     conducting: async (steps) => {
       await steps.generate(asked);
       await steps.invokeTool(proposed, []);
     },
   });
+  const planned = createHash('sha256')
+    .update('attempt')
+    .digest('hex')
+    .slice(0, 16);
+  const parents = exporter
+    .getFinishedSpans()
+    .filter((span) => span.name.endsWith(' call'))
+    .map((span) => span.parentSpanContext?.spanId);
+  assert.deepEqual(parents, [planned, planned]);
   const [span, ...rest] = turnSpans();
   assert.ok(span);
   assert.equal(rest.length, 0);
-  const parents = exporter
-    .getFinishedSpans()
-    .filter((child) => child.name.endsWith(' call'))
-    .map((child) => child.parentSpanContext?.spanId);
-  const { spanId } = span.spanContext();
-  assert.deepEqual(parents, [spanId, spanId]);
   assert.equal(span.attributes['offscreen.story.attempt.outcome'], 'published');
   assert.equal(span.attributes['offscreen.story.turn.code'], 'ok');
 });
@@ -319,6 +323,11 @@ it('SP-255 the calls the turn refused are written when it ends', async () => {
       .length,
     1,
   );
+});
+
+it('SP-254 an attempt left to recovery has no span of its turn written', async () => {
+  await write({ turn: new Error('the database is gone') });
+  assert.deepEqual(turnSpans(), []);
 });
 
 it('SP-52 SP-223 an attempt whose configuration changed fails without a turn', async () => {

@@ -46,6 +46,7 @@
     "@offscreen/model-execution": "workspace:*",
     "@offscreen/models": "workspace:*",
     "@offscreen/object-storage": "workspace:*",
+    "@offscreen/observability": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/storyteller": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
