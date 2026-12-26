@@ -68,7 +68,7 @@ async function migratedClone(name: string): Promise<Migrated> {
   return { target, db: opened.db, createdAt };
 }
 
-test('0027 migrates legacy data: every text reads back exactly, in its own scope', async () => {
+test('MIG-17 0027 migrates legacy data: every text reads back exactly, in its own scope', async () => {
   const { target, db, createdAt } = migrated;
   const stories = [seed.s1, seed.s2, seed.erasedWithTexts, seed.erasedByBoth];
   for (const story of stories) {
@@ -136,7 +136,7 @@ async function scalarRows(url: string, text: string, params: unknown[] = []) {
   );
 }
 
-test('0027 keeps every reference resolvable in its own scope, under composite keys', async () => {
+test('MIG-17 0027 keeps every reference resolvable in its own scope, under composite keys', async () => {
   const url = migrated.target.superUrl;
   const unresolved = await scalar(
     url,
@@ -180,7 +180,7 @@ test('0027 keeps every reference resolvable in its own scope, under composite ke
   );
 });
 
-test('0027 erases the scope of every erased story, including one that never had a text', async () => {
+test('MIG-17 0027 erases the scope of every erased story, including one that never had a text', async () => {
   const url = migrated.target.superUrl;
   for (const [story, at] of seed.erasedAt) {
     const row = (
@@ -228,7 +228,7 @@ test('0027 erases the scope of every erased story, including one that never had 
   }
 });
 
-test('0027 shares one text per body of a collection and keeps search rows', async () => {
+test('MIG-17 0027 shares one text per body of a collection and keeps search rows', async () => {
   const url = migrated.target.superUrl;
   const sharing = await scalarRows(
     url,
@@ -415,7 +415,7 @@ async function aborts(
 }
 
 for (const c of dataCases(() => seed)) {
-  test(`0027 stops on ${c.check} and changes nothing`, async () => {
+  test(`MIG-18 0027 stops on ${c.check} and changes nothing`, async () => {
     await aborts(c.name, c.violate, c.expected);
   });
 }
