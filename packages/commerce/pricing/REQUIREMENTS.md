@@ -12,32 +12,32 @@ Consumers: Billing.
 
 ## Promises
 
-- **PRC-P1** **One offer, at the price the makers set at Stripe.** There is one thing to buy, a monthly membership. Its price is chosen at Stripe and stands nowhere in Storyhand, and nobody who buys can choose another.
+- **PRC-P1** **One offer, at the price the makers set at Stripe.** There is one thing to buy, a monthly membership. Its price is chosen at Stripe and is set nowhere in Storyhand, and nobody who buys can choose another.
   For: [the offer](../../../docs/product/policies/membership-and-payments.md#the-offer), [only your own](../../../docs/product/policies/membership-and-payments.md#invariants), [customer payments](../../../docs/system/financial-integrity.md#required-behavior), [Billing](../billing/REQUIREMENTS.md) (BIL-51, BIL-93).
-- **PRC-P2** **No price, no offer.** Where no price is set, nothing is for sale and everything else works. A setting that cannot be a price is refused by its name, and what it holds is never shown.
-  For: [unavailable](../../../docs/product/experience/membership.md#required-behavior), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Billing](../billing/REQUIREMENTS.md) (BIL-1, BIL-39, BIL-40).
+- **PRC-P2** **No price, no offer.** Where payments are not set up, nothing is for sale and everything else works. A setting that cannot be a price is refused by its name, and what it holds is never shown.
+  For: [unavailable](../../../docs/product/experience/membership.md#required-behavior), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Billing](../billing/REQUIREMENTS.md) (BIL-1, BIL-36, BIL-39, BIL-40).
 
 ## Interface
 
 ### Offers
 
-| Name                  | Kind     | Statements          |
-| --------------------- | -------- | ------------------- |
-| `findMembershipOffer` | function | PRC-2, PRC-3, PRC-6 |
-| `MEMBERSHIP_OFFER_ID` | constant | PRC-1               |
-| `MembershipOffer`     | type     | PRC-1, PRC-2        |
+| Name                  | Kind     | Statements                 |
+| --------------------- | -------- | -------------------------- |
+| `findMembershipOffer` | function | PRC-2, PRC-3, PRC-6, PRC-7 |
+| `MEMBERSHIP_OFFER_ID` | constant | PRC-1                      |
+| `MembershipOffer`     | type     | PRC-1, PRC-2               |
 
 ### Errors
 
-| Error                                           | Means                                       | What changed | Statements |
-| ----------------------------------------------- | ------------------------------------------- | ------------ | ---------- |
-| `Error` that names `STRIPE_MEMBERSHIP_PRICE_ID` | The setting holds something else than an ID | Nothing      | PRC-3      |
+| Error                                           | Means                                       | What changed | Statements   |
+| ----------------------------------------------- | ------------------------------------------- | ------------ | ------------ |
+| `Error` that names `STRIPE_MEMBERSHIP_PRICE_ID` | The setting holds something else than an ID | Nothing      | PRC-3, PRC-7 |
 
 ### Configuration
 
-| Setting                      | Required | Checked by            | Statements          |
-| ---------------------------- | -------- | --------------------- | ------------------- |
-| `STRIPE_MEMBERSHIP_PRICE_ID` | No       | `findMembershipOffer` | PRC-2, PRC-3, PRC-6 |
+| Setting                      | Required | Checked by            | Statements                 |
+| ---------------------------- | -------- | --------------------- | -------------------------- |
+| `STRIPE_MEMBERSHIP_PRICE_ID` | No       | `findMembershipOffer` | PRC-2, PRC-3, PRC-6, PRC-7 |
 
 ## Required behavior
 
@@ -47,15 +47,18 @@ Consumers: Billing.
 - **PRC-2** When `STRIPE_MEMBERSHIP_PRICE_ID` holds a Stripe Price ID, `findMembershipOffer(env)` returns the offer bound to it. (for PRC-P1)
 - **PRC-6** When `STRIPE_MEMBERSHIP_PRICE_ID` is absent or empty, `findMembershipOffer(env)` returns `undefined`.
   Without it, a deployment without payments would not start. (for PRC-P2)
-- **PRC-3** If `STRIPE_MEMBERSHIP_PRICE_ID` holds anything else than `price_` followed by 1 to 250 letters, digits or underscores, the call throws an error that names the setting and not its value.
-  Without it, the mistake would show only when somebody pays, and a secret pasted there would stand in an error. (for PRC-P2)
+- **PRC-3** If `STRIPE_MEMBERSHIP_PRICE_ID` holds anything else than `price_` followed by 1 to 250 letters, digits or underscores, the call throws an error.
+  Without it, the mistake would show only when somebody tries to pay. (for PRC-P2)
+- **PRC-7** The error of PRC-3 names the setting and not its value.
+  Without it, a secret pasted into the wrong setting would stand in the error. (for PRC-P2)
 - **PRC-5** The amount and the currency of an offer are the Stripe Price's; an offer carries neither.
   Without it, Storyhand could name one price while Stripe charges another. (for PRC-P1)
 
 ### Public surface
 
-- **PRC-4** `@offscreen/pricing` exports at runtime exactly `MEMBERSHIP_OFFER_ID` and `findMembershipOffer`.
+- **PRC-4** `@offscreen/pricing` exports at runtime `MEMBERSHIP_OFFER_ID` and `findMembershipOffer`.
   Without it, Billing would have to define the offer and read its setting a second time. (for PRC-P1)
+- **PRC-8** `@offscreen/pricing` exports nothing else at runtime. (no reason found)
 
 ## Services
 
@@ -67,10 +70,10 @@ None: Pricing is one pure calculation without I/O.
 | ------ | ------------- | --------------- |
 | `./`   | The one offer | none            |
 
-| File             | Its job                                                                                     | Must not hold                       |
-| ---------------- | ------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `index.ts`       | The `.` entry: the names of PRC-4                                                           | Decisions (`offer.rules.ts`)        |
-| `offer.rules.ts` | The one offer and its binding to the configured Stripe Price (PRC-1 to PRC-3, PRC-5, PRC-6) | Stripe calls (`@offscreen/billing`) |
+| File             | Its job                                                                                       | Must not hold                       |
+| ---------------- | --------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `index.ts`       | The `.` entry: the names of PRC-4 and no other (PRC-8)                                        | Decisions (`offer.rules.ts`)        |
+| `offer.rules.ts` | The one offer and its binding to the configured Stripe Price (PRC-1 to PRC-3, PRC-5 to PRC-7) | Stripe calls (`@offscreen/billing`) |
 
 ## Owned data
 
@@ -93,8 +96,8 @@ None: no work is started that could be lost.
 | Concern                   | Answer                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------ |
 | Authorization             | None: the offer is the same for everybody; who may buy it is Billing's question.           |
-| Untrusted input           | PRC-3                                                                                      |
-| Secrets and personal data | None: a Price ID is no secret, and PRC-3 still keeps a wrongly pasted value out of errors. |
+| Untrusted input           | PRC-3, PRC-7                                                                               |
+| Secrets and personal data | None: a Price ID is no secret, and PRC-7 still keeps a wrongly pasted value out of errors. |
 | Concurrent calls          | None: a pure function shares nothing.                                                      |
 | Repetition and retry      | None: the same setting gives the same answer.                                              |
 | A dependency fails        | None: the package calls nothing.                                                           |
@@ -117,3 +120,4 @@ None: no work is started that could be lost.
 
 - **Needs clarification:** who makes sure that the price set at Stripe is a monthly one? Nothing compares it with the offer, so a yearly price would be sold as the [monthly membership](../../../docs/product/policies/membership-and-payments.md#the-offer). Only the [setup guide](../billing/README.md#sandbox-guide-stripe-cli) asks for a monthly one. Recommended: Billing, which is the one that calls Stripe, checks it. Decides: the tech lead. Waits: PRC-P1, PRC-1.
 - **Needs clarification:** who uses what the offer says about its month and its quantity? Billing takes only the price from it and writes the quantity of one itself, so the same fact stands twice. Recommended: Billing takes both from the offer. Decides: the tech lead. Waits: PRC-1.
+- **Needs clarification:** what goes wrong when Pricing exports one more name? The [verification rule](../../../.agents/rules/verification.md#tests-are-specification) asks for the exact names, and nobody was found whom one more would harm. Recommended: settle it once for all sets. Decides: the tech lead. Waits: PRC-8.
