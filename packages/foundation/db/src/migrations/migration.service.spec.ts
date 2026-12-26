@@ -301,7 +301,7 @@ test('DB-30 a ledger of the right length that records something else after the r
   expect(end.mock.calls).toHaveLength(1);
 });
 
-test('DB-31 the command applies the history to the target its three variables name', async () => {
+test('DB-31 DB-32 the command applies the history to the target its three variables name, and says so', async () => {
   const { MigrationService: migrations, connected } =
     await setup(currentDatabase());
 

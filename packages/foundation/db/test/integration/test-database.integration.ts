@@ -1,4 +1,4 @@
-// The private database of an integration test, on the real server: DB-52, DB-53 and DB-55 to DB-60,
+// The private database of an integration test, on the real server: DB-52, DB-53 and DB-55 to DB-60, DB-73,
 // and that DB-54's refusal reaches the caller. Needs DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -256,7 +256,7 @@ test('DB-57 a database at an earlier migration keeps its rows when the rest appl
   );
 });
 
-test('DB-55 a template whose preparation was killed is prepared again', async () => {
+test('DB-73 a template whose preparation was killed is prepared again', async () => {
   const template = nameTemplate(
     new MigrationHistoryClient(HISTORY).read(INTERRUPTED),
   );
