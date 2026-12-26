@@ -51,7 +51,7 @@ async function onScreen(scoped = scopedQueryClient()) {
 }
 
 describe('useIllustrationRequest', () => {
-  it('SPW-47 two presses in the same tick send one request, pending until the story is read again', async () => {
+  it('SPW-74 two presses in the same tick send one request, pending until the story is read again', async () => {
     const reread = held(() => HttpResponse.json(view(passage(1, 'x'))));
     let reads = 0;
     server.use(
@@ -79,7 +79,7 @@ describe('useIllustrationRequest', () => {
     expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
   });
 
-  it('SPW-47 after a failure everything is read again before it may be asked again, and nothing is sent by itself', async () => {
+  it('SPW-74 after a failure everything is read again before it may be asked again, and nothing is sent by itself', async () => {
     const story = serveStory(() => view(passage(1, 'x')));
     const sent = servePost(POST, () => problem(409, 'maximum_changed'));
     const { result, ask, ends } = await onScreen();
@@ -97,7 +97,7 @@ describe('useIllustrationRequest', () => {
     await ends('failed');
   });
 
-  it('SPW-8 SPW-47 asks at once or not at all: nothing waits for the connection', async () => {
+  it('SPW-74 asks at once or not at all: nothing waits for the connection', async () => {
     serveStory(() => view(passage(1, 'x')));
     const sent = servePost(POST, accepted);
     const { ask, ends } = await onScreen();
@@ -115,7 +115,7 @@ describe('useIllustrationRequest', () => {
     await ends('idle');
   });
 
-  it('SPW-47 the request ends with the session scope it runs under', async () => {
+  it('SPW-74 the request ends with the session scope it runs under', async () => {
     serveStory(() => view(passage(1, 'x')));
     const sent = servePost(POST, held(accepted).respond);
     const scope = new AbortController();

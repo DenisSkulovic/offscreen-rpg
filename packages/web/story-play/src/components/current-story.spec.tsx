@@ -36,7 +36,7 @@ describe('CurrentStory', () => {
     );
   });
 
-  it('SPW-27 SPW-45 whatever arrives stands below the passage and its options', () => {
+  it('SPW-54 whatever arrives stands below the passage and its options', () => {
     show(
       view(
         { ...first, illustration: { state: 'pending' } },
@@ -56,6 +56,9 @@ describe('CurrentStory', () => {
       expect(isAfter(arriving, options)).toBe(true);
     }
   });
+
+  // Not built: Story Play reports no ending.
+  it.todo('SPW-56 says that the story has ended and offers nothing to choose');
 
   it('SPW-27 offers a newer passage and dismisses the offer when taken', async () => {
     const dismiss = show(view(first), { offered: true });

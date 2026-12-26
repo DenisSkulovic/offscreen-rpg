@@ -11,7 +11,7 @@ interface ChoiceListProps {
 
 /**
  * Only an option of the current passage the story view offers a step for can be chosen. The click
- * is the participant's agreement; no amount is shown (SPW-5).
+ * is the participant's agreement; no amount is shown (SPW-14).
  */
 export function ChoiceList({ view, command }: ChoiceListProps) {
   const { passage, continuation } = view;

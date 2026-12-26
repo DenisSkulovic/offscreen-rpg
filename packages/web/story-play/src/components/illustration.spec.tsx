@@ -32,7 +32,7 @@ describe('Illustration', () => {
     expect(show(undefined).container).toBeEmptyDOMElement();
   });
 
-  it('SPW-46 shows the stored image, described as that passage, at its size', () => {
+  it('SPW-46 SPW-83 SPW-84 shows the stored image, described as that passage, at its size', () => {
     show({ state: 'shown', width: 1024, height: 768 });
     const image = screen.getByRole('img', {
       name: 'Illustration of passage 1',
@@ -54,6 +54,12 @@ describe('Illustration', () => {
     });
   });
 
+  // Not built: the theme hides only what is marked, and the image is not.
+  it.fails('SPW-76 the image goes when a person has turned art off', () => {
+    show({ state: 'shown', width: 1024, height: 768 });
+    expect(screen.getByRole('img').closest('[data-scenery]')).not.toBeNull();
+  });
+
   it('SPW-47 shows a pending illustration with nothing to press', () => {
     show({ state: 'pending' });
     expect(screen.getByText('Illustration pending')).toBeInTheDocument();
@@ -62,7 +68,7 @@ describe('Illustration', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('SPW-47 shows a failed illustration with a way to ask again and no amount', () => {
+  it('SPW-14 SPW-47 shows a failed illustration with a way to ask again and no amount', () => {
     show({ state: 'failed', maximum: '40000' });
     expect(screen.getByText('Illustration unavailable')).toBeVisible();
     expect(
@@ -71,12 +77,12 @@ describe('Illustration', () => {
     expect(document.body).not.toHaveTextContent(/\$/);
   });
 
-  it('SPW-47 offers none while a paid control is blocked', () => {
+  it('SPW-10 SPW-47 offers none while a paid control is blocked', () => {
     show(none, { disabled: true });
     expect(control()).toBeDisabled();
   });
 
-  it('SPW-47 SPW-51 asks with the reported maximum, and is busy but keeps the focus meanwhile', async () => {
+  it('SPW-74 SPW-77 asks with the reported maximum, and is busy but keeps the focus meanwhile', async () => {
     const answer = held(accepted);
     const sent = servePost('passages/1/illustration', answer.respond);
     show(none);
@@ -91,7 +97,7 @@ describe('Illustration', () => {
     expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
   });
 
-  it('SPW-34 SPW-47 says a refusal as an alert, and may be asked again', async () => {
+  it('SPW-75 SPW-79 says a refusal as an alert, and may be asked again', async () => {
     servePost('passages/1/illustration', () => problem(503, 'writing_paused'));
     show(none);
     await ask();

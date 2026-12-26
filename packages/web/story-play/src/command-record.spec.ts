@@ -45,7 +45,7 @@ describe('command record', () => {
     stop();
   });
 
-  it('SPW-12 keeps a record that cannot be removed', () => {
+  it('SPW-58 keeps a record that cannot be removed', () => {
     saveCommandRecord(RECORD, record);
     breakStorage('removeItem');
     clearCommandRecord(RECORD);

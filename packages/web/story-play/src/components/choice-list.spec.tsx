@@ -42,14 +42,14 @@ describe('ChoiceList', () => {
       view({ ...current, chosen: 0 }),
       'idle',
     ],
-  ])('SPW-6 SPW-23 options are inert when %s', (_name, shown, status) => {
+  ])('SPW-6 SPW-37 options are inert when %s', (_name, shown, status) => {
     render(<ChoiceList view={shown} command={commandState({ status })} />);
     expect(
       screen.getByRole('button', { name: 'Open the door' }),
     ).toBeDisabled();
   });
 
-  it('SPW-6 SPW-51 the option that was pressed is busy and keeps the focus; the others are disabled', () => {
+  it('SPW-6 SPW-77 the option that was pressed is busy and keeps the focus; the others are disabled', () => {
     const { rerender } = render(
       <ChoiceList view={view(current)} command={commandState()} />,
     );
@@ -72,7 +72,7 @@ describe('ChoiceList', () => {
     ).toBeDisabled();
   });
 
-  it('SPW-51 the chosen option keeps the focus while the next passage is written', () => {
+  it('SPW-77 the chosen option keeps the focus while the next passage is written', () => {
     const pressed = {
       kind: 'choose',
       passage: 1,
@@ -117,7 +117,7 @@ describe('ChoiceList', () => {
     );
   });
 
-  it('SPW-51 the options of a newer passage are not shown as the one that was pressed', () => {
+  it('SPW-77 the options of a newer passage are not shown as the one that was pressed', () => {
     render(
       <ChoiceList
         view={view(passage(2, 'y'))}
@@ -138,6 +138,20 @@ describe('ChoiceList', () => {
     );
     expect(screen.getByText('Costly')).toHaveAttribute('dir', 'auto');
   });
+
+  // Not built: a passage without options leaves an empty list and no way on.
+  it.fails(
+    'SPW-55 offers to read on where the passage offers no options',
+    () => {
+      render(
+        <ChoiceList
+          view={view({ ...current, options: [] })}
+          command={commandState()}
+        />,
+      );
+      expect(screen.getByRole('button', { name: /read on/i })).toBeEnabled();
+    },
+  );
 
   it('SPW-44 offers nothing before the first passage', () => {
     render(<ChoiceList view={view(null)} command={commandState()} />);

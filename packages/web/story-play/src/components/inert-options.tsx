@@ -1,6 +1,6 @@
 import type { Option } from '@offscreen/story-play/schemas';
 
-/** The options a published passage offered, with their risk, as text: nothing here can be chosen (SPW-28, SPW-39). */
+/** The options a published passage offered, with their risk, as text: nothing here can be chosen (SPW-29). */
 export function InertOptions({ options }: { options: readonly Option[] }) {
   if (options.length === 0) {
     return null;

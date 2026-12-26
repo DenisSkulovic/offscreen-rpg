@@ -7,7 +7,7 @@ import { accepted, OWNER, RECORD, STORY } from '../../test/fixtures/story';
 import { useSendCommand } from './use-send-command';
 
 describe('useSendCommand', () => {
-  it('SPW-9 records the command before it leaves and clears it once accepted', async () => {
+  it('SPW-9 SPW-58 records the command before it leaves and clears it once accepted', async () => {
     const sent = servePost('passages/1/choice', accepted);
     const onSettled = vi.fn();
     const { result } = renderHook(

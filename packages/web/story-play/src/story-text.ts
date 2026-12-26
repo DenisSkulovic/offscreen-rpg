@@ -45,7 +45,7 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
     'It is not yet known whether your request was received. Do not repeat it; check again.',
 };
 
-/** The notice's wording, never with an amount (SPW-5); `again` names what the participant does next. */
+/** The notice's wording, never with an amount (SPW-14); `again` names what the participant does next. */
 export function noticeText(code: NoticeCode, again = 'Choose again'): string {
   if (code === 'maximumChanged') {
     return `Something changed, so nothing was started. ${again}.`;
@@ -53,7 +53,7 @@ export function noticeText(code: NoticeCode, again = 'Choose again'): string {
   return NOTICE_TEXT[code];
 }
 
-/** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-47). */
+/** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-75). */
 export function illustrationFailureText(error: unknown): string {
   // web-http refuses a malformed request before it sends one.
   if (error instanceof TypeError) {

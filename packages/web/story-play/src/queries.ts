@@ -61,7 +61,7 @@ export const storyRefusalOptions = (ownerTag: string, storyId: string) =>
     gcTime: Infinity,
   });
 
-/** Outlives the story's own entry: a page shown again as first rendered may come at any time (SPW-24). */
+/** Outlives the story's own entry: a page shown again as first rendered may come at any time (SPW-62). */
 function markRefusal(
   client: QueryClient,
   ownerTag: string,
@@ -258,7 +258,7 @@ export function postCommand(
 const illustrationPath = (storyId: string, passage: number) =>
   `${passagePath(storyId, passage)}/illustration`;
 
-/** Where the stored image is read (SPW-45); an `<img>` sends no header, so the owner tag is `?owner=`. */
+/** Where the stored image is read (SPW-83); an `<img>` sends no header, so the owner tag is `?owner=`. */
 export const illustrationImagePath = (
   ownerTag: string,
   storyId: string,

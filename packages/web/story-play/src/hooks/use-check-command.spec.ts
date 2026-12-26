@@ -7,7 +7,7 @@ import { OWNER, passage, RECORD, STORY, view } from '../../test/fixtures/story';
 import { useCheckCommand } from './use-check-command';
 
 describe('useCheckCommand', () => {
-  it('SPW-12 reads the story once and keeps a record it does not show', async () => {
+  it('SPW-12 SPW-58 reads the story once and keeps a record it does not show', async () => {
     const story = serveStory(() => view(passage(1, 'The tide is out.')));
     window.sessionStorage.setItem(RECORD, 'kept');
     const { result } = renderHook(

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { JournalEntry } from './journal-entry';
 
 describe('JournalEntry', () => {
-  it('SPW-28 SPW-30 SPW-51 shows a passage with its options as text, and a place and a way to open it', () => {
+  it('SPW-29 SPW-30 SPW-51 shows a passage with its options as text, and a place and a way to open it', () => {
     render(
       <ol>
         <JournalEntry
@@ -27,5 +27,23 @@ describe('JournalEntry', () => {
     const open = screen.getByRole('link', { name: 'Open passage 2' });
     expect(open).toHaveAttribute('href', '/stories/s/history/2');
     expect(open.closest('#entry-2')).toBeInTheDocument();
+  });
+
+  // Not built: the first words of a passage look like all of it.
+  it.fails('SPW-67 says that the words shown are a preview', () => {
+    render(
+      <ol>
+        <JournalEntry
+          storyId="s"
+          passage={{
+            number: 2,
+            preview: 'Rain.',
+            publishedAt: '2026-01-01T00:00:00.000Z',
+            options: [],
+          }}
+        />
+      </ol>,
+    );
+    expect(screen.getByText(/preview/i)).toBeInTheDocument();
   });
 });
