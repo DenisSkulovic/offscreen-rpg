@@ -17,7 +17,7 @@ Consumers: `@offscreen/model-execution` (runs each image job) and `@offscreen/st
   For: [dispatch](../../../docs/system/financial-integrity.md#required-behavior), [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-35).
 - **PIX-P2** **The caller knows how much to hold.** Before anything is sent, the caller learns the amount to hold for exactly that image, rounded up. It covers the cost as long as the supplier charges by the size of the image, at the price that was set up.
   For: [the amount held for a send](../../../docs/system/financial-integrity.md#required-behavior), [never beyond the limit](../../../docs/product/policies/charges-and-spending.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-163, MEX-164).
-- **PIX-P3** **The image that was asked for, or none.** One image is asked for, of one size. What is handed on comes from the supplier's own address, is a picture of that size, and is marked when the supplier's own check found it unsafe.
+- **PIX-P3** **The image that was asked for, or none.** One image is asked for, of one size. What is handed on comes from the supplier's own address, is a picture of that size, and is marked when the supplier's own check found it unsafe. An image without a readable check is not handed on.
   For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [untrusted input is checked](../../../docs/system/security-boundaries.md#trust-boundaries), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-41, MEX-155).
 - **PIX-P4** **It never passes a guess for a fact.** The caller learns whether it is certain that no order was sent. An order that may have been sent, an answer that did not come and a cost that nobody stated are each said to be unknown. The caller is given the number that the supplier states for an order: without it nobody can find that image again.
   For: [an unknown outcome is never made a known one](../../../docs/system/durability-and-recovery.md#invariants), [unknown is never zero](../../../docs/system/financial-integrity.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-36, MEX-132, MEX-146).
@@ -143,7 +143,7 @@ Constrained by [each physical send is authorized individually and at most once](
   Without it, anybody who has the address could see the picture. (for PIX-P5)
 - **PIX-8** Once a request may have been sent, the outcome is `accepted` only when a successful response carries a usable request id.
   Every other end is `unknown`, never `not_sent`: a lost connection, the deadline, an abort, an error status or a malformed answer. (for PIX-P4)
-- **PIX-42** An `unknown` outcome carries the request id whenever the response named a usable one, in its header or its body, also when the body is damaged or breaks off `(not built)`.
+- **PIX-42** An `unknown` outcome carries the request id whenever the response named a usable one, in its header or its body, also when the body is damaged, too large or breaks off `(not built)`.
   Without it, an image that was made and paid for could be neither found nor deleted. (for PIX-P4, PIX-P5)
 
 ### Progress and result
@@ -319,9 +319,9 @@ None: every call answers its caller, and nothing is done beside it.
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open. No live image can be made today, so nobody is affected yet.
 
 - **Defect:** an image whose answer lacks the result of the safety check counts as safe. fal describes that result as part of every answer, so one without it cannot be trusted, and a [boundary that cannot check refuses](../../../docs/system/security-boundaries.md#invariants). Decides: the tech lead, how. Waits: PIX-P3, PIX-59.
-- **Defect:** the supplier's number for an order is lost when its answer names it in the header, but is successful with a damaged body or breaks off while it is read. Decides: the tech lead, how. Waits: PIX-P4, PIX-P5, PIX-42.
+- **Defect:** the supplier's number for an order is lost when its answer names it in the header, but is successful with a damaged body, is too large or breaks off while it is read. Decides: the tech lead, how. Waits: PIX-P4, PIX-P5, PIX-42.
 - **Defect:** what a live image cost stays an estimate for good, although fal [states the cost of each request](https://fal.ai/docs/platform-apis/v1/models/billing-events.md) in its billing records. The [system](../../../docs/system/financial-integrity.md#required-behavior) corrects an estimate when the supplier's figure can be read. Target: Images can read that record, as [Models](../models/REQUIREMENTS.md) does for a text (MOD-22), and Model Execution corrects the cost with it. It needs a key with the right to read billing. Decides: the tech lead, how. Waits: PIX-P4, PIX-11.
-- **Defect:** one lost answer while a finished image is fetched throws the image away ([Model Execution](../model-execution/REQUIREMENTS.md#defects-to-fix)). Waits: PIX-45.
+- **Defect:** one lost answer while a finished image is fetched throws the image away ([Model Execution](../model-execution/REQUIREMENTS.md#defects-to-fix)). For this set it means that `unavailable` tells a lasting refusal from a passing one. Waits: PIX-45.
 - **Defect:** an image that fal could not make because of its own fault counts at the full amount held ([Model Execution](../model-execution/REQUIREMENTS.md#defects-to-fix)). For this set it means only that a `failed` outcome tells a server error (5xx) from any other failure. Waits: PIX-9, PIX-11.
 
 ### Questions for the owner
