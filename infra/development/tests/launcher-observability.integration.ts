@@ -19,12 +19,9 @@ const foreign = ({ observability, phoenix }: DockerState) => {
   phoenix.directory = '/elsewhere';
 };
 
-test.each([
-  ['OBG-19', 'observability'],
-  ['OBP-7', 'phoenix'],
-] as const)(
-  '%s a group created from another directory is refused before Compose: %s',
-  async (_, service) => {
+test.each(['observability', 'phoenix'] as const)(
+  'DEV-8 a group created from another directory is refused before Compose: %s',
+  async (service) => {
     const launcher = await createLauncher();
     launcher.setup(service);
     await launcher.refuses(
@@ -35,7 +32,7 @@ test.each([
   },
 );
 
-test('OBG-22 OBG-23 ps and logs only read, and stop keeps the data', async () => {
+test('DEV-14 DEV-49 ps and logs only read, and stop keeps the data', async () => {
   const launcher = await createLauncher();
   launcher.setup('observability');
   const service = (action: string) =>
@@ -57,7 +54,7 @@ test('OBG-22 OBG-23 ps and logs only read, and stop keeps the data', async () =>
   ]);
 });
 
-test('OBP-9 OBP-10 ps and logs only read, and stop keeps the data', async () => {
+test('DEV-14 DEV-49 ps and logs only read, and stop keeps the data', async () => {
   const launcher = await createLauncher();
   launcher.setup('phoenix');
   const service = (action: string) =>
@@ -89,7 +86,7 @@ const STARTS = [
 ] as const;
 
 test.each(STARTS)(
-  'OBG-20 OBG-22 OBG-23 up and restart succeed only when the group is ready, and name what is not: %s',
+  'DEV-54 OBG-20 OBG-44 up and restart succeed only when the group is ready, and name what is not: %s',
   async (action, verb) => {
     const launcher = await createLauncher();
     launcher.setup('observability');
@@ -113,7 +110,7 @@ test.each(STARTS)(
 );
 
 test.each(STARTS)(
-  'OBP-8 OBP-9 OBP-10 up and restart succeed only when Phoenix answers on its port: %s',
+  'DEV-3 DEV-54 up and restart succeed only when Phoenix answers on its port: %s',
   async (action, verb) => {
     const launcher = await createLauncher();
     launcher.setup('phoenix');
@@ -132,7 +129,7 @@ test.each(STARTS)(
   },
 );
 
-test('OBP-6 service phoenix setup forwards one port and never overwrites', async () => {
+test('DEV-7 service phoenix setup forwards one port and never overwrites', async () => {
   const launcher = await createLauncher();
   const created = await launcher.succeeds([
     'service',
@@ -154,6 +151,12 @@ test('OBP-6 service phoenix setup forwards one port and never overwrites', async
   );
 });
 
+test.todo(
+  'OBG-49 an answer that reaches its limit says that there may be more',
+);
+
+test.todo('OBG-46 an answer over the limit is refused, never cut');
+
 test('OBG-38 query reads through the group itself', async () => {
   const launcher = await createLauncher();
   launcher.setup('observability');
@@ -166,7 +169,7 @@ test('OBG-38 query reads through the group itself', async () => {
   ]);
 });
 
-test('OBG-38 query is refused for a group of another directory', async () => {
+test('DEV-8 query is refused for a group of another directory', async () => {
   const launcher = await createLauncher();
   launcher.setup('observability');
   await launcher.refuses(

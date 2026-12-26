@@ -311,7 +311,7 @@ function sendAttempt(): void {
 }
 
 /**
- * A record whose resource carries a detected attribute, which the group removes (OBG-6). Built with
+ * A record whose resource carries a detected attribute, which the group removes (OBG-3). Built with
  * the SDK directly: the package never sends one.
  */
 async function sendDetectedResource(): Promise<void> {

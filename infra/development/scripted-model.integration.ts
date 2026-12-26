@@ -31,7 +31,7 @@ test.each<[string, Task, number]>([
     1,
   ],
 ])(
-  'DEV-17 the writer tells the Storyteller’s two tasks apart, and counts calls in its log: %s',
+  'DEV-17 DEV-47 the writer tells the Storyteller’s two tasks apart, and counts calls in its log: %s',
   async (_, task, documents) => {
     const folder = mkdtempSync(join(tmpdir(), 'scripted-model-'));
     onTestFinished(() => {

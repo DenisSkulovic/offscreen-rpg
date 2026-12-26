@@ -4,13 +4,18 @@ import assert from 'node:assert/strict';
 import { beforeAll, describe, test } from 'vitest';
 import { COMPOSE_FILES, render } from './compose.fixture.ts';
 
-test.todo(
-  'DEV-1 PostgreSQL by default; every other service only under its profile',
-);
+test.todo('DEV-2 every image is pinned by its digest');
 
-test.todo('DEV-2 images are pinned by digest with release-matching majors');
-
-test.todo('DEV-3 every optional service has a health check');
+test.each([
+  'compose.yaml',
+  'compose.redis.yaml',
+  'compose.temporal.yaml',
+  'compose.objects.yaml',
+] as const)('DEV-3 every service has a health check: %s', (file) => {
+  for (const [name, service] of Object.entries(render(file).services)) {
+    assert.ok(service.healthcheck, name);
+  }
+});
 
 describe.each(COMPOSE_FILES)('%s', (file) => {
   let own: ReturnType<typeof render>;

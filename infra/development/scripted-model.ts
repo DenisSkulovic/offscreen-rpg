@@ -1,5 +1,5 @@
 // The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: the writer of
-// scripted stories (DEV-16, DEV-17), framed as the provider's completion stream, with the supplier's
+// scripted stories (DEV-16, DEV-17, DEV-47, DEV-48), framed as the provider's completion stream, with the supplier's
 // generation id and cost. It never reads the prompts: an attempt writes to the workspace, then
 // calls `submit` with lorem ipsum. Every call is recorded. A request that does not offer `submit`
 // is refused.

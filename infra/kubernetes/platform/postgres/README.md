@@ -9,8 +9,12 @@ The values and release of the PostgreSQL platform in the [release definition](..
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
+| `operator.values.yaml` | The CloudNativePG operator |
+| `barman-cloud.values.yaml` | The operator's plugin that writes the backups |
+| `chart/` | The cluster, its logins and databases, its backups, who may connect, and the release test |
 | `tests/postgres.integration.ts` | Its specification tests, rendered offline through the release definition |
 
 ## Known gaps
 
-- Not built here yet: today's source is under [`infra/platform/postgres/`](../../../platform/postgres/README.md) until conformance replaces it ([INFRA-REQ-01](../../../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- No backup and no restore was ever made with it; what is not built is under [defects](REQUIREMENTS.md#defects-to-fix).
+- The superseded source under [`infra/platform/postgres/`](../../../platform/postgres/README.md) is not retired yet ([INFRA-REQ-01](../../../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
