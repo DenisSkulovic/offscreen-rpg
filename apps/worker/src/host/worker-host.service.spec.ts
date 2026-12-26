@@ -14,6 +14,7 @@ import { fakeSdk } from '../../test/fixtures/temporal.js';
 import { eventually, settled } from '../../test/fixtures/turns.js';
 import { ConfigurationError } from '../config/env.errors.js';
 import { HealthServer, type HealthProbes } from './health.server.js';
+import { StopState } from './stop.state.js';
 import { UnitObservationService } from './queue/observation/unit-observation.service.js';
 import { TaskQueueService } from './queue/task-queue.service.js';
 import type { HostedRole } from './queue/task-queue.types.js';
@@ -50,6 +51,8 @@ interface Scenario {
   readonly slowTelemetry?: boolean;
   /** The event the loading of the host records. */
   readonly loadedAs?: string;
+  /** What happens while the host loads. */
+  readonly loading?: () => void;
   readonly load?: () => Promise<HostComposition>;
   /** What composing the role does. */
   readonly compose?: (
@@ -139,6 +142,7 @@ function host(scenario: Scenario = {}) {
       if (scenario.loadedAs !== undefined) {
         events.push(scenario.loadedAs);
       }
+      scenario.loading?.();
       return scenario.load?.() ?? Promise.resolve(composition);
     },
     (code) => {
@@ -146,7 +150,9 @@ function host(scenario: Scenario = {}) {
       events.push(`exit ${String(code)}`);
     },
   );
-  const run = () => service.startProcess(scenario.env ?? {});
+  // As the entry does: a signal asks this stop.
+  const stop = new StopState();
+  const run = () => service.startProcess(scenario.env ?? {}, stop);
   return {
     sdk,
     events,
@@ -159,14 +165,9 @@ function host(scenario: Scenario = {}) {
     probe,
     run,
     listening: () => listening,
-    signal: (name: 'SIGTERM' | 'SIGINT' = 'SIGTERM') => process.emit(name),
+    signal: () => void stop.request(),
   };
 }
-
-const listeners = () => [
-  process.listenerCount('SIGTERM'),
-  process.listenerCount('SIGINT'),
-];
 
 /** Starts a host and waits until it is ready. */
 async function ready(scenario: Scenario = {}) {
@@ -259,8 +260,8 @@ test('WRK-22: when the source stops, health, then the role, then the connection 
     'shutdown requested',
     'role closed, health refused',
     'connection closed',
+    'exit 0',
   ]);
-  assert.deepEqual(h.exits, []);
 });
 
 test('WRK-40: the drain is timed from the signal until the source and its resources stopped', async () => {
@@ -303,14 +304,9 @@ test('WRK-23: a failed cleanup fails the host', async () => {
   const h = await ready({
     close: () => Promise.reject(new Error('close failed')),
   });
-  const before = listeners();
   h.signal();
   await h.running;
   assert.deepEqual(h.exits, [1]);
-  assert.deepEqual(
-    listeners(),
-    before.map((count) => count - 1),
-  );
 });
 
 test('WRK-25: a source that stops without a shutdown having begun fails the host', async () => {
@@ -324,42 +320,34 @@ test('WRK-25: a source that stops without a shutdown having begun fails the host
   ]);
 });
 
-test('WRK-18 WRK-19: a shutdown signal makes the host unready at once and asks the source to drain', async () => {
-  for (const name of ['SIGTERM', 'SIGINT'] as const) {
-    const h = await ready();
-    h.sdk.onShutdown(() => undefined);
-    h.signal(name);
-    assert.equal(await h.probe('/readyz'), 503);
-    // Still unready while the source itself has not yet left its running state.
-    h.sdk.setState('RUNNING');
-    assert.equal(await h.probe('/readyz'), 503);
-    assert.equal(await h.probe('/livez'), 200);
-    assert.deepEqual(h.events, ['role started', 'shutdown requested']);
-    h.sdk.end();
-    await h.running;
-    assert.deepEqual(h.exits, []);
-  }
+test('WRK-19: a shutdown signal makes the host unready at once and asks the source to drain', async () => {
+  const h = await ready();
+  h.sdk.onShutdown(() => undefined);
+  h.signal();
+  assert.equal(await h.probe('/readyz'), 503);
+  // Still unready while the source itself has not yet left its running state.
+  h.sdk.setState('RUNNING');
+  assert.equal(await h.probe('/readyz'), 503);
+  assert.equal(await h.probe('/livez'), 200);
+  assert.deepEqual(h.events, ['role started', 'shutdown requested']);
+  h.sdk.end();
+  await h.running;
+  assert.deepEqual(h.exits, [0]);
 });
 
-test('WRK-18 WRK-19: a second signal neither asks again nor ends the process early, also during cleanup', async () => {
+test('WRK-19: a second signal does not ask the source again, also during cleanup', async () => {
   let release: () => void = () => undefined;
   const closing = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const before = listeners();
   const h = await ready({ close: () => closing });
   h.sdk.onShutdown(() => undefined);
   h.signal();
-  h.signal('SIGINT');
+  h.signal();
   h.sdk.setState('RUNNING');
   h.signal();
   h.sdk.end();
   await eventually(() => h.events.includes('role closed, health refused'));
-  // The host still listens, so the signal does not reach Node's default.
-  assert.deepEqual(
-    listeners(),
-    before.map((count) => count + 1),
-  );
   h.signal();
   release();
   await h.running;
@@ -368,8 +356,8 @@ test('WRK-18 WRK-19: a second signal neither asks again nor ends the process ear
     'shutdown requested',
     'role closed, health refused',
     'connection closed',
+    'exit 0',
   ]);
-  assert.deepEqual(listeners(), before);
 });
 
 test('WRK-21 WRK-23: the source is stopped a bounded time after the drain deadline, and the host fails', async () => {
@@ -385,7 +373,7 @@ test('WRK-21 WRK-23: the source is stopped a bounded time after the drain deadli
   ]);
 });
 
-test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', async () => {
+test('WRK-19 WRK-23: a signal while the role is starting runs no Worker, and ends with exit status zero', async () => {
   const h = host();
   const running = h.run();
   await eventually(async () => (await h.probe('/livez')) === 200);
@@ -394,9 +382,8 @@ test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', as
   await running;
   assert.deepEqual(h.events, [
     'role started',
-    'shutdown requested',
     'role closed, health refused',
-    'connection closed',
+    'exit 0',
   ]);
 });
 
@@ -433,19 +420,15 @@ test('WRK-21 WRK-23: a signal while the role is still starting is bounded too', 
 test('WRK-16 WRK-23: a role that fails to start is closed and fails the host without polling', async () => {
   printed();
   const h = host({ start: () => Promise.reject(new Error('secret-start')) });
-  const before = listeners();
   await h.run();
   assert.deepEqual(h.events, ['role closed, health refused', 'exit 1']);
-  assert.deepEqual(listeners(), before);
   assert.doesNotMatch(h.log.lines.join(''), /secret-/);
 });
 
 test('WRK-23: a health surface that cannot listen fails the host and closes the role', async () => {
   const h = host({ listen: () => Promise.reject(new Error('EADDRINUSE')) });
-  const before = listeners();
   await h.run();
   assert.deepEqual(h.events, ['role closed, health refused', 'exit 1']);
-  assert.deepEqual(listeners(), before);
 });
 
 test('WRK-34 WRK-35 WRK-36: a settled role records fixed text and succeeds', async () => {
@@ -470,7 +453,7 @@ test('WRK-34 WRK-35 WRK-36: a settled role records fixed text and succeeds', asy
       'time',
     ]);
   }
-  assert.deepEqual(h.exits, []);
+  assert.deepEqual(h.exits, [0]);
   assert.deepEqual(stderr, []);
 });
 
@@ -584,7 +567,7 @@ const secret = () => new Error('secret-canary');
 
 /** The process's start and end around each way the host can go. */
 for (const [outcome, scenario, end] of [
-  ['succeeds', {}, ['telemetry shut down']],
+  ['succeeds', {}, ['telemetry shut down', 'exit 0']],
   ['fails', failing(secret()), ['telemetry shut down', 'exit 1']],
   [
     'throws',
@@ -733,13 +716,119 @@ test('WRK-63 WRK-78: the process exports the unit, Storyteller attempt and model
   );
 });
 
-test.todo(
-  'WRK-76: a signal that comes while the role is still composed ends the start with exit status zero, and no unit is taken',
-);
+/** A host that a signal reaches at this point of its start, run until it ends or starts its role. */
+async function signalled(at: 'loading' | 'composing' | 'opening') {
+  const composed: string[] = [];
+  const signal = () => {
+    h.signal();
+  };
+  const h: ReturnType<typeof host> = host({
+    ...(at === 'loading' && { loading: signal }),
+    compose: () => {
+      composed.push('role');
+      if (at === 'composing') {
+        signal();
+      }
+    },
+  });
+  if (at === 'opening') {
+    const create = h.sdk.client.createWorker.bind(h.sdk.client);
+    vi.spyOn(h.sdk.client, 'createWorker').mockImplementation((options) => {
+      signal();
+      return create(options);
+    });
+  }
+  h.release();
+  const running = h.run();
+  // A host that did not hear the signal serves until it gets another.
+  onTestFinished(async () => {
+    signal();
+    await running;
+  });
+  await eventually(
+    () => h.exits.length > 0 || h.events.includes('role started'),
+  );
+  return { ...h, composed };
+}
 
-test.todo(
-  'WRK-58 WRK-77: a cleanup that hangs is given up after a fixed time, and the process sends its telemetry and exits nonzero',
-);
+for (const [at, composed, events] of [
+  ['loading', [], ['exit 0']],
+  ['composing', ['role'], ['role closed, health refused', 'exit 0']],
+  ['opening', ['role'], ['role closed, health refused', 'exit 0']],
+] as const) {
+  test(`WRK-76: a signal that comes while the host is ${at} ends the start with exit status zero, and no unit is taken`, async () => {
+    const h = await signalled(at);
+    assert.deepEqual(h.events, events);
+    assert.deepEqual(h.composed, composed);
+    assert.deepEqual(levelsAndMessages(h.log.records()), [
+      ['info', 'worker starting'],
+      ['info', 'worker stopped'],
+    ]);
+  });
+}
+
+/** A close that hangs until the case ends. */
+function hanging() {
+  let release: () => void = () => undefined;
+  const closing = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { close: () => closing, release };
+}
+
+for (const held of ['role', 'connection'] as const) {
+  test(`WRK-77: a ${held} that does not close is given up after the cleanup limit, and the process sends its telemetry and exits nonzero`, async () => {
+    const { close, release } = hanging();
+    if (held === 'connection') {
+      vi.spyOn(TaskQueueService.prototype, 'close').mockImplementation(close);
+    }
+    const h = await ready({
+      ...(held === 'role' && { close }),
+      slowTelemetry: true,
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(async () => {
+      release();
+      await h.running;
+      vi.useRealTimers();
+    });
+    h.signal();
+    assert.equal(await settled(h.running), false);
+    vi.advanceTimersByTime(700 - 1);
+    assert.equal(await settled(h.running), false);
+    vi.advanceTimersByTime(1);
+    await eventually(() => h.exits.length > 0);
+    assert.deepEqual(h.events.slice(-2), ['telemetry shut down', 'exit 1']);
+    assert.deepEqual(levelsAndMessages(h.log.records()).at(-1), [
+      'error',
+      'worker failed',
+    ]);
+  });
+}
+
+test('WRK-76 WRK-77: a cleanup that hangs after a start that a signal ended is given up, and the process exits nonzero', async () => {
+  const { close, release } = hanging();
+  const h: ReturnType<typeof host> = host({
+    compose: () => {
+      h.signal();
+    },
+    close,
+    slowTelemetry: true,
+  });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const running = h.run();
+  onTestFinished(async () => {
+    release();
+    await running;
+    vi.useRealTimers();
+  });
+  await eventually(() => h.events.includes('role closed, health refused'));
+  vi.advanceTimersByTime(700 - 1);
+  assert.equal(await settled(running), false);
+  vi.advanceTimersByTime(1);
+  await eventually(() => h.exits.length > 0);
+  assert.deepEqual(h.events.slice(-2), ['telemetry shut down', 'exit 1']);
+});
 
 test.todo(
   'WRK-80: an error that nobody handles is one fixed record without its text, and ends the process',

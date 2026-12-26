@@ -68,6 +68,7 @@ const BOUNDS = [
   // Above the longest try of a step of an attempt, 5.5 minutes, up to one hour.
   ['WORKER_SHUTDOWN_GRACE_MS', 330_001, 3_600_000],
   ['WORKER_SHUTDOWN_CANCEL_MS', 1_000, 600_000],
+  ['WORKER_SHUTDOWN_CLEANUP_MS', 1_000, 600_000],
   ['HEALTH_READY_TIMEOUT_MS', 100, 60_000],
   ['HEALTH_PORT', 0, 65_535],
 ] as const;
@@ -100,11 +101,12 @@ test('WRK-27 WRK-43: unset bounds take the policy of the requirements, on a loop
       // The step deadline plus 60 s.
       settings.WORKER_SHUTDOWN_GRACE_MS,
       settings.WORKER_SHUTDOWN_CANCEL_MS,
+      settings.WORKER_SHUTDOWN_CLEANUP_MS,
       settings.HEALTH_READY_TIMEOUT_MS,
       settings.HEALTH_HOST,
       settings.HEALTH_PORT,
     ],
-    [20, 40, 360_000, 30_000, 2_000, '127.0.0.1', 8081],
+    [20, 40, 360_000, 30_000, 20_000, 2_000, '127.0.0.1', 8081],
   );
 });
 

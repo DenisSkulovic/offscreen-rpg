@@ -123,6 +123,10 @@ export const schema = z.object({
   WORKER_SHUTDOWN_CANCEL_MS: digits
     .pipe(z.number().int().min(1_000).max(600_000))
     .prefault('30000'),
+  // What the drain and the cancellation leave of the release's grace period, less telemetry's flush.
+  WORKER_SHUTDOWN_CLEANUP_MS: digits
+    .pipe(z.number().int().min(1_000).max(600_000))
+    .prefault('20000'),
   HEALTH_HOST: text.default('127.0.0.1'),
   HEALTH_READY_TIMEOUT_MS: digits
     .pipe(z.number().int().min(100).max(60_000))

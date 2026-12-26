@@ -226,14 +226,17 @@ test.each(['web', 'api'])(
   },
 );
 
-test('WL-17 the Worker is given longer to stop than its drain, cancellation and cleanup', () => {
+test('WL-17 the Worker is given longer to stop than its drain, cancellation, cleanup and telemetry', () => {
   const { pod, env } = application('worker');
   const drainMs = Number(env.get('WORKER_SHUTDOWN_GRACE_MS'));
   const cancelMs = Number(env.get('WORKER_SHUTDOWN_CANCEL_MS'));
   assert.equal(drainMs, 360_000);
   assert.equal(cancelMs, 30_000);
+  const cleanupMs = Number(env.get('WORKER_SHUTDOWN_CLEANUP_MS'));
+  assert.equal(cleanupMs, 20_000);
+  // Sending telemetry is bounded at 5 s (OBS-14).
   const graceMs = (pod.terminationGracePeriodSeconds ?? 0) * 1000;
-  assert.ok(graceMs - drainMs - cancelMs >= 30_000);
+  assert.ok(drainMs + cancelMs + cleanupMs + 5_000 < graceMs);
 });
 
 test('WL-4 the Worker is probed on its startup, liveness and readiness paths', () => {
