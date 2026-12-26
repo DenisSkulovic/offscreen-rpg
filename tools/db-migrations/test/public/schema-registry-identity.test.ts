@@ -596,7 +596,7 @@ test('MIG-1 model-execution tables in the registry are exactly its tables by obj
   );
 });
 
-test('DB-33 the migration journal on this branch is unchanged', () => {
+test('MIG-25 the migration journal on this branch is unchanged', () => {
   const journalPath = path.resolve(
     '../../packages/foundation/db/migrations/meta/_journal.json',
   );
