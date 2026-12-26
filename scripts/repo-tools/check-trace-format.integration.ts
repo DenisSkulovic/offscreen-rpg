@@ -59,8 +59,8 @@ ${NOTHING}
 
 ### Adding
 
-- **DM-1** When two numbers are given, the call returns their sum. (inspection) (for DM-P1)
-  It is exact, as ${LINK} asks.
+- **DM-1** When two numbers are given, the call returns their sum. (inspection)
+  It is exact, as ${LINK} asks. (for DM-P1)
 
 ## Services
 
@@ -310,7 +310,43 @@ test.each<[string, string, string, RegExp]>([
     'a statement that names no promise',
     ' (for DM-P1)',
     '',
-    /DM-1 names no promise it serves/,
+    /DM-1 does not end with the promise it keeps/,
+  ],
+  [
+    'a statement whose promise stands only in code',
+    '(for DM-P1)',
+    '`(for DM-P1)`',
+    /DM-1 does not end with the promise it keeps/,
+  ],
+  [
+    'a statement that goes on after its promise',
+    '(for DM-P1)',
+    '(for DM-P1) and more.',
+    /DM-1 does not end with the promise it keeps/,
+  ],
+  [
+    'a statement that names promises in two places',
+    '(for DM-P1)',
+    '(for DM-P7) (for DM-P1)',
+    /DM-1 names promises in more than one place/,
+  ],
+  [
+    'a promise that links its own set by name',
+    '(../../docs/system/counting.md)',
+    '(REQUIREMENTS.md#adding)',
+    /DM-P1 has no `For:` line that links what it serves/,
+  ],
+  [
+    'a promise with the prefix of another set',
+    PROMISE,
+    `${PROMISE}\n${PROMISE.replace('DM-P1', 'XX-P2')}`,
+    /XX-P2 does not have the prefix of the set/,
+  ],
+  [
+    'an entry among the promises that is none',
+    PROMISE,
+    `${PROMISE}\n- It is also quick.`,
+    /Promises holds an entry that is no promise: "It is also quick\."/,
   ],
   [
     'a statement that names a promise the set does not make',
