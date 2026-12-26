@@ -1,5 +1,6 @@
 /** Which check refused the run. Fixed words only: they are printed by the `migrate` command. */
 export type MigrationRefusal =
+  | 'folder'
   | 'history'
   | 'url'
   | 'url-option'
