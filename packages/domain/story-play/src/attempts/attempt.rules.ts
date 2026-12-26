@@ -28,6 +28,15 @@ export function decideFailureReason(
 type KindOf<T extends (...args: never[]) => Promise<{ kind: string }>> =
   Awaited<ReturnType<T>>['kind'];
 
+/** True when this execution sealed the attempt, however it has ended since (SP-248, SP-51). */
+export const wasSealedBy = (
+  found: { readonly attempt: AttemptRow } | undefined,
+  execution: string,
+): boolean =>
+  found !== undefined &&
+  found.attempt.proposal !== null &&
+  found.attempt.executionRef === execution;
+
 /**
  * The answer of an attempt that is not publishing now: the passage its step already has (SP-82),
  * or a refusal unless this execution sealed it (SP-80). Undefined when it is to be published.

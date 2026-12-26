@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
+import type { ToolScope } from '../../../tools/story-tool.types.js';
 import { StoryErased } from '../../../story/story-play.errors.js';
 import { FileTool } from './file.tool.js';
 import { WorkspaceRefusal } from './workspace.errors.js';
@@ -36,7 +37,11 @@ const texts = createTextStore();
 
 /** The file tools over a workspace holding `notes/a.md`; `refusal` is what a commit throws, `tooLarge` what
  * preparing a change does. */
-async function toolsOver(refusal?: Error, tooLarge?: Error) {
+async function toolsOver(
+  refusal?: Error,
+  tooLarge?: Error,
+  filesRead: ToolScope['filesRead'] = new Map(),
+) {
   const committed: [WriteCall, readonly Change[]][] = [];
   const file: CurrentFile = {
     path: 'notes/a.md',
@@ -75,7 +80,7 @@ async function toolsOver(refusal?: Error, tooLarge?: Error) {
     workspace,
     { openSkills: () => Promise.reject(new Error('there are no skills')) },
     scriptedDatabase().db,
-  ).bind(toolScope);
+  ).bind({ ...toolScope, filesRead });
   const run = async (name: string, input: object) => {
     const binding = bindings.find((b) => b.name === name);
     assert.ok(binding, name);
@@ -162,6 +167,19 @@ it('SP-54 a file that exists is written only after it was read in this turn', as
   await run('read_file', { path: 'notes/a.md' });
   assert.equal((await run('write_file', write)).outcome.kind, 'ok');
   assert.deepEqual(changed(), [['notes/a.md', true]]);
+});
+
+it('SP-54 a file read by an earlier call is written without reading it again, over other tools', async () => {
+  const filesRead: ToolScope['filesRead'] = new Map();
+  const first = await toolsOver(undefined, undefined, filesRead);
+  await first.run('read_file', { path: 'notes/a.md' });
+  // What a later call is given: the list as plain data, in new tools.
+  const listed = [...filesRead];
+  assert.deepEqual(JSON.parse(JSON.stringify(listed)), listed);
+  const given = new Map(structuredClone(listed));
+  const later = await toolsOver(undefined, undefined, given);
+  const write = { path: 'notes/a.md', content: 'new' };
+  assert.equal((await later.run('write_file', write)).outcome.kind, 'ok');
 });
 
 it('SP-72 a move writes the new path and deletes the old in one commit, and a delete only deletes', async () => {

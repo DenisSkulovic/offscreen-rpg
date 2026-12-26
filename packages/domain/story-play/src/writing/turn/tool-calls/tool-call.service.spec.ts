@@ -1,6 +1,6 @@
 // Specification: every call of a turn is run once and recorded; a replayed call is answered from its
 // record, without stored text where none was kept (SP-54, SP-57, SP-69, SP-204, SP-229). The
-// repository and the story are stubs.
+// repository, the attempt and the story are stubs.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import {
@@ -11,8 +11,9 @@ import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
+import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
-import type { ToolScope } from '../../../tools/story-tool.types.js';
+import type { FileRead, ToolScope } from '../../../tools/story-tool.types.js';
 import type { CallRecord, ToolCallRepository } from './tool-call.repository.js';
 import { digestCall } from './tool-call.rules.js';
 import { ToolCallService } from './tool-call.service.js';
@@ -32,7 +33,7 @@ const attempt: RunningAttempt = {
   capMicrousd: 0,
 };
 
-const scope: ToolScope = {
+const scope: Omit<ToolScope, 'filesRead'> = {
   attempt,
   signal: new AbortController().signal,
   own: { collectionId: 'library', edition: 0 },
@@ -61,6 +62,12 @@ interface Case {
   readonly lost?: boolean;
   /** The digest the binding reports of the call it ran. */
   readonly intent?: string;
+  /** This execution has sealed the attempt. */
+  readonly sealed?: boolean;
+  /** The attempt may no longer go on. */
+  readonly withdrawn?: boolean;
+  /** What `echo` and `submit` come to instead of running. */
+  readonly result?: Awaited<ReturnType<LocalToolBinding['invoke']>>;
 }
 
 /** The binding, saying which digest it ran the call under, as a host tool of Agents does. */
@@ -90,6 +97,7 @@ function serviceOver(given: Case = {}) {
   const unrun: unknown[] = [];
   const done: string[] = [];
   let ran = 0;
+  const seen: string[][] = [];
   const found = [...(given.rows ?? [])];
   const records: Pick<ToolCallRepository, keyof ToolCallRepository> = {
     find: () => Promise.resolve(found.shift()),
@@ -101,8 +109,8 @@ function serviceOver(given: Case = {}) {
       saved.push(record);
       return Promise.resolve();
     },
-    attachResult: (_tx, _identity, id) =>
-      Promise.resolve(void done.push(`attach ${id}`)),
+    attachResult: (_tx, _identity, id: string | null) =>
+      Promise.resolve(void done.push(`attach ${String(id)}`)),
   };
   const echo = bindLocalTool(
     {
@@ -119,9 +127,54 @@ function serviceOver(given: Case = {}) {
         : Promise.resolve({ said: input.say });
     },
   );
+  const submit = bindLocalTool(
+    {
+      name: 'submit',
+      description: 'Submits.',
+      kind: 'write',
+      inputSchema: z.strictObject({ say: z.string() }),
+      outputSchema: z.strictObject({ sealed: z.literal(true) }),
+    },
+    (_input, _signal, observe) => {
+      ran += 1;
+      observe({ kind: 'known-applied', receiptRef: 'attempt' });
+      return Promise.resolve({ sealed: true as const });
+    },
+  );
+  /** A tool that notes which files its call was given, and reads one more. */
+  const reading = (files: Map<string, FileRead>): LocalToolBinding => ({
+    ...echo,
+    name: 'read_file',
+    invoke: async (input, context) => {
+      seen.push([...files.keys()]);
+      files.set('b.md', fileRead('b.md'));
+      return await echo.invoke(input, context);
+    },
+  });
+  const resulting = (binding: LocalToolBinding): LocalToolBinding => {
+    const { result } = given;
+    return result === undefined
+      ? binding
+      : {
+          ...binding,
+          invoke: () => {
+            ran += 1;
+            return Promise.resolve(result);
+          },
+        };
+  };
   const { db } = scriptedDatabase();
   const service = new ToolCallService(
-    [{ bind: () => Promise.resolve([reporting(echo, given.intent)]) }],
+    [
+      {
+        bind: ({ filesRead }) =>
+          Promise.resolve([
+            resulting(reporting(echo, given.intent)),
+            resulting(submit),
+            reading(filesRead),
+          ]),
+      },
+    ],
     records,
     {
       prepareText: (content: string) => texts.prepareText(content),
@@ -153,9 +206,25 @@ function serviceOver(given: Case = {}) {
       announceSilently: (storyId: string) =>
         Promise.resolve(void done.push(`announce ${storyId}`)),
     },
+    {
+      hasSealed: () => Promise.resolve(given.sealed ?? false),
+      stopIfWithdrawn: (_attempt, cancellation) => {
+        done.push('permission?');
+        if (given.withdrawn) {
+          cancellation.stop();
+        }
+        return Promise.resolve();
+      },
+    },
   );
-  return { service, saved, unrun, done, ran: () => ran };
+  return { service, saved, unrun, done, seen, ran: () => ran };
 }
+
+const fileRead = (path: string): FileRead => ({
+  path,
+  readAt: '2026-12-01T00:00:00.000Z',
+  modifiedAtRead: '2026-12-01T00:00:00.000Z',
+});
 
 const call = (toolName = 'echo') => ({
   effectKey: 'attempt:e0',
@@ -165,10 +234,19 @@ const call = (toolName = 'echo') => ({
   toolCallId: 'call',
 });
 
-const invoke = async (given: Case, toolName?: string) => {
+const invoke = async (
+  given: Case,
+  toolName?: string,
+  filesRead: readonly FileRead[] = [],
+) => {
   const made = serviceOver(given);
   const bound = await made.service.bind(scope);
-  return { ...made, bound, outcome: await bound.invoke(call(toolName)) };
+  const cancellation = new AttemptCancellation(new AbortController().signal);
+  const answered = await bound.invoke(call(toolName), {
+    cancellation,
+    filesRead,
+  });
+  return { ...made, bound, cancellation, ...answered };
 };
 
 it('SP-57 a call runs, and its result is kept with its row', async () => {
@@ -176,7 +254,7 @@ it('SP-57 a call runs, and its result is kept with its row', async () => {
   const [record] = saved;
   assert.ok(record);
   assert.deepEqual(outcome, { kind: 'ok', output: { said: 'hi' } });
-  assert.deepEqual([...bound.names], ['echo']);
+  assert.deepEqual([...bound.names], ['echo', 'submit', 'read_file']);
   assert.equal(record.state, 'applied');
   assert.equal(record.resultTextId, 'result-text');
 });
@@ -195,7 +273,10 @@ it('SP-57: a call with no stored result is answered by its state alone, and neve
     ['not_invoked', { kind: 'cancelled', effect: 'none' }],
     ['applied', { kind: 'ok', output: 'done' }],
   ] as const) {
-    const { outcome, ran, saved } = await invoke({ rows: [row(state)] });
+    const { outcome, ran, saved } = await invoke(
+      { rows: [row(state)] },
+      'submit',
+    );
     assert.deepEqual(outcome, expected);
     assert.equal(ran(), 0);
     assert.deepEqual(saved, []);
@@ -217,10 +298,13 @@ it('SP-57: a stored result is answered as it was, with a refusal’s named probl
     [{ other: true }, 'applied', synthesized],
     [undefined, 'applied', synthesized],
   ] as const) {
-    const { outcome } = await invoke({
-      rows: [row(state, 'text')],
-      ...(stored !== undefined && { stored: JSON.stringify(stored) }),
-    });
+    const { outcome } = await invoke(
+      {
+        rows: [row(state, 'text')],
+        ...(stored !== undefined && { stored: JSON.stringify(stored) }),
+      },
+      'submit',
+    );
     assert.deepEqual(outcome, expected);
   }
 });
@@ -263,15 +347,16 @@ it('SP-69 the calls of an unused answer are recorded as never run, but not twice
 it('SP-57 SP-204 the result is stored with its row under the story’s lock, after erasure is checked', async () => {
   const { done } = await invoke({});
   assert.deepEqual(done, [
+    'permission?',
     'lock story',
     'erased?',
     'text',
     'row',
-    'attach result-text',
     'announce story',
   ]);
   const erased = await invoke({ erased: true });
   assert.deepEqual(erased.done, [
+    'permission?',
     'lock story',
     'erased?',
     'row',
@@ -295,7 +380,8 @@ it('SP-57 SP-180 a write that left its row although its acknowledgement was lost
     rows: [undefined, row('applied')],
   });
   assert.deepEqual(outcome, { kind: 'ok', output: 'done' });
-  assert.deepEqual(done, ['announce story']);
+  assert.equal(done.at(-1), 'announce story');
+  assert.ok(!done.includes('text'));
   assert.deepEqual(saved, []);
 });
 
@@ -306,9 +392,159 @@ it('SP-57 a row carries the digest the call was run under, or else that of the c
   assert.equal(plain.saved[0]?.inputDigest, digestCall('echo', { say: 'hi' }));
 });
 
-it.todo(
-  'SP-248 a submission already sealed is answered as accepted before the permission is asked',
-);
-it.todo(
-  'SP-249 two copies of one call are answered with the result that was recorded',
-);
+it('SP-248 a submission already sealed is answered as accepted before the permission is asked', async () => {
+  const accepted = { kind: 'ok', output: { sealed: true } };
+  // The Worker stopped between the seal and the record.
+  const unrecorded = await invoke({ sealed: true, withdrawn: true }, 'submit');
+  assert.deepEqual(unrecorded.outcome, accepted);
+  assert.equal(unrecorded.ran(), 0);
+  assert.ok(!unrecorded.done.includes('permission?'));
+  assert.equal(unrecorded.cancellation.isCancelled, false);
+  assert.deepEqual(
+    unrecorded.saved.map((r) => [r.tool, r.state, r.resultTextId]),
+    [['submit', 'applied', 'result-text']],
+  );
+  // It stopped after the record, or lost the acknowledgement of the seal.
+  for (const state of ['applied', 'unknown']) {
+    const recorded = await invoke(
+      {
+        sealed: true,
+        withdrawn: true,
+        rows: [row(state, 'text')],
+        stored: JSON.stringify(accepted),
+      },
+      'submit',
+    );
+    assert.deepEqual(recorded.outcome, accepted, state);
+    assert.ok(!recorded.done.includes('permission?'), state);
+    assert.deepEqual(recorded.saved, [], state);
+  }
+});
+
+it('SP-248 SP-64 without this execution’s seal the permission is asked before a call', async () => {
+  for (const toolName of ['submit', 'echo']) {
+    // Another execution's seal is none of this one's: `hasSealed` is false for it.
+    const other = await invoke({ withdrawn: true }, toolName);
+    assert.equal(other.done[0], 'permission?');
+    assert.equal(other.cancellation.isCancelled, true);
+  }
+  // A submission that was refused stays refused, sealed by a later call or not.
+  const refused = await invoke(
+    { sealed: true, rows: [row('not_invoked')] },
+    'submit',
+  );
+  assert.deepEqual(refused.outcome, { kind: 'cancelled', effect: 'none' });
+});
+
+it('SP-249 a copy that changed nothing attaches nothing to a record already there, and answers from it', async () => {
+  // The first look finds no record; the other copy has recorded by the time this one does.
+  const rows = [undefined, row('applied', 'text')];
+  const stored = JSON.stringify({ kind: 'ok', output: 'the first' });
+  for (const toolName of ['echo', 'made_up']) {
+    const late = await invoke({ rows: [...rows], stored }, toolName);
+    assert.deepEqual(late.outcome, { kind: 'ok', output: 'the first' });
+    assert.deepEqual(late.saved, [], toolName);
+    assert.ok(!late.done.includes('text'), toolName);
+    assert.ok(!late.done.includes('attach result-text'), toolName);
+  }
+});
+
+it('SP-249 the copy whose change was committed attaches its result to the record', async () => {
+  const { outcome, done, saved } = await invoke(
+    { rows: [undefined, row('applied')] },
+    'submit',
+  );
+  assert.deepEqual(outcome, { kind: 'ok', output: { sealed: true } });
+  assert.ok(done.includes('attach result-text'));
+  assert.deepEqual(saved, []);
+});
+
+const cancelled = {
+  outcome: { kind: 'cancelled', effect: 'none' },
+  disposition: { kind: 'known-no-effect' },
+} as const;
+
+it('SP-57 a call cancelled from outside before any effect leaves no record; a withdrawn one does', async () => {
+  const outside = await invoke({ result: cancelled });
+  assert.deepEqual(outside.outcome, cancelled.outcome);
+  assert.deepEqual(outside.saved, []);
+  assert.ok(!outside.done.includes('announce story'));
+  const withdrawn = await invoke(
+    { result: cancelled, withdrawn: true },
+    'submit',
+  );
+  assert.deepEqual(
+    withdrawn.saved.map((r) => r.state),
+    ['not_invoked'],
+  );
+});
+
+it('SP-249 a cancelled copy is answered from the record the other copy left', async () => {
+  const { outcome, saved } = await invoke({
+    result: cancelled,
+    rows: [undefined, row('applied', 'text')],
+    stored: JSON.stringify({ kind: 'ok', output: 'the first' }),
+  });
+  assert.deepEqual(outcome, { kind: 'ok', output: 'the first' });
+  assert.deepEqual(saved, []);
+});
+
+it('SP-57 a read recorded without a result runs again, and its result is stored', async () => {
+  const { outcome, done, ran } = await invoke({
+    rows: [row('applied'), row('applied')],
+  });
+  assert.equal(ran(), 1);
+  assert.deepEqual(outcome, { kind: 'ok', output: { said: 'hi' } });
+  assert.ok(done.includes('attach result-text'));
+});
+
+it('SP-266 while the committed copy’s answer is not stored, the other copy is answered with a plain success', async () => {
+  const { outcome, done } = await invoke(
+    {
+      rows: [undefined, row('applied')],
+      result: {
+        outcome: { kind: 'recoverable', code: 'file-exists' },
+        disposition: { kind: 'known-no-effect' },
+      },
+    },
+    'submit',
+  );
+  assert.deepEqual(outcome, { kind: 'ok', output: 'done' });
+  assert.ok(!done.includes('text'));
+});
+
+it('SP-249 a committed copy without a result to keep still replaces the refusal on the record', async () => {
+  const { done } = await invoke(
+    {
+      rows: [undefined, row('not_invoked', 'text')],
+      result: {
+        outcome: { kind: 'cancelled', effect: 'applied' },
+        disposition: { kind: 'known-applied', receiptRef: 'attempt' },
+      },
+    },
+    'submit',
+  );
+  assert.ok(done.includes('attach null'));
+});
+
+it('SP-54 a call is given the files read and returns them, and keeps none itself', async () => {
+  const made = serviceOver();
+  const bound = await made.service.bind(scope);
+  const cancellation = new AttemptCancellation(new AbortController().signal);
+  const ask = async (effectKey: string, filesRead: readonly FileRead[]) =>
+    await bound.invoke(
+      { ...call('read_file'), effectKey },
+      { cancellation, filesRead },
+    );
+  const first = await ask('attempt:e0', [fileRead('a.md')]);
+  assert.deepEqual(first.filesRead, [fileRead('a.md'), fileRead('b.md')]);
+  await ask('attempt:e1', []);
+  assert.deepEqual(made.seen, [['a.md'], []]);
+});
+
+it('SP-54 a call answered from its record returns the files it was given', async () => {
+  const { filesRead } = await invoke({ rows: [row('applied')] }, 'submit', [
+    fileRead('a.md'),
+  ]);
+  assert.deepEqual(filesRead, [fileRead('a.md')]);
+});
