@@ -54,7 +54,7 @@ describe('FilesPanel', () => {
     expect(screen.getByText('There are no files to show yet.')).toBeVisible();
   });
 
-  it('SWB-14 SWB-15 lists published documents and workspace files, names and text in their own direction', async () => {
+  it('SWB-14 SWB-32 lists published documents and workspace files, names and text in their own direction', async () => {
     show();
     expect(await line('notes/a.md (version 3)')).toBeVisible();
     expect(await line('draft.md (revision 2)')).toBeVisible();
@@ -63,7 +63,7 @@ describe('FilesPanel', () => {
     }
   });
 
-  it('SWB-15 shows the workspace difference of a revision', () => {
+  it('SWB-32 shows the workspace difference of a revision', () => {
     show();
     expect(screen.getByLabelText('Difference of draft.md')).toHaveTextContent(
       '- old line',
@@ -104,7 +104,7 @@ describe('FilesPanel', () => {
     ).toHaveLength(1);
   });
 
-  it('SWB-16 reading more changes keeps the rows and the focus, and takes no second press', async () => {
+  it('SWB-40 reading more changes keeps the rows and the focus, and takes no second press', async () => {
     const more = Promise.withResolvers<undefined>();
     let asked = 0;
     const [added, removed] = [71, 72].map((n) => ({
@@ -140,7 +140,7 @@ describe('FilesPanel', () => {
     expect(asked).toBe(1);
   });
 
-  it('SWB-16 when the last page removes the button, the focus goes to the heading', async () => {
+  it('SWB-40 when the last page removes the button, the focus goes to the heading', async () => {
     pagedChanges();
     show();
     await line('added: a.md');
@@ -153,7 +153,7 @@ describe('FilesPanel', () => {
     });
   });
 
-  it('SWB-16 a further page that fails keeps the earlier rows and says so', async () => {
+  it('SWB-39 a further page that fails keeps the earlier rows and says so', async () => {
     server.use(
       http.get(CHANGES_PATH, ({ request }) =>
         new URL(request.url).searchParams.has('cursor')
@@ -187,7 +187,7 @@ describe('FilesPanel', () => {
     ).toBeVisible();
   });
 
-  it('SWB-15 lists the passage changes, pages them, and says bodies are unavailable', async () => {
+  it('SWB-15 SWB-32 lists the passage changes, pages them, and says bodies are unavailable', async () => {
     pagedChanges();
     show();
     expect(await line('added: a.md')).toBeVisible();
@@ -217,7 +217,7 @@ describe('FilesPanel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('SWB-15 names both paths of a renamed document, literally', async () => {
+  it('SWB-14 SWB-32 names both paths of a renamed document, literally', async () => {
     server.use(
       http.get(CHANGES_PATH, () =>
         HttpResponse.json({

@@ -18,13 +18,13 @@ const show = (storyId: string | undefined) =>
   );
 
 describe('WorkbenchShell', () => {
-  it('SWB-4 shows only the children until the story is known', () => {
+  it('SWB-4 SWB-23 shows only the children until the story is known', () => {
     show(undefined);
     expect(screen.getByText('player')).toBeVisible();
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
   });
 
-  it('SWB-4 a defect in the panels leaves the player in place, says so and is reported once', async () => {
+  it('SWB-31 a defect in the panels leaves the player in place, says so and is reported once', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const reportError = vi.fn();
     vi.stubGlobal('reportError', reportError);

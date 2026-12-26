@@ -164,7 +164,7 @@ describe('StepsPanel', () => {
     expect(screen.getByText('corrupt')).toBeVisible();
   });
 
-  it('SWB-13 shows the exact expense', () => {
+  it('SWB-13 SWB-32 shows the exact expense', () => {
     show();
     expect(screen.getByText('Expense: 1500 microusd')).toBeVisible();
   });
@@ -176,7 +176,7 @@ describe('StepsPanel', () => {
     ).toBeVisible();
   });
 
-  it('SWB-12 shows the admitted configuration as literal text', () => {
+  it('SWB-32 shows the admitted configuration as literal text', () => {
     show();
     expect(
       within(configuration()).getByRole('heading', {
@@ -230,27 +230,78 @@ describe('StepsPanel', () => {
     ).toBeVisible();
   });
 
-  // Not built: the inspection API does not disclose them.
+  it('SWB-32 shows what the model was given and what it answered', () => {
+    show({
+      steps: steps('one', {
+        attempts: [
+          attempt(LATEST, 'published', 'x', {
+            calls: [
+              {
+                input: 'the question',
+                inputContent: 'present',
+                output: 'the answer',
+                outputContent: 'present',
+              },
+            ],
+          }),
+        ],
+      }),
+    });
+    expect(within(attemptRegion()).getByText('the question')).toBeVisible();
+    expect(within(attemptRegion()).getByText('the answer')).toBeVisible();
+  });
+
+  // Not built: the settled total of a running attempt reads as its cost.
   it.fails(
-    'SWB-29 shows the tokens, bookings, allowance, skills, references and context of the attempt',
+    'SWB-35 names the expense of a running attempt as booked so far',
     () => {
-      show();
-      const shown = attemptRegion().parentElement;
-      for (const part of [
-        /input tokens/i,
-        /output tokens/i,
-        /booked/i,
-        /allowance/i,
-        /skills/i,
-        /references/i,
-        /chosen option/i,
-      ]) {
-        expect(shown).toHaveTextContent(part);
-      }
+      show({
+        steps: steps('one', {
+          attempts: [attempt(LATEST, 'running', 'x', { expense: '0' })],
+        }),
+      });
+      expect(attemptRegion()).toHaveTextContent(/so far/);
     },
   );
 
-  it('SWB-10 one status that stays says what the preview lacks, and changes with it', () => {
+  // Not built, these three: the inspection API does not disclose the facts.
+  const panel = () => attemptRegion().parentElement;
+
+  it.fails(
+    'SWB-29 shows the tokens, the reserved amount and the allowance of the attempt',
+    () => {
+      show();
+      expect(panel()).toHaveTextContent(/input tokens/i);
+      expect(panel()).toHaveTextContent(/output tokens/i);
+      expect(panel()).toHaveTextContent(/reserved/i);
+      expect(panel()).toHaveTextContent(/allowance/i);
+    },
+  );
+
+  it.fails(
+    'SWB-33 shows the skills, references and story context of the attempt',
+    () => {
+      show();
+      expect(panel()).toHaveTextContent(/skills/i);
+      expect(panel()).toHaveTextContent(/references/i);
+      expect(panel()).toHaveTextContent(/passage before/i);
+      expect(panel()).toHaveTextContent(/chosen option/i);
+    },
+  );
+
+  it.fails(
+    'SWB-34 shows the times, receipts, dispatches and publication of the attempt',
+    () => {
+      show();
+      expect(panel()).toHaveTextContent(/created/i);
+      expect(panel()).toHaveTextContent(/ended/i);
+      expect(panel()).toHaveTextContent(/receipt/i);
+      expect(panel()).toHaveTextContent(/dispatch/i);
+      expect(panel()).toHaveTextContent(/edition/i);
+    },
+  );
+
+  it('SWB-38 SWB-37 one status that stays says what the preview lacks, and changes with it', () => {
     const shown = show();
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('The preview is unavailable.');
@@ -268,7 +319,7 @@ describe('StepsPanel', () => {
     expect(status).toBeInTheDocument();
   });
 
-  it('SWB-10 labels the preview provisional', () => {
+  it('SWB-36 labels the preview provisional', () => {
     show({ preview: once });
     expect(
       screen.getByRole('heading', { name: 'Live preview (provisional)' }),

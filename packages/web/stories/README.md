@@ -17,9 +17,9 @@ Every file and its job: [files](REQUIREMENTS.md#files). Start with `src/screens/
 
 ## Development
 
-`pnpm test:unit --filter=@offscreen/stories-web` runs the specification tests, each beside its file in `src/` and titled by the `STW` IDs it proves; the `(not built)` statements are todos in the spec of the file that would show them. The built package's exports are tested in `test/public/`.
+`pnpm test:unit --filter=@offscreen/stories-web` runs the specification tests, each beside its file in `src/` and titled by the `STW` IDs it proves; the `(not built)` statements are todos or expected failures in the spec of the file that would show them. The built package's exports are tested in `test/public/`.
 
 ## Known gaps
 
-- `components/next-page.tsx` is a copy of the one in `packages/web/library`; a third package that needs it is the reason to share it.
+- A long Story Prompt at 320 CSS pixels wide and with enlarged text (STW-83) was not demonstrated in a browser, and the announcements (STW-30) were not heard with a screen reader.
 - An unexpected failure does not show the request's reference: the problem schema of `wire.ts` does not read it, as in the other web packages.
