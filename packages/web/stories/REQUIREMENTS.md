@@ -12,7 +12,7 @@ Consumers: `@offscreen/web` (the home, stories, new-story and start pages, and i
 
 ## Promises
 
-- **STW-P1** **The next step is offered, never taken.** Home offers the one step that makes sense: into the only story, to the list, or to a new story. No page takes a person into a story, or away from where they have gone since.
+- **STW-P1** **The next step is offered, never taken.** Home offers the one step that makes sense: into the only story, to the list, or to a new story. No page takes a person into a story, or away from where they have gone since. For a story that has no first passage yet, the step does not have the right name yet.
   For: [home](../../../docs/product/experience/stories-home.md#home), [opening is navigation](../../../docs/product/experience/stories-home.md#invariants).
 - **STW-P2** **Never a false "there is nothing".** Still loading, failed, incomplete and empty are told apart, for a person's stories and for everything that can be chosen for a new one. What was read before stays when a later read fails. My stories does not yet count a start of which nobody knows whether it arrived.
   For: [states of the stories home](../../../docs/product/experience/stories-home.md#states), [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior).
@@ -32,7 +32,7 @@ Consumers: `@offscreen/web` (the home, stories, new-story and start pages, and i
   For: [authentication](../../../docs/system/identity-and-access.md#authentication), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story).
 - **STW-P10** **Everybody can use it.** These pages work by keyboard, with a screen reader, in a narrow window and with enlarged text, and show words in any script correctly.
   For: [accessibility of creation](../../../docs/product/experience/story-creation.md#accessibility), [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
-- **STW-P11** **Developers can try it without a paid model.** On a development system a developer can begin a story that a built-in script writes, or one whose making they can look into afterwards. Nobody else is offered either.
+- **STW-P11** **Developers can try it without a paid model.** On a development system a developer can begin a story that a built-in script writes, or one whose making they can look into, while it is written and afterwards. Nobody else is offered either.
   For: [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-122, SP-140, SP-142).
 - **STW-P12** **The page arrives filled.** Home and the list come with the stories already in them, where the server could read them in time. The pages that show these screens decide nothing about stories themselves.
   For: [Web](../../../apps/web/REQUIREMENTS.md) (WEB-1, WEB-21), [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior).
@@ -45,7 +45,7 @@ The package exports TypeScript source through its export map; consumers import o
 
 | Name                                                            | Kind      | Statements                                               |
 | --------------------------------------------------------------- | --------- | -------------------------------------------------------- |
-| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77                   |
+| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86           |
 | `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84          |
 | `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77                |
 | `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85 |
@@ -69,7 +69,9 @@ Constrained by [home](../../../docs/product/experience/stories-home.md#home) and
 - **STW-1** While the stories are read, Home shows that it is loading; when that fails for any reason, it says that the stories are unavailable and offers a retry.
   In neither case does it offer Begin or an empty state.
   Stories read before a failed refresh stay, with a notice that they may be out of date. (for STW-P2)
-- **STW-2** When the read succeeds, Home offers one dominant action: Continue into the story when there is exactly one, My stories when there are several, and Begin a story when there are none. (for STW-P1)
+- **STW-2** When the read succeeds, Home offers one dominant action: Continue into the story when there is exactly one, My stories when there are several, and Begin a story when there are none.
+  Until STW-86 is built, Continue also stands for a story without a first passage. (for STW-P1)
+- **STW-86** When the only story has no first passage yet, Home says that it is being written or that its opening failed, and leads to it, without calling that Continue or Open. (not built) (for STW-P1, STW-P7)
 - **STW-3** While a start is unresolved, Home offers to check that start instead of offering Begin.
   Without it, Home would offer a step that New Story then refuses, and the person would not learn of the open start. (for STW-P1, STW-P7)
 - **STW-54** While a start is unresolved, Home still offers the way into the stories that there are. (not built) (for STW-P1)
@@ -97,8 +99,8 @@ Constrained by [beginning](../../../docs/product/experience/story-creation.md#be
 
 - **STW-12** Beginning has one way in, the Story Prompt, and never asks for a title, character, profession, rules family, Storyteller profile, mode, review or creative settings before starting.
   A participant may choose a profile, but never has to; the developer's checkboxes (STW-48) are offers, never questions. (for STW-P4)
-- **STW-11** The Story Prompt field keeps the text exactly as typed, and says when it is over the bound that [Stories](../../domain/stories/REQUIREMENTS.md) gives, counted in UTF-16 code units.
-  When Begin is pressed while the text is blank or over the bound, nothing is sent; the field says what is wrong and takes the focus, until the text is right. (for STW-P5, STW-P10)
+- **STW-11** The Story Prompt field keeps the text exactly as typed, and says when it is over the bound that [Stories](../../domain/stories/REQUIREMENTS.md) gives, in UTF-16 code units.
+  When Begin is pressed with a blank or too long text, nothing is sent and the field takes the focus; it says what is wrong until the text is right. (for STW-P5, STW-P10)
 - **STW-41** Where the start is refused while its form is shown, the Story Prompt and the selection stay in it exactly as typed, because the server keeps nothing of a refused start ([SP-19](../../domain/story-play/REQUIREMENTS.md#starting-a-story)). (for STW-P5)
 - **STW-71** If a start is refused when its form is no longer there, after a reload or after the participant left, its Story Prompt, edited storyteller prompt and selection can still be found on New Story. (not built)
   Its record goes with the refusal, and nothing else holds them. (for STW-P5)
@@ -118,7 +120,7 @@ Presets, Storytellers and collections are each chosen in a window over the form.
   The form names who will write, the chosen one or the default, or says that one must be chosen, and says when its text was edited. (for STW-P4, STW-P5)
 - **STW-62** A choice of a Storyteller is kept, and sent with the start, even when a later read no longer lists the profile.
   Without it, another Storyteller would write than the one chosen, where the server now refuses the start. (for STW-P5)
-- **STW-46** The viewed Storyteller's instructions stand in a text area named Storyteller prompt, where they can be edited freely and restored; Select takes the text as it stands.
+- **STW-46** The viewed Storyteller's instructions stand in a text area named Storyteller prompt, where they can be edited freely and set back to the Storyteller's own; Select takes the text as it stands.
   The window states the text's size against its bound, and Select is disabled while the text is blank or beyond it. (for STW-P4, STW-P5)
 - **STW-65** Edits to a Storyteller's prompt survive viewing another while the window is open, and opening it again shows the text chosen.
   That Storyteller stays listed and viewable, though a later read drops it, while its edited text is the choice or that window is open.
@@ -253,7 +255,7 @@ Stories Web is exactly these files ([what this section is](../../../.agents/rule
 | `storyteller-choice.ts`              | Decisions about a Storyteller: whether its text was edited, which are shown, whether Select takes it, and who writes (STW-43, STW-46, STW-47, STW-59, STW-62, STW-65).                 | React, or choosing and editing (`components/storyteller-picker.tsx`)                                                          |
 | `wire.ts`                            | The answers this package parses itself: the problem body with its maximum, a command's acknowledgement and the developer capabilities (STW-24, STW-48, STW-69).                        | Schemas the owning packages export                                                                                            |
 | `components/developer-options.tsx`   | The developer's checkboxes that are offered, with the note that a scripted run is not live (STW-48).                                                                                   | Reading the offers (`hooks/use-start-draft.ts`)                                                                               |
-| `components/home-entry.tsx`          | The one dominant action the stories read support: Continue, My stories or Begin (STW-2).                                                                                               | Reading stories, or when no action is offered (`screens/home-screen.tsx`)                                                     |
+| `components/home-entry.tsx`          | The one dominant action the stories read support: Continue, My stories or Begin (STW-2, STW-86).                                                                                       | Reading stories, or when no action is offered (`screens/home-screen.tsx`)                                                     |
 | `components/offered-actions.tsx`     | The actions the server offers for a start: the retry with why it did not go, Open, or the way to send the same start again (STW-20, STW-22, STW-24, STW-25, STW-78, STW-80).           | Reading the start (`screens/launch-status-screen.tsx`)                                                                        |
 | `components/picker-choices.tsx`      | A catalogue inside a picker's window: the list beside the viewed item's details with its Select, or its reading state (STW-42, STW-43, STW-45, STW-60).                                | What the items are (`components/story-preset-picker.tsx`, `components/storyteller-picker.tsx`)                                |
 | `components/picker-window.tsx`       | The window every New Story picker opens, with its button; what it holds starts afresh at each opening (STW-42 to STW-45).                                                              | What stands in it (the pickers)                                                                                               |
@@ -341,6 +343,7 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 - **Defect:** what the participant wrote and chose is lost when a start is refused after its form is gone: when it was sent again after a reload, or when the participant left New Story before the first answer. They then read the reason, and the form is empty. The [prompts are never lost on their way](../../../docs/product/experience/story-creation.md#invariants), and Story Play relies on the browser to keep them (SP-19). Decides: the tech lead, how. Waits: STW-P5, STW-71.
 - **Defect:** when a retry of the opening is refused because the allowance is used up or writing is paused, the screen says only that the retry was refused. The [product](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much) wants the person to be told. The words exist for a start. Decides: the tech lead, when. Waits: STW-P7, STW-80.
 - **Defect:** while a start is unresolved, Home shows only the way to check it, and neither Continue nor My stories, although the person has [stories to go back to](../../../docs/product/experience/stories-home.md#home). The header still leads to the list. Decides: the tech lead, when. Waits: STW-P1, STW-54.
+- **Defect:** Home says Continue for an only story that is still being started or whose opening failed. The product calls the first [neither a draft nor a playable story](../../../docs/product/experience/stories-home.md#my-stories) and wants an [honest next action](../../../docs/product/experience/stories-home.md#home). Recommended: "See how it is going", and "Try the opening again" after a failure. Decides: the tech lead, when. Waits: STW-P1, STW-86.
 - **Defect:** My stories says nothing of a start whose outcome is not known, and can say "No stories yet" over it. The product counts such a start among those [being started](../../../docs/product/experience/stories-home.md#my-stories), and shows the empty state only when there is [verifiably none](../../../docs/product/experience/stories-home.md#states). Recommended: the notice of Home, above the list. Decides: the tech lead, when. Waits: STW-P2, STW-84.
 - **Defect:** when the opening failed, the status screen says that it failed and not why, although the server reports the reason and the [story's own screen](../story-play/REQUIREMENTS.md) shows it (SPW-17, SPW-49). Decides: the tech lead, when. Waits: STW-P7, STW-85.
 - **Defect:** after one failed read a start is followed again only when the participant presses Check status, comes back to the window, or the connection returns. Decides: the tech lead, when. Waits: STW-P7, STW-82.
@@ -348,9 +351,7 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 
 ### Questions for the owner
 
-- **Needs a decision:** what does Home offer when the only story is still being started, or its opening failed? The [product](../../../docs/product/experience/stories-home.md#home) says Continue for exactly one story, and calls only a story with a first passage playable. Home says Continue in every case, and the story then shows how far it is. Recommended: keep the step and call it Open until the first passage is there. Waits: STW-2.
-
-When a start is shown as [taking longer than expected](../../../docs/product/policies/responsiveness.md#required-behavior) is already asked there for the whole product.
+No new question was found. When a start is shown as [taking longer than expected](../../../docs/product/policies/responsiveness.md#required-behavior) is already asked there for the whole product.
 
 ### For the tech lead to find out
 
