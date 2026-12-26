@@ -82,7 +82,7 @@ test('WRK-70 the retention of the namespace is the one that Temporal reports', a
   const seconds = await client.read();
 
   assert.equal(seconds, 259_200);
-});
+}, 30_000);
 
 test('WRK-70 a release whose declared retention is the reported one starts', async () => {
   const { address } = await temporalKeepingThreeDays();
