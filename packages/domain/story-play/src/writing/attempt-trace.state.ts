@@ -18,8 +18,6 @@ export interface RunEnd {
   readonly outcome: 'published' | 'failed' | 'left';
   readonly reason?: string | undefined;
   readonly turnCode?: TurnCode | undefined;
-  /** The end was found recorded already, so it gets no span (SP-257). */
-  readonly foundEnded?: true | undefined;
 }
 
 export class AttemptTraceState {
@@ -46,9 +44,6 @@ export class AttemptTraceState {
     end: RunEnd,
     refused: readonly RefusedCall[],
   ): void {
-    if (end.foundEnded === true) {
-      return;
-    }
     this.under(planned, () => {
       for (const call of refused) {
         this.writeRefused(call);

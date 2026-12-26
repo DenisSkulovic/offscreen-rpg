@@ -81,6 +81,4 @@ export interface EndedAttempt {
   readonly outcome: PublishOutcome;
   /** Absent when there is no such attempt. */
   readonly storyId?: string;
-  /** This call published or fenced the attempt; a repeat only reads what an earlier one did (SP-224). */
-  readonly endedAttempt: boolean;
 }

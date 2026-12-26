@@ -304,22 +304,22 @@ export class AttemptService {
     const { tx } = funding;
     const storyId = await this.records.findStoryId(tx, attemptId);
     if (storyId === undefined) {
-      return { outcome: { state: 'refused' }, endedAttempt: false };
+      return { outcome: { state: 'refused' } };
     }
     await this.access.lockStory(tx, storyId);
     const row = await this.records.lockWithStep(tx, attemptId);
     if (row === undefined) {
-      return { outcome: { state: 'refused' }, storyId, endedAttempt: false };
+      return { outcome: { state: 'refused' }, storyId };
     }
 
     const settled = settledOutcome(row.attempt, row.step, execution);
     if (settled !== undefined) {
-      return { outcome: settled, storyId, endedAttempt: false };
+      return { outcome: settled, storyId };
     }
     const actor = { userId: row.attempt.actorId };
     if (!(await this.access.mayPlay(tx, actor, storyId))) {
       await this.fence(funding, row, execution);
-      return { outcome: { state: 'fenced' }, storyId, endedAttempt: true };
+      return { outcome: { state: 'fenced' }, storyId };
     }
     const passage = await this.publishInTransaction(funding, row, {
       attemptId,
@@ -327,7 +327,7 @@ export class AttemptService {
       deliver,
     });
     const outcome = { state: 'published', passage } as const;
-    return { outcome, storyId, endedAttempt: true };
+    return { outcome, storyId };
   }
 
   /** The participant may no longer play: nothing is published and the money is closed as failed (SP-85). */
@@ -382,17 +382,18 @@ export class AttemptService {
   /** A published or fenced step changes what the readers see (SP-180); the call that ended it reports it (SP-224). */
   private async tellPublication(
     attemptId: string,
-    { outcome, storyId, endedAttempt }: EndedAttempt,
+    { outcome, storyId }: EndedAttempt,
     tally: Readonly<CallTally> | undefined,
   ): Promise<void> {
-    const { state } = outcome;
+    const { state, foundEnded } = outcome;
     if (
       storyId !== undefined &&
       (state === 'published' || state === 'fenced')
     ) {
       await this.host.announceSilently(storyId);
     }
-    if (endedAttempt) {
+    // Either state is one this call made, unless it says the attempt was found ended.
+    if ((state === 'published' || state === 'fenced') && foundEnded !== true) {
       await this.reportEnd(
         attemptId,
         state === 'fenced'

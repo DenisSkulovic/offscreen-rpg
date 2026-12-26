@@ -39,7 +39,10 @@ export type AttemptEnd =
   | { readonly state: 'left'; readonly reason: string };
 
 /** An end, with what the turn's span says beyond it (SP-223). */
-type TracedEnd = RunEnd & { readonly end: AttemptEnd };
+type TracedEnd = RunEnd & {
+  readonly end: AttemptEnd;
+  readonly foundEnded?: true | undefined;
+};
 
 /** An attempt whose turn can be taken: the turn as plain data, and what its steps work with here. */
 interface PreparedAttempt {
@@ -145,7 +148,7 @@ export class WritePassageService {
     const ended = await trace.under(span, () =>
       this.recordFailure(attempt, reason),
     );
-    trace.write(span, ended, []);
+    this.writeSpan(trace, span, ended, []);
     return { kind: 'end', end: ended.end };
   }
 
@@ -207,8 +210,20 @@ export class WritePassageService {
         ? this.publish(attempt, tally)
         : this.recordFailure(attempt, finished.reason, tally),
     );
-    trace.write(span, { ...ended, turnCode }, refused);
+    this.writeSpan(trace, span, { ...ended, turnCode }, refused);
     return ended.end;
+  }
+
+  /** An end that was found recorded already gets no span (SP-257). */
+  private writeSpan(
+    trace: AttemptTraceState,
+    span: PlannedSpan,
+    ended: TracedEnd,
+    refused: FinishedTurn['refused'],
+  ): void {
+    if (ended.foundEnded !== true) {
+      trace.write(span, ended, refused);
+    }
   }
 
   /** An attempt already sealed or published is published once, or answers its passage (SP-82, SP-175). */

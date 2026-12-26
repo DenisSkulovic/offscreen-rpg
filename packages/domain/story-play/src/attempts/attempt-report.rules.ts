@@ -31,7 +31,7 @@ export function describeAttemptEnd(
 }
 
 /** The model calls sent or possibly sent, and what Usage has settled of them (SP-227). */
-export function calculateAttemptTotals(
+function calculateAttemptTotals(
   calls: readonly AttemptView[],
 ): Pick<
   AttemptEndReport,
