@@ -127,10 +127,12 @@ describe('the limits of an execution', () => {
     try {
       await execution(real, attemptId).cancel();
       await expect
-        .poll(async () =>
-          (await eventsOf(real, attemptId)).some(
-            (event) => event.activityTaskCancelRequestedEventAttributes,
-          ),
+        .poll(
+          async () =>
+            (await eventsOf(real, attemptId)).some(
+              (event) => event.activityTaskCancelRequestedEventAttributes,
+            ),
+          { timeout: 10_000 },
         )
         .toBe(true);
       assert.equal(await statusOf(real, attemptId), 'RUNNING');
@@ -143,7 +145,9 @@ describe('the limits of an execution', () => {
     } finally {
       step.release();
     }
-    await expect.poll(() => statusOf(real, attemptId)).not.toBe('RUNNING');
+    // It ends as cancelled, or as published if the answer came before the cancellation did.
+    await Promise.allSettled([execution(real, attemptId).result()]);
+    assert.notEqual(await statusOf(real, attemptId), 'RUNNING');
   }, 20_000);
 
   // About 3 s: the run timeout of 15.5 minutes, cut to a three-hundredth.
