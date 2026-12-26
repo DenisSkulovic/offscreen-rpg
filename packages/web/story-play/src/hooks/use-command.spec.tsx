@@ -23,7 +23,7 @@ import {
 import { breakStorage } from '../../test/fixtures/storage';
 import { server } from '../../test/server';
 import { type CommandBody, storyViewOptions } from '../queries';
-import { type Command, useCommand } from './use-command';
+import { useCommand } from './use-command';
 
 const CHOICE = 'passages/1/choice';
 const choose: CommandBody = {
@@ -578,15 +578,9 @@ describe('useCommand: resolving a record', () => {
   });
 });
 
-/** Optional only while the hook does not offer it. */
-function pressSendAgain(result: Screen) {
-  const command: Command & { sendAgain?: () => void } = result.current.command;
-  command.sendAgain?.();
-}
-
 function sendAgain(result: Screen) {
   act(() => {
-    pressSendAgain(result);
+    result.current.command.sendAgain();
   });
 }
 
@@ -598,8 +592,8 @@ describe('useCommand: sending again', () => {
     const sent = servePost(CHOICE, answer.respond);
     const { result, client } = await commandOnScreen();
     act(() => {
-      pressSendAgain(result);
-      pressSendAgain(result);
+      result.current.command.sendAgain();
+      result.current.command.sendAgain();
     });
     await waitFor(() => {
       expect(sent).toHaveLength(1);
