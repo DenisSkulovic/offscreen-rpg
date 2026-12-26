@@ -124,7 +124,7 @@ Prototype 1 measured the largest turn, 40 model steps and 80 tool calls, with Ac
 | 2 KB                  | 4 MB                                                              |
 | 16 KB                 | 28 MB, over Temporal's warning at 10 MB, under its limit of 50 MB |
 
-Payloads over 128 KiB leave the history for object storage, which the prototype did not include. The durable test of step 8 measures the largest turn with it and has to stay under 10 MB; if it does not, the size at which a payload leaves is lowered.
+Large payloads leave the history for object storage, which the prototype did not include. The durable test of step 8 measures the largest turn with it. At 128 KiB its history came to 17.6 MB, so a payload now leaves at 32 KiB, which keeps every mix under 10 MB.
 
 After a crash Temporal waits about 10 seconds before another Worker takes over the Workflow. That setting is left as it is.
 

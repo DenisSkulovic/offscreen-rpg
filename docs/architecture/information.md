@@ -29,7 +29,7 @@ PostgreSQL is the one authoritative store, and each kind of data has one owning 
 | --- | --- | --- | --- | --- |
 | Search text and chunks | Committed document versions | PostgreSQL (`collection_search_text`, `collection_search_chunk`, `collection_indexed_edition`) | Rebuilt from content; never authority | the collection's stored texts |
 | Workflow history | Story Play workflow execution | Temporal, with every payload encrypted by the shared codec | Kept for the namespace's retention period | story-play tables |
-| Large workflow payloads | Encrypted payloads over 128 KiB, replaced in history by a reference | Object storage | Write-once, addressed by content hash | story-play tables |
+| Large workflow payloads | Encrypted payloads over 32 KiB, replaced in history by a reference | Object storage | Write-once, addressed by content hash | story-play tables |
 | Progress hints | A publication or status change | Redis publish and subscribe | Not stored; a missed hint is recovered by the next read | story-play tables |
 | Development writing previews | The Storyteller's in-progress text | Redis publish and subscribe, on a separate Redis user | Not stored; development inspection only | story-play tables |
 | Rate-limit counts | Requests per client in the current window, shared by all API processes | Redis | Expire with their window; without Redis each process counts alone | API |

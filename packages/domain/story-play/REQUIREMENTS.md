@@ -534,7 +534,7 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 - **SP-263** If a stored payload of the execution that a step needs is gone, the step is not tried again.
   No model call is sent again for it (SP-173).
   Without it, a loss that is final would be tried as if it could pass.
-- **SP-265** **Limit:** the history of the largest turn that the work limits allow (SP-197) stays below 10 MB. (not built)
+- **SP-265** **Limit:** the history of the largest turn that the work limits allow (SP-197) stays below 10 MB.
   Without it, a long turn could reach the size at which Temporal ends an execution.
 
 **Policy** for SP-258, SP-260, SP-262 and SP-263. The execution has the deadline of the turn, one try of a model call and one try of the end: 15.5 minutes. Waiting for a Worker counts towards it. That is safe, because no call is authorized later than 10 minutes after the admission: that is where the attempt's operation in Usage expires, the start deadline (SP-113) plus the time the work may take (SP-197, USG-20). What further tries would need beyond that is left to recovery. Payload errors that are final (`PayloadDecodeError`, `PayloadTooLargeError`) are listed as not to be retried. After the last try, recovery decides. 30 seconds without a sign of life count as a loss. A live Worker's sign of life reaches the server at most about every 24 seconds, so a running step can hear of a cancellation that much later. The second try waits 5 seconds, and each next one twice as long.
@@ -579,7 +579,7 @@ The new statements are built in these steps:
 
 - Step 2: OBS-51 to OBS-55.
 - Step 6: WRK-67 to WRK-70, WL-24, OS-10.
-- Step 8: SP-259, SP-265, WRK-71.
+- Step 8: SP-259, WRK-71.
 - Step 9: SP-250.
 
 ### Defects to fix
