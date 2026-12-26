@@ -15,9 +15,9 @@ Consumers: none yet.
 
 ## Promises
 
-- **MQ-P1** **A broker is ready when the first work needs one.** It is turned on with one value, keeps its messages when it is restarted, and one check shows that a message goes through. This is not built yet.
+- **MQ-P1** **A place for messages is ready when the first work needs one.** One program can leave a message there for another. An environment turns it on with a single setting, it keeps the messages that their sender asked it to keep when it restarts, and one check shows that a message goes through. This is not built yet.
   For: [background work by its kind](../../../../docs/decisions/0015-background-work-mechanisms.md#decision), [kept for later consumers](../../../../work/backlog/platform-estate-simplification/PROPOSAL.md), [admitted work survives](../../../../docs/system/durability-and-recovery.md#required-behavior).
-- **MQ-P2** **Each program reaches only its own messages.** No program holds the key to the whole broker, and nobody outside gets to it. This is not built yet.
+- **MQ-P2** **Each program reaches only its own messages.** No program holds the key to all of them, and nobody outside gets to it. This is not built yet.
   For: [least secret per process](../../../../docs/system/security-boundaries.md#invariants), [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries).
 
 ## Interface
@@ -53,8 +53,7 @@ None: the broker answers with the errors of AMQP, which its consumer handles.
 
 ### Who gets in, and to what
 
-- **MQ-2** The administrator's credential is made by the operator and given to no application. (not built) (for MQ-P2)
-- **MQ-3** Each consumer gets a user of its own from a Secret, with rights on its own virtual host only. (not built) (for MQ-P2)
+- **MQ-3** Each consumer gets a user of its own from a Secret, with rights on its own virtual host only; the administrator's credential, which the operator makes, goes to no application. (not built) (for MQ-P2)
 - **MQ-4** The broker and its management interface are reachable only inside the cluster. (not built) (for MQ-P2)
 
 ## Services
@@ -88,9 +87,9 @@ None: what is lost or repeated between a sender and a consumer is stated in the 
 
 | Concern                   | Answer                                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | MQ-2, MQ-3, MQ-4                                                                                                      |
+| Authorization             | MQ-3, MQ-4                                                                                                            |
 | Untrusted input           | None: only our own programs reach the broker (MQ-4), and there is none yet.                                           |
-| Secrets and personal data | MQ-2, MQ-3; whether a message may hold private text is decided with the first consumer.                               |
+| Secrets and personal data | MQ-3; whether a message may hold private text is decided with the first consumer.                                     |
 | Concurrent calls          | None: how messages are shared among takers is set with the first consumer.                                            |
 | Repetition and retry      | None: delivery is [at least once](../../../../docs/decisions/0015-background-work-mechanisms.md); the consumer copes. |
 | A dependency fails        | None: the broker depends on no other service.                                                                         |

@@ -14,13 +14,13 @@ Consumers: Web, the API and the Worker, which send to it, and the operator, who 
 
 ## Promises
 
-- **OBR-P1** **When the cluster is lost, what happened in it can still be read.** Nothing that is reported stays only inside it. This is not built yet.
+- **OBR-P1** **When the cluster is lost, what happened in it can still be read.** Reports are sent out of it at once and none is kept only inside; what was still waiting to be sent is lost. This is not built yet.
   For: [release telemetry leaves the cluster](../../../../docs/decisions/0013-opentelemetry.md#consequences), [release environment](../../../../work/backlog/release-environment/PROPOSAL.md), [the telemetry of Kind](../../../kind/REQUIREMENTS.md) (KND-9).
 - **OBR-P2** **An operator sees all parts in one place.** The programs, the services under them and the machines all report there, each under the name of its environment. This is not built yet.
   For: [useful diagnostic coverage](../../../../docs/system/observability-and-operability.md#telemetry), [navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry), [the application chart](../../charts/storyhand/REQUIREMENTS.md) (WL-12).
 - **OBR-P3** **Nothing private leaves the cluster this way.** Only what was declared beforehand is sent on, and only the one part that has to read files of a machine may do so. This is not built yet.
   For: [no private content in ordinary telemetry](../../../../docs/system/privacy-and-data-lifecycle.md#invariants), [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants), [least secret per process](../../../../docs/system/security-boundaries.md#invariants).
-- **OBR-P4** **A backend that is down harms nobody.** What cannot be sent waits a little and is then dropped, and the loss is counted. This is not built yet.
+- **OBR-P4** **Trouble with the reports harms nobody.** When the place that stores them is down, no program waits. What cannot be sent is held a little, then dropped, and the loss is counted. This is not built yet.
   For: [best effort](../../../../docs/system/observability-and-operability.md#best-effort), [telemetry cannot exhaust resources](../../../../docs/system/performance-and-capacity.md#invariants).
 
 ## Interface
@@ -49,10 +49,10 @@ None: a program that cannot send loses only that signal ([Observability](../../.
 
 ### Gathering
 
-- **OBR-1** One OpenTelemetry Collector takes OTLP from every application, at the endpoint that WL-12 gives them. (not built) (for OBR-P2)
+- **OBR-1** One OpenTelemetry Collector takes OTLP from every application, at the endpoint that the application chart gives them (WL-12). (not built) (for OBR-P2)
 - **OBR-2** The Collector also gathers what the cluster knows: the state of its objects, the metrics of its machines, containers and platform services, and the logs of containers. (not built)
   Without it, a database that is full or a program that is killed would not show. (for OBR-P2)
-- **OBR-6** Where reading the logs of containers needs a path of the machine, only that collector gets it, in a namespace of its own that is listed with the reason as an exception to KUB-22. (not built) (for OBR-P3)
+- **OBR-6** Where reading the logs of containers needs a path of the machine, only that collector gets it, in a namespace of its own, listed with the reason as an exception to the restricted Pod Security of all others (KUB-22). (not built) (for OBR-P3)
 
 ### Sending on
 

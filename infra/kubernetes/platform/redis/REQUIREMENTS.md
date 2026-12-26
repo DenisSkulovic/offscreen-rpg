@@ -18,8 +18,8 @@ Consumers: the API and the Worker.
   For: [losing a derived copy loses no truth](../../../../docs/system/data-integrity.md#invariants), [erasure](../../../../docs/system/privacy-and-data-lifecycle.md#erasure), [Cache](../../../../packages/foundation/cache/REQUIREMENTS.md) (CA-P1).
 - **RDS-P2** **Each program can do there only what it needs.** Nobody gets in without a name and a password, and nothing but the API and the Worker reaches it. This is not built yet.
   For: [least secret per process](../../../../docs/system/security-boundaries.md#invariants), [separate Redis users](../../../../docs/decisions/0009-redis-progress-hints.md#decision), [Cache](../../../../packages/foundation/cache/REQUIREMENTS.md) (CA-P5).
-- **RDS-P3** **The programs meet the Redis that they were tested with.** It has the version of the one in development and allows what the API needs for its shared limits; one check shows that it answers. This is not built yet.
-  For: [environment parity](../../../../docs/system/compatibility-and-delivery.md#environment-parity), [the API](../../../../apps/api/REQUIREMENTS.md) (API-29).
+- **RDS-P3** **The programs meet the Redis that they were tested with.** It has the version of the one in development and allows what they need: to tell open pages that something changed, and to count the requests of all copies of the API together. One check shows that it answers. This is not built yet.
+  For: [environment parity](../../../../docs/system/compatibility-and-delivery.md#environment-parity), [the API](../../../../apps/api/REQUIREMENTS.md) (API-29), [progress hints](../../../../docs/decisions/0009-redis-progress-hints.md#decision).
 
 ## Interface
 
@@ -57,9 +57,10 @@ None: Redis answers with its own errors, which [Cache](../../../../packages/foun
 ### Who gets in, and to what
 
 - **RDS-2** Every connection logs in as a named user whose password comes from a Secret; the default user is off. (not built) (for RDS-P2)
-- **RDS-5** Redis takes connections only from the API and the Worker. (not built) (for RDS-P2)
-- **RDS-7** The user of the API may run the shared count of requests (`MULTI`, `EXEC`, `INCR`, `PEXPIRE`, `PTTL`), and no command that the API does not use, as the `cache` user [in development](../../../development/README.md#optional-redis-service). (not built)
-  Without the count, each copy of the API would keep its own limit. (for RDS-P2, RDS-P3)
+- **RDS-5** Redis takes connections only from the API, the Worker, its release test and the Collector of OBR-2. (not built) (for RDS-P2)
+- **RDS-7** The API's user may count requests, and send and hear the notices of a changed story, and the Worker's may send them; neither may do more. (not built)
+  In development, [`cache`](../../../development/README.md#optional-redis-service) may do all of it.
+  Without them, limits are not shared, and open pages miss a new passage. (for RDS-P2, RDS-P3)
 
 ## Services
 
@@ -97,7 +98,7 @@ None: everything in Redis may be lost (RDS-3, RDS-4), and what a program does th
 | Concurrent calls          | None: Redis runs one command after the other, and `MULTI` keeps a count whole.                                        |
 | Repetition and retry      | None: nothing is sent again by itself ([Cache](../../../../packages/foundation/cache/REQUIREMENTS.md)).               |
 | A dependency fails        | None: Redis depends on no other service.                                                                              |
-| Atomicity                 | None: the count of the API is one `MULTI` (RDS-7), and nothing else here belongs together.                            |
+| Atomicity                 | None: the API counts in one step of its own (`MULTI`), and nothing else here belongs together.                        |
 | Retention and erasure     | RDS-3, RDS-4                                                                                                          |
 | Telemetry                 | None: the counts of the server are gathered by the [release observability](../observability/REQUIREMENTS.md) (OBR-2). |
 | Paid or external calls    | None: Redis calls nobody.                                                                                             |

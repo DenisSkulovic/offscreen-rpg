@@ -14,9 +14,9 @@ Consumers: the API and the Worker, through the [application chart](../../charts/
 
 ## Promises
 
-- **TMP-P1** **A passage that is being written is not forgotten.** Its progress is kept in the database, so it survives a restart and a new version of this server. One check shows that the server answers. This is not built yet.
+- **TMP-P1** **A passage that is being written is not forgotten.** Its progress is kept in the database, so it survives when Temporal is restarted or gets a new version, which is the one tried in development. One check shows that Temporal answers. This is not built yet.
   For: [admitted work survives](../../../../docs/system/durability-and-recovery.md#required-behavior), [0008](../../../../docs/decisions/0008-temporal-durable-execution.md#decision), [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md).
-- **TMP-P2** **What a person erased goes from here too.** The record of finished work deletes itself after a set time, so that nothing of an erased story is left after a week. This is not built yet.
+- **TMP-P2** **What a person erased goes from here too.** The record of finished work deletes itself after a set time, so that nothing of an erased story is left here after a week; the copies in the backups of the database follow later (PG-20). This is not built yet.
   For: [the bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), [0016](../../../../docs/decisions/0016-histories-lapse.md#decision), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-67 to WRK-70).
 - **TMP-P3** **Only our own programs can give it work.** Nobody outside can start, stop or look at the writing of a story. This is not built yet.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md#for-the-tech-lead-to-find-out).
@@ -27,12 +27,12 @@ None of it is built.
 
 ### Offers
 
-| Name                                                          | Kind      | Statements   |
-| ------------------------------------------------------------- | --------- | ------------ |
-| `temporal-frontend.temporal.svc:7233`                         | Service   | TMP-1, TMP-4 |
-| The namespace `storyhand`                                     | namespace | TMP-3        |
-| The web interface, where the values turn it on                | Service   | TMP-5        |
-| `helmfile --environment <name> --selector name=temporal test` | command   | TMP-6        |
+| Name                                                          | Kind      | Statements          |
+| ------------------------------------------------------------- | --------- | ------------------- |
+| `temporal-frontend.temporal.svc:7233`                         | Service   | TMP-1, TMP-4, TMP-8 |
+| The namespace `storyhand`                                     | namespace | TMP-3               |
+| The web interface, where the values turn it on                | Service   | TMP-4               |
+| `helmfile --environment <name> --selector name=temporal test` | command   | TMP-6               |
 
 ### Errors
 
@@ -45,28 +45,29 @@ None: the errors of the server reach the API and the Worker through Temporal's o
 | `services.temporal.mode`                       | No       | [Rendering](../../REQUIREMENTS.md) (KUB-5)                               | TMP-1      |
 | Each namespace and how long it keeps a history | Yes      | The [Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-68 to WRK-70) | TMP-3      |
 | The number of history shards                   | Yes      | Nothing                                                                  | TMP-7      |
-| Whether the web interface runs                 | No       | Nothing                                                                  | TMP-5      |
+| Whether the web interface runs                 | No       | Nothing                                                                  | TMP-4      |
 
 ## Required behavior
 
 ### Keeping its state
 
-- **TMP-1** The upstream Temporal server, from its own chart at a pinned version, keeps histories and their search in PostgreSQL and in no other store. (not built)
+- **TMP-1** The upstream Temporal server keeps histories and their search in PostgreSQL and in no other store. (not built)
   Without it, a second database would have to be run, secured and backed up. (for TMP-P1)
+- **TMP-8** The version of the Temporal server is pinned, and equals that of the server inside the [development Temporal](../../../development/README.md#optional-temporal-service) in its first two numbers. (not built)
+  Every version so far begins with 1, so the first number alone would say nothing. (for TMP-P1)
 - **TMP-2** Apply creates and upgrades the tables of Temporal before the server version that needs them; if that step fails, the server is not upgraded. (not built) (demonstration)
   Without it, a new server could stop on tables that it does not know, and with it all writing. (for TMP-P1)
 - **TMP-6** The `helm test` of the release reaches the health check of the server. (not built) (for TMP-P1)
 
 ### Letting histories lapse
 
-- **TMP-3** Apply creates each namespace that the values declare, with the time for which it keeps a finished history. (not built)
-  That time fits the bound for an erased story, as the Worker checks it (WRK-68). (for TMP-P2)
+- **TMP-3** Every namespace that the applications use is declared in the values with the time for which it keeps a finished history, and apply creates it when it is absent. (not built)
+  That time is so short that nothing of an erased story is left [after 7 days](../../../../docs/system/privacy-and-data-lifecycle.md#bounds); the Worker checks it (WRK-68). (for TMP-P2)
 
 ### Who can reach it
 
-- **TMP-4** The server takes connections only from the API, the Worker and its own parts. (not built)
+- **TMP-4** The server takes connections only from the API, the Worker, its own parts, its release test and the Collector of OBR-2, and its web interface, where it runs, none from outside the cluster. (not built)
   Without it, any program in the cluster could start or cancel a turn. (for TMP-P3)
-- **TMP-5** Where the values turn the web interface on, it is reachable only inside the cluster. (not built) (for TMP-P3)
 
 ## Services
 
@@ -86,8 +87,8 @@ Copies of them in the backups of the database are the [PostgreSQL platform's](..
 
 ## Invariants
 
-- **TMP-7** The number of history shards is set once for an environment and never changes after the first install. (not built) (inspection)
-  Without it, Temporal would no longer find the histories that it holds. (for TMP-P1)
+- **TMP-7** The number of parts into which Temporal divides its histories (history shards) is chosen once for an environment and never changes after the first install. (not built) (inspection)
+  Without it, an environment would be stuck with a number too small for the [design load](../../../../docs/system/performance-and-capacity.md#design-load), because Temporal ignores a later change. (for TMP-P1)
 
 ## Bounds
 
@@ -101,7 +102,7 @@ None: whatever the server has accepted is in PostgreSQL.
 
 | Concern                   | Answer                                                                                                                               |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Authorization             | TMP-4, TMP-5: whoever can reach the server may use it.                                                                               |
+| Authorization             | TMP-4: whoever can reach the server may use it.                                                                                      |
 | Untrusted input           | None: only our own programs reach it (TMP-4).                                                                                        |
 | Secrets and personal data | TMP-3; the text in a history is encrypted by [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md). |
 | Concurrent calls          | None: Temporal's own; one execution for one attempt is [Story Play's](../../../../packages/domain/story-play/REQUIREMENTS.md).       |

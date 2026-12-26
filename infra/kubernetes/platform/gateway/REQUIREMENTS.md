@@ -17,7 +17,7 @@ Consumers: the [application chart](../../charts/storyhand/REQUIREMENTS.md), and 
   For: [the session is not to be read on its way](../../../../docs/architecture/threat-model.md#assets), [TLS is a release requirement](../../../../docs/system/security-boundaries.md#not-required), [Web](../../../../apps/web/REQUIREMENTS.md#not-required).
 - **GW-P2** **One door, and only our pages behind it.** An environment has one address. Only the applications can put something behind it, and the controls of the Gateway cannot be reached there.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [the application chart](../../charts/storyhand/REQUIREMENTS.md) (WL-6, WL-13).
-- **GW-P3** **The applications learn who calls, and no record of it is kept.** Nobody can pretend to call from another place, and the Gateway writes down neither who came nor what they asked for. That the applications get the caller's true address is not built yet: today a cluster may put its own in the place of everybody's.
+- **GW-P3** **The applications learn who calls, and no record of it is kept.** Nobody can pretend to call from another place, and the Gateway writes down neither who came nor what they asked for. That the applications always get the caller's true address is not built yet: a cluster may put its own in the place of everybody's.
   For: [expensive work is limited per network origin](../../../../docs/system/performance-and-capacity.md#admission-and-bounds), [no private content in ordinary telemetry](../../../../docs/system/privacy-and-data-lifecycle.md#invariants), [the application chart](../../charts/storyhand/REQUIREMENTS.md) (WL-19), [the API](../../../../apps/api/REQUIREMENTS.md) (API-30).
 
 ## Interface
@@ -64,16 +64,18 @@ The values and their defaults are in [`environments/defaults.yaml`](../../enviro
 - **GW-3** cert-manager, at a pinned version, issues the Gateway's certificate from the issuer that the values name, and renews it before it expires.
   The issuer is a local authority on Kind and a public ACME one when hosted. (for GW-P1)
 - **GW-8** Where the values say that the cluster provides cert-manager, none is installed.
-  Without it, two of them would handle the same certificates. (for GW-P1)
-- **GW-6** If the certificate cannot be issued, the HTTPS listener reports in the Gateway's status that it is not ready, and the HTTP listener goes on redirecting; no unencrypted route is served. (demonstration) (for GW-P1)
+  Without it, two of them would fight over the same certificate, and the address could be left without one. (for GW-P1)
+- **GW-6** If the certificate cannot be issued, the HTTPS listener reports in the Gateway's status that it is not ready, and no page is served, encrypted or not. (demonstration)
+  Without it, nobody would see why people get no answer. (for GW-P1)
 - **GW-7** Every answer over HTTPS carries `Strict-Transport-Security`, so a browser that has been here once comes back only over HTTPS. (not built)
   Without it, somebody on the same network could catch the first unencrypted request of each visit. (for GW-P1)
 
 ### The caller
 
-- **GW-9** The Gateway tells the applications, as the client's, the address from which the client connected, and drops any that the request names. (not built)
+- **GW-9** The Gateway tells the applications, as the client's, the address from which the client connected, and drops any that the request names. (not built: the true address behind a node or a load balancer)
   Without it, everybody would share one limit, or a caller could escape it. (for GW-P3)
 - **GW-10** The Gateway writes no record of single requests: no address of a client and no URL.
+  Where an environment has a proxy of its own in front, that one is set to write none either.
   Without it, the URL of a live story, with its private mark of the session, would stand in a log. (for GW-P3)
 
 ## Services
@@ -105,18 +107,18 @@ None: a request is handed on or refused, and nothing is kept here that could be 
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                        |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | GW-4, GW-5; who may see a page is the [API's](../../../../apps/api/REQUIREMENTS.md).                                          |
-| Untrusted input           | GW-9; every other header but those of WL-15 is handed on for the applications to judge.                                       |
-| Secrets and personal data | GW-10; the key of the certificate stays in its Secret.                                                                        |
-| Concurrent calls          | None: requests do not touch each other here.                                                                                  |
-| Repetition and retry      | None: no retry is configured, so a request is handed on once.                                                                 |
-| A dependency fails        | GW-6                                                                                                                          |
-| Atomicity                 | None: nothing here changes data.                                                                                              |
-| Retention and erasure     | GW-10: nothing about a person is kept.                                                                                        |
-| Telemetry                 | GW-10; its counts are for the [release observability](../observability/REQUIREMENTS.md) (OBR-2), which is not built.          |
-| Paid or external calls    | None: the public issuer that a hosted environment names charges nothing, and cert-manager asks it only for a due certificate. |
+| Concern                   | Answer                                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Authorization             | GW-4, GW-5; who may see a page is the [API's](../../../../apps/api/REQUIREMENTS.md).                                                                         |
+| Untrusted input           | GW-9; every other header but those of WL-15 is handed on for the applications to judge.                                                                      |
+| Secrets and personal data | GW-10; the key of the certificate stays in its Secret.                                                                                                       |
+| Concurrent calls          | None: requests do not touch each other here.                                                                                                                 |
+| Repetition and retry      | None: no retry is configured, so a request is handed on once.                                                                                                |
+| A dependency fails        | GW-6                                                                                                                                                         |
+| Atomicity                 | None: nothing here changes data.                                                                                                                             |
+| Retention and erasure     | GW-10: nothing about a person is kept.                                                                                                                       |
+| Telemetry                 | GW-10; its counts are for the [release observability](../observability/REQUIREMENTS.md) (OBR-2), which is not built and not admitted here yet.               |
+| Paid or external calls    | GW-3: the public issuer is asked only for a due certificate. Traefik asks its maker once a day for a newer version, which is on by default. Nothing is paid. |
 
 ## Not required
 
@@ -129,7 +131,7 @@ None: a request is handed on or refused, and nothing is kept here that could be 
 ### Defects to fix
 
 - **GW-7:** no route and no setting adds the header.
-- **GW-9:** a header that names another address is dropped, but the true one can be lost. The Service leaves `externalTrafficPolicy` at its default, with which a cluster may replace the address of a client [with that of a node](https://kubernetes.io/docs/tutorials/services/source-ip/). All people behind one node then share the limits of one address ([API-30](../../../../apps/api/REQUIREMENTS.md)). Target: `Local`, wherever the Service is a NodePort or a LoadBalancer. This was rendered and not tried on a cluster.
+- **GW-9:** the true address can be lost in two ways. The Service leaves `externalTrafficPolicy` at its default, with which a cluster may replace the client's address [with that of a node](https://kubernetes.io/docs/tutorials/services/source-ip/). And a hosted load balancer may open a connection of its own. All people behind one address then share the limits of one ([API-30](../../../../apps/api/REQUIREMENTS.md)). Target: `Local`, with a Traefik Pod on every node that is sent traffic, because the others drop it; and behind such a balancer the PROXY protocol, believed from that balancer only. This was rendered and not tried on a cluster.
 
 ### Questions for the owner
 
