@@ -255,7 +255,7 @@ test.each([
   );
 });
 
-test('OBG-37 a Storyteller attempt’s records and whole trace are admitted', async () => {
+test('OBG-37 the records and the whole trace of an attempt are admitted', async () => {
   const ended = await group.arrived(
     `{service_name="game-worker"} |= "story attempt ended" | storyId="${worker}"`,
   );
