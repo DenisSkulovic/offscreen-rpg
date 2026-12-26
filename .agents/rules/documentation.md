@@ -14,6 +14,8 @@ Requirements are the reference point of engineering here. Code, designs and plan
 
 A requirement set states what must be true. It is written as the target, never as a description of the current code.
 
+**Requirements form levels:** product rules, then system requirements, then the promises of a unit, then its statements. Each level says why the one below exists, and the higher one holds when two disagree ([promises](requirement-sets.md#promises)).
+
 **The set of a unit** (a package, app, tool, infrastructure unit or document tree) also names the parts the unit is made of, and has the one strict format of [requirement sets](requirement-sets.md), in which no section is ever left out.
 
 **A product or system page** uses these headings in this order, and leaves out those it does not need:

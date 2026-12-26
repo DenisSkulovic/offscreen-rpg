@@ -19,14 +19,14 @@ This skill is the procedure and the writing practice; [its industry basis](refer
 
 The set describes the **target**: what a sound unit of this kind must provide, not what the current code happens to do. Existing code may be far from it. Writing the set and its tests does not change production code; bringing the code into conformance is separate work against the new baseline.
 
-| A statement whose source is…                                                                                 | You may…                                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| A product requirement, a system requirement, an accepted decision, an external standard or provider contract | Write it and link the source.                                                                                                  |
-| What a real consumer relies on (it imports the export, parses the format, depends on the error)              | Write it and name the consumer's statement it serves (for example, `for SP-80`). A consumer-relied contract is a requirement.  |
-| A necessary consequence of one of the above (a derived local requirement)                                    | Write it and link what it derives from.                                                                                        |
-| **Only** the current code or tests                                                                           | **Do not promote it.** Write it with a `> **Needs clarification:**` note, or list it for the owner. Never delete the behavior. |
-| What a conventional unit of this kind provides (industry practice for its kind), with no source here yet     | Propose it in the issue record with its reason. It enters the set only after the owner approves it.                            |
-| A new capability, a narrower guarantee or a changed contract                                                 | The same: a requirements change, proposed in the issue record for the owner ([who decides](../../../AGENTS.md#who-decides)).   |
+| A statement whose source is…                                                                                 | You may…                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| A product requirement, a system requirement, an accepted decision, an external standard or provider contract | Write it and link the source.                                                                                                |
+| What a real consumer relies on (it imports the export, parses the format, depends on the error)              | Write it under a promise whose `For:` links that consumer. A consumer-relied contract is a requirement.                      |
+| A necessary consequence of one of the above (a derived local requirement)                                    | Write it and link what it derives from.                                                                                      |
+| **Only** the current code or tests                                                                           | **Do not promote it.** Write it with `(no reason found)` and list it under Open questions. Never delete the behavior.        |
+| What a conventional unit of this kind provides (industry practice for its kind), with no source here yet     | Propose it in the issue record with its reason. It enters the set only after the owner approves it.                          |
+| A new capability, a narrower guarantee or a changed contract                                                 | The same: a requirements change, proposed in the issue record for the owner ([who decides](../../../AGENTS.md#who-decides)). |
 
 Every statement in the set must be traceable to the first three rows or to an owner approval. A statement you cannot trace is a question, not a requirement.
 
@@ -41,6 +41,8 @@ Every statement in the set must be traceable to the first three rows or to an ow
    - the unit's existing `README.md` and `REQUIREMENTS.md`, as **claims to check**, not as authority.
 3. **Harvest.** Read the exports, the persisted schema, the tests and how each consumer uses the unit. List candidate statements, each with its source. Code and tests are evidence here: they show what exists and what consumers rely on. Then list what a conventional unit of this kind would also be expected to guarantee (failure behavior, bounds, data lifecycle, concurrency) and is missing; those are proposals for the owner.
 4. **Classify** every harvested fact using the table in [classification](#classification). Most facts in an existing README are not requirements.
+   Then write the [promises](../../rules/requirement-sets.md#promises), from the sources of step 2 and the needs of the consumers and never by summarizing the candidates: go through every product rule, system requirement and consumer that concerns the unit and ask what it relies on here. Put each candidate to the removal test. What no promise needs is a repetition, a missing promise or an open question.
+
 5. **Propose the services.** For a unit with server-side logic, write its [service list](../../rules/service-structure.md#the-service-list) from the statements, not from the classes that exist, and get the owner's approval. Assign every statement of required behavior to one service.
 
    Then, for every package and app, write its [file list](../../rules/service-structure.md#the-file-list) from the services and the [kinds of file](../../rules/service-structure.md#the-kinds-of-file) (a web package's kinds are in [stack web](../../rules/stack-web.md#web-package-shape)): the folders and what each may import, then every file with its job and what it must not hold. Design it; do not transcribe the files that exist. An existing file you cannot give a distinct job is merged or removed, and the set says so by not listing it.
@@ -82,7 +84,7 @@ One unit per change. Work from providers to consumers (foundation, platform, the
 
 The [format](../../rules/requirement-sets.md#a-statement) owns the form of a statement. It follows the characteristics of well-formed requirements in ISO/IEC/IEEE 29148 and the INCOSE Guide to Writing Requirements, and the sentence patterns of EARS, in plain present-tense prose. Beyond the form, each statement is:
 
-- **Necessary:** removing it would let a consumer, a product requirement or a safeguard fail. Traceable to a source in the [authority table](#authority-what-you-may-write).
+- **Necessary:** it passes the [removal test](../../rules/requirement-sets.md#promises): without it a promise breaks, and the promise leads to a source in the [authority table](#authority-what-you-may-write).
 - **Free of implementation:** it survives replacing the internals while keeping the contract. A technology name is allowed only when it is the contract (a wire format, a provider API, a standard).
 - **Complete about failure:** every capability says what happens to invalid input, refusal and failure, and what is left unchanged.
 
@@ -104,7 +106,7 @@ Before handing off, check each item and fix every failure. `pnpm check:trace` en
 
 1. The title, the opening, the headings, the tables and the form of each statement are those of the [format](../../rules/requirement-sets.md); `pnpm check:trace` rule 10 names no departure for the unit.
 2. Every `None:` states a fact that is true of the source, and no row of Concerns hides an open question.
-3. Every statement is traceable (source link, consumer named, or Needs clarification).
+3. Every promise links the source it serves, and every statement names the promise that breaks without it or says `(no reason found)`. No product rule, system requirement or consumer need that concerns the unit is without a promise.
 4. No statement restates a system requirement or a provider unit's requirement; each links it instead.
 5. No signature, type definition, route list, configuration value or resource name is copied when a source or interface specification exists. Policy values are labelled and point at their source.
 6. No standing, evidence, history, increment scope or rationale.

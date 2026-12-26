@@ -17,6 +17,13 @@ part that does not apply holds one line instead of its table or list: `None: <re
 <What the unit is for, in one to three sentences, with a link to the product or system requirement it serves.>
 Consumers: <the units that use it>.
 
+## Promises
+
+<!-- 1 to 12 outcomes that somebody outside the unit relies on, in words without code. -->
+
+- **XX-P1** **<A name of a few words>.** <What others can rely on>.
+  For: <the product rule, system requirement, decision or consumer it serves, as a link>.
+
 ## Interface
 
 ### Offers
@@ -41,9 +48,9 @@ Consumers: <the units that use it>.
 
 ### <Capability>
 
-- **XX-1** When <trigger>, <subject> <observable result>.
+- **XX-1** When <trigger>, <subject> <observable result>. (for XX-P1)
 - **XX-2** If <invalid input or failure>, <response>.
-  <What stays unchanged.>
+  <What stays unchanged.> (for XX-P1)
 
 ## Services
 
@@ -74,16 +81,16 @@ Consumers: <the units that use it>.
 | --------- | ----------------- | ----------------------- | ---------- |
 | `<table>` | <event or period> | <the operation or unit> | XX-4       |
 
-- **XX-4** <A record> is identified by <identity>.
+- **XX-4** <A record> is identified by <identity>. (for XX-P1)
 
 ## Invariants
 
-- **XX-5** <What holds in every execution, including failure, retry and concurrency>.
+- **XX-5** <What holds in every execution, including failure, retry and concurrency>. (for XX-P1)
 
 ## Bounds
 
-- **XX-6** **Limit:** <what is never exceeded, and what happens at the limit>.
-- **XX-7** **Objective:** <target, with workload, percentile and measurement>.
+- **XX-6** **Limit:** <what is never exceeded, and what happens at the limit>. (for XX-P1)
+- **XX-7** **Objective:** <target, with workload, percentile and measurement>. (for XX-P1)
 
 | Policy value | Value   | Serves |
 | ------------ | ------- | ------ |
@@ -91,7 +98,7 @@ Consumers: <the units that use it>.
 
 ## Best effort
 
-- **XX-8** <What is attempted, what may be lost, how the loss shows and what it never obstructs>.
+- **XX-8** <What is attempted, what may be lost, how the loss shows and what it never obstructs>. (for XX-P1)
 
 ## Concerns
 

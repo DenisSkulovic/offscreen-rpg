@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
 
 import { statementFindings, withoutTargets } from './check-trace-form.ts';
+import { promisesFindings } from './check-trace-promises.ts';
 import { sectionRows, type Finding } from './check-trace-sections.ts';
 
 const KINDS = [
@@ -16,6 +17,7 @@ const KINDS = [
 const OPENING = ['ID prefix', 'Kind', 'Owns', 'Does not own'];
 const SECTIONS = [
   'Purpose',
+  'Promises',
   'Interface',
   'Required behavior',
   'Services',
@@ -227,12 +229,19 @@ export function formatFindings({
       .map((path) => relative(root, path))
       .filter((path) => path.startsWith(`${unit}/src/`))
       .filter((path) => path.endsWith('.table.ts'));
-    const interfaceBody = sections.find(({ name }) => name === 'Interface');
+    const bodyOf = (name: string): string | undefined =>
+      sections.find((section) => section.name === name)?.body;
+    const interfaceBody = bodyOf('Interface');
+    const promises = bodyOf('Promises');
+    const openQuestions = bodyOf('Open questions') ?? '';
     const hasConcerns = sections.some(({ name }) => name === 'Concerns');
     return [
       ...openingFindings(unit, text),
       ...sectionFindings(sections),
-      ...(interfaceBody ? interfaceFindings(interfaceBody.body) : []),
+      ...(interfaceBody === undefined ? [] : interfaceFindings(interfaceBody)),
+      ...(promises === undefined
+        ? []
+        : promisesFindings({ text, promises, openQuestions })),
       ...(hasConcerns ? concernFindings(file, text) : []),
       ...citationFindings(text, sections),
       ...ownedDataFindings(sections, tables),
