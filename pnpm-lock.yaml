@@ -925,6 +925,9 @@ importers:
       '@offscreen/object-storage':
         specifier: workspace:*
         version: link:../../foundation/object-storage
+      '@offscreen/observability':
+        specifier: workspace:*
+        version: link:../../foundation/observability
       '@offscreen/stories':
         specifier: workspace:*
         version: link:../stories

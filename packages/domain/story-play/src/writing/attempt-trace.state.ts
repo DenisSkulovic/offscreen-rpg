@@ -2,6 +2,10 @@
 // refused. Model and tool calls report themselves as its children. The OpenTelemetry API is a no-op without an SDK.
 import { SpanStatusCode, trace, type Span } from '@opentelemetry/api';
 import type { TurnCode } from '@offscreen/agents/turn';
+import type {
+  PlannedSpan,
+  PlannedSpanClient,
+} from '@offscreen/observability/planned-span';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
 import type { RefusedCall } from './turn/turn.types.js';
 
@@ -15,7 +19,31 @@ export interface RunEnd {
 }
 
 export class AttemptTraceState {
-  constructor(private readonly attempt: RunningAttempt) {}
+  constructor(
+    private readonly attempt: RunningAttempt,
+    private readonly spans?: Pick<
+      PlannedSpanClient,
+      'plan' | 'under' | 'write'
+    >,
+  ) {}
+
+  plan(): PlannedSpan {
+    throw new Error(`not built: ${typeof this.spans}`);
+  }
+
+  under<T>(planned: PlannedSpan, work: () => T): T {
+    throw new Error(`not built: ${planned.spanId} ${typeof work}`);
+  }
+
+  write(
+    planned: PlannedSpan,
+    end: RunEnd,
+    refused: readonly RefusedCall[],
+  ): void {
+    throw new Error(
+      `not built: ${planned.spanId} ${end.outcome} ${String(refused.length)}`,
+    );
+  }
 
   /** Runs the attempt's run inside its span, which it always ends. */
   async traceRun<T extends RunEnd>(run: () => Promise<T>): Promise<T> {
