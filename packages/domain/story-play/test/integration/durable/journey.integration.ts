@@ -2,20 +2,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
+import { granted } from '../../fixtures/admit.js';
 import {
   provisionDurable,
   startTemporal,
   type TemporalHost,
 } from '../../fixtures/durable-harness.js';
 import { submitting, type DurableHarness } from '../../fixtures/harness.js';
-import { isRefusal, type Result } from '../../fixtures/target.js';
-
-function granted<T>(result: Result<T>): T {
-  if (isRefusal(result)) {
-    assert.fail(`refused: ${result.refused}`);
-  }
-  return result;
-}
 
 let temporal: TemporalHost;
 let h: DurableHarness;

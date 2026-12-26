@@ -1,6 +1,5 @@
 // Specification: what Story Play's Workflows meet in the release, on the Temporal test server: the
 // payload converter and the pinned builds of the Worker.
-import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import proto from '@temporalio/proto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,21 +11,10 @@ import {
 } from '../../fixtures/durable-harness.js';
 import { storyAttemptWorkflowId } from '../../../src/worker/index.js';
 import { submitting, type DurableHarness } from '../../fixtures/harness.js';
-import { isRefusal } from '../../fixtures/target.js';
+import { admit } from '../../fixtures/admit.js';
 
-async function admit(h: DurableHarness) {
-  const owner = await h.participant();
-  const started = await h.play.start(owner, {
-    clientKey: randomUUID(),
-    mode: 'scripted',
-    maximum: h.policy.opening.scripted.cap,
-    prompt: 'A lighthouse that answers in letters.',
-  });
-  assert.ok(!isRefusal(started));
-  const attemptId = h.started.at(-1);
-  assert.ok(attemptId !== undefined, 'no attempt was started');
-  return attemptId;
-}
+const admitted = async (h: DurableHarness) =>
+  (await admit(h, await h.participant())).attemptId;
 
 /** Every payload's bytes anywhere in a history. */
 function payloadsOf(value: unknown): Uint8Array[] {
@@ -80,7 +68,7 @@ async function waitingForFirstBuild() {
 
 describe('the payload converter of the Worker', () => {
   it('SP-50 TP-4 TP-15 no payload of an attempt can be read in Temporal', async () => {
-    const attemptId = await admit(h);
+    const attemptId = await admitted(h);
     await h.execute(attemptId, h.storyteller(submitting({ text: 'Sealed.' })));
     await execution(attemptId).result();
     const payloads = payloadsOf(await execution(attemptId).fetchHistory());
@@ -118,7 +106,7 @@ describe('a Worker pinned to its build', () => {
   // 6 to 8 s: Temporal offers the lost Worker's step again only once its heartbeats have stopped,
   // and counts the task that waits for its build only 4 to 5 s later.
   it('SP-50 WRK-45 WRK-46 an attempt whose Worker is lost is not taken over by another build, and one of its own finishes it', async () => {
-    const attemptId = await admit(h);
+    const attemptId = await admitted(h);
     const first = h.storyteller(submitting({ text: 'Kept.' }));
     await h.executeUntilLost(attemptId, first, 2);
     // Whoever runs the step again would run it to the passage.
@@ -145,7 +133,7 @@ describe('a Worker pinned to its build', () => {
     expect(offered.status.name).toBe('RUNNING');
     expect(offered.raw.pendingActivities?.[0]?.state).toBe(SCHEDULED);
     // The newer build is at work, and the step is still not its own.
-    const later = await admit(h);
+    const later = await admitted(h);
     await h.execute(later, h.storyteller(submitting({ text: 'Newer.' })));
     expect((await h.awaitEnd(later)).state).toBe('published');
     expect(await waitingForFirstBuild()).toBeGreaterThan(0);

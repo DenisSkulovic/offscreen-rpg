@@ -209,7 +209,7 @@ export async function provisionDurable(
     ).recovery,
   );
   const { imageJobs } = createStoryPlayWorkerServices(config, {});
-  const counted = { modelStep: 0, toolCall: 0 };
+  const counted = { modelStep: 0, toolCall: 0, finish: 0 };
   let hooks: { at: StepAt; run: () => Promise<void> }[] = [];
   /** The step, with what the case runs before and after it. */
   const around = async <T>(
@@ -239,7 +239,10 @@ export async function provisionDurable(
   }: StoryPlayWorkerServices): Parameters<
     typeof createAttemptActivities
   >[0] => ({
-    writePassage,
+    writePassage: {
+      prepare: (execution, signal) => writePassage.prepare(execution, signal),
+      finish: (input) => around('finish', () => writePassage.finish(input)),
+    },
     modelStep: {
       generate: (input, signal) =>
         around('modelStep', () => modelStep.generate(input, signal)),
@@ -252,6 +255,7 @@ export async function provisionDurable(
   const atStep = (at: StepAt, run: () => Promise<void>) => {
     counted.modelStep = 0;
     counted.toolCall = 0;
+    counted.finish = 0;
     hooks = [{ at, run }];
   };
   const activities = {
@@ -483,6 +487,7 @@ export async function provisionDurable(
         recovering = false;
       }
     },
+    shutDownWorkers: stopWorker,
     replaceWorker: () => startWorker(FIRST_BUILD),
     async cleanup() {
       await endLost?.();

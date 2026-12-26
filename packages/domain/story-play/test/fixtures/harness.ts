@@ -360,7 +360,7 @@ export interface ProvisionOptions {
  * before it does anything or once it has done its work and before it reports.
  */
 export interface StepAt {
-  readonly part: 'modelStep' | 'toolCall';
+  readonly part: 'modelStep' | 'toolCall' | 'finish';
   /** Absent, every step of the kind. */
   readonly nth?: number;
   readonly when: 'before' | 'after';
@@ -390,6 +390,8 @@ export interface DurableHarness extends Harness {
   ): Promise<void>;
   /** Runs `run` around a step of the next executions; what it throws is the step's error. */
   atStep(at: StepAt, run: () => Promise<void>): void;
+  /** Shuts the running Workers down, as a deployment does, and resolves once they have ended. */
+  shutDownWorkers(): Promise<void>;
   /** Starts a Worker in the place of a lost one. */
   replaceWorker(): Promise<void>;
   /** Starts a Worker of another build beside what runs, and sends new executions to it. */

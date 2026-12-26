@@ -1,9 +1,10 @@
 // Specification: the turn of an attempt as steps of its execution, on the Temporal test server with
 // the converter and the pinned builds of the real Worker (SP-242 to SP-247, SP-253, SP-256, SP-258
-// to SP-264). A Worker is lost between two steps, in a model call, in a tool call and near the
-// deadline; the Worker itself is the harness's, which a short heartbeat limit notices quickly.
+// to SP-264). A Worker is lost between two steps, in a model call, in a tool call, in the end and
+// near the deadline, and one is shut down during a tool call; the Worker itself is the harness's, which a short heartbeat limit notices quickly.
 import assert from 'node:assert/strict';
 import { context as telemetry } from '@opentelemetry/api';
+import { Context } from '@temporalio/activity';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { admit, granted } from '../../fixtures/admit.js';
@@ -244,6 +245,74 @@ describe('a Worker lost in a tool call', () => {
   }, 20_000);
 });
 
+describe('a Worker lost in the end of an attempt', () => {
+  const held = harness();
+
+  it('SP-242 the end is tried again, and leaves one passage and one report', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    const storyteller = h.storyteller(submitting({ text: 'Ended once.' }));
+    await h.executeUntilLost(attemptId, storyteller, {
+      part: 'finish',
+      nth: 1,
+      when: 'after',
+    });
+    await h.replaceWorker();
+
+    assert.equal(await closedAs(temporal, attemptId), 'COMPLETED');
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'published',
+      passage: 1,
+    });
+    assert.deepEqual(
+      (await stepsOf(temporal, attemptId)).filter(([, , tries]) => tries !== 1),
+      [['attemptFinish', '-', 2]],
+    );
+    const passages = await h.rows(
+      `select p.number from story_passage p
+         join story_attempt a on a.step_id = p.step_id where a.id = $1`,
+      [attemptId],
+    );
+    assert.equal(passages.length, 1);
+    const reports = h.attemptEnds.filter((end) => end.attemptId === attemptId);
+    assert.equal(reports.length, 1);
+  }, 20_000);
+});
+
+describe('a Worker shut down during a tool call', () => {
+  const held = harness();
+
+  it('SP-57 SP-64 SP-242 the call runs again on the next Worker, which writes once and publishes', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    const storyteller = h.storyteller(submitting({ text: 'Redeployed.' }));
+    const reached = deferred();
+    h.atStep({ part: 'toolCall', nth: 1, when: 'before' }, async () => {
+      reached.resolve(undefined);
+      // The call goes on once the shutdown has told it to stop.
+      await Context.current().cancelled.catch(() => undefined);
+    });
+    await h.execute(attemptId, storyteller);
+    await reached.promise;
+    await h.shutDownWorkers();
+    await h.replaceWorker();
+
+    assert.equal(await closedAs(temporal, attemptId), 'COMPLETED');
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'published',
+      passage: 1,
+    });
+    assert.deepEqual(storyteller.sends, [1, 1]);
+    assert.deepEqual(await revisionsOf(h, attemptId), [
+      { path: 'passage.md', revision: 1 },
+    ]);
+    assert.deepEqual(
+      await stepsOf(temporal, attemptId),
+      twoSteps(attemptId, `${attemptId}:e0`),
+    );
+  }, 20_000);
+});
+
 describe('a Worker lost near the deadline', () => {
   // 3 s more than the reserve of the final step, 30 s: a turn judged by the time of the second
   // Worker would find that reserve reached at its first step.
@@ -354,7 +423,11 @@ describe('a permission lost between two steps', () => {
       let writes: number | undefined;
       h.atStep({ part, nth, when: 'before' }, async () => {
         writes = (await revisionsOf(h, attemptId)).length;
-        await h.eraseWithoutRequest(storyId);
+        // The story's texts stay: only the live read of the permission can stop the turn.
+        await h.exec(
+          'update story_member set can_admin = false, can_play = false where story_id = $1',
+          [storyId],
+        );
       });
       await h.execute(attemptId, storyteller);
 

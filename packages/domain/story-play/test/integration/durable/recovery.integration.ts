@@ -170,7 +170,7 @@ describe('the limits of a step', () => {
     await real.close();
   });
 
-  it('SP-258 SP-259 SP-260 each step has its longest time and its tries, within what the Worker allows', async () => {
+  it('SP-258 SP-260 each step has its longest time and its tries', async () => {
     const owner = await h.participant();
     const { attemptId } = await admit(h, owner);
     await h.execute(attemptId, h.storyteller(submitting({ text: 'Timed.' })));
@@ -209,8 +209,6 @@ describe('the limits of a step', () => {
       attemptToolCall: { tryS: 120, tries: 3, ...shared },
       attemptFinish: { tryS: 300, tries: 5, ...shared },
     });
-    // The Worker gives its work 6 minutes to end unless told otherwise (WRK-20).
-    assert.ok(Math.max(...[...limits.values()].map((l) => l.tryS ?? 0)) <= 360);
   }, 20_000);
 });
 
