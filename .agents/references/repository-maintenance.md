@@ -1,6 +1,6 @@
 # Repository maintenance | periodic code health assessment
 
-**Owns:** the periodic repository health assessment: finding accumulated low-quality code, unnecessary abstraction, stale code, redundant tests and tooling, and planning noise before they need another large cleanup (preventive maintenance in the [ISO/IEC 14764](../../WORKFLOW.md#two-kinds-of-change) sense). **Does not own:** the structure gate and its thresholds ([code quality](../rules/code-quality.md#structure-gate)), or documentation integrity ([documentation](../rules/documentation.md)).
+**Owns:** the periodic repository health assessment: finding accumulated low-quality code, unnecessary abstraction, stale code, redundant tests and tooling, and planning noise before they need another large cleanup (preventive maintenance in the [ISO/IEC 14764](../../WORKFLOW.md#two-kinds-of-change) sense). **Does not own:** the structure gate and its thresholds ([code quality](../rules/code-quality.md#structure-gate)), or how documentation is written and corrected ([documentation](../rules/documentation.md)).
 
 AI-assisted construction must stay ownable by a human engineer.
 

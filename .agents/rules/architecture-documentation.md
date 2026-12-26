@@ -35,7 +35,7 @@ Current is the default and describes the source on `main`; a target needs the la
 
 - **Same change.** A change that adds, removes or moves a building block, changes state ownership, a dependency direction, a trust boundary, a consequential runtime flow or a deployment mapping updates the affected views in the same change. Its absence is incomplete work, not a later documentation task.
 - **Fitness functions.** A principle that can be checked automatically names its check (for example dependency direction through `pnpm lint:deps`). A principle that cannot be checked is marked review only and is checked by [architecture boundaries](architecture-boundaries.md) during review.
-- **Traceability.** [DOC-33 and DOC-34](../../docs/REQUIREMENTS.md#required-behavior): every concept and flow links the system requirements it keeps, and every concern is addressed or listed in risks with its owner.
+- **Traceability.** [DOC-33 and DOC-34](../../docs/REQUIREMENTS.md#required-behavior): every concept and flow links the system pages whose guarantees it keeps, and every system page is linked from a view other than the README.
 
 ## Content that belongs elsewhere
 

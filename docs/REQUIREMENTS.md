@@ -56,7 +56,7 @@ None: pages are plain files, and their checks read no setting.
 
 ## Required behavior
 
-The reviewer of a pull request reads the pages it changes against the statements marked `(inspection)`, and each [maintenance round](../.agents/references/repository-maintenance.md) reads one area.
+Who reads the pages against the statements marked `(inspection)`: the [reviewer](../.agents/rules/review-policy.md#what-every-review-checks) of a change, and each [maintenance round](../.agents/references/repository-maintenance.md).
 
 ### Finding a page
 
@@ -178,7 +178,7 @@ Participants and operators are users of one product, and their pages share the t
 
 `docs/decisions/` keeps the consequential choices, one page each (architecture decision records in the MADR format).
 
-- **DOC-39** Every choice has a record, and a record one choice, that selects a lasting technology, sets structure or the style of an external or stored contract, trades one quality for another, is costly to reverse, or is a lasting product trade-off of the owner. (inspection)
+- **DOC-39** Every choice that selects a lasting technology, sets structure or the style of an external or stored contract, trades one quality for another, is costly to reverse, or is a lasting product trade-off of the owner has its own record. (inspection)
   What the requirements settle, a local reversible choice and a convention get none. (for DOC-P7)
 - **DOC-36** Every page other than the router is named `NNNN-<slug>.md`, with a four-digit number that no other record uses. (for DOC-P1, DOC-P7)
 - **DOC-37** Every record has, in this order and nothing else: the title `# NNNN | <decision>`; the metadata lines Status, Date, Scope and Decided by; and the headings Context, Decision drivers, Considered options, Decision, Consequences, Revisit when and Realized in. (for DOC-P1, DOC-P7)
@@ -291,7 +291,6 @@ Each of these is a page that breaks a statement; the statement stands. Decides: 
 - **DOC-6:** the [documentation router](README.md) states rules of its own: that code cannot override the specifications, and that decision records are immutable.
 - **DOC-23:** the [engineering environment](system/engineering-environment.md) names tools and their commands in most of its requirements, such as GitHub, TanStack Query and `pnpm check:trace`. The [infrastructure lifecycle](system/observability-and-operability.md#infrastructure-lifecycle) names Helm and Docker Compose, [financial integrity](system/financial-integrity.md) Stripe, and [security boundaries](system/security-boundaries.md) Kind, Docker and Kubernetes. For the first page the way out is not obvious, because the tools are its subject. Decides: the tech lead, whether its details move to a set of the engineering tools.
 - **DOC-64:** the guide to [observing the local system](guides/development-observability.md) tells what a checkout from before a certain date still contains.
-- **DOC-6:** the [documentation router](README.md) sends readers for a unit's requirements also to a section of its README. Only [`tools/db-migrations`](../tools/db-migrations/README.md) still keeps them there; it has no requirement set yet, and a README [holds no requirement](../.agents/rules/requirement-sets.md#one-file).
 
 ### Questions for the owner
 
@@ -299,4 +298,4 @@ No question about a person, money or the product was found.
 
 ### For the tech lead to find out
 
-Nothing is open.
+- [`tools/db-migrations`](../tools/db-migrations/README.md) still keeps its requirements in its README. When it gets its set, the [documentation router](README.md) and [WORKFLOW](../WORKFLOW.md#artifacts) no longer name a README as a place for requirements.
