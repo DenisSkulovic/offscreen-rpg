@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, it } from 'vitest';
 import { z } from 'zod';
 import type { LocalToolBinding } from '@offscreen/agents/composition';
+import { storedTextId } from '../../src/story/stored-text.rules.js';
 import { AttemptCancellation } from '../../src/attempts/attempt-cancellation.state.js';
 import { ToolCallService } from '../../src/writing/turn/tool-calls/tool-call.service.js';
 import { partsOf } from '../fixtures/parts.js';
@@ -188,4 +189,62 @@ it('SP-249 a committed copy that records after a refused one puts its result on 
   assert.deepEqual(await sealed, { kind: 'ok', output: 'sealed' });
   const replayed = await copy(attempt, 'write', answering('never run'));
   assert.deepEqual(await replayed(), { kind: 'ok', output: 'sealed' });
+});
+
+const cancelled: LocalToolBinding['invoke'] = () =>
+  Promise.resolve({
+    outcome: { kind: 'cancelled', effect: 'none' },
+    disposition: { kind: 'known-no-effect' },
+  });
+
+it('SP-57 a call whose first copy was cancelled from outside runs again, a read and a write alike', async () => {
+  for (const kind of ['read', 'write'] as const) {
+    const attempt = await admitted();
+    await (
+      await copy(attempt, kind, cancelled)
+    )();
+    const again = await copy(attempt, kind, answering(kind));
+    assert.deepEqual(await again(), { kind: 'ok', output: kind });
+  }
+});
+
+it('SP-57 a read recorded without a result is run again, and the result it then has is kept', async () => {
+  const attempt = await admitted();
+  const failing = await copy(attempt, 'read', () =>
+    Promise.resolve({
+      outcome: { kind: 'failed', code: 'gone', effect: 'none' },
+      disposition: { kind: 'known-no-effect' },
+    }),
+  );
+  await failing();
+  const live = await copy(attempt, 'read', answering('file text'));
+  assert.deepEqual(await live(), { kind: 'ok', output: 'file text' });
+  const replayed = await copy(attempt, 'read', answering('never run'));
+  assert.deepEqual(await replayed(), { kind: 'ok', output: 'file text' });
+});
+
+it('SP-57 a result saved over a row recorded as never run meanwhile is not dropped', async () => {
+  const attempt = await admitted();
+  const { calls, texts, access } = partsOf(h.internals.config);
+  const identity = { ...attempt, effectKey: 'k', tool: 'write_file' };
+  const digest = '0'.repeat(64);
+  await calls.saveNotInvoked(attempt, [
+    { effectKey: 'k', tool: 'write_file', inputDigest: digest },
+  ]);
+  const prepared = await texts.prepareText('the result');
+  await access.inTransaction(async (tx) => {
+    const resultTextId = storedTextId(
+      attempt.storyId,
+      await texts.putTexts(tx, attempt.storyId, [prepared]),
+    );
+    await calls.save(tx, {
+      ...identity,
+      inputDigest: digest,
+      state: 'applied',
+      resultTextId,
+    });
+  });
+  const row = await calls.find(attempt.attemptId, 'k');
+  assert.equal(row?.state, 'applied');
+  assert.ok(row.resultTextId !== null);
 });

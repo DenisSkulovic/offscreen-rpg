@@ -66,6 +66,8 @@ interface Case {
   readonly sealed?: boolean;
   /** The attempt may no longer go on. */
   readonly withdrawn?: boolean;
+  /** What `echo` and `submit` come to instead of running. */
+  readonly result?: Awaited<ReturnType<LocalToolBinding['invoke']>>;
 }
 
 /** The binding, saying which digest it ran the call under, as a host tool of Agents does. */
@@ -107,8 +109,8 @@ function serviceOver(given: Case = {}) {
       saved.push(record);
       return Promise.resolve();
     },
-    attachResult: (_tx, _identity, id) =>
-      Promise.resolve(void done.push(`attach ${id}`)),
+    attachResult: (_tx, _identity, id: string | null) =>
+      Promise.resolve(void done.push(`attach ${String(id)}`)),
   };
   const echo = bindLocalTool(
     {
@@ -149,14 +151,26 @@ function serviceOver(given: Case = {}) {
       return await echo.invoke(input, context);
     },
   });
+  const resulting = (binding: LocalToolBinding): LocalToolBinding => {
+    const { result } = given;
+    return result === undefined
+      ? binding
+      : {
+          ...binding,
+          invoke: () => {
+            ran += 1;
+            return Promise.resolve(result);
+          },
+        };
+  };
   const { db } = scriptedDatabase();
   const service = new ToolCallService(
     [
       {
         bind: ({ filesRead }) =>
           Promise.resolve([
-            reporting(echo, given.intent),
-            submit,
+            resulting(reporting(echo, given.intent)),
+            resulting(submit),
             reading(filesRead),
           ]),
       },
@@ -259,7 +273,10 @@ it('SP-57: a call with no stored result is answered by its state alone, and neve
     ['not_invoked', { kind: 'cancelled', effect: 'none' }],
     ['applied', { kind: 'ok', output: 'done' }],
   ] as const) {
-    const { outcome, ran, saved } = await invoke({ rows: [row(state)] });
+    const { outcome, ran, saved } = await invoke(
+      { rows: [row(state)] },
+      'submit',
+    );
     assert.deepEqual(outcome, expected);
     assert.equal(ran(), 0);
     assert.deepEqual(saved, []);
@@ -281,10 +298,13 @@ it('SP-57: a stored result is answered as it was, with a refusal’s named probl
     [{ other: true }, 'applied', synthesized],
     [undefined, 'applied', synthesized],
   ] as const) {
-    const { outcome } = await invoke({
-      rows: [row(state, 'text')],
-      ...(stored !== undefined && { stored: JSON.stringify(stored) }),
-    });
+    const { outcome } = await invoke(
+      {
+        rows: [row(state, 'text')],
+        ...(stored !== undefined && { stored: JSON.stringify(stored) }),
+      },
+      'submit',
+    );
     assert.deepEqual(outcome, expected);
   }
 });
@@ -437,6 +457,71 @@ it('SP-249 the copy whose change was committed attaches its result to the record
   assert.deepEqual(outcome, { kind: 'ok', output: { sealed: true } });
   assert.ok(done.includes('attach result-text'));
   assert.deepEqual(saved, []);
+});
+
+const cancelled = {
+  outcome: { kind: 'cancelled', effect: 'none' },
+  disposition: { kind: 'known-no-effect' },
+} as const;
+
+it('SP-57 a call cancelled from outside before any effect leaves no record; a withdrawn one does', async () => {
+  const outside = await invoke({ result: cancelled });
+  assert.deepEqual(outside.outcome, cancelled.outcome);
+  assert.deepEqual(outside.saved, []);
+  assert.ok(!outside.done.includes('announce story'));
+  const withdrawn = await invoke({ result: cancelled, withdrawn: true });
+  assert.deepEqual(
+    withdrawn.saved.map((r) => r.state),
+    ['not_invoked'],
+  );
+});
+
+it('SP-249 a cancelled copy is answered from the record the other copy left', async () => {
+  const { outcome, saved } = await invoke({
+    result: cancelled,
+    rows: [undefined, row('applied', 'text')],
+    stored: JSON.stringify({ kind: 'ok', output: 'the first' }),
+  });
+  assert.deepEqual(outcome, { kind: 'ok', output: 'the first' });
+  assert.deepEqual(saved, []);
+});
+
+it('SP-57 a read recorded without a result runs again, and its result is stored', async () => {
+  const { outcome, done, ran } = await invoke({
+    rows: [row('applied'), row('applied')],
+  });
+  assert.equal(ran(), 1);
+  assert.deepEqual(outcome, { kind: 'ok', output: { said: 'hi' } });
+  assert.ok(done.includes('attach result-text'));
+});
+
+it('SP-249 while the committed copy’s answer is not stored, the other copy is answered with a plain success', async () => {
+  const { outcome, done } = await invoke(
+    {
+      rows: [undefined, row('applied')],
+      result: {
+        outcome: { kind: 'recoverable', code: 'file-exists' },
+        disposition: { kind: 'known-no-effect' },
+      },
+    },
+    'submit',
+  );
+  assert.deepEqual(outcome, { kind: 'ok', output: 'done' });
+  assert.ok(!done.includes('text'));
+});
+
+it('SP-249 a committed copy without a result to keep still replaces the refusal on the record', async () => {
+  const { done } = await invoke(
+    {
+      rows: [undefined, row('not_invoked', 'text')],
+      result: {
+        outcome: { kind: 'cancelled', effect: 'applied' },
+        disposition: { kind: 'known-applied', receiptRef: 'attempt' },
+      },
+    },
+    'submit',
+  );
+  assert.ok(done.includes('attach null'));
 });
 
 it('SP-54 a call is given the files read and returns them, and keeps none itself', async () => {
