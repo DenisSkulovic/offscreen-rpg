@@ -79,8 +79,40 @@ export class AttemptService {
       (kind) => `the attempt was not begun: ${kind}`,
     );
     return otherState === undefined
-      ? await this.readRunning(attemptId, executionRef)
+      ? {
+          kind: 'running',
+          attempt: await this.readOwned({ attemptId, executionRef }),
+        }
       : { kind: 'other', state: otherState };
+  }
+
+  /** The attempt of this execution, running, sealed or ended; any other is refused (SP-51, SP-248). */
+  async readOwned({
+    attemptId,
+    executionRef,
+  }: AttemptExecution): Promise<RunningAttempt> {
+    const found = await this.records.find(attemptId);
+    if (found?.attempt.executionRef !== executionRef) {
+      throw new Error('the attempt is not this execution’s');
+    }
+    const { attempt, step } = found;
+    const { operationId } = attempt;
+    const { mode } = await this.spending.readOperation(attemptId, operationId);
+    if (attempt.startedAt === null) {
+      throw new Error('a running attempt has no start time');
+    }
+    return {
+      attemptId,
+      storyId: step.storyId,
+      stepId: step.id,
+      kind: toStepKind(step.kind),
+      mode,
+      actorId: attempt.actorId,
+      operationId,
+      executionRef,
+      startedAt: new Date(attempt.startedAt),
+      capMicrousd: attempt.capMicrousd,
+    };
   }
 
   /** Asked between the steps of a turn: stops the turn once the attempt may not go on (SP-64, SP-131). */
@@ -224,10 +256,6 @@ export class AttemptService {
     return { storyId, kind: toStepKind(kind), mode };
   }
 
-  async readOwned(_execution: AttemptExecution): Promise<RunningAttempt> {
-    return await Promise.reject(new Error('not built'));
-  }
-
   /** Answers the attempt's state when it is not this execution's to run. */
   private async bindToExecution(
     funding: FundedTransaction,
@@ -248,37 +276,6 @@ export class AttemptService {
     await this.spending.bindExecution(funding, operationId, executionRef);
     await this.records.markRunning(funding.tx, attemptId, executionRef);
     return undefined;
-  }
-
-  private async readRunning(
-    attemptId: string,
-    executionRef: string,
-  ): Promise<BegunAttempt> {
-    const found = await this.records.find(attemptId);
-    if (found === undefined) {
-      return { kind: 'other', state: 'missing' };
-    }
-    const { attempt, step } = found;
-    const { operationId } = attempt;
-    const { mode } = await this.spending.readOperation(attemptId, operationId);
-    if (attempt.startedAt === null) {
-      throw new Error('a running attempt has no start time');
-    }
-    return {
-      kind: 'running',
-      attempt: {
-        attemptId,
-        storyId: step.storyId,
-        stepId: step.id,
-        kind: toStepKind(step.kind),
-        mode,
-        actorId: attempt.actorId,
-        operationId,
-        executionRef,
-        startedAt: new Date(attempt.startedAt),
-        capMicrousd: attempt.capMicrousd,
-      },
-    };
   }
 
   private async commitPublication(

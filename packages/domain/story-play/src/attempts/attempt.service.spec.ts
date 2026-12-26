@@ -70,7 +70,9 @@ function serviceOver(given: Case) {
     operation_id: OPERATION,
     actor_id: USER,
     state: given.state ?? 'running',
-    execution_ref: given.boundTo ?? null,
+    // An admitted attempt reads as bound once `begin` has bound it.
+    execution_ref:
+      given.boundTo ?? (given.state === 'admitted' ? 'run-1' : null),
     started_at: given.startedAt === undefined ? NOW.toISOString() : null,
     cancel_requested_at: given.asked ?? null,
     failure_reason: given.reason ?? null,
@@ -261,7 +263,7 @@ it('SP-51 an attempt of another execution, of none or gone is not read', async (
   for (const given of [
     { state: 'running', boundTo: 'run-2' },
     { state: 'sealed', boundTo: 'run-2' },
-    { state: 'admitted' },
+    { state: 'running' },
     { gone: 'at once' },
   ] as const) {
     await assert.rejects(

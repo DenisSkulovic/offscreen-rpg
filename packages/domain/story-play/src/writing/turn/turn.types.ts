@@ -3,7 +3,6 @@ import type {
   StepObservation,
   StepRequest,
   ToolInvocation,
-  ToolOutcome,
   TurnCode,
   TurnDefinition,
   TurnLimits,
@@ -11,6 +10,7 @@ import type {
 import type { FailureReason } from '../../schemas/shapes.schema.js';
 import type { CallTally } from '../../story/attempt-end.types.js';
 import type { FileRead } from '../../tools/story-tool.types.js';
+import type { AnsweredCall } from './tool-calls/tool-call.service.js';
 import type { TurnEnd } from './turn.rules.js';
 
 /** One turn as it was prepared, once: plain data that every step is conducted from (SP-245). */
@@ -29,12 +29,7 @@ export interface ModelStepAnswer {
 }
 
 /** What a tool call answers. */
-export interface ToolStepAnswer {
-  readonly outcome: ToolOutcome;
-  /** The files read once the call ran (SP-244). */
-  readonly filesRead: readonly FileRead[];
-  readonly withdrawn: boolean;
-}
+export type ToolStepAnswer = AnsweredCall;
 
 /** The steps a turn is given. */
 export interface TurnSteps {

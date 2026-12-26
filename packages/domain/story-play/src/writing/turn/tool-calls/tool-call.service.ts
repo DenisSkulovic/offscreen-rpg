@@ -3,7 +3,7 @@ import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { AttemptService } from '../../../attempts/attempt.service.js';
 import type { AttemptExecution } from '../../../attempts/attempt.types.js';
-import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
+import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import { readText, storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
@@ -45,12 +45,6 @@ export interface UnrunCall {
   readonly input: unknown;
 }
 
-/** What the turn gives a call beside the call itself. */
-export interface CallContext {
-  readonly cancellation: AttemptCancellation;
-  readonly filesRead: readonly FileRead[];
-}
-
 /** One tool call of an attempt, as plain data. */
 export interface ToolCallInput extends AttemptExecution {
   /** What its tools are bound with. */
@@ -67,19 +61,11 @@ export interface AnsweredCall {
   readonly withdrawn: boolean;
 }
 
-/** The tools bound for one turn, and how to run a call of them. */
-export interface BoundTools {
-  readonly bindings: readonly LocalToolBinding[];
-  invoke(call: ToolInvocation, context: CallContext): Promise<AnsweredCall>;
-}
-
-interface Turn {
+/** One call as it runs here: its attempt, its tool where the turn has one, and its cancellation. */
+interface BoundCall {
   readonly attempt: RunningAttempt;
-  readonly scope: CallScope;
-  readonly byName: ReadonlyMap<string, LocalToolBinding>;
-  readonly signal: AbortSignal;
-  /** What the tools hold as read; it is the list of the call that runs. */
-  readonly filesRead: Map<string, FileRead>;
+  readonly binding: LocalToolBinding | undefined;
+  readonly cancellation: AttemptCancellation;
 }
 
 /** What one call came to, to be recorded. */
@@ -132,38 +118,45 @@ export class ToolCallService {
     >,
   ) {}
 
+  /**
+   * Reads the attempt, binds the tools and runs or replays the call. The tools are given the files
+   * read and answer them as they stand after it (SP-244).
+   */
   async answerCall(
-    _input: ToolCallInput,
-    _signal: AbortSignal,
+    { attemptId, executionRef, scope, call, filesRead }: ToolCallInput,
+    signal: AbortSignal,
   ): Promise<AnsweredCall> {
-    return await Promise.reject(new Error('not built'));
-  }
-
-  /** The tools in their order. */
-  async bind(
-    _scope: Omit<ToolScope, 'filesRead'>,
-  ): Promise<readonly LocalToolBinding[]> {
-    return await Promise.reject(new Error('not built'));
-  }
-
-  async bindWas(given: Omit<ToolScope, 'filesRead'>): Promise<BoundTools> {
-    const toolScope = { ...given, filesRead: new Map<string, FileRead>() };
-    const bindings: LocalToolBinding[] = [];
-    for (const tool of this.tools) {
-      bindings.push(...(await tool.bind(toolScope)));
+    const attempt = await this.attempts.readOwned({ attemptId, executionRef });
+    const cancellation = new AttemptCancellation(signal);
+    const held = new Map(filesRead.map((file) => [file.path, file]));
+    const bindings = await this.bindTools({
+      ...scope,
+      attempt,
+      signal: cancellation.signal,
+      filesRead: held,
+    });
+    const binding = bindings.find((bound) => bound.name === call.toolName);
+    const { outcome, toRunAgain } = await new ToolSpanState(attempt).traceTool(
+      call,
+      binding !== undefined,
+      () => this.invoke({ attempt, binding, cancellation }, call),
+    );
+    // Thrown once the span is written, so that it says what the copy came to.
+    if (toRunAgain === true) {
+      this.endWithError(call, cancellation);
     }
-    const { storyId, attemptId } = toolScope.attempt;
-    const turn: Turn = {
-      attempt: toolScope.attempt,
-      scope: { storyId, attemptId },
-      byName: new Map(bindings.map((b) => [b.name, b])),
-      signal: toolScope.signal,
-      filesRead: toolScope.filesRead,
-    };
     return {
-      bindings,
-      invoke: (call, context) => this.answer(turn, call, context),
+      outcome,
+      filesRead: [...held.values()],
+      withdrawn: cancellation.wasStopped,
     };
+  }
+
+  /** The tools in their order, as a turn is told of them. */
+  async bind(
+    scope: Omit<ToolScope, 'filesRead'>,
+  ): Promise<readonly LocalToolBinding[]> {
+    return await this.bindTools({ ...scope, filesRead: new Map() });
   }
 
   /** The calls of an answer that is not used are recorded as never run (SP-69). */
@@ -190,27 +183,12 @@ export class ToolCallService {
     }
   }
 
-  /** Takes the files read as the turn holds them, and answers them once the call ran (SP-244). */
-  private async answer(
-    turn: Turn,
-    call: ToolInvocation,
-    { cancellation, filesRead }: CallContext,
-  ): Promise<AnsweredCall> {
-    turn.filesRead.clear();
-    for (const file of filesRead) {
-      turn.filesRead.set(file.path, file);
+  private async bindTools(scope: ToolScope): Promise<LocalToolBinding[]> {
+    const bindings: LocalToolBinding[] = [];
+    for (const tool of this.tools) {
+      bindings.push(...(await tool.bind(scope)));
     }
-    const { outcome, toRunAgain } = await new ToolSpanState(
-      turn.attempt,
-    ).traceTool(call, turn.byName.has(call.toolName), () =>
-      this.invoke(turn, call, cancellation),
-    );
-    // Thrown once the span is written, so that it says what the copy came to.
-    if (toRunAgain === true) {
-      this.endWithError(call, cancellation);
-    }
-    const read = [...turn.filesRead.values()];
-    return { outcome, filesRead: read, withdrawn: cancellation.wasStopped };
+    return bindings;
   }
 
   private endWithError(
@@ -222,28 +200,25 @@ export class ToolCallService {
   }
 
   private async invoke(
-    turn: Turn,
+    { attempt, binding, cancellation }: BoundCall,
     call: ToolInvocation,
-    cancellation: AttemptCancellation,
   ): Promise<CopyAnswer> {
-    const { attempt, scope, byName, signal } = turn;
-    const recorded = await this.records.find(scope.attemptId, call.effectKey);
+    const recorded = await this.records.find(attempt.attemptId, call.effectKey);
     if (await this.isSealedSubmission(attempt, call, recorded)) {
-      return this.acceptSubmission(scope, call, recorded);
+      return this.acceptSubmission(attempt, call, recorded);
     }
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
-    const binding = byName.get(call.toolName);
     if (recorded !== undefined && !isUnanswered(binding?.kind, recorded)) {
-      return { outcome: await this.answerRecorded(scope.storyId, recorded) };
+      return { outcome: await this.answerRecorded(attempt.storyId, recorded) };
     }
     if (binding === undefined) {
-      return this.refuseUnknown(scope, call);
+      return this.refuseUnknown(attempt, call);
     }
     const result = await binding.invoke(call.input, {
       effectKey: call.effectKey,
-      signal,
+      signal: cancellation.signal,
     });
-    return this.settle(scope, call, {
+    return this.settle(attempt, call, {
       kind: binding.kind,
       result,
       abandoned: isAbandoned(result.outcome, cancellation.wasStopped),
