@@ -81,13 +81,13 @@ const addLines = (dir: string, name: string, ...lines: string[]) => {
   write(dir, name, `${read(dir, name)}${lines.join('\n')}\n`);
 };
 
-test('the inspection opt-in lines are absent until someone adds them', () => {
+test('DEV-45 the inspection opt-in lines are absent until someone adds them', () => {
   const dir = playCheckout();
   assert.ok(!('DEV_INSPECTORS' in emitEnv(dir, 'api')));
   assert.ok(!('OFFSCREEN_DEV_WORKBENCH' in emitEnv(dir, 'web')));
 });
 
-test('the inspection opt-in lines are accepted and reach only their own role', () => {
+test('DEV-45 the inspection opt-in lines are accepted and reach only their own role', () => {
   const dir = playCheckout();
   addLines(dir, '.env.api', 'DEV_INSPECTORS=user-one,user-two');
   addLines(dir, '.env.web', 'OFFSCREEN_DEV_WORKBENCH=1');
@@ -100,7 +100,7 @@ test('the inspection opt-in lines are accepted and reach only their own role', (
   }
 });
 
-test('DEV-30 the switch of the memory of built-in storytellers is absent unless its line is added, and reaches the API and the Worker', () => {
+test('DEV-42 the switch of the memory of built-in storytellers is absent unless its line is added, and reaches the API and the Worker', () => {
   const name = 'STORYTELLER_REVISION_CACHE';
   const dir = playCheckout();
   for (const role of APPLICATIONS) {
@@ -202,7 +202,7 @@ test('story play always projects built-in scripted routes and the script module'
   }
 });
 
-test('live files add a live route; only the Worker receives the API key', () => {
+test('DEV-42 live files add a live route; only the Worker receives the API key', () => {
   const dir = liveCheckout();
   const worker = emitEnv(dir, 'worker');
   assert.deepEqual(routesOf(worker), {

@@ -45,7 +45,7 @@ test('OBG-1 only the OTLP and Grafana ports are published, both on loopback', as
   ]);
 });
 
-test('OBG-2 OBG-3 a declared record from an enrolled producer reaches Loki', async () => {
+test('OBG-3 a declared record from an enrolled producer reaches Loki', async () => {
   const record = await group.arrived(
     `{service_name="game-api"} | requestId="${api}"`,
   );
@@ -145,7 +145,7 @@ test('OBG-5 a signal is admitted whatever the version of its instrumentation', a
   );
 });
 
-test('OBG-6 resource attributes other than the identity are removed before storage', async () => {
+test('OBG-3 resource attributes other than the identity are removed before storage', async () => {
   const record = await group.arrived(
     `{service_name="game-api"} | requestId="${api}-resource"`,
   );
@@ -215,11 +215,17 @@ test('OBG-20 the launcher’s readiness check accepts the group', async () => {
   assert.equal(stdout, 'ready\n');
 });
 
-test('OBG-27 every member runs under a memory ceiling', async () => {
+test('DEV-4 every member runs under a memory ceiling', async () => {
   await group.files.assertMemoryCeilings(5);
 });
 
-test('OBG-30 the Web request’s failure record and spans are admitted', async () => {
+test.todo('OBG-28 the group’s steady memory under ordinary traffic');
+
+test.todo('OBG-33 a second instance of the group serves the Kind environment');
+
+test.todo('OBG-35 the release instance is reached from the Kind network alone');
+
+test('OBG-37 the Web request’s failure record and spans are admitted', async () => {
   const record = await group.arrived(
     `{service_name="game-web"} |= "request failed" | reference="${web}"`,
   );
@@ -230,7 +236,7 @@ test('OBG-30 the Web request’s failure record and spans are admitted', async (
   assert.match(found, /instrumentation-undici/);
 });
 
-test('OBG-30 the browser error record is admitted', async () => {
+test('OBG-37 the browser error record is admitted', async () => {
   const record = await group.arrived(
     `{service_name="game-web"} |= "browser error" | reference="${web}"`,
   );
@@ -243,13 +249,13 @@ test.each([
   'offscreen_web_vitals_largest_contentful_paint_seconds_count',
   'offscreen_web_vitals_interaction_to_next_paint_seconds_count',
   'offscreen_web_vitals_cumulative_layout_shift_count',
-])('OBG-30 a Web metric is admitted: %s', async (metric) => {
+])('OBG-37 a Web metric is admitted: %s', async (metric) => {
   await group.measured(
     `${metric}{service_name="game-web",http_route="/stories/[storyId]"}`,
   );
 });
 
-test('OBG-37 a Storyteller attempt’s records and whole trace are admitted', async () => {
+test('OBG-37 the records and the whole trace of an attempt are admitted', async () => {
   const ended = await group.arrived(
     `{service_name="game-worker"} |= "story attempt ended" | storyId="${worker}"`,
   );
@@ -270,7 +276,7 @@ test('OBG-37 a Storyteller attempt’s records and whole trace are admitted', as
 });
 
 describe.each(['game-api', 'game-worker'])(
-  'OBG-39 what the memory caches of %s report',
+  'OBG-37 what the memory caches of %s report',
   (service) => {
     test.each([
       'offscreen_cache_requests_total{offscreen_cache_outcome="hit",',
@@ -285,7 +291,7 @@ describe.each(['game-api', 'game-worker'])(
 );
 
 test.each(['game-api', 'game-worker'])(
-  'OBG-40 the duration of the object storage calls of %s is admitted',
+  'OBG-37 the duration of the object storage calls of %s is admitted',
   async (service) => {
     await group.measured(
       `offscreen_object_storage_operation_duration_seconds_count{offscreen_object_storage_operation="get",offscreen_object_storage_outcome="completed",service_name="${service}"}`,
@@ -406,9 +412,6 @@ describe('the dashboards', () => {
     ['API duration of all completed responses p50 / p95', []],
     ['API requests per second by method and route', ['http_route']],
     ['API response duration p95 by method and route', ['http_route']],
-    ['Worker activity duration p95 by activity', ['activity']],
-    ['Worker technical failures by activity', ['activity']],
-    ['Storyteller attempts ended per interval', ['outcome', 'reason']],
   ])('OBG-14 the Overview dashboard shows: %s', async (title, labels) => {
     await shows('overview.json', title, labels);
   });
@@ -421,7 +424,7 @@ describe('the dashboards', () => {
     'Interaction to next paint p75 by route',
     'Cumulative layout shift p75 by route',
   ])(
-    'OBG-31 the Overview dashboard shows by route template: %s',
+    'OBG-14 the Overview dashboard shows by route template: %s',
     async (title) => {
       await shows('overview.json', title, ['http_route']);
     },
@@ -446,6 +449,19 @@ describe('the dashboards', () => {
       ]);
     },
   );
+
+  test.each([
+    ['Worker activity duration p95 by activity', ['activity']],
+    ['Worker technical failures by activity', ['activity']],
+    ['Storyteller attempts ended per interval', ['outcome', 'reason']],
+  ])(
+    'OBG-14 the Overview dashboard shows for the Worker: %s',
+    async (title, labels) => {
+      await shows('overview.json', title, labels);
+    },
+  );
+
+  test.todo('OBG-32 the Worker’s panels show the data of a running Worker');
 
   test('OBG-32 dead-lettered units are an outcome of their own', async () => {
     const { targets } =
@@ -475,7 +491,7 @@ describe('the dashboards', () => {
     'Metric points/s: received, dropped, exported',
     'Spans/s: received, dropped, exported',
   ])(
-    'OBG-7 OBG-16 the Telemetry dashboard shows what the Collector received, dropped and exported: %s',
+    'OBG-16 the Telemetry dashboard shows what the Collector received, dropped and exported: %s',
     async (title) => {
       // Nothing was refused and no export failed here.
       await shows('telemetry.json', title, [], ['Refused', 'Export failed']);

@@ -618,6 +618,7 @@ None: every change is recorded or refused, every read answers from committed rec
 - Payments, invoices, refunds and renewing allowances: [Billing](../billing/README.md) and [Pricing](../pricing/README.md). A cost is never refunded.
 - Pausing a task when its account runs out and continuing when it is topped up: the [continuation design](../../../work/backlog/usage-exhaustion-continuation/PROPOSAL.md).
 - Reading a provider's record of an estimated call: [model execution](../../ai/model-execution/REQUIREMENTS.md) reads it and calls `correctAttempt` or `postponeReconciliation`. Usage keeps which estimates are due and applies the reported cost.
+- Keeping paid work stopped after a restore that lost records, until they are compared with the suppliers': the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#backup-and-restore) (PG-22).
 - Database roles and grants for production: not selected ([financial integrity](../../../docs/system/financial-integrity.md#not-required)).
 
 ## Open questions
@@ -633,7 +634,6 @@ None: every change is recorded or refused, every read answers from committed rec
 - **Needs clarification:** does spending made while a limit was removed count once it is set again? The [product](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit) says no; USG-99 does so for recurring periods only, and USG-108 counts it for lifetime and calendar limits. Decides: the owner. Waits: USG-99, USG-108.
 - **Needs clarification:** may a removed recurring limit be replaced by one of another length, which starts afresh? The length is part of its identity (USG-85), so a used-up allowance is given again early. Decides: the owner. Waits: USG-P6.
 - **Needs clarification:** is one charge that two attempts report booked once or twice? The [system](../../../docs/system/financial-integrity.md#invariants) counts each charge once; USG-161 books the second in full, with a warning. Decides: the owner. Waits: USG-P2.
-- **Needs clarification:** who stops paid work after a restore that lost records, until they are compared with the suppliers'? [Durability](../../../docs/system/durability-and-recovery.md#invariants) requires it, and no requirement set was found that carries it. Decides: the owner. Waits: USG-P1.
 - **Needs clarification:** what bounds a whole change once it holds Usage's lock? USG-48 bounds the wait, [DB-4](../../foundation/db/REQUIREMENTS.md) each statement, and Admin its own changes; nothing bounds the rest. Decides: the tech lead. Waits: USG-P11.
 - **Needs clarification:** what does a caller learn when the connection is lost inside a change? USG-258 needs the server's error code, so a connection that just ends is thrown as any other error. Decides: the tech lead. Waits: USG-257, USG-258.
 - **Needs clarification:** may one limit cover a model that two suppliers sell? The [product](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much) says "on one model"; USG-84 needs its supplier too. Decides: the owner. Waits: USG-84.

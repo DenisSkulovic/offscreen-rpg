@@ -11,3 +11,4 @@ test.todo(
 test.todo('OBR-4 signals carry the environment name from values');
 test.todo('OBR-5 export uses a bounded in-memory queue');
 test.todo('OBR-6 only the log collector uses host paths');
+test.todo('OBR-8 only declared signals are sent on; the rest is counted');

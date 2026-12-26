@@ -17,7 +17,7 @@ test('DEV-5 two checkouts have different project names', () => {
   assert.notEqual(projectName(root), projectName(checkout()));
 });
 
-test('each role receives only its own variables and the explicit HTTPS upstream', () => {
+test('DEV-5 DEV-42 each role receives only its own variables and the explicit HTTPS upstream', () => {
   const root = dbOnly();
   assert.deepEqual(readRole(root, 'web'), {
     PORT: '3100',
@@ -62,7 +62,7 @@ test('each role receives only its own variables and the explicit HTTPS upstream'
   assert.equal(new Set(Object.values(passwords)).size, 3);
 });
 
-test('DEV-9 the bootstrap password reaches no application', () => {
+test('DEV-42 the bootstrap password reaches no application', () => {
   const root = dbOnly();
   const { POSTGRES_PASSWORD: bootstrap } = readRole(root, 'postgres');
   for (const role of ['api', 'web', 'migrate'] as const) {
@@ -112,7 +112,7 @@ test.each([
   ['an empty value', WEB.replace('3400', '')],
   ['a space inside a value', WEB.replace('3400', '34 00')],
 ])(
-  'literal grammar rejects every ambiguous construct without echoing it: %s',
+  'DEV-35 literal grammar rejects every ambiguous construct without echoing it: %s',
   (_, text) => {
     const dir = dbOnly('3400', '3401');
     write(dir, '.env.web', text);
@@ -123,7 +123,7 @@ test.each([
   },
 );
 
-test('a role file with a key it may not carry is refused', () => {
+test('DEV-35 a role file with a key it may not carry is refused', () => {
   const dir = dbOnly('3400', '3401');
   write(dir, '.env.web', `${WEB}EXTRA=1\n`);
   assert.throws(() => readRole(dir, 'web'), /exactly the expected keys/);
@@ -133,7 +133,7 @@ test.each([
   'http://127.0.0.1:3401',
   'https://127.0.0.1:9999',
   'https://localhost:3401',
-])('Web is refused another API address: %s', (url) => {
+])('DEV-35 Web is refused another API address: %s', (url) => {
   const dir = dbOnly('3400', '3401');
   write(dir, '.env.web', `PORT=3400\nAPI_INTERNAL_URL=${url}\n`);
   assert.throws(
@@ -143,7 +143,7 @@ test.each([
 });
 
 test.each(['api', 'migrate'] as const)(
-  'a credential that does not match .env.postgres is refused: %s',
+  'DEV-35 a credential that does not match .env.postgres is refused: %s',
   (role) => {
     const dir = dbOnly();
     const [a, b, c] = ['a', 'b', 'c'].map((letter) => letter.repeat(43));
@@ -156,7 +156,7 @@ test.each(['api', 'migrate'] as const)(
   },
 );
 
-test('a malformed credential in .env.postgres is refused', () => {
+test('DEV-35 a malformed credential in .env.postgres is refused', () => {
   const dir = dbOnly();
   write(
     dir,
@@ -175,7 +175,7 @@ test.each([
     'another login',
     (url: string) => url.replace('game_migrate', 'game_runtime'),
   ],
-])('a database address with %s is refused', (_, change) => {
+])('DEV-35 a database address with %s is refused', (_, change) => {
   const dir = dbOnly();
   const url = change(readRole(dir, 'migrate').DATABASE_URL);
   write(
