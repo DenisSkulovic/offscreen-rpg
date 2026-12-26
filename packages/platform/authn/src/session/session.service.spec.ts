@@ -258,18 +258,17 @@ test.todo(
   'AN-55 a change stores exactly the given settings, for its user only',
 );
 test.todo('AN-56 a change outside the allowed settings changes nothing');
-test.todo('AN-57 display settings are removed with their user');
 test.todo('AN-70 the projection carries the display settings of the user');
 
 // (not built) A page of another session cannot sign out the one of the cookie.
 test.todo(
-  'AN-94 a sign-out with the tag of another session is refused and ends nothing',
+  'AN-94 a sign-out without the tag of its session is refused and ends nothing',
 );
 
 // (not built) An account can be closed, restored and deleted.
 test.todo('AN-95 closing an account ends all its sessions');
 test.todo(
-  'AN-96 a sign-in to a closed account gives no session and creates no user',
+  'AN-96 a sign-in to a closed account opens, creates and restores nothing',
 );
 test.todo(
   'AN-97 a restored account is the same user, and no earlier session works',
@@ -277,3 +276,5 @@ test.todo(
 test.todo(
   'AN-98 30 days after it was closed the details of an account are deleted',
 );
+test.todo('AN-102 a sign-in after the deletion for good creates a new user');
+test.todo('AN-103 a restored backup does not bring deleted details back');
