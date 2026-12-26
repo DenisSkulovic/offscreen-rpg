@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 
 import { sql, TransactionRollbackError } from 'drizzle-orm';
+import { DatabaseError } from 'pg';
 import { expect, test, vi } from 'vitest';
 
 import { must } from '../../test/fixtures/must.js';
@@ -91,6 +92,21 @@ function setup(script: Script = {}) {
     releases,
     callback,
   };
+}
+
+/** What pg throws when the server refuses a statement, with the words that PostgreSQL quotes. */
+function refusal(value: string): DatabaseError {
+  return Object.assign(
+    new DatabaseError(`invalid input: "${value}"`, 1, 'error'),
+    {
+      code: '23514',
+      severity: 'ERROR',
+      constraint: 'story_text_check',
+      detail: `Failing row contains (1, ${value}).`,
+      hint: `Not ${value}`,
+      where: `JSON data, line 1: ${value}...`,
+    },
+  );
 }
 
 test('DB-3 DB-9 creating a database opens no connection and exposes the pool counts', () => {
@@ -315,5 +331,32 @@ test('DB-38 a transaction logs no SQL', async () => {
   expect(log.mock.calls).toStrictEqual([]);
 });
 
+test('DB-68 the error of a refused statement leads to the code, the severity and the constraint', async () => {
+  const { DatabaseClient: database } = setup();
+  Reflect.set(database.db.$client, 'query', () =>
+    Promise.reject(refusal('words')),
+  );
+
+  const statement = database.db.execute(sql`
+  SELECT
+    1
+`);
+
+  await expect(statement).rejects.toMatchObject({
+    cause: {
+      code: '23514',
+      severity: 'ERROR',
+      constraint: 'story_text_check',
+    },
+  });
+});
+
 // (not built)
-test.todo('DB-67 the error of a failed statement holds none of its values');
+test.todo(
+  'DB-67 the error of a failed statement, and what it wraps, holds none of its values',
+);
+
+// (not built)
+test.todo(
+  'DB-71 a wait that took too long, for a connection or an answer, rejects with a code of its own',
+);

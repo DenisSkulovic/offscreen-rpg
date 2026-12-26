@@ -42,7 +42,7 @@ test('DB-50 stored rows answer the columns a write returns', async () => {
   expect(rows).toStrictEqual([{ id: 3 }]);
 });
 
-test('DB-66 a value for a column the table does not have is an error', () => {
+test('DB-65 a value for a column the table does not have is an error', () => {
   const making = () => storedRow(items, { title: 'x' });
 
   expect(making).toThrow(/"items".*title/);
@@ -62,7 +62,7 @@ test('DB-63 a column a stored row does not hold is an error, not an empty value'
   expect(end()).toMatch(/name/);
 });
 
-test('DB-64 stored rows give no rows to a write that returns none', async () => {
+test('DB-50 stored rows give no rows to a write that returns none', async () => {
   const row = storedRow(items, { id: 3, name: 'c' });
   const { db, end } = setup([
     { statement: 'update "items"', answer: storedRows([row]) },
