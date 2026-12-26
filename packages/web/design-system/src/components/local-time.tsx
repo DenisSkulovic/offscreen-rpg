@@ -11,7 +11,7 @@ type LocalTimeProps = Omit<ComponentProps<'time'>, 'dateTime' | 'children'> & {
   format?: 'date' | 'date-time';
 };
 
-/** An instant, in UTC until the page is hydrated and then in the reader's zone (DS-50, DS-63). */
+/** An instant, in UTC until the page is hydrated and then in the reader's zone (DS-50). */
 function LocalTime({ iso, format = 'date-time', ...props }: LocalTimeProps) {
   // The server does not know the reader's zone, and the first browser render repeats the server.
   const hydrated = useSyncExternalStore(
