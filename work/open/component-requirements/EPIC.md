@@ -24,6 +24,22 @@ Providers before consumers, so a consumer's set links its providers instead of r
 | 6    | Tools                            |
 | —    | Infrastructure units, any time   |
 
+## Promises and reasons
+
+Selected by the owner on 2026-12-26. Every set gets its [promises](../../../.agents/rules/requirement-sets.md#promises), and every statement names the one it keeps. On that day at most 54% of 2,583 statements led to any reason, 12% in Usage and 9% in Billing.
+
+Each row is one pull request of the kind Documents, in this order; the owner judges the pattern on Usage before the next one starts. An issue is done when `pnpm check:trace` names no departure about promises for its unit, a blind removal test and a top-down review are settled, and every removed statement, missing reason and gap is listed for the owner.
+
+| Step | What                                                                                                        | Needs              |
+| ---- | ----------------------------------------------------------------------------------------------------------- | ------------------ |
+| 1    | The rule, the template, the skill and the check                                                             | none               |
+| 2    | Usage, the pilot                                                                                            | 1                  |
+| 3    | Billing, then Entitlements and Pricing                                                                      | the owner's word   |
+| 4    | Model Execution, Models, Agents, Images                                                                     | 2                  |
+| 5    | Document Collections, AuthN, then the foundation packages, small ones together                              | the pattern stands |
+| 6    | Story Play, Stories, Storyteller, Admin, Content Packages                                                   | their providers    |
+| 7    | The web packages, the apps, the tools, the infrastructure units and the document trees, small ones together | 6                  |
+
 ## Issues
 
 **State** says where the unit's requirements live today: **stub** (a `REQUIREMENTS.md` holding only a Needs clarification note and generated seeds), **section** (a `## Requirements` section in the README, written before the skill existed), **set** (a dedicated document written before the skill existed), **review** (set and tests written on an issue branch, awaiting the owner's review) or **done** (set and tests pass the self-audit). Sections and sets are candidates to check, not finished work.
