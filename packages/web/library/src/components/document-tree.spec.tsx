@@ -12,7 +12,7 @@ import {
 import { DocumentTree } from './document-tree';
 
 describe('document tree', () => {
-  it('LW-25 LW-26 nests the documents under the folders of their paths, each with its own address, one at hand marked', () => {
+  it('LW-1 LW-26 nests the documents under the folders of their paths, each with its own address, one at hand marked', () => {
     render(
       <DocumentTree
         storyId={STORY}

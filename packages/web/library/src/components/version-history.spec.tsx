@@ -91,7 +91,7 @@ describe('version history region', () => {
     ).toBeVisible();
   });
 
-  it('LW-28 Try again as of another passage keeps the focus while the history is read', async () => {
+  it('LW-12 Try again as of another passage keeps the focus while the history is read', async () => {
     const view = renderWithClient(<Region />);
     await screen.findByRole('link', { name: 'Version from passage 2' });
     historyAnswers(() => refusal(409, 'writing_unavailable'));

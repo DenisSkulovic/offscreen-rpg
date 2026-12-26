@@ -99,6 +99,16 @@ describe('open document region', () => {
     },
   );
 
+  it.fails.each(['notes/a.md', 'notes/a.txt'])(
+    'LW-35 says that %s is empty',
+    async (path) => {
+      answers(path, '');
+      renderWithClient(<Region />);
+      await screen.findByRole('heading', { name: path });
+      expect(screen.getByText(/no content|empty/i)).toBeVisible();
+    },
+  );
+
   it('LW-24 text that cannot be shown says so and is reported once, and another version is shown again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const reportError = vi.fn();
