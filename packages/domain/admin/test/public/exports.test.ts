@@ -41,10 +41,10 @@ test('AD-2 @offscreen/admin/schemas exports exactly its declared runtime names',
   ]);
 });
 
-test('AD-3 @offscreen/admin/db exports exactly its declared runtime names', () => {
+test('AD-2 @offscreen/admin/db exports exactly its declared runtime names', () => {
   assert.deepEqual(Object.keys(api3).sort(), ['accessAudit', 'adminSchema']);
 });
 
-test('AD-32 local setup gets one service for the profile file and both logins', () => {
+test('AD-55 AD-56 AD-58 local setup gets one service for the profile file and both logins', () => {
   assert.deepEqual(Object.keys(createAdminLoginServices()), ['localSetup']);
 });

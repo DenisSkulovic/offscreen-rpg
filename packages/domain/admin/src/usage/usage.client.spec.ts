@@ -17,7 +17,7 @@ const setup = (facts: LedgerFacts = {}) => {
   };
 };
 
-test('AD-30 a change’s transaction is bounded to 5 s before its body runs', async () => {
+test('AD-65 a change’s transaction is bounded to 5 s before its body runs', async () => {
   const { client, usage } = setup();
   let before: string[] = [];
   const answer = await client.transact(() => {
@@ -29,7 +29,7 @@ test('AD-30 a change’s transaction is bounded to 5 s before its body runs', as
   assert.deepEqual(usage.control(), ['begin', 'commit']);
 });
 
-test('AD-11 the account reads name the user and the mode', async () => {
+test('AD-10 AD-11 AD-39 the account reads name the user and the mode', async () => {
   const { client, usage } = setup({ accounts: [accountRow('player')] });
   const read = await client.readAccountUsage('player', 'scripted');
   assert.equal(read.kind, 'account');
@@ -50,12 +50,12 @@ test('AD-17 the account list is asked for the rows after the given user, and no 
   assert.deepEqual(page?.values, ['player', 7]);
 });
 
-test('AD-16 the platform freeze read is the platform’s latest', async () => {
+test('AD-43 the platform freeze read is the platform’s latest', async () => {
   const { client } = setup({ platformFreeze: 3, accountFreeze: 9 });
   assert.equal((await client.readPlatformFreeze())?.version, 3);
 });
 
-test('AD-12 AD-16 the account, the limit and the freeze are written inside the given transaction', async () => {
+test('AD-12 AD-16 AD-44 the account, the limit and the freeze are written inside the given transaction', async () => {
   const { client, usage } = setup({ accounts: [accountRow('player')] });
   const answer = await client.transact(async (tx, fin) => [
     await client.createAccount(tx, fin, 'player'),
