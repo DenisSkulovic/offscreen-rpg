@@ -41,5 +41,5 @@ The encoder's compression parameters and their reasons are commented in
 
 ## Known gaps
 
-No test proves these statements: TV-53 (shared Drizzle declarations), TV-59 (`prepareText` refuses
-invalid text) and TV-78 (the store runs on the caller's executor and ends no transaction).
+- Erasing one text while the others of its scope stay is not built (TV-82, TV-83).
+- TV-53 (shared Drizzle declarations) is held by the type check of the consumers, not by a test.
