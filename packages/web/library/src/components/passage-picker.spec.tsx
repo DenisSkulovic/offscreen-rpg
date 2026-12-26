@@ -74,7 +74,7 @@ describe('passages region', () => {
     ]);
   });
 
-  it('LW-9 links to the latest passage', () => {
+  it('LW-3 links to the latest passage', () => {
     show();
     expect(
       screen.getByRole('link', { name: 'Latest passage' }),
@@ -97,7 +97,7 @@ describe('passages region', () => {
     await expect.poll(() => screen.queryByRole('alert')).toBeNull();
   });
 
-  it('LW-12 passages whose refresh fails stay to choose from, with a notice', async () => {
+  it('LW-29 passages whose refresh fails stay to choose from, with a notice', async () => {
     let fail = false;
     passagesAnswer(() =>
       fail
@@ -129,7 +129,7 @@ describe('passages region', () => {
     });
   });
 
-  it('LW-16 older passages are read when the reader asks, and after the last ones the focus is on the choice', async () => {
+  it('LW-16 LW-28 older passages are read when the reader asks, and after the last ones the focus is on the choice', async () => {
     passagesAnswer((cursor) =>
       HttpResponse.json(
         cursor
@@ -151,7 +151,7 @@ describe('passages region', () => {
     ).toBeVisible();
   });
 
-  it('LW-12 LW-16 older passages that fail are an alert of their own', async () => {
+  it('LW-29 older passages that fail are an alert of their own', async () => {
     passagesAnswer((cursor) =>
       cursor
         ? refusal(409, 'writing_unavailable')

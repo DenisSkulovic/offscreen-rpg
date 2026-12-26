@@ -94,7 +94,7 @@ describe('archive screen', () => {
     expect(await screen.findByText(`body of ${KEPT} at ${V2}`)).toBeVisible();
   });
 
-  it('LW-4 LW-8 LW-11 opens an earlier version from the history, whose link keeps the focus', async () => {
+  it('LW-4 LW-8 LW-28 opens an earlier version from the history, whose link keeps the focus', async () => {
     visit(`?passage=2&document=${KEPT}&version=${V2}`);
     const { user } = show();
     const earlier = await screen.findByRole('link', {
@@ -229,7 +229,7 @@ describe('archive screen', () => {
     ).toHaveAttribute('href', ARCHIVE);
   });
 
-  it('LW-16 a further page that is not found leaves the archive as it was', async () => {
+  it('LW-29 a further page that is not found leaves the archive as it was', async () => {
     visit('?passage=2');
     server.use(
       http.get('*/passages/:number/library', ({ request }) =>
@@ -298,6 +298,4 @@ describe('archive screen', () => {
     expect(screen.queryByText('a.txt')).not.toBeInTheDocument();
     expect(alert).toHaveTextContent('Your session needs refreshing');
   });
-
-  it.todo('LW-17 keyboard operation at a 320 CSS pixel viewport');
 });
