@@ -68,7 +68,7 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 
 ### What a release needs
 
-- **IMG-5** The API image carries the migration command that the migration Job runs (WL-7) and the `reconcile` command that the billing repair runs (WL-22). (for IMG-P4)
+- **IMG-5** The API image carries the migration command that the migration Job runs (WL-7), the history of migrations that the Job names to it, and the `reconcile` command that the billing repair runs (WL-22). (for IMG-P4)
 - **IMG-13** Each runtime image starts its application directly with Node.
   Without it, a shell in between would keep the signal to stop for itself, and people would be cut off (WL-16). (for IMG-P4)
 - **IMG-7** The Worker image is built like the others and carries its Workflows as a prebuilt bundle, made from the same source revision. (not built)

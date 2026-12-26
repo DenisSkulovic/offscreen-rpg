@@ -2,8 +2,8 @@
 
 - **ID prefix:** `MIG`
 - **Kind:** tool
-- **Owns:** the list of tables that the migrations are generated from, and the commands that generate a migration, check the history of migrations and show a reviewer what a new one may do; and what the SQL of a migration must do with stored records.
-- **Does not own:** the history itself and applying it ([db](../../packages/foundation/db/REQUIREMENTS.md)), the declaration of a table (the package that owns it), or the approval of a change (its reviewer).
+- **Owns:** the application's history of migrations, the list of tables that the migrations are generated from, and the commands that generate a migration, check the history of migrations and show a reviewer what a new one may do; and what the SQL of a migration must do with stored records.
+- **Does not own:** applying the history ([db](../../packages/foundation/db/REQUIREMENTS.md)), the declaration of a table (the package that owns it), or the approval of a change (its reviewer).
 
 ## Purpose
 
@@ -14,7 +14,7 @@ Consumers: developers and reviewers of a schema change, and `@offscreen/db`, whi
 ## Promises
 
 - **MIG-P1** **The history stays whole.** A new migration is added behind the earlier ones and leaves them as they are. A history with a piece missing, damaged or out of order is refused. Nobody can rewrite, remove or reorder an earlier migration unseen: such a change is refused.
-  For: [applied history is never rewritten](../../docs/system/compatibility-and-delivery.md#invariants), [db](../../packages/foundation/db/REQUIREMENTS.md) (DB-26, DB-33).
+  For: [applied history is never rewritten](../../docs/system/compatibility-and-delivery.md#invariants), [db](../../packages/foundation/db/REQUIREMENTS.md) (DB-26).
 - **MIG-P2** **The database gets the tables that the packages declare.** A table that a package adds, changes or removes without a migration is found before the change is accepted, and no table is left that nobody declares, except the old records of Usage, which are kept apart.
   For: [an application meets the schema it expects](../../docs/system/compatibility-and-delivery.md#schema-changes), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-170), [Billing](../../packages/commerce/billing/REQUIREMENTS.md).
 - **MIG-P3** **A reviewer sees what a change may do.** Before a migration is applied, a reviewer can see which risky steps its SQL seems to hold and what to check by hand. The tool never says that a migration is safe, and never applies one.
@@ -124,6 +124,7 @@ Paths are relative to `src/` ([what this section is](../../.agents/rules/service
 
 The commands are beside `src/`:
 
+- `migrations/`: the history (MIG-25), generated, or written by hand into a new migration; no code.
 - `drizzle.config.ts`: tells the generator where the registry and the history are; no table.
 - `scripts/check-history.ts`: `check:history` (MIG-5 to MIG-7, MIG-23); no generator and no Git.
 - `scripts/check-schema.ts`: `check:schema` (MIG-8, MIG-19); no rule about the journal.
@@ -135,7 +136,15 @@ The commands are beside `src/`:
 
 ## Owned data
 
-None: the tool stores nothing of its own; the history that it reads and adds to belongs to [db](../../packages/foundation/db/REQUIREMENTS.md#owned-data).
+The history is in `migrations/`: its journal `meta/_journal.json`, one file of SQL for each entry, and the snapshots. Tables in it belong to the packages that declare them.
+
+| Data                         | Kept until | Erased by | Statements |
+| ---------------------------- | ---------- | --------- | ---------- |
+| The history in `migrations/` | Always     | Nobody    | MIG-25     |
+
+- **MIG-25** The history is the one application migration stream for every package that declares tables.
+  Once an entry is applied to any database, it is never edited, reordered or removed, by hand either ([applied history is never rewritten](../../docs/system/compatibility-and-delivery.md#invariants)).
+  `review:change` (MIG-10) finds a change, when a reviewer runs it. (inspection) (for MIG-P1)
 
 ## Invariants
 
@@ -178,7 +187,7 @@ None: a command does its work or ends with a status other than zero; that the hi
 
 ### Defects to fix
 
-- **MIG-21:** an earlier migration whose SQL was edited passes every check that runs by itself: `check:history` accepts it, and neither CI nor a hook runs `review:change`. A changed journal is noticed, because a test holds its fingerprint (DB-33). The next database that has the old text then refuses every migration (DB-26). Target: CI runs the review from the base commit of the pull request, or from the commit before a push, to the head, with the full history, and fails on status 1 and on status 2. Not from `origin/main`: for a branch behind it, that ends with status 2. After the folder of migrations has moved.
+- **MIG-21:** an earlier migration whose SQL was edited passes every check that runs by itself: `check:history` accepts it, and neither CI nor a hook runs `review:change`. A changed journal is noticed, because a test holds its fingerprint (MIG-25). The next database that has the old text then refuses every migration (DB-26). Target: CI runs the review from the base commit of the pull request, or from the commit before a push, to the head, with the full history, and fails on status 1 and on status 2. Not from `origin/main`: for a branch behind it, that ends with status 2. After the folder of migrations has moved.
 - **MIG-24:** the review does not name the entries that are missing. Target: it names each.
 - **MIG-10:** the snapshots of earlier migrations are not compared, so a rewritten one is not named. Target: they are compared too.
 
