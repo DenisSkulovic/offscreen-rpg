@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe('LocalTime', () => {
   it.each(['UTC', 'Asia/Tokyo'])(
-    'DS-50 a server in %s prints UTC, and hydration moves to the zone of the reader',
+    'DS-50 DS-63 a server in %s prints UTC, and hydration moves to the zone of the reader',
     (server) => {
       const consoleError = vi.spyOn(console, 'error');
       const { printed, shown, kept, onRecoverableError } = hydrate(
@@ -45,7 +45,7 @@ describe('LocalTime', () => {
     },
   );
 
-  it('DS-50 a date alone names its zone only until it is the date of the reader', () => {
+  it('DS-50 DS-63 a date alone names its zone only until it is the date of the reader', () => {
     const { printed, shown, onRecoverableError } = hydrate(
       <LocalTime iso={iso} format="date" />,
       'UTC',

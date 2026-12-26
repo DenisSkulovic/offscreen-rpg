@@ -144,7 +144,7 @@ describe('semantic tokens', () => {
     }
   });
 
-  it("DS-1 removes Tailwind's own palette, so only the roles are colors", () => {
+  it("DS-57 removes Tailwind's own palette, so only the roles are colors", () => {
     expect(block(css, '@theme {')).toContain('--color-*: initial;');
   });
 
@@ -175,7 +175,7 @@ describe('color schemes', () => {
     expect(variant).toContain('@media (prefers-color-scheme: dark)');
   });
 
-  it('DS-5 sets color-scheme in each scheme', () => {
+  it('DS-4 sets color-scheme in each scheme', () => {
     expect(light['color-scheme' as string] ?? root).toMatch(
       /color-scheme:\s*light/,
     );
@@ -205,7 +205,7 @@ describe('display preferences', () => {
     }
   });
 
-  it('DS-10 follows prefers-contrast and the root setting', () => {
+  it('DS-8 DS-10 follows prefers-contrast and the root setting', () => {
     const variant = block(css, '@custom-variant high-contrast');
     expect(variant).toContain("[data-contrast='more']");
     expect(variant).toContain('@media (prefers-contrast: more)');
@@ -243,19 +243,19 @@ describe('display preferences', () => {
     }
   });
 
-  it('DS-11 stops animation and transition under the root motion setting', () => {
+  it('DS-8 DS-11 stops animation and transition under the root motion setting', () => {
     const rule = block(css, "[data-motion='reduce'] *");
     expect(rule).toMatch(/animation:\s*none !important/);
     expect(rule).toMatch(/transition:\s*none !important/);
   });
 
-  it('DS-12 hides decorative scenery when the root turns art off', () => {
+  it('DS-8 DS-12 hides decorative scenery when the root turns art off', () => {
     expect(block(css, "[data-art='off'] [data-scenery]")).toMatch(
       /display:\s*none !important/,
     );
   });
 
-  it('DS-13 lets an explicit root scheme override prefers-color-scheme', () => {
+  it('DS-8 DS-13 lets an explicit root scheme override prefers-color-scheme', () => {
     const variant = block(css, '@custom-variant dark');
     expect(variant).toContain("[data-theme='dark']");
     expect(variant).toContain(":not([data-theme='light']");

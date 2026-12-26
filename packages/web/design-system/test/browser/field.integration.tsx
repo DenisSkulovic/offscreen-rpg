@@ -100,9 +100,9 @@ function Place({
   );
 }
 
-describe('DS-33 linked fields', () => {
+describe('linked fields', () => {
   it.each(kinds)(
-    'DS-33 $kind is named, described, activated by its label and refused in place',
+    'DS-33 DS-62 $kind is named, described, activated by its label and refused in place',
     async ({ kind, role, control }) => {
       const { rerender } = render(<Place control={control} failed={false} />);
       const found = screen.getByRole(role, { name: 'Place' });
@@ -132,7 +132,7 @@ describe('DS-33 linked fields', () => {
     },
   );
 
-  it('DS-33 Radio Group is named and refused as a group, and each label chooses its option', async () => {
+  it('DS-61 DS-62 Radio Group is named and refused as a group, and each label chooses its option', async () => {
     render(
       <Field invalid>
         <FieldTitle>Place</FieldTitle>

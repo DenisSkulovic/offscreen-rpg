@@ -67,4 +67,13 @@ describe('Pagination', () => {
     expect(next).toHaveAttribute('href', '/ledger/3');
     expect(next).toHaveTextContent('Next');
   });
+
+  it.fails('DS-60 the current page is no link', () => {
+    render(
+      <PaginationLink href="/ledger/2" isActive>
+        2
+      </PaginationLink>,
+    );
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
 });

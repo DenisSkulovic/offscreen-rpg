@@ -55,7 +55,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('public surface', () => {
-  it('DS-18 exports no variant helper or wildcard, from a root that is not a client module', () => {
+  it('DS-42 DS-19 exports no variant helper or wildcard, from a root that is not a client module', () => {
     const names = Object.keys(root);
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {
@@ -80,7 +80,7 @@ describe('public surface', () => {
     }
   });
 
-  it('DS-38 exposes only the root and the theme stylesheet, as source', () => {
+  it('DS-42 exposes only the root and the theme stylesheet, as source', () => {
     expect(manifest.exports).toEqual({
       '.': './src/index.ts',
       './theme.css': './src/styles/theme.css',
@@ -124,19 +124,37 @@ describe('public surface', () => {
   });
 });
 
+const stories = readdirSync(new URL('stories/', packageRoot)).filter((file) =>
+  file.endsWith('.stories.tsx'),
+);
+
 describe('specimens', () => {
+  it.fails('DS-65 no story switches off the check for accessibility', () => {
+    const unchecked = stories.filter((file) =>
+      /a11y: \{ (manual|disable): true/.test(read(`stories/${file}`)),
+    );
+    expect(unchecked).toEqual([]);
+  });
+
+  it.fails.each(['button', 'input', 'checkbox', 'switch', 'select'])(
+    'DS-66 the stories of %s show it under the pointer and focused by keyboard',
+    (family) => {
+      const source = read(`stories/${family}.stories.tsx`);
+      expect(source).toMatch(/export const \w*(Hover|Pointer)/);
+      expect(source).toMatch(/export const \w*Focus/);
+    },
+  );
+
   it('DS-36 every component family has a Storybook story', () => {
-    const stories = new Set(
-      readdirSync(new URL('stories/', packageRoot)).map((f) =>
-        f.replace(/\.stories\.tsx$/, ''),
-      ),
+    const families = new Set(
+      stories.map((file) => file.replace(/\.stories\.tsx$/, '')),
     );
     // A family split over two files has the one story of its family.
     const splitFamilies: Partial<Record<string, string>> = {
       'combobox-chips': 'combobox',
     };
     for (const file of components) {
-      expect(stories.has(splitFamilies[file] ?? file), file).toBe(true);
+      expect(families.has(splitFamilies[file] ?? file), file).toBe(true);
     }
   });
 });
