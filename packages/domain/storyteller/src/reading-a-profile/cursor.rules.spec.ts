@@ -12,7 +12,7 @@ const b64 = (text: string) => Buffer.from(text).toString('base64url');
 const id = '00000000-0000-4000-8000-000000000001';
 const at = '2026-12-09 10:00:00+00';
 
-test('STL-18 catalogue cursors are refused unless they are in the exact form', () => {
+test('STL-64 catalogue cursors are refused unless they are in the exact form', () => {
   const position: [string, string] = ['2026-12-09 10:00:00.5+05:30', id];
   const valid = b64(JSON.stringify(position));
   assert.deepEqual(decodeCatalogueCursor(valid), position);
@@ -54,14 +54,14 @@ test('STL-18 catalogue cursors are refused unless they are in the exact form', (
   }
 });
 
-test('STL-13 STL-18 a page is 50 entries unless asked, and never more', () => {
+test('STL-87 a page is 50 entries unless asked, and never more', () => {
   assert.deepEqual(readPageInput({}), { limit: 50, after: undefined });
   for (const limit of [0, 51, 2.5, -1]) {
     assert.throws(() => readPageInput({ limit }), String(limit));
   }
 });
 
-test('STL-13 history cursors are the canonical decimal of a revision', () => {
+test('STL-64 history cursors are the canonical decimal of a revision', () => {
   assert.equal(decodeHistoryCursor(b64('2')), 2);
   assert.equal(decodeHistoryCursor(b64('2147483647')), 2_147_483_647);
   assert.equal(encodeHistoryCursor(2), b64('2'));
@@ -85,7 +85,7 @@ test('STL-13 history cursors are the canonical decimal of a revision', () => {
   }
 });
 
-test('STL-13 STL-18 a page names a next cursor only when another row exists', () => {
+test('STL-64 a page names a next cursor only when another row exists', () => {
   const rows = [1, 2, 3].map((n) => ({
     createdAt: at,
     id: `${id}${String(n)}`,

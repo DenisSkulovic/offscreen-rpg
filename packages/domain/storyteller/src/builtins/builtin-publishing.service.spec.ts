@@ -60,7 +60,7 @@ const highestRecorded = (max: number) => ({
   answer: [{ max }],
 });
 
-test('STL-23 STL-43 a recorded release replays, other content under its sequence conflicts, and an older sequence is stale', async () => {
+test('STL-23 STL-43 STL-70 a recorded release replays, other content under its sequence conflicts, and an older sequence is stale', async () => {
   const recorded = (digest: string) => ({
     statement: 'from "storyteller_builtin_release"',
     values: [novelistId, 2],
@@ -102,7 +102,7 @@ test('STL-23 STL-43 a recorded release replays, other content under its sequence
   });
 });
 
-test('STL-22 STL-26 a new release of unchanged content records the head revision; a lost COMMIT answer is unknown, not refused', async () => {
+test('STL-26 STL-71 a new release of unchanged content records the head revision; a lost COMMIT answer is unknown, not refused', async () => {
   const publish = (commit?: Error) =>
     builtins.publish(
       scriptedDatabase([
@@ -162,7 +162,7 @@ test('STL-24 STL-26 a skill that cannot be stored ends the publication before th
   });
 });
 
-test('STL-24 STL-26 the first release of a profile appends revision 1 with its stored skill; a failure before COMMIT publishes nothing', async () => {
+test('STL-24 STL-26 STL-71 the first release of a profile appends revision 1 with its stored skill; a failure before COMMIT publishes nothing', async () => {
   const withSkill = await withFixtureSkills(second, ['scene-beats']);
   const skill = must(withSkill.skills[0]);
   const skillVersionId = '00000000-0000-4000-8000-000000000007';
@@ -231,7 +231,7 @@ test('STL-24 STL-26 the first release of a profile appends revision 1 with its s
   });
 });
 
-test('STL-25 stored skill bytes that are not the skill refuse the publication before the profile', async () => {
+test('STL-72 stored skill bytes that are not the skill refuse the publication before the profile', async () => {
   const withSkill = await withFixtureSkills(second, ['scene-beats']);
   const { db } = scriptedDatabase([
     { statement: 'pg_advisory_xact_lock' },
@@ -309,7 +309,7 @@ test('STL-26 STL-28 a lost COMMIT answer leaves availability unknown; a failure 
   );
 });
 
-test('STL-29 a built-in release resolves to its pin only under the exact manifest digest', async () => {
+test('STL-27 a built-in release resolves to its pin only under the exact manifest digest', async () => {
   const resolve = (digest: string) =>
     builtins.resolveRelease(
       scriptedDatabase([
@@ -346,7 +346,7 @@ test('STL-25 a release that does not match its manifest is refused before any qu
   assert.deepEqual(statements, []);
 });
 
-test('STL-25 STL-44 a release whose skill set cannot mount writes no profile', async () => {
+test('STL-75 a release whose skill set cannot mount writes no profile', async () => {
   const withSkill = await withFixtureSkills(second, ['scene-beats']);
   const skills = {
     persist: () =>
@@ -372,7 +372,7 @@ test('STL-25 STL-44 a release whose skill set cannot mount writes no profile', a
   });
 });
 
-test('STL-22 STL-23 STL-29 a release records its operator and source reference, and leaves the archive state alone', async () => {
+test('STL-29 STL-69 a release records its operator and source reference, and leaves the archive state alone', async () => {
   const { db, statements } = scriptedDatabase([
     ...rootHolding('novelist'),
     highestRecorded(1),
@@ -399,7 +399,7 @@ test('STL-22 STL-23 STL-29 a release records its operator and source reference, 
   assert.ok(!statements.some(({ text }) => text.startsWith('update')));
 });
 
-test('STL-27 STL-29 a release that is not recorded reads and resolves to nothing', async () => {
+test('STL-27 a release that is not recorded reads and resolves to nothing', async () => {
   const none = () =>
     scriptedDatabase([
       {
@@ -418,7 +418,7 @@ test('STL-27 STL-29 a release that is not recorded reads and resolves to nothing
   );
 });
 
-test('STL-25 a skill refusal ends the publication with its code and path', async () => {
+test('STL-25 STL-44 a skill refusal ends the publication with its code and path', async () => {
   const withSkill = await withFixtureSkills(second, ['scene-beats']);
   const service = new BuiltinPublishingService(
     {
@@ -442,4 +442,19 @@ test('STL-25 a skill refusal ends the publication with its code and path', async
   assert.deepEqual(statements, []);
 });
 
-test.todo('STL-8 the checked-in built-in Storytellers carry their skills');
+// (not built): the change is made, and nothing says who made it.
+test.fails(
+  'STL-90 archiving a built-in leaves a record of its own beside the change',
+  async () => {
+    const { db, statements } = scriptedDatabase([
+      rootRow('novelist', false),
+      { statement: 'update "storyteller_profile" set' },
+      { statement: /^insert into /, answer: [{ id: 'x' }] },
+    ]);
+    const result = await builtins.setArchived(db, 'novelist', true);
+    if (result.status !== 'ok') {
+      return; // Another failure than the missing record would pass here and show.
+    }
+    assert.ok(statements.some(({ text }) => text.startsWith('insert into ')));
+  },
+);

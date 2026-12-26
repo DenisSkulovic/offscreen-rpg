@@ -33,7 +33,7 @@ test('STL-36 a stored receipt answers the same request and conflicts with any ot
   });
 });
 
-test('STL-11 STL-34 only the current head is the expected head', () => {
+test('STL-34 only the current head is the expected head', () => {
   const head: RevisionRow = {
     id: 'h',
     profileId: 'p',

@@ -219,7 +219,7 @@ test('STL-13 history: a collaborator pages down from the newest revision; a publ
   );
 });
 
-test('STL-13 STL-18 a bad cursor or page size is refused before any query', async () => {
+test('STL-64 STL-89 a bad cursor or page size is refused before any query', async () => {
   const { db, statements } = scriptedDatabase();
   const invalid = { status: 'invalid-cursor' };
   for (const list of ['list', 'listSelectable'] as const) {
@@ -265,7 +265,7 @@ const entry = {
   description: '',
 };
 
-test('STL-18 a list page maps its entries, continues after the last one and stops', async () => {
+test('STL-18 STL-64 a list page maps its entries, continues after the last one and stops', async () => {
   const { createdAt: _, ...item } = entry;
   const { db } = scriptedDatabase([
     {
@@ -291,7 +291,7 @@ test('STL-18 a list page maps its entries, continues after the last one and stop
   );
 });
 
-test('STL-18 the list is the active one unless the archived one is asked for', async () => {
+test('STL-18 STL-66 the list is the active one unless the archived one is asked for', async () => {
   const { db } = scriptedDatabase([
     {
       statement: 'from "storyteller_profile"',
@@ -331,3 +331,22 @@ test('STL-9 a selectable entry carries the instructions of its head revision', a
   assert.ok('items' in next && next.nextCursor === undefined);
   assert.equal(next.items[0]?.instructions, 'Narrate plainly.');
 });
+
+// (not built): the damaged text is returned as if it were sound.
+test.fails(
+  'STL-53 a member is not shown a revision whose text does not match its digest',
+  async () => {
+    const { db } = scriptedDatabase([
+      root(),
+      roleOf('bob', 'READER'),
+      exact(2, { body: 'Narrate p1ainly.' }),
+      skillLinks,
+    ]);
+    await assert.rejects(reading.getRevision(db, 'bob', profileId, id(2)));
+  },
+);
+
+// (not built)
+test.todo(
+  'STL-76 a reader of a revision reads the names, descriptions and files of its skills',
+);

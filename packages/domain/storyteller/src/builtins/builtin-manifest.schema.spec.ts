@@ -43,7 +43,7 @@ test('STL-25 manifest and custom content share name and description rules', () =
   }
 });
 
-test('STL-23 a source sequence is 1 to 2147483646', () => {
+test('STL-25 a source sequence is 1 to 2147483646', () => {
   assert.ok(ok({ sourceSequence: 1 }));
   assert.ok(ok({ sourceSequence: 2_147_483_646 }));
   for (const sourceSequence of [0, 2_147_483_647, 1.5]) {
@@ -51,7 +51,7 @@ test('STL-23 a source sequence is 1 to 2147483646', () => {
   }
 });
 
-test('STL-25 STL-44 a manifest names at most 8 skills, each once, by a skill name and a tree digest', () => {
+test('STL-25 STL-86 a manifest names at most 8 skills, each once, by a skill name and a tree digest', () => {
   const many = (n: number) =>
     Array.from({ length: n }, (_, i) => skill(`s${String(i)}`));
   assert.ok(ok({ skills: many(8) }));

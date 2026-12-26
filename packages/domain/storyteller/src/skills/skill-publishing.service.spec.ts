@@ -91,7 +91,7 @@ test('STL-30 the pinned tree reads back exact bytes through a blob store, and no
   );
 });
 
-test('STL-30 STL-32 a new skill version takes the next number of its name, and none is recorded over altered stored bytes', async () => {
+test('STL-30 STL-32 STL-72 a new skill version takes the next number of its name, and none is recorded over altered stored bytes', async () => {
   const skill = await prepared(bundle());
   const persist = (alter: (content: string) => string, recorded: boolean) => {
     const script = scriptedDatabase([
@@ -167,7 +167,7 @@ test('STL-30 an identical version is returned as it is, with nothing written', a
   });
 });
 
-test('STL-44 reusing a stored version refuses a tree its digest does not name, before any blob is read', async () => {
+test('STL-72 reusing a stored version refuses a tree its digest does not name, before any blob is read', async () => {
   const skill = await prepared(bundle());
   const existing = {
     id: 'v',
@@ -202,7 +202,7 @@ test('STL-44 reusing a stored version refuses a tree its digest does not name, b
   });
 });
 
-test('STL-25 STL-44 a prepared skill that is not intact is refused before any query', async () => {
+test('STL-72 a prepared skill that is not intact is refused before any query', async () => {
   const skill = await prepared(bundle());
   const { db, statements } = scriptedDatabase();
   assert.deepEqual(
@@ -224,7 +224,7 @@ test('STL-30 a database failure is thrown, not turned into a refusal', async () 
   );
 });
 
-test('STL-30 publishing prepares and then persists, and stores nothing of a refused skill', async () => {
+test('STL-30 STL-44 publishing prepares and then persists, and stores nothing of a refused skill', async () => {
   const skill = await prepared(bundle());
   const { db } = scriptedDatabase([
     { statement: 'pg_advisory_xact_lock' },
@@ -259,7 +259,7 @@ test('STL-44 a script file is refused', async () => {
   assert.ok(['binary-file', 'script-or-unsupported-file'].includes(png.code));
 });
 
-test('STL-44 an oversize file, an oversize bundle and too many files are refused', async () => {
+test('STL-86 an oversize file, an oversize bundle and too many files are refused', async () => {
   const big = 'x'.repeat(32 * 1024 + 1);
   assert.equal(
     (await refusal(bundle({ 'pacing/references/big.md': big }))).code,
@@ -319,7 +319,7 @@ test('STL-44 a path the profile refuses is named in the refusal', async () => {
   }
 });
 
-test('STL-44 SKILL.md over 64 KiB and a blank or over-long description are refused', async () => {
+test('STL-44 STL-86 SKILL.md over 64 KiB and a blank or over-long description are refused', async () => {
   const big = await refusal({
     'pacing/SKILL.md': skillMd('pacing', 'x'.repeat(64 * 1024)),
   });

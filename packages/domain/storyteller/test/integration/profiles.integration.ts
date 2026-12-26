@@ -36,7 +36,7 @@ test('STL-10 a created profile is read by its first owner as revision 1 with the
   assert.equal(view.value.head.body, 'Narrate wryly.');
 });
 
-test('STL-11 STL-34 two competing saves from one expected revision: exactly one wins, the head is revision 2', async () => {
+test('STL-34 two competing saves from one expected revision: exactly one wins, the head is revision 2', async () => {
   const pin = await world.newProfile('u-cas');
   const save = (body: string) => () =>
     world.services.changes.save(world.db, {
@@ -208,7 +208,7 @@ test('STL-20 an owner selects a revision of their own profile', async () => {
   });
 });
 
-test('STL-20 STL-40 a pin that joins a profile one may select with another person’s private revision is not available', async () => {
+test('STL-20 STL-40 STL-68 a pin that joins a profile one may select with another person’s private revision is not available', async () => {
   const own = await world.newProfile('u-graft');
   const secret = await world.newProfile('u-secret');
   assert.deepEqual(

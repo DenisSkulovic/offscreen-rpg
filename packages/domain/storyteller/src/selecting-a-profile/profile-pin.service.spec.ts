@@ -32,7 +32,7 @@ const pins = new ProfilePinService(
 );
 const pin = { profileId, revisionId: id(2) };
 
-test('STL-20 who may newly select a profile, decided under a share lock', async () => {
+test('STL-20 STL-67 who may newly select a profile, decided under a share lock', async () => {
   const cases: [object, MemberRole | undefined, string][] = [
     [{}, 'OWNER', 'selectable'],
     [{ kind: 'builtin' }, undefined, 'selectable'],
@@ -71,7 +71,7 @@ test('STL-20 STL-40 a missing profile and a revision the profile does not have a
   }
 });
 
-test('STL-20 a malformed pin is refused before any query', async () => {
+test('STL-89 a malformed pin is refused before any query', async () => {
   const { db, queries } = scriptedDatabase();
   const bad = { profileId: 'p', revisionId: id(2) };
   await assert.rejects(
@@ -175,7 +175,7 @@ test('STL-49 a custom revision is read from the database every time', async () =
   assert.equal(third.queries().length, 2);
 });
 
-test('STL-50 a kept revision does not answer a pin that names another profile', async () => {
+test('STL-48 a kept revision does not answer a pin that names another profile', async () => {
   const service = remembering();
   await service.readRevision(
     scriptedDatabase([pinned(2, { kind: 'builtin' }), linked]).db,
@@ -273,7 +273,7 @@ test('STL-46 no revisions are no read', async () => {
   assert.deepEqual(queries(), []);
 });
 
-test('STL-47 a missing revision among them is an integrity failure', async () => {
+test('STL-33 a missing revision among them is an integrity failure', async () => {
   const { db } = named([id(2), id(3)], [{ id: id(2), name: 'Novelist' }]);
   await assert.rejects(
     pins.readNames(db, [id(2), id(3)]),
@@ -315,7 +315,7 @@ const version = (name: string, ident: string) =>
     created_at: '2026-12-09 10:00:00+00',
   });
 
-test('STL-44 a skill source refuses a missing version and two versions of one skill name', async () => {
+test('STL-74 a skill source refuses a missing version and two versions of one skill name', async () => {
   const source = (names: readonly string[], ids: readonly string[]) =>
     pins.openSkills(
       scriptedDatabase([
@@ -333,7 +333,7 @@ test('STL-44 a skill source refuses a missing version and two versions of one sk
   );
 });
 
-test('STL-30 a skill source holds exactly the pinned versions, by name, each asked once', async () => {
+test('STL-74 a skill source holds exactly the pinned versions, by name, each asked once', async () => {
   const { db } = scriptedDatabase([
     {
       statement: 'from "skill_version"',

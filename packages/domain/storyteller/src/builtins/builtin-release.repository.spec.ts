@@ -3,7 +3,7 @@ import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { BuiltinReleaseRepository } from './builtin-release.repository.js';
 
-test('STL-23 the highest sequence of a profile without a release is zero', async () => {
+test('STL-70 the highest sequence of a profile without a release is zero', async () => {
   const { db } = scriptedDatabase([
     { statement: 'coalesce(max(', values: ['p'] },
   ]);

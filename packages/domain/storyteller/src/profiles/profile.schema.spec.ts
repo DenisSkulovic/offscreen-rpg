@@ -13,7 +13,7 @@ const base = { name: 'Dry wit', description: '', body: 'Narrate plainly.' };
 const parse = (patch: object) =>
   profileContentSchema.safeParse({ ...base, ...patch }).success;
 
-test('STL-10 STL-11 bounds are the E1 values: body 8 KiB bytes, name 120 units, description 512 units', () => {
+test('STL-84 STL-85 bounds are the E1 values: body 8 KiB bytes, name 120 units, description 512 units', () => {
   assert.ok(parse({}));
   assert.ok(parse({ body: 'a'.repeat(8192) }));
   assert.ok(!parse({ body: 'a'.repeat(8193) }));
@@ -32,7 +32,7 @@ test('STL-10 STL-11 bounds are the E1 values: body 8 KiB bytes, name 120 units, 
   assert.ok(!parse({ description: '😀'.repeat(257) }));
 });
 
-test('STL-11 blank name or body and lone surrogates are refused; exact text is kept', () => {
+test('STL-84 STL-85 blank name or body and lone surrogates are refused; exact text is kept', () => {
   assert.ok(!parse({ name: '   ' }));
   assert.ok(!parse({ body: '\n ' }));
   assert.ok(!parse({ body: 'x\ud800' }));
@@ -49,7 +49,7 @@ test('STL-11 blank name or body and lone surrogates are refused; exact text is k
   assert.equal(parsed.body, decomposed);
 });
 
-test('STL-11 presentation: empty by default, at most 1,024 UTF-8 bytes as JSON, multibyte counted in bytes', () => {
+test('STL-85 STL-88 presentation: empty by default, at most 1,024 UTF-8 bytes as JSON, multibyte counted in bytes', () => {
   assert.deepEqual(profileContentSchema.parse(base).presentation, {});
   assert.ok(parse({ presentation: {} }));
   // `{"k":""}` is 8 bytes, so a 1,016-byte value makes exactly 1,024.
@@ -69,7 +69,7 @@ test('STL-11 presentation: empty by default, at most 1,024 UTF-8 bytes as JSON, 
   assert.ok(!parse({ presentation: many }));
 });
 
-test('STL-44 at most 8 distinct skill versions per revision, none by default', () => {
+test('STL-86 at most 8 distinct skill versions per revision, none by default', () => {
   const id = (n: number) =>
     `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
   const ids = (n: number) => Array.from({ length: n }, (_, i) => id(i + 1));
@@ -80,12 +80,12 @@ test('STL-44 at most 8 distinct skill versions per revision, none by default', (
   assert.ok(!parse({ skillVersionIds: ['one'] }));
 });
 
-test('STL-45 a profile has no setting beside its text: creative defaults are refused', () => {
+test('STL-78 a profile has no setting beside its text: creative defaults are refused', () => {
   assert.ok(!parse({ creativeDefaults: null }));
   assert.ok(!parse({ creativeDefaults: { tone: { tags: ['dry'] } } }));
 });
 
-test('STL-36 a request key is 1 to 128 characters', () => {
+test('STL-85 a request key is 1 to 128 characters', () => {
   assert.ok(!requestKeySchema.safeParse('').success);
   assert.ok(requestKeySchema.safeParse('k').success);
   assert.ok(requestKeySchema.safeParse('k'.repeat(128)).success);
@@ -95,7 +95,7 @@ test('STL-36 a request key is 1 to 128 characters', () => {
   );
 });
 
-test('STL-13 STL-18 a page holds 1 to 50 whole entries', () => {
+test('STL-87 a page holds 1 to 50 whole entries', () => {
   for (const limit of [1, 50]) {
     assert.equal(pageLimitSchema.parse(limit), limit);
   }
@@ -104,7 +104,7 @@ test('STL-13 STL-18 a page holds 1 to 50 whole entries', () => {
   }
 });
 
-test('STL-15 enabling names the revision and disabling names none', () => {
+test('STL-15 STL-65 enabling names the revision and disabling names none', () => {
   const expectedRevisionId = '00000000-0000-4000-8000-000000000001';
   const ok = (value: object) => visibilityChangeSchema.safeParse(value).success;
   assert.ok(ok({ isPublic: true, expectedRevisionId }));
@@ -113,7 +113,7 @@ test('STL-15 enabling names the revision and disabling names none', () => {
   assert.ok(!ok({ isPublic: false, expectedRevisionId }));
 });
 
-test('STL-21 a stored presentation is a map of strings', () => {
+test('STL-88 a stored presentation is a map of strings', () => {
   assert.ok(!storedPresentationSchema.safeParse({ k: 1 }).success);
 });
 

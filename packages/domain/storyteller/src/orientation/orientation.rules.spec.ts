@@ -59,14 +59,14 @@ const AFTER_SKILLS = [
   'Every reply must call a tool: a reply without a tool call does not end your turn.',
 ];
 
-test('STL-6 STL-7 the instructions are exactly the fixed technical text and the profile word for word', () => {
+test('STL-6 STL-7 STL-58 STL-59 STL-60 STL-61 STL-62 the instructions are exactly the fixed technical text and the profile word for word', () => {
   assert.equal(
     composeOrientation(profile, opening).instructions,
     `${[...BEFORE_SKILLS, ...AFTER_SKILLS].join('\n')}\n\nWriter profile:\n${INSTRUCTIONS}`,
   );
 });
 
-test('STL-7 skills are mentioned only when the revision has some', () => {
+test('STL-58 skills are mentioned only when the revision has some', () => {
   assert.equal(
     composeOrientation({ ...profile, hasSkills: true }, opening).instructions,
     `${[...BEFORE_SKILLS, SKILLS_LINE, ...AFTER_SKILLS].join('\n')}\n\nWriter profile:\n${INSTRUCTIONS}`,
@@ -77,7 +77,7 @@ test('STL-7 skills are mentioned only when the revision has some', () => {
   );
 });
 
-test('STL-6 the first message is exactly the direction word for word and the step context', () => {
+test('STL-6 STL-55 STL-57 the first message is exactly the direction word for word and the step context', () => {
   assert.equal(
     composeOrientation(profile, opening).userInput,
     [
@@ -90,7 +90,7 @@ test('STL-6 the first message is exactly the direction word for word and the ste
   );
 });
 
-test('STL-6 the same inputs give the same bytes, whatever the key order', () => {
+test('STL-54 the same inputs give the same bytes, whatever the key order', () => {
   const again = composeOrientation(profile, {
     ...opening,
     limits: { modelCalls: 6, toolCalls: 40 },
@@ -98,7 +98,7 @@ test('STL-6 the same inputs give the same bytes, whatever the key order', () => 
   assert.deepEqual(again, composeOrientation(profile, opening));
 });
 
-test('STL-6 a continuation carries the passage and chosen option', () => {
+test('STL-6 STL-56 a continuation carries the passage and chosen option', () => {
   const { userInput } = composeOrientation(profile, continuation);
   assert.match(userInput, /The lamp turned\./);
   assert.match(userInput, /Row out to the wreck\./);
@@ -120,7 +120,7 @@ test('STL-6 absent references and documents say so', () => {
   assert.match(userInput, /At hand: none/);
 });
 
-test('STL-6 a continuation without its passage or chosen option is refused', () => {
+test('STL-56 a continuation without its passage or chosen option is refused', () => {
   assert.throws(() =>
     composeOrientation(profile, {
       ...opening,
@@ -135,7 +135,7 @@ test('STL-6 a continuation without its passage or chosen option is refused', () 
   );
 });
 
-test('STL-7 the instructions state how many calls a reply may hold, where the limits give it', () => {
+test('STL-58 the instructions state how many calls a reply may hold, where the limits give it', () => {
   const { instructions } = composeOrientation(profile, {
     ...opening,
     limits: { callsPerStep: 16 },
@@ -146,7 +146,7 @@ test('STL-7 the instructions state how many calls a reply may hold, where the li
   );
 });
 
-test('STL-6 a continuation with nothing at hand points to the Library', () => {
+test('STL-57 a continuation with nothing at hand points to the Library', () => {
   const { userInput } = composeOrientation(profile, {
     ...continuation,
     atHand: [],
@@ -154,7 +154,7 @@ test('STL-6 a continuation with nothing at hand points to the Library', () => {
   assert.match(userInput, /At hand: none \(library_list shows everything/);
 });
 
-test('STL-6 STL-7 a continuation is exactly the premise, last passage, chosen intention, task, documents, references and limits, in that order, and nothing else', () => {
+test('STL-6 STL-56 STL-57 a continuation is exactly the premise, last passage, chosen intention, task, documents, references and limits, in that order, and nothing else', () => {
   const composed = composeOrientation(profile, {
     ...continuation,
     atHand: [
@@ -183,7 +183,7 @@ test('STL-6 STL-7 a continuation is exactly the premise, last passage, chosen in
   assert.deepEqual(Object.keys(composed), ['instructions', 'userInput']);
 });
 
-test('STL-45 composing writes nothing to the console, and a refusal names no story text', () => {
+test('STL-73 composing writes nothing to the console, and a refusal names no story text', () => {
   const written = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
     (name) => vi.spyOn(console, name).mockImplementation(() => undefined),
   );

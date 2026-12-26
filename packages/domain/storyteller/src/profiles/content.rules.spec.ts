@@ -42,7 +42,7 @@ test('STL-36 digest canonicalization ignores key order and skill order, binds sc
   assert.deepEqual(content.skillVersionIds, [two, one]);
 });
 
-test('STL-11 STL-34 content equals the head only when every part of it does', () => {
+test('STL-63 content equals the head only when every part of it does', () => {
   const head: RevisionRow = {
     id: 'r',
     profileId: 'p',
@@ -69,7 +69,7 @@ test('STL-11 STL-34 content equals the head only when every part of it does', ()
   }
 });
 
-test('STL-44 a skill set must be stored whole and have distinct names', () => {
+test('STL-75 a skill set must be stored whole and have distinct names', () => {
   assert.equal(decideSkillSetRefusal([], []), undefined);
   assert.equal(decideSkillSetRefusal(['1', '2'], ['a', 'b']), undefined);
   assert.equal(decideSkillSetRefusal(['1', '2'], ['a']), 'unknown-skill');

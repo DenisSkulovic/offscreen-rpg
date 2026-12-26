@@ -54,7 +54,7 @@ test('STL-10 a custom root that already exists is reported, not replaced', async
   }
 });
 
-test('STL-43 the operator archive change is limited to a built-in root', async () => {
+test('STL-28 STL-43 the operator archive change is limited to a built-in root', async () => {
   const { db } = scriptedDatabase([
     {
       statement:
@@ -66,3 +66,18 @@ test('STL-43 the operator archive change is limited to a built-in root', async (
     profiles.setBuiltinArchived(tx, profileId, true),
   );
 });
+
+// (not built)
+test.todo(
+  'STL-81 the erasure of a deleted account takes its memberships and the private profiles of which it was the only member, except a revision that a remaining story uses',
+);
+
+// (not built)
+test.todo(
+  'STL-82 a shared or public profile stays without an Owner when the account of its only one is deleted, and nobody inherits it',
+);
+
+// (not built)
+test.todo(
+  'STL-83 a text that has to go by law or for safety is erased from every revision that holds it, copies and stories included',
+);

@@ -40,7 +40,7 @@ test('STL-30 a tree names each distinct blob once', () => {
   assert.deepEqual(listBlobHashes(tree), [skillMd.hash, beats.hash]);
 });
 
-test('STL-44 an intact tree matches its digest and blobs; a tampered blob or tree does not', () => {
+test('STL-72 an intact tree matches its digest and blobs; a tampered blob or tree does not', () => {
   assert.equal(hasTreeDigest(tree, skill.digest), true);
   assert.equal(matchesTreeBlobs(tree, stored(skillMd, beats)), true);
   const wrongTree = {
@@ -63,7 +63,7 @@ test('STL-44 an intact tree matches its digest and blobs; a tampered blob or tre
   assert.equal(matchesTreeBlobs(tree, stored(skillMd)), false);
 });
 
-test('STL-44 a prepared skill whose digest or bytes are not the tree is not intact', () => {
+test('STL-72 a prepared skill whose digest or bytes are not the tree is not intact', () => {
   assert.equal(isPreparedSkillIntact(skill), true);
   // A declared size that is not the UTF-8 length, consistent everywhere else.
   const resized: SkillVersionTree = {
