@@ -2,7 +2,7 @@
 
 **State:** Exploring
 
-**Type:** design proposal, architecturally significant. **Standing:** the direction was settled by the owner's request to follow the industry; the design was reviewed once and revised with the results of two prototypes; it waits for the confirming review, prototype 2 and the owner's approval. No production code is written.
+**Type:** design proposal, architecturally significant. **Standing:** the direction was settled by the owner's request to follow the industry; the design was reviewed once and revised with the results of three prototypes; the reviewer confirmed the revision, and it waits for the owner's approval. No production code is written.
 
 ## Problem
 
@@ -71,7 +71,7 @@ storyAttemptWorkflow(attemptId)                       Workflow code, no I/O
 - **Two copies of one tool call.** The copy that commits its effect attaches the result to the record. A copy that was refused or changed nothing never attaches anything to a record that is already there, and answers from that record instead. Both are decided under the story's lock.
 - **Activity ids are the effect key and the step id.** Without them a replay does not notice two calls that changed places (prototype 1).
 - **Previews** carry the step's number beside their own, and a new try of a step starts a new batch. Readers of the preview are changed with it.
-- **Tracing.** The run's span can no longer stay open in one process. Trace context goes from the Workflow to its Activities by a Workflow interceptor (WRK-59, not built), with Temporal's maintained OpenTelemetry package if prototype 2 confirms it.
+- **One trace for a turn.** No process lives as long as a turn, so none can hold its span open. `attemptPrepare` fixes the trace, the start and the number of the span `invoke_agent`, which follows from the attempt id, and returns them as plain data. Every model call and tool call is its child, and `attemptFinish` writes the span itself, with the real start and the outcome (prototype 2). [Observability](../../../packages/foundation/observability/REQUIREMENTS.md) offers this to every package. Temporal's own package for it that fits our OpenTelemetry is experimental and makes no span of the turn, so it is not used. An attempt that recovery has to end gets no span of its turn; its calls still carry the attempt id.
 
 | Activity           | One try at most | Tries                                    | After the last try |
 | ------------------ | --------------- | ---------------------------------------- | ------------------ |
@@ -88,24 +88,25 @@ A heartbeat that is missed while the first copy still writes ends the call as to
 
 ## Allocation
 
-| Responsibility                                        | Owner                                      | Covered by              | Rejected                                             |
-| ----------------------------------------------------- | ------------------------------------------ | ----------------------- | ---------------------------------------------------- |
-| The loop of a turn, its limits and its order of calls | Agents                                     | AGT-1, AGT-5, AGT-69    | Story Play: copied by the next consumer              |
-| Which Activities an attempt has, and their retries    | Story Play                                 | SP-50, new              | Worker: it is a generic host                         |
-| Record, money and single send of a model call         | Model Execution                            | MEX-2, MEX-61, MEX-82   | Temporal's history: it is not the authority on money |
-| Record and single effect of a tool call               | Story Play                                 | SP-57                   | Agents: it stores nothing                            |
-| Which files of the workspace were read                | Story Play                                 | new, beside SP-230      | Agents: it knows no workspace of its own             |
-| Whether an attempt may go on, asked at each call      | Story Play                                 | SP-64, SP-207           | The Workflow alone: it reads no database             |
-| Numbers of the pieces of a preview                    | Story Play                                 | SP-149                  | Model Execution: a preview is the story's            |
-| Trace context from a Workflow to its Activities       | Worker                                     | WRK-59                  | Story Play: every Workflow needs it                  |
-| How long histories and their stored payloads live     | Temporal platform, object storage platform | TMP-3, OS-8 (not built) | Story Play: it is no story's rule                    |
+| Responsibility                                                          | Owner                                      | Covered by              | Rejected                                             |
+| ----------------------------------------------------------------------- | ------------------------------------------ | ----------------------- | ---------------------------------------------------- |
+| The loop of a turn, its limits and its order of calls                   | Agents                                     | AGT-1, AGT-5, AGT-69    | Story Play: copied by the next consumer              |
+| Which Activities an attempt has, and their retries                      | Story Play                                 | SP-50, new              | Worker: it is a generic host                         |
+| Record, money and single send of a model call                           | Model Execution                            | MEX-2, MEX-61, MEX-82   | Temporal's history: it is not the authority on money |
+| Record and single effect of a tool call                                 | Story Play                                 | SP-57                   | Agents: it stores nothing                            |
+| Which files of the workspace were read                                  | Story Play                                 | new, beside SP-230      | Agents: it knows no workspace of its own             |
+| Whether an attempt may go on, asked at each call                        | Story Play                                 | SP-64, SP-207           | The Workflow alone: it reads no database             |
+| Numbers of the pieces of a preview                                      | Story Play                                 | SP-149                  | Model Execution: a preview is the story's            |
+| A span that is written later than it began, under a number known before | Observability                              | new                     | Story Play: every durable work needs it              |
+| How long histories and their stored payloads live                       | Temporal platform, object storage platform | TMP-3, OS-8 (not built) | Story Play: it is no story's rule                    |
 
 ## Requirements that change
 
 - **Story Play:** SP-50 (steps, and what a lost Worker repeats, as in the table above), SP-149 (preview numbers), SP-223, SP-226 and SP-227 (where the trace and the counts of a turn come from), SP-234 (one briefing for all steps), the lists of services and files. New: finished steps stay finished after the loss of a Worker, with the files read. The defect of the unrecorded calls is fixed here, because `attemptFinish` receives them all.
 - **Model Execution:** MEX-82 speaks of running a step again, not the turn; MEX-81 says that its tries for an unsent call count for each try of the step.
 - **Durability and recovery (system):** a paid step is never _sent_ again by itself; running it again to read its record is allowed. Today it says that such a step is never retried.
-- **Worker:** WRK-59 is built. **New:** a Worker of the release refuses to start with story writing while the expiry of histories and of their stored payloads is not declared, or is longer together than the bound that the privacy page states.
+- **Worker:** a Worker of the release refuses to start with story writing while the expiry of histories and of their stored payloads is not declared, or is longer together than the bound that the privacy page states. WRK-59 is not needed for this and stays as it is.
+- **Observability:** the span named above.
 - **Agents:** none changes.
 - **Decision 0008 and the concept page** say that erasing a story deletes its histories, and no code does. The records are not edited; the owner decides below.
 
@@ -132,26 +133,26 @@ After a crash Temporal waits about 10 seconds before another Worker takes over t
 ## Prototypes before the plan
 
 1. **The loop in the sandbox: done.** The real turn runs unchanged in a Workflow. After a killed Worker it goes on at the same step, and only the step in flight runs twice. Recorded times stay. A history replays; an added call fails the replay, and two changed places are noticed only with explicit Activity ids. A port that lets an error through makes the Workflow end as if the passage had failed; keeping and throwing the error solves it.
-2. **One trace: open, before the requirements.** Do a turn's Activities join one trace through the maintained interceptor, with the payload converter in place, and does Phoenix still show a turn as one agent run?
+2. **One trace: done, yes.** With the real payload converter, the calls of a turn joined one trace under one agent run, also after a killed Worker. A call that ran twice shows twice; one that died with its Worker may be missing. Phoenix was not part of it: nothing sends to it today (WRK-54, WRK-55).
 3. **The files read from the records: done, no.** The table holds a digest of a call's input and no path. The list travels with the turn instead.
 
 Not shown by a prototype: the converter, pinned builds and a cancelled Workflow. The durable tests of steps 7 and 8 cover them.
 
 ## Order of work
 
-| Step | Pull request                                                                                                                                         | Depends on                        |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| 1    | The requirements above, the decision on histories and the concept page                                                                               | the owner's approval, prototype 2 |
-| 2    | Trace context reaches Activities                                                                                                                     | 1                                 |
-| 3    | A tool call is safe to run again: a repeated submission, two copies, the files read given and returned                                               | 1                                 |
-| 4    | Prepare, turn and finish are separate, still inside the one Activity; errors are kept and thrown; spans and counts come from where they will be made | 1                                 |
-| 5    | Previews are numbered by step                                                                                                                        | 1                                 |
-| 6    | The Worker checks the declared expiries before it writes stories in the release                                                                      | 1                                 |
-| 7    | The durable tests run with the converter, pinned builds and interceptors of the real Worker                                                          | 2                                 |
-| 8    | The Workflow runs the turn over four Activities; the old Activity is deleted                                                                         | 3, 4, 5, 7                        |
-| 9    | Calls that never ran are recorded                                                                                                                    | 8                                 |
+| Step | Pull request                                                                                                                                         | Depends on           |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| 1    | The requirements above, the decision on histories and the concept page                                                                               | the owner's approval |
+| 2    | Observability can write a span under a number known before                                                                                           | 1                    |
+| 3    | A tool call is safe to run again: a repeated submission, two copies, the files read given and returned                                               | 1                    |
+| 4    | Prepare, turn and finish are separate, still inside the one Activity; errors are kept and thrown; spans and counts come from where they will be made | 1, 2                 |
+| 5    | Previews are numbered by step                                                                                                                        | 1                    |
+| 6    | The Worker checks the declared expiries before it writes stories in the release                                                                      | 1                    |
+| 7    | The durable tests run with the converter, pinned builds and interceptors of the real Worker                                                          | 1                    |
+| 8    | The Workflow runs the turn over four Activities; the old Activity is deleted                                                                         | 3, 4, 5, 7           |
+| 9    | Calls that never ran are recorded                                                                                                                    | 8                    |
 
-Steps 2 to 6 can be built at the same time. Until step 8 the running system keeps its present shape.
+Steps 2, 3, 5, 6 and 7 can be built at the same time. Until step 8 the running system keeps its present shape.
 
 ## Tests and switch-over
 
@@ -162,9 +163,9 @@ Steps 2 to 6 can be built at the same time. Until step 8 the running system keep
 
 ## Risks
 
-| Risk                                                               | Answer                                                                               |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| The loop's code must now stay the same for running turns           | Pinned builds; the replay test with explicit Activity ids; a turn lasts five minutes |
-| A model step is charged twice after a lost report                  | Its record answers first; the durable test kills the Worker at that moment           |
-| The history grows past the warning                                 | Measured in step 8 with the largest turn                                             |
-| The trace of a turn falls apart and the quality evaluation with it | Prototype 2 before the requirements                                                  |
+| Risk                                                     | Answer                                                                               |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The loop's code must now stay the same for running turns | Pinned builds; the replay test with explicit Activity ids; a turn lasts five minutes |
+| A model step is charged twice after a lost report        | Its record answers first; the durable test kills the Worker at that moment           |
+| The history grows past the warning                       | Measured in step 8 with the largest turn                                             |
+| The trace of a turn falls apart                          | Prototype 2; the durable tests check the parent of every call                        |
