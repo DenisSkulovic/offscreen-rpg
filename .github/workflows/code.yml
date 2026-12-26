@@ -17,6 +17,8 @@ jobs:
     name: Static checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      TURBO_RUN_SUMMARY: 'true'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,16 +36,10 @@ jobs:
       - name: Dependency rules
         if: ${{ !cancelled() }}
         run: pnpm -s lint:deps
-      # Entries created over a week ago are dropped so the cache does not grow without bound; a
-      # package unchanged for a week is rebuilt once.
-      - name: Drop cache entries older than a week
-        if: ${{ !cancelled() }}
-        run: find .turbo/cache -type f -mtime +7 -delete 2>/dev/null || true
       - if: ${{ !cancelled() }}
-        uses: actions/cache/save@v4
+        uses: ./.github/actions/save-task-cache
         with:
-          path: .turbo/cache
-          key: turbo-static-${{ runner.os }}-${{ github.sha }}
+          task-cache: static
   format:
     name: Static checks (formatting)
     runs-on: ubuntu-latest
@@ -66,6 +62,8 @@ jobs:
     name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      TURBO_RUN_SUMMARY: 'true'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,16 +96,10 @@ jobs:
         with:
           path: coverage-main.json
           key: coverage-main-${{ github.sha }}
-      # Entries created over a week ago are dropped so the cache does not grow without bound; a
-      # package unchanged for a week is rebuilt once.
-      - name: Drop cache entries older than a week
-        if: ${{ !cancelled() }}
-        run: find .turbo/cache -type f -mtime +7 -delete 2>/dev/null || true
       - if: ${{ !cancelled() }}
-        uses: actions/cache/save@v4
+        uses: ./.github/actions/save-task-cache
         with:
-          path: .turbo/cache
-          key: turbo-unit-${{ runner.os }}-${{ github.sha }}
+          task-cache: unit
   # Suites on one server run one after the other, because they create server-wide roles, so the
   # units are shared out over jobs with servers of their own.
   integration:
@@ -147,15 +139,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm test:integration ${{ matrix.filters }}
   integration-infrastructure:
-    name: Integration tests (infrastructure and tools)
+    name: Integration tests (infrastructure)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          # The work record tests resolve commits of earlier history.
-          fetch-depth: 0
       - uses: ./.github/actions/setup
       - uses: azure/setup-helm@v4
         with:
@@ -170,8 +160,19 @@ jobs:
       - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
         shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
-      - name: Integration tests of infra/ and scripts/
-        run: pnpm test:integration:root
+      - name: Integration tests of infra/
+        run: pnpm test:integration:root infra/
+  integration-tools:
+    name: Integration tests (repository tools)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Integration tests of scripts/, work/ and everything else outside infra/
+        run: pnpm test:integration:root --exclude 'infra/**'
   # Browser tests, every story under axe in both schemes, and screenshot comparison.
   # Screenshots are only comparable in this pinned image: fonts render per machine.
   integration-components:

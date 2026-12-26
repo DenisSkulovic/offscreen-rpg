@@ -1,0 +1,23 @@
+name: Save the task cache
+description: Saves the Turbo task cache with only the results this run used, so that it does not grow. The job sets TURBO_RUN_SUMMARY.
+inputs:
+  task-cache:
+    description: Whose task cache it is, static or unit.
+    required: true
+runs:
+  using: composite
+  steps:
+    # Turbo's summary of a run names the hash of every task, and the files of a result begin with it.
+    - name: Keep the results this run used
+      shell: bash
+      run: |
+        mv .turbo/cache .turbo/every-result
+        mkdir .turbo/cache
+        jq -r '.tasks[].hash' .turbo/runs/*.json | sort -u | while read -r hash; do
+          find .turbo/every-result -name "$hash*" -exec mv -t .turbo/cache {} +
+        done
+        du -sh .turbo/every-result .turbo/cache
+    - uses: actions/cache/save@v4
+      with:
+        path: .turbo/cache
+        key: turbo-${{ inputs.task-cache }}-${{ runner.os }}-${{ github.sha }}

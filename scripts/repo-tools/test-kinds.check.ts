@@ -63,8 +63,10 @@ const CI = {
   'Integration tests (${{ matrix.units }})': [
     'pnpm test:integration ${{ matrix.filters }}',
   ],
-  'Integration tests (infrastructure and tools)': [
-    'pnpm test:integration:root',
+  'Integration tests (infrastructure)': ['pnpm test:integration:root infra/'],
+  // Whatever is not infrastructure, so that a new folder is never left out.
+  'Integration tests (repository tools)': [
+    "pnpm test:integration:root --exclude 'infra/**'",
   ],
   'Integration tests (components)': [
     'pnpm --filter @offscreen/design-system test:integration',
