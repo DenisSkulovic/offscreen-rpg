@@ -2,7 +2,7 @@
 
 **Type:** Improvement
 **State:** Proposed
-**Blocked:** the owner decides rows 9 to 12 of the plan
+**Blocked:** the owner decides rows 9 to 11 of the plan; row 12 was approved on 2026-12-26 and is being designed
 **Parent:** none
 **Target branch:** `main`
 **Branch:** none yet
@@ -16,7 +16,7 @@ No name, column, route, default, sample or file of a generic unit carries the pr
 
 - **Kind of change:** maintenance (perfective), except rows 3, 7 and 9 to 12, which change a route, what a Collector admits or stored data and so change their statements first.
 - **Requirements built to:** [law 4](../../../.agents/rules/architecture-boundaries.md#engineering-laws), and the requirement set of each unit named in the plan.
-- **Open questions:** rows 9 to 12 change stored names or where the application's migrations live. The owner decides each.
+- **Open questions:** rows 9 to 11 change stored names. The owner decides each. The owner approved on 2026-12-26 that the application's migrations leave the db package (row 12).
 
 ## Scope
 
@@ -71,4 +71,4 @@ Smallest first. Rows 1 to 8 need no decision of the owner.
 
 ## Progress
 
-Recorded; nothing is built. Next: the owner decides rows 9 to 12, and selects the item.
+Recorded; nothing is built. Next: the design of row 12, which the owner approved on 2026-12-26; the owner decides rows 9 to 11.
