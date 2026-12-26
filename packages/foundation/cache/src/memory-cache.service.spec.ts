@@ -90,7 +90,7 @@ function setup(options: { maxBytes?: number } = {}) {
   };
 }
 
-test('CA-37 CA-38 a kept value is found as itself, under its own key, in its own cache', () => {
+test('CA-37 a kept value is found as itself, under its own key, in its own cache', () => {
   const { cache } = setup();
   const { cache: other } = setup();
   const value = valueOf(3);
@@ -138,7 +138,7 @@ test('CA-40 a lifetime is up to a tenth shorter, by chance', () => {
   expect(cache.find('a')).toBeUndefined();
 });
 
-test('CA-41 CA-42 the least recently used value makes room when the limit is passed by one byte', () => {
+test('CA-41 the least recently used value makes room when the limit is passed by one byte', () => {
   const { cache, keep } = setup({ maxBytes: 3 * bytesOf(20) - 1 });
   keep('a', 20);
   keep('b', 20);
@@ -151,7 +151,7 @@ test('CA-41 CA-42 the least recently used value makes room when the limit is pas
   expect(cache.find('c')).toBeDefined();
 });
 
-test('CA-41 CA-42 values that fill the limit exactly all stay', () => {
+test('CA-41 values that fill the limit exactly all stay', () => {
   const { cache, keep } = setup({ maxBytes: 2 * bytesOf(20) });
 
   keep('a', 20);
@@ -171,7 +171,7 @@ test('CA-43 a value larger than the whole limit is not kept and pushes nothing o
   expect(cache.find('a')).toBeDefined();
 });
 
-test('CA-44 CA-45 finds are hits, keeps are misses with the time of their read, and an absent key alone is nothing', async () => {
+test('CA-44 CA-45 CA-49 finds are hits, keeps are misses with the time of their read, and an absent key alone is nothing', async () => {
   const { cache, collect } = setup();
   cache.find('never kept');
   const startedAt = performance.now();
@@ -223,7 +223,7 @@ test('CA-46 values whose lifetime has passed make room without being counted', a
   );
 });
 
-test('CA-46 a value removed for room is counted, one that expired or was kept again is not', async () => {
+test('CA-46 CA-49 a value removed for room is counted, one that expired or was kept again is not', async () => {
   const { cache, collect, keep } = setup({ maxBytes: 2 * bytesOf(20) });
   keep('a', 20);
   keep('a', 20);

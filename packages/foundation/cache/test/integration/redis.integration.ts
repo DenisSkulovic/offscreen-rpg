@@ -176,6 +176,10 @@ test('CA-7 CA-26 a sent command without a reply within the deadline rejects, and
   expect(await redis.get(`${keys}late`)).toBe('1');
 });
 
+test.todo(
+  'CA-47 a connection that answers nothing for the idle limit counts as dropped',
+);
+
 test('CA-8 CA-27 a dropped connection rejects its waiting command, does not send it again and reconnects', async () => {
   const redis = await client();
   const ready = new Promise((resolve) => redis.once('ready', resolve));
@@ -265,7 +269,7 @@ test('CA-14 releasing one listener leaves the others of its channel subscribed',
   expect(released).toStrictEqual([]);
 });
 
-test('CA-14 CA-24 CA-33 CA-34 a pattern delivers matching channels with their name, returns after a drop, and is released alone', async () => {
+test('CA-14 CA-24 CA-33 a pattern delivers matching channels with their name, returns after a drop, and is released alone', async () => {
   const listening = await subscriber();
   const publisher = await client();
   const pattern = `${channels}*:hint`;
