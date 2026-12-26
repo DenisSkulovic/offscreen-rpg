@@ -79,7 +79,7 @@ test('MOD-4 MOD-6 MOD-22 a record is read by GET, with the credential in Authori
   ]);
 });
 
-test('MOD-134 a record the provider does not have is its own answer, not an error', async () => {
+test('MOD-133 a record the provider does not have is its own answer, not an error', async () => {
   const { openRouterClient, fetch } = setup();
   const missing = new Response('{}', { status: 404 });
   fetch.mockResolvedValue(missing);

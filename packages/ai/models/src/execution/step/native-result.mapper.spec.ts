@@ -139,7 +139,7 @@ test.each([
   },
 );
 
-test('MOD-21 MOD-36 MOD-52 a reply whose object does not parse is an error that keeps its finish reason, counts and cost', async () => {
+test('MOD-21 MOD-52 a reply whose object does not parse is an error that keeps its finish reason, counts and cost', async () => {
   const { request } = makeParsing(
     async () => await Promise.reject(new Error('no')),
   );
@@ -149,7 +149,7 @@ test('MOD-21 MOD-36 MOD-52 a reply whose object does not parse is an error that 
   expect(result).toStrictEqual(FAILED_AFTER_REPLY);
 });
 
-test('MOD-36 MOD-168 a failure after the completed step is an error that keeps what the step stated', async () => {
+test('MOD-21 MOD-168 a failure after the completed step is an error that keeps what the step stated', async () => {
   const failure = new Error('connection lost');
 
   const result = await map({ step: makeStep(), failure });
@@ -260,7 +260,7 @@ test.each([
   { raw: null, tokens: {} },
   { raw: 'x', tokens: {} },
 ])(
-  'MOD-19 MOD-41 MOD-117 MOD-118 the counts of the provider’s usage $raw are $tokens',
+  'MOD-19 MOD-41 MOD-117 the counts of the provider’s usage $raw are $tokens',
   ({ raw, tokens }) => {
     const read: unknown = Reflect.apply(tokensFromUsage, undefined, [{ raw }]);
 
@@ -268,7 +268,7 @@ test.each([
   },
 );
 
-test('MOD-117 MOD-118 counts that only the SDK states are not taken', () => {
+test('MOD-19 MOD-117 counts that only the SDK states are not taken', () => {
   const { raw: _, ...usage } = USAGE;
 
   const tokens: unknown = Reflect.apply(tokensFromUsage, undefined, [usage]);

@@ -28,7 +28,7 @@ const REFUSED = new Set([400, 401, 402, 403, 404, 413, 422, 429]);
 /** Prices are micro-USD per million tokens, so tokens times price counts 10^-12 USD. */
 const SCALE = 12;
 
-/** What a possibly sent step cost, stated at once; an estimate is corrected later from the supplier's record (MOD-42, MOD-161). */
+/** What a possibly sent step cost, stated at once; an estimate is corrected later from the supplier's record (MOD-42). */
 export function decideCharge(
   prices: UnitPrices,
   reservedMicrousd: bigint,

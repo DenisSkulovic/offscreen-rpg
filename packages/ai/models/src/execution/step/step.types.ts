@@ -46,25 +46,25 @@ export interface StepTokens {
 }
 
 /**
- * What the reply itself stated about the step, whether or not its output validated (MOD-21, MOD-36). None of it
- * creates financial authority (MOD-76).
+ * What the reply itself stated about the step, whether or not its output validated (MOD-21). None of it
+ * creates financial authority (MOD-35).
  */
 export interface StepEvidence {
-  /** The first effect id and, if the stream named a different one, that one too (MOD-61, MOD-120). */
+  /** The first effect id and, if the stream named a different one, that one too (MOD-21, MOD-120). */
   readonly effectIds: readonly string[];
   readonly usage: StepTokens;
   /** The supplier's stated cost, as text (MOD-88). */
   readonly cost?: string;
   /** The HTTP status of a refused or failed response (MOD-121). */
   readonly status?: number;
-  /** Why the provider stopped, as it named it (MOD-123). */
+  /** Why the provider stopped, as it named it (MOD-123, MOD-176). */
   readonly finishReason?: string;
 }
 
 export interface StepOutcome {
   /** The validated output (an answer or proposals), or why the step has none. */
   readonly result: StepObservation;
-  /** False only when the request was proven unsent: the permit was never asked, or refused (MOD-17, MOD-113). */
+  /** False only when the request was proven unsent: the permit was never asked, or refused (MOD-17). */
   readonly possiblySent: boolean;
   /** Present exactly when the step was possibly sent. */
   readonly evidence?: StepEvidence;

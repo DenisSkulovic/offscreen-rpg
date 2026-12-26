@@ -48,7 +48,7 @@ async function invoke(
   return await stepInvocationService.invoke(request, makeContext(over));
 }
 
-test('MOD-7 MOD-44 MOD-47 MOD-89 the prepared wire is the bytes the permit sees and the provider gets, with their digest and size, and preparing it sends nothing', async () => {
+test('MOD-7 MOD-44 MOD-47 MOD-89 MOD-177 the prepared wire is the bytes the permit sees and the provider gets, with their digest and size, and preparing it sends nothing', async () => {
   const { stepInvocationService } = setup(() => completion('hello'));
   const permit = given.makePermit();
 
@@ -94,7 +94,7 @@ test('MOD-35 nothing the module reaches names a financial port', () => {
 });
 
 test.each(cases.UNTOLD_REPLIES)(
-  'MOD-11 MOD-113 MOD-116 MOD-123 MOD-169 a reply $given is sent for once, is unknown and states no finish reason, and nothing is logged',
+  'MOD-11 MOD-17 MOD-116 MOD-123 MOD-125 MOD-169 a reply $given is sent for once, is unknown and states no finish reason, and nothing is logged',
   async ({ respond }) => {
     const logged = given.muteConsole();
 
@@ -107,7 +107,7 @@ test.each(cases.UNTOLD_REPLIES)(
   },
 );
 
-test('MOD-12 MOD-21 MOD-37 MOD-60 MOD-71 MOD-76 MOD-88 an answer is its text with the counts and facts the reply stated and no authority, and no record is read', async () => {
+test('MOD-12 MOD-21 MOD-37 MOD-60 MOD-71 MOD-88 an answer is its text with the counts and facts the reply stated and no authority, and no record is read', async () => {
   const text = {
     type: 'text',
     text: 'hello there',
@@ -131,7 +131,7 @@ test('MOD-12 MOD-21 MOD-37 MOD-60 MOD-71 MOD-76 MOD-88 an answer is its text wit
 });
 
 test.each(cases.ACCEPTED)(
-  'MOD-13 MOD-36 MOD-51 MOD-54 MOD-98 MOD-99 MOD-104 MOD-172 a reply with $given is accepted as the supplier sent it, with its facts',
+  'MOD-13 MOD-21 MOD-51 MOD-54 MOD-98 MOD-99 MOD-104 MOD-172 a reply with $given is accepted as the supplier sent it, with its facts',
   async ({ respond, output, result, finishReason }) => {
     const request = stepRequest(output && { output });
 
@@ -144,7 +144,7 @@ test.each(cases.ACCEPTED)(
 );
 
 test.each(cases.REJECTED)(
-  'MOD-14 MOD-36 MOD-52 MOD-55 MOD-105 MOD-106 MOD-109 MOD-123 MOD-175 a reply $given is not accepted, as $result.code, and keeps its facts',
+  'MOD-14 MOD-21 MOD-52 MOD-55 MOD-105 MOD-106 MOD-109 MOD-175 MOD-176 a reply $given is not accepted, as $result.code, and keeps its facts',
   async ({ respond, request, result, finishReason }) => {
     const outcome = await invoke(setup(respond), request);
 
@@ -204,7 +204,7 @@ test.each(cases.UNASKED)(
 );
 
 test.each(cases.USAGES)(
-  'MOD-19 MOD-59 MOD-117 MOD-118 MOD-122 a complete reply with the usage $usage is accepted with the counts $counts and no cost',
+  'MOD-19 MOD-59 MOD-117 MOD-122 a complete reply with the usage $usage is accepted with the counts $counts and no cost',
   async ({ usage, counts }) => {
     const service = setup(() => completion('hello', { usage }));
 
@@ -223,7 +223,7 @@ test.each([
   { header: GENERATION_ID, listed: [GENERATION_ID] },
   { header: 'gen-header', listed: ['gen-header', GENERATION_ID] },
 ])(
-  'MOD-20 MOD-60 MOD-61 MOD-119 MOD-120 the header id $header is reported once and before any text, and the evidence lists $listed',
+  'MOD-20 MOD-21 MOD-60 MOD-119 MOD-120 the header id $header is reported once and before any text, and the evidence lists $listed',
   async ({ header, listed }) => {
     const { events, ports } = given.makeEvents();
     const headers = { 'x-generation-id': header };
@@ -238,7 +238,7 @@ test.each([
 );
 
 test.each(cases.FAILING_PORTS)(
-  'MOD-62 MOD-85 MOD-129 a $port neither changes nor delays the step',
+  'MOD-62 MOD-85 a $port neither changes nor delays the step',
   async ({ ports }) => {
     const service = setup(() => completion('hello'));
 
@@ -312,7 +312,7 @@ test('MOD-168 a stream that fails after its reply was complete is a failure that
   });
 });
 
-test('MOD-56 MOD-58 a step runs until its deadline, and an answer completed by that stop is a failure', async () => {
+test('MOD-56 a step runs until its deadline, and an answer completed by that stop is a failure', async () => {
   const pending = invoke(setupStream(given.answeredOnStop));
 
   const { early, outcome } = await given.endAfter(pending, STEP_MS);
@@ -322,7 +322,7 @@ test('MOD-56 MOD-58 a step runs until its deadline, and an answer completed by t
 });
 
 test.each([{ lateMs: 0 }, { lateMs: STEP_MS }])(
-  'MOD-16 MOD-58 MOD-112 a step aborted, and then $lateMs ms on, is cancelled though its answer was completed',
+  'MOD-16 MOD-112 a step aborted, and then $lateMs ms on, is cancelled though its answer was completed',
   async ({ lateMs }) => {
     const { abort, request } = abortable();
 
@@ -338,7 +338,7 @@ test.each([{ lateMs: 0 }, { lateMs: STEP_MS }])(
   },
 );
 
-test('MOD-58 a reply that arrives after the deadline is not accepted, nor sent for again', async () => {
+test('MOD-56 MOD-116 a reply that arrives after the deadline is not accepted, nor sent for again', async () => {
   const { reply, arrive } = given.makeLateReply();
 
   const pending = invoke(setup(reply));
@@ -353,7 +353,7 @@ test('MOD-58 a reply that arrives after the deadline is not accepted, nor sent f
   expect(posts()).toHaveLength(1);
 });
 
-test('MOD-30 MOD-36 MOD-113 MOD-116 a step aborted in the stream is over within the cleanup bound though its body never acknowledges, unknown and possibly sent, and keeps the id seen', async () => {
+test('MOD-17 MOD-21 MOD-30 MOD-116 a step aborted in the stream is over within the cleanup bound though its body never acknowledges, unknown and possibly sent, and keeps the id seen', async () => {
   const { abort, request } = abortable();
   const reply = () => given.stalledWithId('gen-header', abort);
 

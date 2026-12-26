@@ -115,7 +115,7 @@ test('MOD-7 MOD-47 MOD-48 a wire captured twice is the exact bytes a send carrie
   expect(posts().map(({ body }) => body)).toStrictEqual([sent]);
 });
 
-test('MOD-90 capturing a wire asks no permit', async () => {
+test('MOD-47 capturing a wire asks no permit', async () => {
   const live = { kind: 'live', ...BOUNDS, apiKey: KEY } as const;
   const transport = new GuardedTransportClient(
     live,
@@ -151,7 +151,7 @@ test('MOD-91 a send records spans, and capturing its wire records none', async (
   expect(spans.getFinishedSpans()).not.toHaveLength(0);
 });
 
-test('MOD-8 MOD-95 MOD-96 the wire carries the configured model and routing and the request’s output cap', async () => {
+test('MOD-8 MOD-77 MOD-95 the wire carries the configured model and routing and the request’s output cap', async () => {
   const wire = await capture(stepRequest({ maxOutputTokens: 77 }));
 
   expect(readWire(wire)).toMatchObject({

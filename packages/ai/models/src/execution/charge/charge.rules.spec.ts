@@ -218,7 +218,7 @@ test.each([
   },
 );
 
-test('MOD-161 a charge is decided without a request to the provider', () => {
+test('MOD-42 a charge is decided without a request to the provider', () => {
   const fetch = vi.spyOn(globalThis, 'fetch');
 
   const charge = decideCharge(PRICES, RESERVED, {

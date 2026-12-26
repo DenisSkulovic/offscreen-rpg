@@ -32,7 +32,7 @@ export interface ModelServices {
 
 const CLEANUP_MS = 2000;
 
-/** One provider route: its transport, the step it sends and the records of what was sent; a configuration that cannot hold throws here (MOD-78, MOD-147). */
+/** One provider route: its transport, the step it sends and the records of what was sent; a configuration that cannot hold throws here (MOD-78). */
 export function createModelServices(
   config: ModelServicesConfig,
 ): ModelServices {

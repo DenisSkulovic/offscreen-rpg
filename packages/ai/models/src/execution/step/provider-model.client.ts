@@ -60,7 +60,7 @@ export class ProviderModelClient {
     return this.streamThrough(request, send, guard, hooks);
   }
 
-  /** The bytes the request would be sent as, with no send, no permit and no span (MOD-7, MOD-47, MOD-90, MOD-91). */
+  /** The bytes the request would be sent as, with no send, no permit and no span (MOD-7, MOD-47, MOD-91). */
   async captureWire(
     request: StepRequest,
     guard: StreamGuardState,

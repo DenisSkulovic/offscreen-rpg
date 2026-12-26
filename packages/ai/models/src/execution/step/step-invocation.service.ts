@@ -40,7 +40,7 @@ export class StepInvocationService {
     private readonly timeout: StepTimeout | undefined,
   ) {}
 
-  /** Serializes the request exactly as it would be sent, without any send, permit or network call (MOD-7, MOD-47, MOD-90). */
+  /** Serializes the request exactly as it would be sent, without any send, permit or network call (MOD-7, MOD-47). */
   async prepareWire(request: StepRequest): Promise<PreparedWire> {
     const guard = new StreamGuardState(this.caps);
     const bytes = await this.provider.captureWire(request, guard);
@@ -96,7 +96,7 @@ export class StepInvocationService {
       );
     } finally {
       cutoff.clear();
-      // Not awaited: the drain is no part of the step's cleanup, and it never rejects (MOD-129).
+      // Not awaited: the drain is no part of the step's cleanup, and it never rejects (MOD-85).
       preview?.drain().catch(() => {
         void 0;
       });

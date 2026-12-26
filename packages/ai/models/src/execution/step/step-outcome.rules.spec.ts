@@ -64,7 +64,7 @@ test.each(
     { reply: 'failure', native: makeFailure(), cause },
   ]),
 )(
-  'MOD-18 MOD-113 the $reply of a step stopped by $cause is unknown and possibly sent while its cleanup is unconfirmed',
+  'MOD-17 MOD-18 the $reply of a step stopped by $cause is unknown and possibly sent while its cleanup is unconfirmed',
   ({ native: reply, cause }) => {
     const outcome = judge({ ...reply, cleanup: 'unconfirmed' }, { cause });
 
@@ -85,7 +85,7 @@ test.each(
     },
   ]),
 )(
-  'MOD-113 MOD-115 a call that ended as $code is unknown and possibly sent, though stopped by $cause',
+  'MOD-17 MOD-115 a call that ended as $code is unknown and possibly sent, though stopped by $cause',
   ({ code, sent, cause }) => {
     const outcome = judge(text('x'), { sent, cause });
 
@@ -134,7 +134,7 @@ test.each([
   { id: 'aborted', cause: 'caller_abort' as const, result: CANCELLED },
   { id: 'late', cause: 'deadline_exhausted' as const, result: LATE },
 ])(
-  'MOD-16 MOD-56 MOD-58 an answer completed when the step was $id is $result.kind, never accepted',
+  'MOD-16 MOD-56 an answer completed when the step was $id is $result.kind, never accepted',
   ({ cause, result }) => {
     const outcome = judge(text('x'), { cause });
 
@@ -152,7 +152,7 @@ test.each([
   },
   { given: 'an empty answer', native: text(''), code: 'empty_answer' },
 ])(
-  'MOD-105 MOD-113 $given with a token total fails the step as $code, possibly sent',
+  'MOD-17 MOD-105 $given with a token total fails the step as $code, possibly sent',
   ({ native: reply, code }) => {
     const { result, possiblySent } = judge(reply);
 
@@ -208,7 +208,7 @@ test.each([
   },
 );
 
-test('MOD-21 MOD-36 MOD-41 MOD-61 MOD-120 the evidence is the ids, counts, cost and finish reason the reply stated', () => {
+test('MOD-21 MOD-41 MOD-120 the evidence is the ids, counts, cost and finish reason the reply stated', () => {
   const tokens = { input: 4, output: 3, cachedInput: 2, reasoning: 1 };
   const cost = { state: 'known', value: '0.000123' } as const;
 

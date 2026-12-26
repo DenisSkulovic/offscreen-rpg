@@ -122,7 +122,7 @@ test('MOD-32 MOD-82 the input of a streamed call is offered as it arrives, betwe
   ]);
 });
 
-test('MOD-127 inputs that are written at the same time are offered as they arrive, inside their marks', async () => {
+test('MOD-32 MOD-82 inputs that are written at the same time are offered as they arrive, inside their marks', async () => {
   const { stepStreamState } = setup([
     OPEN,
     { type: 'tool-input-start', id: 'b', toolName: 'write' },
