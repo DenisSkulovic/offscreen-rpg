@@ -331,6 +331,33 @@ describe('the Storyteller step', () => {
     assert.deepEqual(storyteller.sends, [1, 1]);
   });
 
+  it('SP-50 SP-57 a tool call whose record cannot be stored ends the run, and the next one publishes without sending the step again', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(submitting({ text: 'Recorded late.' }));
+    await h.exec(
+      `create function refuse_record() returns trigger language plpgsql as
+         $$ begin raise exception 'injected failure: no record'; end $$`,
+    );
+    await h.exec(
+      `create trigger refuse_record before insert on story_tool_call
+         for each row execute function refuse_record()`,
+    );
+    try {
+      await assert.rejects(
+        h.runAttempt(attemptId, storyteller),
+        /insert into "story_tool_call"/,
+      );
+    } finally {
+      await h.exec(`drop function refuse_record() cascade`);
+    }
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'published',
+      passage: 1,
+    });
+    assert.equal(storyteller.sends[0], 1);
+  });
+
   /** An opening whose only write was left unknown, and how its attempt ended. */
   async function unknownWrite() {
     const owner = await h.participant();
