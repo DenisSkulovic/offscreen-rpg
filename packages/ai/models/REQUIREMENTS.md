@@ -25,7 +25,7 @@ Consumers: `@offscreen/model-execution` (each model call, its cost and the readi
   For: [an unknown cost is estimated](../../../docs/product/policies/charges-and-spending.md#invariants), [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [exact amounts](../../../docs/system/financial-integrity.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-12, MEX-13, MEX-55).
 - **MOD-P6** **Only a whole and well-formed answer counts.** An answer, or the model's wish to use a tool, is handed on only when it is complete and well formed. Anything else ends the call without a result.
   For: [model output is untrusted](../../../docs/system/security-boundaries.md#trust-boundaries), [unfinished work never becomes success](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution), [Agents](../agents/REQUIREMENTS.md) (AGT-9, AGT-14, AGT-22, AGT-23).
-- **MOD-P7** **It never passes a guess for a fact.** The caller learns whether it is certain that nothing was sent. Of a call that may have been sent, what nobody can tell is said to be unknown, never given as an answer, a failure or a stop.
+- **MOD-P7** **It never passes a guess for a fact.** The caller learns whether it is certain that nothing was sent. Where it is known that a call failed or was stopped, it says which. Of a call that may have been sent, what nobody can tell is said to be unknown, never given as an answer, a failure or a stop.
   For: [an unknown outcome is never made a known one](../../../docs/system/durability-and-recovery.md#invariants), [a call never sent costs nothing](../../../docs/system/financial-integrity.md#required-behavior), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-10).
 - **MOD-P8** **No call without end.** Every call and every look at the supplier's record has a limit on its time and its size, and whoever stops a call is not kept waiting.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior).
@@ -172,7 +172,7 @@ Constrained by [the amount held derives from the exact final request](../../../d
 - **MOD-91** `prepareWire` records no trace span.
   Without it, one call would show as two. (for MOD-P10)
 - **MOD-48** Two calls of `prepareWire` with the same request return the same bytes.
-  A message that carries a time or a random mark could still meet MOD-7, and a call taken up again after a crash would no longer be the one that money is held for. (for MOD-P4)
+  A message with a mark that changes when the process restarts could still meet MOD-7, and a call taken up again after a crash would no longer be the one that money is held for. (for MOD-P4)
 - **MOD-92** If a request cannot be serialized, `prepareWire` rejects with the SDK's own error, or with the `Error` `wire not captured` when there is none.
   Nothing is sent.
   Without it, money could be held for a message that cannot be sent. (for MOD-P4)
@@ -229,7 +229,7 @@ A step is possibly sent when its outcome does not state that it is proven unsent
 - **MOD-54** When the reply calls a tool the request did not offer, the call is a proposal as the supplier sent it, for the caller to refuse (for [AGT-9](../agents/REQUIREMENTS.md)). (for MOD-P6)
 - **MOD-104** When the input of a call is refused by its tool's schema, the call is a proposal as the supplier sent it, for the tool to refuse.
   Without it, the model would never get the tool's refusal and could not correct its input. (for MOD-P6)
-- **MOD-55** If the reply holds a tool call and the request has no `tools`, the step ends as `refused` with `final_only_proposal`.
+- **MOD-55** If the request has no `tools` and the reply holds a tool call or finishes with `tool-calls`, the step ends as `refused` with `final_only_proposal`, also where MOD-102 or MOD-106 would let it fail.
   Without it, the step that has to finish the work would begin new work. (for MOD-P6)
 - **MOD-14** If a step finishes for any reason other than `stop` and `tool-calls`, or the provider states no reason, the step fails.
   Without it, an answer cut short by its limit would pass for a whole one. (for MOD-P6)
@@ -504,7 +504,7 @@ None: the package stores nothing; its consumers keep what it answers.
 - The agent turn, tool execution and cumulative token limits across steps: [Agents](../agents/REQUIREMENTS.md). Models reports each step's counts only ([who accounts cumulative tokens](../../../docs/system/financial-integrity.md#bounds)).
 - Choosing between the live and the scripted transport, and refusing a scripted transport in a release: the [Worker](../../../apps/worker/README.md).
 - Choosing the model, its host, the prices and the limits of a call: the consumer's route, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-202, SP-206).
-- Seeing to it that a request keeps within the limits it was priced at: whoever calls `quoteMicrousd` names the same limits that the request then carries.
+- Seeing to it that a request keeps within the limits it was priced at: whoever calls `quoteMicrousd` names the same limits that the request then carries, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-202) with [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-5).
 - What a trace span may contain: [observability](../../foundation/observability/REQUIREMENTS.md) and [privacy](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 - Other providers, modalities, embeddings, general routing, streaming to a client, and a provider abstraction.
 
@@ -516,7 +516,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 - **Defect:** nothing refuses a message that is longer than the input limit it is priced at; that is safe only where this limit is the most the model accepts at all. An account can otherwise go [beyond its allowance](../../../docs/product/policies/charges-and-spending.md#invariants), and at first only the amount held is counted. Target: what is sent never holds more than was priced. Decides: the tech lead, in which unit; the limit comes from Story Play's route. Waits: MOD-P4, MOD-39, MOD-63, MOD-158.
 - **Defect:** a call that cost more than was held is counted only up to the amount held, as an estimate, whether the supplier states the higher cost or it follows from the tokens it counted. The rest is added when the supplier's record is read; when it cannot be read within a day, the account has used more than its allowance shows. The [system](../../../docs/system/financial-integrity.md#invariants) never clips an amount and books such a charge in full, and Usage can take it (USG-25). MOD-67, MOD-68 and MOD-166 describe today's build and conflict with that. Target: a stated cost, or one worked out from the tokens, counts in full at once. Decides: the tech lead, how. Waits: MOD-P5, MOD-67, MOD-68, MOD-69, MOD-166.
-- **Defect:** the word `refused` stands both for a call that never left and for one that was sent and answered with a tool call where none was offered. Whoever reads only that word takes a call that was paid for as one that never left; the outcome does say beside it which of the two it was. Target: `refused` only for a call that was not sent. Decides: the tech lead, how. Waits: MOD-55, MOD-114.
 - **Defect:** the cost of an answer passes through a rounded number before it is booked, where the [system](../../../docs/system/financial-integrity.md#invariants) wants the supplier's exact figure. The library that reads the reply turns it into one ([README](README.md#known-gaps)). Decides: the tech lead, how. Waits: MOD-26.
 - **Defect:** a complete answer whose block of token counts cannot be read is thrown away and counted as an estimate ([README](README.md#known-gaps)). No supplier is known to send one. Decides: the tech lead, how. Waits: MOD-173.
 
@@ -526,6 +525,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### For the tech lead to find out
 
+- **Needs clarification:** may one word stand for two endings? `refused` stands both for a call that never left and for one that was sent and answered with a tool call where none was offered. Whoever reads only that word takes a call that was paid for as one that never left; the outcome does say beside it which of the two it was. Nobody was found who is hurt today. Recommended: `refused` only for a call that was not sent. Decides: the tech lead. Waits: MOD-55, MOD-114.
 - **Needs clarification:** why is a known failure called unknown? A supplier that answers with an HTTP 401 or 500 has plainly failed, and yet the call ends as `unknown`, because the reply gave no count of tokens. Model Execution sends neither kind again and charges both alike, so nobody was found who is hurt, except whoever reads the trace of a call. [Service structure](../../../work/open/service-structure/EPIC.md) has noted the same. Recommended: call it failed when the supplier's answer says so. Decides: the tech lead. Waits: MOD-P7, MOD-116.
 - **Needs clarification:** what happens to a tool that is more than a description? One that brings its own function is run by the library during the call, and one of the supplier's own kind is passed on for the supplier to run, both before anybody has admitted the call. A request may hold either, and MOD-10 is then not kept. Agents hands over descriptions only, so this does not happen today. The [system](../../../docs/system/security-boundaries.md#trust-boundaries) makes a tool call a proposal, never an effect. Recommended: refuse such tools before the send. Decides: the tech lead. Waits: MOD-P6, MOD-10.
 - **Needs clarification:** under which name does each host appear in the supplier's record? Only OpenAI's is known here, from earlier evidence. For any other host the name of the route is compared letter by letter, and where the record writes it otherwise, it counts as another call's: the reading ends (USG-187) and the estimate stays for good. Recommended: check the name when a route is set up. Decides: the tech lead. Waits: MOD-22, MOD-73.
