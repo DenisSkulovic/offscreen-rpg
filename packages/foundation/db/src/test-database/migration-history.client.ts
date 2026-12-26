@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { cutJournal } from './migration-history.rules.js';
 import type { MigrationHistory } from './migration-history.rules.js';
+import { START } from './test-server.rules.js';
 
 const JOURNAL = 'meta/_journal.json';
 /** The file that marks the root of a repository. */
@@ -19,15 +20,14 @@ const WORKSPACE = 'pnpm-workspace.yaml';
 export class MigrationHistoryClient {
   private readonly folder: string;
 
-  /** `named` is absolute, or starts at the repository of the working directory. */
+  /** `named` is absolute, or starts at the repository that holds this package. */
   constructor(named: string) {
-    // The repository of the caller, so that one checkout never reads another's history.
     this.folder = isAbsolute(named)
       ? named
       : join(this.findRepository(), named);
     if (!existsSync(join(this.folder, JOURNAL))) {
       throw new Error(
-        `DB_TEST_MIGRATIONS names no history: ${this.folder} has no ${JOURNAL}`,
+        `DB_TEST_MIGRATIONS names no history: ${this.folder} has no ${JOURNAL}. ${START}`,
       );
     }
   }
@@ -60,13 +60,9 @@ export class MigrationHistoryClient {
   }
 
   private findRepository(): string {
-    let folder = process.cwd();
-    while (!existsSync(join(folder, WORKSPACE))) {
-      if (folder === dirname(folder)) {
-        throw new Error(
-          `DB_TEST_MIGRATIONS is relative to the repository, and no folder at or above the working directory holds ${WORKSPACE}`,
-        );
-      }
+    // From this file, which is the same checkout from src/ and dist/, wherever the run starts.
+    let folder = import.meta.dirname;
+    while (!existsSync(join(folder, WORKSPACE)) && folder !== dirname(folder)) {
       folder = dirname(folder);
     }
     return folder;

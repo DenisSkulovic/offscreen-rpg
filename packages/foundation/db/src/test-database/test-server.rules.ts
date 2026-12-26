@@ -8,7 +8,7 @@ export const RUNTIME = 'game_runtime';
 export const PASSWORD = 'disposable';
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '[::1]'];
-const START =
+export const START =
   'Start the disposable services: eval "$(scripts/test-services.sh start)"';
 
 /** The superuser URL of the disposable server, or a refusal that never shows the value. */
