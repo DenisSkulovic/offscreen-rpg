@@ -40,7 +40,7 @@ export function makeRecord(changes: Partial<ChangeRecord> = {}): ChangeRecord {
     userId: 'user-1',
     feature: 'live_writing',
     version: 1,
-    previousHeld: false,
+    previousHeld: true,
     held: true,
     operatorId: 'operator-1',
     reason: 'closed access',

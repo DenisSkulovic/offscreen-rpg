@@ -81,19 +81,19 @@ async function overlap(first: SetFeatureInput, second: SetFeatureInput) {
   return [made, await waiting];
 }
 
-test('ENT-2 ENT-23 a check answers from the last change, or from the default when there is none', async () => {
+test('ENT-2 ENT-23 ENT-34 a check answers from the last change, or from the default when there is none', async () => {
   const userId = makeUser();
 
   const unchanged = await checkFeature(userId);
-  await setFeature(makeNewChange({ userId }));
-  const granted = await checkFeature(userId);
-  await setFeature(makeNewChange({ userId, held: false, expectedVersion: 1 }));
+  await setFeature(makeNewChange({ userId, held: false }));
   const revoked = await checkFeature(userId);
+  await setFeature(makeNewChange({ userId, held: true, expectedVersion: 1 }));
+  const granted = await checkFeature(userId);
 
-  expect([unchanged, granted, revoked]).toStrictEqual([
-    NOT_HELD,
+  expect([unchanged, revoked, granted]).toStrictEqual([
     undefined,
     NOT_HELD,
+    undefined,
   ]);
 });
 
@@ -105,18 +105,29 @@ test('ENT-6 ENT-12 ENT-33 each change gets the next version and its own record',
     expectedVersion: 1,
   });
 
-  const results = [await setFeature(first), await setFeature(second)];
+  const third = makeNewChange({
+    userId: first.userId,
+    held: true,
+    expectedVersion: 2,
+  });
+
+  const results = [
+    await setFeature(first),
+    await setFeature(second),
+    await setFeature(third),
+  ];
 
   expect(results).toStrictEqual([
     { kind: 'updated', version: 1 },
     { kind: 'updated', version: 2 },
+    { kind: 'updated', version: 3 },
   ]);
   expect(await listRecords(first.userId)).toStrictEqual([
     {
       id: first.changeId,
       feature: 'live_writing',
       version: 1,
-      previous_held: false,
+      previous_held: true,
       held: true,
       operator_id: 'operator-1',
       reason: 'closed access',
@@ -127,6 +138,15 @@ test('ENT-6 ENT-12 ENT-33 each change gets the next version and its own record',
       version: 2,
       previous_held: true,
       held: false,
+      operator_id: 'operator-1',
+      reason: 'closed access',
+    },
+    {
+      id: third.changeId,
+      feature: 'live_writing',
+      version: 3,
+      previous_held: false,
+      held: true,
       operator_id: 'operator-1',
       reason: 'closed access',
     },
@@ -162,7 +182,7 @@ test('ENT-7 ENT-28 a repeat that arrives while the first call is in progress get
 
 test('ENT-27 a change identity another account is using is a conflict and changes nothing', async () => {
   const first = makeNewChange();
-  const second = makeNewChange({ changeId: first.changeId });
+  const second = makeNewChange({ changeId: first.changeId, held: false });
 
   const results = await overlap(first, second);
 
@@ -170,7 +190,7 @@ test('ENT-27 a change identity another account is using is a conflict and change
     { kind: 'updated', version: 1 },
     { kind: 'conflict' },
   ]);
-  expect(await checkFeature(second.userId)).toStrictEqual(NOT_HELD);
+  expect(await checkFeature(second.userId)).toBeUndefined();
 });
 
 test('ENT-9 a change touches only its own account', async () => {

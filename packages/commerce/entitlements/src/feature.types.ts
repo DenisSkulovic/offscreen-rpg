@@ -20,5 +20,5 @@ export const FEATURE_NAMES = ['live_writing'] as const;
 
 /** A feature is added only together with a consumer that checks it (ENT-1). */
 export const FEATURES = {
-  live_writing: { kind: 'boolean', heldByDefault: false },
+  live_writing: { kind: 'boolean', heldByDefault: true },
 } as const satisfies Record<Feature, unknown>;

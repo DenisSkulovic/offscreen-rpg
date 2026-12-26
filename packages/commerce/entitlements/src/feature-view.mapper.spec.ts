@@ -7,7 +7,7 @@ test('ENT-10 a feature never changed comes from the default, with no version and
   expect(toFeatureView('live_writing', undefined)).toStrictEqual({
     feature: 'live_writing',
     kind: 'boolean',
-    held: false,
+    held: true,
     source: 'default',
     version: undefined,
     lastChange: undefined,
