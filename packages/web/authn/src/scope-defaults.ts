@@ -9,7 +9,7 @@ declare module '@tanstack/react-query' {
 }
 
 /**
- * How every read and command under the session scope behaves (AW-20). A feature states only its
+ * How every read and command under the session scope behaves (AW-20, AW-35). A feature states only its
  * exceptions. `retry: false` alone would hold a command while offline and send it later, so
  * `networkMode` makes it run at once or fail.
  */

@@ -21,7 +21,7 @@ describe('public surface', () => {
     expect(Object.keys(testing)).toEqual(['scopedQueryClient']);
   });
 
-  it('AW-22 leaves the owner-refusal rule to web-http and exports no copy', () => {
+  it('AW-27 leaves the owner-refusal rule to web-http and exports no copy', () => {
     expect(api).not.toHaveProperty('isOwnerRefusal');
   });
 });
