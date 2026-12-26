@@ -8,7 +8,7 @@ import {
   toStatedOutcome,
 } from './attempt-outcome.rules.js';
 
-it('MEX-18 MEX-40 what nothing states costs the reservation, estimated, as exact decimal USD', () => {
+it('MEX-111 MEX-132 MEX-133 what nothing states costs the reservation, estimated, as exact decimal USD', () => {
   for (const [micro, costUsd] of [
     [0n, '0.000000000000'],
     [1n, '0.000001000000'],
@@ -24,7 +24,7 @@ it('MEX-18 MEX-40 what nothing states costs the reservation, estimated, as exact
   }
 });
 
-it('MEX-40 only an exact cost is a stated one, zero included', () => {
+it('MEX-40 MEX-132 only an exact cost is a stated one, zero included', () => {
   assert.deepEqual(
     toStatedOutcome({ state: 'exact', costUsd: '0', effectId: 'r' }),
     { costUsd: '0', basis: 'reported', effectId: 'r' },
@@ -36,7 +36,7 @@ it('MEX-40 only an exact cost is a stated one, zero included', () => {
   assert.equal(toStatedOutcome(undefined), undefined);
 });
 
-it('MEX-13 a warning names the attempt, every warning, the cost and the effect id', () => {
+it('MEX-169 a warning names the attempt, every warning, the cost and the effect id', () => {
   const outcome = {
     costUsd: '0.5',
     basis: 'reported',

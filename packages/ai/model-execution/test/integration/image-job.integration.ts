@@ -75,7 +75,7 @@ async function createWorld() {
   return { fx, records, open, job, drain, queued };
 }
 
-describe('MEX-28, MEX-50, MEX-51 the job record', () => {
+describe('MEX-28, MEX-50, MEX-51, MEX-162, MEX-182 the job record', () => {
   it('a job is pending with its route and deadline, and is listed for recovery until it ends', async () => {
     const { fx, records, job } = await createWorld();
     const { id } = await job('subject-a', null);
@@ -112,7 +112,7 @@ describe('MEX-28, MEX-50, MEX-51 the job record', () => {
   });
 });
 
-describe('MEX-35, MEX-36, MEX-40 the one submission', () => {
+describe('MEX-35, MEX-36, MEX-40, MEX-145 the one submission', () => {
   it('two runs of one job send it once and pay for it once, and the image nobody will read is queued for disposal', async () => {
     const { fx, job, queued } = await createWorld();
     const { id, operationId } = await job('subject-a', null);
@@ -180,7 +180,7 @@ describe('MEX-35, MEX-36, MEX-40 the one submission', () => {
   });
 });
 
-describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
+describe('MEX-47, MEX-48, MEX-49, MEX-52, MEX-168, MEX-160 the disposal queue', () => {
   it('queues only the jobs that reached the provider, holding no subject', async () => {
     const { fx, records, job, drain, queued } = await createWorld();
     const reached = await job('subject-b', 'req-b');
@@ -238,7 +238,7 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
     );
   });
 
-  it('MEX-49 an entry re-armed during a drain in flight is kept for the next drain', async () => {
+  it('MEX-49 MEX-161 an entry re-armed during a drain in flight is kept for the next drain', async () => {
     const { fx, records, job, drain, queued } = await createWorld();
     const { id } = await job('late', 'req-late');
     await fx.db.transaction((tx) => records.queueDisposals(tx, [id]));

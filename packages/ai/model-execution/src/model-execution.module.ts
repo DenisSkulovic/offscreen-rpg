@@ -26,9 +26,9 @@ interface ModelExecutionSetup {
   readonly clock: () => Date;
   /** Whose records correct estimated costs; without one, reconciliation does nothing. */
   readonly suppliers?: readonly CostSupplier[] | undefined;
-  /** By route key, to quote an image job; without them `imageJobs` quotes nothing (MEX-46). */
+  /** By route key, to quote an image job; without them `imageJobs` quotes nothing (MEX-166). */
   readonly generators?: ImageGenerators | undefined;
-  /** Where job images are read from; without it `imageJobs` reads nothing (MEX-46). */
+  /** Where job images are read from; without it `imageJobs` reads nothing (MEX-166). */
   readonly storage?: ObjectStorage | undefined;
 }
 

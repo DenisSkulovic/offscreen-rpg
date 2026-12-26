@@ -23,7 +23,7 @@ import { ImageJobRecordsService } from './image-job-records.service.js';
 import { ImageJobRepository } from './image-job.repository.js';
 import type { ImageGenerators } from './image-job.types.js';
 
-it('MEX-28: a job is recorded with its operation, subject, route and a deadline 10 minutes from now', async () => {
+it('MEX-28, MEX-162, MEX-173: a job is recorded with its operation, subject, route and a deadline 10 minutes from now', async () => {
   const { db, statements } = serverOf({});
   const id = await db.transaction((tx) =>
     recordsWith(db).open(tx, {
@@ -91,7 +91,7 @@ async function read(row: Record<string, unknown> | undefined, put = true) {
   }
 }
 
-it('MEX-28: the quote of a route is its generator, quote and allocation; a route without a generator has none', () => {
+it('MEX-164: the quote of a route is its generator, quote and allocation; a route without a generator has none', () => {
   const { db } = serverOf({});
   const imageJobs = recordsWith(
     db,
@@ -118,7 +118,7 @@ it('MEX-46: a delivered image is read with its type', async () => {
   });
 });
 
-it('MEX-46: no delivered job or an absent object is not_found', async () => {
+it('MEX-165: no delivered job or an absent object is not_found', async () => {
   assert.equal((await read(undefined)).answer, 'not_found');
   assert.equal(
     (await read(delivered({ state: 'pending' }))).answer,
@@ -131,7 +131,7 @@ it('MEX-46: no delivered job or an absent object is not_found', async () => {
   ]);
 });
 
-it('MEX-46: an image whose digest differs from the recorded one is not_found', async () => {
+it('MEX-165: an image whose digest differs from the recorded one is not_found', async () => {
   const differing = await read(delivered({ image_sha256: '0'.repeat(64) }));
   assert.equal(differing.answer, 'not_found');
   assert.deepEqual(differing.logged, [
@@ -139,7 +139,7 @@ it('MEX-46: an image whose digest differs from the recorded one is not_found', a
   ]);
 });
 
-it('MEX-46: composed without generators and storage, it quotes and reads nothing', async () => {
+it('MEX-166: composed without generators and storage, it quotes and reads nothing', async () => {
   const { db, statements } = serverOf({
     model_image_job: [delivered({ route: 'scripted' })],
   });
@@ -149,7 +149,7 @@ it('MEX-46: composed without generators and storage, it quotes and reads nothing
   assert.deepEqual(statements, []);
 });
 
-it('MEX-46, MEX-47: composed without generators and storage, open, listPending and queueDisposals work', async () => {
+it('MEX-47, MEX-167: composed without generators and storage, open, listPending and queueDisposals work', async () => {
   const { db, statements } = serverOf({}, [
     listing(
       'from "model_image_job"',
@@ -189,7 +189,7 @@ it('MEX-46, MEX-47: composed without generators and storage, open, listPending a
   );
 });
 
-it('MEX-47: a queued disposal holds the job id, the request id and the route, and nothing of the subject', async () => {
+it('MEX-47, MEX-168: a queued disposal holds the job id, the request id and the route, and nothing of the subject', async () => {
   const { db, statements } = serverOf({}, [
     listing(
       'from "model_image_job"',
@@ -231,7 +231,7 @@ it.each([
   { failing: new ObjectStorageError('unavailable'), answer: 'unavailable' },
   { failing: new Error('secret'), answer: 'unavailable' },
 ])(
-  'MEX-46, MEX-59: a storage that fails with $failing.message is $answer, asked for no more than the recorded size, and its text is not logged',
+  'MEX-59, MEX-165, MEX-177: a storage that fails with $failing.message is $answer, asked for no more than the recorded size, and its text is not logged',
   async ({ failing, answer }) => {
     const log = captureLog('error');
     onTestFinished(log.restore);

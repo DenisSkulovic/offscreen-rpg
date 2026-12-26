@@ -66,7 +66,7 @@ const states = (s: Awaited<ReturnType<typeof setup>>) =>
   );
 
 describe('the reservation', () => {
-  it('MEX-5 the quote for the exact wire is reserved on the route under the row’s key, and the row keeps the attempt', async () => {
+  it('MEX-5 MEX-98 the quote for the exact wire is reserved on the route under the row’s key, and the row keeps the attempt', async () => {
     const quoted: unknown[] = [];
     const s = await setup({
       world: { row: callRow({ reservationKey: `model-call/${CALL_ID}/3` }) },
@@ -102,7 +102,7 @@ describe('the reservation', () => {
     assert.deepEqual(states(s), ['reserved']);
   });
 
-  it('MEX-5 a route the allocation does not cover ends the call failed, unsent, and is logged as a configuration fault', async () => {
+  it('MEX-99 MEX-100 a route the allocation does not cover ends the call failed, unsent, and is logged as a configuration fault', async () => {
     const errors = captureLog('error');
     onTestFinished(errors.restore);
     const s = await setup({
@@ -121,7 +121,7 @@ describe('the reservation', () => {
     assert.deepEqual(states(s), []);
   });
 
-  it('MEX-5 a replay of an earlier reservation only verifies it and never reserves again', async () => {
+  it('MEX-97 a replay of an earlier reservation only verifies it and never reserves again', async () => {
     const s = await setup({
       world: { row: callRow({ state: 'reserved', usageAttemptId: ATTEMPT }) },
     });
@@ -130,7 +130,7 @@ describe('the reservation', () => {
     assert.deepEqual(field(reserved, 'expect'), 'existing');
   });
 
-  it('MEX-5 a changed reservation or a conflicting key leaves the call held', async () => {
+  it('MEX-97 a changed reservation or a conflicting key leaves the call held', async () => {
     for (const answer of [refusal('reservation_mismatch'), conflict]) {
       const s = await setup({
         world: { row: callRow() },
@@ -143,7 +143,7 @@ describe('the reservation', () => {
     }
   });
 
-  it('MEX-5 an exhausted work limit fails as work_limit an expired operation as deadline and any other refusal as model_failure, all unsent', async () => {
+  it('MEX-101 an exhausted work limit fails as work_limit an expired operation as deadline and any other refusal as model_failure, all unsent', async () => {
     const reasons = [
       ['attempts_exhausted', 'work_limit'],
       ['envelope_exceeded', 'work_limit'],
@@ -176,7 +176,7 @@ describe('the reservation', () => {
       busy.budget.reserve(busy.call, WIRE),
       ModelCallUnacknowledged,
     );
-    // Only a settlement is tried again (MEX-13).
+    // Only a settlement is tried again (MEX-109).
     assert.deepEqual(names(busy), ['financeTransaction']);
     const lostCommit = await setup({
       world: {
@@ -212,7 +212,7 @@ describe('the authorization', () => {
     assert.deepEqual(states(s), ['authorized']);
   });
 
-  it('MEX-6 MEX-7 when admit returns false the reservation is released in that transaction and nothing is authorized', async () => {
+  it('MEX-7 MEX-103 when admit returns false the reservation is released in that transaction and nothing is authorized', async () => {
     const s = await setup({
       world: { row: reserved() },
       input: { admit: () => Promise.resolve(false) },
@@ -224,7 +224,7 @@ describe('the authorization', () => {
     assert.deepEqual(states(s), ['released']);
   });
 
-  it('MEX-8 a refused admit whose release Usage does not acknowledge is unreleased', async () => {
+  it('MEX-107 a refused admit whose release Usage does not acknowledge is unreleased', async () => {
     const s = await setup({
       world: { row: reserved() },
       input: { admit: () => Promise.resolve(false) },
@@ -238,7 +238,7 @@ describe('the authorization', () => {
     assert.deepEqual(states(s), []);
   });
 
-  it('MEX-8 a refused authorization is released with Usage’s reason', async () => {
+  it('MEX-106 a refused authorization is released with Usage’s reason', async () => {
     for (const reason of ['envelope_exceeded', 'operation_closed'] as const) {
       const s = await setup({
         world: { row: reserved() },
@@ -283,7 +283,7 @@ describe('the authorization', () => {
     assert.deepEqual(s.usage.inputsOf('authorizeAttempt'), []);
   });
 
-  it('MEX-8 a refused authorization that cannot be released is unreleased', async () => {
+  it('MEX-107 a refused authorization that cannot be released is unreleased', async () => {
     const s = await setup({
       world: { row: reserved() },
       tell: (u) => {
@@ -298,7 +298,7 @@ describe('the authorization', () => {
 });
 
 describe('the release', () => {
-  it('MEX-8 a release counts, and moves the row from the state it left, only when Usage acknowledges it', async () => {
+  it('MEX-107 a release counts, and moves the row from the state it left, only when Usage acknowledges it', async () => {
     for (const [answer, done, moved] of [
       [undefined, true, ['released']],
       [{ kind: 'not_reserved' } as const, false, []],
@@ -319,7 +319,7 @@ describe('the release', () => {
     }
   });
 
-  it('MEX-8 MEX-10 an authorized attempt is released as not sent, leaving the authorized state', async () => {
+  it('MEX-10 MEX-106 an authorized attempt is released as not sent, leaving the authorized state', async () => {
     const s = await setup({
       world: { row: callRow({ state: 'authorized' }) },
     });
@@ -333,7 +333,7 @@ describe('the release', () => {
 });
 
 describe('the early provider id', () => {
-  it('MEX-12 a refused early record is logged without content', async () => {
+  it('MEX-108 a refused early record is logged without content', async () => {
     const errors = captureLog('error');
     onTestFinished(errors.restore);
     const s = await setup({
@@ -347,7 +347,7 @@ describe('the early provider id', () => {
     ]);
   });
 
-  it('MEX-12 an early record that throws is dropped the same way', async () => {
+  it('MEX-108 an early record that throws is dropped the same way', async () => {
     const errors = captureLog('error');
     onTestFinished(errors.restore);
     const s = await setup({
@@ -378,7 +378,7 @@ describe('the early provider id', () => {
 });
 
 describe('the settlement', () => {
-  it('MEX-13 what Usage warns of is logged with the attempt’s id, and the settlement stands', async () => {
+  it('MEX-169 what Usage warns of is logged with the attempt’s id, and the settlement stands', async () => {
     const log = captureLog('warn');
     onTestFinished(log.restore);
     const s = await setup({
@@ -409,7 +409,7 @@ describe('the settlement', () => {
     }
   });
 
-  it('MEX-13 a transaction refused as busy is tried five times in all, and only as busy', async () => {
+  it('MEX-109 a transaction refused as busy is tried five times in all, and only as busy', async () => {
     for (const [times, succeeds] of [
       [4, true],
       [5, false],
@@ -436,7 +436,7 @@ describe('the settlement', () => {
     }
   });
 
-  it('MEX-13 a refusal other than busy is not tried again', async () => {
+  it('MEX-109 a refusal other than busy is not tried again', async () => {
     const s = await setup({
       tell: (u) => {
         u.answer('financeTransaction', refusal('invalid_input'));
@@ -449,7 +449,7 @@ describe('the settlement', () => {
     assert.deepEqual(names(s), ['financeTransaction']);
   });
 
-  it('MEX-13 MEX-20 an unacknowledged commit is never tried again', async () => {
+  it('MEX-20 MEX-110 an unacknowledged commit is never tried again', async () => {
     const s = await setup({
       world: { failing: new Map([['commit', new Error('lost')]]) },
     });
@@ -469,7 +469,7 @@ describe('recovery of an operation', () => {
       scope: scopeOf(s.events),
     });
 
-  it('MEX-18 an authorized call whose attempt is clear is settled and a released one is released, with nothing sent', async () => {
+  it('MEX-18 MEX-112 an authorized call whose attempt is clear is settled and a released one is released, with nothing sent', async () => {
     const settled = callRow({
       id: '00000000-0000-4000-8000-0000000000c2',
       state: 'authorized',
@@ -499,7 +499,7 @@ describe('recovery of an operation', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-18 MEX-27 an attempt still authorized is settled at its reservation, estimated', async () => {
+  it('MEX-27 MEX-111 MEX-112 an attempt still authorized is settled at its reservation, estimated', async () => {
     const s = await setup({
       world: { calls: [callRow({ state: 'authorized' })] },
     });
@@ -517,7 +517,7 @@ describe('recovery of an operation', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-18 a consumer resolves the open calls inside its own finance transaction', async () => {
+  it('MEX-114 a consumer resolves the open calls inside its own finance transaction', async () => {
     const s = await setup({
       world: { calls: [callRow({ state: 'authorized' })] },
     });
@@ -538,7 +538,7 @@ describe('recovery of an operation', () => {
     assert.equal(issued(s.statements, 'update "model_call"').length, 1);
   });
 
-  it('MEX-18 an attempt Usage does not have or does not settle is an error that changes nothing', async () => {
+  it('MEX-113 an attempt Usage does not have or does not settle is an error that changes nothing', async () => {
     for (const [name, answer] of [
       ['readAttemptClearance', { kind: 'absent' as const }],
       ['readAttemptClearance', refusal('invalid_input')],

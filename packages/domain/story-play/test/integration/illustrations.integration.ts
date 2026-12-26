@@ -183,7 +183,7 @@ describe('SP-218 erasure of illustrations', () => {
     ]);
   });
 
-  it('SP-218 a pending record is deleted with the story and its job stays to meet the erasure as gone (MEX-43)', async () => {
+  it('SP-218 a pending record is deleted with the story and its job stays to meet the erasure as gone (MEX-137)', async () => {
     const { owner, storyId } = await story();
     const jobId = await jobOf(
       granted(await ask(owner, storyId)).illustrationId,

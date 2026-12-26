@@ -32,7 +32,7 @@ export class ImageJobRecordsService {
     private readonly storage?: ObjectStorage,
   ) {}
 
-  /** MEX-28: what a job of the route costs and allocates; nothing without its generator. */
+  /** MEX-164: what a job of the route costs and allocates; nothing without its generator. */
   quote(route: string) {
     const generator = Object.hasOwn(this.generators, route)
       ? this.generators[route]
@@ -84,7 +84,7 @@ export class ImageJobRecordsService {
   }
 
   /**
-   * MEX-46: the delivered image of a job, or `not_found` when the job has none, the object is
+   * MEX-46, MEX-165: the delivered image of a job, or `not_found` when the job has none, the object is
    * absent or its bytes differ from the recorded ones; `unavailable` when it may still be there (MEX-59).
    */
   async read(jobId: string): Promise<JobImage | 'not_found' | 'unavailable'> {

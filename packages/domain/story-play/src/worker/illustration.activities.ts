@@ -1,5 +1,5 @@
 // The illustration Activities: the image job's steps, with the Activity's cancellation signal
-// supplied. The job's rules are model execution's (MEX-28 to MEX-50); this file holds none.
+// supplied. The job's rules are model execution's (its set, Image jobs); this file holds none.
 import { Context } from '@temporalio/activity';
 import type {
   ImageJobEnd,

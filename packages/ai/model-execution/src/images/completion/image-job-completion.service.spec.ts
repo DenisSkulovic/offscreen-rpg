@@ -99,7 +99,7 @@ const stored = (storage: {
   get: (key: string, max: number) => Promise<Uint8Array>;
 }) => storage.get(KEY, 1_000_000);
 
-it('MEX-40, MEX-42, MEX-43: a completed job settles its cost, stores the image privately and delivers it, and the consumer is told', async () => {
+it('MEX-40, MEX-42, MEX-43, MEX-157: a completed job settles its cost, stores the image privately and delivers it, and the consumer is told', async () => {
   const { statements, charge, closed, calls, storage } = await finish({
     kind: 'completed',
   });
@@ -126,7 +126,7 @@ it('MEX-41: an image the provider flagged is charged, never stored or delivered,
   ]);
 });
 
-it('MEX-41: a completed job whose image does not validate is charged but not delivered, and fails', async () => {
+it('MEX-155: a completed job whose image does not validate is charged but not delivered, and fails', async () => {
   const { statements, charge, failure, storage } = await finish(
     { kind: 'completed' },
     { script: { image: 'invalid' } },
@@ -137,7 +137,7 @@ it('MEX-41: a completed job whose image does not validate is charged but not del
   await assert.rejects(stored(storage));
 });
 
-it('MEX-36, MEX-40: a result that expired or is unavailable costs the quote for good and fails', async () => {
+it('MEX-132, MEX-133: a result that expired or is unavailable costs the quote for good and fails', async () => {
   const { statements, charge, usage, failure } = await finish(
     { kind: 'completed' },
     { script: { result: 'expired' } },
@@ -148,7 +148,7 @@ it('MEX-36, MEX-40: a result that expired or is unavailable costs the quote for 
   assert.equal(attemptState(usage), 'settled');
 });
 
-it('MEX-40: a job that ran past its deadline or was lost fails at its quote, and nothing is stored', async () => {
+it('MEX-132: a job that ran past its deadline or was lost fails at its quote, and nothing is stored', async () => {
   for (const [kind, reason] of [
     ['timeout', 'deadline'],
     ['lost', 'job_lost'],
@@ -160,7 +160,7 @@ it('MEX-40: a job that ran past its deadline or was lost fails at its quote, and
   }
 });
 
-it('MEX-40, MEX-45: a completed job whose generator is no longer composed fails as no_generator at its quote', async () => {
+it('MEX-45, MEX-132: a completed job whose generator is no longer composed fails as no_generator at its quote', async () => {
   const row = jobOf({ requestId: 'req-1', submission: 'accepted' });
   const { db, statements } = serverOf(RECORDED, [found(row)]);
   const deps = depsOf(db, undefined);
@@ -170,7 +170,7 @@ it('MEX-40, MEX-45: a completed job whose generator is no longer composed fails 
   assert.equal(closedAs(deps.funded), 'failed');
 });
 
-it('MEX-40: a job without a request id fails as no_job at its quote', async () => {
+it('MEX-132: a job without a request id fails as no_job at its quote', async () => {
   const { charge, failure } = await finish(
     { kind: 'completed' },
     { requestId: false },
@@ -179,7 +179,7 @@ it('MEX-40: a job without a request id fails as no_job at its quote', async () =
   assert.deepEqual(charge, AT_QUOTE);
 });
 
-it('MEX-40: a failed job costs what the provider states, zero included, and its quote when it states nothing', async () => {
+it('MEX-40, MEX-132: a failed job costs what the provider states, zero included, and its quote when it states nothing', async () => {
   const stated = (costUsd: string) => ({ costUsd, effectId: 'req-1' });
   for (const [charge, cost] of [
     [{ state: 'exact', ...stated('0') }, stated('0')],
@@ -193,7 +193,7 @@ it('MEX-40: a failed job costs what the provider states, zero included, and its 
   }
 });
 
-it('MEX-13, MEX-40: a stated cost above the quote is booked, warned about and never holds the image back', async () => {
+it('MEX-40, MEX-169: a stated cost above the quote is booked, warned about and never holds the image back', async () => {
   const log = captureLog('warn');
   onTestFinished(log.restore);
   const { closed, statements } = await finish(
@@ -206,7 +206,7 @@ it('MEX-13, MEX-40: a stated cost above the quote is booked, warned about and ne
   assert.ok(line?.includes('overrun') && line.includes(ATTEMPT), line);
 });
 
-it('MEX-40: a stated cost Usage refuses is logged and the job costs its quote, whether it delivers or fails', async () => {
+it('MEX-134: a stated cost Usage refuses is logged and the job costs its quote, whether it delivers or fails', async () => {
   const log = captureLog('error');
   onTestFinished(log.restore);
   const exact = { state: 'exact', costUsd: '0.02', effectId: 'r' } as const;
@@ -225,7 +225,7 @@ it('MEX-40: a stated cost Usage refuses is logged and the job costs its quote, w
   assert.ok(log.lines().every((line) => line.includes(ATTEMPT)));
 });
 
-it('MEX-40: a job whose report Usage refuses fails and is never delivered', async () => {
+it('MEX-135: a job whose report Usage refuses fails and is never delivered', async () => {
   const usage = jobUsage();
   usage.answer('settleAttempt', refusal('attempt_missing'));
   const { failure, statements } = await finish(
@@ -245,7 +245,7 @@ it('MEX-36: a job with no Usage attempt fails as no_attempt and settles nothing'
   assert.equal(charge, undefined);
 });
 
-it('MEX-43: an image is delivered only when delivery is clear in Usage: an operation closed meanwhile delivers nothing', async () => {
+it('MEX-136: an image is delivered only when delivery is clear in Usage: an operation closed meanwhile delivers nothing', async () => {
   const usage = jobUsage();
   usage.answer('readDeliverability', { kind: 'closed' });
   const { statements, closed, failure, storage } = await finish(
@@ -258,7 +258,7 @@ it('MEX-43: an image is delivered only when delivery is clear in Usage: an opera
   assert.ok((await stored(storage)).byteLength > 0);
 });
 
-it('MEX-42, MEX-43: a job finishing after the subject is gone stores nothing, delivers nothing and tells the consumer nothing', async () => {
+it('MEX-42, MEX-137: a job finishing after the subject is gone stores nothing, delivers nothing and tells the consumer nothing', async () => {
   const { statements, closed, storage, failure, calls } = await finish(
     { kind: 'completed' },
     { admit: ['gone'] },
@@ -270,7 +270,7 @@ it('MEX-42, MEX-43: a job finishing after the subject is gone stores nothing, de
   await assert.rejects(stored(storage));
 });
 
-it('MEX-42: an object already stored under the key must be the same bytes: different bytes fail, the same bytes are delivered', async () => {
+it('MEX-158: an object already stored under the key must be the same bytes: different bytes fail, the same bytes are delivered', async () => {
   const different = await finish(
     { kind: 'completed' },
     { preStore: new Uint8Array([9, 9, 9]) },
@@ -291,7 +291,7 @@ it('MEX-49: a job that stores its image after its disposal was queued re-arms th
   assert.deepEqual([rearm[0]?.values[0], rearm[0]?.values[1]], [null, JOB]);
 });
 
-it('MEX-43, MEX-47: a job that is gone after it stored its image queues its request id and route, with no subject, and the next drain can reach the object', async () => {
+it('MEX-47, MEX-137: a job that is gone after it stored its image queues its request id and route, with no subject, and the next drain can reach the object', async () => {
   const { statements, requestId, storage } = await finish(
     { kind: 'completed' },
     { admit: ['continue', 'gone'] },
@@ -351,20 +351,20 @@ it('MEX-43: a delivered image closes the operation delivered, calls finish(deliv
   assert.equal(calls.notified.length, 1);
 });
 
-it('MEX-43: a subject that stopped is closed failed and finished as failed, never delivered', async () => {
+it('MEX-136: a subject that stopped is closed failed and finished as failed, never delivered', async () => {
   const { closed, calls } = await end({ admit: ['continue', 'stop'] });
   assert.equal(closed, 'failed');
   assert.deepEqual(calls.outcomes, [{ kind: 'failed', reason: 'stopped' }]);
 });
 
-it('MEX-43: a subject that is gone is closed failed and finished with nothing', async () => {
+it('MEX-137: a subject that is gone is closed failed and finished with nothing', async () => {
   const { closed, calls } = await end({ admit: ['continue', 'gone'] });
   assert.equal(closed, 'failed');
   assert.deepEqual(calls.outcomes, []);
   assert.deepEqual(calls.notified, []);
 });
 
-it('MEX-43: a delivery that is not clear is closed failed and finished as failed, never delivered', async () => {
+it('MEX-136: a delivery that is not clear is closed failed and finished as failed, never delivered', async () => {
   const generator = generatorWith();
   const db = accepted(await requestIdOf(generator));
   const usage = jobUsage();
@@ -396,7 +396,7 @@ it('MEX-43: a job another run already ended is not delivered again: nothing is c
   assert.deepEqual(deps.calls.outcomes, []);
 });
 
-it('MEX-38, MEX-39: the cancellation of a job past its deadline answers a finish as timed out', async () => {
+it('MEX-39, MEX-153: the cancellation of a job past its deadline answers a finish as timed out', async () => {
   const { db } = serverOf({
     model_image_job: [
       rowOf(modelImageJob, {
@@ -423,7 +423,7 @@ it('MEX-30: the completion of a job that does not exist ends and writes nothing'
   assert.equal(writes(statements, 'update', 'model_image_job').length, 0);
 });
 
-it('MEX-39: a cancellation that fails does not fail the job, unless the caller aborted', async () => {
+it('MEX-154: a cancellation that fails does not fail the job, unless the caller aborted', async () => {
   const failing = delegatingTo(generatorWith(), {
     cancel: () => Promise.reject(new Error('down')),
   });
@@ -451,7 +451,7 @@ async function finishWith(
   return { deps, abort, failure: setOf(failedWrite(statements)).failure };
 }
 
-it('MEX-40, MEX-41: a result that is invalid or unavailable fails the job by its reason', async () => {
+it('MEX-132, MEX-155: a result that is invalid or unavailable fails the job by its reason', async () => {
   for (const [result, failure] of [
     [{ kind: 'invalid' }, 'image_invalid'],
     [{ kind: 'unavailable' }, 'result_unavailable'],
@@ -479,7 +479,7 @@ it('MEX-40, MEX-41: a result that is invalid or unavailable fails the job by its
   }
 });
 
-it('MEX-41: an answer the abort cut short fails no job: the finish throws and the job stays pending', async () => {
+it('MEX-156: an answer the abort cut short fails no job: the finish throws and the job stays pending', async () => {
   for (const cut of ['result', 'acquire'] as const) {
     const base = generatorWith();
     const requestId = await requestIdOf(base);

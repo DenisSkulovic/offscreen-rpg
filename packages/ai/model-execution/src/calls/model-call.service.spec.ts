@@ -118,7 +118,7 @@ describe('the call and its record', () => {
     );
   });
 
-  it('MEX-2 a call whose input cannot be stored (an erased scope) is cancelled and nothing is reserved or sent', async () => {
+  it('MEX-60 a call whose input cannot be stored (an erased scope) is cancelled and nothing is reserved or sent', async () => {
     const s = await scenario({ world: { erased: true } });
     assert.deepEqual(await runModelCall(s.deps, s.input), {
       kind: 'failed',
@@ -183,7 +183,7 @@ describe('the call and its record', () => {
     assert.deepEqual(s.usage.calls, []);
   });
 
-  it('MEX-2 an input the erased scope takes no more is encoded before the lock and never sent', async () => {
+  it('MEX-60 an input the erased scope takes no more is encoded before the lock and never sent', async () => {
     const s = await scenario();
     const steps: string[] = [];
     const texts: Pick<
@@ -231,7 +231,7 @@ describe('dispatch', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-9 a call that reaches its deadline after its reservation is released, never authorized or sent', async () => {
+  it('MEX-9 MEX-106 a call that reaches its deadline after its reservation is released, never authorized or sent', async () => {
     const s = await scenario({
       world: { row: callRow({ state: 'reserved', usageAttemptId: ATTEMPT }) },
       // The deadline is reached between the reservation and the send.
@@ -253,7 +253,7 @@ describe('dispatch', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-8 a cancelled call is released exactly once and never sent; an unacknowledged release leaves it held', async () => {
+  it('MEX-106 MEX-107 a cancelled call is released exactly once and never sent; an unacknowledged release leaves it held', async () => {
     const controller = new AbortController();
     controller.abort();
     const request = { ...scopeRequest(), abortSignal: controller.signal };
@@ -289,7 +289,7 @@ function scopeRequest() {
 }
 
 describe('the send', () => {
-  it('MEX-8 MEX-10 a step Models proved unsent releases the authorized attempt as not sent, so a later run may send', async () => {
+  it('MEX-10 MEX-106 a step Models proved unsent releases the authorized attempt as not sent, so a later run may send', async () => {
     const s = await scenario({
       world: { row: callRow() },
       script: { outcome: unsentOutcome(), skipPermit: true },
@@ -301,7 +301,7 @@ describe('the send', () => {
     assert.deepEqual(s.usage.inputsOf('settleAttempt'), []);
   });
 
-  it('MEX-8 a proven-unsent step whose release Usage does not acknowledge leaves the call held', async () => {
+  it('MEX-107 a proven-unsent step whose release Usage does not acknowledge leaves the call held', async () => {
     const s = await scenario({
       world: { row: callRow() },
       script: { outcome: unsentOutcome(), skipPermit: true },
@@ -321,7 +321,7 @@ describe('the send', () => {
     assert.deepEqual(s.seen.permits, [false, false, false]);
   });
 
-  it('MEX-10 a released call runs again under the next reservation key', async () => {
+  it('MEX-62 a released call runs again under the next reservation key', async () => {
     const s = await scenario({
       world: { row: callRow({ state: 'released', usageAttemptId: ATTEMPT }) },
     });
@@ -331,7 +331,7 @@ describe('the send', () => {
     assert.ok(reset?.values.includes('recorded'));
   });
 
-  it('MEX-10 a released call another run already reset is read again, and a released one stays released', async () => {
+  it('MEX-62 MEX-75 a released call another run already reset is read again, and a released one stays released', async () => {
     const s = await scenario({
       world: {
         row: callRow({ state: 'released' }),
@@ -342,7 +342,7 @@ describe('the send', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-12 each provider effect id is recorded once with Usage, and settlement waits for the records', async () => {
+  it('MEX-12 MEX-67 each provider effect id is recorded once with Usage, and settlement waits for the records', async () => {
     const order: string[] = [];
     const s = await scenario({
       world: { row: callRow() },
@@ -375,7 +375,7 @@ describe('replay', () => {
       resultTextId: RESULT_TEXT,
       resultDigest: DIGEST,
     });
-  it('MEX-17 an accepted call returns its committed result and never sends, reserves or charges again', async () => {
+  it('MEX-17 MEX-74 an accepted call returns its committed result and never sends, reserves or charges again', async () => {
     const s = await scenario({
       world: { row: acceptedRow(), resultText: { text: stored } },
     });
@@ -407,7 +407,7 @@ describe('the preview port', () => {
     return { offered, preview };
   };
 
-  it('MEX-58 the port goes to Models with the send and changes neither the record, the settlement nor the answer', async () => {
+  it('MEX-58 MEX-83 the port goes to Models with the send and changes neither the record, the settlement nor the answer', async () => {
     const plain = await scenario();
     const expected = await runModelCall(plain.deps, plain.input);
     const s = await scenario();
@@ -426,7 +426,7 @@ describe('the preview port', () => {
     assert.equal(s.seen.preview, preview);
   });
 
-  it('MEX-58 a replayed call previews nothing', async () => {
+  it('MEX-84 a replayed call previews nothing', async () => {
     const s = await scenario({
       world: { row: acceptedRow(), resultText: { text: STORED } },
     });
@@ -442,7 +442,7 @@ describe('the answer from the record', () => {
   const recover = (s: Awaited<ReturnType<typeof scenario>>) =>
     callsOf(s.deps).recover(s.input, new CallTraceState(s.input));
 
-  it('MEX-17 an accepted call answers its committed result and reserves and charges nothing', async () => {
+  it('MEX-17 MEX-74 an accepted call answers its committed result and reserves and charges nothing', async () => {
     const s = await scenario({
       world: { row: acceptedRow(), resultText: { text: STORED } },
     });
@@ -455,7 +455,7 @@ describe('the answer from the record', () => {
     assert.deepEqual(s.usage.calls, []);
   });
 
-  it('MEX-17 an accepted result is read from the text store, in the scope of the call', async () => {
+  it('MEX-74 an accepted result is read from the text store, in the scope of the call', async () => {
     const s = await scenario({ world: { row: acceptedRow() } });
     const asked: unknown[] = [];
     const texts: Pick<
@@ -487,7 +487,7 @@ describe('the answer from the record', () => {
     assert.deepEqual(asked, [[SCOPE, [RESULT_TEXT]]]);
   });
 
-  it('MEX-17 an accepted call whose result is erased or missing is held', async () => {
+  it('MEX-77 an accepted call whose result is erased or missing is held', async () => {
     const cases = [
       { row: acceptedRow(), resultText: { text: STORED, erased: true } },
       { row: acceptedRow(), resultText: undefined },
@@ -503,7 +503,7 @@ describe('the answer from the record', () => {
     }
   });
 
-  it('MEX-17 MEX-27 a call that may have been sent is settled at its reservation and fails; a released one is released', async () => {
+  it('MEX-27 MEX-76 a call that may have been sent is settled at its reservation and fails; a released one is released', async () => {
     for (const [state, expected, settled] of [
       [
         'authorized',
@@ -526,7 +526,7 @@ describe('the answer from the record', () => {
     }
   });
 
-  it('MEX-17 MEX-20 a settlement of an open call that is not acknowledged throws ModelCallUnacknowledged', async () => {
+  it('MEX-20 MEX-76 a settlement of an open call that is not acknowledged throws ModelCallUnacknowledged', async () => {
     const s = await scenario({
       world: {
         row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
@@ -536,7 +536,7 @@ describe('the answer from the record', () => {
     await assert.rejects(recover(s), ModelCallUnacknowledged);
   });
 
-  it('MEX-17 a settled call answers failed and a released one released', async () => {
+  it('MEX-75 a settled call answers failed and a released one released', async () => {
     const cases = [
       ['settled', { kind: 'failed', reason: 'model_failure' }],
       ['released', { kind: 'released' }],
@@ -577,7 +577,7 @@ describe('what the reply costs', () => {
     ),
   };
 
-  it('MEX-13 a stated cost is settled as reported with its token measurements and prices', async () => {
+  it('MEX-13 MEX-64 MEX-65 MEX-66 a stated cost is settled as reported with its token measurements and prices', async () => {
     const s = await scenario({ world: { row: settlingRow() } });
     await runModelCall(s.deps, s.input);
     assert.deepEqual(s.usage.inputsOf('settleAttempt'), [
@@ -594,7 +594,7 @@ describe('what the reply costs', () => {
     ]);
   });
 
-  it('MEX-13 MEX-14 MEX-27 a reply that states nothing, or names two ids, is settled at the reservation and used', async () => {
+  it('MEX-13 MEX-14 MEX-27 MEX-69 a reply that states nothing, or names two ids, is settled at the reservation and used', async () => {
     const cases = [
       { evidence: unstated(['gen-1']), effectId: 'gen-1' },
       { evidence: unstated(), effectId: null },
@@ -620,7 +620,7 @@ describe('what the reply costs', () => {
   });
 });
 describe('which results are kept', () => {
-  it('MEX-15 MEX-16 an answer with confirmed cleanup is stored and returned with its settlement', async () => {
+  it('MEX-16 MEX-70 an answer with confirmed cleanup is stored and returned with its settlement', async () => {
     const s = await scenario({ world: { row: settlingRow() } });
     const result = await runModelCall(s.deps, s.input);
     assert.equal(result.kind, 'accepted');
@@ -632,7 +632,7 @@ describe('which results are kept', () => {
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 1);
   });
 
-  it('MEX-16 MEX-27 a settlement Usage refuses keeps no result, and the call stays open', async () => {
+  it('MEX-27 MEX-73 a settlement Usage refuses keeps no result, and the call stays open', async () => {
     const s = await scenario({
       world: { row: settlingRow() },
       tell: (u) => {
@@ -644,7 +644,7 @@ describe('which results are kept', () => {
     assert.equal(s.world.row?.state, 'authorized');
   });
 
-  it('MEX-15 a sent call whose result is not usable is still settled, and fails as model_failure', async () => {
+  it('MEX-15 MEX-71 a sent call whose result is not usable is still settled, and fails as model_failure', async () => {
     const unusable = [
       sentOutcome({ cleanup: 'unconfirmed' }),
       sentOutcome({ result: { kind: 'failed', code: 'empty_answer' } }),
@@ -668,7 +668,7 @@ describe('which results are kept', () => {
     }
   });
 
-  it('MEX-15 a cancellation during the send settles the call and hands the proposals back unused', async () => {
+  it('MEX-15 MEX-71 MEX-72 a cancellation during the send settles the call and hands the proposals back unused', async () => {
     const controller = new AbortController();
     const proposals = {
       kind: 'proposals' as const,
@@ -701,7 +701,7 @@ describe('which results are kept', () => {
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
   });
 
-  it('MEX-7 MEX-15 admit is read again in the settlement transaction: false settles the call as cancelled and keeps no result', async () => {
+  it('MEX-7 MEX-15 MEX-70 admit is read again in the settlement transaction: false settles the call as cancelled and keeps no result', async () => {
     let asked = 0;
     const s = await scenario({
       world: { row: settlingRow() },
@@ -716,7 +716,7 @@ describe('which results are kept', () => {
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
   });
 
-  it('MEX-15 MEX-25 a scope erased by settlement still settles the call and keeps no result', async () => {
+  it('MEX-15 MEX-25 MEX-70 a scope erased by settlement still settles the call and keeps no result', async () => {
     const s = await scenario({
       world: { row: settlingRow(), erased: true },
     });
@@ -735,7 +735,7 @@ describe('which results are kept', () => {
     assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
   });
 
-  it('MEX-15 a step cut off by its deadline fails with that reason', async () => {
+  it('MEX-71 a step cut off by its deadline fails with that reason', async () => {
     const s = await scenario({
       world: { row: settlingRow() },
       script: {
@@ -761,14 +761,14 @@ describe('a settlement that meets a busy Usage', () => {
     return s;
   }
 
-  it('MEX-13 a busy settlement is tried again: the reply is accepted after one send', async () => {
+  it('MEX-109 a busy settlement is tried again: the reply is accepted after one send', async () => {
     const s = await busyAfterSend(1);
     assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
     assert.equal(s.seen.invoked, 1);
     assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
   });
 
-  it('MEX-13 MEX-20 a settlement busy every time is given up after five tries', async () => {
+  it('MEX-20 MEX-109 a settlement busy every time is given up after five tries', async () => {
     const s = await busyAfterSend(5);
     await assert.rejects(
       runModelCall(s.deps, s.input),
@@ -818,7 +818,7 @@ function source(s: Scenario, onResult?: (kind: string) => void) {
 }
 
 describe('the step adapter', () => {
-  it('MEX-21 a step becomes a funded call and its accepted result the observation; onResult sees each result', async () => {
+  it('MEX-21 MEX-79 a step becomes a funded call and its accepted result the observation; onResult sees each result', async () => {
     const s = await scenario({
       world: {
         row: callRow({
@@ -844,7 +844,7 @@ describe('the step adapter', () => {
     );
   });
 
-  it('MEX-21 a failed call is a failed observation and a held one an unknown observation', async () => {
+  it('MEX-80 a failed call is a failed observation and a held one an unknown observation', async () => {
     const failed = await scenario({
       world: { row: callRow({ state: 'settled', usageAttemptId: ATTEMPT }) },
     });
@@ -869,7 +869,7 @@ describe('the step adapter', () => {
     });
   });
 
-  it('MEX-21 a call proven unsent is sent again at most three times within one step, then fails as unsent', async () => {
+  it('MEX-80 MEX-81 a call proven unsent is sent again at most three times within one step, then fails as unsent', async () => {
     const s = await scenario({
       world: { row: callRow({ state: 'recorded' }) },
       script: { outcome: unsentOutcome(), skipPermit: true },
@@ -898,7 +898,7 @@ const BASE = {
 };
 
 describe('the span the run reports', () => {
-  it('MEX-53 a sent, settled and accepted call reports its tokens and cost, and no content', async () => {
+  it('MEX-53 MEX-85 MEX-86 MEX-87 MEX-89 MEX-90 MEX-91 MEX-92 MEX-95 a sent, settled and accepted call reports its tokens and cost, and no content', async () => {
     const s = await scenario();
     await runModelCall(s.deps, s.input);
 
@@ -924,7 +924,7 @@ describe('the span the run reports', () => {
     assert.doesNotMatch(JSON.stringify(span.attributes), /Be brief|Done\.|hi/);
   });
 
-  it('MEX-53 a call proven unsent says it was not sent', async () => {
+  it('MEX-86 MEX-87 MEX-88 a call proven unsent says it was not sent', async () => {
     const s = await scenario({
       script: { outcome: unsentOutcome(), skipPermit: true },
     });
@@ -939,7 +939,7 @@ describe('the span the run reports', () => {
     });
   });
 
-  it('MEX-53 a replay says so and repeats no count or cost', async () => {
+  it('MEX-86 MEX-87 MEX-90 a replay says so and repeats no count or cost', async () => {
     const s = await scenario({
       world: { row: callRow({ state: 'settled', usageAttemptId: ATTEMPT }) },
     });
@@ -953,7 +953,7 @@ describe('the span the run reports', () => {
     });
   });
 
-  it('MEX-53 a run that throws is an error span without the error message', async () => {
+  it('MEX-86 MEX-94 MEX-95 a run that throws is an error span without the error message', async () => {
     const s = await scenario({
       world: {
         failing: new Map([['model_call', new Error('secret-database-text')]]),
@@ -970,7 +970,7 @@ describe('the span the run reports', () => {
     );
   });
 
-  it('MEX-53 a charge Usage refuses says so and claims no known cost', async () => {
+  it('MEX-92 MEX-93 MEX-94 a charge Usage refuses says so and claims no known cost', async () => {
     const s = await scenario({
       tell: (u) => {
         u.answer('settleAttempt', refusal('not_authorized'));
@@ -987,7 +987,7 @@ describe('the span the run reports', () => {
     assert.equal(attributes['offscreen.usage.cost_known'], false);
   });
 
-  it('MEX-53 a call Usage refuses carries the refusal', async () => {
+  it('MEX-87 MEX-88 a call Usage refuses carries the refusal', async () => {
     const s = await scenario({
       tell: (u) => {
         u.answer('reserveAttempt', refusal('account_limit_exceeded'));
@@ -1003,7 +1003,7 @@ describe('the span the run reports', () => {
     assert.equal(attributes['offscreen.model_call.dispatch'], 'not_sent');
   });
 
-  it('MEX-53 a settlement that throws after the send is unresolved, with its error class', async () => {
+  it('MEX-91 MEX-92 MEX-94 MEX-95 a settlement that throws after the send is unresolved, with its error class', async () => {
     const s = await scenario({
       tell: (u) => {
         u.answer('settleAttempt', new Error('secret-settle-text'));
@@ -1024,7 +1024,7 @@ describe('what stops a call before its send', () => {
   const reserved = () =>
     callRow({ state: 'reserved', usageAttemptId: ATTEMPT });
 
-  it('MEX-5 MEX-8 whatever the reservation answers instead of a reservation is the call’s answer, and nothing is authorized or sent', async () => {
+  it('MEX-5 MEX-107 whatever the reservation answers instead of a reservation is the call’s answer, and nothing is authorized or sent', async () => {
     onTestFinished(captureLog('error').restore);
     for (const [answer, expected] of [
       [refusal('route_mismatch'), { kind: 'failed', reason: 'model_failure' }],
@@ -1044,7 +1044,7 @@ describe('what stops a call before its send', () => {
     }
   });
 
-  it('MEX-6 MEX-8 MEX-26 a revoked, refused, unreleased or already given authorization ends the call unsent', async () => {
+  it('MEX-6 MEX-26 MEX-106 MEX-107 a revoked, refused, unreleased or already given authorization ends the call unsent', async () => {
     const released = { kind: 'not_reserved' } as const;
     const cases: {
       tell?: NonNullable<Parameters<typeof scenario>[0]>['tell'];
@@ -1137,7 +1137,7 @@ describe('what stops a call before its send', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-17 a replay of a call that may have been sent or has ended reserves nothing and sends nothing', async () => {
+  it('MEX-17 MEX-63 a replay of a call that may have been sent or has ended reserves nothing and sends nothing', async () => {
     for (const state of [
       'authorized',
       'accepted',
@@ -1172,7 +1172,7 @@ describe('what stops a call before its send', () => {
     assert.equal(issued(at.statements, 'insert').length, 0);
   });
 
-  it('MEX-2 a replay keeps the stored deadline, whatever the caller now gives', async () => {
+  it('MEX-61 a replay keeps the stored deadline, whatever the caller now gives', async () => {
     const s = await scenario({
       world: { row: reserved() },
       input: { deadline: new Date(LATER.getTime() + 3_600_000) },
@@ -1247,7 +1247,7 @@ describe('the one send and its money', () => {
     }
   });
 
-  it('MEX-10 a call proven unsent is sent by the next run under the next key, and only then charged', async () => {
+  it('MEX-62 a call proven unsent is sent by the next run under the next key, and only then charged', async () => {
     const script = { outcome: unsentOutcome(), skipPermit: true };
     const s = await scenario({ world: { row: callRow() }, script });
     assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'released' });
@@ -1262,7 +1262,7 @@ describe('the one send and its money', () => {
     assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
   });
 
-  it('MEX-10 MEX-13 MEX-18 a run again after a settlement never acknowledged settles at the reservation and never sends again', async () => {
+  it('MEX-13 MEX-18 MEX-63 MEX-78 a run again after a settlement never acknowledged settles at the reservation and never sends again', async () => {
     const script = { outcome: sentOutcome(), during: (): void => undefined };
     const s = await scenario({ world: { row: settlingRow() }, script });
     script.during = () => {
@@ -1285,7 +1285,7 @@ describe('the one send and its money', () => {
     );
   });
 
-  it('MEX-13 the warnings Usage returns are logged and the result is used all the same', async () => {
+  it('MEX-169 the warnings Usage returns are logged and the result is used all the same', async () => {
     const log = captureLog('warn');
     onTestFinished(log.restore);
     const s = await scenario({
@@ -1305,7 +1305,7 @@ describe('the one send and its money', () => {
     assert.equal(log.lines().length, 1);
   });
 
-  it('MEX-12 MEX-14 MEX-53 no input, output or error text reaches a log, and several ids are named', async () => {
+  it('MEX-14 MEX-95 MEX-108 no input, output or error text reaches a log, and several ids are named', async () => {
     const warned = captureLog('warn');
     const errors = captureLog('error');
     onTestFinished(warned.restore);
@@ -1330,7 +1330,7 @@ describe('the one send and its money', () => {
   });
 });
 
-it('MEX-12 a refused or throwing early record changes nothing else: the reply is accepted', async () => {
+it('MEX-108 a refused or throwing early record changes nothing else: the reply is accepted', async () => {
   onTestFinished(captureLog('error').restore);
   for (const answer of [refusal('attempt_missing'), new Error('boom')]) {
     const s = await scenario({

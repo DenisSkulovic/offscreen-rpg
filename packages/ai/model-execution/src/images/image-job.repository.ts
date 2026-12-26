@@ -189,7 +189,7 @@ export class ImageJobRepository {
     return recorded?.attemptedAt ?? undefined;
   }
 
-  /** Removes the entry only while that attempt is still its last (MEX-49). */
+  /** Removes the entry only while that attempt is still its last (MEX-161). */
   async removeDisposal(jobId: string, attemptedAt: string): Promise<void> {
     await this.db
       .delete(modelImageJobDisposal)

@@ -16,7 +16,7 @@ const proposals = {
   responseMessages: [],
 };
 
-it('MEX-15 only an answer or proposals with confirmed cleanup and no cancellation are kept', () => {
+it('MEX-70 only an answer or proposals with confirmed cleanup and no cancellation are kept', () => {
   assert.equal(isAcceptable(sentOutcome(), false), true);
   assert.equal(isAcceptable(sentOutcome({ result: proposals }), false), true);
   assert.equal(isAcceptable(sentOutcome(), true), false);
@@ -58,7 +58,7 @@ const settled = (
     ...over,
   });
 
-it('MEX-16 a committed digest is the accepted result, and an undecided settlement is passed on', () => {
+it('MEX-16 MEX-73 a committed digest is the accepted result, and an undecided settlement is passed on', () => {
   assert.deepEqual(settled('accepted'), {
     kind: 'accepted',
     callId: 'call-1',
@@ -69,7 +69,7 @@ it('MEX-16 a committed digest is the accepted result, and an undecided settlemen
   assert.equal(settled('usage-refused'), 'usage-refused');
 });
 
-it('MEX-15 an unused result fails as cancelled, deadline or model_failure, and only cancelled proposals are handed back', () => {
+it('MEX-71 MEX-72 an unused result fails as cancelled, deadline or model_failure, and only cancelled proposals are handed back', () => {
   const offered = sentOutcome({ result: proposals });
   assert.deepEqual(settled('stopped', { outcome: offered }), {
     kind: 'failed',

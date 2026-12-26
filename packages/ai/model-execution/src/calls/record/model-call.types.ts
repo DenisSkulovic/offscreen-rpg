@@ -30,7 +30,7 @@ export interface ModelCallInput {
   readonly scope: CallScope;
   /**
    * The consumer's re-check, run inside the dispatch transaction after the scope lock (MEX-6). It only
-   * reads, makes no Usage call and returns false when its subject no longer exists (MEX-7).
+   * reads, makes no Usage call and returns false when its subject no longer exists (MEX-7, MEX-105).
    */
   readonly admit: (tx: Tx) => Promise<boolean>;
   readonly route: {
@@ -44,21 +44,21 @@ export interface ModelCallInput {
   readonly traceAttributes?: Readonly<Record<string, string>>;
   /** The exact input to record before it is sent. */
   readonly inputText: string;
-  /** The cutoff; only the first run of a call fixes it, a replay keeps the stored one (MEX-2). */
+  /** The cutoff; only the first run of a call fixes it, a replay keeps the stored one (MEX-2, MEX-61). */
   readonly deadline: Date;
   readonly request: StepRequest;
   /** The amount to reserve for the exact wire, in microusd. */
   readonly quote: (wire: PreparedWire) => bigint;
   /** The route's prices, at which a reply without a usable cost is rated (MEX-13). */
   readonly prices: UnitPrices;
-  /** Offered the reply's text as it arrives; it changes nothing else (MEX-58). */
+  /** Offered the reply's text as it arrives; it changes nothing else (MEX-58, MEX-83). */
   readonly preview?: InvokeContext['preview'];
 }
 
 /** How a step is prepared and sent: the model's invocation service for the route. */
 export type StepInvoker = Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
 
-/** A tool call a cancelled step proposed and the consumer must now record as never invoked (MEX-15). */
+/** A tool call a cancelled step proposed and the consumer must now record as never invoked (MEX-72). */
 interface UnusedCall {
   readonly toolCallId: string;
   readonly toolName: string;

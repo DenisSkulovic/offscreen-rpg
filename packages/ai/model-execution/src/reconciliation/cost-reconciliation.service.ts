@@ -11,7 +11,7 @@ import type {
 import { SCOPE } from '../telemetry/telemetry.types.js';
 import type { CostSupplier } from './reconciliation.types.js';
 
-/** What a claim outlasts the pass by: time to record the last answer (MEX-56). */
+/** What a claim outlasts the pass by: time to record the last answer (MEX-126). */
 const CLAIM_MARGIN_MS = 30_000;
 
 /** What became of one claimed attempt. */
@@ -100,7 +100,7 @@ export class CostReconciliationService {
     return counts;
   }
 
-  /** MEX-55: a cost corrects, another call's record ends the reads, and anything else postpones them. */
+  /** MEX-55, MEX-119, MEX-120: a cost corrects, another call's record ends the reads, and anything else postpones them. */
   private async apply(
     due: DueReconciliation,
     record: ChargeRecord,

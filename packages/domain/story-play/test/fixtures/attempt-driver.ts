@@ -189,7 +189,7 @@ export function createDriver(env: DriverEnvironment) {
 
   let refusesSettlement = false;
   const real = createUsageServices();
-  /** Usage, refusing once the settlement of a call whose outcome the script leaves unknown (MEX-16). */
+  /** Usage, refusing once the settlement of a call whose outcome the script leaves unknown (MEX-73). */
   const usage: UsageServices = {
     ...real,
     settlement: {

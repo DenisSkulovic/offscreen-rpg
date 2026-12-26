@@ -40,7 +40,7 @@ const source: StepSource = {
   },
 };
 
-it('MEX-21 the call is built from the step: its number, recorded input, deadline, output cap, offered tools and the turn abort signal', () => {
+it('MEX-21 MEX-82 the call is built from the step: its number, recorded input, deadline, output cap, offered tools and the turn abort signal', () => {
   const input = toCallInput(source, request);
   assert.deepEqual(input, {
     operationId: given.operationId,
@@ -66,7 +66,7 @@ it('MEX-21 the call is built from the step: its number, recorded input, deadline
   assert.deepEqual(asked, [['look']]);
 });
 
-it('MEX-53 the consumer’s identifiers go with the call', () => {
+it('MEX-85 the consumer’s identifiers go with the call', () => {
   const traceAttributes = { 'offscreen.story.id': 'story-1' };
   assert.equal(
     toCallInput({ ...source, traceAttributes }, request).traceAttributes,
