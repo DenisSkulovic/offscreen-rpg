@@ -51,6 +51,7 @@ interface Case {
   readonly kind?: string;
   readonly asked?: string | null;
   readonly reason?: string;
+  readonly proposal?: object;
   /** The attempt is gone, at once or after it was first read. */
   readonly gone?: 'at once' | 'when locked';
   readonly publishedPassage?: number;
@@ -74,6 +75,7 @@ function serviceOver(given: Case) {
     cancel_requested_at: given.asked ?? null,
     failure_reason: given.reason ?? null,
     cap_microusd: 500,
+    proposal: given.proposal ?? null,
   });
   const step = rowOf(storyStep, {
     id: STEP,
@@ -293,6 +295,19 @@ it('SP-82 a proposal seals a running attempt, and one already sealed stays so', 
   ] as const) {
     const { service } = serviceOver({ state, extra: [sealing] });
     assert.equal(await service.seal(ATTEMPT, proposal), expected);
+  }
+});
+
+it('SP-248 SP-51 a submission is this execution’s when this execution sealed the attempt', async () => {
+  for (const [given, expected] of [
+    [{ state: 'sealed', boundTo: 'run-1', proposal: {} }, true],
+    [{ state: 'published', boundTo: 'run-1', proposal: {} }, true],
+    [{ state: 'sealed', boundTo: 'run-2', proposal: {} }, false],
+    [{ state: 'running', boundTo: 'run-1' }, false],
+    [{ state: 'none' }, false],
+  ] as const) {
+    const { service } = serviceOver(given);
+    assert.equal(await service.hasSealed(running), expected, given.state);
   }
 });
 

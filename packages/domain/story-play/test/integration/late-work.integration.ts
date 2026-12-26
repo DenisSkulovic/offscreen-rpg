@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
+import { AttemptCancellation } from '../../src/attempts/attempt-cancellation.state.js';
 import type { StoryTool } from '../../src/tools/story-tool.types.js';
 import { ToolCallService } from '../../src/writing/turn/tool-calls/tool-call.service.js';
 import { StoryErased } from '../../src/story/story-play.errors.js';
@@ -60,7 +61,18 @@ async function boundTools(
 ) {
   const { calls, texts, access } = partsOf(h.internals.config);
   const host = { announceSilently: () => Promise.resolve() };
-  return await new ToolCallService(tools, calls, texts, access, host).bind({
+  const attempts = {
+    hasSealed: () => Promise.resolve(false),
+    stopIfWithdrawn: () => Promise.resolve(),
+  };
+  return await new ToolCallService(
+    tools,
+    calls,
+    texts,
+    access,
+    host,
+    attempts,
+  ).bind({
     attempt: {
       ...attempt,
       kind: 'continuation',
@@ -237,13 +249,19 @@ describe('late work after erasure', () => {
       attemptId,
       stepId: 'step',
     });
-    const outcome = await runtime.invoke({
-      ordinal: 1,
-      toolName: 'write_file',
-      toolCallId: 'c1',
-      effectKey: 'k3b',
-      input: {},
-    });
+    const { outcome } = await runtime.invoke(
+      {
+        ordinal: 1,
+        toolName: 'write_file',
+        toolCallId: 'c1',
+        effectKey: 'k3b',
+        input: {},
+      },
+      {
+        cancellation: new AttemptCancellation(new AbortController().signal),
+        filesRead: [],
+      },
+    );
     assert.deepEqual(outcome, { kind: 'cancelled', effect: 'applied' });
     const [row] = await h.rows<{ result_text_id: string | null }>(
       'select result_text_id from story_tool_call where attempt_id = $1 and effect_key = $2',

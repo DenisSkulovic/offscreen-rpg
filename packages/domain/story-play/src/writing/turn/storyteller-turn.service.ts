@@ -7,7 +7,6 @@ import type {
   createTurnService,
 } from '@offscreen/agents/turn';
 import type { AttemptCancellation } from '../../attempts/attempt-cancellation.state.js';
-import type { AttemptService } from '../../attempts/attempt.service.js';
 import type { CallTally } from '../../story/attempt-end.types.js';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import type { Mode } from '../../story/story-play.types.js';
@@ -54,7 +53,6 @@ interface Turn {
 /** One briefed turn of the Storyteller: tool calls until it submits or its work runs out (SP-60). */
 export class StorytellerTurnService {
   constructor(
-    private readonly attempts: Pick<AttemptService, 'stopIfWithdrawn'>,
     private readonly toolCalls: Pick<ToolCallService, 'bind'>,
     private readonly modelStep: Pick<
       ModelStepService,
@@ -153,14 +151,14 @@ export class StorytellerTurnService {
   }
 
   private async invokeTool(
-    { attempt, cancellation, bound, tally, trace }: Turn,
+    { cancellation, bound, tally, trace }: Turn,
     call: ToolInvocation,
   ): Promise<ToolOutcome> {
-    await this.attempts.stopIfWithdrawn(attempt, cancellation);
     const outcome = await trace.traceTool(
       call,
       bound.names.has(call.toolName),
-      () => bound.invoke(call),
+      async () =>
+        (await bound.invoke(call, { cancellation, filesRead: [] })).outcome,
     );
     tally.countAnswered(call.toolName, outcome.kind);
     return outcome;

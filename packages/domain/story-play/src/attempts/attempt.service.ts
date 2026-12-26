@@ -112,6 +112,11 @@ export class AttemptService {
     return await this.access.mayPlay(tx, actor, attempt.storyId);
   }
 
+  /** True when this attempt's own execution sealed it, however it has ended since. */
+  hasSealed(attempt: RunningAttempt): Promise<boolean> {
+    return Promise.reject(new Error(`not built: ${attempt.attemptId}`));
+  }
+
   /** Stores the proposal of a running attempt; false when it ended. An attempt already sealed stays so. */
   async seal(attemptId: string, proposal: Proposal): Promise<boolean> {
     if (await this.records.seal(attemptId, proposal)) {

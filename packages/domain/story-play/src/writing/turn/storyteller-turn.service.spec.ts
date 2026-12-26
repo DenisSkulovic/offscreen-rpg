@@ -12,6 +12,7 @@ import {
 import { AttemptCancellation } from '../../attempts/attempt-cancellation.state.js';
 import type { AskingTurn } from './model-step/model-step.service.js';
 import { StorytellerTurnService } from './storyteller-turn.service.js';
+import type { BoundTools } from './tool-calls/tool-call.service.js';
 
 const attempt = {
   attemptId: 'attempt',
@@ -66,7 +67,7 @@ interface Case {
   readonly maxSteps?: number;
   readonly startedAt?: number;
   readonly now?: number;
-  /** The check, from 1, at which the attempt may no longer go on. */
+  /** The tool call, from 1, that finds the attempt may no longer go on. */
   readonly withdrawnAt?: number;
 }
 
@@ -81,6 +82,7 @@ async function takeTurn({
   withdrawnAt,
 }: Case) {
   const done: string[] = [];
+  const given: string[][] = [];
   let checks = 0;
   let asked = 0;
   let answered = 0;
@@ -88,23 +90,30 @@ async function takeTurn({
   const bound = {
     bindings,
     names: new Set(['write_file', 'submit']),
-    invoke: (call: { readonly toolName: string }) => {
+    invoke: (
+      call: { readonly toolName: string },
+      { cancellation, filesRead }: Parameters<BoundTools['invoke']>[1],
+    ) => {
+      checks += 1;
+      if (checks === withdrawnAt) {
+        cancellation.stop();
+      }
       done.push(call.toolName);
+      given.push(filesRead.map(({ path }) => path));
       const answer = answers[answered] ?? OK;
       answered += 1;
-      return Promise.resolve(answer);
+      const read = {
+        path: `${String(answered)}.md`,
+        readAt: '',
+        modifiedAtRead: '',
+      };
+      return Promise.resolve({
+        outcome: answer,
+        filesRead: [...filesRead, read],
+      });
     },
   };
   const service = new StorytellerTurnService(
-    {
-      stopIfWithdrawn: (_attempt, cancellation) => {
-        checks += 1;
-        if (checks === withdrawnAt) {
-          cancellation.stop();
-        }
-        return Promise.resolve();
-      },
-    },
     {
       bind: () => Promise.resolve(bound),
     },
@@ -139,7 +148,7 @@ async function takeTurn({
     },
     cancellation,
   );
-  return { finished, done, service, cancellation };
+  return { finished, done, given, service, cancellation };
 }
 
 it('SP-60 a turn whose submission is accepted is sealed, with its calls counted', async () => {
@@ -152,6 +161,11 @@ it('SP-60 a turn whose submission is accepted is sealed, with its calls counted'
     tally: { toolCalls: 2, refusedCalls: 0 },
   });
   assert.deepEqual(done, ['write_file', 'submit']);
+});
+
+it('SP-54 the files read go into each tool call and come back from it', async () => {
+  const { given } = await takeTurn({ steps: [['write_file'], ['submit']] });
+  assert.deepEqual(given, [[], ['1.md']]);
 });
 
 it('SP-64 an attempt withdrawn during its turn ends it as cancelled', async () => {
