@@ -148,7 +148,7 @@ test('OBJ-19 a stream of chunks that are not bytes is unavailable and closed', a
   expect(closed).toBe(true);
 });
 
-test('OBJ-18 OBJ-39 a failure while reading the body is unavailable, never missing', async () => {
+test('OBJ-18 a failure while reading the body is unavailable, never missing', async () => {
   const failing = new Readable({
     read() {
       this.destroy(

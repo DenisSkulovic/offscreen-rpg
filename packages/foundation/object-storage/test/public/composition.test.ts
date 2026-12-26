@@ -91,7 +91,7 @@ function targetsOf(requests: readonly SentRequest[]) {
   return requests.map(({ method, url }) => [method, url.split('?')[0]]);
 }
 
-test('OBJ-35 the built storage sends nothing on creation', async () => {
+test('OBJ-28 the built storage sends nothing on creation', async () => {
   const { requests } = setup();
 
   await turn();

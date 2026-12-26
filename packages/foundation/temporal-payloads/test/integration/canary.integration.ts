@@ -82,7 +82,7 @@ async function replay(
 }
 
 test(
-  'TP-4 TP-8 TP-9 TP-17 TP-33 no input, heartbeat, result or failure text reaches Temporal in the clear; replay needs the key',
+  'TP-4 TP-6 TP-8 TP-9 TP-17 no input, heartbeat, result or failure text reaches Temporal in the clear; replay needs the key',
   { timeout: 30_000 },
   async () => {
     const cli = requireCli();

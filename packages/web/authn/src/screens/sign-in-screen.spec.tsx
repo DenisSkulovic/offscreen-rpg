@@ -49,4 +49,8 @@ describe('SignInScreen', () => {
     });
     expect(screen.getByRole('status')).toHaveTextContent('Opening GitHub…');
   });
+
+  it.todo(
+    'AW-30 says that the account is closed when that is why sign-in failed',
+  );
 });

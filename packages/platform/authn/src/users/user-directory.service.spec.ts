@@ -94,3 +94,6 @@ test('AN-34 a failed store rejects the search by email with its error', async ()
     directory.findUserIdByEmail('ada@example.com'),
   ).rejects.toMatchObject({ cause: LOST });
 });
+
+// (not built) `pnpm dev:play provision-live` reads the table of users itself.
+test.todo('AN-36 the local tools ask this package for a user');
