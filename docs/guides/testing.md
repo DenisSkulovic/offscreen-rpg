@@ -41,7 +41,9 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    scripts/test-services.sh stop
    ```
 
-   `pnpm test:integration:root` runs the infrastructure and repository tools' tests, which need Helm and Helmfile, and `pnpm test:integration` runs every unit's, two units at a time. An interrupted run needs no new set.
+   `pnpm test:integration:root` runs the infrastructure and repository tools' tests; they need Helm, Helmfile and the services started above. An interrupted run needs no new set.
+
+   To run every unit's integration tests, two units at a time, run `pnpm test:integration` with Docker running and nothing else prepared. It starts its own services and removes them when it ends or you press Ctrl-C; services you have already started in the same terminal are used and left running.
 
 5. If you changed the design system, its component tests need Chromium once (`pnpm --filter @offscreen/design-system exec playwright install chromium`):
 
@@ -81,4 +83,4 @@ Each command exits 0 and its summary shows no failed test. A skipped or not-run 
 | --- | --- | --- |
 | A test passes on stale output | It consumed a build from before your edit | Rebuild the package, or run the test through `pnpm test:unit`, which builds first |
 | `pnpm check:structure` blocks | Your change added a structural violation, or unused code | Fix the code; the gate's configuration is not changed in a product change ([code quality](../../.agents/rules/code-quality.md#structure-gate)) |
-| An integration test refuses the server, or skips | Its variable is unset | `eval "$(scripts/test-services.sh start)"` |
+| An integration test of one unit refuses the server, or skips | Its variable is unset | `eval "$(scripts/test-services.sh start)"` |
