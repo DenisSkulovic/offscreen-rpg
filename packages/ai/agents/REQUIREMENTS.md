@@ -227,7 +227,8 @@ A step is final when it has to finish the work. AGT-31, AGT-105 and AGT-109 say 
 - **AGT-30** If a step gives any other answer, the turn ends with `invalid-answer`. (for AGT-P1)
 - **AGT-31** The last step that the limits allow is final, and under a tool terminal as many last steps as submissions are reserved. (for AGT-P3)
 - **AGT-109** The next step is also final when the tool attempts that are not reserved are used up, the time left is within the final time reserve, only the final reserve of output tokens is left, or fewer input tokens are left than twice what the latest step took. (for AGT-P3)
-- **AGT-113** The instructions of a final step end with an instruction to finish now from the work that is known. (for AGT-P3)
+- **AGT-113** The instructions of a final step end with an instruction to finish now from the work that is known. It says how to finish, and nothing about what to write.
+  Without it, words that nobody can see could shape a passage. (for AGT-P3, AGT-P7)
 - **AGT-33** If no step is left, or under a tool terminal as many final steps were sent as submissions are reserved, and nothing has finished the work, the turn ends with `step-limit`. (for AGT-P1, AGT-P2)
 
 ### Stopping
@@ -511,7 +512,6 @@ None: every outcome is given whole, and what a tool may lose is for its owner to
 
 Here a page above this set, a promise of it or the set of a consumer says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** in its last steps the Storyteller is told, out of the participant's sight, to "state plainly what is incomplete". That suits a report; in a story the words can end up in the passage. [Nothing hidden shapes the writing](../../../docs/product/storyteller/profiles-and-settings.md#invariants). Target: the last step says how to finish and nothing about what to write. Decides: the tech lead, the words. Waits: AGT-113.
 - **Defect:** a tool can reach the model as more than a description. AGT-125 holds for the tools that Agents binds. What a package hands in as a binding of its own, a function included, is passed on as it is, and the library that sends the step would run it before anybody has admitted the call. No package does so today. Target: Agents passes on only the description and the schemas, and [Models](../models/REQUIREMENTS.md#open-questions) refuses anything more. Decides: the tech lead, how. Waits: AGT-P4, AGT-43, AGT-125.
 - **Defect:** work that is run again shortly before its deadline can lose what was already paid for ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P5, AGT-68, AGT-109.
 - **Defect:** nobody compares the tools of a task with those that were admitted ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P4, AGT-40.
