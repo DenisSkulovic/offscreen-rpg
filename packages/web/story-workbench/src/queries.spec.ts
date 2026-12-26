@@ -53,7 +53,7 @@ describe('inspection reads', () => {
     ).rejects.toBeDefined();
   });
 
-  it('SWB-15 reads the changes of a passage a page at a time', async () => {
+  it('SWB-32 reads the changes of a passage a page at a time', async () => {
     const asked = record(() =>
       HttpResponse.json({ items: [], next: 'after 1' }),
     );

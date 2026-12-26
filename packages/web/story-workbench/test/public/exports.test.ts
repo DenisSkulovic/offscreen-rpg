@@ -14,7 +14,7 @@ describe('public surface', () => {
     );
   });
 
-  it('SWB-25 the server entry exports exactly loadCanInspect', () => {
+  it('SWB-24 the server entry exports exactly loadCanInspect', () => {
     expect(names(server)).toEqual(['loadCanInspect']);
     expect(Object.values(server).every((v) => typeof v === 'function')).toBe(
       true,

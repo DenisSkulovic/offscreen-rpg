@@ -95,7 +95,7 @@ const onlyReads = () => api.requests.every((one) => one.startsWith('GET '));
 describe('EmbeddedWorkbench', () => {
   // Not built: the resizable group shows its panels in DOM order, so the documents come first.
   it.fails(
-    "SWB-19 the player's heading comes before the headings of the panels",
+    "SWB-41 the player's heading comes before the headings of the panels",
     async () => {
       open(STORY);
       await click('Documents');
@@ -106,7 +106,7 @@ describe('EmbeddedWorkbench', () => {
     },
   );
 
-  it('SWB-3 SWB-4 keeps the center mounted, reads nothing until a panel opens, and only reads', async () => {
+  it('SWB-3 SWB-4 SWB-23 keeps the center mounted, reads nothing until a panel opens, and only reads', async () => {
     const { show } = open(undefined);
     await click('turns 0');
     expect(
@@ -139,7 +139,7 @@ describe('EmbeddedWorkbench', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('SWB-6 SWB-15 opens the documents panel on the picked attempt and pages through the Library changes', async () => {
+  it('SWB-6 SWB-32 opens the documents panel on the picked attempt and pages through the Library changes', async () => {
     pagedChanges();
     api.answer(() =>
       HttpResponse.json(
@@ -221,7 +221,7 @@ describe('EmbeddedWorkbench', () => {
     },
   );
 
-  it('SWB-19 SWB-2 moves focus to the content when the panel holding it is removed', async () => {
+  it('SWB-42 SWB-2 moves focus to the content when the panel holding it is removed', async () => {
     open(STORY);
     await click('Agent execution');
     await text('one-latest');
