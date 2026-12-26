@@ -73,7 +73,7 @@ test('KND-5 the API server and every published port bind to loopback', () => {
   assert.match(registry, /-p\s+["']?127\.0\.0\.1:/);
 });
 
-test('KND-6 one published port maps to the Gateway NodePort of the Kind environment', () => {
+test('KND-5 one published port maps to the Gateway NodePort of the Kind environment', () => {
   const { gateway } = z
     .object({
       gateway: z.object({

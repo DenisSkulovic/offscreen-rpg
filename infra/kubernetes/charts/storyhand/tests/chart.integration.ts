@@ -56,7 +56,7 @@ function routeOf(objects = apps()) {
   return route.spec;
 }
 
-test('WL-1 WL-2 Web, the API and the Worker run as Deployments with replica counts from values', () => {
+test('WL-1 Web, the API and the Worker run as Deployments with replica counts from values', () => {
   const objects = apps({
     'replicas.web': '3',
     'replicas.api': '2',
@@ -228,7 +228,7 @@ test('WL-17 the Worker is given longer to stop than its drain, cancellation and 
   assert.ok(graceMs - drainMs - cancelMs >= 30_000);
 });
 
-test('WL-18 the Worker is probed on its startup, liveness and readiness paths', () => {
+test('WL-4 the Worker is probed on its startup, liveness and readiness paths', () => {
   const { container, env } = application('worker');
   assert.equal(container.startupProbe?.httpGet?.path, '/startupz');
   assert.equal(container.livenessProbe?.httpGet?.path, '/livez');
@@ -248,7 +248,7 @@ test('WL-20 the API alone receives the starter content directory an environment 
   assert.deepEqual(directories, [undefined, '/srv/starter', undefined]);
 });
 
-test('WL-32 the API accepts the settings that the default environment gives it', () => {
+test('WL-20 the API accepts the settings that the default environment gives it', () => {
   // A Secret's values are not in the chart; these have the shape the API asks for.
   const env = Object.fromEntries(
     application('api').container.env.map(({ name, value, valueFrom }) => [
@@ -292,7 +292,7 @@ test('WL-21 without billing nobody has Stripe’s settings and there is no repai
   }
 });
 
-test('WL-10 WL-22 WL-33 the billing repair runs the command of the API image and is never retried', () => {
+test('WL-10 WL-22 the billing repair runs the command of the API image and is never retried', () => {
   const { failedJobsHistoryLimit, job, container } = billingRepair();
   assert.equal(job.backoffLimit, 0);
   assert.equal(failedJobsHistoryLimit, 3);
@@ -309,7 +309,7 @@ test('WL-10 WL-22 WL-33 the billing repair runs the command of the API image and
   );
 });
 
-test('WL-23 WL-34 a repair starts on time or is skipped, and is over before the next is due', () => {
+test('WL-23 a repair starts on time or is skipped, and is over before the next is due', () => {
   const { job, ...repair } = billingRepair();
   assert.equal(repair.schedule, '*/5 * * * *');
   assert.equal(repair.concurrencyPolicy, 'Forbid');
@@ -362,9 +362,11 @@ test('WL-24 periods of external services are not told of services in the cluster
 test.todo(
   'WL-24 the Worker is told the periods that the platforms in the cluster apply',
 );
-test.todo('WL-25 the billing repair does not receive the webhook secret');
+test.todo('WL-21 the billing repair does not receive the webhook secret');
 test.todo('WL-26 the Worker accepts the settings that the chart gives it');
 test.todo('WL-27 a rollout gives new work to the build of the new Worker');
 test.todo('WL-28 the API receives every setting of the story routes');
 test.todo('WL-29 a release publishes the built-in Storytellers');
-test.todo('WL-30 a failed migration Job stays until it is removed');
+test.todo('WL-8 a failed migration Job stays until it is removed');
+test.todo('WL-35 the API receives the address of Redis where there is one');
+test.todo('WL-36 a Worker of an earlier build stays until its work has ended');

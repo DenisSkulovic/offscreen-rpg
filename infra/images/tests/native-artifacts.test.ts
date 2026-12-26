@@ -131,7 +131,7 @@ test('IMG-6 the Web image is the standalone output with no baked API origin', ()
   assert.match(nextConfig, /PHASE_DEVELOPMENT_SERVER/);
 });
 
-test('IMG-2 the build context excludes secrets, VCS, build output and non-image trees', () => {
+test('IMG-14 the build context excludes secrets, VCS, build output and non-image trees', () => {
   const ignore = read('.dockerignore')
     .split('\n')
     .map((line) => line.trim())
@@ -164,10 +164,14 @@ test('IMG-2 the build context excludes secrets, VCS, build output and non-image 
   }
 });
 
-test.todo('IMG-7 the Worker image is built like the others');
+test.todo(
+  'IMG-4 the API image holds no source or test of the packages it uses',
+);
+test.todo(
+  'IMG-7 the Worker image is built like the others, with its Workflows as a bundle',
+);
 test.todo('IMG-9 one command publishes the images and reports their digests');
-test.todo('IMG-10 a build without its source revision fails');
-test.todo('IMG-11 the Worker image carries its Workflows as a bundle');
+test.todo('IMG-8 a build without its source revision fails');
 test.todo(
   'IMG-12 the API image carries the starter content and the built-in Storytellers',
 );
