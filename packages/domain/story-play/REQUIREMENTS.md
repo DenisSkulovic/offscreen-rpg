@@ -238,7 +238,7 @@ Constrained by [operator and developer access](../../../docs/system/identity-and
 - **SP-149** (for SWB-10) A live preview (SP-181) is delivered in batches that each name the first and last of the output pieces they hold, numbered within their model step (SP-251) and kept as they are on the way, so a consumer can tell that pieces the Worker numbered were lost before a later piece of the same step, wherever on the way they were lost. A lost end of a step, or a whole lost step, does not show. Nor does a gap show pieces the Worker never got: once a model step's preview is turned off (MOD-84), the rest of that step is neither numbered nor marked. A preview is best effort and never evidence.
 - **SP-251** (for SWB-10) The pieces of a live preview are numbered from 1 within their model step, and each batch names that step beside its first and last piece.
   Without it, two Workers that write steps of one attempt would both count from 1, and lost pieces would not show.
-- **SP-252** When a model step is tried again, its pieces are numbered from 1 again and begin a new batch. If a new try loses its first pieces, its numbers can follow on from those of the try before, and the two are then joined.
+- **SP-252** When a model step is tried again, its pieces are numbered from 1 again and begin a new batch; if a new try loses its first pieces, its numbers can follow on from those of the try before, and the two are then joined.
   Without it, the text of two tries would read as one.
 
 ### Public surface
