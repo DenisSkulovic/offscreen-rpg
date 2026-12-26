@@ -151,7 +151,7 @@ test('MOD-91 a send records spans, and capturing its wire records none', async (
   expect(spans.getFinishedSpans()).not.toHaveLength(0);
 });
 
-test('MOD-8 MOD-95 MOD-96 the wire carries the configured model and routing and the request’s output cap', async () => {
+test('MOD-8 MOD-77 MOD-95 the wire carries the configured model and routing and the request’s output cap', async () => {
   const wire = await capture(stepRequest({ maxOutputTokens: 77 }));
 
   expect(readWire(wire)).toMatchObject({

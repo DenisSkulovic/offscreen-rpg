@@ -39,7 +39,7 @@ const CALLS_FINISH: ReadonlySet<string> = new Set([
   'function_call',
 ]);
 
-/** The completed step or its failure; what a completed step stated of its cost and tokens holds either way (MOD-36). */
+/** The completed step or its failure; what a completed step stated of its cost and tokens holds either way (MOD-21). */
 export async function toNativeResult(
   request: StepRequest,
   { step, failure, cleanup, hasOtherCalls }: ReadStep,
@@ -77,7 +77,7 @@ export function quantityFromUsage(usage: StatedUsage): NativeQuantity {
 
 /**
  * Input and output counts from the provider's own usage block (`raw`). The SDK's `inputTokens`/`outputTokens` are not
- * read: the adapter defaults them to zero when the provider reports nothing. No sum, difference or estimate (MOD-19, MOD-118).
+ * read: the adapter defaults them to zero when the provider reports nothing. No sum, difference or estimate (MOD-19).
  */
 export function tokensFromUsage(
   usage: Pick<LanguageModelUsage, 'raw'> | undefined,
@@ -202,7 +202,7 @@ async function toCompleted(
   };
 }
 
-/** The provider's own reason: the adapter makes `tool-calls` of a missing or unknown one when there are calls (MOD-14, MOD-123). */
+/** The provider's own reason: the adapter makes `tool-calls` of a missing or unknown one when there are calls (MOD-14, MOD-123, MOD-176). */
 function findFinishReason({
   finishReason,
   rawFinishReason,

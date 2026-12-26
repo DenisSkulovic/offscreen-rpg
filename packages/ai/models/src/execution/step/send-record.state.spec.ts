@@ -58,7 +58,7 @@ test.each([{ permit: 1 }, { permit: Promise.resolve(true) }])(
   },
 );
 
-test('MOD-20 MOD-61 MOD-120 the first id is reported once, and the first different one is kept beside it', async () => {
+test('MOD-20 MOD-21 MOD-120 the first id is reported once, and the first different one is kept beside it', async () => {
   const { sendRecordState, reported } = setup();
 
   ['a', 'a', 'b', 'c'].forEach(sendRecordState.onEffectId);

@@ -320,7 +320,7 @@ test.each([
   { transient: true, code: 'transient' },
   { transient: false, code: 'native_error' },
 ])(
-  'MOD-36 a failed native call is a $code that keeps what was observed',
+  'MOD-21 a failed native call is a $code that keeps what was observed',
   ({ transient, code }) => {
     const read = readResult(WITH_TOOLS, {
       threw: false,

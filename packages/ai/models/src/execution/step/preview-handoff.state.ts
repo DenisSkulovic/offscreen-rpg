@@ -16,7 +16,7 @@ interface QueuedChunk<C> {
   readonly bytes: number;
 }
 
-/** The bounded queue between the one reader of a stream and a publisher it never waits for (MOD-83 to MOD-85, MOD-87). */
+/** The bounded queue between the one reader of a stream and a publisher it never waits for (MOD-84, MOD-85, MOD-87). */
 export class PreviewHandoffState<C> {
   private queue: QueuedChunk<C>[] = [];
   private queuedBytes = 0;

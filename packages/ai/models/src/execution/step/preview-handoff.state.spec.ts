@@ -32,7 +32,7 @@ function setup(
   return { previewHandoffState, published };
 }
 
-test('MOD-32 MOD-83 pieces are published in order after the offer returned, also once the queue ran empty', async () => {
+test('MOD-32 MOD-85 pieces are published in order after the offer returned, also once the queue ran empty', async () => {
   const { previewHandoffState, published } = setup();
 
   previewHandoffState.offer('a', 1);
@@ -52,7 +52,7 @@ test.each([
   { offered: 4, state: 'off' },
   { offered: 5, state: 'off' },
 ])(
-  'MOD-83 MOD-84 with a publisher that never settles, $offered offers in a queue of three return and leave preview $state',
+  'MOD-84 MOD-85 with a publisher that never settles, $offered offers in a queue of three return and leave preview $state',
   ({ offered, state }) => {
     const { previewHandoffState } = setup(stall);
 

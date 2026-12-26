@@ -134,7 +134,7 @@ test.each([
   { id: 'aborted', cause: 'caller_abort' as const, result: CANCELLED },
   { id: 'late', cause: 'deadline_exhausted' as const, result: LATE },
 ])(
-  'MOD-16 MOD-56 MOD-58 an answer completed when the step was $id is $result.kind, never accepted',
+  'MOD-16 MOD-56 an answer completed when the step was $id is $result.kind, never accepted',
   ({ cause, result }) => {
     const outcome = judge(text('x'), { cause });
 
@@ -208,7 +208,7 @@ test.each([
   },
 );
 
-test('MOD-21 MOD-36 MOD-41 MOD-61 MOD-120 the evidence is the ids, counts, cost and finish reason the reply stated', () => {
+test('MOD-21 MOD-41 MOD-120 the evidence is the ids, counts, cost and finish reason the reply stated', () => {
   const tokens = { input: 4, output: 3, cachedInput: 2, reasoning: 1 };
   const cost = { state: 'known', value: '0.000123' } as const;
 

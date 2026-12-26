@@ -95,7 +95,7 @@ export function withUsage(
   };
 }
 
-/** What cannot be told decides first, then what stopped the step, then the reply (MOD-58, MOD-115). */
+/** What cannot be told decides first, then what stopped the step, then the reply (MOD-16, MOD-56, MOD-115). */
 function toStepObservation(
   read: ReadResult,
   cause: Cause | undefined,

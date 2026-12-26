@@ -47,7 +47,7 @@ test.each([
   expect(answer).toStrictEqual({ kind: 'cost', costUsd: '0.000123' });
 });
 
-test('MOD-73 MOD-131 a record of another model is another identity, without its cost', async () => {
+test('MOD-73 a record of another model is another identity, without its cost', async () => {
   const text = await makeRecord({ model: 'openai/other' });
 
   const answer = judgeRecord(text, CALL);
@@ -57,7 +57,7 @@ test('MOD-73 MOD-131 a record of another model is another identity, without its 
 
 // Only the verified name of a host counts: `openai` is recorded as `OpenAI`.
 test.each([{ host: 'Azure' }, { host: 'openai' }])(
-  'MOD-73 MOD-131 a record of the host $host is another identity, without its cost',
+  'MOD-73 a record of the host $host is another identity, without its cost',
   async ({ host }) => {
     const text = await makeRecord({ provider_name: host });
 
