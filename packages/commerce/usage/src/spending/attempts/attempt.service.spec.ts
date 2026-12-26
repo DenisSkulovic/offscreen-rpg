@@ -55,7 +55,7 @@ test.each([
   { host: 'host-a', stored: 'host-a' },
   { host: undefined, stored: null },
 ])(
-  'USG-16 USG-128 USG-129 a call on the host $host is recorded with its route and quote, held in its allocation and counted',
+  'USG-16 USG-128 USG-129 USG-278 a call on the host $host is recorded with its route and quote, held in its allocation and counted',
   async ({ host, stored }) => {
     const { attemptService, writes } = setup([
       makeOperationLock(),

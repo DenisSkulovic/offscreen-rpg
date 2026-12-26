@@ -5,7 +5,7 @@ import type { StartCase } from './contract-case.js';
 
 /** Reserving, authorizing and releasing a provider call, and whether it is clear. */
 export function attemptContract(start: StartCase): void {
-  test('USG-234 USG-16 USG-128 USG-129 a call is reserved with its route, host and quote, inside what its operation holds', async () => {
+  test('USG-234 USG-16 USG-128 USG-129 USG-278 a call is reserved with its route, host and quote, inside what its operation holds', async () => {
     const c = await start();
     const operationId = await c.opened();
 
