@@ -70,7 +70,7 @@ test.each([
   { read: 'exists' },
   { read: 'stat' },
 ] as const)(
-  'DC-47 DC-133 when the authorization of the consumer throws, $read reads nothing and gives its error',
+  'DC-47 when the authorization of the consumer throws, $read reads nothing and gives its error',
   async ({ read }) => {
     const denied = new Error('denied');
     const { editionFilesystem, database } = setup([], {

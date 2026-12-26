@@ -109,7 +109,7 @@ test.each([
     excerpt: '',
   },
 ])(
-  'DC-50 DC-114 DC-157 a chunk with $name gives line $line and its excerpt',
+  'DC-50 DC-114 a chunk with $name gives line $line and its excerpt',
   ({ query, chunk, before, line, excerpt }) => {
     expect(localizeMatch(query, chunk, before)).toStrictEqual({
       line,

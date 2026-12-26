@@ -391,6 +391,6 @@ test.todo(
   'DC-15 a copy of a missing, private, retired or managed source creates nothing',
 );
 
-test.todo(
-  'DC-93 DC-126 a copy commits whole or not at all, and one of over 5,000 documents is refused',
-);
+test.todo('DC-93 a copy of an edition over 5,000 documents is refused');
+
+test.todo('DC-126 a copy commits whole or not at all');

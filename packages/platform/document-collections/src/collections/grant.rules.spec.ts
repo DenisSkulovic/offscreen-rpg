@@ -34,3 +34,13 @@ test.each([
     expect(isLastOwner(owners)).toBe(last);
   },
 );
+
+// (not built)
+test.todo(
+  'DC-167 an administrator gives a collection a new Owner, also one without any, and nothing else changes',
+);
+
+// (not built)
+test.todo(
+  'DC-168 a collection with other members stays without an Owner when the account of its only one is deleted, and nobody inherits it',
+);

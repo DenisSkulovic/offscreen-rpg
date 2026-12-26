@@ -15,3 +15,8 @@ test.each([
     expect(buildTextSchema(3).safeParse(value).success).toBe(accepted);
   },
 );
+
+// (not built)
+test.todo(
+  'DC-165 a title, label or media type with half a character, or an account id with NUL, is refused',
+);

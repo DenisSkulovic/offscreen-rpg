@@ -350,12 +350,7 @@ test('DC-67 the search index keeps the texts of open versions and of the edition
 
 // (not built)
 test.todo(
-  'DC-160 a failed statement gives the caller no text of the document it was storing',
-);
-
-// (not built)
-test.todo(
-  'DC-66 an erased version reads as erased at every edition holding it, substitutes nothing and leaves no searchable text',
+  'DC-66 an erased version reads as erased at every edition holding it, substitutes nothing, and its search text is gone',
 );
 
 // (not built)
@@ -367,9 +362,11 @@ test.todo(
 test.todo('DC-140 an erasure that cannot complete changes nothing');
 
 // (not built)
-test.todo('DC-141 the search text of an erased body goes with it');
+test.todo(
+  'DC-162 an erased collection keeps no text, title, path, label or member, except an edition that a remaining story uses',
+);
 
 // (not built)
 test.todo(
-  'DC-162 an erased collection keeps no text, title, path, label or member of any of its editions',
+  'DC-166 an erased text does not come back with a repeated operation, a restored document or a later edition',
 );

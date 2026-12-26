@@ -225,7 +225,7 @@ test('DC-42 a page of a history before an edition with no version is an empty pa
   expect(page).toStrictEqual({ kind: 'ok', versions: [] });
 });
 
-test('DC-42 DC-112 the history of a document that is not in the collection is not available', async () => {
+test('DC-42 the history of a document that is not in the collection is not available', async () => {
   const { memberReadingService, db } = setup([...admitted, historyRows([])]);
 
   expect(
