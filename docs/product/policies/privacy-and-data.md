@@ -37,7 +37,7 @@ Deleting an account closes it at once and removes its private content after 30 d
 | Data | What happens after the deletion |
 | --- | --- |
 | The account | Marked as deleted at once; for 30 days the person can have it restored, then its details are deleted |
-| Stories, Story Prompts, guidance, the Library and images | Kept for those 30 days, then really deleted; what others share stays for them ([requests about personal data](#requests-about-personal-data)) |
+| Stories, Story Prompts, guidance, the Library and images | Kept for those 30 days, then really deleted; what is shared with others stays for them ([requests about personal data](#requests-about-personal-data)) |
 | Records of payments, and of what operators did | Kept for 5 years, or longer where the law requires it, then deleted |
 
 ## Invariants
