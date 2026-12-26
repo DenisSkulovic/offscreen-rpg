@@ -10,6 +10,7 @@ A green build, an approved design, a high test count or a reassuring handoff rep
 
 - At the next working session after a substantial construction period.
 - Then periodically: a short trend check daily during rapid growth, and a deeper review every few working days or on abnormal growth.
+- Each round also reads one area of `docs/` against the statements of the [documentation requirements](../../docs/REQUIREMENTS.md#required-behavior) that are marked `(inspection)`.
 
 It is an owner-requested investigation. It is not a CI gate, a quota, a standing selection of construction work or a report every developer must produce.
 

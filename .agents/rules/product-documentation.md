@@ -1,6 +1,6 @@
 # Product documentation
 
-**Owns:** how to write product documents: how the document set is decided, where misplaced content belongs, how to write a product requirement, and how to audit `docs/product/`. **Does not own:** what `docs/product/` must be ([documentation requirements](../../docs/REQUIREMENTS.md#required-behavior), DOC-7 to DOC-20), the requirement-set shape, current-state editing, page structure and editorial craft, which apply here unchanged ([documentation](documentation.md)), or placement outside `docs/product/` ([repository structure](../../REPOSITORY-STRUCTURE.md)).
+**Owns:** how to write product documents: how the document set is decided, where misplaced content belongs, how to write a product requirement, and how to audit `docs/product/`. **Does not own:** what `docs/product/` must be ([documentation requirements](../../docs/REQUIREMENTS.md#required-behavior), DOC-7 to DOC-16, DOC-19 and DOC-68), the requirement-set shape, current-state editing, page structure and editorial craft, which apply here unchanged ([documentation](documentation.md)), or placement outside `docs/product/` ([repository structure](../../REPOSITORY-STRUCTURE.md)).
 
 Read this before writing, restructuring or reviewing any product document, and before auditing `docs/product/` for compliance. An audit applies the requirements and the practice below; it does not substitute the auditor's own idea of a good document set.
 
@@ -8,7 +8,7 @@ Read this before writing, restructuring or reviewing any product document, and b
 
 `docs/product/` is the **living product specification**: the owner-accepted target behavior of the product as its users experience it (stakeholder requirements, ISO/IEC/IEEE 29148 StRS). It is edited in place, describes one coherent target, and is what product behavior is built and judged against.
 
-- **Accepted target only** ([DOC-16](../../docs/REQUIREMENTS.md#required-behavior)). A statement not yet built carries `(not built)` ([requirement sets](documentation.md#requirement-sets)).
+- **Accepted target only** ([DOC-16](../../docs/REQUIREMENTS.md#required-behavior)). A statement not yet built carries `(not built)` (DOC-68, [requirement sets](documentation.md#requirement-sets)).
 - **Not an initiative PRD.** A document that proposes, argues for or scopes one change is a design proposal under `work/`. On acceptance its requirements are written into the specification and the proposal retires.
 - **Not a plan, status report or rationale.** Which requirements an increment delivers, what has been demonstrated, and why a choice was made each have their own home ([content that belongs elsewhere](#content-that-belongs-elsewhere)).
 - **Moving content out never deletes intent.** Unaccepted content moves to a backlog design proposal; accepted meaning moves to its owning document. Removing an owner-intended capability needs the owner.
@@ -32,7 +32,7 @@ A document type exists when one combination of these four properties is genuinel
 
 ## Document types
 
-The eight types, their locations and what each contains and excludes are [DOC-11](../../docs/REQUIREMENTS.md#required-behavior); the opening line every page shares is DOC-7, the singletons DOC-12, the requirement-set headings DOC-13, the scenario shape DOC-14, the router DOC-20. Requirement-bearing headings are stable: scenarios, roadmap entries, system and component requirements reference product requirements by heading link, so rename one only together with its referrers.
+The eight types, their locations and what each contains and excludes are [DOC-11](../../docs/REQUIREMENTS.md#required-behavior); the opening line every page shares is DOC-7, the requirement-set headings DOC-13, the scenario shape DOC-14, the router DOC-5 and DOC-6. Requirement-bearing headings are stable: scenarios, roadmap entries, system and component requirements reference product requirements by heading link, so rename one only together with its referrers.
 
 **One product, several user classes.** Operators are a user class of the same product, with their own trust boundary. Their surfaces are experience specifications under `experience/`, their authority is a product policy under `policies/`, and their jobs and context of use are in the one stakeholders page. A page's name says which user class it serves when that is not obvious (`operator-investigation.md`).
 
@@ -63,9 +63,9 @@ The eight types, their locations and what each contains and excludes are [DOC-11
 
 ## Compliance audit
 
-An audit of `docs/product/`, or of one product document, checks statements DOC-7 to DOC-20 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home from [belongs elsewhere](#content-that-belongs-elsewhere). `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`. Material content may never be deleted to pass the audit; it moves to its home.
+An audit of `docs/product/`, or of one product document, checks statements DOC-5 to DOC-16, DOC-19 and DOC-68 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home from [belongs elsewhere](#content-that-belongs-elsewhere). `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`. Material content may never be deleted to pass the audit; it moves to its home.
 
-**Search leads** for DOC-10, DOC-15, DOC-17 and DOC-65. Each hit is dispositioned (finding, or a reason it is legitimate). A hit is not itself a verdict, and absence of hits does not prove compliance:
+**Search leads** for DOC-10, DOC-15 and DOC-65. Each hit is dispositioned (finding, or a reason it is legitimate). A hit is not itself a verdict, and absence of hits does not prove compliance:
 
 ```bash
 rg -n '\b(E[0-9]+|[A-Z]{2,}-[A-Z0-9]+(-[0-9]+)?)\b' docs/product
