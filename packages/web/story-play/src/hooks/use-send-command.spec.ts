@@ -33,4 +33,29 @@ describe('useSendCommand', () => {
     expect(sent.map(({ stored }) => stored !== null)).toEqual([true]);
     expect(window.sessionStorage.getItem(RECORD)).toBeNull();
   });
+
+  it('SPW-59 SPW-58 sends a recorded command again and clears it once accepted', async () => {
+    const command = {
+      kind: 'choose',
+      passage: 1,
+      option: 0,
+      maximum: '1',
+    } as const;
+    const kept = JSON.stringify({ storyId: STORY, command });
+    window.sessionStorage.setItem(RECORD, kept);
+    const sent = servePost('passages/1/choice', accepted);
+    const onSettled = vi.fn();
+    const { result } = renderHook(
+      () => useSendCommand({ storyId: STORY, ownerTag: OWNER, onSettled }),
+      { wrapper: queryWrapper(scopedQueryClient()) },
+    );
+    act(() => {
+      result.current.mutate({ ...command, again: true });
+    });
+    await waitFor(() => {
+      expect(onSettled).toHaveBeenCalled();
+    });
+    expect(sent.map((call) => call.stored)).toEqual([kept]);
+    expect(window.sessionStorage.getItem(RECORD)).toBeNull();
+  });
 });

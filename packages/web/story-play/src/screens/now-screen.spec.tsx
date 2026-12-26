@@ -508,8 +508,9 @@ describe('Now: choosing', () => {
     ).toBeNull();
   });
 
-  // Not built: a request that never arrived is never settled, and this page of the story sends nothing more.
   describe('a choice whose request never arrived, sent again on purpose', () => {
+    const again = () => screen.findByRole('button', { name: 'Send it again' });
+
     async function sendAgain(answer: () => Response) {
       let maximum = '12000';
       let arrives = false;
@@ -523,38 +524,71 @@ describe('Now: choosing', () => {
       arrives = true;
       maximum = '15000';
       await press('Check status');
-      await userEvent.dblClick(
-        await screen.findByRole(
-          'button',
-          { name: 'Send it again' },
-          { timeout: 200 },
-        ),
-      );
+      const button = await again();
+      await waitFor(() => {
+        expect(button).toBeEnabled();
+      });
+      await userEvent.click(button);
       await waitFor(() => {
         expect(sent).toHaveLength(2);
       });
       return sent;
     }
 
-    it.fails(
-      'SPW-59 leaves once more unchanged, its maximum included, and settles',
-      async () => {
-        const [once, again] = await sendAgain(accepted);
-        expect(again?.body).toEqual(once?.body);
-        await waitFor(() => {
-          expect(stored()).toBeNull();
-        });
-      },
-    );
+    it('SPW-59 leaves once more unchanged, its maximum included, and settles', async () => {
+      const [once, more] = await sendAgain(accepted);
+      expect(more?.body).toEqual(once?.body);
+      await waitFor(() => {
+        expect(stored()).toBeNull();
+      });
+    });
 
-    it.fails(
-      'SPW-59 keeps its record when it is then answered not_found',
-      async () => {
-        await sendAgain(() => problem(404, 'not_found'));
-        expect(await said()).toHaveTextContent(/not yet known/);
-        expect(stored()).not.toBeNull();
-      },
+    it('SPW-59 keeps its record when it is then answered not_found', async () => {
+      await sendAgain(() => problem(404, 'not_found'));
+      expect(await said()).toHaveTextContent(/not yet known/);
+      expect(stored()).not.toBeNull();
+    });
+
+    it('SPW-59 SPW-77 that is lost again keeps its record and the focus, and can be pressed again', async () => {
+      const sent = await sendAgain(() => HttpResponse.error());
+      expect(await said()).toHaveTextContent(/not yet known/);
+      expect(stored()).not.toBeNull();
+      expect(await again()).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(sent).toHaveLength(3);
+      });
+    });
+  });
+
+  it('SPW-59 after a reload sends the recorded choice when asked, and not before', async () => {
+    const command = {
+      kind: 'choose',
+      passage: 1,
+      option: 0,
+      maximum: '11000',
+    };
+    window.sessionStorage.setItem(
+      RECORD,
+      JSON.stringify({ storyId: STORY, command }),
     );
+    serve();
+    const sent = servePost(CHOICE, accepted);
+    renderNow();
+    expect(
+      await screen.findByRole('button', { name: 'Send it again' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Unconfirmed request' }),
+    ).toHaveTextContent('Sending it again cannot start it twice.');
+    expect(sent).toHaveLength(0);
+    await press('Send it again');
+    await waitFor(() => {
+      expect(stored()).toBeNull();
+    });
+    expect(sent.map((call) => call.body)).toEqual([
+      { option: 0, maximum: '11000' },
+    ]);
   });
 
   // Not built: only a screen reader is told that the choice was received.
