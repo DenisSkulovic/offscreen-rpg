@@ -33,7 +33,7 @@ test('SP-180 a hint is content-free, and its failure is logged and fails nothing
   assert.deepEqual(lines, ['story notice not sent']);
 });
 
-test('API-74 notices are received on their own connection, which close ends', async () => {
+test('API-83 notices are received on their own connection, which close ends', async () => {
   const { redis, done } = redisWithSubscriber();
   const { lines, logger: log } = logger();
   const subscriber = new StoryHintsClient(redis, log).openSubscriber();
@@ -49,7 +49,7 @@ test('API-74 notices are received on their own connection, which close ends', as
   assert.deepEqual(lines, []);
 });
 
-test('API-74 a subscriber that cannot connect or receive is reported and never rejects', async () => {
+test('API-94 a subscriber that cannot connect or receive is reported and never rejects', async () => {
   for (const failing of ['connect', 'receive']) {
     const fail = () => Promise.reject(new Error('SECRET-CANARY'));
     const { redis, connection } = redisWithSubscriber(
@@ -109,7 +109,7 @@ test('API-74 previews are received on a client of their own, ended after what re
   assert.deepEqual(lines, ['preview connection error']);
 });
 
-test('API-74 a failing preview connection is reported, ended and never rejects', async () => {
+test('API-94 a failing preview connection is reported, ended and never rejects', async () => {
   const { done } = previewWire(() =>
     Promise.reject(new Error('SECRET-CANARY')),
   );

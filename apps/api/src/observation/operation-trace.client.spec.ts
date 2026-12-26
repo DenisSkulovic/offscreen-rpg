@@ -16,7 +16,7 @@ import { OPERATION_SCOPE } from './operation-trace.types.js';
 
 const operations = new OperationTraceClient();
 
-test('API-51 an operation inside a request is one child span that says only returned or threw', async () => {
+test('API-91 an operation inside a request is one child span that says only returned or threw', async () => {
   const parent = trace.getTracer('offscreen.http').startSpan('GET');
   const failure = new Error('SECRET-EXCEPTION');
   const from = ended.length;

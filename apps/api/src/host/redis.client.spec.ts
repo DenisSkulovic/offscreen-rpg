@@ -16,7 +16,7 @@ test('API-29 without REDIS_URL there is no client', () => {
   );
 });
 
-test('API-29 API-74 the client connects in the background and reports a failure with fixed text', async () => {
+test('API-29 API-94 the client connects in the background and reports a failure with fixed text', async () => {
   let fail: (error: Error) => void = () => undefined;
   const connect = vi
     .spyOn(redisPrototype('connect'), 'connect')

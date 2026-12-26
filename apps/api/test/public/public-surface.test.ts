@@ -9,7 +9,7 @@ test('API-72 the app entry exposes exactly the server timeouts and createApp', (
   assert.deepEqual(Object.keys(app).sort(), ['SERVER_TIMEOUTS', 'createApp']);
 });
 
-test('API-73 the config entry exposes exactly the four config readers', () => {
+test('API-72 the config entry exposes exactly the four config readers', () => {
   assert.deepEqual(Object.keys(config).sort(), [
     'readConfig',
     'readInspectionConfig',
