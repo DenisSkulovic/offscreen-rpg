@@ -2,12 +2,14 @@ import type { LocalToolBinding } from '@offscreen/agents/composition';
 import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { AttemptService } from '../../../attempts/attempt.service.js';
+import type { AttemptExecution } from '../../../attempts/attempt.types.js';
 import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import { readText, storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { StoryHostClient } from '../../../story/story-host.client.js';
 import type {
+  BriefedToolContext,
   FileRead,
   StoryTool,
   ToolScope,
@@ -49,10 +51,20 @@ export interface CallContext {
   readonly filesRead: readonly FileRead[];
 }
 
+/** One tool call of an attempt, as plain data. */
+export interface ToolCallInput extends AttemptExecution {
+  /** What its tools are bound with. */
+  readonly scope: BriefedToolContext;
+  readonly call: ToolInvocation;
+  readonly filesRead: readonly FileRead[];
+}
+
 /** What a call came to, and the files read once it has run. */
 export interface AnsweredCall {
   readonly outcome: ToolOutcome;
   readonly filesRead: readonly FileRead[];
+  /** The attempt may not go on (SP-64). */
+  readonly withdrawn: boolean;
 }
 
 /** The tools bound for one turn, and how to run a call of them. */
@@ -116,12 +128,25 @@ export class ToolCallService {
     private readonly host: Pick<StoryHostClient, 'announceSilently'>,
     private readonly attempts: Pick<
       AttemptService,
-      'stopIfWithdrawn' | 'hasSealed'
+      'readOwned' | 'stopIfWithdrawn' | 'hasSealed'
     >,
   ) {}
 
-  /** Binds the tools in their order. */
-  async bind(given: Omit<ToolScope, 'filesRead'>): Promise<BoundTools> {
+  async answerCall(
+    _input: ToolCallInput,
+    _signal: AbortSignal,
+  ): Promise<AnsweredCall> {
+    return await Promise.reject(new Error('not built'));
+  }
+
+  /** The tools in their order. */
+  async bind(
+    _scope: Omit<ToolScope, 'filesRead'>,
+  ): Promise<readonly LocalToolBinding[]> {
+    return await Promise.reject(new Error('not built'));
+  }
+
+  async bindWas(given: Omit<ToolScope, 'filesRead'>): Promise<BoundTools> {
     const toolScope = { ...given, filesRead: new Map<string, FileRead>() };
     const bindings: LocalToolBinding[] = [];
     for (const tool of this.tools) {
@@ -184,7 +209,8 @@ export class ToolCallService {
     if (toRunAgain === true) {
       this.endWithError(call, cancellation);
     }
-    return { outcome, filesRead: [...turn.filesRead.values()] };
+    const read = [...turn.filesRead.values()];
+    return { outcome, filesRead: read, withdrawn: cancellation.wasStopped };
   }
 
   private endWithError(

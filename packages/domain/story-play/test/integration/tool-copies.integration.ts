@@ -6,7 +6,6 @@ import { afterAll, beforeAll, it } from 'vitest';
 import { z } from 'zod';
 import type { LocalToolBinding } from '@offscreen/agents/composition';
 import { storedTextId } from '../../src/story/stored-text.rules.js';
-import { AttemptCancellation } from '../../src/attempts/attempt-cancellation.state.js';
 import { ToolCallService } from '../../src/writing/turn/tool-calls/tool-call.service.js';
 import { partsOf } from '../fixtures/parts.js';
 import { provision, type Harness } from '../fixtures/harness.js';
@@ -39,7 +38,7 @@ async function admitted() {
 type Attempt = Awaited<ReturnType<typeof admitted>>;
 
 /** One copy of the call: a service of its own, as another Worker has, over this run of the tool. */
-async function copy(
+function copy(
   { storyId, attemptId, stepId }: Attempt,
   kind: LocalToolBinding['kind'],
   invoke: LocalToolBinding['invoke'],
@@ -51,48 +50,51 @@ async function copy(
     definition: { description: 'writes', inputSchema: z.object({}) },
     invoke,
   };
-  const bound = await new ToolCallService(
+  const running = {
+    attemptId,
+    storyId,
+    stepId,
+    kind: 'continuation' as const,
+    mode: 'scripted' as const,
+    actorId: 'actor',
+    operationId: 'operation',
+    executionRef: `execution-${attemptId}`,
+    startedAt: h.clock.now(),
+    capMicrousd: 0,
+  };
+  const service = new ToolCallService(
     [{ bind: () => Promise.resolve([tool]) }],
     calls,
     texts,
     access,
     { announceSilently: () => Promise.resolve() },
     {
+      readOwned: () => Promise.resolve(running),
       hasSealed: () => Promise.resolve(false),
       stopIfWithdrawn: () => Promise.resolve(),
     },
-  ).bind({
-    attempt: {
-      attemptId,
-      storyId,
-      stepId,
-      kind: 'continuation',
-      mode: 'scripted',
-      actorId: 'actor',
-      operationId: 'operation',
-      executionRef: `execution-${attemptId}`,
-      startedAt: h.clock.now(),
-      capMicrousd: 0,
-    },
-    own: { collectionId: storyId, edition: 0 },
-    references: [],
-    skillVersionIds: [],
-    nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
-    signal: new AbortController().signal,
-  });
+  );
   return async () => {
-    const { outcome } = await bound.invoke(
+    const { outcome } = await service.answerCall(
       {
-        ordinal: 1,
-        toolName: 'write_file',
-        toolCallId: 'c1',
-        effectKey: 'k',
-        input: {},
-      },
-      {
-        cancellation: new AttemptCancellation(new AbortController().signal),
+        attemptId,
+        executionRef: running.executionRef,
+        scope: {
+          own: { collectionId: storyId, edition: 0 },
+          references: [],
+          skillVersionIds: [],
+          nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+        },
+        call: {
+          ordinal: 1,
+          toolName: 'write_file',
+          toolCallId: 'c1',
+          effectKey: 'k',
+          input: {},
+        },
         filesRead: [],
       },
+      new AbortController().signal,
     );
     return outcome;
   };
@@ -108,8 +110,8 @@ const answering =
 
 it('SP-249 two copies that change nothing are both answered with the result recorded first', async () => {
   const attempt = await admitted();
-  const first = await copy(attempt, 'read', answering('first'));
-  const second = await copy(attempt, 'read', answering('second'));
+  const first = copy(attempt, 'read', answering('first'));
+  const second = copy(attempt, 'read', answering('second'));
   const held = await holdStory(h, attempt.storyId);
   const firstAnswer = first();
   await h.waitUntilBlocked();
@@ -126,7 +128,7 @@ it('SP-249 two copies that change nothing are both answered with the result reco
 it('SP-249 a copy that is refused while the other commits leaves the record to the committed one', async () => {
   const attempt = await admitted();
   const { workspace } = partsOf(h.internals.config);
-  const writing = await copy(attempt, 'write', async () => {
+  const writing = copy(attempt, 'write', async () => {
     await workspace.commit(
       {
         ...attempt,
@@ -141,7 +143,7 @@ it('SP-249 a copy that is refused while the other commits leaves the record to t
       disposition: { kind: 'known-applied', receiptRef: 'k' },
     };
   });
-  const refused = await copy(attempt, 'write', () =>
+  const refused = copy(attempt, 'write', () =>
     Promise.resolve({
       outcome: { kind: 'recoverable', code: 'file-exists' },
       disposition: { kind: 'known-no-effect' },
@@ -157,14 +159,14 @@ it('SP-249 a copy that is refused while the other commits leaves the record to t
   await held.finish();
 
   assert.deepEqual(await written, { kind: 'ok', output: 'written' });
-  const replayed = await copy(attempt, 'write', answering('never run'));
+  const replayed = copy(attempt, 'write', answering('never run'));
   assert.deepEqual(await replayed(), { kind: 'ok', output: 'written' });
   assert.equal((await late).kind, 'ok');
 });
 
 it('SP-249 a committed copy that records after a refused one puts its result on the record', async () => {
   const attempt = await admitted();
-  const refused = await copy(attempt, 'write', () =>
+  const refused = copy(attempt, 'write', () =>
     Promise.resolve({
       outcome: { kind: 'recoverable', code: 'invalid-proposal' },
       disposition: { kind: 'known-no-effect' },
@@ -175,7 +177,7 @@ it('SP-249 a committed copy that records after a refused one puts its result on 
     release = resolve;
   });
   // As a submission: its commit makes no record of its own.
-  const committing = await copy(attempt, 'write', async () => {
+  const committing = copy(attempt, 'write', async () => {
     await gate;
     return {
       outcome: { kind: 'ok', output: 'sealed' },
@@ -187,7 +189,7 @@ it('SP-249 a committed copy that records after a refused one puts its result on 
   release();
 
   assert.deepEqual(await sealed, { kind: 'ok', output: 'sealed' });
-  const replayed = await copy(attempt, 'write', answering('never run'));
+  const replayed = copy(attempt, 'write', answering('never run'));
   assert.deepEqual(await replayed(), { kind: 'ok', output: 'sealed' });
 });
 
@@ -200,8 +202,8 @@ const cancelled: LocalToolBinding['invoke'] = () =>
 it('SP-57 a call whose first copy was cancelled from outside runs again, a read and a write alike', async () => {
   for (const kind of ['read', 'write'] as const) {
     const attempt = await admitted();
-    await assert.rejects(await copy(attempt, kind, cancelled));
-    const again = await copy(attempt, kind, answering(kind));
+    await assert.rejects(copy(attempt, kind, cancelled));
+    const again = copy(attempt, kind, answering(kind));
     assert.deepEqual(await again(), { kind: 'ok', output: kind });
   }
 });
@@ -209,7 +211,7 @@ it('SP-57 a call whose first copy was cancelled from outside runs again, a read 
 it('SP-57 a call whose first copy failed before its effect leaves no record and runs again', async () => {
   for (const kind of ['read', 'write'] as const) {
     const attempt = await admitted();
-    const failing = await copy(attempt, kind, () =>
+    const failing = copy(attempt, kind, () =>
       Promise.resolve({
         outcome: { kind: 'failed', code: 'operation-error', effect: 'none' },
         disposition: { kind: 'known-no-effect' },
@@ -222,23 +224,23 @@ it('SP-57 a call whose first copy failed before its effect leaves no record and 
       ]),
       [],
     );
-    const again = await copy(attempt, kind, answering(kind));
+    const again = copy(attempt, kind, answering(kind));
     assert.deepEqual(await again(), { kind: 'ok', output: kind });
   }
 });
 
 it('SP-57 a read recorded without a result is run again, and the result it then has is kept', async () => {
   const attempt = await admitted();
-  const failing = await copy(attempt, 'read', () =>
+  const failing = copy(attempt, 'read', () =>
     Promise.resolve({
       outcome: { kind: 'failed', code: 'gone', effect: 'none' },
       disposition: { kind: 'known-no-effect' },
     }),
   );
   await failing();
-  const live = await copy(attempt, 'read', answering('file text'));
+  const live = copy(attempt, 'read', answering('file text'));
   assert.deepEqual(await live(), { kind: 'ok', output: 'file text' });
-  const replayed = await copy(attempt, 'read', answering('never run'));
+  const replayed = copy(attempt, 'read', answering('never run'));
   assert.deepEqual(await replayed(), { kind: 'ok', output: 'file text' });
 });
 

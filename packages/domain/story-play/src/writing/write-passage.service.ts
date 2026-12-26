@@ -2,6 +2,7 @@ import { composeAgent } from '@offscreen/agents/composition';
 import type { PlannedSpan } from '@offscreen/observability/planned-span';
 import { AttemptCancellation } from '../attempts/attempt-cancellation.state.js';
 import type { AttemptService } from '../attempts/attempt.service.js';
+import type { AttemptExecution } from '../attempts/attempt.types.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { CallTally } from '../story/attempt-end.types.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
@@ -58,21 +59,30 @@ type Preparation =
   | { readonly kind: 'end'; readonly end: AttemptEnd }
   | ({ readonly kind: 'turn' } & PreparedAttempt);
 
+/** What finishes an attempt: how its turn ended, and the span planned for it. */
+export interface FinishInput extends AttemptExecution {
+  readonly span: PlannedSpan;
+  readonly finished: FinishedTurn;
+}
+
 /** The two ends of writing a passage: the Storyteller's turn is prepared, and what it submits is published. */
 export class WritePassageService {
   constructor(
     private readonly attempts: Pick<
       AttemptService,
-      'begin' | 'stopIfWithdrawn' | 'fail'
+      'begin' | 'readOwned' | 'stopIfWithdrawn' | 'fail'
     >,
     private readonly briefing: Pick<
       BriefingService,
       'matchesAdmitted' | 'readToolScope' | 'compose'
     >,
-    private readonly toolCalls: Pick<ToolCallService, 'bind'>,
+    private readonly toolCalls: Pick<
+      ToolCallService,
+      'bind' | 'bindWas' | 'answerCall'
+    >,
     private readonly modelStep: Pick<
       ModelStepService,
-      'requireWriter' | 'generate'
+      'requireWriter' | 'generate' | 'generateWas'
     >,
     private readonly publication: Pick<PublicationService, 'publish'>,
     private readonly turn: Pick<StorytellerTurnService, 'conduct'>,
@@ -80,7 +90,7 @@ export class WritePassageService {
 
   /** May be called again for the same attempt: it continues, or publishes what was already sealed (SP-50). */
   async write(run: AttemptRun): Promise<AttemptEnd> {
-    const prepared = await this.prepare(run);
+    const prepared = await this.prepareWas(run);
     if (prepared.kind === 'end') {
       return prepared.end;
     }
@@ -88,10 +98,21 @@ export class WritePassageService {
     const finished = await this.turn.conduct(prepared.turn, steps);
     // A run stopped from outside records no end of its turn and publishes nothing (SP-64).
     prepared.cancellation.throwIfStoppedFromOutside();
-    return await this.finish(prepared, finished);
+    return await this.finishWas(prepared, finished);
   }
 
-  private async prepare({
+  async prepare(
+    _execution: AttemptExecution,
+    _signal: AbortSignal,
+  ): Promise<Preparation> {
+    return await Promise.reject(new Error('not built'));
+  }
+
+  async finish(_input: FinishInput): Promise<AttemptEnd> {
+    return await Promise.reject(new Error('not built'));
+  }
+
+  private async prepareWas({
     attemptId,
     executionRef,
     signal,
@@ -123,7 +144,7 @@ export class WritePassageService {
     }
     cancellation.throwIfStoppedFromOutside();
     const scope = await this.briefing.readToolScope(attempt);
-    const bound = await this.toolCalls.bind({
+    const bound = await this.toolCalls.bindWas({
       ...scope,
       attempt,
       signal: cancellation.signal,
@@ -192,7 +213,7 @@ export class WritePassageService {
     const asking = { attempt, cancellation, scope };
     return {
       generate: (request) =>
-        trace.under(span, () => this.modelStep.generate(asking, request)),
+        trace.under(span, () => this.modelStep.generateWas(asking, request)),
       invokeTool: (call, filesRead) =>
         trace.under(span, async () => ({
           ...(await bound.invoke(call, { cancellation, filesRead })),
@@ -202,7 +223,7 @@ export class WritePassageService {
     };
   }
 
-  private async finish(
+  private async finishWas(
     { attempt, span }: PreparedAttempt,
     finished: FinishedTurn,
   ): Promise<AttemptEnd> {

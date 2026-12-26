@@ -224,6 +224,10 @@ export class AttemptService {
     return { storyId, kind: toStepKind(kind), mode };
   }
 
+  async readOwned(_execution: AttemptExecution): Promise<RunningAttempt> {
+    return await Promise.reject(new Error('not built'));
+  }
+
   /** Answers the attempt's state when it is not this execution's to run. */
   private async bindToExecution(
     funding: FundedTransaction,

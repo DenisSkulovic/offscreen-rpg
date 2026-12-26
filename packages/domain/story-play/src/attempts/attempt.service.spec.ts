@@ -248,6 +248,29 @@ it('SP-50 an attempt that could not be bound or committed is an error, and is no
   );
 });
 
+it('SP-51 SP-248 an attempt is read for the execution it is bound to, sealed or ended too', async () => {
+  for (const state of ['running', 'sealed', 'published', 'failed']) {
+    const { service } = serviceOver({ state, boundTo: 'run-1' });
+    const read = await service.readOwned(run);
+    assert.equal(read.executionRef, 'run-1', state);
+    assert.equal(read.attemptId, ATTEMPT, state);
+  }
+});
+
+it('SP-51 an attempt of another execution, of none or gone is not read', async () => {
+  for (const given of [
+    { state: 'running', boundTo: 'run-2' },
+    { state: 'sealed', boundTo: 'run-2' },
+    { state: 'admitted' },
+    { gone: 'at once' },
+  ] as const) {
+    await assert.rejects(
+      serviceOver(given).service.readOwned(run),
+      /not this execution/,
+    );
+  }
+});
+
 it('SP-207 SP-64 a turn goes on only while its attempt runs, nobody asked to cancel it and its participant may play', async () => {
   for (const [state, asked, mayPlay, stopped] of [
     ['running', null, true, false],

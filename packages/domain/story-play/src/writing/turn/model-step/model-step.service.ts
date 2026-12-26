@@ -3,6 +3,7 @@ import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import type { StepSource } from '@offscreen/model-execution';
 import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import type { AttemptService } from '../../../attempts/attempt.service.js';
+import type { AttemptExecution } from '../../../attempts/attempt.types.js';
 import type {
   FundedStepOptions,
   SpendingService,
@@ -28,19 +29,26 @@ export interface AskingTurn {
   readonly scope: BriefedToolContext;
 }
 
+/** One model step of an attempt, as plain data. */
+export interface ModelStepInput extends AttemptExecution {
+  /** What its tools are bound with. */
+  readonly scope: BriefedToolContext;
+  readonly request: StepRequest;
+}
+
 /** One paid model step of a turn and what its answer causes (SP-58, SP-60). */
 export class ModelStepService {
   constructor(
     private readonly attempts: Pick<
       AttemptService,
-      'stopIfWithdrawn' | 'mayContinue'
+      'readOwned' | 'stopIfWithdrawn' | 'mayContinue'
     >,
     private readonly spending: Pick<SpendingService, 'fundModelSteps'>,
     private readonly models: WriterModels,
     private readonly host: Pick<StoryHostClient, 'openPreview'>,
     private readonly toolCalls: Pick<
       ToolCallService,
-      'bind' | 'recordNotInvoked'
+      'bind' | 'bindWas' | 'recordNotInvoked'
     >,
   ) {}
 
@@ -50,6 +58,13 @@ export class ModelStepService {
   }
 
   async generate(
+    _input: ModelStepInput,
+    _signal: AbortSignal,
+  ): Promise<ModelStepAnswer> {
+    return await Promise.reject(new Error('not built'));
+  }
+
+  async generateWas(
     turn: AskingTurn,
     request: StepRequest,
   ): Promise<ModelStepAnswer> {
@@ -110,7 +125,7 @@ export class ModelStepService {
     scope,
   }: AskingTurn): Promise<FundedStepOptions['toolsFor']> {
     const { signal } = cancellation;
-    const { bindings } = await this.toolCalls.bind({
+    const { bindings } = await this.toolCalls.bindWas({
       ...scope,
       attempt,
       signal,

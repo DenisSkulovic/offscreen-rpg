@@ -9,7 +9,6 @@ import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import { AttemptCancellation } from '../../src/attempts/attempt-cancellation.state.js';
 import type { StoryTool } from '../../src/tools/story-tool.types.js';
 import { ToolCallService } from '../../src/writing/turn/tool-calls/tool-call.service.js';
 import { StoryErased } from '../../src/story/story-play.errors.js';
@@ -54,41 +53,59 @@ async function choosing(owner: Participant, storyId: string) {
 const storyTexts = createTextStore();
 const prepareText = storyTexts.prepareText.bind(storyTexts);
 
-/** The calls of an attempt over these tools, as a turn of its continuation binds them. */
-async function boundTools(
+/** One call of an attempt over these tools, as a turn of its continuation asks it. */
+async function answerCall(
   tools: readonly StoryTool[],
   attempt: { storyId: string; attemptId: string; stepId: string },
+  effectKey: string,
 ) {
   const { calls, texts, access } = partsOf(h.internals.config);
   const host = { announceSilently: () => Promise.resolve() };
+  const executionRef = `execution-${attempt.attemptId}`;
+  const running = {
+    ...attempt,
+    kind: 'continuation' as const,
+    mode: 'scripted' as const,
+    actorId: 'actor',
+    operationId: 'operation',
+    executionRef,
+    startedAt: h.clock.now(),
+    capMicrousd: 0,
+  };
   const attempts = {
+    readOwned: () => Promise.resolve(running),
     hasSealed: () => Promise.resolve(false),
     stopIfWithdrawn: () => Promise.resolve(),
   };
-  return await new ToolCallService(
+  const service = new ToolCallService(
     tools,
     calls,
     texts,
     access,
     host,
     attempts,
-  ).bind({
-    attempt: {
-      ...attempt,
-      kind: 'continuation',
-      mode: 'scripted',
-      actorId: 'actor',
-      operationId: 'operation',
-      executionRef: `execution-${attempt.attemptId}`,
-      startedAt: h.clock.now(),
-      capMicrousd: 0,
+  );
+  return await service.answerCall(
+    {
+      attemptId: attempt.attemptId,
+      executionRef,
+      scope: {
+        own: { collectionId: attempt.storyId, edition: 0 },
+        references: [],
+        skillVersionIds: [],
+        nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+      },
+      call: {
+        ordinal: 1,
+        toolName: 'write_file',
+        toolCallId: 'c1',
+        effectKey,
+        input: {},
+      },
+      filesRead: [],
     },
-    own: { collectionId: attempt.storyId, edition: 0 },
-    references: [],
-    skillVersionIds: [],
-    nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
-    signal: new AbortController().signal,
-  });
+    new AbortController().signal,
+  );
 }
 
 /** A story at passage 1 with a continuation attempt admitted (not run). */
@@ -244,23 +261,10 @@ describe('late work after erasure', () => {
           },
         ]),
     };
-    const runtime = await boundTools([tool], {
-      storyId,
-      attemptId,
-      stepId: 'step',
-    });
-    const { outcome } = await runtime.invoke(
-      {
-        ordinal: 1,
-        toolName: 'write_file',
-        toolCallId: 'c1',
-        effectKey: 'k3b',
-        input: {},
-      },
-      {
-        cancellation: new AttemptCancellation(new AbortController().signal),
-        filesRead: [],
-      },
+    const { outcome } = await answerCall(
+      [tool],
+      { storyId, attemptId, stepId: 'step' },
+      'k3b',
     );
     assert.deepEqual(outcome, { kind: 'cancelled', effect: 'applied' });
     const [row] = await h.rows<{ result_text_id: string | null }>(
