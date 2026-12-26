@@ -6,7 +6,7 @@ dist
 docs
 README.md
 AGENTS.md
-packages/foundation/db/migrations/meta
+tools/db-migrations/migrations/meta
 infra/kubernetes/**/templates/**
 infra/kubernetes/**/*.gotmpl
 infra/platform/postgres/chart/templates/**
