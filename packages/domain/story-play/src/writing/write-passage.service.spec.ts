@@ -1,14 +1,31 @@
-// Specification: the order in which a passage is written and how an attempt ends (SP-50, SP-52, SP-64,
-// SP-82, SP-172, SP-202). Each step is a fake here; whole attempts are proved in step.integration.
+// Specification: the two ends of writing a passage and the turn between them: the order of an attempt
+// and how it ends (SP-50, SP-52, SP-64, SP-82, SP-172, SP-202), what a turn is prepared with (SP-197,
+// SP-245) and what the run's span says (SP-223, SP-255). Each step is a fake here; whole attempts
+// are proved in step.integration.
 import assert from 'node:assert/strict';
-import { it } from 'vitest';
+import { beforeEach, it } from 'vitest';
+import { context, trace } from '@opentelemetry/api';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
+import { z } from 'zod';
+import { bindLocalTool } from '@offscreen/agents/composition';
 import type {
   BegunAttempt,
   FailedAttempt,
   PublishOutcome,
 } from '../attempts/attempt.types.js';
-import type { FinishedTurn } from './turn/storyteller-turn.service.js';
+import { exporter } from '../../test/fixtures/run-spans.js';
+import type {
+  FinishedTurn,
+  PreparedTurn,
+  TurnSteps,
+} from './turn/turn.types.js';
 import { WritePassageService } from './write-passage.service.js';
+
+context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+
+beforeEach(() => {
+  exporter.reset();
+});
 
 const attempt = {
   attemptId: 'attempt',
@@ -19,16 +36,60 @@ const attempt = {
   actorId: 'actor',
   operationId: 'operation',
   executionRef: 'run-1',
-  startedAt: new Date(0),
+  startedAt: new Date(1000),
   capMicrousd: 1,
 } as const;
 const tally = { toolCalls: 2, refusedCalls: 1 };
+const sealed: FinishedTurn = {
+  kind: 'sealed',
+  turnCode: 'ok',
+  tally,
+  refused: [],
+};
+const failedTurn = (
+  reason: 'deadline' | 'model_failure',
+  turnCode: 'deadline' | 'generation-failed',
+): FinishedTurn => ({ kind: 'failed', reason, turnCode, tally, refused: [] });
+const scope = {
+  own: { collectionId: 'library', edition: 0 },
+  references: [],
+  skillVersionIds: [],
+  nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+};
+const submit = bindLocalTool(
+  {
+    name: 'submit',
+    description: 'Submits.',
+    kind: 'write',
+    inputSchema: z.strictObject({}),
+    outputSchema: z.strictObject({}),
+  },
+  () => Promise.reject(new Error('no tool is run by the binding')),
+);
+const proposed = {
+  ordinal: 0,
+  effectKey: 'attempt:e0',
+  toolName: 'submit',
+  toolCallId: 'call',
+  input: {},
+};
+const asked = {
+  stepId: 'attempt:s1',
+  instructions: 'Write.',
+  messages: [],
+  exposure: ['submit'],
+  finalOnly: false,
+  terminal: { tool: 'submit' },
+  remaining: { deadlineAt: 0, inputTokens: 0, outputTokens: 0 },
+};
 
 /** What each step answers; by default the Storyteller submits and the passage is published. */
 interface Answers {
   readonly begun?: BegunAttempt;
   readonly sameConfiguration?: boolean;
-  readonly turn?: FinishedTurn;
+  readonly turn?: FinishedTurn | Error;
+  /** What the turn does with the steps it is given. */
+  readonly conducting?: (steps: TurnSteps) => Promise<void>;
   readonly publication?: PublishOutcome;
   readonly failed?: FailedAttempt;
   readonly withdrawn?: boolean;
@@ -36,9 +97,16 @@ interface Answers {
   readonly runAborted?: boolean;
 }
 
+/** A span made by a step, as the model call and the tool call make theirs. */
+const probe = (name: string) => {
+  trace.getTracer('probe').startSpan(name).end();
+};
+
 async function write(answers: Answers) {
   const done: unknown[] = [];
   const signals: boolean[] = [];
+  const prepared: PreparedTurn[] = [];
+  const given: unknown[] = [];
   const execution = new AbortController();
   const answer = <T>(step: readonly unknown[], value: T) => {
     done.push(step);
@@ -72,23 +140,36 @@ async function write(answers: Answers) {
     {
       matchesAdmitted: () =>
         answer(['configuration'], answers.sameConfiguration ?? true),
-      readToolScope: () =>
-        answer(['scope'], {
-          own: { collectionId: 'library', edition: 0 },
-          references: [],
-          skillVersionIds: [],
-          nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
-        }),
+      readToolScope: () => answer(['scope'], scope),
       compose: () =>
         answer(['briefing'], {
           instructions: 'Write.',
           userInput: 'Begin.',
           limits: {
             cap: '1',
-            steps: 1,
-            toolCalls: 1,
-            tokens: 1,
-            deadlineMs: 1,
+            steps: 2,
+            toolCalls: 3,
+            tokens: 100,
+            deadlineMs: 500,
+          },
+        }),
+    },
+    {
+      bind: () =>
+        answer(['tools'], {
+          bindings: [submit],
+          invoke: (call, { cancellation, filesRead }) => {
+            given.push([
+              'tool',
+              call.effectKey,
+              cancellation.isCancelled,
+              filesRead,
+            ]);
+            probe('tool call');
+            return Promise.resolve({
+              outcome: { kind: 'ok' as const, output: {} },
+              filesRead,
+            });
           },
         }),
     },
@@ -96,39 +177,63 @@ async function write(answers: Answers) {
       requireWriter: (mode) => {
         done.push(['writer', mode]);
       },
-      bindTools: () =>
-        answer(['tools'], {
-          bindings: [],
-          names: new Set<string>(),
-          invoke: () => Promise.reject(new Error('no tool is called here')),
-        }),
-      takeTurn: () =>
-        answer(
-          ['turn'],
-          answers.turn ?? { kind: 'sealed', turnCode: 'ok', tally },
-        ),
+      generate: (turn, request) => {
+        given.push(['model', request.stepId, turn.attempt, turn.scope]);
+        probe('model call');
+        return Promise.resolve({
+          observation: { kind: 'cancelled', code: 'cancelled' },
+          withdrawn: false,
+        });
+      },
     },
     {
-      publish: (...asked) =>
+      publish: (...publishing) =>
         answer(
-          ['publish', ...asked],
+          ['publish', ...publishing],
           answers.publication ?? { state: 'published', passage: 3 },
         ),
     },
+    {
+      conduct: async (turn, steps) => {
+        done.push(['turn']);
+        prepared.push(turn);
+        await answers.conducting?.(steps);
+        if (answers.turn instanceof Error) {
+          throw answers.turn;
+        }
+        return answers.turn ?? sealed;
+      },
+    },
   );
-  const end = await service.write({
-    attemptId: 'attempt',
-    executionRef: 'run-1',
-    signal: execution.signal,
-  });
-  return { end, done, signals };
+  const writing = () =>
+    service.write({
+      attemptId: 'attempt',
+      executionRef: 'run-1',
+      signal: execution.signal,
+    });
+  if (answers.turn instanceof Error) {
+    await assert.rejects(writing(), (error) => error === answers.turn);
+    return { end: undefined, done, signals, prepared, given };
+  }
+  return { end: await writing(), done, signals, prepared, given };
 }
+
+const turnSpans = () =>
+  exporter
+    .getFinishedSpans()
+    .filter((span) => span.name === 'invoke_agent storyteller');
 
 const begin = [
   ['writer', 'scripted'],
   ['begin', 'attempt', 'run-1'],
 ];
-const prepared = [['permission'], ['scope'], ['tools'], ['briefing'], ['turn']];
+const preparing = [
+  ['permission'],
+  ['scope'],
+  ['tools'],
+  ['briefing'],
+  ['turn'],
+];
 
 it('SP-50 an attempt is begun, its configuration checked, its tools bound before it is briefed, its turn taken and its passage published', async () => {
   const { end, done } = await write({});
@@ -136,12 +241,87 @@ it('SP-50 an attempt is begun, its configuration checked, its tools bound before
   assert.deepEqual(done, [
     ...begin,
     ['configuration'],
-    ...prepared,
+    ...preparing,
     ['publish', 'attempt', 'run-1', tally],
   ]);
 });
 
-it('SP-52 an attempt whose configuration changed fails without a turn', async () => {
+it('SP-245 SP-197 the turn is prepared once, with its instructions, first message, tools and deadline', async () => {
+  const { prepared, done } = await write({});
+  const [turn] = prepared;
+  assert.ok(turn);
+  assert.equal(turn.definition.instructions, 'Write.');
+  assert.deepEqual(
+    turn.definition.tools.map((tool) => tool.name),
+    ['submit'],
+  );
+  assert.deepEqual(turn.definition.limits, { maxSteps: 2, maxToolCalls: 3 });
+  assert.equal(turn.turn.turnId, 'attempt');
+  assert.equal(turn.turn.userInput, 'Begin.');
+  assert.equal(turn.turn.limits.deadlineAt, 1500);
+  assert.deepEqual(JSON.parse(JSON.stringify(turn)), turn);
+  assert.equal(
+    done.filter((step) => String(step) === 'briefing').length,
+    1,
+    'composed once',
+  );
+});
+
+it('SP-50 SP-64 the steps of the turn are the attempt’s model step and its bound tools', async () => {
+  const { given } = await write({
+    conducting: async (steps) => {
+      await steps.generate(asked);
+      assert.deepEqual(await steps.invokeTool(proposed, []), {
+        outcome: { kind: 'ok', output: {} },
+        filesRead: [],
+        withdrawn: false,
+      });
+      assert.equal(steps.isCancelled(), false);
+    },
+  });
+  assert.deepEqual(given, [
+    ['model', 'attempt:s1', attempt, scope],
+    ['tool', 'attempt:e0', false, []],
+  ]);
+});
+
+it('SP-223 SP-225 the run is one span, and every step of it runs as its child', async () => {
+  await write({
+    conducting: async (steps) => {
+      await steps.generate(asked);
+      await steps.invokeTool(proposed, []);
+    },
+  });
+  const [span, ...rest] = turnSpans();
+  assert.ok(span);
+  assert.equal(rest.length, 0);
+  const parents = exporter
+    .getFinishedSpans()
+    .filter((child) => child.name.endsWith(' call'))
+    .map((child) => child.parentSpanContext?.spanId);
+  const { spanId } = span.spanContext();
+  assert.deepEqual(parents, [spanId, spanId]);
+  assert.equal(span.attributes['offscreen.story.attempt.outcome'], 'published');
+  assert.equal(span.attributes['offscreen.story.turn.code'], 'ok');
+});
+
+it('SP-255 the calls the turn refused are written when it ends', async () => {
+  await write({
+    turn: {
+      ...sealed,
+      refused: [
+        { ordinal: 1, tool: 'submit', code: 'tool-limit', atMs: Date.now() },
+      ],
+    },
+  });
+  assert.equal(
+    exporter.getFinishedSpans().filter((s) => s.name === 'execute_tool submit')
+      .length,
+    1,
+  );
+});
+
+it('SP-52 SP-223 an attempt whose configuration changed fails without a turn', async () => {
   const { end, done } = await write({ sameConfiguration: false });
   assert.deepEqual(end, { state: 'failed' });
   assert.deepEqual(done, [
@@ -149,24 +329,23 @@ it('SP-52 an attempt whose configuration changed fails without a turn', async ()
     ['configuration'],
     ['fail', 'attempt', 'model_failure', undefined],
   ]);
+  const [span] = turnSpans();
+  assert.equal(span?.attributes['offscreen.story.attempt.outcome'], 'failed');
 });
 
 it('SP-50 SP-172 a turn that failed is recorded with its reason and publishes nothing', async () => {
   const { end, done } = await write({
-    turn: { kind: 'failed', reason: 'deadline', turnCode: 'deadline', tally },
+    turn: failedTurn('deadline', 'deadline'),
   });
   assert.deepEqual(end, { state: 'failed' });
   assert.deepEqual(done.at(-1), ['fail', 'attempt', 'deadline', tally]);
+  const [span] = turnSpans();
+  assert.equal(span?.attributes['offscreen.story.attempt.reason'], 'deadline');
 });
 
 it('SP-82 a failed turn whose attempt is sealed after all is published', async () => {
   const { end, done } = await write({
-    turn: {
-      kind: 'failed',
-      reason: 'model_failure',
-      turnCode: 'generation-failed',
-      tally,
-    },
+    turn: failedTurn('model_failure', 'generation-failed'),
     failed: 'other',
   });
   assert.deepEqual(end, { state: 'published', passage: 3 });
@@ -210,9 +389,6 @@ it('SP-64 the turn’s cancellation follows the run’s', async () => {
   assert.deepEqual(signals, [true]);
 });
 
-it.todo(
-  'SP-245 the instructions and the first message are composed once, when the attempt begins',
-);
 it.todo(
   'SP-250 every proposed call that never ran is recorded once, under an identity of its own',
 );

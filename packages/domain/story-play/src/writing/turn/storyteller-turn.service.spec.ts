@@ -1,34 +1,22 @@
-// Specification: how a turn is conducted: when it stops, what its tool calls count for and how it ends
-// (SP-46, SP-60, SP-64, SP-202, SP-226). Agents' real turn runs over a scripted model and tools.
+// Specification: how a turn is conducted over the steps it is given: when it stops, what its tool
+// calls count for and how it ends (SP-46, SP-50, SP-60, SP-64, SP-226, SP-245, SP-255). Agents' real
+// turn runs over a scripted model and tools.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { z } from 'zod';
-import { bindLocalTool } from '@offscreen/agents/composition';
+import { bindLocalTool, composeAgent } from '@offscreen/agents/composition';
 import {
   createTurnService,
   type StepObservation,
+  type StepRequest,
   type ToolOutcome,
 } from '@offscreen/agents/turn';
-import { AttemptCancellation } from '../../attempts/attempt-cancellation.state.js';
-import type { AskingTurn } from './model-step/model-step.service.js';
 import { StorytellerTurnService } from './storyteller-turn.service.js';
-import type { BoundTools } from './tool-calls/tool-call.service.js';
+import { calculateTurnLimits } from './turn.rules.js';
+import type { ModelStepAnswer, PreparedTurn } from './turn.types.js';
 
-const attempt = {
-  attemptId: 'attempt',
-  storyId: 'story',
-  stepId: 'step',
-  kind: 'opening',
-  mode: 'scripted',
-  actorId: 'actor',
-  operationId: 'operation',
-  executionRef: 'run-1',
-  startedAt: new Date(0),
-  capMicrousd: 1,
-} as const;
-
-/** One step of the scripted model: the tools it calls, or what the call itself does. */
-type Step = readonly string[] | ((turn: AskingTurn) => StepObservation);
+/** One step of the scripted model: the tools it calls, or what the step itself answers or throws. */
+type Step = readonly string[] | (() => ModelStepAnswer);
 
 const callsOf = (step: number, tools: readonly string[]): StepObservation => {
   const calls = tools.map((toolName, index) => ({
@@ -58,123 +46,157 @@ const tool = (name: string) =>
       inputSchema: z.strictObject({}),
       outputSchema: z.strictObject({}),
     },
-    () => Promise.reject(new Error('the turn calls the prepared port')),
+    () => Promise.reject(new Error('the turn calls the given step')),
   );
+
+function preparedTurn(maxSteps: number, deadlineAt: number): PreparedTurn {
+  const composed = composeAgent({
+    tools: ['write_file', 'submit'].map((name) => ({
+      binding: tool(name),
+      version: '1',
+    })),
+    terminal: { tool: 'submit' },
+    limits: { maxSteps, maxToolCalls: 100 },
+  });
+  assert.ok(composed.ok);
+  return {
+    definition: { ...composed.definition, instructions: 'Write.' },
+    turn: {
+      turnId: 'attempt',
+      userInput: 'Begin.',
+      limits: calculateTurnLimits(
+        { steps: maxSteps, toolCalls: 100, tokens: 10_000 },
+        deadlineAt,
+      ),
+    },
+  };
+}
 
 interface Case {
   readonly steps?: readonly Step[];
-  readonly answers?: readonly ToolOutcome[];
+  readonly answers?: readonly (ToolOutcome | Error)[];
   readonly maxSteps?: number;
-  readonly startedAt?: number;
+  readonly deadlineAt?: number;
   readonly now?: number;
-  /** The tool call, from 1, that finds the attempt may no longer go on. */
+  /** The tool call, from 1, whose answer says the attempt was withdrawn. */
   readonly withdrawnAt?: number;
+  /** Cancelled from outside once this many tools ran. */
+  readonly cancelledAfter?: number;
 }
 
 const OK: ToolOutcome = { kind: 'ok', output: {} };
 
-async function takeTurn({
+function turnOver({
   steps = [['submit']],
   answers = [],
   maxSteps = 4,
-  startedAt = 0,
+  deadlineAt = 1_000_000,
   now = 0,
   withdrawnAt,
+  cancelledAfter,
 }: Case) {
   const done: string[] = [];
   const given: string[][] = [];
-  let checks = 0;
-  let asked = 0;
+  const requests: StepRequest[] = [];
   let answered = 0;
-  const bindings = ['write_file', 'submit'].map(tool);
-  const bound = {
-    bindings,
-    names: new Set(['write_file', 'submit']),
-    invoke: (
-      call: { readonly toolName: string },
-      { cancellation, filesRead }: Parameters<BoundTools['invoke']>[1],
-    ) => {
-      checks += 1;
-      if (checks === withdrawnAt) {
-        cancellation.stop();
-      }
-      done.push(call.toolName);
-      given.push(filesRead.map(({ path }) => path));
-      const answer = answers[answered] ?? OK;
-      answered += 1;
-      const read = {
-        path: `${String(answered)}.md`,
-        readAt: '',
-        modifiedAtRead: '',
-      };
-      return Promise.resolve({
-        outcome: answer,
-        filesRead: [...filesRead, read],
-      });
-    },
-  };
   const service = new StorytellerTurnService(
-    {
-      bind: () => Promise.resolve(bound),
-    },
-    {
-      requireWriter: (mode) => {
-        done.push(`writer ${mode}`);
-      },
-      generate: async (turn) => {
-        const step = steps[asked];
-        asked += 1;
+    (ports) => createTurnService(ports),
+    () => now,
+  );
+  const conduct = () =>
+    service.conduct(preparedTurn(maxSteps, deadlineAt), {
+      generate: async (request) => {
+        const step = steps[requests.length];
+        requests.push(request);
         assert.ok(step !== undefined, 'the turn asked for one step too many');
         await Promise.resolve();
-        return typeof step === 'function' ? step(turn) : callsOf(asked, step);
+        return typeof step === 'function'
+          ? step()
+          : {
+              observation: callsOf(requests.length, step),
+              withdrawn: false,
+            };
       },
-    },
-    (ports) => createTurnService({ ...ports, now: () => now }),
-  );
-  const cancellation = new AttemptCancellation(new AbortController().signal);
-  const finished = await service.takeTurn(
-    { ...attempt, startedAt: new Date(startedAt) },
-    bound,
-    {
-      instructions: 'Write.',
-      userInput: 'Begin.',
-      limits: {
-        cap: '1',
-        steps: maxSteps,
-        toolCalls: 100,
-        tokens: 10_000,
-        deadlineMs: 1_000_000,
+      invokeTool: async (call, filesRead) => {
+        done.push(call.toolName);
+        given.push(filesRead.map(({ path }) => path));
+        const outcome = answers[answered] ?? OK;
+        answered += 1;
+        await Promise.resolve();
+        if (outcome instanceof Error) {
+          throw outcome;
+        }
+        const read = {
+          path: `${String(answered)}.md`,
+          readAt: '',
+          modifiedAtRead: '',
+        };
+        return {
+          outcome,
+          filesRead: [...filesRead, read],
+          withdrawn: answered === withdrawnAt,
+        };
       },
-    },
-    cancellation,
-  );
-  return { finished, done, given, service, cancellation };
+      isCancelled: () =>
+        cancelledAfter !== undefined && answered >= cancelledAfter,
+    });
+  return { conduct, done, given, requests };
 }
 
+const conducted = async (given: Case) => {
+  const made = turnOver(given);
+  return { ...made, finished: await made.conduct() };
+};
+
 it('SP-60 a turn whose submission is accepted is sealed, with its calls counted', async () => {
-  const { finished, done } = await takeTurn({
+  const { finished, done } = await conducted({
     steps: [['write_file'], ['submit']],
   });
   assert.deepEqual(finished, {
     kind: 'sealed',
     turnCode: 'ok',
     tally: { toolCalls: 2, refusedCalls: 0 },
+    refused: [],
   });
   assert.deepEqual(done, ['write_file', 'submit']);
 });
 
 it('SP-54 the files read go into each tool call and come back from it', async () => {
-  const { given } = await takeTurn({ steps: [['write_file'], ['submit']] });
+  const { given } = await conducted({ steps: [['write_file'], ['submit']] });
   assert.deepEqual(given, [[], ['1.md']]);
 });
 
-it('SP-64 an attempt withdrawn during its turn ends it as cancelled', async () => {
-  const { finished } = await takeTurn({
+it('SP-245 every model call is given the instructions and the first message that were prepared', async () => {
+  const { requests } = await conducted({
+    steps: [['write_file'], ['submit']],
+  });
+  assert.deepEqual(
+    requests.map((r) => [r.instructions, r.messages[0]]),
+    [
+      ['Write.', { role: 'user', content: 'Begin.' }],
+      ['Write.', { role: 'user', content: 'Begin.' }],
+    ],
+  );
+});
+
+it('SP-64 a step that answers that the attempt was withdrawn ends the turn as cancelled', async () => {
+  const { finished, requests } = await conducted({
     steps: [['write_file'], ['submit']],
     withdrawnAt: 1,
   });
   assert.ok(finished.kind === 'failed');
   assert.equal(finished.reason, 'cancelled');
+  assert.equal(requests.length, 1);
+});
+
+it('SP-64 a turn cancelled from outside between two steps asks for nothing more', async () => {
+  const { finished, requests } = await conducted({
+    steps: [['write_file'], ['submit']],
+    cancelledAfter: 1,
+  });
+  assert.ok(finished.kind === 'failed');
+  assert.equal(finished.reason, 'cancelled');
+  assert.equal(requests.length, 1);
 });
 
 it('SP-46 work that ran out is an invalid proposal only when its last call was a refused submission', async () => {
@@ -182,7 +204,7 @@ it('SP-46 work that ran out is an invalid proposal only when its last call was a
     kind: 'recoverable',
     code: 'invalid-proposal',
   };
-  const refused = await takeTurn({
+  const refused = await conducted({
     steps: [['submit'], ['submit'], ['submit']],
     answers: [refusal, refusal, refusal],
     maxSteps: 3,
@@ -191,7 +213,7 @@ it('SP-46 work that ran out is an invalid proposal only when its last call was a
   assert.equal(refused.finished.reason, 'invalid_proposal');
   assert.deepEqual(refused.finished.tally, { toolCalls: 3, refusedCalls: 3 });
 
-  const worked = await takeTurn({
+  const worked = await conducted({
     steps: [['submit'], ['write_file'], ['write_file']],
     answers: [refusal],
     maxSteps: 4,
@@ -200,65 +222,86 @@ it('SP-46 work that ran out is an invalid proposal only when its last call was a
   assert.equal(worked.finished.reason, 'work_limit');
 });
 
-it('SP-226 calls Agents refuses before they run are counted as refused, and none of them runs', async () => {
-  const { finished, done } = await takeTurn({
+it('SP-226 SP-255 calls Agents refuses are counted and answered with the time of each, and none of them runs', async () => {
+  const { finished, done } = await conducted({
     steps: [['submit', 'submit'], ['submit']],
+    now: 123,
   });
   assert.ok(finished.kind === 'sealed');
   assert.deepEqual(finished.tally, { toolCalls: 3, refusedCalls: 2 });
+  const refusal = { tool: 'submit', code: 'several-submissions', atMs: 123 };
+  assert.deepEqual(finished.refused, [
+    { ordinal: 0, ...refusal },
+    { ordinal: 1, ...refusal },
+  ]);
   assert.deepEqual(done, ['submit']);
 });
 
-it('SP-46 a failed model call says why the turn failed', async () => {
-  const { finished } = await takeTurn({
-    steps: [
-      ({ steps }) => {
-        steps.recordFailure('paused');
-        return { kind: 'failed', code: 'paused' };
+it('SP-226 a refused call of a name that is no tool of the turn is called unknown', async () => {
+  // Agents refuses such a batch whole today, so a stand-in turn tells of the refusal.
+  const service = new StorytellerTurnService(
+    (ports) => ({
+      takeTurn: async (definition, turn) => {
+        ports.callRefused?.({
+          ordinal: 0,
+          toolName: 'made_up',
+          code: 'tool-limit',
+        });
+        return await createTurnService(ports).takeTurn(definition, turn);
       },
+    }),
+    () => 0,
+  );
+  const finished = await service.conduct(preparedTurn(1, 1_000_000), {
+    generate: () =>
+      Promise.resolve({
+        observation: callsOf(1, ['submit']),
+        withdrawn: false,
+      }),
+    invokeTool: () =>
+      Promise.resolve({ outcome: OK, filesRead: [], withdrawn: false }),
+    isCancelled: () => false,
+  });
+  assert.equal(finished.refused[0]?.tool, 'unknown');
+});
+
+it('SP-46 a failed model call says why the turn failed', async () => {
+  const { finished } = await conducted({
+    steps: [
+      () => ({
+        observation: { kind: 'failed', code: 'paused' },
+        failure: 'paused',
+        withdrawn: false,
+      }),
     ],
   });
   assert.ok(finished.kind === 'failed');
   assert.equal(finished.reason, 'paused');
 });
 
-it('SP-50 what a model call threw is thrown again after the turn, for recovery to decide', async () => {
+it('SP-50 what a model step or a tool call threw is thrown again after the turn, which asks for nothing more', async () => {
   const lost = new Error('the database is gone');
-  await assert.rejects(
-    takeTurn({
-      steps: [
-        ({ steps }) => {
-          steps.recordCrash(lost);
-          throw lost;
-        },
-      ],
-    }),
-    (error) => error === lost,
-  );
+  const model = turnOver({
+    steps: [
+      () => {
+        throw lost;
+      },
+    ],
+  });
+  await assert.rejects(model.conduct(), (error) => error === lost);
+  const tools = turnOver({
+    steps: [['write_file', 'write_file'], ['submit']],
+    answers: [lost],
+  });
+  await assert.rejects(tools.conduct(), (error) => error === lost);
+  assert.deepEqual(tools.done, ['write_file']);
+  assert.equal(tools.requests.length, 1);
 });
 
-it('SP-202 SP-54 the turn’s writer and tools are those of the attempt', async () => {
-  const { service, done, cancellation } = await takeTurn({});
-  service.requireWriter('scripted');
-  assert.deepEqual(done.at(-1), 'writer scripted');
-  const bound = await service.bindTools(
-    attempt,
-    {
-      own: { collectionId: 'library', edition: 0 },
-      references: [],
-      skillVersionIds: [],
-      nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
-    },
-    cancellation,
-  );
-  assert.deepEqual([...bound.names], ['write_file', 'submit']);
-});
-
-it('SP-197 the turn stops at the deadline counted from the attempt’s start', async () => {
-  // Past the policy's duration on the clock, and still within it for this attempt.
-  const within = await takeTurn({ startedAt: 5_000_000, now: 5_000_001 });
+it('SP-197 the turn stops at the deadline it was prepared with', async () => {
+  const within = await conducted({ deadlineAt: 6_000_000, now: 5_000_001 });
   assert.equal(within.finished.kind, 'sealed');
-  const past = await takeTurn({ startedAt: 5_000_000, now: 6_000_000 });
+  const past = await conducted({ deadlineAt: 6_000_000, now: 6_000_000 });
   assert.ok(past.finished.kind === 'failed');
   assert.equal(past.finished.reason, 'deadline');
 });

@@ -38,7 +38,7 @@ const listed = (userId: string) => ({
 const users = (count: number) =>
   Array.from({ length: count }, (_, i) => listed(`user-${String(i + 10)}`));
 
-test('AD-16 a freeze is shown with a text version and an ISO instant, none as null', () => {
+test('AD-11 AD-43 a freeze is shown with a text version and an ISO instant, none as null', () => {
   assert.deepEqual(toFreeze(state), wired);
   assert.equal(toFreeze(undefined), null);
 });
@@ -96,7 +96,7 @@ const page = (count: number) =>
     2,
   );
 
-test('AD-11 next is the last shown scope, and only when one scope more was read', () => {
+test('AD-39 next is the last shown scope, and only when one scope more was read', () => {
   assert.equal(page(2).next, null);
   assert.equal(page(0).next, null);
   assert.deepEqual(page(3), {
@@ -157,13 +157,13 @@ test('AD-11 every limit keeps its payer, scope, window, version, period and exac
   assert.equal(figures.accountId, ID);
 });
 
-test('AD-11 a mode without an account or a spending page has no figures', () => {
+test('AD-40 a mode without an account or a spending page has no figures', () => {
   const missing = { kind: 'account_missing' as const };
   assert.equal(toModeFigures(missing, page(1)), undefined);
   assert.equal(toModeFigures(usage, { status: 'account_missing' }), undefined);
 });
 
-test('AD-10 AD-11 both modes stay apart, and either one missing is missingAccount', () => {
+test('AD-10 AD-40 both modes stay apart, and either one missing is missingAccount', () => {
   const scripted = toModeFigures({ ...usage, limits: [] }, page(1));
   const live = toModeFigures(usage, page(2));
   assert.ok(scripted && live);

@@ -60,7 +60,7 @@ test('AD-5 AD-9 a grant on one user or action gives nothing on another', async (
   );
 });
 
-test('AD-19 AD-23 without Control nothing is read or audited', async () => {
+test('AD-36 without Control nothing is read or audited', async () => {
   const stack = adminStack({
     grants: [...allOn('player'), grant('platform.freeze.set', null)],
   });
@@ -84,7 +84,7 @@ test('AD-19 AD-23 without Control nothing is read or audited', async () => {
   assert.deepEqual(events, []);
 });
 
-test('AD-23 a refused grant without a target is not audited', () => {
+test('AD-9 a refused grant without a target is not_available', () => {
   const stack = adminStack({ grants: [enter] });
   assert.equal(
     code(stack.access.checkUntargeted(stack.caller, 'account.usage.read')),
@@ -93,7 +93,7 @@ test('AD-23 a refused grant without a target is not audited', () => {
   assert.deepEqual(stack.events, []);
 });
 
-test('AD-20 AD-6 a lapsed grant is not found and an every-account grant is', () => {
+test('AD-6 AD-21 a lapsed grant is not found and an every-account grant is', () => {
   const lapsed = grant('account.usage.read', 'player', {
     expiresAt: NOW.toISOString(),
   });
@@ -116,7 +116,7 @@ test('AD-20 AD-6 a lapsed grant is not found and an every-account grant is', () 
   assert.deepEqual(access.listUnexpiredGrants('staff'), [enter, every]);
 });
 
-test('AD-4 the environment and the observed time are the designation’s and the clock’s', () => {
+test('AD-42 the environment and the observed time are the designation’s and the clock’s', () => {
   const { access } = adminStack();
   assert.equal(access.environment, ENVIRONMENT);
   assert.equal(access.observedAt(), '2026-12-08T10:00:00.000Z');

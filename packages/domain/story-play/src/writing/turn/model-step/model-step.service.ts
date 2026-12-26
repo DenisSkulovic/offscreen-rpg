@@ -1,3 +1,4 @@
+import type { LocalToolBinding } from '@offscreen/agents/composition';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import type { StepSource } from '@offscreen/model-execution';
 import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
@@ -6,11 +7,13 @@ import type {
   FundedStepOptions,
   SpendingService,
 } from '../../../spending/spending.service.js';
+import type { FailureReason } from '../../../schemas/shapes.schema.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { StoryHostClient } from '../../../story/story-host.client.js';
 import type { Mode } from '../../../story/story-play.types.js';
+import type { BriefedToolContext } from '../../../tools/story-tool.types.js';
 import type { ToolCallService } from '../tool-calls/tool-call.service.js';
-import type { ModelStepsState } from './model-steps.state.js';
+import type { ModelStepAnswer } from '../turn.types.js';
 import { requireWriterModel } from './writer-model.rules.js';
 import type { WriterModels } from './writer-model.types.js';
 
@@ -21,8 +24,8 @@ type FailedAnswer = Extract<ModelAnswer, { kind: 'failed' }>;
 export interface AskingTurn {
   readonly attempt: RunningAttempt;
   readonly cancellation: AttemptCancellation;
-  readonly steps: ModelStepsState;
-  readonly toolsFor: FundedStepOptions['toolsFor'];
+  /** What its tools are bound with. */
+  readonly scope: BriefedToolContext;
 }
 
 /** One paid model step of a turn and what its answer causes (SP-58, SP-60). */
@@ -35,7 +38,10 @@ export class ModelStepService {
     private readonly spending: Pick<SpendingService, 'fundModelSteps'>,
     private readonly models: WriterModels,
     private readonly host: Pick<StoryHostClient, 'openPreview'>,
-    private readonly toolCalls: Pick<ToolCallService, 'recordNotInvoked'>,
+    private readonly toolCalls: Pick<
+      ToolCallService,
+      'bind' | 'recordNotInvoked'
+    >,
   ) {}
 
   /** Refuses a mode this Worker has no route for (SP-202). */
@@ -46,25 +52,31 @@ export class ModelStepService {
   async generate(
     turn: AskingTurn,
     request: StepRequest,
-  ): Promise<StepObservation> {
-    const { attempt, cancellation, steps } = turn;
+  ): Promise<ModelStepAnswer> {
+    const { attempt, cancellation } = turn;
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
-    steps.startStep(request.stepId);
-    try {
-      return await this.callModel(turn, request);
-    } catch (error) {
-      steps.recordCrash(error);
-      throw error;
-    }
+    let failure: FailureReason | undefined;
+    const observation = await this.callModel(turn, request, async (answer) => {
+      failure = answer.reason;
+      await this.recordUnusedCalls(attempt, request.stepId, answer);
+    });
+    return {
+      observation,
+      ...(failure !== undefined && { failure }),
+      withdrawn: cancellation.isCancelled,
+    };
   }
 
+  /** `onFailed` tells the rest of Story Play of a failed answer; the turn reads only the recorded call. */
   private async callModel(
     turn: AskingTurn,
     request: StepRequest,
+    onFailed: (answer: FailedAnswer) => Promise<void>,
   ): Promise<StepObservation> {
-    const { attempt, cancellation, toolsFor } = turn;
+    const { attempt, cancellation } = turn;
     const { invoker, route, quote, maxOutputTokens, prices } =
       requireWriterModel(this.models, attempt.mode);
+    const toolsFor = await this.describeTools(turn);
     const callFunded = this.spending.fundModelSteps(attempt, invoker, {
       admit: (tx) => this.attempts.mayContinue(tx, attempt),
       route,
@@ -77,32 +89,64 @@ export class ModelStepService {
         'offscreen.story.id': attempt.storyId,
         'offscreen.story.attempt.id': attempt.attemptId,
       },
-      preview: this.host.openPreview(attempt.attemptId, turn.steps.currentStep),
-      onResult: (answer) => this.receive(turn, answer),
+      preview: this.host.openPreview(
+        attempt.attemptId,
+        this.stepNumber(request.stepId),
+      ),
+      onResult: async (answer) => {
+        if (answer.kind === 'failed') {
+          await onFailed(answer);
+        }
+      },
     });
     return await callFunded(request);
   }
 
-  /** Tells the rest of Story Play what a model answered; the turn itself reads only the recorded call. */
-  private async receive(turn: AskingTurn, answer: ModelAnswer): Promise<void> {
-    if (answer.kind === 'failed') {
-      turn.steps.recordFailure(answer.reason);
-      await this.recordUnusedCalls(turn, answer);
+  /** The definitions of the tools the attempt's scope binds, for the names a step offers (SP-54). */
+  private async describeTools({
+    attempt,
+    cancellation,
+    scope,
+  }: AskingTurn): Promise<FundedStepOptions['toolsFor']> {
+    const { signal } = cancellation;
+    const { bindings } = await this.toolCalls.bind({
+      ...scope,
+      attempt,
+      signal,
+    });
+    return (exposure) =>
+      Object.fromEntries(
+        exposure.map((name) => [name, this.define(bindings, name)]),
+      );
+  }
+
+  private define(bindings: readonly LocalToolBinding[], name: string) {
+    const binding = bindings.find((bound) => bound.name === name);
+    if (binding === undefined) {
+      throw new Error(`tool is not admitted: ${name}`);
     }
+    return binding.definition;
   }
 
   /** The tool calls of an answer that is not used are recorded as never run (SP-69). */
   private async recordUnusedCalls(
-    { attempt, steps }: AskingTurn,
+    attempt: RunningAttempt,
+    stepId: string,
     { unusedCalls = [] }: FailedAnswer,
   ): Promise<void> {
+    const step = this.stepNumber(stepId);
     await this.toolCalls.recordNotInvoked(
       attempt,
       unusedCalls.map((call) => ({
-        effectKey: `step-${String(steps.currentStep)}:${call.toolCallId}`,
+        effectKey: `step-${String(step)}:${call.toolCallId}`,
         tool: call.toolName,
         input: call.input,
       })),
     );
+  }
+
+  /** The turn names its steps `…s<n>`. */
+  private stepNumber(stepId: string): number {
+    return Number(stepId.slice(stepId.lastIndexOf('s') + 1));
   }
 }

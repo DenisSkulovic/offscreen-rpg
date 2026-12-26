@@ -13,7 +13,7 @@ const command = {
   reason: 'why',
 };
 
-test('AD-12 AD-13 AD-27 a command sets one account’s lifetime limit in one mode, exactly, by the operator for the reason', () => {
+test('AD-12 AD-27 a command sets one account’s lifetime limit in one mode, exactly, by the operator for the reason', () => {
   assert.deepEqual(toLimitInput(command, ID, 'staff'), {
     changeId: COMMAND_ID,
     mode: 'scripted',

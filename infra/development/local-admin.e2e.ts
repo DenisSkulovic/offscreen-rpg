@@ -230,7 +230,7 @@ test('the launcher opens Control for the operator it was set up for', async () =
   assert.match(await answer.text(), /<h1[^>]*>Accounts</);
 });
 
-test('AD-30 the Admin API ends when asked, and none of its privileged sessions outlives it', async () => {
+test('AD-54 the Admin API ends when asked, and none of its privileged sessions outlives it', async () => {
   const api = await startApi();
   await Promise.race([stop(api), sleep(15_000, undefined, { ref: false })]);
   assert.ok(hasEnded(api), 'the Admin API did not end on SIGTERM');

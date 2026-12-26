@@ -94,7 +94,7 @@ test('AD-8 a user AuthN returns without being asked for has no row and fails', (
   );
 });
 
-test('AD-9 AD-24 a denial records no subject', () => {
+test('AD-23 a denial names the operator, the action and the outcome', () => {
   assert.deepEqual(toDenialEntry(enter, 'account.allowance.set', COMMAND_ID), {
     ...row,
     action: 'account.allowance.set',

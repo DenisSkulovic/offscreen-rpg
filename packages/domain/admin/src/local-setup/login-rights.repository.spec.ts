@@ -8,7 +8,7 @@ const answering = (statement: string, rows: Record<string, unknown>[]) =>
 
 const rights = new LoginRightsRepository();
 
-test('AD-32 the runtime check returns each problem the database reports', async () => {
+test('AD-58 AD-59 the runtime check returns each problem the database reports', async () => {
   const query = 'WITH me AS (SELECT * FROM pg_roles';
   assert.deepEqual(
     await rights.listRuntimeProblems(answering(query, []).db),
@@ -22,7 +22,7 @@ test('AD-32 the runtime check returns each problem the database reports', async 
   );
 });
 
-test('AD-32 the allowance login’s rights are one line each', async () => {
+test('AD-56 the allowance login’s rights are one line each', async () => {
   const { db } = answering('WITH me AS (SELECT * FROM pg_roles', [
     { line: 'schema public USAGE' },
     { line: 'role membership' },
@@ -33,7 +33,7 @@ test('AD-32 the allowance login’s rights are one line each', async () => {
   ]);
 });
 
-test('AD-32 the allowance role exists exactly when the catalog has its name', async () => {
+test('AD-60 the allowance role exists exactly when the catalog has its name', async () => {
   const query = 'SELECT 1 AS found FROM pg_catalog.pg_roles';
   const present = answering(query, [{ found: 1 }]);
   assert.equal(await rights.allowanceRoleExists(present.db), true);

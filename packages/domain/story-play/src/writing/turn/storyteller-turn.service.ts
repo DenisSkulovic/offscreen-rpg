@@ -1,195 +1,113 @@
-import { composeAgent } from '@offscreen/agents/composition';
 import type {
+  createTurnService,
   ToolInvocation,
   ToolOutcome,
-  TurnCode,
+  StepObservation,
+  StepRequest,
   TurnPorts,
-  createTurnService,
 } from '@offscreen/agents/turn';
-import type { AttemptCancellation } from '../../attempts/attempt-cancellation.state.js';
-import type { CallTally } from '../../story/attempt-end.types.js';
-import type { RunningAttempt } from '../../story/running-attempt.types.js';
-import type { Mode } from '../../story/story-play.types.js';
-import type {
-  BriefedToolContext,
-  FileRead,
-} from '../../tools/story-tool.types.js';
-import type { Briefing } from '../briefing/briefing.types.js';
-import type { ModelStepService } from './model-step/model-step.service.js';
-import { ModelStepsState } from './model-step/model-steps.state.js';
 import { ToolCallTally } from './tool-call-tally.state.js';
-import type {
-  BoundTools,
-  ToolCallService,
-} from './tool-calls/tool-call.service.js';
-import { TurnTraceState } from './turn-trace.state.js';
-import {
-  calculateTurnLimits,
-  decideTurnEnd,
-  type TurnEnd,
-} from './turn.rules.js';
+import { TurnProgressState } from './turn-progress.state.js';
+import { decideTurnEnd } from './turn.rules.js';
+import type { FinishedTurn, PreparedTurn, TurnSteps } from './turn.types.js';
 
-const TOOL_VERSION = '1.0.0';
-
-/** Agents' turn over these ports; the clock is the composer's. */
+/** Agents' turn over these ports. */
 export type AgentTurn = (
-  ports: Omit<TurnPorts, 'now'>,
+  ports: TurnPorts,
 ) => Pick<ReturnType<typeof createTurnService>, 'takeTurn'>;
-
-/** How the turn ended. */
-export type FinishedTurn = TurnEnd & {
-  readonly turnCode: TurnCode;
-  readonly tally: Readonly<CallTally>;
-};
 
 /** One turn under way. */
 interface Turn {
-  readonly attempt: RunningAttempt;
-  readonly cancellation: AttemptCancellation;
-  readonly steps: ModelStepsState;
+  readonly steps: TurnSteps;
+  readonly progress: TurnProgressState;
   readonly tally: ToolCallTally;
-  readonly trace: TurnTraceState;
-  readonly bound: BoundTools;
-  /** The files read so far, which travel from one tool call to the next (SP-244). */
-  filesRead: readonly FileRead[];
-  readonly toolsFor: Parameters<ModelStepService['generate']>[0]['toolsFor'];
+  readonly toolNames: ReadonlySet<string>;
 }
 
-/** One briefed turn of the Storyteller: tool calls until it submits or its work runs out (SP-60). */
+type RefusedByAgents = Parameters<NonNullable<TurnPorts['callRefused']>>[0];
+
+/** One prepared turn of the Storyteller: tool calls until it submits or its work runs out (SP-60). */
 export class StorytellerTurnService {
   constructor(
-    private readonly toolCalls: Pick<ToolCallService, 'bind'>,
-    private readonly modelStep: Pick<
-      ModelStepService,
-      'requireWriter' | 'generate'
-    >,
     private readonly agentTurn: AgentTurn,
+    private readonly now: () => number,
   ) {}
 
-  /** Refuses a mode this Worker has no route for (SP-202). */
-  requireWriter(mode: Mode): void {
-    this.modelStep.requireWriter(mode);
-  }
-
-  async bindTools(
-    attempt: RunningAttempt,
-    scope: BriefedToolContext,
-    cancellation: AttemptCancellation,
-  ): Promise<BoundTools> {
-    return await this.toolCalls.bind({
-      ...scope,
-      attempt,
-      signal: cancellation.signal,
-    });
-  }
-
-  /** A turn that runs again after a crash replays what was recorded: outcomes are read, never remembered. */
-  async takeTurn(
-    attempt: RunningAttempt,
-    bound: BoundTools,
-    briefing: Briefing,
-    cancellation: AttemptCancellation,
+  /** What a step throws is thrown after the turn, and nothing is answered. */
+  async conduct(
+    { definition, turn }: PreparedTurn,
+    steps: TurnSteps,
   ): Promise<FinishedTurn> {
-    const { limits } = briefing;
-    const composed = this.composeTools(bound, limits);
-    const steps = new ModelStepsState();
-    const tally = new ToolCallTally();
-    const turn: Turn = {
-      attempt,
-      cancellation,
+    const conducted: Turn = {
       steps,
-      tally,
-      trace: new TurnTraceState(attempt),
-      bound,
-      filesRead: [],
-      toolsFor: composed.bindings.toolsFor.bind(composed.bindings),
+      progress: new TurnProgressState(),
+      tally: new ToolCallTally(),
+      toolNames: new Set(definition.tools.map((tool) => tool.name)),
     };
     const { code: turnCode } = await this.agentTurn(
-      this.connect(turn),
-    ).takeTurn(
-      { ...composed.definition, instructions: briefing.instructions },
-      {
-        turnId: attempt.attemptId,
-        userInput: briefing.userInput,
-        limits: calculateTurnLimits(
-          limits,
-          attempt.startedAt.getTime() + limits.deadlineMs,
-        ),
-      },
-    );
-    steps.rethrowCrash();
-
+      this.connect(conducted),
+    ).takeTurn(definition, turn);
+    const { progress, tally } = conducted;
+    progress.rethrowKept();
     const end = decideTurnEnd({
       turnCode,
-      modelFailure: steps.failureReason,
+      modelFailure: progress.failureReason,
       endedOnRefusedSubmission: tally.endedOnRefusedSubmission,
     });
-    return { ...end, turnCode, tally: tally.counts };
-  }
-
-  /** The tools and `submit`, with as much work as the policy allows (SP-54, SP-197). */
-  private composeTools(bound: BoundTools, limits: Briefing['limits']) {
-    const composed = composeAgent({
-      tools: bound.bindings.map((binding) => ({
-        binding,
-        version: TOOL_VERSION,
-      })),
-      terminal: { tool: 'submit' },
-      limits: { maxSteps: limits.steps, maxToolCalls: limits.toolCalls },
-    });
-    if (!composed.ok) {
-      throw new Error(`the Storyteller does not compose: ${composed.code}`);
-    }
-    return composed;
+    const refused = progress.refusedCalls;
+    return { ...end, turnCode, tally: tally.counts, refused };
   }
 
   /** What Agents calls back while it conducts the turn. */
-  private connect(turn: Turn): Omit<TurnPorts, 'now'> {
-    const { cancellation } = turn;
+  private connect(turn: Turn): TurnPorts {
     return {
-      generateStep: (request) => this.modelStep.generate(turn, request),
+      generateStep: (request) => this.generateStep(turn, request),
       invokeTool: (call) => this.invokeTool(turn, call),
       callRefused: (refused) => {
         this.countRefusedCall(turn, refused);
       },
-      isCancelled: () => cancellation.isCancelled,
+      now: this.now,
+      isCancelled: () => turn.progress.isStopped || turn.steps.isCancelled(),
     };
   }
 
+  private async generateStep(
+    { steps, progress }: Turn,
+    request: StepRequest,
+  ): Promise<StepObservation> {
+    try {
+      const answer = await steps.generate(request);
+      progress.note(answer);
+      return answer.observation;
+    } catch (error) {
+      progress.keepError(error);
+      return { kind: 'cancelled', code: 'step-error' };
+    }
+  }
+
   private async invokeTool(
-    turn: Turn,
+    { steps, progress, tally }: Turn,
     call: ToolInvocation,
   ): Promise<ToolOutcome> {
-    const { bound, tally, trace } = turn;
-    const outcome = await trace.traceTool(
-      call,
-      bound.names.has(call.toolName),
-      () => this.runTool(turn, call),
-    );
-    tally.countAnswered(call.toolName, outcome.kind);
-    return outcome;
+    try {
+      const answer = await steps.invokeTool(call, progress.filesRead);
+      progress.note(answer);
+      progress.holdFilesRead(answer.filesRead);
+      tally.countAnswered(call.toolName, answer.outcome.kind);
+      return answer.outcome;
+    } catch (error) {
+      progress.keepError(error);
+      return { kind: 'cancelled', effect: 'none' };
+    }
   }
 
-  private async runTool(
-    turn: Turn,
-    call: ToolInvocation,
-  ): Promise<ToolOutcome> {
-    const { cancellation, filesRead, bound } = turn;
-    const answered = await bound.invoke(call, { cancellation, filesRead });
-    turn.filesRead = answered.filesRead;
-    return answered.outcome;
-  }
-
-  /** A call Agents refused before it ran; a name the model made up is never written (SP-226). */
+  /** A call Agents refused before it ran; a name the model made up is never kept (SP-226). */
   private countRefusedCall(
-    { bound, tally, trace }: Turn,
-    refused: Parameters<NonNullable<TurnPorts['callRefused']>>[0],
+    { progress, tally, toolNames }: Turn,
+    { ordinal, toolName, code }: RefusedByAgents,
   ): void {
-    const { toolName } = refused;
     tally.countNeverRun(toolName);
-    trace.traceRefused(
-      refused,
-      bound.names.has(toolName) ? toolName : 'unknown',
-    );
+    const tool = toolNames.has(toolName) ? toolName : 'unknown';
+    progress.addRefused({ ordinal, tool, code, atMs: this.now() });
   }
 }
