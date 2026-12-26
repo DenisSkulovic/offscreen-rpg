@@ -9,7 +9,8 @@ const NAMED = /^- \*\*[A-Z]{2,5}-P\d+\*\* \*\*[^*]+\.\*\* \S/;
 const SERVES = /\bFor: .*\]\((?!#|(?:\.\/)?REQUIREMENTS\.md)[^)]+\)/;
 const REASONS = /\(for ([A-Z]{2,5}-P\d+(?:, [A-Z]{2,5}-P\d+)*)\)/g;
 /** What a statement ends with. */
-const ENDING = /\((?:for [A-Z]{2,5}-P\d+[^()]*|no reason found)\)$/;
+const ENDING =
+  /\((?:for [A-Z]{2,5}-P\d+(?:, [A-Z]{2,5}-P\d+)*|no reason found)\)$/;
 const NO_REASON = '(no reason found)';
 
 const withoutCode = (text: string): string =>
@@ -61,6 +62,9 @@ function reasonFindings(
 ): string[] {
   const { id, text } = statement;
   const reasons = reasonsOf(statement);
+  if (!ENDING.test(text)) {
+    return [`${id} does not end with the promise it keeps`];
+  }
   if (text.includes(NO_REASON)) {
     return [
       ...(reasons.length > 0
@@ -70,9 +74,6 @@ function reasonFindings(
         ? []
         : [`${id} has no reason and is not under Open questions`]),
     ];
-  }
-  if (!ENDING.test(text)) {
-    return [`${id} does not end with the promise it keeps`];
   }
   return [
     ...([...text.matchAll(REASONS)].length > 1

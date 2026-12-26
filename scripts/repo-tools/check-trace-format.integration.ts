@@ -426,6 +426,27 @@ test('rule 10 accepts a statement without a reason that is an open question', ()
   assert.deepEqual(findings(check(set)), []);
 });
 
+test.each([
+  '(for DM-P1 and DM-P99)',
+  '(for DM-P1 to DM-P9)',
+  '(for DM-P99.)',
+  '(no reason found) and more.',
+])(
+  'rule 10 names a statement that ends with %s beside one that keeps the promise',
+  (ending) => {
+    const set = GOOD.replace(
+      '## Services',
+      `- **DM-2** When nothing is given, the call returns zero. (inspection) ${ending}\n\n## Services`,
+    ).replace(
+      'None: nothing is open.',
+      '- **Needs clarification:** what is DM-2 for? Decides: the owner. Waits: DM-2.',
+    );
+    assert.deepEqual(findings(check(set)), [
+      `${UNIT}: DM-2 does not end with the promise it keeps`,
+    ]);
+  },
+);
+
 test('rule 10 names a set without promises once, whatever its statements lack', () => {
   const set = GOOD.replace(`## Promises\n\n${PROMISE}\n\n`, '').replace(
     ' (for DM-P1)',
