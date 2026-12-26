@@ -16,7 +16,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
   For: [commits](../../../docs/system/data-integrity.md#invariants), [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Usage](../../commerce/usage/REQUIREMENTS.md) (USG-256), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-82).
 - **DB-P2** **Private words and passwords stay out of errors and logs.** In a running program, no error and no output of this package holds the text of a story, a prompt or a password. That the error of a failed statement can still hold such a text is a defect.
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Document Collections](../../platform/document-collections/REQUIREMENTS.md#open-questions).
-- **DB-P3** **Nobody waits for the database without end.** Waiting for a free connection and for an answer each has a limit. When the database is busy or gone, the caller gets an error, a broken connection is not used again, and the program goes on and finds the database again when it is back. Two gaps are left: the address of the database can switch the limits off, which is a defect, and a whole group of changes has no limit yet.
+- **DB-P3** **Nobody waits for the database without end.** Waiting for a free connection and for an answer each has a limit. When the database is busy or gone, the caller gets an error, a broken connection is not used again, and the program goes on and finds the database again when it is back. Three gaps are left: the address of the database can switch the limits off, a change of the structure waits for good when the server disappears, and a whole group of changes has no limit yet.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [readiness checks are bounded](../../../docs/system/observability-and-operability.md#health), [the API](../../../apps/api/REQUIREMENTS.md) (API-55).
 - **DB-P4** **The structure of the data changes only as it was reviewed.** The reviewed changes are made in their order, all that are due or none, by the one login meant for it and in exactly the database that was named. Whatever is not as expected stops the run before it changes anything.
   For: [schema changes](../../../docs/system/compatibility-and-delivery.md#schema-changes), [applied history is never rewritten](../../../docs/system/compatibility-and-delivery.md#invariants), [separate identities](../../../docs/system/security-boundaries.md#secrets-and-credentials), [the release's migration step](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-7).
@@ -24,7 +24,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
   For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [failures leave a safe next step](../../../docs/system/observability-and-operability.md#operator-control), [Observability](../observability/REQUIREMENTS.md) (OBS-18), [the migration Job](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-8).
 - **DB-P6** **One plain way to the database.** Every package works with the same client, and learns from an error which kind of failure it was; for a wait that took too long this is not built yet. Each program opens and closes its own connections, and a wrong setting is refused at the start, by name. Whose data it is, this package does not know.
   For: [PostgreSQL through Drizzle](../../../docs/decisions/0007-postgresql-drizzle.md), [one authority per fact](../../../docs/system/data-integrity.md#invariants), [Usage](../../commerce/usage/REQUIREMENTS.md) (USG-258), [the API](../../../apps/api/REQUIREMENTS.md), [the Worker](../../../apps/worker/REQUIREMENTS.md).
-- **DB-P7** **Tests show what is true, quickly, and harm nobody.** A test that needs a database gets one of its own in a moment, with the structure of today or of an earlier day, and the running program has only its real rights in it. It cannot reach a server that somebody uses, and it cleans up after itself. A test that needs none gets a stand-in, which fails the test for everything it was not told to expect.
+- **DB-P7** **Tests show what is true, quickly, and harm nobody.** A test that needs a database gets one of its own in a moment, with the structure of today or of an earlier day, in which the program has only the rights it has in real use. It reaches only a server on the same machine, and removes its own database afterwards. A test that needs none gets a stand-in, which fails the test for everything it was not told to expect.
   For: [truthful results](../../../docs/system/engineering-environment.md#verification), [a real, private dependency](../../../.agents/rules/integration-testing.md#a-real-private-dependency), [stubs](../../../.agents/rules/testing.md#stubs), [Story Play](../../domain/story-play/REQUIREMENTS.md).
 
 ## Interface
@@ -85,6 +85,7 @@ The interface specification is `DatabaseConfig` in [`src/connection/database-con
 - **DB-1** `readDatabaseConfig(env, applicationName)` returns the connection settings from `DATABASE_URL` and the optional pool and timeout variables; an optional variable that is unset takes its policy default. (for DB-P6)
 - **DB-2** If `DATABASE_URL` is not a `postgres:` or `postgresql:` URL that names a host and a database, or an optional variable is not a whole number within its range, the call throws an error that names the invalid variables and contains none of their values. (for DB-P2, DB-P6)
 - **DB-72** If `DATABASE_URL` carries a parameter other than its TLS settings, the call throws the error of DB-2. (not built)
+  Until it is built, DB-4, DB-10 and DB-42 hold only for a URL without such a parameter.
   Without it, a parameter could switch the time limits off or lead to another server. (for DB-P3, DB-P6)
 
 ### Connection pool
@@ -199,7 +200,7 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
   If it names a host other than loopback, or carries a parameter, which could redirect the driver, the call is refused before connecting.
   Without it, a test could change a database that somebody uses. (for DB-P7)
 - **DB-55** The history runs once for each content of it on a server; every further database is a copy.
-  Without it, each test file would spend most of the [second that a case may take](../../../.agents/rules/integration-testing.md#time-and-waiting) on the history. (for DB-P7)
+  Without it, each test file would spend about half of the [second that a case may take](../../../.agents/rules/integration-testing.md#time-and-waiting) on the history. (for DB-P7)
 - **DB-73** If the process that prepares the first copy dies, the next call prepares it again and never hands out a half-prepared one. (for DB-P7)
 - **DB-56** The roles `game_migrate` and `game_runtime` are created when the server lacks them, as ordinary logins with one fixed disposable password.
   The call never changes or drops a role, and never drops a finished template: the server is disposable.
@@ -360,7 +361,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### Questions for the owner
 
-No question about a person, money or the product was found that a product page does not answer.
+One approval is needed: the changed guarantee of an exact history, which is the defect above on bringing the version before back.
 
 ### For the tech lead to find out
 
