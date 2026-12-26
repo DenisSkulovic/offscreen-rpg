@@ -8,7 +8,14 @@ import { createServer, connect } from 'node:net';
 import type { Server, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterAll, beforeAll, describe, onTestFinished, test } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Database, Db } from '../../src/connection/database.client.js';
@@ -393,6 +400,10 @@ test('DB-19 a ledger schema that another role owns leaves the database empty', a
 
 test("DB-31 the migrate command applies this package's history, exits 0, and exits 0 again with nothing pending", async () => {
   // The real history needs the real role names, and a deployment's database has them.
+  vi.stubEnv(
+    'DB_TEST_MIGRATIONS',
+    resolve(import.meta.dirname, '../../migrations'),
+  );
   const database = await createTestDatabase({ upTo: '0000_initial' });
   onTestFinished(() => database.close());
   const env = {
