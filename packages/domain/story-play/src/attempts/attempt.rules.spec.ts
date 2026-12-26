@@ -18,18 +18,34 @@ const open = { publishedPassage: null };
 it('SP-80 an attempt its own execution sealed goes on; any other execution or state is refused', () => {
   assert.equal(settledOutcome(mine, open, 'run-1'), undefined);
   assert.deepEqual(settledOutcome(mine, open, 'run-2'), { state: 'refused' });
-  for (const state of ['admitted', 'running', 'failed', 'fenced'] as const) {
+  for (const state of ['admitted', 'running'] as const) {
     assert.deepEqual(settledOutcome({ ...mine, state }, open, 'run-1'), {
       state: 'refused',
     });
   }
 });
 
+it('SP-257 an answer for an attempt that is failed, fenced or published says it was found ended', () => {
+  for (const state of ['failed', 'fenced'] as const) {
+    assert.deepEqual(settledOutcome({ ...mine, state }, open, 'run-1'), {
+      state: 'refused',
+      foundEnded: true,
+    });
+  }
+  assert.deepEqual(
+    settledOutcome(
+      { ...mine, state: 'published' },
+      { publishedPassage: 3 },
+      'run-1',
+    ),
+    { state: 'published', passage: 3, foundEnded: true },
+  );
+});
+
 it('SP-82 a step that has its passage answers with it, whoever asks', () => {
   for (const [attempt, execution] of [
     [mine, 'run-2'],
-    [{ ...mine, state: 'published' }, 'run-1'],
-    [{ ...mine, state: 'failed' }, 'run-1'],
+    [{ ...mine, state: 'running' }, 'run-1'],
   ] as const) {
     assert.deepEqual(
       settledOutcome(attempt, { publishedPassage: 3 }, execution),

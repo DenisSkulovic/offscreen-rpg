@@ -40,19 +40,24 @@ export const wasSealedBy = (
 /**
  * The answer of an attempt that is not publishing now: the passage its step already has (SP-82),
  * or a refusal unless this execution sealed it (SP-80). Undefined when it is to be published.
+ * It says whether the attempt was found ended (SP-257).
  */
 export function settledOutcome(
   attempt: Pick<AttemptRow, 'state' | 'executionRef'>,
   step: Pick<typeof storyStep.$inferSelect, 'publishedPassage'>,
   execution: string,
 ): PublishOutcome | undefined {
+  const found = hasEnded(attempt) ? ({ foundEnded: true } as const) : {};
   if (step.publishedPassage !== null) {
-    return { state: 'published', passage: step.publishedPassage };
+    return { state: 'published', passage: step.publishedPassage, ...found };
   }
   return attempt.state === 'sealed' && attempt.executionRef === execution
     ? undefined
-    : { state: 'refused' };
+    : { state: 'refused', ...found };
 }
+
+const hasEnded = ({ state }: Pick<AttemptRow, 'state'>): boolean =>
+  state === 'published' || state === 'failed' || state === 'fenced';
 
 /**
  * SP-80: publish when Usage reports the operation clear. Every call is settled before a seal, so one that

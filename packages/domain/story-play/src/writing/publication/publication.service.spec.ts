@@ -21,8 +21,11 @@ import {
 
 const TALLY = { toolCalls: 2, refusedCalls: 1 };
 
-/** Publishes once: the attempt's end is a stub that delivers, as AttemptService would. */
-async function publish(given: Case = {}) {
+/**
+ * Publishes once: the attempt's end is a stub that delivers, as AttemptService would, or answers
+ * `ended` without delivering, as it does for a row it finds ended.
+ */
+async function publish(given: Case = {}, ended?: PublishOutcome) {
   const tallies: unknown[] = [];
   const parts = stubbed(given);
   const { saved, classed, committed, captured, row, db } = parts;
@@ -31,6 +34,9 @@ async function publish(given: Case = {}) {
     {
       publishSealed: async (_id, _execution, deliver, tally) => {
         tallies.push(tally);
+        if (ended !== undefined) {
+          return ended;
+        }
         delivered = await db.transaction((tx) =>
           deliver(tx, given.locked ?? row, () =>
             given.undeliverable === undefined
@@ -106,8 +112,10 @@ it('SP-204 nothing is written for a story that was erased, before or under the l
   const before = await publish({
     row: sealedRow({ proposal: { ...proposal, passage: { file: 'p.md' } } }),
     files: new StoryErased(STORY),
+    erased: true,
   });
-  assert.deepEqual(before.outcome, { state: 'cancelled' });
+  assert.ok(before.outcome instanceof Error);
+  assert.equal(before.outcome.name, 'PublicationCancelled');
   assert.deepEqual([...under.saved, ...before.saved], []);
 });
 
@@ -154,8 +162,10 @@ it('SP-204 a sealed file of an erased story cancels the publication', async () =
   const { outcome, delivered } = await publish({
     row: fromFile(),
     fileState: 'erased',
+    erased: true,
   });
-  assert.deepEqual(outcome, { state: 'cancelled' });
+  assert.ok(outcome instanceof Error);
+  assert.equal(outcome.name, 'PublicationCancelled');
   assert.equal(delivered(), undefined);
 });
 
@@ -276,5 +286,15 @@ it('SP-80 SP-231 a passage is numbered one past its base and keeps its documents
   assert.deepEqual(Reflect.get(Object(saved[0]), 'atHand'), ['a.md']);
   // The edition is built on the one the Library stands at, and the run's calls are counted.
   assert.match(JSON.stringify(committed), /"baseEdition":3\b/);
+  assert.deepEqual(tallies, [TALLY]);
+});
+
+it('SP-257 SP-204 when erasure ends the attempt before its texts are read, the answer is the locked row’s', async () => {
+  const ended = { state: 'refused', foundEnded: true } as const;
+  const { outcome, tallies } = await publish(
+    { row: fromFile(), files: new StoryErased(STORY), erased: true },
+    ended,
+  );
+  assert.deepEqual(outcome, ended);
   assert.deepEqual(tallies, [TALLY]);
 });
