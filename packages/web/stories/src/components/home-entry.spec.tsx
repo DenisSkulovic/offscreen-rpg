@@ -44,6 +44,37 @@ describe('HomeEntry', () => {
     },
   );
 
+  // Not built, both: Home says Continue for a story in any state.
+  it.fails('STW-86 says that the only story is still being written', () => {
+    render(
+      <HomeEntry
+        stories={[story(1, 'Tides', 'being_started')]}
+        hasMore={false}
+      />,
+    );
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      `/stories/${id(1)}`,
+    );
+    expect(screen.getByRole('link')).not.toHaveAccessibleName(/Continue|Open/);
+    expect(document.body).toHaveTextContent(/being (written|started)/i);
+  });
+
+  it.fails('STW-86 says that the opening of the only story failed', () => {
+    render(
+      <HomeEntry
+        stories={[story(1, 'Tides', 'opening_failed')]}
+        hasMore={false}
+      />,
+    );
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      `/stories/${id(1)}`,
+    );
+    expect(screen.getByRole('link')).not.toHaveAccessibleName(/Continue|Open/);
+    expect(document.body).toHaveTextContent(/failed/i);
+  });
+
   it('STW-53 shows a title in its own direction', () => {
     render(<HomeEntry stories={[story(1, 'Tides')]} hasMore={false} />);
     expect(screen.getByRole('heading', { name: 'Tides' })).toHaveAttribute(

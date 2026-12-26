@@ -166,7 +166,7 @@ export const startStateOptions = (ownerTag: string, clientKey: string) =>
         ),
         signal,
       }),
-    // A start moves while it is watched, and a failed read ends the watching (STW-26).
+    // A start moves while it is watched, and a failed read ends the watching (STW-82).
     staleTime: 0,
     retry: false,
     refetchIntervalInBackground: false,

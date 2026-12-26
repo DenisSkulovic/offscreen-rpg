@@ -17,7 +17,7 @@ export interface Preview {
   interrupted: boolean;
 }
 
-/** Undefined until the first piece; unavailable where nothing can bring one (SWB-10). */
+/** Undefined until the first piece; unavailable where nothing can bring one (SWB-38). */
 export type LivePreview = Preview | 'unavailable' | undefined;
 
 export function parseFrame(data: unknown): InspectionFrame | undefined {
@@ -45,7 +45,7 @@ export function isReadyFor(
 
 /**
  * A gap in the numbered pieces of a model step clears the text until another step, or a new try of
- * one, begins, and a new try replaces the text of the try before it (SWB-30); a new attempt starts
+ * one, begins, and a new try replaces the text of the try before it (SWB-37); a new attempt starts
  * again.
  */
 export function nextPreview(
