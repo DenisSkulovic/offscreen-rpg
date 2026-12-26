@@ -3,8 +3,7 @@ import type {
   AttemptEnd,
   WritePassageService,
 } from '../writing/write-passage.service.js';
-
-const HEARTBEAT_MS = 5_000;
+import { ActivityHeartbeat } from './activity-heartbeat.state.js';
 
 export interface AttemptActivities {
   /** One attempt: begin, the turn, its publication. A rerun publishes what an earlier run sealed. */
@@ -28,18 +27,13 @@ export function createAttemptActivities(
       const context = Context.current();
       const ref = executionRef();
       // Heartbeats carry the Workflow's cancellation to the signal below.
-      const beat = setInterval(() => {
-        context.heartbeat();
-      }, HEARTBEAT_MS);
-      try {
-        return await passages.write({
+      return new ActivityHeartbeat(context).keepDuring(() =>
+        passages.write({
           attemptId,
           executionRef: ref,
           signal: context.cancellationSignal,
-        });
-      } finally {
-        clearInterval(beat);
-      }
+        }),
+      );
     },
   };
 }
