@@ -53,7 +53,7 @@ export function nextPreview(
   frame: Extract<InspectionFrame, { type: 'preview' }>,
 ): Preview {
   const { attemptId, step, from, to, text } = frame;
-  const fresh = {
+  const alone = {
     attemptId,
     step,
     before: '',
@@ -63,22 +63,32 @@ export function nextPreview(
     interrupted: false,
   };
   if (current?.attemptId !== attemptId) {
-    return fresh;
+    return alone;
   }
+  return step === current.step && from === 1
+    ? startedAgain(current, alone)
+    : followedBy(current, alone);
+}
+
+/** A new try of the step: the text of the steps before it stays. */
+function startedAgain(current: Preview, piece: Preview): Preview {
+  const { before } = current;
+  const firstPiece = before === '' ? piece.firstPiece : current.firstPiece;
+  return { ...piece, before, firstPiece, text: before + piece.text };
+}
+
+/** The next pieces of the same step, or the first of another one. */
+function followedBy(current: Preview, piece: Preview): Preview {
+  const { step, lastPiece } = piece;
   const sameStep = step === current.step;
-  if (sameStep && from === 1) {
-    const { before } = current;
-    const firstPiece = before === '' ? from : current.firstPiece;
-    return { ...fresh, before, firstPiece, text: before + text };
-  }
   if (current.interrupted && !sameStep) {
-    return fresh;
+    return piece;
   }
   const before = sameStep ? current.before : current.text;
-  const next = { ...current, step, before, lastPiece: to };
+  const next = { ...current, step, before, lastPiece };
   const expected = sameStep ? current.lastPiece + 1 : 1;
-  if (current.interrupted || from !== expected) {
+  if (current.interrupted || piece.firstPiece !== expected) {
     return { ...next, text: '', interrupted: true };
   }
-  return { ...next, text: current.text + text };
+  return { ...next, text: current.text + piece.text };
 }
