@@ -22,7 +22,7 @@ A participant's account details, Story Prompts, guidance, stories and Library ar
 - An authorized erasure of story content reaches every copy the system holds: the story's passages and Library, the Story Prompt and creative guidance in every configuration revision, free text retained in request receipts, and its illustrations: their prompts, their stored images and the images an image provider still holds for them. Reaching the Library ([Document Collections](../../packages/platform/document-collections/REQUIREMENTS.md#erasure)), the configuration revisions and receipts is `(not built)`. Illustration images are deleted from object storage and the provider is asked to delete its copies, retried until it confirms. Two copies remain out of reach and are stated as such: a submission whose response was lost before the provider named the job cannot be found at the provider, and a failed illustration's stored image in a story not erased stays until that story is erased; whether the live provider honors that is not yet qualified, so live illustrations stay disabled ([Stories](../../packages/domain/stories/REQUIREMENTS.md#invariants), [Story Play erasure](../../packages/domain/story-play/REQUIREMENTS.md#erasure)).
 - What remains after erasure is only what is permitted to remain, such as identities, digests, states and financial or recovery records, and the system states plainly what remains ([requests about personal data](../product/policies/privacy-and-data.md#requests-about-personal-data)).
 - Derived copies (open inspection, captured diagnostics, pending exports) are disposed of before erasure is reported complete, and a queued or in-flight export cannot restore erased content. While disposal is uncertain, inspection stays closed.
-- Encrypted copies held by durable execution expire within their lifecycle bound; erasure does not promise immediate physical deletion of every infrastructure copy.
+- The copies that durable execution holds, its histories and the large payloads stored beside them, are not deleted together with a story. They stay encrypted and lapse within the [bound](#bounds); erasure does not promise immediate physical deletion of every infrastructure copy.
 
 > **Needs clarification:** whether a published passage's text may be sent to an external image provider to make its illustration, and on what terms (privacy review); and whether generated images need moderation beyond the provider's safety checker. Live illustrations stay disabled until both are decided.
 
@@ -34,6 +34,10 @@ A participant's account details, Story Prompts, guidance, stories and Library ar
 - **No payment details.** No unit receives or stores card or payment-method details, and Billing keeps no email, name or address of a payer: the payment service holds them, and Billing keeps only its identifiers and statuses ([customer payments](financial-integrity.md#required-behavior)).
 - **Erasure is not undone.** No replay, carried-forward save, recovery or later read restores erased text, and settlement never depends on erased content.
 - **Telemetry never blocks erasure.** Unavailable observability never holds an erasure pending.
+
+## Bounds
+
+- **Limit:** 7 days after a story is erased, no history and no stored payload of durable execution holds anything of it. The two lapse side by side, so the bound covers both together, with an execution that was still running and the time the deletion itself takes. The periods are declared by the [Temporal platform](../../infra/kubernetes/platform/temporal/REQUIREMENTS.md#required-behavior) (TMP-3) and the [object storage platform](../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior) (OS-8), and the [Worker](../../apps/worker/REQUIREMENTS.md#roles) writes no story in staging or production without them (WRK-67, WRK-68). `(not built)`
 
 ## Not required
 

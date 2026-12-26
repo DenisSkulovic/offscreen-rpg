@@ -30,6 +30,9 @@ Give every Node application process one way to write local structured logs and, 
 | `startAgentTracing`           | function | OBS-22 to OBS-24, OBS-40         |
 | `AgentTracing`                | type     | OBS-25 to OBS-28, OBS-50         |
 | `StartAgentTracingOptions`    | type     | OBS-22, OBS-49                   |
+| `planSpan`                    | function | OBS-51, OBS-55                   |
+| `continuePlannedSpan`         | function | OBS-52 to OBS-55                 |
+| `PlannedSpan`                 | type     | OBS-51                           |
 
 ### Errors
 
@@ -122,6 +125,17 @@ Constrained by [Storyteller attempts are observable in development](../../../doc
 - **OBS-50** `record` never throws, also after shutdown.
 - **OBS-28** `shutdown()` returns the same promise on every call, never rejects and resolves within the shutdown bound; an export that failed, or a stop that did not end within that bound, reports `agent_tracing_shutdown_failed`.
 
+### Planned spans
+
+For work that no single process lives as long as, such as [a turn of the Storyteller](../../domain/story-play/REQUIREMENTS.md#attempt-telemetry) (SP-253).
+
+- **OBS-51** `planSpan(key)` answers, as plain JSON data, the trace, the parent, the start and the number of a span that is not written yet; the number follows from the key alone. (not built)
+  Without it, no later process could name that span as a parent.
+- **OBS-52** Spans made while work runs under a planned span are its children, in whichever process that work runs. (not built)
+- **OBS-53** A planned span is written once its end is known, under its planned number, with its planned start, its real end, its attributes and an error status when it failed. (not built)
+- **OBS-54** A planned span is recorded, reduced and exported as every other span of the process (OBS-10 to OBS-12, OBS-34). (not built)
+  Without it, it could carry an attribute that nobody admitted.
+
 ### Public surface
 
 Each entry of the package's export map exports exactly the runtime names below and nothing else.
@@ -131,6 +145,7 @@ Each entry of the package's export map exports exactly the runtime names below a
 - **OBS-38** `@offscreen/observability/startup` exports `startTelemetry`.
 - **OBS-39** `@offscreen/observability/pool-metrics` exports `withPoolMetrics`.
 - **OBS-40** `@offscreen/observability/agent-tracing` exports `startAgentTracing`.
+- **OBS-55** `@offscreen/observability/planned-span` exports `planSpan` and `continuePlannedSpan`. (not built)
 
 ## Services
 
@@ -145,6 +160,7 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 | `telemetry/`     | The one OpenTelemetry SDK of a process, the `./config` and `./startup` exports | `shutdown/`     |
 | `pool-metrics/`  | The database pool metrics, the `./pool-metrics` export                         | none            |
 | `agent-tracing/` | The metadata tracer, the `./agent-tracing` export                              | `shutdown/`     |
+| `spans/`         | Spans that are written later than they began, the `./planned-span` export      | none            |
 | `shutdown/`      | The bound of a telemetry shutdown, shared by both providers                    | none            |
 
 | File                                        | Its job                                                                                                                                                                                                   | Must not hold                                                                                       |
@@ -170,6 +186,8 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 | `agent-tracing/agent-tracing.rules.ts`      | Whether tracing is off, refused with its diagnostic or started, from the endpoint, key and ambient headers (OBS-22, OBS-23, OBS-48)                                                                       | Records: `agent-tracing/vocabulary.rules.ts`                                                        |
 | `agent-tracing/vocabulary.rules.ts`         | The attributes of a record the vocabulary admits, or none (OBS-26, OBS-30, OBS-49)                                                                                                                        | Spans and providers: `agent-tracing/agent-tracer.client.ts`                                         |
 | `agent-tracing/agent-tracing.types.ts`      | The vocabulary, record, option and diagnostic types                                                                                                                                                       | Behavior: the files beside it                                                                       |
+| `spans/planned-span.module.ts` (not built)  | `planSpan` and `continuePlannedSpan`, the `./planned-span` export (OBS-51, OBS-55)                                                                                                                        | Making a span: `spans/planned-span.client.ts`                                                       |
+| `spans/planned-span.client.ts` (not built)  | `PlannedSpanClient`: runs work under a planned span and writes it at its end (OBS-52 to OBS-54)                                                                                                           | Starting the SDK: `telemetry/node-sdk.client.ts`                                                    |
 | `shutdown/bounded-shutdown.state.ts`        | One stop, settled within the shutdown bound (OBS-14, OBS-28)                                                                                                                                              | What is stopped: its callers                                                                        |
 
 ## Owned data

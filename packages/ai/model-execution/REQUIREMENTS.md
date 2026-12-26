@@ -249,8 +249,8 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51, MEX-169 to MEX-188 and MEX-193 hold fo
 - **MEX-79** `generateStep` calls the consumer's `onResult` with each call result.
   Without it, the consumer would not learn why a step failed, nor which tool calls never ran (SP-57). (for MEX-P5, MEX-P9)
 - **MEX-80** `generateStep` gives failed and unsent-exhausted calls as the observation the turn treats as failed, and a `held` answer as the one it treats as unknown. (for MEX-P5)
-- **MEX-81** A call proven unsent is retried at most three times within one step. (for MEX-P11)
-- **MEX-82** One agent turn runs per operation: the step number is the call's ordinal, so running the turn again under the same operation is its replay. (for MEX-P1)
+- **MEX-81** A call proven unsent is retried at most three times within one run of its step; when the consumer runs the step again, they count anew. (for MEX-P11)
+- **MEX-82** One agent turn runs per operation: the step number is the call's ordinal, so running a step again under the same operation is a replay of its call. (for MEX-P1)
 - **MEX-58** When a call, or the steps of a turn, is given a preview port in the type of Models' `InvokeContext.preview` (MOD-32), the call hands it to Models with its one send, which offers it the reply's text and tool-call inputs as they arrive. (for MEX-P9)
 - **MEX-83** The preview port changes nothing else: not the record, the wire, the settlement or the answer. (for MEX-P9)
 - **MEX-84** A replayed call previews nothing.

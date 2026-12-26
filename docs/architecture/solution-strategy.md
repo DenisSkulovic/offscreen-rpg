@@ -77,6 +77,7 @@ Work outside a request is classified before it is built, and its durable record 
 | NestJS on Express for the HTTP API | API | [0006](../decisions/0006-nestjs-api.md) |
 | PostgreSQL as the one authoritative store, through Drizzle | Every package with state | [0007](../decisions/0007-postgresql-drizzle.md) |
 | Temporal for durable execution | Worker, story-play, API | [0008](../decisions/0008-temporal-durable-execution.md) |
+| Execution histories and stored payloads of an erased story lapse, and are not deleted with it | Temporal, object storage, Worker | [0016](../decisions/0016-histories-lapse.md) |
 | A CronJob, RabbitMQ or Temporal for background work, by its kind | Release, Worker, every package with background work | [0015](../decisions/0015-background-work-mechanisms.md) |
 | Better Auth with GitHub sign-in and database sessions | authn, API | [0011](../decisions/0011-better-auth-github.md) |
 | An agent loop on the AI SDK with Mastra workspace tools, reaching models through OpenRouter | agents, models, story-play | [0012](../decisions/0012-mastra-ai-sdk-openrouter.md) |
