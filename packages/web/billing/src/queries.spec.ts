@@ -9,7 +9,7 @@ import { billingOptions, confirmMembership, openPaymentPage } from './queries';
 const ownerTag = 'owner-tag-1';
 
 describe('billingOptions', () => {
-  it('BLW-1 reads the membership with the owner tag, under a key of that session', async () => {
+  it('BLW-9 reads the membership with the owner tag, under a key of that session', async () => {
     const owners: (string | null)[] = [];
     server.use(
       http.get('*/api/billing', ({ request }) => {
@@ -23,7 +23,7 @@ describe('billingOptions', () => {
     expect(options.queryKey).toEqual(['billing', ownerTag, 'membership']);
   });
 
-  it('BLW-1 an answer that is not a view is a failure, never an invented view', async () => {
+  it('BLW-8 an answer that is not a view is a failure, never an invented view', async () => {
     server.use(
       http.get('*/api/billing', () =>
         HttpResponse.json({ ...active, membership: 'gold' }),
@@ -36,7 +36,7 @@ describe('billingOptions', () => {
 });
 
 describe('the commands', () => {
-  it('BLW-4 a payment page answers its address, or its refusal', async () => {
+  it('BLW-4 BLW-9 a payment page answers its address, or its refusal', async () => {
     const post = holdPost('checkout', () =>
       HttpResponse.json({ url: CHECKOUT_URL }),
     );
@@ -51,7 +51,7 @@ describe('the commands', () => {
     );
   });
 
-  it('BLW-5 the confirmation answers the refreshed view', async () => {
+  it('BLW-5 BLW-9 the confirmation answers the refreshed view', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
     post.release();
     await expect(confirmMembership({ ownerTag })).resolves.toEqual(active);

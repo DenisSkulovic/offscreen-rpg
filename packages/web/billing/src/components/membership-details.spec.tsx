@@ -21,7 +21,7 @@ const returnedTo = (given: BillingView) => (
 );
 
 describe('MembershipDetails', () => {
-  it('BLW-5 the page starts with an empty status and no state, and then says that it confirms', async () => {
+  it('BLW-5 BLW-28 BLW-31 the page starts with an empty status and no state, and then says that it confirms', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(PAYING));
     const page = document.createElement('div');
     page.innerHTML = renderToString(returnedTo(PAYING));
@@ -51,7 +51,7 @@ describe('MembershipDetails', () => {
       () => HttpResponse.error(),
     ],
   ])(
-    'BLW-5 a person who may have paid is told no state and offered no Subscribe when the answer %s',
+    'BLW-29 a person who may have paid is told no state and offered no Subscribe when the answer %s',
     async (_name, given, answer) => {
       server.use(http.post('*/api/billing/refresh', answer));
       render(returnedTo(given));
@@ -61,7 +61,7 @@ describe('MembershipDetails', () => {
     },
   );
 
-  it('BLW-5 a member whose return is not confirmed keeps the membership as last known', async () => {
+  it('BLW-29 BLW-30 a member whose return is not confirmed keeps the membership as last known', async () => {
     server.use(http.post('*/api/billing/refresh', () => HttpResponse.error()));
     render(returnedTo(active));
     expect(await screen.findByRole('alert')).toHaveTextContent(UNCONFIRMED);

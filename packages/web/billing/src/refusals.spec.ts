@@ -14,7 +14,7 @@ describe('refusalText', () => {
       'billing_failed',
       'The payment service refused to open its page. Try again later.',
     ],
-  ])('BLW-4 the refusal %s has its own words', (code, text) => {
+  ])('BLW-22 the refusal %s has its own words', (code, text) => {
     expect(refusalText('checkout', new ApiError(409, code))).toBe(text);
   });
 
@@ -28,7 +28,7 @@ describe('refusalText', () => {
       'We got no clear answer, so the page that manages your membership did not open. Opening it changes nothing. You can try again.',
     ],
   ] as const)(
-    'BLW-4 an answer that is not known says of %s only what is always true',
+    'BLW-22 BLW-23 an answer that is not known says of %s only what is always true',
     (page, text) => {
       expect(refusalText(page, new ApiError(0, 'timeout'))).toBe(text);
       expect(refusalText(page, new TypeError('boom'))).toBe(text);
@@ -37,7 +37,7 @@ describe('refusalText', () => {
 });
 
 describe('isUnavailable', () => {
-  it('BLW-3 only the answer that billing is not configured, not a failure', () => {
+  it('BLW-15 only the answer that billing is not configured, not a failure', () => {
     expect(isUnavailable(new ApiError(404, 'not_available'))).toBe(true);
     expect(isUnavailable(new ApiError(503, 'unavailable'))).toBe(false);
     expect(isUnavailable(new ApiError(0, 'transport'))).toBe(false);
