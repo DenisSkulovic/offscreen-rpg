@@ -364,8 +364,15 @@ it('SP-85 SP-224 when the participant may no longer play, the attempt is fenced,
 });
 
 it('SP-82 SP-224 a passage published before is answered and announced again, and reported no second time', async () => {
-  const { outcome, done, closed } = await publish({ publishedPassage: 7 });
-  assert.deepEqual(outcome, { state: 'published', passage: 7 });
+  const { outcome, done, closed } = await publish({
+    state: 'published',
+    publishedPassage: 7,
+  });
+  assert.deepEqual(outcome, {
+    state: 'published',
+    passage: 7,
+    foundEnded: true,
+  });
   assert.deepEqual(done, [['announced', STORY]]);
   assert.deepEqual(closed, []);
 });
@@ -514,6 +521,7 @@ it('SP-46 SP-224 a failure keeps the reason on record, and one already failed is
   const failed = serviceOver({ state: 'failed', reason: 'cancelled' });
   assert.deepEqual(await failed.service.fail(unbound, 'deadline'), {
     reason: 'cancelled',
+    foundEnded: true,
   });
   assert.equal(writes(failed.statements, 'update', 'story_attempt').length, 0);
 });
@@ -575,7 +583,7 @@ function erasing(extra: readonly ExpectedStatement[] = []) {
   });
 }
 
-it('SP-131 erasing a story erases its content first, then closes the attempts it ends and reports them', async () => {
+it('SP-131 SP-224 erasing a story erases its content first, then closes the attempts it ends and reports them', async () => {
   const { service, statements, reports } = erasing();
   let before = -1;
   await service.failAllOfStory(STORY, () => {
@@ -700,6 +708,11 @@ it('SP-115 a model call Usage has no attempt for is an error', async () => {
   );
 });
 
-it.todo(
-  'SP-257 an end that is recorded already gives neither a report nor a span',
-);
+it('SP-257 SP-224 an end that is recorded already is not reported again', async () => {
+  const failed = serviceOver({ state: 'failed', reason: 'model_failure' });
+  await failed.service.fail(unbound, 'model_failure', tally);
+  assert.deepEqual(failed.reports, []);
+  const fenced = await publish({ state: 'fenced' });
+  assert.deepEqual(fenced.outcome, { state: 'refused', foundEnded: true });
+  assert.deepEqual(fenced.reports, []);
+});
