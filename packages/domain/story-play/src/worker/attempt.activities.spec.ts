@@ -1,12 +1,13 @@
 // Specification: the four Activities of an attempt each hand their step to its service under the
 // attempt's Workflow execution (SP-50, SP-51, SP-242), with the cancellation that the heartbeats
-// bring (SP-64), and give their sign of life often enough for the limit after which a step counts
+// bring and as whose end a stopped step ends (SP-64), and give their sign of life often enough for the limit after which a step counts
 // as lost (SP-260). A call runs under the span planned for its turn (SP-253).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, it, vi } from 'vitest';
 import { context as telemetry, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
+import { CancelledFailure } from '@temporalio/common';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { createPlannedSpans } from '@offscreen/observability/planned-span';
 import { exporter } from '../../test/fixtures/run-spans.js';
@@ -191,6 +192,38 @@ it.each(STEPS)(
       underSpan
         ? createHash('sha256').update('a1').digest('hex').slice(0, 16)
         : undefined,
+    );
+  },
+);
+
+it.each(STEPS)(
+  'SP-64 SP-247 $name stopped from outside ends with the stop, whatever it threw',
+  async ({ name, input }) => {
+    const env = new MockActivityEnvironment({ heartbeatTimeoutMs: 30_000 });
+    const made = registered(env, () => {
+      env.cancel();
+      throw new Error('wire not captured');
+    });
+
+    await assert.rejects(
+      env.run(run(made.activities, name, input)),
+      CancelledFailure,
+    );
+  },
+);
+
+it.each(STEPS)(
+  'SP-64 $name that was not stopped ends with what it threw',
+  async ({ name, input }) => {
+    const env = new MockActivityEnvironment({ heartbeatTimeoutMs: 30_000 });
+    const thrown = new Error('wire not captured');
+    const made = registered(env, () => {
+      throw thrown;
+    });
+
+    await assert.rejects(
+      env.run(run(made.activities, name, input)),
+      (error) => error === thrown,
     );
   },
 );
