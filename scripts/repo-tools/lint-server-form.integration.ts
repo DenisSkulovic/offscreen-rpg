@@ -317,7 +317,7 @@ test('CA-1 CA-2 a sum is the two values together: always', () => {
 test.concurrent.each([
   { given: 'zero', value: 0 },
   { given: 'one', value: 1 },
-])('CA-3 $given is kept', ({ value }) => {
+])('CA-4 $given is kept', ({ value }) => {
   const { add } = setup();
   const read = (): number => add(value, 0);
 

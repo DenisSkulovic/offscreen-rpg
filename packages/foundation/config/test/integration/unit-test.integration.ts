@@ -268,7 +268,7 @@ function runNeighbors(
   );
 }
 
-test('CFG-45 the files of a worker load a package once, and their own modules anew', () => {
+test('CFG-45 CFG-50 the files of a worker load a package once, and their own modules anew', () => {
   const run = runNeighbors('unit');
 
   assert.equal(run.status, 0, run.stdout + run.stderr);
