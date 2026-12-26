@@ -8,7 +8,7 @@ import { pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
 import { API, OWNER, problem, STORY } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyViewOptions } from '../queries';
+import { passagePagesOptions, storyViewOptions } from '../queries';
 import { JournalScreen } from './journal-screen';
 
 const entry = (number: number, preview: string) => ({
@@ -130,7 +130,9 @@ describe('Journal', () => {
     },
   );
 
-  it.todo('SPW-68 has an overview and can be searched');
+  it.todo(
+    'SPW-66 leads back from the current passage to the place where the reader was',
+  );
 
   it('SPW-28 SPW-77 cannot be asked for older passages twice while they are read, keeps the focus, and gives it to the list at the end', async () => {
     const older = held(() => HttpResponse.json({ items: [] }));
@@ -229,5 +231,21 @@ describe('Journal', () => {
       screen.getByText('This story is not available.'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Secret.')).not.toBeInTheDocument();
+  });
+
+  // Not built: only a read of the story itself ends its refusal.
+  it.fails('SPW-82 is shown again once the server answers it', async () => {
+    serve(() => HttpResponse.json({ items: [entry(1, 'Mine again.')] }));
+    const client = scopedQueryClient();
+    serveStory(() => problem(404, 'not_found'));
+    await client.query(storyViewOptions(OWNER, STORY));
+    render(client);
+    await waitFor(() => {
+      expect(
+        client.getQueryData(passagePagesOptions(OWNER, STORY).queryKey)
+          ?.pages[0]?.kind,
+      ).toBe('page');
+    });
+    expect(screen.getByText('Mine again.')).toBeInTheDocument();
   });
 });

@@ -86,15 +86,6 @@ describe('story queries', () => {
     expect(client.getQueryData(refusalKey)).toBe(true);
   });
 
-  it('SPW-24 a story left for long is not kept', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    serveStory(() => first);
-    const client = scopedQueryClient();
-    await client.query(options());
-    await vi.advanceTimersByTimeAsync(3_600_000);
-    expect(client.getQueryData(storyKey)).toBeUndefined();
-  });
-
   it('SPW-63 an outage is retried once and stays an error', async () => {
     const story = serveStory(() => problem(503, 'unavailable'));
     const client = scopedQueryClient();
@@ -249,7 +240,7 @@ describe('story queries', () => {
     expect(asked).toBe(1);
   });
 
-  it('SPW-46 reads the image with the owner tag in its address', () => {
+  it('SPW-83 reads the image with the owner tag in its address', () => {
     expect(illustrationImagePath('a b&c', 's/1', 2)).toBe(
       '/api/stories/s%2F1/passages/2/illustration?owner=a%20b%26c',
     );

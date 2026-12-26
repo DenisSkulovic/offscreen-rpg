@@ -36,7 +36,7 @@ describe('CurrentStory', () => {
     );
   });
 
-  it('SPW-45 SPW-54 whatever arrives stands below the passage and its options', () => {
+  it('SPW-54 whatever arrives stands below the passage and its options', () => {
     show(
       view(
         { ...first, illustration: { state: 'pending' } },
@@ -57,11 +57,8 @@ describe('CurrentStory', () => {
     }
   });
 
-  // Not built: Story Play reports none of what these show.
+  // Not built: Story Play reports no ending.
   it.todo('SPW-56 says that the story has ended and offers nothing to choose');
-  it.todo('SPW-69 shows a recap to whoever returns, beside the options');
-  it.todo('SPW-71 leads to the people, places and threads told of so far');
-  it.todo('SPW-72 leads to the adjustments that the story allows');
 
   it('SPW-27 offers a newer passage and dismisses the offer when taken', async () => {
     const dismiss = show(view(first), { offered: true });

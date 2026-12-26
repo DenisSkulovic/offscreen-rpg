@@ -400,7 +400,7 @@ describe('useCommand: an unknown outcome', () => {
     expect(stored()).toBe(record);
   });
 
-  it('SPW-8 a session refusal of the command keeps the record and reads nothing', async () => {
+  it('SPW-13 a session refusal of the command keeps the record and reads nothing', async () => {
     const story = serveStory(() => first);
     servePost(CHOICE, () => problem(401, 'unauthenticated'));
     const { result, client } = await commandOnScreen();

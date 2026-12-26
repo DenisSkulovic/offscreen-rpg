@@ -115,6 +115,24 @@ describe('past passage', () => {
     ).toBeInTheDocument();
   });
 
+  // Not built: only a read of the story itself ends its refusal.
+  it.fails(
+    'SPW-82 shows the passage again once the server answers it',
+    async () => {
+      serve(() => passage(1, 'Mine again.'));
+      const client = scopedQueryClient();
+      serveStory(() => problem(404, 'not_found'));
+      await client.query(storyViewOptions(OWNER, STORY));
+      render('1', client);
+      await waitFor(() => {
+        expect(
+          client.getQueryData(passageOptions(OWNER, STORY, 1).queryKey)?.kind,
+        ).toBe('passage');
+      });
+      expect(screen.getByText('Mine again.')).toBeInTheDocument();
+    },
+  );
+
   it('SPW-63 SPW-52 an outage says what could not be loaded, and is retried by asking', async () => {
     let answer: Passage | undefined = undefined;
     serve(() => answer ?? problem(400, 'invalid_request'));
@@ -205,7 +223,6 @@ describe('past passage', () => {
     expect(reads).toBe(2);
   });
 
-  // Not built: Story Play reports none of what these need.
+  // Not built: Story Play reports no look.
   it.todo('SPW-39 a past passage is shown with what it was published with');
-  it.todo('SPW-70 starts a fork, or says that none can be started from here');
 });

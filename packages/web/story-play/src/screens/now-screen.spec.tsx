@@ -399,7 +399,7 @@ describe('Now: choosing', () => {
     });
   });
 
-  it('SPW-13 SPW-12 keeps the record after a lost response and reads the story once', async () => {
+  it('SPW-13 SPW-12 SPW-85 keeps the record after a lost response, reads the story once and leaves the passage as it is', async () => {
     const story = serve();
     servePost(CHOICE, () => HttpResponse.error());
     renderNow();
@@ -408,6 +408,10 @@ describe('Now: choosing', () => {
     expect(stored()).not.toBeNull();
     expect(story.reads).toBeGreaterThanOrEqual(2);
     expect(option('Walk away')).toBeDisabled();
+    expect(screen.getByText(TEXT)).toBeInTheDocument();
+    expect(announced()).toHaveTextContent(
+      /^Your last request is not confirmed yet\.$/,
+    );
   });
 
   it('SPW-58 clears the record when the story view shows a continuation of that passage', async () => {
@@ -504,20 +508,54 @@ describe('Now: choosing', () => {
     ).toBeNull();
   });
 
-  // Not built: a request that never arrived is never settled, and nothing in this tab can be sent any more.
-  it.fails(
-    'SPW-59 a choice whose request never arrived can be sent again on purpose',
-    async () => {
-      serve();
-      servePost(CHOICE, () => HttpResponse.error());
+  // Not built: a request that never arrived is never settled, and this page of the story sends nothing more.
+  describe('a choice whose request never arrived, sent again on purpose', () => {
+    async function sendAgain(answer: () => Response) {
+      let maximum = '12000';
+      let arrives = false;
+      serve(() => view(first, { next: { maximum } }));
+      const sent = servePost(CHOICE, () =>
+        arrives ? answer() : HttpResponse.error(),
+      );
       renderNow();
       await press();
       expect(await said()).toHaveTextContent(/not yet known/);
-      expect(
-        screen.getByRole('button', { name: /send .*again/i }),
-      ).toBeInTheDocument();
-    },
-  );
+      arrives = true;
+      maximum = '15000';
+      await press('Check status');
+      await userEvent.dblClick(
+        await screen.findByRole(
+          'button',
+          { name: 'Send it again' },
+          { timeout: 200 },
+        ),
+      );
+      await waitFor(() => {
+        expect(sent).toHaveLength(2);
+      });
+      return sent;
+    }
+
+    it.fails(
+      'SPW-59 leaves once more unchanged, its maximum included, and settles',
+      async () => {
+        const [once, again] = await sendAgain(accepted);
+        expect(again?.body).toEqual(once?.body);
+        await waitFor(() => {
+          expect(stored()).toBeNull();
+        });
+      },
+    );
+
+    it.fails(
+      'SPW-59 keeps its record when it is then answered not_found',
+      async () => {
+        await sendAgain(() => problem(404, 'not_found'));
+        expect(await said()).toHaveTextContent(/not yet known/);
+        expect(stored()).not.toBeNull();
+      },
+    );
+  });
 
   // Not built: only a screen reader is told that the choice was received.
   it.fails(
@@ -589,7 +627,7 @@ describe('Now: choosing', () => {
 });
 
 describe('Now: illustrations', () => {
-  it('SPW-45 SPW-48 reads the current story again while its illustration is pending, and the image moves neither text nor options', async () => {
+  it('SPW-48 SPW-54 reads the current story again while its illustration is pending, and the image moves neither text nor options', async () => {
     // Real time keeps passing, so the screen settles; the wait between two reads is skipped.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let current = illustrated({ state: 'pending' });

@@ -32,7 +32,7 @@ describe('Illustration', () => {
     expect(show(undefined).container).toBeEmptyDOMElement();
   });
 
-  it('SPW-46 shows the stored image, described as that passage, at its size', () => {
+  it('SPW-46 SPW-83 SPW-84 shows the stored image, described as that passage, at its size', () => {
     show({ state: 'shown', width: 1024, height: 768 });
     const image = screen.getByRole('img', {
       name: 'Illustration of passage 1',

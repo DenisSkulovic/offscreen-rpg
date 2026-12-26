@@ -69,5 +69,4 @@ describe('ContinuationPanel', () => {
   });
 
   it.todo('SPW-18 taking longer than expected is its own state');
-  it.todo('SPW-73 opens the record of a check that may be shown');
 });
