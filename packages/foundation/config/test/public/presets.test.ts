@@ -86,7 +86,7 @@ test('CFG-24 the scripts preset keeps the node preset and accepts only what Node
   });
 });
 
-test('CFG-5 CFG-30 the package exports exactly the presets, the commands and what they load', () => {
+test('CFG-5 the package exports exactly the presets, the commands and what they load', () => {
   const { exports } = manifestSchema.parse(readJson('package.json'));
 
   expect(exports).toStrictEqual({

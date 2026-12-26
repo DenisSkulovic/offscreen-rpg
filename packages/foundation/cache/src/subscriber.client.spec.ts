@@ -93,7 +93,7 @@ async function setupConnected(given?: { report?: () => undefined }) {
   return made;
 }
 
-test('CA-10 CA-29 creating a subscriber opens no connection', () => {
+test('CA-10 creating a subscriber opens no connection', () => {
   const { client, connection } = setup();
 
   const subscriber = createSubscriber(client, () => undefined);
@@ -103,7 +103,7 @@ test('CA-10 CA-29 creating a subscriber opens no connection', () => {
   expect(client.isOpen).toBe(false);
 });
 
-test('CA-10 CA-29 connect opens the own connection and none of the client it was made from', async () => {
+test('CA-10 connect opens the own connection and none of the client it was made from', async () => {
   const { client, connection, subscriber } = setup();
 
   await subscriber.connect();
@@ -197,7 +197,7 @@ test('CA-24 CA-31 a subscription the server refuses rejects with its error and r
   expect(seen).toStrictEqual([]);
 });
 
-test('CA-13 CA-32 each restored connection calls every listener once with undefined, and the first calls none', async () => {
+test('CA-13 each restored connection calls every listener once with undefined, and the first calls none', async () => {
   const { connection, subscriber } = await setupConnected();
   const first: unknown[] = [];
   const second: unknown[] = [];
@@ -266,7 +266,7 @@ test('CA-9 CA-28 every error event calls the reporter with no arguments, also af
   expect(report.mock.calls).toStrictEqual([[], []]);
 });
 
-test('CA-33 CA-34 a pattern listener receives the channel too, and neither after a restored connection', async () => {
+test('CA-33 a pattern listener receives the channel too, and neither after a restored connection', async () => {
   const { connection, subscriber } = await setupConnected();
   const seen: unknown[] = [];
   await subscriber.subscribePattern('a:*', (message, channel) =>

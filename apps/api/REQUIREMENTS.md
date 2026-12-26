@@ -329,3 +329,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 - Response compression, TLS termination and an edge rate limit: the Gateway.
 - Load shedding on event-loop pressure and a startup probe: not until a measured workload needs them ([capacity is claimed only from measurement](../../docs/system/performance-and-capacity.md#required-behavior)); the listener opens only after initialization.
 - What the Collector admits and the exact exported vocabulary: the observability infrastructure's configuration.
+
+## Open questions
+
+- **Defect:** the API cannot stop cleanly while Redis has not answered, or has fallen silent. Closing the story services first waits for the subscriptions to notices and previews and for their release, and both wait for Redis ([CA-47, CA-48](../../packages/foundation/cache/REQUIREMENTS.md#command-client)). A shutdown then runs into the drain deadline and exits nonzero, and a failed startup never exits. Target: closing ends both subscriptions, whatever Redis does. Decides: the tech lead, how. Waits: API-58, API-59, API-83.

@@ -25,7 +25,7 @@ test.each([
   { url: 'redis://cache:pw@redis.internal' },
   { url: 'redis://cache:pw@redis.internal/0' },
   { url: 'rediss://cache:pw@redis.internal:' },
-])('CA-3 $url, which names no port, is accepted', ({ url }) => {
+])('CA-2 $url, which names no port, is accepted', ({ url }) => {
   expect(findRedisConfig({ REDIS_URL: url })).toStrictEqual({ url });
 });
 
