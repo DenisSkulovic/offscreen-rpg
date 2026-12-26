@@ -44,7 +44,7 @@ export class ProviderCallsState {
   }
 
   /**
-   * AGT-64: some Mastra tools report a failure in what they return. A write that entered no
+   * AGT-152, AGT-153: some Mastra tools report a failure in what they return. A write that entered no
    * mutating method changed nothing; grep says `Error:` for a pattern it could not run.
    */
   failureInText(kind: 'read' | 'write', name: string, value: unknown): void {
@@ -61,7 +61,7 @@ export class ProviderCallsState {
 
   private noteRead(result: Promise<unknown>): void {
     result.catch((error: unknown) => {
-      // A Mastra error that Mastra swallows leaves its result standing (AGT-65).
+      // A Mastra error that Mastra swallows leaves its result standing (AGT-154).
       const refusal =
         mastraRefusal(error) === undefined
           ? this.hostRefusalOf?.(error)

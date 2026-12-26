@@ -1,4 +1,4 @@
-// The tool message of one batch (AGT-15). Workflow-safe: types only from `ai`.
+// The tool message of one batch (AGT-95 to AGT-97). Workflow-safe: types only from `ai`.
 import type { ToolModelMessage, ToolResultPart } from 'ai';
 import type { ProposedCall, ToolOutcome } from '../ports/ports.types.js';
 import type { ContextCaps, Rejection } from './context.types.js';
@@ -6,7 +6,7 @@ import { jsonCopy, rejectionOf } from './json-copy.rules.js';
 
 type Continuing = Extract<ToolOutcome, { kind: 'ok' | 'recoverable' }>;
 
-/** AGT-15: what to do about each refusal Agents itself gives. */
+/** AGT-97: what to do about each refusal Agents itself gives. */
 const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
   [
     'invalid-input',
@@ -75,7 +75,7 @@ function resultOutput(
   return { type: 'error-json', value };
 }
 
-/** The tool message of one batch, in proposal order (AGT-15). */
+/** The tool message of one batch, in proposal order (AGT-95). */
 export function toolResultMessage(
   calls: readonly ProposedCall[],
   outcomes: readonly Continuing[],

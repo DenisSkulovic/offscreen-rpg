@@ -101,7 +101,7 @@ const LIMIT_REFUSALS = [
 export const rejected = (reason: Rejection): TurnCode =>
   reason === 'limit' ? 'context-limit' : 'context-incompatible';
 
-/** The turn code of an unsuccessful step (AGT-6, AGT-7). */
+/** The turn code of an unsuccessful step (AGT-7, AGT-87 to AGT-89). */
 export function unsuccessful(
   observed: Exclude<StepObservation, { kind: 'answer' | 'proposals' }>,
 ): TurnCode {

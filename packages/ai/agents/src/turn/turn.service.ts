@@ -1,4 +1,4 @@
-// The agent turn (AGT-1, AGT-5 to AGT-38, AGT-67, AGT-68): deterministic, Workflow-safe code over
+// The agent turn (AGT-1, AGT-5 to AGT-34, AGT-67, AGT-68): deterministic, Workflow-safe code over
 // ports. Each step is planned and generated; its answer is taken, or its batch of proposed calls is
 // admitted whole or refused whole and run serially, the submission last.
 import type { ModelMessage } from 'ai';
@@ -48,7 +48,7 @@ type Ended = Readonly<{
 /** The results to join the context with, or how the batch ended the turn. */
 type Ran = readonly Continuing[] | Ended;
 
-/** The batch as it runs: each call's result stands at its place in the proposal (AGT-29). */
+/** The batch as it runs: each call's result stands at its place in the proposal (AGT-95). */
 type Batch = Readonly<{
   turn: TurnState;
   calls: readonly ProposedCall[];
@@ -131,7 +131,7 @@ export class TurnService {
       : this.finish(turn, 'invalid-answer');
   }
 
-  /** AGT-28, AGT-81: a text answer is reminded while the limit allows, else the turn finishes. */
+  /** AGT-81, AGT-105: a text answer is reminded while the limit allows, else the turn finishes. */
   private continueAfterText(turn: TurnState, observed: Answer): Next {
     const { caps, limits } = turn.admission;
     const said = acceptResponse(observed.responseMessages, [], caps);
@@ -206,7 +206,7 @@ export class TurnService {
     return this.ports.now() >= deadlineAt ? 'deadline' : undefined;
   }
 
-  /** The next step and the tools it exposes, or why the turn stops first (AGT-32, AGT-33). */
+  /** The next step and the tools it exposes, or why the turn stops first (AGT-32, AGT-33, AGT-115). */
   private planStep(turn: TurnState): Planned | TurnCode {
     const step =
       this.findHalt(turn.admission.limits.deadlineAt) ??
@@ -220,7 +220,7 @@ export class TurnService {
     return { ...step, exposure };
   }
 
-  /** AGT-5 to AGT-7: one generation request, its failures, and its counted usage. */
+  /** AGT-5 to AGT-7, AGT-87 to AGT-89: one generation request, its failures, and its counted usage. */
   private async generate(
     turn: TurnState,
     step: Planned,
@@ -273,7 +273,7 @@ export class TurnService {
     });
   }
 
-  /** AGT-12, AGT-82: no attempt is reserved; each call is told with the ordinal it would have had. */
+  /** AGT-92, AGT-100: no attempt is reserved; each call is told with the ordinal it would have had. */
   private refuseOverLimit(
     turn: TurnState,
     calls: readonly ProposedCall[],
@@ -288,7 +288,7 @@ export class TurnService {
     return this.refuseEach(calls, { first, code, detail });
   }
 
-  /** AGT-14, AGT-29: the other calls in proposal order, then the one submission if they all gave `ok`. */
+  /** AGT-14, AGT-29, AGT-107: the other calls in proposal order, then the one submission if they all gave `ok`. */
   private async runCalls(
     turn: TurnState,
     calls: readonly ProposedCall[],
@@ -382,7 +382,7 @@ export class TurnService {
     }
   }
 
-  /** AGT-29, AGT-80: a submission that does not run is listed, told and answered in words. */
+  /** AGT-80, AGT-107, AGT-108: a submission that does not run is listed, told and answered in words. */
   private refuseSubmission(
     { turn, first, results }: Batch,
     [i, call]: readonly [number, ProposedCall],
@@ -393,7 +393,7 @@ export class TurnService {
     results[i] = this.refuseCall(call, { first: first + i, code, detail });
   }
 
-  /** AGT-29, AGT-80, AGT-82: the results of calls that do not run, in their order. */
+  /** AGT-80, AGT-100, AGT-101: the results of calls that do not run, in their order. */
   private refuseEach(
     calls: readonly ProposedCall[],
     { first, code, detail }: Refusal,

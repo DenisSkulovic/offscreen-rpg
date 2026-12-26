@@ -26,7 +26,7 @@ export type Admission = Readonly<{
   messages: readonly ModelMessage[];
 }>;
 
-// Admitted work limits (AGT-2, AGT-3, AGT-73). Every value comes from trusted admission.
+// Admitted work limits (AGT-2, AGT-3, AGT-85). Every value comes from trusted admission.
 export type TurnLimits = Readonly<{
   /** Absolute deadline, host clock milliseconds. */
   deadlineAt: number;
