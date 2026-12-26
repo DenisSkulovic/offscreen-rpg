@@ -175,18 +175,13 @@ export class ToolCallService {
     for (const file of filesRead) {
       turn.filesRead.set(file.path, file);
     }
-    const copy = { toRunAgain: false };
-    const outcome = await new ToolSpanState(turn.attempt).traceTool(
-      call,
-      turn.byName.has(call.toolName),
-      async () => {
-        const answered = await this.invoke(turn, call, cancellation);
-        copy.toRunAgain = answered.toRunAgain === true;
-        return answered.outcome;
-      },
+    const { outcome, toRunAgain } = await new ToolSpanState(
+      turn.attempt,
+    ).traceTool(call, turn.byName.has(call.toolName), () =>
+      this.invoke(turn, call, cancellation),
     );
     // Thrown once the span is written, so that it says what the copy came to.
-    if (copy.toRunAgain) {
+    if (toRunAgain === true) {
       this.endWithError(call, cancellation);
     }
     return { outcome, filesRead: [...turn.filesRead.values()] };

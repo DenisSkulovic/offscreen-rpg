@@ -13,13 +13,8 @@ import { listEntries, normalize } from './workspace.rules.js';
 import type { WorkspaceService } from './workspace.service.js';
 import type { Change, WriteCall } from './workspace.types.js';
 
-/** What a write throws only when it changed nothing. */
-const REFUSALS = [
-  WorkspaceRefusal,
-  StoryErased,
-  FileExistsError,
-  FileNotFoundError,
-] as const;
+/** What a commit throws only when it changed nothing. */
+const REFUSALS = [WorkspaceRefusal, StoryErased] as const;
 
 /**
  * The Mastra filesystem over one step's workspace, for one tool call; paths are mount-relative. Each
@@ -180,11 +175,16 @@ export class StepFilesystem implements WorkspaceFilesystem {
 
   /**
    * Commits the changes `plan` gives and reports the effect: `known-applied` once written,
-   * `known-no-effect` on a refusal, of the plan or of the commit (SP-57).
+   * `known-no-effect` when the plan fails or the commit is refused (SP-57).
    */
   private async commit(plan: () => Promise<readonly Change[]>): Promise<void> {
+    // A plan only reads, so whatever it throws left nothing changed.
+    const changes = await plan().catch((error: unknown) => {
+      this.observe({ kind: 'known-no-effect' });
+      throw error;
+    });
     try {
-      await this.workspace.commit(this.call, await plan());
+      await this.workspace.commit(this.call, changes);
     } catch (error) {
       if (REFUSALS.some((refusal) => error instanceof refusal)) {
         this.observe({ kind: 'known-no-effect' });
