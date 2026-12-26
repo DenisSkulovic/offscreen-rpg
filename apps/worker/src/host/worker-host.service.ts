@@ -25,6 +25,9 @@ type Environment = Record<string, string | undefined>;
 type StartTelemetry = typeof startTelemetry;
 type Queue = ReturnType<HostComposition['createTaskQueue']>;
 
+/** A stop that drained, a start that a signal ended, or a failure. */
+type End = 'drained' | 'unstarted' | 'failed';
+
 /** How far the process is in its life, as readiness asks it. */
 interface Phase {
   readonly isStarted: () => boolean;
@@ -43,24 +46,30 @@ export class WorkerHostService {
 
   /** Runs the role between telemetry's start and its flush; a failure exits 1 only after both. */
   async startProcess(env: Environment): Promise<void> {
+    // Heard from the first moment: the first process of a container ignores what nobody handles.
+    const stop = new StopState();
+    const unlisten = this.listenSignals(stop);
     const opened = this.openTelemetry(env);
     if (opened === undefined) {
+      unlisten();
       this.exit(1);
       return;
     }
-    let succeeded = false;
+    let end: End = 'failed';
     try {
       const composition = await this.load();
-      succeeded = await this.serveRole(composition, opened.level, env);
+      end = await this.serveRole(composition, opened.level, env, stop);
     } catch {
       // The role's own failures are recorded; this one has arbitrary text and maybe no logger.
       console.error('Worker host could not start');
     } finally {
       await opened.telemetry.shutdown();
+      // Kept until here, so a second signal does not end the process before its last records.
+      unlisten();
     }
-    // A failed start can leave connections open that would keep the process alive.
-    if (!succeeded) {
-      this.exit(1);
+    // A start that did not get to serve can leave connections open that keep the process alive.
+    if (end !== 'drained') {
+      this.exit(end === 'unstarted' ? 0 : 1);
     }
   }
 
@@ -94,35 +103,41 @@ export class WorkerHostService {
   }
 
   /**
-   * Whether the role ran to a clean stop. Log records are exported, so they hold only fixed text
-   * and the fields of a unit or attempt-end report: nothing from an error.
+   * How the role's life ended. Log records are exported, so they hold only fixed text and the
+   * fields of a unit or attempt-end report: nothing from an error.
    */
   private async serveRole(
     composition: HostComposition,
     level: string,
     env: Environment,
-  ): Promise<boolean> {
+    stop: StopState,
+  ): Promise<End> {
     const logger = composition.createWorkerLogger(level);
     logger.info('worker starting');
     try {
       const settings = composition.readSettings(env);
-      const role = await composition.createRole(
-        env,
-        settings,
-        this.roleLog(logger),
-        this.attemptEndLog(logger),
-      );
-      const queue = composition.createTaskQueue(settings, logger);
-      await this.hostRole(queue, role, settings);
+      const create = () =>
+        composition.createRole(
+          env,
+          settings,
+          this.roleLog(logger),
+          this.attemptEndLog(logger),
+        );
+      const openQueue = async (role: HostedRole) => {
+        const queue = composition.createTaskQueue(settings, logger);
+        await queue.open(role);
+        return queue;
+      };
+      const end = await this.startRole(create, openQueue, settings, stop);
       logger.info('worker stopped');
-      return true;
+      return end;
     } catch (error) {
       // stderr is not exported; a configuration refusal names variables only.
       if (error instanceof ConfigurationError) {
         console.error(error.message);
       }
       logger.error('worker failed');
-      return false;
+      return 'failed';
     }
   }
 
@@ -138,17 +153,39 @@ export class WorkerHostService {
     };
   }
 
-  /** Serves the role on its queue, with its health surface and signals, until a shutdown. */
+  /**
+   * Composes the role, opens its queue and serves it. A signal ends the start after the step in
+   * hand, which each client bounds, and what was opened is closed again.
+   */
+  private async startRole(
+    create: () => Promise<HostedRole>,
+    openQueue: (role: HostedRole) => Promise<Queue>,
+    settings: WorkerConfig,
+    stop: StopState,
+  ): Promise<End> {
+    const role = stop.requested ? undefined : await create();
+    if (role === undefined) {
+      return 'unstarted';
+    }
+    const queue = stop.requested ? undefined : await openQueue(role);
+    if (queue === undefined || stop.requested) {
+      await this.release(role, queue, settings.WORKER_SHUTDOWN_CLEANUP_MS);
+      return 'unstarted';
+    }
+    stop.limit(
+      settings.WORKER_SHUTDOWN_GRACE_MS + settings.WORKER_SHUTDOWN_CANCEL_MS,
+    );
+    await this.hostRole(queue, role, settings, stop);
+    return 'drained';
+  }
+
+  /** Serves the role on its queue, with its health surface, until a shutdown. */
   private async hostRole(
     queue: Queue,
     role: HostedRole,
     settings: WorkerConfig,
+    stop: StopState,
   ): Promise<void> {
-    await queue.open(role);
-    const stop = new StopState(
-      settings.WORKER_SHUTDOWN_GRACE_MS + settings.WORKER_SHUTDOWN_CANCEL_MS,
-    );
-    const unlisten = this.listenSignals(queue, stop);
     let started = false;
     let health: Server | undefined;
     try {
@@ -169,29 +206,23 @@ export class WorkerHostService {
       try {
         // After an expired stop, units may still hold these resources; the process exits instead.
         if (!stop.timedOut) {
-          await this.release(queue, role);
+          await this.release(role, queue, settings.WORKER_SHUTDOWN_CLEANUP_MS);
         }
       } finally {
         this.finishStop(queue, stop);
-        // Kept until here, so a second signal during cleanup does not end the process early.
-        unlisten();
       }
     }
   }
 
-  /** A signal asks the queue to drain. Returns the removal of the listeners. */
-  private listenSignals(queue: Queue, stop: StopState): () => void {
-    const drain = () => {
-      if (stop.request() && queue.state() === 'RUNNING') {
-        queue.shutdown();
-      }
-    };
+  /** A signal asks for the stop. Returns the removal of the listeners. */
+  private listenSignals(stop: StopState): () => void {
+    const ask = () => void stop.request();
     for (const signal of SHUTDOWN_SIGNALS) {
-      process.on(signal, drain);
+      process.on(signal, ask);
     }
     return () => {
       for (const signal of SHUTDOWN_SIGNALS) {
-        process.off(signal, drain);
+        process.off(signal, ask);
       }
     };
   }
@@ -228,19 +259,39 @@ export class WorkerHostService {
 
   private async runUntilStopped(queue: Queue, stop: StopState): Promise<void> {
     const running = queue.runWorker();
-    if (stop.requested) {
-      queue.shutdown();
-    }
+    // Also a stop that was asked for before the queue ran; one that has stopped cannot be asked.
+    stop.whenRequested(() => {
+      if (queue.state() === 'RUNNING') {
+        queue.shutdown();
+      }
+    });
     await Promise.race([running, stop.expired]);
     if (!stop.requested) {
       throw new Error('The Temporal Worker stopped without a shutdown');
     }
   }
 
-  /** The role's resources, then the queue's connection. */
-  private async release(queue: Queue, role: HostedRole): Promise<void> {
-    await role.close();
-    await queue.close();
+  /** The role's resources, then the queue's connection, given up after `limitMs`. */
+  private async release(
+    role: HostedRole,
+    queue: Queue | undefined,
+    limitMs: number,
+  ): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('The cleanup did not end in time'));
+      }, limitMs);
+    });
+    const close = async () => {
+      await role.close();
+      await queue?.close();
+    };
+    try {
+      await Promise.race([close(), expired]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private finishStop(queue: Queue, stop: StopState): void {

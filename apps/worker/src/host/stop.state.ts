@@ -1,4 +1,4 @@
-/** One shutdown: asked for once, bounded by a deadline, and timed. */
+/** One shutdown: asked for once, bounded by a deadline once one is set, and timed. */
 export class StopState {
   requested = false;
   timedOut = false;
@@ -7,8 +7,10 @@ export class StopState {
   private expire: ((error: Error) => void) | undefined;
   private deadline: NodeJS.Timeout | undefined;
   private requestedAt: number | undefined;
+  private boundMs: number | undefined;
+  private act: () => void = () => undefined;
 
-  constructor(private readonly boundMs: number) {
+  constructor() {
     this.expired = new Promise<never>((resolve, reject) => {
       this.expire = reject;
     });
@@ -16,17 +18,33 @@ export class StopState {
     this.expired.catch(() => undefined);
   }
 
-  /** Starts the deadline. False when the stop was already asked for. */
+  /** The bound of a stop asked for from now on. An earlier one has nothing to drain. */
+  limit(boundMs: number): void {
+    this.boundMs = boundMs;
+  }
+
+  /** Runs `action` when the stop is asked for, and at once if it already was. */
+  whenRequested(action: () => void): void {
+    this.act = action;
+    if (this.requested) {
+      action();
+    }
+  }
+
+  /** Starts the deadline, if there is a bound. False when the stop was already asked for. */
   request(): boolean {
     if (this.requested) {
       return false;
     }
     this.requested = true;
     this.requestedAt = performance.now();
-    this.deadline = setTimeout(() => {
-      this.timedOut = true;
-      this.expire?.(new Error('The Worker did not stop in time'));
-    }, this.boundMs);
+    if (this.boundMs !== undefined) {
+      this.deadline = setTimeout(() => {
+        this.timedOut = true;
+        this.expire?.(new Error('The Worker did not stop in time'));
+      }, this.boundMs);
+    }
+    this.act();
     return true;
   }
 

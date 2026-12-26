@@ -16,7 +16,7 @@ The first ten hold for any work. The last two are those of the one role that exi
 
 - **WRK-P1** **Work that was taken is not lost.** A piece of work counts as done only when it has been done. It is given to one process at a time. When that process dies, the work is given out again, or, when it may be tried only once, a regular pass of its role finds it and finishes or ends it. So it can be begun twice; its handler can tell, because it has the same number both times.
   For: [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [effects happen once](../../docs/system/data-integrity.md#invariants), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50).
-- **WRK-P2** **A stop cuts nothing off.** Told to stop, the process takes nothing new and gives what it has begun the time to finish, also the longest step there is. What takes longer still is stopped and made good like work that was lost. Then the process ends by itself. Two things are not built yet: a stop that comes in its first seconds is not heard, and a cleanup that hangs holds it.
+- **WRK-P2** **A stop cuts nothing off.** Told to stop, the process takes nothing new and gives what it has begun the time to finish, also the longest step there is. What takes longer still is stopped and made good like work that was lost. Then the process ends by itself. Told to stop while it is still starting, it takes no work and ends.
   For: [cancellation reaches running work](../../docs/system/durability-and-recovery.md#required-behavior), [rollout](../../docs/system/compatibility-and-delivery.md#rollout), [the application chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-P1), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-259).
 - **WRK-P3** **It takes no more than it can do at once.** The operator sets how much that is. The rest waits where it is kept safely, not in the process. More copies carry more work, without knowing of each other. How much memory a full process needs has not been measured yet.
   For: [work is bounded by construction](../../docs/system/performance-and-capacity.md#invariants), [more processes carry more load](../../docs/system/performance-and-capacity.md#design-load).
@@ -180,7 +180,7 @@ Constrained by lifecycle in the [law of this application](../../.agents/rules/ar
   Without it, a library could end the process before its work is finished. (for WRK-P2)
 - **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source asks for a further unit.
   Units in flight then have until the drain deadline to finish. (for WRK-P2)
-- **WRK-76** A signal that comes before the role has been composed and its sources opened ends the start with exit status zero, and no unit is taken. (not built)
+- **WRK-76** A signal that comes before the role has been composed and its sources opened ends the start with exit status zero, and no unit is taken.
   Without it, a container goes on to start as if nothing had been said, and what it then takes is cut off when the platform kills it. (for WRK-P2)
 - **WRK-20** The drain deadline exceeds the longest execution time bound (WRK-10) of the role's units; a shorter deadline is refused at startup. (for WRK-P2)
 - **WRK-21** At the drain deadline, the units still in flight are cancelled and given a further bounded time to settle, after which the process stops them.
@@ -388,10 +388,10 @@ None: a unit is held by its transport and by its handler's store, and what the p
 
 - **WRK-57** **Limit:** for each source, the units in flight never exceed its cap.
   The Worker takes a unit only when it has a free slot; the remaining units stay with the transport, and no unbounded in-memory buffer of units exists. (inspection) (for WRK-P3)
-- **WRK-77** **Limit:** closing the role's resources and connections ends within a fixed time, `WORKER_SHUTDOWN_CLEANUP_MS`, 20 s unless set; after that the process still sends its telemetry, within its bound ([OBS-14](../../packages/foundation/observability/REQUIREMENTS.md)), and exits nonzero. (not built)
-  The 20 s are what the release leaves: of its grace period of 420 s ([WL-17](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#workloads-and-rollout)) the drain takes 360 s and the cancellation 30 s, and after the cleanup the telemetry may take 5 s more, which leaves 5 s for the process to end.
-  Without it, one connection that does not close holds the process until the platform kills it, and its last records are lost. (for WRK-P2)
-- **WRK-58** **Limit:** the drain deadline, the cancellation time of WRK-21 and the cleanup together stay below the orchestrator's termination grace period, so the process is never killed before it exits. (analysis) (not built: the cleanup has no limit, WRK-77) (for WRK-P2)
+- **WRK-77** **Limit:** closing the role's resources and connections ends within `WORKER_SHUTDOWN_CLEANUP_MS`, 20 s unless set; the process then still sends its telemetry ([OBS-14](../../packages/foundation/observability/REQUIREMENTS.md)) and exits nonzero.
+  Of [the release's](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#workloads-and-rollout) 420 s, the drain (360), cancellation (30), this and telemetry (5) leave 5.
+  Without it, a hanging connection holds the process until it is killed. (for WRK-P2)
+- **WRK-58** **Limit:** the drain deadline, the cancellation time of WRK-21 and the cleanup together stay below the orchestrator's termination grace period, so the process is never killed before it exits. (analysis) (for WRK-P2)
 
 The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.schema.ts). Caps are fixed settings; resource-based slot control is adopted only where the SDK provides it.
 
@@ -440,8 +440,6 @@ The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.sc
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** a stop that comes in the first seconds is not heard. The signals are handled only once the role is composed and Temporal is connected. Our images [start the application directly](../../infra/images/REQUIREMENTS.md) (IMG-13), and to the first process of a container a signal that nobody handles does nothing: the Worker would go on, take work, and be killed at the end of its grace period. Decides: the tech lead, how. Waits: WRK-P2, WRK-76.
-- **Defect:** a cleanup that hangs has no limit. The time of a stop is watched while units run and no longer while the role's connections are closed. Decides: the tech lead, how. Waits: WRK-P2, WRK-58, WRK-77.
 - **Defect:** a start that failed does not say why. An address that cannot be reached, a missing right to ask Temporal for its retention and a port that is taken all leave the same `worker failed`. Of wrong settings, only those found by the first check are named; those of the database and of object storage come one start later. Decides: the tech lead, how. Waits: WRK-P6, WRK-79.
 - **Defect:** an error that nobody handles is printed by Node, or by the Temporal SDK, with its whole text, and what was not yet sent of telemetry is lost. The [system](../../docs/system/privacy-and-data-lifecycle.md#invariants) keeps the message of an exception out of every log. The API ends in order in the same case ([API-60](../api/REQUIREMENTS.md#start-and-stop)). Decides: the tech lead, how. Waits: WRK-P7, WRK-80.
 - **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Decides: the tech lead, how. Waits: WRK-P8, WRK-81.
