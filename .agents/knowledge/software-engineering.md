@@ -144,7 +144,7 @@ For this project, the validation targets are user journeys: the participant can 
 
 Most of a system's cost arrives after its first version. Design for the change that will come, not the one that just happened.
 
-- **Change in place and retire by guarantee.** [AGENTS.md](../../AGENTS.md#before-you-change-code-every-role) and [verification](../rules/verification.md#retiring-code-and-its-tests) own these rules; the reason behind them is that a parallel mechanism beside the old one doubles the system's lifetime cost.
+- **Change in place and retire by guarantee.** The [construction rule](../rules/construction.md) and [verification](../rules/verification.md#retiring-code-and-its-tests) own these rules; the reason behind them is that a parallel mechanism beside the old one doubles the system's lifetime cost.
 - **Watch change amplification.** If a small requirement change keeps touching many files, the ownership is wrong. Fix the ownership, not each touch.
 - **Rewrite or maintain is an economic decision.** Rewrite when the existing structure prevents meeting the requirements at reasonable cost; keep working code that meets them, even if it is not how you would write it today.
 - **Dependencies age.** Every adopted library or service is a stream of future upgrades, advisories and behavior changes. Prefer fewer, mainstream dependencies over many niche ones.
