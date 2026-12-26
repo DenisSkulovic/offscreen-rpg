@@ -70,12 +70,18 @@ export function describeResult(
   };
 }
 
-/** A copy cancelled from outside, not withdrawn, that had no effect: the call has not run (SP-57). */
+/**
+ * A copy, not withdrawn, that was cancelled from outside or failed with an operation error before it
+ * had any effect: the call has not run (SP-57).
+ */
 export const isAbandoned = (
   outcome: ToolOutcome,
   wasWithdrawn: boolean,
 ): boolean =>
-  !wasWithdrawn && outcome.kind === 'cancelled' && outcome.effect === 'none';
+  !wasWithdrawn &&
+  (outcome.kind === 'cancelled' ||
+    (outcome.kind === 'failed' && outcome.code === 'operation-error')) &&
+  outcome.effect === 'none';
 
 /** A read changes nothing, so its record without a result has no answer yet (SP-57). */
 export const isUnanswered = (

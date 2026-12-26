@@ -94,8 +94,10 @@ interface Answers {
   readonly publication?: PublishOutcome;
   readonly failed?: FailedAttempt;
   readonly withdrawn?: boolean;
-  /** The run is cancelled while the attempt's permission is read. */
-  readonly runAborted?: boolean;
+  /** The run is stopped from outside while the attempt's permission is read, with this reason. */
+  readonly runAborted?: Error;
+  /** The run is stopped from outside during the turn, with this reason. */
+  readonly abortedInTurn?: Error;
 }
 
 /** A span made by a step, as the model call and the tool call make theirs. */
@@ -123,8 +125,8 @@ async function write(answers: Answers) {
         );
       },
       stopIfWithdrawn: (_attempt, cancellation) => {
-        if (answers.runAborted === true) {
-          execution.abort();
+        if (answers.runAborted !== undefined) {
+          execution.abort(answers.runAborted);
         }
         signals.push(cancellation.signal.aborted);
         if (answers.withdrawn === true) {
@@ -198,6 +200,9 @@ async function write(answers: Answers) {
       conduct: async (turn, steps) => {
         done.push(['turn']);
         prepared.push(turn);
+        if (answers.abortedInTurn !== undefined) {
+          execution.abort(answers.abortedInTurn);
+        }
         await answers.conducting?.(steps);
         if (answers.turn instanceof Error) {
           throw answers.turn;
@@ -212,8 +217,13 @@ async function write(answers: Answers) {
       executionRef: 'run-1',
       signal: execution.signal,
     });
-  if (answers.turn instanceof Error) {
-    await assert.rejects(writing(), (error) => error === answers.turn);
+  const thrown =
+    answers.turn instanceof Error
+      ? answers.turn
+      : (answers.abortedInTurn ??
+        (answers.withdrawn === true ? undefined : answers.runAborted));
+  if (thrown !== undefined) {
+    await assert.rejects(writing(), (error) => error === thrown);
     return { end: undefined, done, signals, prepared, given };
   }
   return { end: await writing(), done, signals, prepared, given };
@@ -393,9 +403,40 @@ it('SP-64 SP-131 an attempt withdrawn before its turn reads and sends nothing, a
   ]);
 });
 
-it('SP-64 the turn’s cancellation follows the run’s', async () => {
-  const { signals } = await write({ runAborted: true });
-  assert.deepEqual(signals, [true]);
+it('SP-64 a run stopped from outside before its turn records no failure and ends with the reason it was stopped with', async () => {
+  const { done, signals } = await write({
+    runAborted: new Error('the Worker shuts down'),
+  });
+  assert.deepEqual(
+    signals,
+    [true],
+    'the turn’s cancellation follows the run’s',
+  );
+  assert.deepEqual(done.slice(2), [['configuration'], ['permission']]);
+  assert.deepEqual(turnSpans(), []);
+});
+
+it('SP-64 a run stopped from outside during its turn neither records an end nor publishes', async () => {
+  for (const turn of [
+    sealed,
+    failedTurn('model_failure', 'generation-failed'),
+  ]) {
+    const { done } = await write({
+      turn,
+      abortedInTurn: new Error('the Worker shuts down'),
+    });
+    assert.deepEqual(done.at(-1), ['turn']);
+    assert.deepEqual(turnSpans(), []);
+  }
+});
+
+it('SP-64 a withdrawn attempt is recorded as cancelled, also when its run is stopped from outside', async () => {
+  const { end, done } = await write({
+    withdrawn: true,
+    runAborted: new Error('the Worker shuts down'),
+  });
+  assert.deepEqual(end, { state: 'failed' });
+  assert.deepEqual(done.at(-1), ['fail', 'attempt', 'cancelled', undefined]);
 });
 
 it('SP-257 SP-253 an end that is found recorded already writes no span of the turn or of its refused calls', async () => {

@@ -151,11 +151,38 @@ it('SP-57 a write refused before its commit is known to have had no effect, and 
   }
 });
 
+const writes = [
+  ['write_file', { path: 'b.md', content: 'x' }],
+  ['edit_file', { path: 'notes/a.md', old_string: 'old', new_string: 'new' }],
+  ['move_file', { source: 'notes/a.md', destination: 'c.md' }],
+] as const;
+
+it('SP-57 a write that fails while it is planned, before its commit, is known to have had no effect', async () => {
+  for (const [name, input] of writes) {
+    const { run, committed } = await toolsOver(
+      undefined,
+      new Error('the database is gone'),
+    );
+    await run('read_file', { path: 'notes/a.md' });
+    const { outcome, disposition } = await run(name, input);
+    assert.deepEqual(
+      outcome,
+      { kind: 'failed', code: 'operation-error', effect: 'none' },
+      name,
+    );
+    assert.equal(disposition.kind, 'known-no-effect', name);
+    assert.deepEqual(committed, [], name);
+  }
+});
+
 it('SP-57 a commit whose outcome is lost is left unknown', async () => {
-  const { run } = await toolsOver(new Error('connection lost'));
-  const result = await run('write_file', { path: 'b.md', content: 'x' });
-  assert.equal(result.outcome.kind, 'unknown');
-  assert.equal(result.disposition.kind, 'none-observed');
+  for (const [name, input] of writes) {
+    const { run } = await toolsOver(new Error('connection lost'));
+    await run('read_file', { path: 'notes/a.md' });
+    const result = await run(name, input);
+    assert.equal(result.outcome.kind, 'unknown', name);
+    assert.equal(result.disposition.kind, 'none-observed', name);
+  }
 });
 
 it('SP-54 a file that exists is written only after it was read in this turn', async () => {

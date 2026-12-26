@@ -403,7 +403,15 @@ describe('the Storyteller step', () => {
       tools(call('library_list', {})),
       ...submitting({}),
     ]);
-    const fault: Fault = { at: 'cancel', afterCall: 2 };
+    const fault: Fault = {
+      at: 'after_answer',
+      call: 2,
+      run: async () => {
+        await h.db.execute(
+          sql`update story_attempt set cancel_requested_at = now() where id = ${attemptId}`,
+        );
+      },
+    };
     const end = await h.runAttempt(attemptId, storyteller, fault);
     assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
     assert.equal(
@@ -428,6 +436,30 @@ describe('the Storyteller step', () => {
       { name: 'write_file', state: 'applied' },
       { name: 'library_list', state: 'not_invoked' },
     ]);
+  });
+
+  it('SP-64 a run stopped from outside records no end, and the next run of its execution decides', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(submitting({}));
+    await assert.rejects(
+      h.runAttempt(attemptId, storyteller, { at: 'cancel', afterCall: 1 }),
+      { name: 'AbortError' },
+    );
+    const [stopped] = await h.rows(
+      'select state, cancel_requested_at from story_attempt where id = $1',
+      [attemptId],
+    );
+    assert.deepEqual(stopped, { state: 'running', cancel_requested_at: null });
+    assert.equal((await operation(h, attemptId)).state, 'open');
+    // The call that was sent and stopped has no kept result, and is not sent again.
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'failed',
+      reason: 'model_failure',
+    });
+    assert.deepEqual(storyteller.sends, [1]);
+    const { state, charged } = await operation(h, attemptId);
+    assert.deepEqual([state, charged], ['failed', '123']);
   });
 
   it('SP-64 MEX-27 a call sent by a process that died is settled at its reservation when the cancelled attempt runs again', async () => {
