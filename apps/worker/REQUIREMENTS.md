@@ -120,7 +120,7 @@ How each hosted transport meets the host statements. A source is written here wi
   Without it, a running turn could lose the text it still needs, or a kept history could no longer be read.
 - **WRK-70** In staging and production, a Worker with a writer route refuses to start unless Temporal itself reports the declared retention for its namespace, within `HEALTH_READY_TIMEOUT_MS`.
   Without it, a namespace whose retention was changed by hand, or never applied, would pass WRK-67 to WRK-69.
-- **WRK-71** The smallest drain deadline the role accepts lies above the longest try of a step of an attempt ([SP-258](../../packages/domain/story-play/REQUIREMENTS.md#bounds)), and not only above the deadline of the turn. (not built)
+- **WRK-71** The smallest drain deadline the role accepts lies above the longest try of a step of an attempt ([SP-258](../../packages/domain/story-play/REQUIREMENTS.md#bounds)), and not only above the deadline of the turn.
   Without it, WRK-20 would not hold for a model call that is settled after the deadline.
 
 ## Invariants
