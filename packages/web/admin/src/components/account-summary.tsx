@@ -17,7 +17,7 @@ interface AccountSummaryProps {
   granted: boolean;
 }
 
-/** The account's name and when it was created (ADW-5, ADW-9). */
+/** The account's name and when it was created (ADW-9, ADW-42). */
 export function AccountSummary({
   ownerTag,
   targetUserId,

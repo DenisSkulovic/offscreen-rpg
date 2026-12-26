@@ -54,7 +54,7 @@ const chooseLive = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(radio('Live'));
 
 describe('AllowanceForm', () => {
-  it('ADW-12 changes the chosen mode only and names it in the outcome', async () => {
+  it('ADW-12 ADW-19 changes the chosen mode only and names it in the outcome', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const { user } = show(usage({ live: null }));
     expect(
@@ -80,7 +80,7 @@ describe('AllowanceForm', () => {
     });
   });
 
-  it('ADW-20 ADW-28 a refusal is not saved: the figures are read again and nothing is sent by itself', async () => {
+  it('ADW-20 ADW-28 ADW-55 a refusal is not saved: the figures are read again and nothing is sent by itself', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, () =>
       problem(409, 'allowance_revision_mismatch'),
     );
@@ -114,6 +114,19 @@ describe('AllowanceForm', () => {
     expect(writes[1]?.commandId).not.toBe(writes[0]?.commandId);
     expect(writes[1]?.body).toMatchObject({ expectedVersion: '4' });
   });
+
+  it.fails(
+    'ADW-79 a first limit below what is already spent needs the confirmation too',
+    async () => {
+      onWrite(ALLOWANCE_WRITES, saved);
+      const { user } = show(usage({ live: null }));
+      await chooseLive(user);
+      await submitDraft(user, '1');
+      expect(
+        screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
+      ).toBeInvalid();
+    },
+  );
 
   it('ADW-27 chooses the mode with the keyboard', async () => {
     const { user } = show();
@@ -151,7 +164,7 @@ describe('AllowanceForm', () => {
     ['an unknown outcome', () => problem(503, 'outcome_unknown')],
     ['an unreadable success', () => HttpResponse.json({ status: 'applied' })],
   ])(
-    'ADW-21 ADW-28 after %s retries only on request, with the identical frozen command',
+    'ADW-21 ADW-28 ADW-55 ADW-57 after %s retries only on request, with the identical frozen command',
     async (name, failure) => {
       const writes = onWrite(ALLOWANCE_WRITES, failure, saved);
       const { user, figures } = show();

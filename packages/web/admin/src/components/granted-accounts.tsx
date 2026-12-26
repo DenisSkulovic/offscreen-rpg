@@ -24,7 +24,7 @@ interface GrantedAccountsProps {
   userId: string;
 }
 
-/** The accounts this operator was explicitly granted by name (ADW-3 to ADW-5, ADW-9). */
+/** The accounts this operator was explicitly granted by name (ADW-3 to ADW-5, ADW-39, ADW-40). */
 export function GrantedAccounts({ ownerTag, userId }: GrantedAccountsProps) {
   const list = useQuery(accountListOptions(ownerTag));
   if (list.data) {

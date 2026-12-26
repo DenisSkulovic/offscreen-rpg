@@ -12,7 +12,7 @@ export interface MembershipAction {
   open: (page: PaymentPage) => void;
 }
 
-/** Subscribe or Manage membership: one request in flight, then off to the payment service's page (BLW-4). */
+/** Subscribe or Manage membership: one request in flight, then off to the payment service's page (BLW-4, BLW-19). */
 export function useMembershipAction(ownerTag: string): MembershipAction {
   const client = useQueryClient();
   const sentRef = useRef(false);

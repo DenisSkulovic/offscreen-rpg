@@ -375,7 +375,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** an operator cannot see how a passage was written, though the product [describes it](../../../docs/product/experience/operator-investigation.md) and gives it to Admin. Decides: the tech lead, when. Waits: AD-P2, AD-71.
 - **Defect:** the name and the sign-up time of a person are shown by the application's clock alone. If that clock is slow, an expired grant still opens them. Decides: the tech lead, how. Waits: AD-P1, AD-63.
 - **Defect:** an operator can neither see nor change an account's features, nor give a shared collection a new Owner, though both are decided. Decides: the tech lead, when; [Entitlements](../../commerce/entitlements/REQUIREMENTS.md) offers its part, [Document Collections](../../platform/document-collections/REQUIREMENTS.md) not yet. Waits: AD-P8, AD-18, AD-33.
-- **Defect:** when a change that is not confirmed is sent again and refused, the screen says "Not saved", though the first sending may have saved it. It is a defect of [Admin Web](../../web/admin/REQUIREMENTS.md#open-questions), whose ADW-20 asks for just that and changes first: AD-15 speaks of one sending.
+- **Defect:** when a change that is not confirmed is sent again and refused, the screen says "Not saved", though the first sending may have saved it. It is a defect of [Admin Web](../../web/admin/REQUIREMENTS.md#defects-to-fix), whose ADW-56 asks for the opposite: AD-15 speaks of one sending.
 
 ### Questions for the owner
 
