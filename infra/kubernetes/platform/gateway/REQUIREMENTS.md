@@ -14,6 +14,7 @@ Receive every request to the release environment on one hostname over HTTPS and 
 - **GW-4** Only routes from the namespaces the values allow attach to the Gateway.
 - **GW-5** The implementation's dashboard and administrative endpoints are not reachable through the Gateway or from outside the cluster.
 - **GW-6** If the certificate cannot be issued, the HTTPS listener reports not ready in the Gateway's status, and the HTTP listener keeps redirecting; no unencrypted route is served. (demonstration)
+- **GW-7** Every answer over HTTPS carries `Strict-Transport-Security`, so a browser that has been here once comes back only over HTTPS. (not built)
 
 ## Not required
 

@@ -110,7 +110,7 @@ test('API-71 API-77 an event that cannot be stored is not acknowledged', async (
   assert.equal(finished.listenerCount('finish'), 0);
 });
 
-test('API-71 API-77 a stored event is acknowledged and processed only once the response has finished', async () => {
+test('API-71 API-92 a stored event is acknowledged and processed only once the response has finished', async () => {
   const { deliver, finished, calls } = webhook({
     processing: () => new Promise<void>(() => undefined),
   });
@@ -121,7 +121,7 @@ test('API-71 API-77 a stored event is acknowledged and processed only once the r
   assert.deepEqual(calls[1], ['process', 'evt_1']);
 });
 
-test('API-77 a failure to process is one fixed warning, with or without a logger', async () => {
+test('API-92 a failure to process is one fixed warning, with or without a logger', async () => {
   for (const logged of [true, false]) {
     const { deliver, finished, warnings } = webhook({
       processing: () => Promise.reject(new Error('SECRET')),

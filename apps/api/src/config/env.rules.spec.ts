@@ -37,7 +37,7 @@ test('API-5 API-6 an empty host or an unusable number of proxy hops is refused b
   assert.equal(readConfig({ API_TRUSTED_PROXY_HOPS: '1' }).trustedProxyHops, 1);
 });
 
-test('API-8 a retired setting that is present refuses startup by name, without its value', () => {
+test('API-5 API-6 a retired setting that is present refuses startup by name, without its value', () => {
   for (const name of [
     'OFFSCREEN_DOCUMENT_STORE',
     'OFFSCREEN_DOCUMENT_ROOT',

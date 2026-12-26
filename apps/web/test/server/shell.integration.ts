@@ -187,6 +187,15 @@ test('WEB-68 WEB-28 WEB-30 WEB-42 WEB-43 a page that fails after its header was 
   }
 });
 
+test('WEB-18 an operator page whose admission cannot be checked answers 200 and says only that', async ({
+  page,
+}) => {
+  api.adminStatus = 503;
+  const response = await page.goto(`${web.origin}/control`);
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('main')).toContainText('Control is unavailable');
+});
+
 test('WEB-68 a page that fails keeps the operator header', async ({ page }) => {
   api.adminStatus = 200;
   await open(page, '/control/u2');

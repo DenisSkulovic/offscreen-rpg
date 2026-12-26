@@ -157,7 +157,7 @@ describe('semantic tokens', () => {
     expect(block(css, '@theme {')).toContain('--font-sans:');
   });
 
-  it('DS-3 components use no raw color, palette color or arbitrary color value', () => {
+  it('DS-2 components use no raw color, palette color or arbitrary color value', () => {
     const raw =
       /#[0-9a-f]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\(|\b(bg|text|border|ring|outline|fill|stroke|from|to|via|shadow|decoration|accent|caret)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)\b/i;
     for (const source of componentSources) {
@@ -175,7 +175,7 @@ describe('color schemes', () => {
     expect(variant).toContain('@media (prefers-color-scheme: dark)');
   });
 
-  it('DS-5 sets color-scheme in each scheme', () => {
+  it('DS-4 sets color-scheme in each scheme', () => {
     expect(light['color-scheme' as string] ?? root).toMatch(
       /color-scheme:\s*light/,
     );
@@ -190,7 +190,7 @@ describe('color schemes', () => {
       expectContrast(tokens, textPairs, 4.5);
     });
 
-    it(`DS-7 input and ring reach 3:1 against surfaces in the ${name} scheme`, () => {
+    it(`DS-6 input and ring reach 3:1 against surfaces in the ${name} scheme`, () => {
       expectContrast(tokens, controlPairs, 3);
     });
   }
@@ -205,7 +205,7 @@ describe('display preferences', () => {
     }
   });
 
-  it('DS-10 follows prefers-contrast and the root setting', () => {
+  it('DS-8 DS-10 follows prefers-contrast and the root setting', () => {
     const variant = block(css, '@custom-variant high-contrast');
     expect(variant).toContain("[data-contrast='more']");
     expect(variant).toContain('@media (prefers-contrast: more)');
@@ -243,19 +243,19 @@ describe('display preferences', () => {
     }
   });
 
-  it('DS-11 stops animation and transition under the root motion setting', () => {
+  it('DS-8 DS-11 stops animation and transition under the root motion setting', () => {
     const rule = block(css, "[data-motion='reduce'] *");
     expect(rule).toMatch(/animation:\s*none !important/);
     expect(rule).toMatch(/transition:\s*none !important/);
   });
 
-  it('DS-12 hides decorative scenery when the root turns art off', () => {
+  it('DS-8 DS-12 hides decorative scenery when the root turns art off', () => {
     expect(block(css, "[data-art='off'] [data-scenery]")).toMatch(
       /display:\s*none !important/,
     );
   });
 
-  it('DS-13 lets an explicit root scheme override prefers-color-scheme', () => {
+  it('DS-8 DS-4 lets an explicit root scheme override prefers-color-scheme', () => {
     const variant = block(css, '@custom-variant dark');
     expect(variant).toContain("[data-theme='dark']");
     expect(variant).toContain(":not([data-theme='light']");

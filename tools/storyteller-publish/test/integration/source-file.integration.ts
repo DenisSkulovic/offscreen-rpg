@@ -1,4 +1,4 @@
-// Reading release files that change while they are read (PUB-3), on real files: the change is made
+// Reading release files that change while they are read (PUB-14), on real files: the change is made
 // at the moment the file is opened, or once it is open, so no case depends on timing.
 import assert from 'node:assert/strict';
 import fs, {
@@ -63,7 +63,7 @@ function changeFile(
   });
 }
 
-test('PUB-3 a file replaced between its check and its opening is refused', async () => {
+test('PUB-14 a file replaced between its check and its opening is refused', async () => {
   const { base, folder, file } = profileFolder();
   changeFile('before opening', () => {
     writeFileSync(join(base, 'other'), 'evil');
@@ -108,7 +108,7 @@ for (const [name, when, change, code] of [
     'read-error',
   ],
 ] as const) {
-  test(`PUB-3 a file resized ${name} is refused as ${code}`, async () => {
+  test(`PUB-14 a file resized ${name} is refused as ${code}`, async () => {
     const { folder, file } = profileFolder();
     changeFile(when, () => {
       change(file);

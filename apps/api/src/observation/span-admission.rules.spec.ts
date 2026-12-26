@@ -62,7 +62,7 @@ const requestSpan = (change?: (span: Span) => void, options?: Options) =>
     options,
   );
 
-test('API-51 only the exact request span is admitted', () => {
+test('API-62 only the exact request span is admitted', () => {
   assert.equal(isRequestSpan(requestSpan()), true);
 
   const other = trace.getTracer('other').startSpan('other', {}, ROOT_CONTEXT);
@@ -104,7 +104,7 @@ test('API-51 only the exact request span is admitted', () => {
   }
 });
 
-test('API-51 a joined parent, an abandoned request and a completed 5xx error are admitted, a completed span without status is not', () => {
+test('API-62 a joined parent, an abandoned request and a completed 5xx error are admitted, a completed span without status is not', () => {
   const remote = trace.setSpanContext(ROOT_CONTEXT, {
     traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
     spanId: '00f067aa0ba902b7',
@@ -168,7 +168,7 @@ const operationSpan = (
     options,
   );
 
-test('API-51 only the exact operation span is admitted', () => {
+test('API-62 API-91 only the exact operation span is admitted', () => {
   underRequest((under, parent) => {
     const admitted = (change?: (span: Span) => void, options?: Options) =>
       isOperationSpan(operationSpan(under, change, options));

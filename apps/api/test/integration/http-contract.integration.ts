@@ -74,7 +74,7 @@ test('API-10 no trailing-slash, letter-case or HEAD alias of a route exists', as
   });
 });
 
-test('API-15 an anonymous request is refused for its session before its parameters are validated', async () => {
+test('API-16 an anonymous request is refused for its session before its parameters are validated', async () => {
   await withApi(async ({ call }) => {
     const response = await call(
       '/api/collections/not-a-uuid/editions/x/documents',
@@ -84,7 +84,7 @@ test('API-15 an anonymous request is refused for its session before its paramete
   });
 });
 
-test('API-35 API-36 an /api response is not stored and carries the security headers', async () => {
+test('API-35 API-36 API-93 API-101 an /api response is not stored and carries the security headers', async () => {
   await withApi(async ({ call, signedIn }) => {
     const response = await call('/api/me', { headers: signedIn });
     assert.match(response.headers.get('cache-control') ?? '', /no-store/);

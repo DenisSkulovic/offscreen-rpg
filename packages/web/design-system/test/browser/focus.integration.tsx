@@ -1,5 +1,5 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { FirstRead, NextPage } from '../../src';
@@ -66,3 +66,30 @@ it('DS-54 Try again keeps the focus while the read starts over', async () => {
   expect(again).toHaveAttribute('aria-disabled', 'true');
   expect(again).toHaveFocus();
 });
+
+it.fails(
+  'DS-64 a read that succeeds after Try again keeps the focus in its region',
+  async () => {
+    const region = (content: ReactNode) => (
+      <section aria-label="Story">{content}</section>
+    );
+    const { rerender } = render(
+      region(
+        <FirstRead
+          failed
+          title="The story could not be loaded."
+          onRetry={() => Promise.resolve()}
+        >
+          <p>Loading</p>
+        </FirstRead>,
+      ),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    rerender(region(<p>The ferryman waits.</p>));
+    expect(
+      screen
+        .getByRole('region', { name: 'Story' })
+        .contains(document.activeElement),
+    ).toBe(true);
+  },
+);

@@ -215,7 +215,7 @@ test("API-65 Nest's signal ends what the stream opened", async () => {
   );
 });
 
-test('API-14 API-24 the stream query takes an owner tag and a canonical attempt and nothing else', () => {
+test('API-14 API-24 API-90 the stream query takes an owner tag and a canonical attempt and nothing else', () => {
   const schema = parameterSchema(DevEventsController, 'events', 2);
   assert.equal(schema.safeParse({ owner: 't' }).success, true);
   for (const query of [

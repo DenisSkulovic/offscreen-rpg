@@ -325,7 +325,7 @@ test('API-74 with its own Redis user the previews are received too, and ended be
   );
 });
 
-test('API-74 an unavailable Redis subscriber never stops the open or the close', async () => {
+test('API-94 an unavailable Redis subscriber never stops the open or the close', async () => {
   const { done } = dependencies();
   const { redis } = redisWithSubscriber({
     connect: () => Promise.reject(new Error('SECRET-CANARY')),
@@ -340,3 +340,7 @@ test('API-74 an unavailable Redis subscriber never stops the open or the close',
   ]);
   assert.equal(done.at(-1), 'temporal closed');
 });
+
+test.todo(
+  'API-96 the story services close while Redis has not answered or has fallen silent',
+);

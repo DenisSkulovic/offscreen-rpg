@@ -102,28 +102,39 @@ describe('suite', () => { before(() => block(600)); test('in suite', () => {}); 
 
 const OUTSIDE = 'outside its cases';
 
-test('CFG-12 CFG-15 CFG-28 CFG-29 what is over the limit fails the run and is named with its time, and a slow import is not counted', () => {
+test('CFG-12 CFG-15 CFG-29 a case over the limit fails the run and is named with its time', () => {
   const run = runBody(SLOW);
   refused(run, 'blocks', 'waits', 'hooks > slow around');
   assert.doesNotMatch(run.stderr, /quick: /);
+});
+
+test('CFG-12 CFG-28 many quick cases, a slow import and hooks within the limit pass', () => {
   accepted(runBody(QUICK));
+});
+
+test('CFG-28 CFG-29 hooks of a file over the limit fail the run and are named with their time', () => {
   refused(runBody(FILE_HOOKS), OUTSIDE);
 });
 
-test('CFG-13 neither a case, hook, file nor configuration raises the limit', () => {
-  const body = `vi.setConfig({ testTimeout: 5000 });
+const RAISED = `include: ['*.test.mjs'], testTimeout: 5000, hookTimeout: 5000, retry: 2,
+    maxWorkers: 8, reporters: ['dot']`;
+
+test.each([
+  ['configuration', `export default { test: { ${RAISED} } };`],
+  [
+    'configuration of a project',
+    `export default { test: { projects: [{ test: { name: 'unit', ${RAISED} } }] } };`,
+  ],
+])(
+  'CFG-13 neither a case, hook, file nor %s raises the limit',
+  (_where, config) => {
+    const body = `vi.setConfig({ testTimeout: 5000 });
     before(() => wait(600), 5000);
     test('raised', { timeout: 5000 }, () => wait(600));
     test('raised by its file', () => wait(600));`;
-  const settings = `include: ['*.test.mjs'], testTimeout: 5000, hookTimeout: 5000, retry: 2,
-    maxWorkers: 8, reporters: ['dot']`;
-  for (const config of [
-    `export default { test: { ${settings} } };`,
-    `export default { test: { projects: [{ test: { name: 'unit', ${settings} } }] } };`,
-  ]) {
     refused(runBody(body, config), 'raised', 'raised by its file', OUTSIDE);
-  }
-});
+  },
+);
 
 test('CFG-34 a case that waits is stopped at the limit', () => {
   const started = Date.now();
