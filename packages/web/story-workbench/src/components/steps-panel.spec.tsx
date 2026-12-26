@@ -268,13 +268,12 @@ describe('StepsPanel', () => {
   const panel = () => attemptRegion().parentElement;
 
   it.fails(
-    'SWB-29 shows the tokens, bookings and allowance of the attempt',
+    'SWB-29 shows the tokens, the reserved amount and the allowance of the attempt',
     () => {
       show();
       expect(panel()).toHaveTextContent(/input tokens/i);
       expect(panel()).toHaveTextContent(/output tokens/i);
       expect(panel()).toHaveTextContent(/reserved/i);
-      expect(panel()).toHaveTextContent(/booked/i);
       expect(panel()).toHaveTextContent(/allowance/i);
     },
   );
