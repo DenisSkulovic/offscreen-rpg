@@ -73,7 +73,8 @@ function refusedForExpiry(env: Settings): string[] {
     TEMPORAL_HISTORY_RETENTION: history,
     TEMPORAL_PAYLOAD_EXPIRY: payload,
   } = env;
-  if (history === undefined || payload === undefined) {
+  // A period the shape refused arrives here as its text: it is named already, and is not compared.
+  if (typeof history !== 'number' || typeof payload !== 'number') {
     return [
       ...(history === undefined ? ['TEMPORAL_HISTORY_RETENTION'] : []),
       ...(payload === undefined ? ['TEMPORAL_PAYLOAD_EXPIRY'] : []),
