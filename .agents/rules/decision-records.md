@@ -71,7 +71,7 @@ Links to the requirement headings and architecture views that carry the binding 
 
 - Keep a record to one decision. Two independent choices are two records.
 - Record the reasoning and leave out the full contract. A reader needs the requirement set and the architecture description for the result; the record links them under Realized in.
-- Leave out implementation detail, configuration, commands and construction standing ([DOC-42](../../docs/REQUIREMENTS.md#required-behavior)).
+- Leave out implementation detail, configuration, commands and construction standing ([DOC-65 to DOC-67](../../docs/REQUIREMENTS.md#invariants)).
 - Write the context as it was at the date of acceptance. Do not add later events to an accepted record.
 
 ## Lifecycle
@@ -102,7 +102,7 @@ The router lists every record with its number, title, status and scope ([DOC-46]
 
 An audit of `docs/decisions/`, or of one record, checks statements DOC-7 to DOC-10 and DOC-36 to DOC-46 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md). Report each failure as a finding: the file, the heading, the statement ID, the offending text and its target home under this rule. `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`, DOC-44 with `git log -p -- <file>`.
 
-**Search leads** for DOC-37, DOC-38 and DOC-42. Dispose of each hit, either as a finding or with the reason it is legitimate:
+**Search leads** for DOC-37, DOC-38, DOC-65 and DOC-66. Dispose of each hit, either as a finding or with the reason it is legitimate:
 
 ```bash
 rg -n -i '\b(historical|current standing|continuity note|retired|reset|proposed|draft|rejected)\b' docs/decisions

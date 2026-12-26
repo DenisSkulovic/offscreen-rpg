@@ -348,7 +348,7 @@ check_db() {
   )
 }
 
-# Every backing service at once (DEV-26, DEV-27), each through its own action and at the same time.
+# Every backing service at once (DEV-26, DEV-27, DEV-49), each through its own action and at the same time.
 OPTIONAL_SERVICES=(redis temporal objects observability phoenix)
 
 is_set_up() { [ "$1" = postgres ] || [ -e "$ROOT/.env.$1.ports" ] || [ -L "$ROOT/.env.$1.ports" ]; }
@@ -409,7 +409,7 @@ services_status() {
   done
 }
 
-# Looking at the data (DEV-22 to DEV-25): the login game_viewer can change nothing. Its password goes to the
+# Looking at the data (DEV-22 to DEV-25, DEV-38): the login game_viewer can change nothing. Its password goes to the
 # database and to the map's reader on stdin, never in argv.
 DATA_DIR="$ROOT/.offscreen-dev-runtime/data"
 TBLS_IMAGE='ghcr.io/k1low/tbls:v1.97.0@sha256:4d602901a7f47821735d4cf75faf528ee300c40a4ed56dcd88c4cabf8403d1c3'
@@ -789,7 +789,7 @@ case "$action" in
         (
           unset DEV_INSPECTORS PREVIEW_SUBSCRIBER_REDIS_URL
           load_role api
-          # Only the database address: the API's other secrets are not the tool's (DEV-28).
+          # Only the database address: the API's other secrets are not the tool's (DEV-42).
           keep_only PATH HOME DATABASE_URL
           exec node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development
         ) ;;

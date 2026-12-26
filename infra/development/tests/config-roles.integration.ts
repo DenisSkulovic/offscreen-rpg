@@ -27,7 +27,7 @@ const FILES = ROLES.map((role) => `.env.${role}`);
 
 const contents = (root: string) => FILES.map((name) => read(root, name));
 
-test('DEV-7 setup writes five private files and a host identity', () => {
+test('DEV-7 DEV-34 setup writes five private files and a host identity', () => {
   const root = checkout();
   setupHost(root, options());
   for (const name of FILES) {
@@ -61,7 +61,7 @@ test('DEV-7 setup refuses to adopt a host identity, and writes nothing', () => {
   assert.deepEqual(readdirSync(partial), ['.offscreen-dev-runtime']);
 });
 
-test('a configuration copied from another checkout is refused', () => {
+test('DEV-35 a configuration copied from another checkout is refused', () => {
   const root = dbOnly();
   const copy = checkout();
   for (const name of FILES) {
@@ -70,13 +70,13 @@ test('a configuration copied from another checkout is refused', () => {
   assert.throws(() => readRole(copy, 'web'), /another checkout/);
 });
 
-test('a role file others can read is refused', () => {
+test('DEV-35 a role file others can read is refused', () => {
   const root = dbOnly();
   chmodSync(join(root, '.env.web'), 0o644);
   assert.throws(() => readRole(root, 'web'), /group or others/);
 });
 
-test('a role file that is a symbolic link is refused', () => {
+test('DEV-35 a role file that is a symbolic link is refused', () => {
   const root = dbOnly();
   rmSync(join(root, '.env.web'));
   symlinkSync(join(dbOnly(), '.env.web'), join(root, '.env.web'));

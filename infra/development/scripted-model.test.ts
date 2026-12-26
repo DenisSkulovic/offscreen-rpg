@@ -102,7 +102,7 @@ test('DEV-17 a continuation revises one of the documents and submits a different
   assert.notEqual(first.writes[0]?.content, second.writes[0]?.content);
 });
 
-test('DEV-16 DEV-17 without a call log a restarted writer does not repeat the opening', async () => {
+test('DEV-47 without a call log a restarted writer does not repeat the opening', async () => {
   const opening = await attempt(await startedAt(START), OPENING);
   const continuation = await attempt(
     await startedAt(START + 600),
@@ -126,11 +126,11 @@ async function usageOf() {
 
 const TOKENS = { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7 };
 
-test('DEV-16 the reply states its cost', async () => {
+test('DEV-48 the reply states its cost', async () => {
   assert.deepEqual(await usageOf(), { ...TOKENS, cost: 0.000001 });
 });
 
-test('DEV-16: the reply omits its cost when told to', async () => {
+test('DEV-48 the reply omits its cost when told to', async () => {
   vi.stubEnv('OFFSCREEN_E2E_MODEL_NO_COST', '1');
   assert.deepEqual(await usageOf(), TOKENS);
 });

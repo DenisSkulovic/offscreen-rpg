@@ -1,92 +1,225 @@
-# Development Grafana group requirements
+# infra/platform/observability/dev requirements
 
-Component requirements of the development observability group (the Collector, Prometheus, Loki, Tempo and Grafana in [`compose.observability.yaml`](../../../../compose.observability.yaml), their configuration in this directory, the dashboards in [`../dashboards/shared/`](../dashboards/shared/), `pnpm dev:service observability` and export activation in `pnpm dev`), ID prefix `OBG`. **Owns:** receiving, admitting, storing and showing the telemetry of the applications running from this checkout, and the commands that operate the group. **Does not own:** what each application sends and the bounds on its values (each application's requirements and the [observability package](../../../../packages/foundation/observability/REQUIREMENTS.md)), the Storyteller's agent traces ([Phoenix](../../../development/README.md)), the release observability stack ([release requirements](../../../kubernetes/platform/observability/REQUIREMENTS.md)), or the platform-wide guarantees ([observability and operability](../../../../docs/system/observability-and-operability.md)). Operating steps are in the [development observability guide](../../../../docs/guides/development-observability.md).
+- **ID prefix:** `OBG`
+- **Kind:** infrastructure unit
+- **Owns:** letting in, storing and showing the logs, traces and metrics of the applications that run from one checkout, reading them from the terminal, and whether `pnpm dev` lets the applications send.
+- **Does not own:** what each application sends and the values in it ([Observability](../../../../packages/foundation/observability/REQUIREMENTS.md) and each application), setting up, starting and stopping the group, its secrets, its memory limits and its data ([development services](../../../development/REQUIREMENTS.md)), [Phoenix](../phoenix/REQUIREMENTS.md), and collecting in the release ([release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md)).
 
 ## Purpose
 
-Let a developer see what the API, Web and Worker running from this checkout are doing, through logs, metrics, traces and dashboards on their own machine, without the group ever being needed for the applications to run ([telemetry](../../../../docs/system/observability-and-operability.md#telemetry)).
+This group shows a developer, on their own computer, what the API, Web and the Worker of a checkout did and how they are doing ([telemetry](../../../../docs/system/observability-and-operability.md#telemetry)).
+It is a Collector that lets signals in, Prometheus for metrics, Loki for logs, Tempo for traces, and Grafana that shows them.
+Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQUIREMENTS.md), [Web](../../../../apps/web/REQUIREMENTS.md) and the [Worker](../../../../apps/worker/REQUIREMENTS.md), which send to it.
+
+## Promises
+
+- **OBG-P1** **A developer can see what a run did.** What the API, Web and the Worker, which does the long work, noted down, what each did one after the other and how long it took, and their measurements are in one place. A line of the log leads to what happened around it, and ready-made pages show whether things go well. That the Worker's page is right while a Worker runs is not seen yet.
+  For: [useful diagnostic coverage and navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry), [runtime evidence](../../../../.agents/rules/runtime-evidence.md#which-source-answers-which-question), [observe the local system](../../../../docs/guides/development-observability.md), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-53), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-45), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-39, WRK-64).
+- **OBG-P2** **A coding agent can ask as well.** It reads the same logs, steps and measurements from the terminal, without a password, and can change nothing. It gets the newest part of a long answer; that it is told so, and that a too long answer is refused in clear words, is not built yet.
+  For: [runtime evidence](../../../../.agents/rules/runtime-evidence.md#how), [reading from a terminal](../../../../docs/guides/development-observability.md#reading-from-a-terminal).
+- **OBG-P3** **Nothing is let in that nobody has looked at.** What an application may send is written down here by name. Anything else is left out whole, and the developer sees how much.
+  For: [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants), [no private content in ordinary telemetry](../../../../docs/system/privacy-and-data-lifecycle.md#invariants).
+- **OBG-P4** **Only the developer gets in, and nothing gets out by itself.** Looking needs a password, and what is stored cannot be reached from outside. The group reports nothing about itself to its makers. That the store of traces has no way to the internet at all is not built yet.
+  For: [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation).
+- **OBG-P5** **No figure pretends.** What was not measured shows as missing and never as zero, and what the group itself left out or lost is counted.
+  For: [honest observations](../../../../docs/system/observability-and-operability.md#invariants).
+- **OBG-P6** **It takes a limited share of the computer.** Old data goes by itself, and a flood of signals is turned away before the memory is full. How much memory the group needs together was never measured.
+  For: [telemetry cannot exhaust resources](../../../../docs/system/performance-and-capacity.md#invariants), [bounded workstation resources](../../../../docs/decisions/0013-opentelemetry.md#decision-drivers).
+- **OBG-P7** **The applications do not need it.** They start with the group or without it, and when `pnpm dev` runs without it, a line says so. Where the group was never set up, that line is missing.
+  For: [optional activation](../../../../docs/system/observability-and-operability.md#telemetry), [telemetry never changes an outcome](../../../../docs/system/observability-and-operability.md#invariants).
+- **OBG-P8** **The rehearsal of the release can be watched too.** A second copy of the group shows the release that runs on the same computer, and keeps its records when that release is deleted. This is not built yet.
+  For: [release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md) (OBR-3, OBR-7), [Kind](../../../kind/REQUIREMENTS.md), [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation).
+
+## Interface
+
+### Offers
+
+| Name                                                                                 | Kind      | Statements                                                                                  |
+| ------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------- |
+| `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs`        | command   | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54](../../../development/REQUIREMENTS.md) |
+| `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>` | command   | OBG-38, OBG-46, OBG-49                                                                      |
+| Grafana, on `127.0.0.1`                                                              | interface | OBG-11 to OBG-17, OBG-32                                                                    |
+| OTLP over gRPC, on `127.0.0.1`                                                       | interface | OBG-1, OBG-3 to OBG-5, OBG-37                                                               |
+| What each application may send, in [`collector.yaml`](collector.yaml)                | contract  | OBG-3, OBG-4, OBG-37, OBG-41                                                                |
+
+### Errors
+
+Every refusal is one line that begins with `dev:`, and ends the command with a status other than zero. Those of setup, start and stop are in the [development services](../../../development/REQUIREMENTS.md#errors).
+
+| Error                                                      | Means                                                 | What changed             | Statements |
+| ---------------------------------------------------------- | ----------------------------------------------------- | ------------------------ | ---------- |
+| `the observability group is not ready: <members>`          | These members did not answer in time                  | The group stays as it is | OBG-20     |
+| `the backend refused the query as malformed (HTTP 400); …` | The expression is wrong                               | Nothing                  | OBG-38     |
+| `observability export is off (…); starting without it`     | No refusal: the application starts, and sends nothing | Nothing                  | OBG-24     |
+
+### Configuration
+
+| Setting                                                                                 | Required | Checked by      | Statements           |
+| --------------------------------------------------------------------------------------- | -------- | --------------- | -------------------- |
+| `collector.yaml`, `loki.yaml`, `tempo.yaml`, `prometheus.yaml` and `provisioning/` here | Yes      | Each member     | OBG-3, OBG-9, OBG-12 |
+| `OTEL_SDK_DISABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `DEPLOYMENT_ENVIRONMENT`, handed on | No       | The application | OBG-24               |
 
 ## Required behavior
 
-**Ingress.** Constrained by [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation).
+### Way in and out
 
-- **OBG-1** The group publishes exactly two host ports, both on `127.0.0.1`: OTLP/gRPC into the Collector and Grafana's HTTP interface. Prometheus, Loki and Tempo are reachable only inside the group.
-- **OBG-2** The Collector accepts OTLP/gRPC from this machine without TLS or client credentials.
+Constrained by [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation).
 
-**Admission.** Constrained by [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants). The interface specification of what each producer may send is the admission configuration in [`collector.yaml`](collector.yaml).
+- **OBG-1** The group publishes exactly two ports: the Collector's, for OTLP over gRPC, and Grafana's.
+  Prometheus, Loki and Tempo are reachable only inside the group. (for OBG-P4)
+- **OBG-50** Tempo is attached only to a network that has no route outside the group. (not built)
+  Without it, traces could leave the computer. (for OBG-P4)
+- **OBG-43** No member downloads anything when it starts, looks for updates or reports its use to its makers. (inspection) (for OBG-P4)
 
-- **OBG-3** A signal is admitted only from an enrolled producer (`game-api`, `game-web`, `game-worker`) whose resource names the deployment `development` and a UUID `service.instance.id`. Any other signal is dropped.
-- **OBG-4** For each producer, only its declared log messages, metric names and span instrumentation scopes are admitted, each with only its declared attribute keys. A log record, metric point or span with an undeclared name or key is dropped whole, never stripped and kept.
-- **OBG-5** Admission does not depend on the version of the instrumentation library that produced a signal.
-- **OBG-6** Before storage, resource attributes other than `service.name`, `service.instance.id` and `deployment.environment.name` are removed.
-- **OBG-7** Every dropped log record, metric point and span is counted per signal, and the Telemetry dashboard shows the counts.
-- **OBG-30** `game-web` declares its request duration metric, its browser Core Web Vitals metrics, its request failure and browser error log records, and the spans of its server requests and of its calls to the API, so that the Web's diagnostics ([WEB-40 to WEB-42, WEB-54](../../../../apps/web/REQUIREMENTS.md)) are admitted.
+### What is let in
 
-- **OBG-37** `game-worker` declares the log records of its units ([WRK-37](../../../../apps/worker/REQUIREMENTS.md#required-behavior)) and of ended Storyteller attempts ([WRK-64](../../../../apps/worker/REQUIREMENTS.md#required-behavior)), and the spans of its units, of Storyteller attempts and tool calls ([SP-223](../../../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry)) and of model calls ([MEX-53](../../../../packages/ai/model-execution/REQUIREMENTS.md#best-effort)), so that a Storyteller attempt's trace and end record are admitted. Story and attempt ids are span attributes and log fields only, never metric attributes or Loki index labels.
-- **OBG-39** `game-api` and `game-worker` declare the metrics of the memory caches ([CA-44 to CA-46](../../../../packages/foundation/cache/REQUIREMENTS.md#memory-cache)), each with the cache's name and, for requests, the outcome.
-- **OBG-40** `game-api` and `game-worker` declare the duration metric of object storage calls ([OBJ-45 to OBJ-47](../../../../packages/foundation/object-storage/REQUIREMENTS.md#measurement)), with the operation and the outcome.
+Constrained by [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants). The interface specification of what each application may send is [`collector.yaml`](collector.yaml).
 
-**Storage.** Constrained by [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants).
+- **OBG-3** A signal is let in only from `game-api`, `game-web` or `game-worker`, and only when it names the deployment `development` and a UUID as `service.instance.id`.
+  Any other signal is dropped, and any further attribute of the sender is removed.
+  Without it, a new version of a library could store the names of the machine and its user. (for OBG-P3)
+- **OBG-4** For each application, only its declared log messages, names of metrics and libraries that make spans are let in, each with only its declared attribute keys.
+  Anything with an undeclared name or key is dropped whole, never stripped and kept.
+  Without it, a value that nobody examined could be stored. (for OBG-P3)
+- **OBG-5** Whether a signal is let in does not depend on the version of the library that made it.
+  Without it, an update of a library would silence an application. (for OBG-P1)
+- **OBG-37** Declared is what the applications promise to send: WEB-40 to WEB-42 and WEB-54 for `game-web`, and WRK-37, WRK-64, SP-223 and MEX-53 for `game-worker`.
+  For `game-api` and `game-worker`, that is also CA-44 to CA-46 and OBJ-45 to OBJ-47.
+  Without it, an attempt of an agent or a slow page would leave no trail. (for OBG-P1)
+- **OBG-41** The identifier of a single piece of work, an attempt, a request or a trace is declared for spans and log records only, never as an attribute of a metric. (inspection)
+  Without it, every piece of work would add series of its own until the memory is used up. (for OBG-P6)
 
-- **OBG-8** Admitted metrics are stored in Prometheus, logs in Loki and spans in Tempo. Loki indexes logs only by service and deployment; trace and request ids are structured metadata, never index labels.
-- **OBG-9** Each backend deletes data older than its retention.
-- **OBG-10** The group's data lives in volumes of this checkout's Compose project; stopping or restarting the group keeps it.
+### Storage
 
-**Grafana.** Constrained by [navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry) and [honest observations](../../../../docs/system/observability-and-operability.md#invariants).
+- **OBG-8** Metrics are stored in Prometheus, logs in Loki and spans in Tempo.
+  Loki indexes logs only by service and deployment; trace and request identifiers are kept beside the line, never as index labels. (for OBG-P1, OBG-P6)
+- **OBG-9** Each of the three deletes what is older than the time under [Owned data](#owned-data). (for OBG-P6)
 
-- **OBG-11** Every Grafana interface requires a login. There is no anonymous access and no sign-up. The administrator password is generated for this checkout at setup and kept in a file only its owner can read.
-- **OBG-12** Grafana starts with the group's three data sources and its dashboards provisioned and not editable in the interface, and downloads nothing at startup (inspection: plugin preinstall and update checks are off).
-- **OBG-13** From a log record that carries a trace id, Grafana opens that trace.
-- **OBG-14** The Overview dashboard shows whether runtime data is fresh, whether each backend is up, the API's request rate, server errors and latency by route, and the Worker's Activity durations, failures and business outcomes.
-- **OBG-31** The Overview dashboard shows the Web's request rate, server errors and latency by route template, and its Core Web Vitals at the 75th percentile by route template.
-- **OBG-15** The Node runtime dashboard shows, per process, event loop utilization, heap use, database pool connections, limits and waiting callers, and query rate and latency.
-- **OBG-16** The Telemetry dashboard shows, per signal (logs, metrics and spans), how much the Collector received, dropped and exported.
-- **OBG-17** Every dashboard query runs without error against the group, and a series with no data shows as no data, never as zero.
-- **OBG-32** The Overview dashboard shows, for each Worker role and source, the units in flight against the cap, the units ended by outcome including dead-lettered ones, their duration and wait before starting, and the drain duration and units stopped at the end of a drain ([WRK-13, WRK-39, WRK-40](../../../../apps/worker/REQUIREMENTS.md#required-behavior)). (not built: the panels exist, but have not been shown with a running Worker's data)
+### Grafana
 
-**Operation.** Constrained by [operator control](../../../../docs/system/observability-and-operability.md#operator-control) and the [infrastructure lifecycle](../../../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
+Constrained by [navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry).
 
-- **OBG-18** `setup <otlp-port> <grafana-port>` writes this checkout's ports and Grafana credential to private files and changes nothing in Docker. If either file exists, or the two ports are equal or collide with a port this checkout already uses, it refuses and writes nothing.
-- **OBG-19** The group belongs to this checkout when its Compose project has this checkout's project name and every container of that project was created from this checkout's directory. Every command refuses a project of that name created elsewhere and never stops, removes, adopts or changes it.
-- **OBG-20** `up` creates the group, or starts this checkout's existing group, and succeeds only when Grafana, each of its three data sources and the Collector answer as ready. If one does not within the start bound, `up` names it and leaves the group in place.
-- **OBG-21** If Docker's free disk is below the activation threshold, `up` refuses before it creates or starts anything ([telemetry cannot exhaust resources](../../../../docs/system/performance-and-capacity.md#invariants)). (not built)
-- **OBG-22** `ps` and `logs` only read. `stop` stops the members and keeps their data. `restart` restarts every member, and the restarted group uses the configuration and dashboard files currently in the checkout.
-- **OBG-23** No command removes a container or volume, prunes, or pulls an image. (inspection)
+- **OBG-11** Every Grafana interface requires a login; there is no anonymous access and no sign-up. (for OBG-P4)
+- **OBG-12** Grafana starts with the group's three data sources and its dashboards, which cannot be changed in the interface. (for OBG-P1)
+- **OBG-13** From a log record that carries a trace id, Grafana opens that trace. (for OBG-P1)
+- **OBG-14** The Overview dashboard shows whether runtime data is fresh, whether each store is up, and for the API and Web the request rate, server errors and latency by route; for Web also its Core Web Vitals at the 75th percentile.
+  It also shows how long the Worker's Activities took, which failed, and how the attempts of WRK-64 ended. (for OBG-P1)
+- **OBG-32** For each Worker role and source, the Overview dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built) (for OBG-P1)
+- **OBG-15** The Node runtime dashboard shows, for each process, event loop utilization, heap use, database pool connections, limits and waiting callers, and query rate and latency. (for OBG-P1)
+- **OBG-16** The Telemetry dashboard shows, for each kind of signal (logs, metrics and spans), how much the Collector received, dropped and exported; every dropped log record, metric point and span counts. (for OBG-P3, OBG-P5)
+- **OBG-17** Every dashboard query runs without error against the group, and a series with no data shows as no data, never as zero. (for OBG-P5)
 
-**Query.** Constrained by [navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry); for a developer or coding agent that reads no Grafana credential.
+### Ready and up to date
 
-- **OBG-38** `query <logs|traces|trace|metrics> <expression>` reads this checkout's running group from inside it and prints the backend's JSON answer: for `logs` a LogQL query over the last 24 hours, newest first, at most 200 lines; for `traces` a TraceQL search over the last 24 hours, at most 50 traces; for `trace` the trace with that 32-hex-digit id; for `metrics` a PromQL instant query. An answer over 2 MB is refused with a request to narrow the query, never cut, and a query the backend rejects as malformed is reported as such. It only reads, uses no credential and publishes no port (OBG-1). Another kind, an empty expression, a malformed trace id or extra arguments are refused before any Docker call, and a group created elsewhere is refused (OBG-19).
+- **OBG-20** The group counts as ready only when Grafana, each of its three data sources and the Collector answer as ready, and the command that starts it names those that do not (DEV-3).
+  Without it, an empty page would look like a run that did nothing. (for OBG-P1)
+- **OBG-44** After `restart`, the group uses the configuration and dashboard files that are now in the checkout.
+  Without it, a signal that was just declared would still be dropped. (for OBG-P1)
 
-**Activation.** Constrained by [optional activation](../../../../docs/system/observability-and-operability.md#telemetry).
+### Asking from the terminal
 
-- **OBG-24** When this checkout's group is running, `pnpm dev` starts the API, Web and Worker with export enabled to its OTLP port and the deployment `development`. Otherwise it starts them with export off and prints one line saying so; neither case stops an application from starting.
-- **OBG-25** The applications receive only the telemetry configuration: never a Grafana credential.
+- **OBG-38** `query <logs|traces|trace|metrics> <expression>` prints the JSON answer of this checkout's group: from the last 24 hours the newest 200 log records for LogQL or up to 50 traces for TraceQL, one trace by its id, or present values for PromQL.
+  It only reads and uses no credential, and it refuses what is malformed. (for OBG-P2)
+- **OBG-49** An answer that reaches 200 log records or 50 traces says that there may be more. (not built)
+  Without it, a reader would take a part for the whole. (for OBG-P2)
+- **OBG-46** An answer over 2 MB is refused with a request to narrow the query, and never cut. (not built) (for OBG-P2)
 
-**Release instance.** Constrained by [release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md): telemetry of the Kind environment is kept outside its cluster.
+### Sending or not
 
-- **OBG-33** A second instance of the group, the release instance, runs from the same Compose file, configuration and dashboards under its own project name and volumes, and is the telemetry backend of the Kind environment (OBR-3). (inspection) (not built)
-- **OBG-34** The release instance admits the same producers and vocabularies as the development instance, with the deployment `release` in place of `development` (OBG-3). (demonstration) (not built)
-- **OBG-35** The release instance accepts OTLP only from the Kind cluster's Docker network and publishes only Grafana, on `127.0.0.1`; while the Kind cluster does not exist, it receives nothing. (demonstration) (not built)
-- **OBG-36** Deleting the Kind cluster leaves the release instance and its data unchanged. (demonstration) (not built)
+Constrained by [optional activation](../../../../docs/system/observability-and-operability.md#telemetry).
+
+- **OBG-24** When this checkout's group runs, `pnpm dev` starts the API, Web and the Worker with export enabled to its OTLP port and the deployment `development`.
+  Otherwise it starts them with export off, and where the group was set up one line says so.
+  Neither case stops an application from starting. (for OBG-P1, OBG-P7)
+- **OBG-47** Where the group was never set up, a line says that export is off, too. (not built)
+  Without it, an agent looks for a run that nothing recorded. (for OBG-P7)
+
+### The copy for the release
+
+Constrained by [release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md): telemetry of the Kind environment is kept outside its cluster.
+
+- **OBG-33** A second instance of the group, the release instance, has its own project name and volumes and receives the telemetry of the Kind environment (OBR-3).
+  It runs from the same files and admits the same, with the deployment `release`.
+  Deleting the Kind cluster leaves it and its data unchanged. (demonstration) (not built) (for OBG-P8)
+- **OBG-35** The release instance accepts OTLP only from the Kind cluster's Docker network and publishes only Grafana, on `127.0.0.1`; while the Kind cluster does not exist, it receives nothing. (demonstration) (not built) (for OBG-P4, OBG-P8)
+
+## Services
+
+None: the group is Compose and configuration, and its commands are part of the [launcher](../../../development/README.md).
+
+## Files
+
+None: the unit has no `src/`; the [README](../README.md#source-map) of the folder above says what each file is for.
+
+## Owned data
+
+`<project>` is the name of the checkout's Compose project.
+
+| Data                                                                    | Kept until                             | Erased by                                      | Statements                                             |
+| ----------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
+| Volume `<project>_obs-metrics`                                          | 7 days old, or more than 3 GB together | Prometheus                                     | OBG-9                                                  |
+| Volumes `<project>_obs-logs`, `<project>_obs-traces`                    | 72 hours old                           | Loki, Tempo                                    | OBG-8, OBG-9                                           |
+| Volume `<project>_obs-grafana`: Grafana's own settings and its password | Somebody deletes it                    | The developer, by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
 
 ## Invariants
 
-- **OBG-26** An unhealthy, stopped or absent backend never stops the Collector from accepting signals, and never affects the applications ([telemetry never changes an outcome](../../../../docs/system/observability-and-operability.md#invariants)).
+- **OBG-26** While one store is down, signals for the others still arrive. (for OBG-P1)
 
 ## Bounds
 
-- **OBG-27** **Limit:** every member runs under a memory ceiling, and the Collector refuses new data when it reaches its own memory limit (inspection: `memory_limiter`).
-- **OBG-28** **Objective:** the group's steady memory is at most 1.25 GiB in total, sampled while the applications run ordinary local traffic. (demonstration) (not built: never measured)
-- **Policy:** memory ceilings: `deploy.resources.limits` in [`compose.observability.yaml`](../../../../compose.observability.yaml); Collector memory limit, export queues and timeouts: [`collector.yaml`](collector.yaml); retention: Prometheus flags in the Compose file, [`loki.yaml`](loki.yaml) and [`tempo.yaml`](tempo.yaml); start bound: [`infra/development/observability-group.ts`](../../../development/observability-group.ts); the free-disk threshold of OBG-21 is not built.
+- **OBG-48** **Limit:** the Collector refuses new data when it reaches a limit of memory of its own, which is below that of its container (DEV-4). (inspection)
+  Without it, a flood of signals would end the Collector and lose what it holds. (for OBG-P6)
+- **OBG-28** **Objective:** the group's steady memory is at most 1.25 GiB in total, sampled while the applications run ordinary local traffic. (demonstration) (not built) (for OBG-P6)
+
+| Policy value                       | Value                                                                                                                                            | Serves         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| Collector memory, queues, timeouts | [`collector.yaml`](collector.yaml)                                                                                                               | OBG-29, OBG-48 |
+| Retention                          | Prometheus flags in [`compose.observability.yaml`](../../../../compose.observability.yaml), [`loki.yaml`](loki.yaml), [`tempo.yaml`](tempo.yaml) | OBG-9          |
+| Reach of a query                   | [`observability-query.ts`](../../../development/observability-query.ts)                                                                          | OBG-38, OBG-49 |
 
 ## Best effort
 
-- **OBG-29** The Collector exports to each backend through a bounded queue with bounded retries; when the queue is full or the retries end, the data is dropped and counted. Nothing is persisted for redelivery ([best effort](../../../../docs/system/observability-and-operability.md#best-effort)).
+- **OBG-29** The Collector sends to each backend through a bounded queue with bounded retries; when the queue is full or the retries end, the data is dropped and counted.
+  Nothing is stored for a later delivery. (inspection) (for OBG-P5, OBG-P6)
+
+## Concerns
+
+| Concern                   | Answer                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| Authorization             | OBG-1, OBG-11; `query` needs the right to use Docker on this computer.                            |
+| Untrusted input           | OBG-3, OBG-4, OBG-38                                                                              |
+| Secrets and personal data | OBG-3, OBG-4, OBG-50; that declared values hold no private word is each application's duty.       |
+| Concurrent calls          | None: two commands at once meet in Docker Compose, which leaves the group as the definition says. |
+| Repetition and retry      | OBG-20, OBG-29                                                                                    |
+| A dependency fails        | OBG-20, OBG-24, OBG-26, OBG-29                                                                    |
+| Atomicity                 | OBG-4                                                                                             |
+| Retention and erasure     | OBG-9; the volumes by [DEV-50](../../../development/REQUIREMENTS.md).                             |
+| Telemetry                 | OBG-16, OBG-43                                                                                    |
+| Paid or external calls    | None: the group calls nothing outside itself.                                                     |
 
 ## Not required
 
-- Bounding the values producers send (routes, codes, outcomes, counts): each producer's requirements.
-- Transport encryption or client authentication on loopback, and isolation from other users of the same machine ([security boundaries](../../../../docs/system/security-boundaries.md#development-and-release-separation)).
-- Monitoring Grafana's own internals, alerting, and quotas on volume size (retention bounds the data).
-- Recreating, resetting or deleting the group or its data: done with Docker directly, by the developer.
-- Lossless telemetry, durable queues or exact totals.
+- Bounding the values that applications send, such as routes, codes and outcomes: each application's requirements.
+- Encryption or a credential between programs of this machine, and isolation from its other users ([development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation)).
+- Watching Grafana itself, alerting, and a limit on the size of the volumes of logs and traces: their retention bounds them.
+- Protecting a running application from a group that fails: the library does it ([telemetry never changes an outcome](../../../../docs/system/observability-and-operability.md#invariants), OBS-31).
+- Lossless telemetry, durable queues or exact totals ([observability and operability](../../../../docs/system/observability-and-operability.md#not-required)).
+
+## Open questions
+
+### Defects to fix
+
+Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
+
+- **Defect:** `query` stops at 200 log records or 50 traces without a word, so a coding agent may take a part for the whole. Decides: the tech lead, how. Waits: OBG-P2, OBG-49.
+- **Defect:** Tempo's network has a way to the internet, though the [system](../../../../docs/system/security-boundaries.md#development-and-release-separation) allows the trace store none. Only its own settings hold it back (OBG-43). Recommended: an internal network, as Phoenix has. Decides: the tech lead. Waits: OBG-P4, OBG-50.
+- **Defect:** an answer over 2 MB is refused with the words of a failed query, which send the reader to look at the group. One with characters of several bytes can even be cut and printed as if it were whole, because the launcher counts characters where it cut bytes. Decides: the tech lead, how. Waits: OBG-P2, OBG-46.
+- **Defect:** where the group was never set up, `pnpm dev` says nothing about export. The [runtime evidence rule](../../../../.agents/rules/runtime-evidence.md#how) already warns its readers of this. Decides: the tech lead. Waits: OBG-P7, OBG-47.
+
+### Questions for the owner
+
+None was found.
+
+### For the tech lead to find out
+
+- **Needs clarification:** what do the Worker's panels show with a running Worker, and how much memory does the group take then? One session with a working Worker answers both. Decides: the tech lead. Waits: OBG-28, OBG-32.

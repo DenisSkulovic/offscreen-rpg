@@ -52,15 +52,23 @@ function executionRef(): string {
   return `${workflowExecution.workflowId}/${workflowExecution.runId}`;
 }
 
-/** Runs one step under its execution. Heartbeats carry the Workflow's cancellation to the signal. */
+/**
+ * Runs one step under its execution. Heartbeats carry the Workflow's cancellation to the signal. A step
+ * that throws once it was stopped ends with the stop and keeps nothing of what it threw (SP-57, SP-64).
+ */
 async function runStep<T>(
   step: (executionRef: string, signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   const context = Context.current();
   const ref = executionRef();
-  return new ActivityHeartbeat(context).keepDuring(() =>
-    step(ref, context.cancellationSignal),
-  );
+  return new ActivityHeartbeat(context).keepDuring(async () => {
+    try {
+      return await step(ref, context.cancellationSignal);
+    } catch (error) {
+      context.cancellationSignal.throwIfAborted();
+      throw error;
+    }
+  });
 }
 
 export function createAttemptActivities({

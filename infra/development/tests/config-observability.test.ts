@@ -24,7 +24,7 @@ const OBS_ADMIN = '.env.observability.grafana';
 const setupGroup = (dir: string) =>
   setupService(dir, 'observability', '14317', '13300');
 
-test('OBG-11 OBG-18 setup writes the ports and a generated Grafana credential to private files, and nothing else', () => {
+test('DEV-7 DEV-34 setup writes the ports and a generated Grafana credential to private files, and nothing else', () => {
   const dir = dbOnly();
   const before = readdirSync(dir);
   const project = setupGroup(dir);
@@ -45,7 +45,7 @@ test('OBG-11 OBG-18 setup writes the ports and a generated Grafana credential to
   );
 });
 
-test('OBG-25 the ports role carries exactly the project and ports, and no role carries a Grafana credential', () => {
+test('DEV-42 the ports role carries exactly the project and ports, and no role carries a Grafana credential', () => {
   const dir = dbOnly();
   setupGroup(dir);
   assert.deepEqual(lines(dir, 'observabilityPorts'), [
@@ -71,7 +71,7 @@ test.each([
   ['17233', '13300', /other optional/],
   ['14317', '18233', /other optional/],
 ])(
-  'OBG-18 setup refuses equal ports and ports this checkout already uses, without writing: %s and %s',
+  'DEV-7 setup refuses equal ports and ports this checkout already uses, without writing: %s and %s',
   (otlpPort, grafanaPort, why) => {
     const dir = dbOnly();
     setupService(dir, 'temporal', '17233', '18233');
@@ -85,7 +85,7 @@ test.each([
 );
 
 test.each(['14317', '13300'])(
-  'OBG-18 another service cannot take the port %s of the group',
+  'DEV-7 another service cannot take the port %s of the group',
   (taken) => {
     const dir = dbOnly();
     setupGroup(dir);
@@ -93,8 +93,12 @@ test.each(['14317', '13300'])(
   },
 );
 
+test.todo(
+  'DEV-58 setup of every service refuses the health port of the Worker',
+);
+
 test.each([OBS_PORTS, OBS_ADMIN])(
-  'OBG-18 setup refuses when either file exists, without writing: %s',
+  'DEV-7 setup refuses when either file exists, without writing: %s',
   (name) => {
     const dir = dbOnly();
     write(dir, name, 'X=1\n');

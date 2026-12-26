@@ -98,7 +98,7 @@ test.each<[string, string, Change, RegExp]>([
     /not owned by this checkout \(mount source/,
   ],
 ])(
-  'a foreign engine, container, volume or script, or an unreadable Docker, is refused without any mutation: %s, %s',
+  'DEV-8 a foreign engine, container, volume or script, or an unreadable Docker, is refused without any mutation: %s, %s',
   async (_, action, docker, why) => {
     const launcher = await createLauncher();
     await launcher.refuses([action], why, { docker });
@@ -136,14 +136,14 @@ test.each<[string, string, Change]>([
     },
   ],
 ])(
-  'migrate and every API start need the one running healthy owned database on the configured port: %s, %s',
+  'DEV-12 migrate and every API start need the one running healthy owned database on the configured port: %s, %s',
   async (_, action, docker) => {
     const launcher = await createLauncher();
     await launcher.refuses([action], /PostgreSQL/, { docker });
   },
 );
 
-test('DEV-10 DEV-12 migrate hands the migrator only the migrator role plus the minimal host variables', async () => {
+test('DEV-10 DEV-42 migrate hands the migrator only the migrator role plus the minimal host variables', async () => {
   const launcher = await createLauncher();
   const { log } = await launcher.succeeds(['migrate']);
   assert.match(log, /pnpm --filter @offscreen\/db build \[/);
@@ -166,7 +166,7 @@ test('DEV-10 DEV-12 migrate hands the migrator only the migrator role plus the m
   );
 });
 
-test('DEV-12 api-start admits the API role and identity in a clean child and runs node directly', async () => {
+test('DEV-42 api-start admits the API role and identity in a clean child and runs node directly', async () => {
   const launcher = await createLauncher();
   const { log } = await launcher.succeeds(['api-start']);
   assert.match(log, /^API-MAIN cwd=api argv=\[\] /m);
@@ -202,7 +202,7 @@ const activateAdmin = ({ tree }: Launcher) => {
   });
 };
 
-describe('with an active admin profile', () => {
+describe('DEV-42 with an active admin profile', () => {
   test('api-start runs the admin entry with the extra database URL only', async () => {
     const launcher = await createLauncher();
     activateAdmin(launcher);
@@ -285,7 +285,7 @@ test('DEV-25 connect says where the password is, shows it nowhere and keeps it',
   assert.equal(launcher.read(name).trim(), password);
 });
 
-test('DEV-12 DEV-13 web admits only its role after authenticated API readiness and starts Next directly', async () => {
+test('DEV-13 DEV-42 web admits only its role after authenticated API readiness and starts Next directly', async () => {
   const launcher = await createLauncher();
   await launcher.serveApi();
   const { log } = await launcher.succeeds(['web']);
@@ -336,7 +336,7 @@ test.each([
   },
 );
 
-test('DEV-12 dev checks the database, then hands the watch loop to turbo without credentials', async () => {
+test('DEV-12 DEV-42 dev checks the database, then hands the watch loop to turbo without credentials', async () => {
   const launcher = await createLauncher();
   const { log } = await launcher.succeeds(['dev']);
   assert.match(
@@ -358,7 +358,7 @@ test('DEV-12 dev checks the database, then hands the watch loop to turbo without
 
 // The one test of each command run from its inner script, which the public launcher normally cleans for.
 test.each(['dev.sh', 'dev-actions.sh'] as const)(
-  'inherited inspection settings reach neither the API nor Web: %s',
+  'DEV-45 inherited inspection settings reach neither the API nor Web: %s',
   async (script) => {
     const launcher = await createLauncher();
     await launcher.serveApi();
@@ -384,7 +384,7 @@ test.each(['dev.sh', 'dev-actions.sh'] as const)(
   },
 );
 
-test('DEV-28 the tool that publishes storytellers receives the database address and no other secret of the API', async () => {
+test('DEV-42 the tool that publishes storytellers receives the database address and no other secret of the API', async () => {
   const launcher = await createLauncher();
   launcher.setupPlay();
   const stripe = ['SECRET_KEY', 'WEBHOOK_SECRET', 'MEMBERSHIP_PRICE_ID'];
