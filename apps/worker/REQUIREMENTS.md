@@ -37,7 +37,7 @@ The first ten hold for any work. The last two are those of the one role that exi
 - **WRK-P11** **What a person erased does not live on in the background.** While a story is written, copies of its text lie in Temporal, the service that keeps track of the work, and in a storage for its long texts. In a release no story is written unless both are declared to drop them in time, 7 days after an erasure at the latest. The Worker asks Temporal whether that is so; nobody asks the storage yet.
   For: [the bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds), [histories lapse](../../docs/decisions/0016-histories-lapse.md#decision), [Temporal](../../infra/kubernetes/platform/temporal/REQUIREMENTS.md) (TMP-3), [object storage](../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) (OS-8).
 - **WRK-P12** **Everything that writes a story in the background runs here.** That is its passages, its pictures where they are offered, and the regular pass that finds what was left behind and replaces an estimated cost by the supplier's own figure. The text that the writing needs is there as long as it needs it, and whoever has the story open hears of a change.
-  For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-216, SP-221), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works).
+  For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-216, SP-221, SP-316), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works).
 
 ## Interface
 
@@ -270,7 +270,7 @@ An **attempt** is one try at writing a passage. **Recovery** is the regular pass
   The illustration Workflow is always registered; it never runs against a Worker without its Activities, because the API starts it only where illustrations are offered. (for WRK-P12)
 - **WRK-65** For each of its writer routes, the role gives Story Play's recovery the way to read that supplier's records, so that estimated costs are corrected from them ([MEX-55](../../packages/ai/model-execution/REQUIREMENTS.md)). (inspection) (for WRK-P12)
 - **WRK-66** `STORYTELLER_REVISION_CACHE`, `on` unless it says `off`, decides whether the process keeps built-in storytellers in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md)). (no reason found)
-- **WRK-71** The smallest drain deadline the role accepts lies above the longest try of a step of an attempt ([SP-258](../../packages/domain/story-play/REQUIREMENTS.md)), and not only above the deadline of the turn.
+- **WRK-71** The smallest drain deadline the role accepts lies above the longest try of a part of an attempt ([SP-258](../../packages/domain/story-play/REQUIREMENTS.md)), and not only above the deadline of the turn.
   Without it, WRK-20 would not hold for a model call that is settled after the deadline. (for WRK-P2)
 
 ### Who writes, live or scripted

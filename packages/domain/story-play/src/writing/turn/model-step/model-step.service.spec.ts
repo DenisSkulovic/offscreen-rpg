@@ -38,6 +38,8 @@ type Answer = Parameters<NonNullable<StepSource['onResult']>>[0];
 
 interface Case {
   readonly answer?: Answer;
+  /** What the turn is given of the call; a cancellation by default. */
+  readonly observed?: StepObservation;
   readonly fails?: Error;
   /** Text the model writes during the call. */
   readonly pieces?: readonly string[];
@@ -74,7 +76,10 @@ function stepOver(given: Case) {
   const admitted: unknown[] = [];
   const described: unknown[] = [];
   const read: unknown[] = [];
-  const observed: StepObservation = { kind: 'cancelled', code: 'cancelled' };
+  const observed: StepObservation = given.observed ?? {
+    kind: 'cancelled',
+    code: 'cancelled',
+  };
   const outer = new AbortController();
   const service = new ModelStepService(
     {
@@ -187,6 +192,17 @@ it('SP-202: a mode this Worker has no route for is refused', () => {
   }, /no live route/);
 });
 
+it('SP-332: the turn is given the accepted answer with the tokens the provider reported', async () => {
+  const observed: StepObservation = {
+    kind: 'answer',
+    text: 'The door opens.',
+    responseMessages: [],
+    usage: { inputTokens: 1200, outputTokens: 34 },
+  };
+  const { observation } = await stepOver({ observed }).generate();
+  assert.deepEqual(observation, observed);
+});
+
 it('SP-181 SP-207: the call is funded under the attempt’s permission, and each piece the model writes is offered to the preview as it arrives', async () => {
   const made = stepOver({
     pieces: ['The door ', 'opens.'],
@@ -214,7 +230,7 @@ it('SP-181 SP-207: the call is funded under the attempt’s permission, and each
   });
 });
 
-it('SP-181 MEX-58 a piece the host does not take is answered as refused, which turns the preview off', async () => {
+it('SP-331 MEX-58 a piece the host does not take is answered as refused, which turns the preview off', async () => {
   const made = stepOver({ pieces: ['The door '], taken: false });
   await made.generate();
   assert.deepEqual(made.answered, [false]);
@@ -307,13 +323,13 @@ it('SP-64 a step that finds the attempt withdrawn makes no model call', async ()
   assert.equal(made.funded.length, 0);
 });
 
-it('SP-64 a step stopped from outside answers nothing and ends with the reason it was stopped with', async () => {
+it('SP-301 a step stopped from outside answers nothing and ends with the reason it was stopped with', async () => {
   const reason = new Error('the Worker shuts down');
   const made = stepOver({ stoppedBy: reason });
   await assert.rejects(made.generate(), (error) => error === reason);
 });
 
-it('SP-64 a withdrawn attempt is answered as withdrawn, also when its run is stopped from outside', async () => {
+it('SP-301 a withdrawn attempt is answered as withdrawn, also when its run is stopped from outside', async () => {
   const made = stepOver({ withdrawn: true, stoppedBy: new Error('stopping') });
   assert.equal((await made.generate()).withdrawn, true);
 });

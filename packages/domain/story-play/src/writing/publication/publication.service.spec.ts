@@ -1,5 +1,5 @@
 // Specification: what publishing a sealed attempt reads, writes and refuses (SP-80, SP-81, SP-85,
-// SP-96, SP-164, SP-194, SP-204). Every dependency is a stub; the ending of the attempt itself is
+// SP-96, SP-164, SP-193, SP-204). Every dependency is a stub; the ending of the attempt itself is
 // AttemptService's and the SQL is proved in publication.integration.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -99,7 +99,7 @@ it('SP-80 SP-81 SP-83 a sealed proposal becomes the next passage of its story, w
   ]);
 });
 
-it('SP-237 publishing does not read the captured configuration', async () => {
+it('SP-234 publishing does not read the captured configuration', async () => {
   const { captured, saved } = await publish();
   assert.equal(saved.length, 1);
   assert.equal(captured.count, 0);
@@ -119,12 +119,12 @@ it('SP-204 nothing is written for a story that was erased, before or under the l
   assert.deepEqual([...under.saved, ...before.saved], []);
 });
 
-it('SP-194 a passage given inline is not read from the store', async () => {
+it('SP-193 a passage given inline is not read from the store', async () => {
   const { delivered } = await publish({ files: new Error('read the store') });
   assert.notEqual(delivered(), undefined);
 });
 
-it('SP-194 a passage file over the length limit is refused before the attempt is ended', async () => {
+it('SP-193 a passage file over the length limit is refused before the attempt is ended', async () => {
   const { outcome, delivered } = await publish({
     row: sealedRow({ proposal: { ...proposal, passage: { file: 'p.md' } } }),
   });
@@ -241,7 +241,7 @@ it('SP-63 SP-96 SP-81 the documents a publication created are classed, one it re
   assert.equal(Reflect.get(Object(saved[0]), 'libraryEdition'), 4);
 });
 
-it('SP-96 a publication past the spoiler bound, found under the lock, commits nothing', async () => {
+it('SP-330 a publication past the spoiler bound, found under the lock, commits nothing', async () => {
   const { outcome, committed, saved } = await publish({
     row: publishing('secret.md'),
     held: ['secret.md'],

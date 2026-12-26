@@ -114,7 +114,7 @@ it.each([
   },
 );
 
-it('SP-238 a step’s settings read the storyteller through the instance every other service uses', async () => {
+it('SP-239 a step’s settings read the storyteller through the instance every other service uses', async () => {
   const { db } = scriptedDatabase([
     {
       statement: 'from "story" where',

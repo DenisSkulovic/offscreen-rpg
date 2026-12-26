@@ -251,7 +251,7 @@ describe('durable recovery', () => {
   });
 
   // About 2.5 s: Temporal gives a lost Worker's attempt away only once its heartbeats have stopped.
-  it('SP-50 SP-57 SP-67 SP-260 an attempt whose Worker is lost in the middle is finished by another one, repeating no call and no write', async () => {
+  it('SP-50 SP-57 SP-58 SP-260 an attempt whose Worker is lost in the middle is finished by another one, repeating no call and no write', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await admit(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Survived.' }));

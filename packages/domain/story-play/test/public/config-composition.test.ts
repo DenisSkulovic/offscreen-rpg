@@ -41,7 +41,7 @@ it('SP-110 deadlines are judged by the present time unless the host gives a cloc
   assert.equal(clock().getTime(), 5_000);
 });
 
-it('SP-211 the scripted image is complete half a second after its submission', async () => {
+it('SP-310 the scripted image is complete half a second after its submission', async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: 1_000 });
   onTestFinished(() => {
     vi.useRealTimers();

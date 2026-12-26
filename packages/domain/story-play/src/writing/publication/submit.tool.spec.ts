@@ -114,7 +114,7 @@ const sound: CheckedSubmission = {
   },
 };
 
-it('SP-62 text with a NUL character is named and refused, and nothing is read', async () => {
+it('SP-292 text with a NUL character is named and refused, and nothing is read', async () => {
   const { outcome } = await submit({
     ...written,
     title: 'Night\0',
@@ -180,7 +180,7 @@ describe('the tool definitions the model receives', () => {
     says(field(submit, 'atHand'), /next passage/, /replaces the whole list/);
   });
 
-  it('SP-229 publish says that Library documents stay and only new or changed ones are published', async () => {
+  it('SP-287 publish says that Library documents stay and only new or changed ones are published', async () => {
     const schema = JSON.stringify((await sentTools()).get('submit'));
     assert.match(
       schema,
@@ -188,7 +188,7 @@ describe('the tool definitions the model receives', () => {
     );
   });
 
-  it('SP-229 the passage is said to be exactly what the participant reads', async () => {
+  it('SP-287 the passage is said to be exactly what the participant reads', async () => {
     const schema = JSON.stringify((await sentTools()).get('submit'));
     assert.match(
       schema,
@@ -196,7 +196,7 @@ describe('the tool definitions the model receives', () => {
     );
   });
 
-  it('SP-229 publish says the passage is not published', async () => {
+  it('SP-287 publish says the passage is not published', async () => {
     const schema = JSON.stringify((await sentTools()).get('submit'));
     assert.match(schema, /passage is kept by itself and is not published/);
   });

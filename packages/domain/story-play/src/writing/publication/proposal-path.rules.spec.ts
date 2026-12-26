@@ -48,7 +48,7 @@ describe('the changes of a proposal', () => {
     ['x'.repeat(400), /too long: at most 320 characters/],
     [Array(17).fill('p').join('/'), /too many parts: at most 16/],
   ] as const) {
-    it(`SP-62 names the field, the path and the rule for ${JSON.stringify(path.slice(0, 20))}`, () => {
+    it(`SP-294 names the field, the path and the rule for ${JSON.stringify(path.slice(0, 20))}`, () => {
       const [first, ...rest] = problems([path]);
       assert.deepEqual(rest, []);
       assert.ok(first !== undefined, 'no problem named');
@@ -57,7 +57,7 @@ describe('the changes of a proposal', () => {
     });
   }
 
-  it('SP-62 names every problem at once, in remove and atHand too', () => {
+  it('SP-293 names every problem at once, in remove and atHand too', () => {
     assert.deepEqual(
       problems(
         ['new.md', 'new.md', 'characters/keeper.md'],
@@ -75,7 +75,7 @@ describe('the changes of a proposal', () => {
     );
   });
 
-  it('SP-62 refuses a document that would also be a folder, unless the document goes', () => {
+  it('SP-294 refuses a document that would also be a folder, unless the document goes', () => {
     assert.deepEqual(problems(['places/quay.md']), [
       'publish: places is a document, so it cannot also be the folder of places/quay.md',
     ]);

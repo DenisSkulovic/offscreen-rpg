@@ -50,7 +50,7 @@ it('SP-39 an error that is no refusal is not answered as one', async () => {
   await assert.rejects(failing(new Error('a defect')), /a defect/);
 });
 
-it('SP-39 a transaction Usage refused and a lost commit are told apart', async () => {
+it('SP-271 a transaction Usage refused and a lost commit are told apart', async () => {
   const done = () => Promise.resolve('done');
   for (const reason of ['busy', 'transaction_failed'] as const) {
     const { config, usage } = configOver(scriptedDatabase().db);

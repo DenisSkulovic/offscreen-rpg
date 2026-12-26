@@ -60,7 +60,7 @@ const ENDS: Readonly<Record<TurnCode, TurnEnd>> = {
 /**
  * How the turn ended for its attempt. A failed model call says why better than the turn's code does.
  * Work that ran out (a limit, or a final step that did not submit, AGT-9) is an invalid proposal
- * only when the last submission was refused (SP-46).
+ * only when the last submission was refused (SP-275).
  */
 export function decideTurnEnd(facts: {
   readonly turnCode: TurnCode;

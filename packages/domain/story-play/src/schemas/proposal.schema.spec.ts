@@ -12,7 +12,7 @@ const base = {
   atHand: [],
 };
 
-it('SP-229 the bounds are no constraint of the tool call: a proposal beyond them still arrives', () => {
+it('SP-286 the bounds are no constraint of the tool call: a proposal beyond them still arrives', () => {
   const beyond = {
     ...base,
     passage: { text: 'x'.repeat(100_001) },

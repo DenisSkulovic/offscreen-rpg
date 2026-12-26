@@ -96,21 +96,21 @@ const promptOver = async (
   return h.inTx((tx) => h.answer.prompt(tx, ILLUSTRATION));
 };
 
-it('SP-216: the prompt is the published passage text behind a fixed prefix', async () => {
+it('SP-313: the prompt is the published passage text behind a fixed prefix', async () => {
   assert.equal(
     await promptOver('The fox crossed the river.'),
     'Illustration of this story passage: The fox crossed the river.',
   );
 });
 
-it('SP-216: control characters other than a line feed are replaced by spaces', async () => {
+it('SP-313: control characters other than a line feed are replaced by spaces', async () => {
   assert.equal(
     await promptOver('one\u0007two\nthree\u007Ffour'),
     'Illustration of this story passage: one two\nthree four',
   );
 });
 
-it('SP-216: a long passage is cut to the prompt bound at a character boundary', async () => {
+it('SP-313: a long passage is cut to the prompt bound at a character boundary', async () => {
   const prompt = await promptOver('é'.repeat(3000));
   assert.ok(prompt !== undefined);
   assert.ok(Buffer.byteLength(prompt, 'utf8') <= 2000);
@@ -118,7 +118,7 @@ it('SP-216: a long passage is cut to the prompt bound at a character boundary', 
   assert.ok(prompt.startsWith('Illustration of this story passage: éé'));
 });
 
-it('SP-216: a passage whose text is erased, blank or missing, or a record that is gone, gives no prompt', async () => {
+it('SP-313: a passage whose text is erased, blank or missing, or a record that is gone, gives no prompt', async () => {
   for (const [text, options] of [
     ['gone', { erasedText: true }],
     ['   \n ', {}],
@@ -129,7 +129,7 @@ it('SP-216: a passage whose text is erased, blank or missing, or a record that i
   }
 });
 
-it('SP-214: the lock is the story lock; a record that is gone has none to take', async () => {
+it('SP-312: the lock is the story lock; a record that is gone has none to take', async () => {
   const present = await answerOver('text');
   await present.inTx((tx) => present.answer.lock(tx, ILLUSTRATION));
   assert.deepEqual(present.access.locked, [STORY]);

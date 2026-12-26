@@ -21,7 +21,7 @@ it('SP-226 every call is counted, and as refused when its answer is recoverable 
   assert.deepEqual(tally.counts, { toolCalls: 7, refusedCalls: 3 });
 });
 
-it('SP-46 only a recoverable answer to submit leaves the turn ended on a refused submission', () => {
+it('SP-275 only a recoverable answer to submit leaves the turn ended on a refused submission', () => {
   const tally = new ToolCallTally();
   tally.countAnswered('write_file', 'recoverable');
   assert.equal(tally.endedOnRefusedSubmission, false);
@@ -33,7 +33,7 @@ it('SP-46 only a recoverable answer to submit leaves the turn ended on a refused
   assert.equal(tally.endedOnRefusedSubmission, true);
 });
 
-it('SP-46 a submission that never ran was not refused on its content; another unrun call changes nothing', () => {
+it('SP-275 a submission that never ran was not refused on its content; another unrun call changes nothing', () => {
   const tally = new ToolCallTally();
   tally.countAnswered('submit', 'recoverable');
   tally.countNeverRun('write_file');

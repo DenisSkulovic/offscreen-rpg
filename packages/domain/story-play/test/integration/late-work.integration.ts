@@ -209,7 +209,7 @@ describe('late work after erasure', () => {
     );
   });
 
-  it('SP-204 SP-72 a workspace revision races an erasure: no live text, the revision is not committed', async () => {
+  it('SP-319 SP-72 a workspace revision races an erasure: no live text, the revision is not committed', async () => {
     const { storyId, attemptId } = await admitted();
     const [step] = await h.rows<{ step_id: string }>(
       'select step_id from story_attempt where id = $1',
@@ -240,7 +240,7 @@ describe('late work after erasure', () => {
     assert.equal(await liveTexts(storyId), 0);
   });
 
-  it('SP-204 SP-57 a tool whose effect already happened races an erasure: the row has no result text and the agent receives cancelled', async () => {
+  it('SP-319 SP-57 a tool whose effect already happened races an erasure: the row has no result text and the agent receives cancelled', async () => {
     const { storyId, attemptId } = await admitted();
     const tool: StoryTool = {
       bind: () =>
@@ -275,7 +275,7 @@ describe('late work after erasure', () => {
     assert.equal(row?.result_text_id, null);
   });
 
-  it('SP-204 SP-59 a model input write races an erasure: no live input text and the model is never called', async () => {
+  it('SP-319 a model input write races an erasure: no live input text and the model is never called', async () => {
     const { storyId, attemptId } = await admitted();
     const storyteller = h.storyteller(submitting({ text: 'never asked' }));
     const held = await holdStory(h, storyId);

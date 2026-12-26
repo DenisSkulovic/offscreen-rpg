@@ -86,14 +86,14 @@ async function pass(
   return { outcome, cost, calls: usage.calls.length };
 }
 
-it('SP-221 a recovery pass corrects an estimated cost, also when attempt recovery fails', async () => {
+it('SP-316 a recovery pass corrects an estimated cost, also when attempt recovery fails', async () => {
   const done = await pass(suppliers, []);
   assert.deepEqual([done.outcome, done.cost], ['done', 300n]);
   const failed = await pass(suppliers, new Error('database down'));
   assert.deepEqual([failed.outcome, failed.cost], ['failed', 300n]);
 });
 
-it('SP-221 a host without a supplier reads and changes no cost', async () => {
+it('SP-316 a host without a supplier reads and changes no cost', async () => {
   for (const given of [undefined, []]) {
     assert.deepEqual(await pass(given, []), {
       outcome: 'done',
@@ -145,7 +145,7 @@ async function illustrationPass(
   return { outcome, started };
 }
 
-it('SP-221 a recovery pass starts each pending illustration again and works the disposal queue, up to the row limit', async () => {
+it('SP-221 SP-315 a recovery pass starts each pending illustration again and works the disposal queue, up to the row limit', async () => {
   for (const limits of [undefined, { rows: 7 }]) {
     assert.deepEqual(await illustrationPass(limits, () => Promise.resolve()), {
       outcome: 'done',
@@ -154,7 +154,7 @@ it('SP-221 a recovery pass starts each pending illustration again and works the 
   }
 });
 
-it('SP-221 an illustration that cannot be started fails the pass and holds back neither the next one nor the disposals', async () => {
+it('SP-317 an illustration that cannot be started fails the pass and holds back neither the next one nor the disposals', async () => {
   const down = () => Promise.reject(new Error('Temporal down'));
   assert.deepEqual(await illustrationPass(undefined, down), {
     outcome: 'failed',

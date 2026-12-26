@@ -131,7 +131,7 @@ export class PublicationService {
       proposal,
     );
     if (passage.length > PASSAGE_UNITS) {
-      // SP-194 also binds a passage given as a workspace file; nothing is stored.
+      // SP-193 also binds a passage given as a workspace file; nothing is stored.
       throw new Error('the sealed passage exceeds the passage length limit');
     }
     return { proposal, passage: await this.texts.prepareText(passage), files };
@@ -184,7 +184,7 @@ export class PublicationService {
 
   /**
    * Commits the proposal's Library edition and classes the documents it created; returns the
-   * edition the passage is published with. A Library past its spoiler bound is refused (SP-96).
+   * edition the passage is published with. A Library past its spoiler bound is refused (SP-330).
    */
   private async commitLibrary(
     tx: Tx,
