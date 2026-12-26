@@ -116,9 +116,9 @@ How each hosted transport meets the host statements. A source is written here wi
 - **WRK-67** In staging and production, a Worker with a writer route starts only when told how long execution histories are kept (`TEMPORAL_HISTORY_RETENTION`) and when their stored payloads expire (`TEMPORAL_PAYLOAD_EXPIRY`), as `72h` or `3d`.
   Without it, an erased story could live on in a history or a stored payload that nobody ever deletes.
 - **WRK-68** In staging and production, a Worker with a writer route refuses to start when the longest execution of an attempt, the longer of the two periods of WRK-67 and one day for the deletion itself are together longer than the [bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds).
-- **WRK-69** In staging and production, a Worker with a writer route refuses to start when stored payloads expire before the longest execution of an attempt and the time its history is kept are both over.
+- **WRK-69** In staging and production, a Worker with a writer route refuses to start unless stored payloads expire later than the longest execution of an attempt and the time its history is kept, taken together.
   Without it, a running turn could lose the text it still needs, or a kept history could no longer be read.
-- **WRK-70** In staging and production, a Worker with a writer route refuses to start unless Temporal itself reports the declared retention for its namespace.
+- **WRK-70** In staging and production, a Worker with a writer route refuses to start unless Temporal itself reports the declared retention for its namespace, within `HEALTH_READY_TIMEOUT_MS`.
   Without it, a namespace whose retention was changed by hand, or never applied, would pass WRK-67 to WRK-69.
 - **WRK-71** The smallest drain deadline the role accepts lies above the longest try of a step of an attempt ([SP-258](../../packages/domain/story-play/REQUIREMENTS.md#bounds)), and not only above the deadline of the turn. (not built)
   Without it, WRK-20 would not hold for a model call that is settled after the deadline.
@@ -148,6 +148,12 @@ How each hosted transport meets the host statements. A source is written here wi
 - Schedules and timers: periodic work of one step is a CronJob of the release definition, not a role ([P9](../../docs/architecture/solution-strategy.md#p9-background-work-gets-the-mechanism-of-its-kind)); a pass over Temporal's executions uses Temporal's own schedule (WRK-60). A custom scheduler is refused by the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod), as are a common transport interface, envelope or retry engine.
 - Order between units, unless a source states it for a role.
 - Receiving external events over HTTP, such as payment webhooks: the [API](../../apps/api/REQUIREMENTS.md), which has the owning package record them durably and process them ([API-71](../../apps/api/REQUIREMENTS.md)).
+
+## Open questions
+
+### Defects to fix
+
+- **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Target: a live route requires a named deployment. Decides: the tech lead, how. Waits: WRK-48, WRK-67 to WRK-70.
 
 ## Services
 
