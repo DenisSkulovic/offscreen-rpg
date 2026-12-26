@@ -99,7 +99,7 @@ it('SP-80 SP-81 SP-83 a sealed proposal becomes the next passage of its story, w
   ]);
 });
 
-it('SP-237 publishing does not read the captured configuration', async () => {
+it('SP-234 publishing does not read the captured configuration', async () => {
   const { captured, saved } = await publish();
   assert.equal(saved.length, 1);
   assert.equal(captured.count, 0);
@@ -241,7 +241,7 @@ it('SP-63 SP-96 SP-81 the documents a publication created are classed, one it re
   assert.equal(Reflect.get(Object(saved[0]), 'libraryEdition'), 4);
 });
 
-it('SP-96 a publication past the spoiler bound, found under the lock, commits nothing', async () => {
+it('SP-330 a publication past the spoiler bound, found under the lock, commits nothing', async () => {
   const { outcome, committed, saved } = await publish({
     row: publishing('secret.md'),
     held: ['secret.md'],

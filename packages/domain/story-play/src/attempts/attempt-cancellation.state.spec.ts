@@ -14,7 +14,7 @@ it('SP-50 the caller’s cancellation, before or during the turn, cancels it', (
   assert.equal(new AttemptCancellation(outer.signal).signal.aborted, true);
 });
 
-it('SP-64 a stop from outside passes on its reason, before or during the turn, and cancels nothing', () => {
+it('SP-301 a stop from outside passes on its reason, before or during the turn, and cancels nothing', () => {
   const outer = new AbortController();
   const during = new AttemptCancellation(outer.signal);
   const reason = new Error('the Worker shuts down');

@@ -69,7 +69,7 @@ it('SP-131: erasure settles the calls an ended attempt left open', async () => {
   assert.deepEqual(notified, [STORY]);
 });
 
-it('SP-131: an attempt that cannot be closed refuses the erasure and announces nothing', async () => {
+it('SP-321: an attempt that cannot be closed refuses the erasure and announces nothing', async () => {
   const { notified, failure } = await eraseOver([
     {
       statement: 'from "model_call"',

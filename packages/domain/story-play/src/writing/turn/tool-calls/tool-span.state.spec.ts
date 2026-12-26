@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 describe('the span of a tool call', () => {
-  it('SP-223 SP-225 carries the tool, its ordinal and a bounded refusal code, never its input or detail', async () => {
+  it('SP-325 SP-225 carries the tool, its ordinal and a bounded refusal code, never its input or detail', async () => {
     await new ToolSpanState(runningAttempt).traceTool(invocation, true, () =>
       Promise.resolve({
         outcome: {
@@ -47,7 +47,7 @@ describe('the span of a tool call', () => {
     assert.deepEqual(span.status, { code: SpanStatusCode.ERROR });
   });
 
-  it('SP-223 a success is no error, and a tool the agent does not have is named unknown', async () => {
+  it('SP-326 SP-325 a success is no error, and a tool the agent does not have is named unknown', async () => {
     await new ToolSpanState(runningAttempt).traceTool(invocation, false, () =>
       Promise.resolve({ outcome: { kind: 'ok', output: 'secret' } }),
     );
@@ -57,7 +57,7 @@ describe('the span of a tool call', () => {
     assert.equal(status.code, SpanStatusCode.UNSET);
   });
 
-  it('SP-223 a tool that throws leaves an unknown outcome', async () => {
+  it('SP-325 a tool that throws leaves an unknown outcome', async () => {
     await assert.rejects(
       new ToolSpanState(runningAttempt).traceTool(invocation, true, () =>
         Promise.reject(new Error('lost')),

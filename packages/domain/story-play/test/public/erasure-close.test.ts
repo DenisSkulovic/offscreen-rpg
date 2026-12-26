@@ -132,7 +132,7 @@ it('SP-115, SP-131: a call the ended attempt left open is settled at its reserva
   assert.equal(writes(statements, 'update', 'model_call').length, 1);
 });
 
-it('SP-131: a busy or failed close erases nothing and leaves the attempt open, and a second erase closes it', async () => {
+it('SP-321: a busy or failed close erases nothing and leaves the attempt open, and a second erase closes it', async () => {
   const serverError = Object.assign(new Error('the server refused'), {
     code: '40001',
     severity: 'ERROR',

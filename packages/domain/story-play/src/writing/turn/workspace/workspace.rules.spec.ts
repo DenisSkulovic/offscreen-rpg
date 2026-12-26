@@ -24,7 +24,7 @@ const files = [
   { path: 'notes/b.md', byteLength: 5 },
 ];
 
-it('SP-57: a workspace refusal says what to do', () => {
+it('SP-285: a workspace refusal says what to do', () => {
   for (const code of [
     'too-many-files',
     'file-too-large',
@@ -35,7 +35,7 @@ it('SP-57: a workspace refusal says what to do', () => {
   }
 });
 
-it('SP-57: a workspace with no such operation names tools that exist', () => {
+it('SP-285: a workspace with no such operation names tools that exist', () => {
   const text = words(toToolRefusal(new WorkspaceRefusal('unsupported')));
   assert.match(text, /move_file/);
   assert.match(text, /delete takes one file/);
@@ -47,7 +47,7 @@ it('SP-57: a closed workspace ends the work, and another error is not a refusal'
   assert.equal(toToolRefusal(new Error('other')), undefined);
 });
 
-it('SP-70 paths are relative, folders are implied by files and listed once', () => {
+it('SP-54 paths are relative, folders are implied by files and listed once', () => {
   assert.equal(normalize('/./notes//b.md/'), 'notes/b.md');
   assert.equal(hasDirectory([], '.'), true);
   assert.equal(hasDirectory(files, '/notes/'), true);

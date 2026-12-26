@@ -39,7 +39,7 @@ it('SP-11 a start may replace the named profile’s instructions with a storytel
   assert.equal(parsed.storytellerPrompt, storytellerPrompt);
 });
 
-it('SP-11 a storyteller prompt that is blank, beyond its bound or names no profile is refused', () => {
+it('SP-268 a storyteller prompt that is blank, beyond its bound or names no profile is refused', () => {
   const start = { ...base, prompt: 'A lamp', profile };
   for (const storytellerPrompt of ['', '  \n ', '\u20ac'.repeat(2731)]) {
     assert.ok(

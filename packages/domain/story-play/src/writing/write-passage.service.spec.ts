@@ -306,7 +306,7 @@ it('SP-64 SP-131 an attempt withdrawn before its turn reads and sends nothing, a
   ]);
 });
 
-it('SP-64 a run stopped from outside before its turn records no failure and ends with the reason it was stopped with', async () => {
+it('SP-247 a run stopped from outside before its turn records no failure and ends with the reason it was stopped with', async () => {
   const reason = new Error('the Worker shuts down');
   const { service, execution, done, signals } = composed({
     runAborted: reason,
@@ -327,7 +327,7 @@ it('SP-64 a run stopped from outside before its turn records no failure and ends
   assert.deepEqual(turnSpans(), []);
 });
 
-it('SP-64 a withdrawn attempt is recorded as cancelled, also when its run is stopped from outside', async () => {
+it('SP-301 a withdrawn attempt is recorded as cancelled, also when its run is stopped from outside', async () => {
   const { end, done } = await write({
     withdrawn: true,
     runAborted: new Error('the Worker shuts down'),

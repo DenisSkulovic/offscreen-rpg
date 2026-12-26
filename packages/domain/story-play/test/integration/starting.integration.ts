@@ -97,7 +97,7 @@ describe('starting a story', () => {
     assert.ok(requestText(first).includes(prompt));
   });
 
-  it('SP-11 a profile revision the actor may not select is refused and nothing is created', async () => {
+  it('SP-267 a profile revision the actor may not select is refused and nothing is created', async () => {
     const owner = await h.participant();
     const other = await h.participant();
     const foreign = await h.profile(other);

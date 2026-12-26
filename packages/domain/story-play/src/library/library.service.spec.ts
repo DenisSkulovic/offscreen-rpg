@@ -75,7 +75,19 @@ it('SP-96 the list of a passage holds its edition, page by page, without a spoil
   );
 });
 
-it('SP-96 a cursor from another passage goes on after its document as it stands at this one', async () => {
+it.fails(
+  'SP-304 a document without a class is left out of the list',
+  async () => {
+    const listed = await service.listForParticipant(ACTOR, {
+      ...at(2),
+      cursor: 'map',
+    });
+    assert.ok('items' in listed);
+    assert.deepEqual(listed.items, []);
+  },
+);
+
+it('SP-305 a cursor from another passage goes on after its document as it stands at this one', async () => {
   const rest = await service.listForParticipant(ACTOR, {
     ...at(3),
     cursor: 'bell',
@@ -87,7 +99,7 @@ it('SP-96 a cursor from another passage goes on after its document as it stands 
   );
 });
 
-it('SP-96 a cursor of no document the list shows is refused alike, a withheld one included', async () => {
+it('SP-306 a cursor of no document the list shows is refused alike, a withheld one included', async () => {
   for (const [passage, cursor] of [
     [2, 'places/map.md'],
     [2, 'nobody'],
@@ -160,7 +172,7 @@ it('SP-99 a passage or a Library that is not there is answered as not found', as
   }
 });
 
-it('SP-53 the documents at hand are read as of their passage; one that is gone is left out', async () => {
+it('SP-278 the documents at hand are read as of their passage; one that is gone is left out', async () => {
   assert.deepEqual(await service.readAtHand(STORY, 1), [
     { path: 'notes/bell.md', text: 'A bell.' },
   ]);

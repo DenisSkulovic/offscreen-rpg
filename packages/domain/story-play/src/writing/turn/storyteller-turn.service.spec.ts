@@ -190,7 +190,7 @@ it('SP-64 a step that answers that the attempt was withdrawn ends the turn as ca
   assert.equal(requests.length, 1);
 });
 
-it('SP-64 a turn cancelled from outside between two steps asks for nothing more', async () => {
+it('SP-247 a turn cancelled from outside between two steps asks for nothing more', async () => {
   const { finished, requests } = await conducted({
     steps: [['write_file'], ['submit']],
     cancelledAfter: 1,
@@ -200,7 +200,7 @@ it('SP-64 a turn cancelled from outside between two steps asks for nothing more'
   assert.equal(requests.length, 1);
 });
 
-it('SP-46 work that ran out is an invalid proposal only when its last call was a refused submission', async () => {
+it('SP-275 work that ran out is an invalid proposal only when its last call was a refused submission', async () => {
   const refusal: ToolOutcome = {
     kind: 'recoverable',
     code: 'invalid-proposal',

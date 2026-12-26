@@ -149,7 +149,7 @@ it('SP-196 a write past the file limit or the size limit writes nothing', async 
   );
 });
 
-it('SP-70 a file is found by any form of its path, and one whose text is gone is not found', async () => {
+it('SP-54 a file is found by any form of its path, and one whose text is gone is not found', async () => {
   const { workspace } = workspaceOver({ files: [fileOf('notes/a.md')] });
   assert.equal((await workspace.find('step', '/notes//a.md'))?.revision, 1);
   assert.equal(await workspace.isDirectory('step', 'notes'), true);

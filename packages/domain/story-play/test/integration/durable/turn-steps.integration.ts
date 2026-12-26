@@ -409,7 +409,7 @@ describe('an execution cancelled from outside', () => {
     { how: 'goes on', thrown: undefined },
     { how: 'throws', thrown: new Error('wire not captured') },
   ])(
-    'SP-64 SP-247 records no end of its turn and takes no further step when its step $how',
+    'SP-247 records no end of its turn and takes no further step when its step $how',
     async ({ thrown }) => {
       const { h } = held;
       const { attemptId } = await begin(h);

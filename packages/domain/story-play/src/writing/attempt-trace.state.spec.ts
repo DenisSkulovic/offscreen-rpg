@@ -57,7 +57,7 @@ describe('the span of a turn', () => {
     assert.equal(written[0]?.[0], PLANNED);
   });
 
-  it('SP-223 names the attempt, its outcome, reason and turn code, and marks a failure', () => {
+  it('SP-324 SP-326 names the attempt, its outcome, reason and turn code, and marks a failure', () => {
     const { state, written } = writing();
     state.write(
       PLANNED,
@@ -87,7 +87,7 @@ describe('the span of a turn', () => {
     );
   });
 
-  it('SP-223 a published turn is no error and has no reason', () => {
+  it('SP-326 a published turn is no error and has no reason', () => {
     const { state, written } = writing();
     state.write(PLANNED, { outcome: 'published' }, []);
     const [, end] = written[0] ?? [];

@@ -32,7 +32,7 @@ describe('proposal bounds', () => {
     assert.equal(checkProposal({ ...base, options: options(6) }).ok, false);
   });
 
-  it('SP-193 bounds an option label at 120 characters and its cost and risk at 500', async () => {
+  it('SP-193 SP-290 bounds an option label at 120 characters and its cost and risk at 500', async () => {
     const { checkProposal } = await loadProposalRules();
     const at = (label: string, risk?: string) =>
       checkProposal({

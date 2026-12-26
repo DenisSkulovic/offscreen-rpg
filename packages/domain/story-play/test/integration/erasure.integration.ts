@@ -110,6 +110,43 @@ describe('erasing a story', () => {
     }
   });
 
+  it.fails(
+    'SP-318 leaves no title, option or file name of the story, nor a proposal that holds its passage',
+    async () => {
+      const owner = await h.participant();
+      const { storyId } = await h.startedStory(owner, 1);
+      const attemptId = await chooseFirst(owner, storyId);
+      const words = {
+        title: marker('title'),
+        option: marker('option'),
+        passage: marker('inline'),
+        path: marker('path'),
+      };
+      const path = `notes/${words.path}.md`;
+      const storyteller = h.storyteller([
+        tools(call('write_file', { path, content: 'A bell.' })),
+        ...submitting({
+          passage: { text: words.passage },
+          title: words.title,
+          options: [{ label: words.option }, { label: 'Go' }],
+        }),
+      ]);
+      assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+        state: 'published',
+        passage: 2,
+      });
+
+      await h.play.eraseStory(storyId);
+
+      const left: string[] = [];
+      for (const [kind, word] of Object.entries(words)) {
+        const tables = await tablesContaining(h, word);
+        left.push(...tables.map((table) => `${kind} in ${table}`));
+      }
+      assert.deepEqual(left, []);
+    },
+  );
+
   it('SP-130 every read of an erased story, inspection too, says erased and substitutes nothing', async () => {
     const owner = await h.participant();
     const [text, scratch] = [marker('passage'), marker('scratch')];
@@ -132,7 +169,7 @@ describe('erasing a story', () => {
     assert.ok(!reads.includes(text) && !reads.includes(scratch));
   });
 
-  it('SP-130 keeps the Usage record of the story and the content of another', async () => {
+  it('SP-322 keeps the Usage record of the story and the content of another', async () => {
     const [owner, other] = [await h.participant(), await h.participant()];
     const { storyId } = await h.startedStory(owner, 1);
     const attemptId = lastAttempt();
@@ -183,7 +220,7 @@ describe('erasing a story', () => {
     assert.equal(kept.cap, operation.cap);
   });
 
-  it('SP-131 a call sent before the erasure is settled at its reservation once its execution ended', async () => {
+  it('SP-131 SP-322 a call sent before the erasure is settled at its reservation once its execution ended', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     const attemptId = await chooseFirst(owner, storyId);
@@ -208,7 +245,7 @@ describe('erasing a story', () => {
     );
   });
 
-  it('SP-204 a model result delivered after erasure is settled with no result text and reaches no passage, and the attempt fails cancelled', async () => {
+  it('SP-319 a model result delivered after erasure is settled with no result text and reaches no passage, and the attempt fails cancelled', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     const attemptId = await chooseFirst(owner, storyId);

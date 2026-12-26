@@ -302,7 +302,7 @@ it('SP-64 a turn once stopped is not asked about again', async () => {
   assert.equal(statements.length, length);
 });
 
-it('SP-82 a proposal seals a running attempt, and one already sealed stays so', async () => {
+it('SP-291 a proposal seals a running attempt, and one already sealed stays so', async () => {
   const proposal = {
     passage: { text: 'The tide turns.' },
     options: [{ label: 'Wait' }, { label: 'Go' }],
@@ -369,7 +369,7 @@ async function publish(given: Case, fails?: Error) {
   return { ...made, outcome, closed };
 }
 
-it('SP-80 SP-176 SP-180 SP-224 a sealed attempt is saved and closed as delivered, then its readers and the host are told', async () => {
+it('SP-80 SP-302 SP-176 SP-180 SP-224 a sealed attempt is saved and closed as delivered, then its readers and the host are told', async () => {
   const { outcome, done, closed, reports, statements } = await publish({});
   // SP-176: the story before the attempt.
   assert.deepEqual(locked(statements), ['story', 'story_attempt']);
@@ -640,7 +640,7 @@ it('SP-131 erasing a story that is gone touches no attempt', async () => {
   assert.deepEqual(reports, []);
 });
 
-it('SP-131 an attempt that cannot be closed refuses the erasure and reports nothing', async () => {
+it('SP-321 an attempt that cannot be closed refuses the erasure and reports nothing', async () => {
   const { service, reports } = erasing([
     {
       statement: 'from "model_call"',

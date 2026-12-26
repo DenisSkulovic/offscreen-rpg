@@ -30,7 +30,7 @@ it('SP-55 the latest version is read unless a call names one of the history', ()
   assert.equal(chooseVersion(versions, 'c'), undefined);
 });
 
-it('SP-96 a version is placed at the first passage published with it, or at 0', () => {
+it('SP-307 a version is placed at the first passage published with it, or at 0', () => {
   assert.deepEqual(
     placeVersions(
       [

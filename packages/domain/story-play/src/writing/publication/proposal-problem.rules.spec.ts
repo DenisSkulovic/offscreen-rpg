@@ -21,7 +21,7 @@ import {
 } from '../../schemas/proposal.schema.js';
 import { passageProblems, spoilerProblems } from './publication.rules.js';
 
-it('SP-62 names each text that holds a NUL character, however deep', () => {
+it('SP-292 names each text that holds a NUL character, however deep', () => {
   assert.deepEqual(
     unstorableText({
       title: 'fine',
@@ -37,7 +37,7 @@ it('SP-62 names each text that holds a NUL character, however deep', () => {
   );
 });
 
-it('SP-62 names the file whose text the Library itself refuses, and why', () => {
+it('SP-294 names the file whose text the Library itself refuses, and why', () => {
   const id = '00000000-0000-4000-8000-000000000001';
   const refused = (text: string) =>
     editionProblems(
@@ -100,7 +100,7 @@ const check = (file: string, path: string, remove: string[] = []) =>
     { passage: 'Fog.', files: copyFiles },
   );
 
-it('SP-62: a missing file is named, with the Library document that has its path', () => {
+it('SP-293 SP-297: a missing file is named, with the Library document that has its path', () => {
   assert.deepEqual(check('n.md', 'world/new.md'), [
     'n.md: the workspace has no such file',
   ]);
@@ -109,17 +109,17 @@ it('SP-62: a missing file is named, with the Library document that has its path'
   ]);
 });
 
-it('SP-62: a copy at another path is refused, naming its document', () => {
+it('SP-295: a copy at another path is refused, naming its document', () => {
   assert.deepEqual(check('same.md', 'other/copy.md'), [
     'publish.0.path "other/copy.md": this text is identical to the Library document world/a.md, which stays as it is; publish only new or changed documents',
   ]);
 });
 
-it('SP-62: an unchanged document at its own path is accepted', () => {
+it('SP-296: an unchanged document at its own path is accepted', () => {
   assert.deepEqual(check('same.md', 'world/a.md'), []);
 });
 
-it('SP-62: a changed text, a moved and a rolled over document are published', () => {
+it('SP-295: a changed text, a moved and a rolled over document are published', () => {
   assert.deepEqual(check('longer.md', 'world/a.md'), []);
   assert.deepEqual(check('other.md', 'world/a.md'), []);
   assert.deepEqual(check('same.md', 'other/a.md', ['world/a.md']), []);
@@ -139,7 +139,7 @@ it('SP-62: a changed text, a moved and a rolled over document are published', ()
   assert.deepEqual(rollover, []);
 });
 
-it('SP-62: the passage is not published as a Library document', () => {
+it('SP-298: the passage is not published as a Library document', () => {
   const problems = overCopy(
     {
       passage: { file: 'passage.md' },
@@ -275,7 +275,7 @@ describe('what the Library would refuse', () => {
     }
   });
 
-  it('SP-96 SP-62 the last spoiler document the Library may hold is taken and one more is refused; a revision and an ordinary document add none', () => {
+  it('SP-330 the last spoiler document the Library may hold is taken and one more is refused; a revision and an ordinary document add none', () => {
     const spoiler = (path: string) =>
       of({ publish: [{ file: 'n.md', path, spoiler: true }] });
     const at = (held: number, proposal: Proposal) =>
@@ -317,7 +317,7 @@ describe('the files a proposal names', () => {
     assert.deepEqual(passageProblems(checked.readable.passage.text), []);
   });
 
-  it('SP-62 SP-194 an empty passage and one over the bound are named', () => {
+  it('SP-292 SP-194 an empty passage and one over the bound are named', () => {
     assert.deepEqual(passageProblems(''), ['passage: the passage is empty']);
     assert.deepEqual(passageProblems('x'.repeat(PASSAGE_UNITS)), []);
     assert.match(

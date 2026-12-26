@@ -1,4 +1,4 @@
-// Specification: the guarded model call (SP-58, SP-59, SP-65 to SP-69, SP-172, SP-173).
+// Specification: the guarded model call (SP-58, SP-69, SP-172, SP-173).
 // VERIFICATION.md, Integration; the dispatch rules are financial-integrity.md#required-behavior
 // and the ratified generation-step design. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
@@ -78,7 +78,7 @@ describe('the guarded model call', () => {
     );
   });
 
-  it('SP-58 SP-67 a call proven unsent is released, and the next try sends it exactly once', async () => {
+  it('SP-58 a call proven unsent is released, and the next try sends it exactly once', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({}));
@@ -110,7 +110,7 @@ describe('the guarded model call', () => {
     assert.equal(done.sendPermits, 3, 'one send permission per physical try');
   });
 
-  it('SP-65 a call reaching its cutoff before it is sent is never sent, however late its replay', async () => {
+  it('SP-58 a call reaching its cutoff before it is sent is never sent, however late its replay', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({}));
@@ -136,7 +136,7 @@ describe('the guarded model call', () => {
     );
   });
 
-  it('SP-68 two effect identities for one call do not hold the attempt: the reply is used', async () => {
+  it('SP-58 two effect identities for one call do not hold the attempt: the reply is used', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
@@ -151,7 +151,7 @@ describe('the guarded model call', () => {
     );
   });
 
-  it('SP-66 SP-172 SP-45 a call left open fails its attempt at once, settled at its reservation, and the step may be retried', async () => {
+  it('SP-58 SP-172 SP-329 SP-45 a call left open fails its attempt at once, settled at its reservation, and the step may be retried', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([UNKNOWN_OUTCOME, ...submitting({})]);

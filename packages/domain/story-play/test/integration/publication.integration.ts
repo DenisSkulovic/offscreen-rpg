@@ -1,5 +1,5 @@
 // Specification: the proposal and the publication of a passage
-// (SP-61 to SP-63, SP-80 to SP-85, SP-170, SP-171, SP-175).
+// (SP-61 to SP-63, SP-80 to SP-85, SP-171, SP-175).
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import { sql } from 'drizzle-orm';
 import assert from 'node:assert/strict';
@@ -183,7 +183,7 @@ describe('publication', () => {
     assert.notEqual(library.items[0]?.versionId, first.items[0]?.versionId);
   });
 
-  it('SP-96 a Library that has had 4,999 spoiler-sensitive documents takes one more and not two, whatever else it or another Library holds', async () => {
+  it('SP-330 a Library that has had 4,999 spoiler-sensitive documents takes one more and not two, whatever else it or another Library holds', async () => {
     const owner = await h.participant();
     const { storyId } = await openStory(h, owner);
     const other = await openStory(h, owner);
@@ -363,7 +363,7 @@ describe('publication', () => {
     assert.notEqual(retried.attemptId, attemptId);
   });
 
-  it('SP-82 SP-170 SP-175 duplicate deliveries and competing recovery passes converge on one publication', async () => {
+  it('SP-82 SP-175 duplicate deliveries and competing recovery passes converge on one publication', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Converged.' }));
@@ -511,7 +511,7 @@ describe('documents already in the Library are not published again', () => {
       content: 'ORDINARY-MARKER the harbour.',
     });
 
-  it('SP-62 an identical copy is refused at another path, naming the document', async () => {
+  it('SP-295 an identical copy is refused at another path, naming the document', async () => {
     const { end, storyteller } = await second([
       tools(unchanged()),
       copy('c.md', 'other/copy.md'),
