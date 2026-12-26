@@ -156,7 +156,7 @@ Constrained by [accessibility](../../docs/product/policies/accessibility.md#requ
   Without that, the browser's history would tell whoever uses it next. (for WEB-P2, WEB-P6)
 - **WEB-33** The viewport never disables zooming. (for WEB-P6)
 - **WEB-82** The start page, the error pages and the not-found page have one main region and one level-one heading each.
-  Without them, a screen reader could neither go to the content nor say what the page is. (for WEB-P6)
+  Without them, somebody with a screen reader could not jump straight to the content. (for WEB-P6)
 - **WEB-50** The first HTML of every page carries the signed-in person's display settings ([AN-54](../../packages/platform/authn/REQUIREMENTS.md)) as the design system's root settings ([DS-8](../../packages/web/design-system/REQUIREMENTS.md)).
   Where nobody is signed in, or a setting is not chosen, it carries none, and the browser's own preferences apply. (not built)
   Without it, a page would show the wrong scheme first and then correct itself. (for WEB-P6)
@@ -304,7 +304,7 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
 - **WEB-46** Web keeps no resolved session, rendered page, data or API response that carries private content beyond the request it belongs to, and every response that carries private content forbids storage by any cache. (for WEB-P2)
 - **WEB-47** Web's diagnostics, including what it records from browser reports, carry route templates, methods, statuses, durations, the values of web vitals, error classes, references and trace identifiers only: never a URL, a path or query value, a header, a cookie, a user or story identifier, or an error's message or stack.
   What Next.js prints beside them is WEB-81. (for WEB-P10)
-- **WEB-81** Of a failed request, the server's output holds no message and no stack of the error, whoever writes it. (not built)
+- **WEB-81** Of the error of a failed request, the server's output holds only its class and its reference, whoever writes it. (not built)
   Without it, whatever an error quotes, such as somebody's text, could end up in the log. (for WEB-P10)
 
 ## Bounds
