@@ -23,7 +23,7 @@ export class SubscriberClient implements RedisSubscriber {
   private connected = false;
 
   constructor(client: RedisClient, report: () => undefined) {
-    // A quiet subscription is healthy; the inherited ping still checks the socket (CA-17).
+    // A quiet subscription is healthy (CA-16).
     const { socketTimeout: _ignored, ...socket } = client.options.socket ?? {};
     this.connection = client.duplicate({
       commandOptions: {},
