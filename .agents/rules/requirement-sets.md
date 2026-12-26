@@ -2,7 +2,7 @@
 
 **Owns:** the format of a unit's `REQUIREMENTS.md`: its opening, its sections and their order, the form of each entry, and how a statement is written. **Does not own:** the authority of requirements ([requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact)), what a requirement is and where one comes from ([documentation](documentation.md#requirement-sets)), the service and file lists ([service structure](service-structure.md#the-service-list)), or the procedure of writing a set ([component requirements skill](../skills/component-requirements/SKILL.md)).
 
-A unit is a package, an app, a tool, an infrastructure unit, or one of the trees `docs/`, `work/` and `.agents/`. Its requirement set is its drawing ([engineering precision](engineering-precision.md)): whoever has read one can find anything in another, and sees at once what is missing.
+A unit is a package, an app, a tool, an infrastructure unit, or one of the trees `docs/`, `work/` and `.agents/`. Its requirement set is its drawing ([engineering precision](engineering-precision.md)): whoever has read one can find anything in another, and sees at once what is missing. A drawing also says what each part is for: **a requirement without a reason is not a requirement yet.**
 
 Every sentence here is binding. The [template](../skills/component-requirements/assets/REQUIREMENTS.md) is this format as an empty form. `pnpm check:trace` refuses what it can judge ([what it refuses](../../docs/system/engineering-environment.md#required-behavior)).
 
@@ -20,6 +20,7 @@ Every set has all of these headings, in this order, and no other heading of the 
 | Section           | What it answers                                                                 | Form                                                                        |
 | ----------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | Purpose           | What is the unit for, and who uses it?                                          | One to three sentences, then `Consumers:` and their names                   |
+| Promises          | What can others rely on, and what is each part of the set for?                  | The [promises](#promises), at most 12                                       |
 | Interface         | What does a consumer get, which errors can it receive, which settings are read? | Three tables: Offers, Errors, Configuration                                 |
 | Required behavior | What does the unit do, and what happens when it cannot?                         | Statements, under a `###` heading for each capability                       |
 | Services          | Which services is it made of?                                                   | The [service list](service-structure.md#the-service-list)                   |
@@ -35,6 +36,33 @@ Every set has all of these headings, in this order, and no other heading of the 
 - **A section is never left out and never empty.** One that does not apply holds a single line: `None: <reason>.` Silence would leave the reader to guess whether it was considered.
 - **The same holds for the three parts of Interface,** which are always present under their `###` headings.
 - **The reason names the fact that makes the section empty:** "None: nothing is stored." "None: not applicable." is not a reason.
+
+### Promises
+
+Hundreds of statements, each correct, do not show whether the whole makes sense. So a set has two levels: a few **promises**, which a person can read in a minute and judge, and the **statements** that keep them.
+
+```markdown
+- **CA-P2** **A slow cache never holds up its caller.** A caller gets an answer or an error within its deadline.
+  For: [bounded waits](../../../docs/system/performance-and-capacity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md).
+```
+
+1. **It is an outcome somebody outside the unit relies on,** in words the owner understands: no function name, no table, no code. What the unit finds convenient is not a promise.
+2. **It has a name of a few words,** in bold after its ID. The ID is the set's prefix, `P` and a number that is never used again.
+3. **`For:` links what it serves,** as exactly as the target allows: a product rule, a system requirement, a decision record, an external contract, or the consumer that needs it. Many promises exist only for a consumer; that is a complete reason.
+4. **There are 1 to 12.** More means that some are statements, or that the unit does several jobs.
+5. **A promise has no test of its own.** Its statements are tested, and the [review](#review) judges whether they are enough.
+
+**Every statement ends with the promise it keeps:** `(for CA-P2)`, or two when each would break. The reason is found by the **removal test**, never by looking for a promise that sounds related: _take this statement away, let the code do the opposite; what goes wrong, and for whom?_
+
+| What goes wrong                                                | The statement…                                                                                                                                                                                               |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A promise breaks, and its words make that plain                | Names the promise                                                                                                                                                                                            |
+| A promise breaks, but a reader would not see how               | Names the promise, and its last sentence says it: "Without it, a retry would send twice."                                                                                                                    |
+| Somebody outside is hurt, and no promise says so               | Shows a missing promise. Add it with its source                                                                                                                                                              |
+| Nothing, because other statements already say it               | Is a repetition or a consequence. Remove it, and let its test name the statement that remains. Keep it only when an engineer who meets the others could still get this case wrong                            |
+| Nothing anybody can name; it is there because the code does it | Ends with `(no reason found)` and stands under Open questions. The behavior stays until its owner decides. **This is an honest answer; an invented reason is a High finding**, because it hides the question |
+
+**Precedence.** Product rules stand above system requirements, these above a unit's promises, and promises above statements. A lower level never narrows, widens or overrides a higher one. Two levels that disagree are a defect: the higher one holds until one of the two is corrected, and when the lower turns out to be right, the higher is changed first, by whoever decides it.
 
 ### Interface
 
@@ -93,9 +121,12 @@ A question without an answer is an entry under Open questions, and the row links
 6. **Two readers understand the same thing.** No "appropriate", "fast", "properly", "as needed", "etc." or "supports".
 7. **It can be shown false** by a test, or ends with the one other way it is verified: `(inspection)`, `(analysis)` or `(demonstration)`.
 8. **It names no mechanism** that could be replaced while the promise is kept. The parts have their own sections.
-9. **`(not built)` ends a statement** that is accepted and not met yet.
-10. **What another unit must do stands in that unit's set.** Here it is linked, never repeated.
-11. **It holds no history:** no date, approval, work item, migration number, pinned commit or test result. Git, the work items and the decision records keep those.
+9. **`(not built)` marks a statement** that is accepted and not met yet.
+10. **It ends with the promise it keeps,** `(for CA-P2)` ([promises](#promises)). The order is: the obligation, its verification method or `(not built)`, the sentence that says what would go wrong without it, the promise.
+11. **What another unit must do stands in that unit's set.** Here it is linked, never repeated.
+12. **It holds no history:** no date, approval, work item, migration number, pinned commit or test result. Git, the work items and the decision records keep those.
+
+**Removing a statement** retires its number. The pull request lists each one with the statement that covers it or the decision that ended it, so that nothing required disappears unseen.
 
 **Splitting a statement** leaves the old ID on its main obligation and gives the others new numbers. Their tests are renamed with them.
 
@@ -104,3 +135,8 @@ A question without an answer is an entry under Open questions, and the row links
 ## Review
 
 A reviewer reads the set without the code and answers: could another engineer build the same unit from it? Is each `None:` true? Does each statement hold one obligation? Is there a source for every promise? A "no" is a finding of the severity its [consequence](review-policy.md#finding-severity-and-blocking) earns.
+
+A new or changed set is also read along its reasons, by somebody other than its author:
+
+- **Upwards, without the author's answer.** The reviewer gets the promises and the changed statements with their `(for …)` removed, applies the removal test to each and names a promise or none. Every difference from the author's reason is settled: one of the two is wrong, or a promise is unclear. Where the author's reason stands, the statement says what would go wrong without it, because one reader did not see it.
+- **Downwards.** For each promise: suppose all its statements hold; how could it still be broken? For each product rule and system requirement that concerns the unit: which promise carries it? What nobody carries is a gap.

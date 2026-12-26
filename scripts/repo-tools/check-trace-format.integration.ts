@@ -18,9 +18,11 @@ const CONCERNS = [
   'Paid or external calls',
 ];
 const NOTHING = 'None: the unit only adds two numbers.';
+const PROMISE = `- **DM-P1** **Sums are right.** Whoever adds two numbers can rely on the answer.
+  For: [counting](../../docs/system/counting.md).`;
 const LINK = `[the owner](https://example.invalid/${'long/'.repeat(60)})`;
 
-/** A set in the format: one statement, one table and every other section with its reason. */
+/** A set in the format: one promise, its statement, one table and every other section with its reason. */
 const GOOD = `# ${UNIT} requirements
 
 - **ID prefix:** \`DM\`
@@ -32,6 +34,10 @@ const GOOD = `# ${UNIT} requirements
 
 It adds two numbers.
 Consumers: the API.
+
+## Promises
+
+${PROMISE}
 
 ## Interface
 
@@ -54,7 +60,7 @@ ${NOTHING}
 ### Adding
 
 - **DM-1** When two numbers are given, the call returns their sum. (inspection)
-  It is exact, as ${LINK} asks.
+  It is exact, as ${LINK} asks. (for DM-P1)
 
 ## Services
 
@@ -257,6 +263,116 @@ test.each<[string, string, string, RegExp]>([
     /holds history: "approved by the owner"/,
   ],
   [
+    'a set without promises',
+    `## Promises\n\n${PROMISE}\n\n`,
+    '',
+    /the section Promises is missing/,
+  ],
+  [
+    'a promise without a name',
+    '**Sums are right.** ',
+    '',
+    /DM-P1 has no name in bold/,
+  ],
+  [
+    'a promise that links nothing it serves',
+    'For: [counting](../../docs/system/counting.md).',
+    'For: whoever counts.',
+    /DM-P1 has no `For:` line that links what it serves/,
+  ],
+  [
+    'a promise that serves only its own set',
+    '(../../docs/system/counting.md)',
+    '(#adding)',
+    /DM-P1 has no `For:` line that links what it serves/,
+  ],
+  [
+    'a promise numbered twice',
+    PROMISE,
+    `${PROMISE}\n${PROMISE}`,
+    /DM-P1 is declared twice/,
+  ],
+  [
+    'a promise that no statement keeps',
+    PROMISE,
+    `${PROMISE}\n${PROMISE.replace('DM-P1', 'DM-P2')}`,
+    /no statement keeps DM-P2/,
+  ],
+  [
+    'more than 12 promises',
+    PROMISE,
+    Array.from({ length: 13 }, (_, at) =>
+      PROMISE.replace('DM-P1', `DM-P${String(at + 1)}`),
+    ).join('\n'),
+    /the set makes 13 promises; at most 12/,
+  ],
+  [
+    'a statement that names no promise',
+    ' (for DM-P1)',
+    '',
+    /DM-1 does not end with the promise it keeps/,
+  ],
+  [
+    'a statement whose promise stands only in code',
+    '(for DM-P1)',
+    '`(for DM-P1)`',
+    /DM-1 does not end with the promise it keeps/,
+  ],
+  [
+    'a statement that goes on after its promise',
+    '(for DM-P1)',
+    '(for DM-P1) and more.',
+    /DM-1 does not end with the promise it keeps/,
+  ],
+  [
+    'a statement that names promises in two places',
+    '(for DM-P1)',
+    '(for DM-P7) (for DM-P1)',
+    /DM-1 names promises in more than one place/,
+  ],
+  [
+    'a promise that links its own set by name',
+    '(../../docs/system/counting.md)',
+    '(REQUIREMENTS.md#adding)',
+    /DM-P1 has no `For:` line that links what it serves/,
+  ],
+  [
+    'a promise with the prefix of another set',
+    PROMISE,
+    `${PROMISE}\n${PROMISE.replace('DM-P1', 'XX-P2')}`,
+    /XX-P2 does not have the prefix of the set/,
+  ],
+  [
+    'an entry among the promises that is none',
+    PROMISE,
+    `${PROMISE}\n- It is also quick.`,
+    /Promises holds an entry that is no promise: "It is also quick\."/,
+  ],
+  [
+    'a statement that names a promise the set does not make',
+    '(for DM-P1)',
+    '(for DM-P7)',
+    /DM-1 serves DM-P7, which the set does not promise/,
+  ],
+  [
+    'a statement that serves more than two promises',
+    '(for DM-P1)',
+    '(for DM-P1, DM-P1, DM-P1)',
+    /DM-1 names more than two promises/,
+  ],
+  [
+    'a statement without a reason that is no open question',
+    '(for DM-P1)',
+    '(no reason found)',
+    /DM-1 has no reason and is not under Open questions/,
+  ],
+  [
+    'a statement that has a reason and says it has none',
+    '(for DM-P1)',
+    '(for DM-P1) (no reason found)',
+    /DM-1 names a promise and also says that no reason was found/,
+  ],
+  [
     'a pinned commit',
     '- Subtracting.',
     `- [Subtracting](https://example.invalid/blob/${'a1'.repeat(20)}/x.md).`,
@@ -295,6 +411,50 @@ test.each<[string, string, string]>([
 ])('rule 10 accepts %s', (_, from, to) => {
   assert.equal(GOOD.split(from).length, 2, `"${from}" stands once in the set`);
   assert.deepEqual(findings(check(GOOD.replace(from, to))), []);
+});
+
+test('rule 10 accepts a statement without a reason that is an open question', () => {
+  const { length } = GOOD.split('(for DM-P1)');
+  assert.equal(length, 2);
+  const set = GOOD.replace(
+    '## Services',
+    `- **DM-2** When nothing is given, the call returns zero. (inspection) (no reason found)\n\n## Services`,
+  ).replace(
+    'None: nothing is open.',
+    '- **Needs clarification:** what is DM-2 for? Decides: the owner. Waits: DM-2.',
+  );
+  assert.deepEqual(findings(check(set)), []);
+});
+
+test.each([
+  '(for DM-P1 and DM-P99)',
+  '(for DM-P1 to DM-P9)',
+  '(for DM-P99.)',
+  '(no reason found) and more.',
+])(
+  'rule 10 names a statement that ends with %s beside one that keeps the promise',
+  (ending) => {
+    const set = GOOD.replace(
+      '## Services',
+      `- **DM-2** When nothing is given, the call returns zero. (inspection) ${ending}\n\n## Services`,
+    ).replace(
+      'None: nothing is open.',
+      '- **Needs clarification:** what is DM-2 for? Decides: the owner. Waits: DM-2.',
+    );
+    assert.deepEqual(findings(check(set)), [
+      `${UNIT}: DM-2 does not end with the promise it keeps`,
+    ]);
+  },
+);
+
+test('rule 10 names a set without promises once, whatever its statements lack', () => {
+  const set = GOOD.replace(`## Promises\n\n${PROMISE}\n\n`, '').replace(
+    ' (for DM-P1)',
+    '',
+  );
+  assert.deepEqual(findings(check(set)), [
+    `${UNIT}: the section Promises is missing`,
+  ]);
 });
 
 test('rule 10 names a unit that declares tables and says that it owns no data', () => {
