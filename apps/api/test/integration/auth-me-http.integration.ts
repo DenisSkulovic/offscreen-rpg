@@ -49,6 +49,10 @@ test('API-10 API-17 only the three admitted native operations reach Better Auth'
   });
 });
 
+test.todo(
+  'API-88 a failed or refused GitHub callback leads to a page that says so',
+);
+
 test('API-12 oversized sign-in body is refused before the SDK', async () => {
   await withApp({}, async ({ fetch, url }) => {
     const response = await fetch(`${url}/api/auth/sign-in/social`, {

@@ -388,3 +388,12 @@ test('AN-16 AN-44 AN-45 the instance prints nothing, sends no telemetry and hand
     onAPIError: { throw: true },
   });
 });
+
+// (not built) What a sign-in that fails tells the visitor and the host.
+test.todo(
+  'AN-16 a store that fails while the state or the user is looked up rejects',
+);
+test.todo(
+  'AN-80 a sign-in given up at GitHub carries none of the text of GitHub',
+);
+test.todo('AN-93 a callback without a usable state leads to a page of ours');
