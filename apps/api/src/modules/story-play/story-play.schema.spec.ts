@@ -17,7 +17,7 @@ test('API-14 a passage number is a whole number of one or more', () => {
   }
 });
 
-test('API-14 a page query takes a bounded cursor and nothing else', () => {
+test('API-14 API-90 a page query takes a bounded cursor and nothing else', () => {
   assert.deepEqual(pageQuery.parse({ cursor: 'a' }), { cursor: 'a' });
   assert.deepEqual(pageQuery.parse({}), {});
   for (const query of [

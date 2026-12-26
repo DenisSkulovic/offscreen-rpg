@@ -40,7 +40,7 @@ const illustrating = (seen: unknown[] = []) =>
     }),
   });
 
-test('API-78 an illustration is requested with the maximum the participant was shown', async () => {
+test('API-31 API-32 an illustration is requested with the maximum that the view reported', async () => {
   const seen: unknown[] = [];
   await withApp(
     { story: { storyPlay: illustrating(seen) } },
@@ -83,7 +83,7 @@ test('API-79 a picture is sent as its bytes, never stored; a missing one is not 
   );
 });
 
-test('API-15 API-79 the address of a picture opens nothing without the session cookie', async () => {
+test('API-16 API-79 the address of a picture opens nothing without the session cookie', async () => {
   await withApp(
     { story: { storyPlay: illustrating() } },
     async ({ owner, fetch, url }) => {

@@ -76,7 +76,7 @@ test('API-21 API-26 a refusal of an inspection read is the one 404', async () =>
   }
 });
 
-test('API-14 the changes query takes a bounded cursor and nothing else', () => {
+test('API-14 API-90 the changes query takes a bounded cursor and nothing else', () => {
   const schema = parameterSchema(DevInspectionController, 'changes', 3);
   assert.equal(schema.safeParse({ cursor: 'c' }).success, true);
   for (const query of [

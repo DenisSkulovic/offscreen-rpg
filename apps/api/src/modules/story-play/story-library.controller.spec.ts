@@ -104,7 +104,7 @@ test('API-14 a document is addressed by its story, passage number and document',
   }
 });
 
-test('API-14 a document query takes a version and nothing else', () => {
+test('API-14 API-90 a document query takes a version and nothing else', () => {
   const schema = parameterSchema(StoryLibraryController, 'libraryDocument', 2);
   assert.equal(schema.safeParse({ versionId: VERSION }).success, true);
   for (const query of [{ versionId: 'x' }, { cursor: 'c' }, { before: 'b' }]) {

@@ -14,11 +14,16 @@ function classifies(cases: [unknown, number, string][]) {
 test('API-42 API-43 a thrown value is classified by its code and status only', () => {
   classifies([
     ['boom', 500, 'internal_error'],
-    [{ status: 'commitUnknown', code: 'forbidden' }, 503, 'outcome_unknown'],
     [{ code: 'forbidden' }, 403, 'forbidden'],
     [{ expose: true, type: 'x', status: 413 }, 413, 'body_too_large'],
     [{ expose: true, type: 'x', status: 418 }, 418, 'invalid_request'],
     [{ expose: true, type: 'x', status: 502 }, 500, 'internal_error'],
+  ]);
+});
+
+test('API-104 a commit whose outcome is unknown is outcome_unknown, whatever else it carries', () => {
+  classifies([
+    [{ status: 'commitUnknown', code: 'forbidden' }, 503, 'outcome_unknown'],
   ]);
 });
 
@@ -58,3 +63,5 @@ test('API-21 denied authority is classified as a missing resource', () => {
 test('API-45 a busy codec is content_busy', () => {
   classifies([[new CodecBusyError(), 503, 'content_busy']]);
 });
+
+test.todo('API-102 no free database connection in time is unavailable');

@@ -93,7 +93,7 @@ test('API-18 missing session is unauthorized and does not invent a player', asyn
   assert.equal('user' in request, false);
 });
 
-test('API-19 API-20 a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {
+test('API-20 a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {
   let seen: Parameters<Source['api']['getSession']>[0] | undefined;
   const guard = guardFor((input) => {
     seen = input;
