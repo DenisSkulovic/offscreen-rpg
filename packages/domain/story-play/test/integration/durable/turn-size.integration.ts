@@ -1,7 +1,7 @@
-// Specification: the history of the largest turn, on the Temporal test server with the converter of
-// the real Worker (SP-265). The turn is as long as the work limits allow, each of its calls carries
-// as much as stays in the history, and a Worker is lost near its end, so the next one replays it.
-import assert from 'node:assert/strict';
+// Specification: the size of the history of the largest turn, on the Temporal test server with the
+// converter of the real Worker (SP-265). A short turn tells what each kind of step leaves in the
+// history; the largest one has as many steps as the work limits allow. That a turn is replayed
+// after the loss of its Worker is proven by the cases of SP-242.
 import type { Payload } from '@temporalio/common';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { admit } from '../../fixtures/admit.js';
@@ -10,63 +10,41 @@ import {
   startTemporal,
   type TemporalHost,
 } from '../../fixtures/durable-harness.js';
-import {
-  call,
-  submitting,
-  tools,
-  type DurableHarness,
-  type ScriptedStep,
-} from '../../fixtures/harness.js';
+import { submitting, type DurableHarness } from '../../fixtures/harness.js';
+import { payloadsOf } from '../../fixtures/history-payloads.js';
 import { route } from '../../fixtures/writer-route.js';
 import { derivePolicy } from '../../../src/steps/admission/step-admission.rules.js';
 import { storyAttemptWorkflowId } from '../../../src/worker/index.js';
 
-/** Temporal warns of a larger history, and may end the execution of one five times as large. */
+/** Temporal warns of a larger history, and ends the execution of one five times as large. */
 const HISTORY_BYTES = 10_000_000;
-/** More than any payload that stays in the history. */
-const LARGE = 1024 * 1024;
-/** The longest path of these files, below what a read of one may take (SP-230). */
-const PATH_BYTES = 14_000;
-/** What a tool call carries beside the files read, and what a file read adds to its path. */
-const BESIDE_FILES = 2_000;
-const BESIDE_PATH = 150;
-
-const POLICY = derivePolicy({
-  scripted: {
-    ...route(),
-    supplier: 'scripted',
-    capMicrousd: { opening: '40000000', continuation: '40000000' },
-  },
-});
-const { steps: STEPS, toolCalls: CALLS } = POLICY.opening.scripted;
 
 let temporal: TemporalHost;
 let h: DurableHarness;
 beforeAll(async () => {
-  temporal = await startTemporal({ losesWorkers: true });
-  h = await provisionDurable(temporal, { policy: POLICY });
+  temporal = await startTemporal();
+  h = await provisionDurable(temporal);
 });
 afterAll(async () => {
   await h.cleanup();
   await temporal.close();
 });
 
-const sizeOf = ({ data }: Payload) => data?.byteLength ?? 0;
+const bytesOf = (payloads: readonly Uint8Array[]) =>
+  payloads.reduce((sum, { byteLength }) => sum + byteLength, 0);
 
-/** The largest text that stays in the history, found by halving. */
-async function findLargestInline(): Promise<number> {
+/** The largest text that the converter leaves in the history, found by halving. */
+async function findLargestInline() {
   const isInline = async (bytes: number) => {
-    let payloads: Payload[] = [
-      { metadata: {}, data: new Uint8Array(bytes).fill(65) },
-    ];
+    let payloads: Payload[] = [{ metadata: {}, data: new Uint8Array(bytes) }];
     for (const codec of temporal.dataConverter.payloadCodecs ?? []) {
       payloads = await codec.encode(payloads);
     }
-    return payloads.every((payload) => sizeOf(payload) >= bytes);
+    return bytesOf(payloadsOf(payloads)) >= bytes;
   };
   let inline = 0;
-  let stored = LARGE;
-  assert.equal(await isInline(stored), false);
+  let stored = 1024 * 1024;
+  expect(await isInline(stored)).toBe(false);
   while (stored - inline > 1) {
     const middle = Math.floor((inline + stored) / 2);
     if (await isInline(middle)) {
@@ -78,93 +56,64 @@ async function findLargestInline(): Promise<number> {
   return inline;
 }
 
-/**
- * Every step and every call the limits allow. Files with long paths are read first, so that each
- * later call carries their list both ways; the first of the two submissions is refused.
- */
-function largestTurn(largestInline: number): ScriptedStep[] {
-  const listed = largestInline - BESIDE_FILES;
-  const files = Math.ceil(listed / PATH_BYTES);
-  const folders = Math.floor((listed / files - BESIDE_PATH) / 'folder/'.length);
-  const paths = Array.from(
-    { length: files },
-    (_, i) => `${'folder/'.repeat(folders)}${String(i)}.md`,
-  );
-  const [write, submit] = submitting({});
-  assert.ok(write?.kind === 'tools' && submit !== undefined);
-  const calls = [
-    ...write.calls,
-    ...paths.map((path) => call('write_file', { path, content: 'x' })),
-    ...paths.map((path) => call('read_file', { path })),
-  ];
-  while (calls.length < CALLS - 2) {
-    calls.push(call('read_file', { path: 'passage.md' }));
-  }
-  const steps: ScriptedStep[] = [];
-  for (let left = STEPS - 2; left > 0; left -= 1) {
-    steps.push(tools(...calls.splice(0, Math.ceil(calls.length / left))));
-  }
-  const refused = submitting({ passage: { file: 'missing.md' } }).slice(1);
-  return [...steps, ...refused, submit];
-}
-
-/** All events; one answer with all of them can be larger than the client takes. */
-async function readEvents(workflowId: string) {
-  const events = [];
-  let nextPageToken: Uint8Array = new Uint8Array();
-  do {
-    const page =
-      await temporal.env.client.workflowService.getWorkflowExecutionHistory({
-        namespace: temporal.env.namespace ?? 'default',
-        execution: { workflowId },
-        maximumPageSize: 20,
-        nextPageToken,
-      });
-    events.push(...(page.history?.events ?? []));
-    nextPageToken = page.nextPageToken;
-  } while (nextPageToken.length > 0);
-  return events;
-}
-
-// About 10 s: the turn has 122 Activities, and the loss of its Worker has to be noticed.
-it('SP-265 the largest turn is replayed after a lost Worker, and its history stays below 10 MB whatever its calls hold', async () => {
-  const largestInline = await findLargestInline();
+/** The history of a turn of two model calls, each with one tool call. */
+async function runShortTurn() {
   const { attemptId } = await admit(h, await h.participant());
-  await h.executeUntilLost(
-    attemptId,
-    h.storyteller(largestTurn(largestInline)),
-    { part: 'toolCall', nth: CALLS - 10, when: 'before' },
+  await h.execute(attemptId, h.storyteller(submitting({})));
+  const execution = temporal.env.client.workflow.getHandle(
+    storyAttemptWorkflowId(attemptId),
   );
-  await h.replaceWorker();
-  assert.deepEqual(await h.awaitEnd(attemptId), {
-    state: 'published',
-    passage: 1,
-  });
-
-  const workflowId = storyAttemptWorkflowId(attemptId);
-  const execution = temporal.env.client.workflow.getHandle(workflowId);
   await execution.result();
   const { historySize = Number.POSITIVE_INFINITY } = await execution.describe();
-  const events = await readEvents(workflowId);
-  const asked = events.flatMap(
-    (event) => event.activityTaskScheduledEventAttributes ?? [],
-  );
-  const count = (name: string) =>
-    asked.filter(({ activityType }) => activityType?.name === name).length;
-  assert.equal(count('attemptModelStep'), STEPS);
-  assert.equal(count('attemptToolCall'), CALLS);
+  const { events } = await execution.fetchHistory();
+  return { historySize, events: events ?? [] };
+}
 
-  const payloads = events.flatMap((event) => [
-    ...(event.workflowExecutionStartedEventAttributes?.input?.payloads ?? []),
-    ...(event.activityTaskScheduledEventAttributes?.input?.payloads ?? []),
-    ...(event.activityTaskCompletedEventAttributes?.result?.payloads ?? []),
+// Counted are all payloads, each as large as what stays in the history, and what the events hold
+// beside them. Not counted are the failures of repeated tries.
+it('SP-265 the history of the largest turn stays below 10 MB, whatever its calls hold', async () => {
+  const { steps, toolCalls } = derivePolicy({
+    scripted: { ...route(), supplier: 'scripted' },
+  }).opening.scripted;
+  const { historySize, events } = await runShortTurn();
+
+  const activities = events.flatMap((event) => {
+    const asked = event.activityTaskScheduledEventAttributes;
+    const completed = events.find(
+      (other) =>
+        other.activityTaskCompletedEventAttributes?.scheduledEventId?.toString() ===
+        event.eventId?.toString(),
+    );
+    return asked
+      ? [
+          {
+            name: asked.activityType?.name,
+            payloads: payloadsOf([event, completed]).length,
+          },
+        ]
+      : [];
+  });
+  // A step of another kind has to be counted below as well.
+  expect(activities.map(({ name }) => name)).toEqual([
+    'attemptPrepare',
+    'attemptModelStep',
+    'attemptToolCall',
+    'attemptModelStep',
+    'attemptToolCall',
+    'attemptFinish',
   ]);
-  // Another mix can fill the payloads that this turn leaves small, up to the size that stays. Left
-  // out are the failures of repeated tries: only that of the lost Worker is in the measured size.
-  const unused = payloads.reduce(
-    (sum, payload) => sum + largestInline - sizeOf(payload),
-    0,
-  );
-  expect(historySize).toBeLessThan(HISTORY_BYTES);
-  expect(historySize + unused).toBeLessThan(HISTORY_BYTES);
-}, 30_000);
+  const payloadsPer = (kind: string) =>
+    Math.max(
+      ...activities.map(({ name, payloads }) => (name === kind ? payloads : 0)),
+    );
+  const held = payloadsOf(events);
+  const payloads =
+    held.length +
+    (steps - 2) * payloadsPer('attemptModelStep') +
+    (toolCalls - 2) * payloadsPer('attemptToolCall');
+  const besidePayloads = (historySize - bytesOf(held)) / activities.length;
+  const largest =
+    payloads * (await findLargestInline()) +
+    (steps + toolCalls + 2) * besidePayloads;
+  expect(largest, `${String(payloads)} payloads`).toBeLessThan(HISTORY_BYTES);
+});

@@ -124,7 +124,7 @@ Prototype 1 measured the largest turn, 40 model steps and 80 tool calls, with Ac
 | 2 KB                  | 4 MB                                                              |
 | 16 KB                 | 28 MB, over Temporal's warning at 10 MB, under its limit of 50 MB |
 
-Large payloads leave the history for object storage, which the prototype did not include. The durable test of step 8 measures the largest turn with it. At 128 KiB its history came to 17.6 MB, so a payload now leaves at 32 KiB, which keeps every mix under 10 MB, the failures of repeated tries not counted.
+Large payloads leave the history for object storage, which the prototype did not include. Measured with it once, at 128 KiB, the largest turn made a history of 17.6 MB, so a payload now leaves at 32 KiB, which keeps every mix under 10 MB, the failures of repeated tries not counted.
 
 The price is more requests to object storage, measured with its in-memory stand-in:
 

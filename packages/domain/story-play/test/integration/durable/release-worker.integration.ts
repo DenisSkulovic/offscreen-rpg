@@ -12,20 +12,10 @@ import {
 import { storyAttemptWorkflowId } from '../../../src/worker/index.js';
 import { submitting, type DurableHarness } from '../../fixtures/harness.js';
 import { admit } from '../../fixtures/admit.js';
+import { payloadsOf } from '../../fixtures/history-payloads.js';
 
 const admitted = async (h: DurableHarness) =>
   (await admit(h, await h.participant())).attemptId;
-
-/** Every payload's bytes anywhere in a history. */
-function payloadsOf(value: unknown): Uint8Array[] {
-  if (typeof value !== 'object' || value === null) {
-    return [];
-  }
-  if ('metadata' in value && 'data' in value) {
-    return value.data instanceof Uint8Array ? [value.data] : [];
-  }
-  return Object.values(value).flatMap(payloadsOf);
-}
 
 let temporal: TemporalHost;
 let h: DurableHarness;
