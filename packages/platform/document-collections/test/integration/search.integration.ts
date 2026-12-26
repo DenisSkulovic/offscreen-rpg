@@ -65,7 +65,7 @@ describe('content search', () => {
     assert.deepEqual(await excerpts(), best);
   });
 
-  test('DC-157 DC-158 the excerpt of a long document is of the piece that matched best', async () => {
+  test('DC-157 the excerpt of a long document is of the piece that matched best', async () => {
     const filler = 'Dust settles.\n'.repeat(400);
     const { ref } = await editionOf({
       'late.md': `# Title\n${filler}\nAn old lantern.\n`,

@@ -227,7 +227,7 @@ test.each([
   { name: 'erased', changes: { payload: null, erased_at: '2026-01-01' } },
   { name: 'cut off from its base', changes: { base_id: ID_B } },
 ])(
-  'DC-76 DC-94 DC-123 a body that is $name fails the read without any of its text',
+  'DC-76 DC-123 a body that is $name fails the read without any of its text',
   async ({ changes }) => {
     const row = { ...(await makeChainRow(ID_A, 'secret')), ...changes };
     const { documentTextService, run } = setup([
@@ -244,7 +244,7 @@ test.each([
   },
 );
 
-test('DC-76 DC-94 DC-123 a body that is missing fails the read', async () => {
+test('DC-76 DC-123 a body that is missing fails the read', async () => {
   const { documentTextService, run } = setup([
     indexedTexts(COLLECTION, [ID_A], []),
     storedChains(COLLECTION, [ID_A], []),
@@ -350,6 +350,11 @@ test('DC-67 the search index keeps the texts of open versions and of the edition
 
 // (not built)
 test.todo(
+  'DC-160 a failed statement gives the caller no text of the document it was storing',
+);
+
+// (not built)
+test.todo(
   'DC-66 an erased version reads as erased at every edition holding it, substitutes nothing and leaves no searchable text',
 );
 
@@ -363,3 +368,8 @@ test.todo('DC-140 an erasure that cannot complete changes nothing');
 
 // (not built)
 test.todo('DC-141 the search text of an erased body goes with it');
+
+// (not built)
+test.todo(
+  'DC-162 an erased collection keeps no text, title, path, label or member of any of its editions',
+);

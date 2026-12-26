@@ -110,6 +110,11 @@ test.each([
   },
 );
 
+// (not built)
+test.todo(
+  'DC-161 a creation repeated by its creator, who is no longer a member, is not available',
+);
+
 test('DC-30 a creation that conflicts with no stored root fails', async () => {
   const { collectionService, db } = setup([
     { statement: 'insert into "document_collection"', answer: [] },
@@ -151,7 +156,7 @@ test.each(
     { ...write, role: 'reader' },
   ]),
 )(
-  'DC-5 DC-6 DC-107 $operation is forbidden for the role $role and changes nothing',
+  'DC-5 DC-6 $operation is forbidden for the role $role and changes nothing',
   async ({ operation, input, role }) => {
     const { collectionService, db, queries } = setup([
       ordinaryRoot(ID),
@@ -299,7 +304,7 @@ test('DC-105 an operation id that was spent on another input conflicts', async (
   expect(result).toStrictEqual({ kind: 'operation_conflict' });
 });
 
-test('DC-75 DC-147 a membership write locks the root before it reads anything else', async () => {
+test('DC-7 DC-75 a membership write locks the root before it reads anything else', async () => {
   const { collectionService, db, queries } = setup([
     ...owned,
     membership(ID, 'bob', 'owner'),
@@ -386,6 +391,6 @@ test.todo(
   'DC-15 a copy of a missing, private, retired or managed source creates nothing',
 );
 
-test.todo('DC-93 a copy of an edition over 5,000 documents is refused');
-
-test.todo('DC-126 a copy commits whole or not at all');
+test.todo(
+  'DC-93 DC-126 a copy commits whole or not at all, and one of over 5,000 documents is refused',
+);

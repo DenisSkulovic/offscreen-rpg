@@ -171,7 +171,7 @@ test.each(
   });
 });
 
-test('DC-40 DC-47 DC-135 a list for members holds its limit, leaves the digests out and continues after its last path', async () => {
+test('DC-40 DC-47 DC-164 a list for members holds its limit, leaves the digests out and continues after its last path', async () => {
   const { memberReadingService, db } = setup([
     ...admitted,
     editionCheck(ref),

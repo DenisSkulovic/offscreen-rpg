@@ -219,7 +219,7 @@ test('DC-60 a file of the view has the size of its document', async () => {
   expect(stat).toMatchObject({ type: 'file', size: 5 });
 });
 
-test('DC-60 DC-119 a directory of the view lists the documents of the edition', async () => {
+test('DC-60 a directory of the view lists the documents of the edition', async () => {
   const { editionFilesystem } = setup([
     editionCheck(ref),
     liveDocuments(ref, [

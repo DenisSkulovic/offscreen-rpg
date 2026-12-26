@@ -326,7 +326,7 @@ test('DC-76 a damaged body fails its version and those stored against it, and no
   );
 });
 
-test('DC-94 a body whose chain has the greatest depth the store admits reads back exact', async () => {
+test('DC-19 DC-76 a body whose chain has the greatest depth the store admits reads back exact', async () => {
   const id = await newCollection(store.db);
   const base = prose('deep');
   const revision = (n: number) => `${base}\nrevision ${String(n)}\n`;
