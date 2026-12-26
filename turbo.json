@@ -51,6 +51,7 @@
       "cache": false,
       "passThroughEnv": [
         "DB_TEST_ADMIN_URL",
+        "DB_TEST_MIGRATIONS",
         "CACHE_TEST_ADMIN_URL",
         "OBJECT_STORAGE_TEST_ENDPOINT",
         "AWS_ACCESS_KEY_ID",
