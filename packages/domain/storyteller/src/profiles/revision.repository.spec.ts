@@ -26,7 +26,7 @@ const headAt = (revision: number): RevisionRow => ({
   createdAt: '',
 });
 
-test('STL-34 the revision number after the head is the next one, 1 without a head, and never wraps', async () => {
+test('STL-80 the revision number after the head is the next one, 1 without a head, and never wraps', async () => {
   for (const [head, next] of [
     [undefined, 1],
     [headAt(1), 2],

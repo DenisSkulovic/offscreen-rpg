@@ -11,7 +11,7 @@ const failed = (code: unknown, message = 'secret query') =>
   Object.assign(new Error(message), { code });
 const wrapped = (cause: Error) => new Error('wrapped', { cause });
 
-test('STL-26 the SQLSTATE is found through up to two wrappings, and nothing that is not one', () => {
+test('STL-26 STL-73 the SQLSTATE is found through up to two wrappings, and nothing that is not one', () => {
   assert.equal(sqlstateOf(failed('55P03')), '55P03');
   assert.equal(sqlstateOf(wrapped(wrapped(failed('08006')))), '08006');
   assert.equal(
@@ -29,7 +29,7 @@ test('STL-26 the SQLSTATE is found through up to two wrappings, and nothing that
   assert.deepEqual(withSqlstate({ a: 1 }, new Error('x')), { a: 1 });
 });
 
-test('STL-26 work that never completed is settled as before-commit, without the message', () => {
+test('STL-26 STL-73 work that never completed is settled as before-commit, without the message', () => {
   assert.deepEqual(transactionFailure(failed('40001'), false), {
     settled: true,
     failure: { phase: 'before-commit', sqlstate: '40001' },

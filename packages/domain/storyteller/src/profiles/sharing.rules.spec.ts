@@ -43,7 +43,7 @@ test("STL-40 another user's unshared profile is indistinguishable from a missing
   );
 });
 
-test('STL-11 STL-14 STL-41 edit and manage rules', () => {
+test('STL-11 STL-14 STL-13 edit and manage rules', () => {
   assert.ok(canEdit(custom({ role: 'EDITOR' })));
   assert.ok(!canEdit(custom({ role: 'READER' })));
   assert.ok(!canEdit(custom({ isPublic: true })));
