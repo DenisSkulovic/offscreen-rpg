@@ -15,7 +15,7 @@ import type { StoryHostClient } from '../story/story-host.client.js';
 import { StoryErased } from '../story/story-play.errors.js';
 import type { Mode } from '../story/story-play.types.js';
 import type { AttemptCancellation } from './attempt-cancellation.state.js';
-import { calculateAttemptTotals } from './attempt-report.rules.js';
+import { describeAttemptEnd } from './attempt-report.rules.js';
 import { PublicationCancelled } from './attempt.errors.js';
 import type { AttemptRepository } from './attempt.repository.js';
 import {
@@ -30,6 +30,7 @@ import {
 } from './attempt.rules.js';
 import type {
   AttemptDescription,
+  AttemptEnding,
   AttemptExecution,
   BegunAttempt,
   Delivery,
@@ -40,11 +41,6 @@ import type {
   AttemptRow,
   StepRow,
 } from './attempt.types.js';
-
-/** How an attempt ended, and the tool calls of its run where the run that ended it made them. */
-type AttemptEnding = Pick<AttemptEndReport, 'outcome' | 'reason'> & {
-  readonly tally?: Readonly<CallTally> | undefined;
-};
 
 /** What one publication's transaction works with. */
 interface Publication {
@@ -146,7 +142,10 @@ export class AttemptService {
     return ended.outcome;
   }
 
-  /** Records that an attempt failed and ends its spending (SP-46, SP-172), then tells its readers (SP-180). */
+  /**
+   * Records that an attempt failed and ends its spending (SP-46, SP-172), then tells its readers
+   * (SP-180). Only the call that failed it reports the end (SP-224, SP-257).
+   */
   async fail(
     attempt: FailingAttempt,
     reason: FailureReason,
@@ -159,14 +158,16 @@ export class AttemptService {
     if (failed === 'other') {
       return failed;
     }
-    const { storyId, reason: recorded } = failed;
+    const { storyId, ...answer } = failed;
     await this.host.announceSilently(storyId);
-    await this.reportEnd(attempt.attemptId, {
-      outcome: 'failed',
-      reason: recorded,
-      tally,
-    });
-    return { reason: recorded };
+    if (answer.foundEnded !== true) {
+      await this.reportEnd(attempt.attemptId, {
+        outcome: 'failed',
+        reason: answer.reason,
+        tally,
+      });
+    }
+    return answer;
   }
 
   /**
@@ -378,7 +379,7 @@ export class AttemptService {
     }
   }
 
-  /** A published or fenced step changes what the readers see (SP-180); its end is reported once (SP-224). */
+  /** A published or fenced step changes what the readers see (SP-180); the call that ended it reports it (SP-224). */
   private async tellPublication(
     attemptId: string,
     { outcome, storyId, endedAttempt }: EndedAttempt,
@@ -405,7 +406,9 @@ export class AttemptService {
     funding: FundedTransaction,
     { attemptId, operationId, executionRef }: FailingAttempt,
     reason: FailureReason,
-  ): Promise<{ storyId: string; reason: FailureReason } | 'other'> {
+  ): Promise<
+    (Exclude<FailedAttempt, 'other'> & { storyId: string }) | 'other'
+  > {
     const { tx } = funding;
     const storyId = await this.records.findStoryId(tx, attemptId);
     if (storyId === undefined) {
@@ -419,7 +422,8 @@ export class AttemptService {
     }
 
     const recorded = decideFailureReason(locked, reason);
-    if (locked.state !== 'failed') {
+    const foundEnded = locked.state === 'failed';
+    if (!foundEnded) {
       await this.records.markFailed(tx, attemptId, recorded);
     }
     if (executionRef !== null) {
@@ -434,10 +438,17 @@ export class AttemptService {
     if (closed !== 'closed') {
       throw new Error(`failed close refused: ${closed}`);
     }
-    return { storyId, reason: recorded };
+    return {
+      storyId,
+      reason: recorded,
+      ...(foundEnded && { foundEnded }),
+    };
   }
 
-  /** SP-131: ends every attempt it may and answers which failed, to report once that has committed. */
+  /**
+   * SP-131: ends every attempt it may and answers which failed, to report once that has committed.
+   * They are marked failed in this same transaction, so these ends are its own to report (SP-224).
+   */
   private async endAllInTransaction(
     funding: FundedTransaction,
     storyId: string,
@@ -472,26 +483,14 @@ export class AttemptService {
 
   private async readReport(
     attemptId: string,
-    { outcome, reason, tally }: AttemptEnding,
+    ending: AttemptEnding,
   ): Promise<AttemptEndReport | undefined> {
     const found = await this.records.find(attemptId);
     if (found === undefined) {
       return undefined;
     }
-    const { attempt, step } = found;
-    const operation = await this.spending.readOperation(
-      attemptId,
-      attempt.operationId,
-    );
-    return {
-      storyId: step.storyId,
-      attemptId,
-      stepKind: toStepKind(step.kind),
-      mode: operation.mode,
-      outcome,
-      ...(reason !== undefined && { reason }),
-      ...calculateAttemptTotals(operation.attempts),
-      ...tally,
-    };
+    const { operationId } = found.attempt;
+    const operation = await this.spending.readOperation(attemptId, operationId);
+    return describeAttemptEnd(found, operation, ending);
   }
 }

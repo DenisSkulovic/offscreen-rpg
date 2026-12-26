@@ -234,12 +234,14 @@ export class WritePassageService {
       executionRef,
       tally,
     );
+    const { foundEnded } = publication;
     if (publication.state === 'published') {
-      const { passage } = publication;
-      return { end: { state: 'published', passage }, outcome: 'published' };
+      const end = { state: 'published', passage: publication.passage } as const;
+      return { end, outcome: 'published', foundEnded };
     }
     const reason = `publication ${publication.state}`;
-    return { end: { state: 'left', reason }, outcome: 'left', reason };
+    const end = { state: 'left', reason } as const;
+    return { end, outcome: 'left', reason, foundEnded };
   }
 
   /** An attempt that is sealed after all, because only the seal's acknowledgement was lost, is published (SP-82). */
@@ -252,7 +254,8 @@ export class WritePassageService {
     if (failed === 'other') {
       return await this.publish(attempt, tally);
     }
-    const { reason: recorded } = failed;
-    return { end: { state: 'failed' }, outcome: 'failed', reason: recorded };
+    const { reason: recorded, foundEnded } = failed;
+    const end = { state: 'failed' } as const;
+    return { end, outcome: 'failed', reason: recorded, foundEnded };
   }
 }

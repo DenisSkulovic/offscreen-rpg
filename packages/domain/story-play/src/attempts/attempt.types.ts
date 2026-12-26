@@ -24,11 +24,18 @@ export interface StepRow {
   readonly step: typeof storyStep.$inferSelect;
 }
 
-export type PublishOutcome =
+export type PublishOutcome = (
   | { readonly state: 'published'; readonly passage: number }
   | { readonly state: 'fenced' }
   | { readonly state: 'cancelled' }
-  | { readonly state: 'refused' };
+  | { readonly state: 'refused' }
+) &
+  FoundEnded;
+
+/** Set when the attempt had ended before the call: it then gives no report and no span (SP-257). */
+export interface FoundEnded {
+  readonly foundEnded?: true;
+}
 
 /** An attempt and the Workflow run that runs it. */
 export interface AttemptExecution {
@@ -49,7 +56,8 @@ export interface FailingAttempt {
 }
 
 /** The reason on record, or `other`: the attempt is sealed or ended elsewhere and was left as it is. */
-export type FailedAttempt = { readonly reason: FailureReason } | 'other';
+export type FailedAttempt =
+  ({ readonly reason: FailureReason } & FoundEnded) | 'other';
 
 /**
  * Writes the passage a sealed attempt submitted and answers its number, inside the transaction that
