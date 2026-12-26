@@ -24,7 +24,7 @@ import {
   toSettlementWarning,
 } from '../../money/attempt-outcome.rules.js';
 
-/** The tries of a finance transaction that must not be left to a rerun (MEX-13). */
+/** The tries of a finance transaction that must not be left to a rerun (MEX-109). */
 const BUSY_TRIES = 5;
 
 /** What closing one open call needs to know of its consumer. */
@@ -67,7 +67,7 @@ export class CallBudgetService {
     private readonly telemetry: CallTelemetryClient,
   ) {}
 
-  /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5). */
+  /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5, MEX-97). */
   async reserve(call: Call, wire: PreparedWire): Promise<Reservation> {
     const result = await this.reserveAttempt(call, wire);
     if (result.kind === 'conflict') {
@@ -86,7 +86,7 @@ export class CallBudgetService {
   }
 
   /**
-   * Releases a call proven unsent, exactly once; counts as done only when Usage says so (MEX-8).
+   * Releases a call proven unsent, exactly once; counts as done only when Usage says so (MEX-106, MEX-107).
    * An authorized call is released on Models' proof that nothing was sent (`notSent`, USG-21).
    */
   release(
@@ -110,7 +110,7 @@ export class CallBudgetService {
 
   /**
    * T2: the one authorization of the one send. After the finance lock it takes the scope lock and asks
-   * the consumer's `admit`; a refusal of either kind releases in the same transaction (MEX-6).
+   * the consumer's `admit`; a refusal of either kind releases in the same transaction (MEX-6, MEX-103, MEX-104).
    */
   authorize(call: Call, usageAttemptId: string): Promise<Authorization> {
     const { input, row } = call;
@@ -202,7 +202,7 @@ export class CallBudgetService {
     }, dropped);
   }
 
-  /** Settles an attempt; what Usage warns of is logged and holds nothing (MEX-13). */
+  /** Settles an attempt; what Usage warns of is logged and holds nothing (MEX-169). */
   async settle(
     tx: Tx,
     fin: FinanceLock,
@@ -267,7 +267,7 @@ export class CallBudgetService {
     return { state: found.state, settlement: found.settlement };
   }
 
-  /** What Usage records of the attempt, once one still authorized is settled at its reservation (MEX-18). */
+  /** What Usage records of the attempt, once one still authorized is settled at its reservation (MEX-111). */
   private async closeFromRecord(
     tx: Tx,
     fin: FinanceLock,
@@ -314,7 +314,7 @@ export class CallBudgetService {
     });
   }
 
-  /** The operation's allocation does not cover this route (MEX-5): a configuration fault, nothing is sent. */
+  /** The operation's allocation does not cover this route (MEX-99, MEX-100): a configuration fault, nothing is sent. */
   private failMisconfiguredRoute({ input }: Call): ModelCallResult {
     console.error(
       `model call: operation ${input.operationId} call ${String(input.ordinal)} configuration fault: the route ${input.route.source}/${input.route.provider}/${input.route.item} is not an allocation of its operation`,

@@ -47,7 +47,7 @@ test('MEX-30 the factories refuse a composition without a hook, a generator map 
   }
 });
 
-test('MEX-28 MEX-55 the generators quote and the suppliers are reconciled as the application passes them', async () => {
+test('MEX-55 MEX-164 the generators quote and the suppliers are reconciled as the application passes them', async () => {
   const usage = fakeUsage();
   const services = createModelExecutionServices({
     db: scriptedDatabase().db,
@@ -130,7 +130,7 @@ test('MEX-2 MEX-30 the database and the clock reach the services of a call and o
   });
 });
 
-test('MEX-48 the database, generators and storage reach the drain of stored images as passed', async () => {
+test('MEX-48 MEX-160 the database, generators and storage reach the drain of stored images as passed', async () => {
   const entry = storedRow(modelImageJobDisposal, {
     id: 'job-1',
     request_id: 'req-1',

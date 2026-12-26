@@ -25,7 +25,7 @@ function charged(evidence: StepEvidence | undefined) {
   });
 }
 
-it('MEX-13 a stated cost is reported with its token measurements and prices', () => {
+it('MEX-13 MEX-64 MEX-65 MEX-66 a stated cost is reported with its token measurements and prices', () => {
   assert.deepEqual(charged(reported()), {
     costUsd: '0.000123',
     basis: 'reported',
@@ -35,7 +35,7 @@ it('MEX-13 a stated cost is reported with its token measurements and prices', ()
   });
 });
 
-it('MEX-13 MEX-14 MEX-27 a reply that states nothing, or names two ids, costs the reservation, estimated', () => {
+it('MEX-13 MEX-14 MEX-27 MEX-68 a reply that states nothing, or names two ids, costs the reservation, estimated', () => {
   const cases = [
     { evidence: unstated(['gen-1']), effectId: 'gen-1' },
     { evidence: unstated(), effectId: null },
@@ -60,7 +60,7 @@ it('MEX-13 MEX-14 MEX-27 a reply that states nothing, or names two ids, costs th
   });
 });
 
-it('MEX-13 the cached input the reply states is measured with the other counts', () => {
+it('MEX-65 the cached input the reply states is measured with the other counts', () => {
   assert.deepEqual(
     charged({
       effectIds: ['gen-1'],
@@ -70,7 +70,7 @@ it('MEX-13 the cached input the reply states is measured with the other counts',
   );
 });
 
-it('MEX-13 a count the reply does not state leaves the measurements out', () => {
+it('MEX-65 a count the reply does not state leaves the measurements out', () => {
   for (const usage of [{ input: 4 }, { output: 3 }]) {
     assert.equal(
       'measurements' in charged({ effectIds: [], usage }),

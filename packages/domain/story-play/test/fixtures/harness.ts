@@ -86,7 +86,7 @@ export type ScriptedStep =
         readonly input: unknown;
       }[];
     }
-  /** Usage refuses the settlement of the reply once, so the call is left open (MEX-16). */
+  /** Usage refuses the settlement of the reply once, so the call is left open (MEX-73). */
   | { readonly kind: 'unknown_outcome' }
   | { readonly kind: 'failure' }
   | { readonly kind: 'conflicting_effect_ids' };

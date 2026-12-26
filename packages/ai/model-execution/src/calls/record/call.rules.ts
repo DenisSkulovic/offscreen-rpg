@@ -20,7 +20,7 @@ export const isSendable = (row: Row) =>
 export const isPastCutoff = (row: Row, now: Date): boolean =>
   now.getTime() >= Date.parse(row.deadline);
 
-/** How a final refusal ends the call (MEX-5). */
+/** How a final refusal ends the call (MEX-101, MEX-102). */
 export function toFinalRefusal(reason: string): ModelCallResult {
   if (reason === 'frozen') {
     return { kind: 'failed', reason: 'paused' };

@@ -11,7 +11,7 @@ it('MEX-12 an id is new only the first time it is named', () => {
   );
 });
 
-it('MEX-13 the records are waited for, one that fails included', async () => {
+it('MEX-67 the records are waited for, one that fails included', async () => {
   const early = new EarlyEffectsState();
   const done: string[] = [];
   early.track(Promise.reject(new Error('refused')));

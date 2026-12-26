@@ -13,7 +13,7 @@ import {
   toFinalRefusal,
 } from './call.rules.js';
 
-it('MEX-5 MEX-10 a reservation key names its call and try, and the try is read back past nine', () => {
+it('MEX-5 MEX-62 a reservation key names its call and try, and the try is read back past nine', () => {
   assert.equal(toReservationKey('c', 2), 'model-call/c/2');
   assert.equal(readAttemptNumber('model-call/c/12'), 12);
 });
@@ -25,7 +25,7 @@ it('MEX-8 the permit’s digest is the sha256 of the bytes', () => {
   );
 });
 
-it('MEX-10 only a recorded or reserved call may still be sent', () => {
+it('MEX-63 only a recorded or reserved call may still be sent', () => {
   const sendable = (
     [
       'recorded',
@@ -45,7 +45,7 @@ it('MEX-9 reaching the deadline is past it, and a millisecond before is not', ()
   assert.equal(isPastCutoff(row, new Date('2026-12-20T10:00:00.000Z')), true);
 });
 
-it('MEX-5 a final refusal ends the call by its reason', () => {
+it('MEX-101 MEX-102 a final refusal ends the call by its reason', () => {
   for (const [reason, expected] of [
     ['frozen', 'paused'],
     ['operation_expired', 'deadline'],
@@ -60,7 +60,7 @@ it('MEX-5 a final refusal ends the call by its reason', () => {
   }
 });
 
-it('MEX-6 MEX-8 a refused authorization ends the call only for an exhausted or frozen allocation', () => {
+it('MEX-104 MEX-106 a refused authorization ends the call only for an exhausted or frozen allocation', () => {
   for (const [reason, expected] of [
     ['attempts_exhausted', { kind: 'failed', reason: 'work_limit' }],
     ['envelope_exceeded', { kind: 'failed', reason: 'work_limit' }],

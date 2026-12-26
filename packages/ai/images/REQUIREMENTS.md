@@ -110,7 +110,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 ## Not required
 
-- Waiting for a job, the polling schedule and the job deadline: the image job in [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-35 to MEX-39), sequenced by its consumer's Workflow.
+- Waiting for a job, the polling schedule and the job deadline: the image job in [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs), sequenced by its consumer's Workflow.
 - Webhooks, streaming status and cancellation: production-hardening gaps of ILL-D01.
 - Other providers, models, image editing, several images per job and a model choice by the participant.
 - Settling the job's charge: the caller reports this evidence to Usage.

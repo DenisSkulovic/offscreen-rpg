@@ -62,7 +62,7 @@ it('MEX-31, MEX-44: a job transaction locks the subject before its work, and tel
   assert.deepEqual(deps.calls.notified, [SUBJECT]);
 });
 
-it('MEX-33: a job transaction not acknowledged throws, naming the step, and tells nobody', async () => {
+it('MEX-131: a job transaction not acknowledged throws, naming the step, and tells nobody', async () => {
   const deps = depsOf(serverOf({}).db, generatorWith());
   deps.funded.answer('financeTransaction', refusal('busy'));
   await assert.rejects(
@@ -72,7 +72,7 @@ it('MEX-33: a job transaction not acknowledged throws, naming the step, and tell
   assert.deepEqual(deps.calls.notified, []);
 });
 
-it('MEX-44: a notice that fails never fails the job', async () => {
+it('MEX-140: a notice that fails never fails the job', async () => {
   const base = consumerOf();
   const deps = depsOf(serverOf({}).db, generatorWith(), {
     consumer: {
@@ -87,7 +87,7 @@ it('MEX-44: a notice that fails never fails the job', async () => {
   assert.deepEqual(base.calls.outcomes, [{ kind: 'delivered' }]);
 });
 
-it('MEX-43: a job another run already ended is not failed again: nothing is closed, told or asked', async () => {
+it('MEX-136: a job another run already ended is not failed again: nothing is closed, told or asked', async () => {
   const ended = {
     ...listing('update "model_image_job" set "state"', [JOB, 'pending'], []),
     times: 1,
@@ -121,7 +121,7 @@ it('MEX-33: a job whose operation Usage does not bind to it fails its step, nami
   assert.deepEqual(deps.funded.inputsOf('reserveAttempt'), []);
 });
 
-it('MEX-43: a job whose attempt Usage does not release, or whose operation it does not close, does not end: the step fails and nobody is told', async () => {
+it('MEX-138: a job whose attempt Usage does not release, or whose operation it does not close, does not end: the step fails and nobody is told', async () => {
   for (const [name, message] of [
     ['releaseAttempt', /release was refused: refused/u],
     ['closeOperation', /operation was not closed: refused/u],

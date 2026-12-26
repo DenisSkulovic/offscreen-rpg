@@ -17,7 +17,7 @@ it('MEX-32 a subject that may not go on is refused as stopped or gone', () => {
   assert.equal(decideRefusal('gone'), 'gone');
 });
 
-it('MEX-35 the send gate refuses for the subject first, then the margin, then the quote', () => {
+it('MEX-143 MEX-174 the send gate refuses for the subject first, then the margin, then the quote', () => {
   const row = jobOf({ deadline: '2026-06-01T12:10:00.000Z' });
   const facts = {
     admission: 'continue' as const,
@@ -46,7 +46,7 @@ it('MEX-35 the send gate refuses for the subject first, then the margin, then th
   }
 });
 
-it('MEX-38 a status read is waiting, completed, lost or failed with its charge', () => {
+it('MEX-150 MEX-152 a status read is waiting, completed, lost or failed with its charge', () => {
   for (const [kind, expected] of [
     ['queued', 'waiting'],
     ['running', 'waiting'],
@@ -65,7 +65,7 @@ it('MEX-38 a status read is waiting, completed, lost or failed with its charge',
   });
 });
 
-it('MEX-38 the next step is another poll, a cancel after the deadline, or the finish with how it ended', () => {
+it('MEX-38 MEX-151 the next step is another poll, a cancel after the deadline, or the finish with how it ended', () => {
   assert.deepEqual(decideNextStep({ kind: 'waiting' }, 7), {
     next: 'poll',
     pollMs: 7,

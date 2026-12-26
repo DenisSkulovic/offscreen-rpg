@@ -30,7 +30,7 @@ export interface ImageJobConsumer {
   readonly notify: (subject: string) => void | Promise<void>;
 }
 
-/** The generators by route key (MEX-28). */
+/** The generators by route key (MEX-162). */
 export type ImageGenerators = Readonly<Partial<Record<string, ImageGenerator>>>;
 
 export type ImageJobRow = typeof modelImageJob.$inferSelect;
@@ -77,7 +77,7 @@ export interface JobEnding {
   readonly attempt?: AttemptEnding;
 }
 
-/** What the job's row records of its stored image (MEX-42). */
+/** What the job's row records of its stored image (MEX-182). */
 export interface StoredImage {
   readonly contentType: string;
   readonly width: number;
