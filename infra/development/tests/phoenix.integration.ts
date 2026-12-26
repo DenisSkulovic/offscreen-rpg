@@ -190,7 +190,7 @@ test('OBP-11 the launcher check refuses any other key', async () => {
   await assert.rejects(launcherCheck(`x${key}`), { stdout: 'refused\n' });
 });
 
-test('OBP-11 a record of the real tracer reaches Phoenix in its project', async () => {
+test('OBP-19 a record of the real tracer reaches Phoenix in its project', async () => {
   const found = await recordedSpans();
   assert.deepEqual(
     found.map(({ name, span_kind: kind }) => [name, kind]),
@@ -206,11 +206,11 @@ test('OBP-5 Phoenix runs with a retention', async () => {
   );
 });
 
-test('OBP-14 both members run under a memory ceiling', async () => {
+test('DEV-4 both members run under a memory ceiling', async () => {
   await group.assertMemoryCeilings(2);
 });
 
-describe('OBP-4 OBP-9 a restart waits until Phoenix answers', () => {
+describe('DEV-3 DEV-14 a restart waits until Phoenix answers', () => {
   beforeAll(async () => {
     await recordedSpans();
     await group.compose('restart');
