@@ -55,7 +55,7 @@ describe('the retry of the opening', () => {
     }
   });
 
-  it('STW-24 sends once, and has the start read again when no answer comes', async () => {
+  it('STW-24 STW-78 sends once, and has the start read again when no answer comes', async () => {
     const sent: unknown[] = [];
     server.use(
       http.post(

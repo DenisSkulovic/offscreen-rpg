@@ -40,7 +40,7 @@ export interface RefusedStart {
 /**
  * `not_sent`: the session was over, so nothing was recorded or sent. `unknown`: the start may have
  * been admitted and the server's read by client key has not answered. `not_found`: that read found
- * nothing yet, which does not prove the start will not commit (STW-25). `arrived`: its client key.
+ * nothing yet, which does not prove the start will not commit (STW-20). `arrived`: its client key.
  */
 export type StartOutcome =
   | 'storage_unavailable'
