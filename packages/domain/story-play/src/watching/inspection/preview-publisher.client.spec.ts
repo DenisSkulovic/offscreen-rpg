@@ -8,7 +8,6 @@ import {
   inspectionOver,
   previewOf,
 } from '../../../test/fixtures/inspection-over.js';
-import type { PreviewSteps } from '../../../test/fixtures/target.js';
 
 describe('preview across processes', () => {
   /** A cache with pattern subscription, in memory. */
@@ -44,7 +43,7 @@ describe('preview across processes', () => {
     await inspection.receivePreviews(cache);
     const controller = new AbortController();
     const batches = await previewOf(inspection, 'a1', controller.signal);
-    const publisher: PreviewSteps = new PreviewPublisherClient(cache);
+    const publisher = new PreviewPublisherClient(cache);
     await publisher.openStep('other', 1)('x');
     const write = publisher.openStep('a1', 1);
     await write('Hel');
@@ -65,7 +64,7 @@ describe('preview across processes', () => {
     const controller = new AbortController();
     const batches = await previewOf(inspection, 'a1', controller.signal);
     let sent = 0;
-    const publisher: PreviewSteps = new PreviewPublisherClient({
+    const publisher = new PreviewPublisherClient({
       publish: (channel, message) => {
         sent += 1;
         // The second message is lost on the way.
@@ -93,7 +92,7 @@ describe('preview across processes', () => {
 
   /** What the hub hands a developer after the steps were written. */
   async function batchesAfter(
-    writes: (publisher: PreviewSteps) => Promise<void>,
+    writes: (publisher: PreviewPublisherClient) => Promise<void>,
     count: number,
   ) {
     const cache = fakeCache();
@@ -137,7 +136,7 @@ describe('preview across processes', () => {
   });
 
   it('SP-181 a failing publisher is its caller’s', async () => {
-    const failing: PreviewSteps = new PreviewPublisherClient({
+    const failing = new PreviewPublisherClient({
       publish: () => Promise.reject(new Error('down')),
     });
     await assert.rejects(failing.openStep('a1', 1)('x'), /down/);

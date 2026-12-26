@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { it, onTestFinished, vi } from 'vitest';
 import type { AttemptEndReport } from './attempt-end.types.js';
-import type { PreviewOpening } from '../../test/fixtures/target.js';
 import { StoryHostClient } from './story-host.client.js';
 import type { StoryHost } from './story-host.types.js';
 
@@ -95,7 +94,7 @@ it('SP-111 recovery gets a failed start and a failed lookup as errors', async ()
 
 it('SP-181 a preview reaches the host, and the answer says whether the host took it', async () => {
   const offered: string[] = [];
-  const answer = (client: PreviewOpening): Promise<unknown> =>
+  const answer = (client: StoryHostClient): Promise<unknown> =>
     client.openPreview('attempt', 2)('words');
   const taking = hostOver({
     preview: (id: string, step: number) => (text: string) =>

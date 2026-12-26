@@ -533,16 +533,3 @@ export async function loadProposalRules(): Promise<ProposalEntry> {
 export function isRefusal<T>(value: Result<T>): value is Refusal {
   return typeof value === 'object' && value !== null && 'refused' in value;
 }
-
-/** One try of a model step takes its pieces one after another (SP-251, SP-252). */
-export interface PreviewSteps {
-  openStep(attemptId: string, step: number): (text: string) => Promise<unknown>;
-}
-
-/** The host boundary's side of the same (SP-181). */
-export interface PreviewOpening {
-  openPreview(
-    attemptId: string,
-    step: number,
-  ): (text: string) => Promise<unknown>;
-}

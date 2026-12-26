@@ -98,6 +98,7 @@ describe('nextPreview', () => {
       {
         attemptId: id(8),
         step: 1,
+        before: '',
         firstPiece: 1,
         lastPiece: 1,
         text: 'Anew',
