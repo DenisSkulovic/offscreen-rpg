@@ -127,7 +127,7 @@ test('TP-13 while the storage cannot be read the task is retried and nothing run
   });
 });
 
-test('TP-17 TP-33 a history replays while its objects are there, and fails once they are gone', async () => {
+test('TP-12 TP-17 a history replays while its objects are there, and fails once they are gone', async () => {
   const world = await claimWorld('claim-replay');
   const history = await world.withWorkflow(async (handle) => {
     await handle.result();

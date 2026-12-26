@@ -66,7 +66,7 @@ test('AN-14 AN-44 when the association cannot be stored, neither it nor the user
   assert.equal(await count('SELECT count(*)::int n FROM session'), 0);
 });
 
-test('AN-15 AN-16 AN-44 AN-69 when the session cannot be stored the callback rejects in silence, and the next sign-in reaches the user it made', async () => {
+test('AN-15 AN-16 AN-44 when the session cannot be stored the callback rejects in silence, and the next sign-in reaches the user it made', async () => {
   const repair = await onEach('INSERT ON session', RAISE);
   const jar = new Jar();
   const { callbackPath } = await github.authorize(person, jar);

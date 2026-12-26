@@ -1,9 +1,5 @@
-// Specification tests of the store (TV-26 to TV-42), in real PostgreSQL with the real migration
-// history: the operation tests (TV-26 to TV-35, TV-40 to TV-42) through the store, and what
-// PostgreSQL itself enforces (TV-36 to TV-38) with raw SQL.
-// The operation shapes used here (`putTexts` returning `{ erased, ids }`, `readTexts` returning
-// one `{ id, state, text? }` per id in input order) are the design's; TP-02 may adjust a shape
-// and keeps the asserted outcome. Requires DB_TEST_ADMIN_URL.
+// Specification tests of the store in real PostgreSQL with the real migration history: its operations
+// through the store, and what PostgreSQL itself enforces with raw SQL. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, test } from 'vitest';
@@ -98,7 +94,7 @@ function versions(n: number): string[] {
 }
 
 describe('stored texts', () => {
-  test('TV-26 TV-29 TV-31 TV-64 a stored text reads back exactly under its minted id, including empty text', async () => {
+  test('TV-29 TV-31 TV-64 a stored text reads back exactly under its minted id, including empty text', async () => {
     const { scope, ids } = await put(['', 'plain', ...versions(3)], {
       chained: true,
     });
@@ -268,7 +264,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-33 TV-75 the live text of a digest is the one stored first, and an erased text is never returned', async () => {
+  test('TV-33 the live text of a digest is the one stored first, and an erased text is never returned', async () => {
     const { scope, ids } = await put(['same', 'same', 'other']);
     const found = await textStore.findLiveTextsByDigest(fx.db, scope, [
       calculateDigest('same'),
@@ -341,7 +337,21 @@ describe('erasure', () => {
     );
   });
 
-  test('TV-35 erasing one scope leaves every other scope readable', async () => {
+  test.todo(
+    'TV-82 chosen texts of a scope are erased, and the scope itself is not',
+  );
+
+  test.todo(
+    'TV-83 a text stored as the difference from an erased one reads back exactly',
+  );
+
+  test.todo('TV-86 erasing chosen texts again succeeds and changes nothing');
+
+  test.todo(
+    'TV-87 a damaged text does not stop the erasure of chosen texts, and stays corrupt if it was not chosen',
+  );
+
+  test('TV-35 TV-41 erasing one scope leaves every other scope readable', async () => {
     const a = await put(['a text']);
     const b = await put(['b text']);
     await erase(a.scope);
@@ -425,7 +435,7 @@ describe('owned data, enforced by PostgreSQL', () => {
     );
   });
 
-  test('TV-37 TV-56 TV-72 a live text changes only by erasure, and an erased text admits no change', async () => {
+  test('TV-37 TV-72 a live text changes only by erasure, and an erased text admits no change', async () => {
     const scope = await scopeRow();
     const other = await scopeRow();
     const base = await liveRow(scope);
@@ -494,6 +504,10 @@ describe('owned data, enforced by PostgreSQL', () => {
       'P0001',
     );
   });
+
+  test.todo(
+    'TV-85 a live text whose base is erased may be stored in another form',
+  );
 
   test('TV-73 TV-74 a scope erased mark is never cleared, and a live text is never inserted into an erased scope', async () => {
     const scope = await scopeRow();

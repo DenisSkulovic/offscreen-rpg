@@ -50,7 +50,7 @@ test.each([
   { deltaBytes: 250, fullBytes: 251, accepted: true },
   { deltaBytes: 250, fullBytes: 250, accepted: false },
 ])(
-  'TV-12 TV-50 a delta of $deltaBytes bytes beside a full frame of $fullBytes is kept: $accepted',
+  'TV-12 a delta of $deltaBytes bytes beside a full frame of $fullBytes is kept: $accepted',
   ({ deltaBytes, fullBytes, accepted }) => {
     const base = makeBase({ depth: 1, chainBytes: 100 });
 

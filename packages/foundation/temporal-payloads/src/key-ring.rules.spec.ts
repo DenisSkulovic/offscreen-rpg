@@ -155,7 +155,7 @@ test.each([
     message: 'Duplicate key id a',
   },
 ])(
-  'TP-3 TP-25 KeyRing refuses $fault, without key bytes',
+  'TP-3 TP-28 KeyRing refuses $fault, without key bytes',
   ({ current, previous, message }) => {
     const error = thrownBy(() => new KeyRing({ current, previous }));
 

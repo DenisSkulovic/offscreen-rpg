@@ -40,7 +40,7 @@ test('TV-13 TV-25 TV-54 every encoding service a process creates shares one perm
   );
 });
 
-test('TV-13 TV-25 TV-51 with every permit held, a text of 1 MiB still encodes, one byte more is refused, also for the store', async () => {
+test('TV-13 TV-25 TV-51 TV-54 TV-68 with every permit held, a text of 1 MiB still encodes, one byte more is refused, also for the store', async () => {
   const { textEncodingService, frame } = await setup();
   const store = createTextStore();
   const held = Array.from({ length: BOUND }, () =>
@@ -58,3 +58,7 @@ test('TV-13 TV-25 TV-51 with every permit held, a text of 1 MiB still encodes, o
     ...held,
   ]);
 });
+
+test.todo(
+  'TV-62 a write never fails because a delta is refused, also when the codec is full',
+);

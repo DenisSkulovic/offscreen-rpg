@@ -78,7 +78,7 @@ test('AN-11 AN-37 AN-68 a later sign-in reaches the same user, whatever the emai
   assert.equal(await accounts(102), 1);
 });
 
-test('AN-12 an email already held by another user links nothing and gives no session', async () => {
+test('AN-12 AN-100 an email already held by another user links nothing and gives no session', async () => {
   const owner = await github.signIn({ id: 201, email: 'shared@example.test' });
   const ownerId = await userIdOf(owner.jar);
   const before = await sql(`SELECT * FROM "user" WHERE id = '${ownerId}'`);
@@ -122,6 +122,28 @@ test('AN-13 a state that was used once is refused the second time, also to a bro
   const first = await github.callback(jar, callbackPath);
   assert.ok(sessionCookieSet(first));
   assertErrorRedirect(await github.callback(jar, callbackPath));
+});
+
+test('AN-13 an expired state is refused', async () => {
+  const jar = new Jar();
+  const { callbackPath } = await github.authorize(
+    { id: 119, email: 'a119@example.test' },
+    jar,
+  );
+  await sql(
+    `UPDATE verification SET value = jsonb_set(value::jsonb, '{expiresAt}', '0')::text`,
+  );
+  assertErrorRedirect(await github.callback(jar, callbackPath));
+  assert.equal(await users('a119@example.test'), 0);
+});
+
+test('AN-99 a callback in another browser than the one of the start gives no session and no user', async () => {
+  const { callbackPath } = await github.authorize(
+    { id: 120, email: 'a120@example.test' },
+    new Jar(),
+  );
+  assertErrorRedirect(await github.callback(new Jar(), callbackPath));
+  assert.equal(await users('a120@example.test'), 0);
 });
 
 test('AN-38 concurrent first sign-ins of one GitHub identity leave one user and one association', async () => {
