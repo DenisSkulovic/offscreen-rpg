@@ -312,7 +312,7 @@ Story Play keeps the effect keys with its records. Model Execution reads the num
   Without it, the model would be told that nothing had happened. (for AGT-P6)
 - **AGT-138** If an operation throws anything else and its effect is known, the outcome is `failed` `operation-error` with that effect.
   Without it, a broken tool could look like a right that was withdrawn. (for AGT-P6)
-- **AGT-159** When an operation throws something that is no refusal and the outcome is `failed` `operation-error`, the result of the invocation holds what was thrown, beside the outcome that the model sees, which holds nothing of it. (not built)
+- **AGT-159** When an operation throws something that is no refusal and the outcome is `failed` `operation-error`, the result of the invocation holds what was thrown, beside the outcome that the model sees, which holds nothing of it.
   Without it, a consumer cannot say what failed. (for AGT-P6)
 - **AGT-55** If a call is aborted while its operation runs and its effect is known, the outcome is `cancelled` with that effect, and the output is not returned. (for AGT-P1, AGT-P6)
 - **AGT-56** An `unknown` outcome carries the recovery reference that the operation gave, or the effect key when it gave none. (for AGT-P6)
@@ -516,11 +516,8 @@ None: every outcome is given whole, and what a tool may lose is for its owner to
 Here a page above this set, a promise of it or the set of a consumer says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** a tool can reach the model as more than a description. AGT-125 holds for the tools that Agents binds. What a package hands in as a binding of its own, a function included, is passed on as it is, and the library that sends the step would run it before anybody has admitted the call. No package does so today. Target: Agents passes on only the description and the schemas, and [Models](../models/REQUIREMENTS.md#open-questions) refuses anything more. Decides: the tech lead, how. Waits: AGT-P4, AGT-43, AGT-125.
-- **Defect:** work that is run again shortly before its deadline can lose what was already paid for ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P5, AGT-68, AGT-109.
-- **Defect:** the one consumer runs the whole turn inside one Temporal Activity, and not as Workflow code with an Activity for each call ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-69.
 - **Defect:** nobody compares the tools of a task with those that were admitted ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P4, AGT-40.
 - **Defect:** calls that never ran are not recorded, and those of a batch that ends the work are told to nobody ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P11, AGT-19, AGT-80.
-- **Defect:** the cause of a failed tool call is lost. When a tool throws something that is no refusal, the outcome names only `operation-error`, so an operator cannot find out what failed. Target: the cause reaches the caller, free of content where the observability rules demand it, before the switch of step 8 ([TURN-01](../../../work/open/turn-steps/PROPOSAL.md)). Decides: the tech lead, how. Waits: AGT-P10, AGT-P11.
 
 ### Questions for the owner
 
