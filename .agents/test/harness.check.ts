@@ -165,7 +165,7 @@ describe('Entry', () => {
     );
   });
 
-  test('AH-2 every client receives AGENTS.md at session start', () => {
+  test('AH-2 every client is led to AGENTS.md', () => {
     assert.match(source('CLAUDE.md'), /^@AGENTS\.md$/m);
     assert.match(source('.github/copilot-instructions.md'), /AGENTS\.md/);
     assert.match(source('CHATGPT.md'), /AGENTS\.md/);
@@ -248,7 +248,7 @@ describe('Layers', () => {
     );
   });
 
-  test('AH-9 every knowledge guide opens with the roles and decisions it serves', () => {
+  test('AH-10 every knowledge guide opens with the roles and decisions it serves', () => {
     assert.deepEqual(
       failures(layerFiles('knowledge'), (page) =>
         openingLine(page).startsWith('**For:**'),
@@ -257,7 +257,7 @@ describe('Layers', () => {
     );
   });
 
-  test('AH-11 the indexes list every rule, reference, skill and knowledge guide', () => {
+  test('AH-3 the indexes list every rule, reference, skill and knowledge guide', () => {
     const indexed = new Set(linkedPages('.agents/README.md'));
     const knowledge = new Set(linkedPages('.agents/knowledge/README.md'));
     const missing = [
@@ -381,7 +381,7 @@ describe('Client adapters', () => {
 });
 
 describe('Invariants and bounds', () => {
-  test('AH-29 no harness file records a commit SHA or an ISO date', () => {
+  test('AH-32 no harness file records a commit SHA or an ISO date', () => {
     const found = HARNESS_PAGES.flatMap((page) =>
       [
         ...source(page).matchAll(/\b(?:[0-9a-f]{40}|20\d\d-[01]\d-[0-3]\d)\b/g),
