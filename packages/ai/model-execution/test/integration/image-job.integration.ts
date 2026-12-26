@@ -1,6 +1,6 @@
 // Specification: image jobs in real PostgreSQL: the record and its listing, the one submission two
 // runs compete for, and the disposal queue, its order and the conditional removal that keeps a
-// re-armed entry (MEX-28, MEX-35, MEX-36, MEX-40, MEX-47 to MEX-52). Each case has a database of its own.
+// re-armed entry (MEX-28, MEX-35, MEX-36, MEX-40, MEX-47 to MEX-51). Each case has a database of its own.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it, onTestFinished, vi } from 'vitest';
@@ -180,7 +180,7 @@ describe('MEX-35, MEX-36, MEX-40, MEX-145 the one submission', () => {
   });
 });
 
-describe('MEX-47, MEX-48, MEX-49, MEX-52, MEX-168, MEX-160 the disposal queue', () => {
+describe('MEX-47, MEX-48, MEX-49, MEX-168, MEX-160 the disposal queue', () => {
   it('queues only the jobs that reached the provider, holding no subject', async () => {
     const { fx, records, job, drain, queued } = await createWorld();
     const reached = await job('subject-b', 'req-b');

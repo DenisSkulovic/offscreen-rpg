@@ -30,7 +30,7 @@ export interface ModelCallInput {
   readonly scope: CallScope;
   /**
    * The consumer's re-check, run inside the dispatch transaction after the scope lock (MEX-6). It only
-   * reads, makes no Usage call and returns false when its subject no longer exists (MEX-7, MEX-105).
+   * reads, makes no Usage call and returns false when its subject no longer exists (MEX-6, MEX-105, MEX-190).
    */
   readonly admit: (tx: Tx) => Promise<boolean>;
   readonly route: {

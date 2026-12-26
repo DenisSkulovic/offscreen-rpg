@@ -59,7 +59,7 @@ beforeEach(() => {
 });
 
 describe('the call and its record', () => {
-  it('MEX-1 MEX-2 MEX-5 MEX-8 MEX-13 MEX-16 a first run records, reserves, authorizes, sends once and accepts', async () => {
+  it('MEX-1 MEX-2 MEX-5 MEX-8 MEX-13 MEX-16 MEX-189 a first run records, reserves, authorizes, sends once and accepts', async () => {
     const s = await scenario();
     const result = await runModelCall(s.deps, s.input);
     assert.equal(result.kind, 'accepted');
@@ -701,7 +701,7 @@ describe('which results are kept', () => {
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
   });
 
-  it('MEX-7 MEX-15 MEX-70 admit is read again in the settlement transaction: false settles the call as cancelled and keeps no result', async () => {
+  it('MEX-15 MEX-70 admit is read again in the settlement transaction: false settles the call as cancelled and keeps no result', async () => {
     let asked = 0;
     const s = await scenario({
       world: { row: settlingRow() },
@@ -1262,7 +1262,7 @@ describe('the one send and its money', () => {
     assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
   });
 
-  it('MEX-13 MEX-18 MEX-63 MEX-78 a run again after a settlement never acknowledged settles at the reservation and never sends again', async () => {
+  it('MEX-13 MEX-18 MEX-63 MEX-76 a run again after a settlement never acknowledged settles at the reservation and never sends again', async () => {
     const script = { outcome: sentOutcome(), during: (): void => undefined };
     const s = await scenario({ world: { row: settlingRow() }, script });
     script.during = () => {
@@ -1305,7 +1305,7 @@ describe('the one send and its money', () => {
     assert.equal(log.lines().length, 1);
   });
 
-  it('MEX-14 MEX-95 MEX-108 no input, output or error text reaches a log, and several ids are named', async () => {
+  it('MEX-95 MEX-108 MEX-191 no input, output or error text reaches a log, and several ids are named', async () => {
     const warned = captureLog('warn');
     const errors = captureLog('error');
     onTestFinished(warned.restore);

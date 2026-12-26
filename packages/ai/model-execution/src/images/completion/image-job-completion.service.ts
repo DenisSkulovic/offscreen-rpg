@@ -34,7 +34,7 @@ export class ImageJobCompletionService {
     try {
       await this.requestStop(row, signal);
     } catch (error) {
-      // One attempt: the job costs its quote whatever the provider answered (MEX-154).
+      // One attempt: the job costs its quote whatever the provider answered (MEX-132, MEX-154).
       if (signal.aborted) {
         throw error;
       }

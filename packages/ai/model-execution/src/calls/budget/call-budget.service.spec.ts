@@ -212,7 +212,7 @@ describe('the authorization', () => {
     assert.deepEqual(states(s), ['authorized']);
   });
 
-  it('MEX-7 MEX-103 when admit returns false the reservation is released in that transaction and nothing is authorized', async () => {
+  it('MEX-6 MEX-103 when admit returns false the reservation is released in that transaction and nothing is authorized', async () => {
     const s = await setup({
       world: { row: reserved() },
       input: { admit: () => Promise.resolve(false) },
@@ -469,7 +469,7 @@ describe('recovery of an operation', () => {
       scope: scopeOf(s.events),
     });
 
-  it('MEX-18 MEX-112 an authorized call whose attempt is clear is settled and a released one is released, with nothing sent', async () => {
+  it('MEX-18 MEX-63 an authorized call whose attempt is clear is settled and a released one is released, with nothing sent', async () => {
     const settled = callRow({
       id: '00000000-0000-4000-8000-0000000000c2',
       state: 'authorized',
@@ -499,7 +499,7 @@ describe('recovery of an operation', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-27 MEX-111 MEX-112 an attempt still authorized is settled at its reservation, estimated', async () => {
+  it('MEX-27 MEX-111 an attempt still authorized is settled at its reservation, estimated', async () => {
     const s = await setup({
       world: { calls: [callRow({ state: 'authorized' })] },
     });
