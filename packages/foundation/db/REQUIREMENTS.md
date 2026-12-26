@@ -42,24 +42,24 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                   |
 | `storedRows`, `storedRow`                                              | functions | DB-50, DB-63, DB-65                                            |
 | `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-45, DB-47                                                   |
-| `createTestDatabase`                                                   | function  | DB-52 to DB-60, DB-73                                          |
+| `createTestDatabase`                                                   | function  | DB-52 to DB-60, DB-73, DB-75                                   |
 | `TestDatabase`                                                         | type      | DB-58                                                          |
 
 ### Errors
 
-| Error                                             | Means                                              | What changed                                                       | Statements                 |
-| ------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------ | -------------------------- |
-| `Error` "Invalid database configuration: <names>" | A variable is missing or unacceptable              | Nothing                                                            | DB-2                       |
-| `Error` of the pool                               | No connection was free, or could be made, in time  | Nothing: nothing was sent                                          | DB-39, DB-71               |
-| Drizzle's error of a statement, with its cause    | The server refused it, or the connection failed    | Nothing by a refused statement; unknown when the connection failed | DB-10, DB-67, DB-68, DB-71 |
-| The server's cancellation error                   | A statement ran longer than the statement timeout  | Nothing by that statement                                          | DB-4                       |
-| `Error` of `checkConnection`                      | The database did not answer in time                | Nothing                                                            | DB-6                       |
-| Drizzle's `TransactionRollbackError`              | The server answered the commit with a rollback     | Nothing                                                            | DB-13                      |
-| `MigrationRefusedError`, with `reason`            | A check of the target or history failed            | Nothing                                                            | DB-20                      |
-| `MigrationUnconfirmedError`                       | A failure after applying began                     | Unknown until the ledger is read                                   | DB-30, DB-67               |
-| `Error` of `createTestDatabase`                   | No usable test server, or an unknown migration tag | Nothing                                                            | DB-54, DB-57               |
-| `Error` of `waitUntilBlocked`                     | Too few sessions waited for a lock in time         | Nothing                                                            | DB-59                      |
-| `Error` of the database stub                      | A statement or stored row the case did not expect  | The case fails                                                     | DB-48, DB-49, DB-63, DB-65 |
+| Error                                             | Means                                             | What changed                                                       | Statements                 |
+| ------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------ | -------------------------- |
+| `Error` "Invalid database configuration: <names>" | A variable is missing or unacceptable             | Nothing                                                            | DB-2                       |
+| `Error` of the pool                               | No connection was free, or could be made, in time | Nothing: nothing was sent                                          | DB-39, DB-71               |
+| Drizzle's error of a statement, with its cause    | The server refused it, or the connection failed   | Nothing by a refused statement; unknown when the connection failed | DB-10, DB-67, DB-68, DB-71 |
+| The server's cancellation error                   | A statement ran longer than the statement timeout | Nothing by that statement                                          | DB-4                       |
+| `Error` of `checkConnection`                      | The database did not answer in time               | Nothing                                                            | DB-6                       |
+| Drizzle's `TransactionRollbackError`              | The server answered the commit with a rollback    | Nothing                                                            | DB-13                      |
+| `MigrationRefusedError`, with `reason`            | A check of the target or history failed           | Nothing                                                            | DB-20                      |
+| `MigrationUnconfirmedError`                       | A failure after applying began                    | Unknown until the ledger is read                                   | DB-30, DB-67               |
+| `Error` of `createTestDatabase`                   | No usable test server or history, or unknown tag  | Nothing                                                            | DB-54, DB-57, DB-75        |
+| `Error` of `waitUntilBlocked`                     | Too few sessions waited for a lock in time        | Nothing                                                            | DB-59                      |
+| `Error` of the database stub                      | A statement or stored row the case did not expect | The case fails                                                     | DB-48, DB-49, DB-63, DB-65 |
 
 ### Configuration
 
@@ -73,6 +73,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `DB_MIGRATE_EXPECTED_DATABASE`   | For `migrate`            | the `migrate` command                       | DB-31                    |
 | `DB_MIGRATE_EXPECTED_ROLE`       | For `migrate`            | the `migrate` command                       | DB-31                    |
 | `DB_TEST_ADMIN_URL`              | For `createTestDatabase` | `createTestDatabase`                        | DB-54                    |
+| `DB_TEST_MIGRATIONS`             | For `createTestDatabase` | `createTestDatabase`                        | DB-75                    |
 
 The source map, development notes and known gaps are in the [README](README.md).
 
@@ -192,20 +193,24 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 
 `createTestDatabase(options?)` gives an integration test a private, ready database on the disposable server of `scripts/test-services.sh`, under the [integration standard](../../../.agents/rules/integration-testing.md#a-real-private-dependency). The interface specification is `TestDatabase` in [`src/test-database/test-database.client.ts`](src/test-database/test-database.client.ts).
 
-- **DB-52** Without arguments the call returns a new database that holds this package's whole history and no application rows.
+- **DB-52** Without arguments the call returns a new database that holds the whole history in the named folder and no application rows.
   Its runtime login may do what a deployment's may and nothing more: it reads and writes rows, takes the next value of a sequence, and creates no table, temporary table or schema, sets no sequence and assumes no other role. (for DB-P7)
 - **DB-53** Each database is private: what is done in one is not seen in another, and any number of files and processes may create theirs at once on one server. (for DB-P7)
 - **DB-54** The server is the one `DB_TEST_ADMIN_URL` names.
   If the variable is unset, the error names the command that starts the services.
   If it names a host other than loopback, or carries a parameter, which could redirect the driver, the call is refused before connecting.
   Without it, a test could change a database that somebody uses. (for DB-P7)
-- **DB-55** The history runs once for each content of it on a server; every further database is a copy.
+- **DB-75** The history is that of the folder `DB_TEST_MIGRATIONS` names.
+  A relative name starts at the repository, the nearest folder at or above the working directory that holds `pnpm-workspace.yaml`; an absolute one is taken as it is.
+  If the variable is unset, or the folder holds no journal, the call is refused before connecting, and the error names the variable.
+  Without it, this package would know one application's history, and a test could pass on the history of another checkout. (for DB-P7)
+- **DB-55** The history of the named folder runs once for each content of it on a server; every further database is a copy.
   Without it, each test file would spend about half of the [second that a case may take](../../../.agents/rules/integration-testing.md#time-and-waiting) on the history. (for DB-P7)
 - **DB-73** If the process that prepares the first copy dies, the next call prepares it again and never hands out a half-prepared one. (for DB-P7)
 - **DB-56** The roles `game_migrate` and `game_runtime` are created when the server lacks them, as ordinary logins with one fixed disposable password.
   The call never changes or drops a role, and never drops a finished template: the server is disposable.
   Without it, tests that run at the same time would take the login or the template from each other. (for DB-P7)
-- **DB-57** With `upTo`, a migration's tag, `createTestDatabase` returns a database that holds the history only through that migration; an unknown tag is refused.
+- **DB-57** With `upTo`, a migration's tag, `createTestDatabase` returns a database that holds the named folder's history only through that migration; an unknown tag is refused.
   `migrate(upTo?)` of the result then applies the rest, or the part through that tag, as a deployment does.
   Without it, no test could show what a migration does to rows that were there before it. (for DB-P7)
 - **DB-58** The result offers `db` (the runtime login's client), `owner` (the migrator's client), `admin` (a superuser session), the `urls` of the three logins, and `openClient(login)` and `openDatabase(login)` for a further connection or pool.
@@ -271,12 +276,12 @@ Paths are relative to `src/`.
 | `testing/stored-rows.mapper.ts`             | `storedRows` and `storedRow` (DB-50, DB-63, DB-65)                                                                                                               | The driver: `testing/scripted-database.client.ts`                                                        |
 | `testing/scripted-database.types.ts`        | `Statement`, `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Row`                                                                                 | Logic                                                                                                    |
 | `test-database/index.ts`                    | The `./test-database` export (DB-45)                                                                                                                             | Behavior: the files beside it                                                                            |
-| `test-database/test-database.module.ts`     | `createTestDatabase`: names one database and connects the parts                                                                                                  | Any statement or step: `test-database/test-server.client.ts`                                             |
+| `test-database/test-database.module.ts`     | `createTestDatabase`: reads the two variables, names one database and connects the parts (DB-54, DB-75)                                                          | Any statement or step: `test-database/test-server.client.ts`                                             |
 | `test-database/test-database.client.ts`     | `TestDatabaseClient`: the connections to one test database, its later migrations, the wait for a lock and the close (DB-57 to DB-60)                             | Roles, templates and copies: `test-database/test-server.client.ts`                                       |
 | `test-database/test-server.client.ts`       | `TestServerClient`: one superuser session on the server; prepares roles and template under the server's lock, copies and drops (DB-53, DB-55, DB-56, DB-73)      | SQL text: `test-database/test-server.repository.ts`                                                      |
 | `test-database/test-server.repository.ts`   | The catalogue statements: lock, roles, databases, grants, template mark, blocked sessions                                                                        | When each is needed: `test-database/test-server.client.ts`                                               |
-| `test-database/test-server.rules.ts`        | Which server a test may use, and the URL of each login (DB-54)                                                                                                   | The history: `test-database/migration-history.rules.ts`                                                  |
-| `test-database/migration-history.client.ts` | `MigrationHistoryClient`: reads the history's files and lends a part of it as a folder                                                                           | Where it ends: `test-database/migration-history.rules.ts`                                                |
+| `test-database/test-server.rules.ts`        | Which server a test may use, the URL of each login, and the history it names (DB-54, DB-75)                                                                      | The history: `test-database/migration-history.rules.ts`                                                  |
+| `test-database/migration-history.client.ts` | `MigrationHistoryClient`: finds the named folder, reads its files and lends a part of them as a folder (DB-75)                                                   | Where it ends: `test-database/migration-history.rules.ts`                                                |
 | `test-database/migration-history.rules.ts`  | The journal cut after a tag, and the template's name from the history's content (DB-55, DB-57)                                                                   | Reading or writing files: `test-database/migration-history.client.ts`                                    |
 
 ## Owned data
@@ -323,7 +328,7 @@ None: the package starts no work whose loss it hides from its caller.
 | Concern                   | Answer                                                              |
 | ------------------------- | ------------------------------------------------------------------- |
 | Authorization             | DB-23, DB-24, DB-52                                                 |
-| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72                                    |
+| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                             |
 | Secrets and personal data | DB-2, DB-32, DB-38, DB-67                                           |
 | Concurrent calls          | DB-25, DB-39, DB-53                                                 |
 | Repetition and retry      | DB-8, DB-18, DB-37                                                  |
