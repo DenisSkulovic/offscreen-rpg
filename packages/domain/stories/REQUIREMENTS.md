@@ -123,6 +123,7 @@ None: the package reads no setting; its database arrives with each call, and a h
 ### Adjusting a story
 
 - **STY-18** When a current administrator saves an adjustment, naming a client key and the revision it is based on, it becomes the story's next revision and the current one.
+  It counts only for work admitted after it; earlier work keeps its revision.
   A story always has exactly one current revision, which is one of its own. (for STY-P5)
 - **STY-32** If the revision a save is based on is no longer the current one, the save returns `stale-revision` with the current one and changes nothing.
   Of several saves based on one revision, at most one succeeds. (for STY-P1)
@@ -276,7 +277,7 @@ The columns are in [the table declarations](src/db/stories.table.ts); the migrat
 
 ## Invariants
 
-- **STY-41** Changes of members, saves, and what Story Play admits and publishes on one story come one after the other, under one lock on the story, which `lockRoot` takes for Story Play ([lock order](../../../docs/system/data-integrity.md#invariants)).
+- **STY-41** Changes of members, saves, and what Story Play admits and publishes on one story come one after the other, under one lock on the story, which `lockRoot` takes for Story Play and which decides no right ([lock order](../../../docs/system/data-integrity.md#invariants)).
   Without it, a passage could be admitted for somebody who was removed at that moment. (for STY-P5, STY-P6)
 - **STY-44** For a missing story, for a person who is no member and for a member without the right, every operation gives the same answer.
   A member change that names somebody who is no member gives that answer too. (for STY-P6)
@@ -285,7 +286,7 @@ The columns are in [the table declarations](src/db/stories.table.ts); the migrat
 - **STY-70** If the account id that a member change names holds a broken character or NUL, the change returns `invalid-input`. (not built)
   Without it, NUL gives an error of the database, and a broken character is stored as another one, so that the member is usually not found. (for STY-P11)
 - **STY-47** The actor is handed over by the caller from the session, and is never taken from a request. (inspection) (for STY-P6)
-- **STY-48** The direction, the storyteller prompt and the recorded requests are given only to trusted packages: neither the list nor a membership check carries them, and the right to read a story gives none to them ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for STY-P6)
+- **STY-48** The direction, the storyteller prompt, the recorded requests and, to anybody but its owner, a draft are given only to trusted packages: neither the list nor a membership check carries them, and the right to read a story gives none to them ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for STY-P6)
 - **STY-58** If what is stored of a story is incomplete or does not fit together, the operation fails with an error, and does not report it as a refusal. (for STY-P11)
 - **STY-62** If a creation, a save or a member change, or its actor, is malformed, it returns `invalid-input` with every issue, before any query. (for STY-P11)
 
@@ -357,9 +358,9 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### Questions for the owner
 
-- **Needs clarification:** where does the name of a story come from? Beginning a story asks for none, and every story is called `Untitled story`, so a person with several cannot tell them apart in the list. Recommended: the first words of the Story Prompt are the name, and the person can change it at any time, as ChatGPT and similar services do. Decides: the owner. Waits: STY-P7, STY-6.
-- **Needs clarification:** who may adjust a story that several people share, that is, choose another Storyteller or give it a note of guidance? The [product page](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story) says a participant; today it is only somebody who administers the story, which for a story of one person is the same. Recommended: only those who administer it, because it changes the story for everybody; they can give others that right. Decides: the owner. Waits: STY-18, STY-55.
-- **Needs clarification:** who looks after a shared story when the account of the last person who administers it is gone? Recommended: the story stays, as a collection without an Owner does. The others go on reading and playing as before, nobody takes over by themselves, and an operator can name somebody new. Decides: the owner. Waits: STY-67.
+- **Needs clarification:** where does the name of a story come from? Beginning a story asks for none, and every story is called `Untitled story`, so a person with several cannot tell them apart in the list. Recommended: the first words of the Story Prompt are the name, and the person can change it at any time. Decides: the owner. Waits: STY-P7, STY-6.
+- **Needs clarification:** who may adjust a story that several people share, that is, choose another Storyteller or give it a note of guidance? The [product page](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story) says a participant; today it is only somebody who administers the story, which for a story of one person is the same. Recommended: only those who administer it, because it changes the story for everybody; they can give others that right. The product page is changed first. Decides: the owner. Waits: STY-18, STY-55.
+- **Needs clarification:** who looks after a shared story when the account of the last person who administers it is gone? Recommended: the story stays, as a collection without an Owner does. The others go on reading and playing as before, nobody takes over by themselves, and an operator can name somebody new. The product page is changed first. Decides: the owner. Waits: STY-67.
 
 Who may ask for an erasure, how that is checked, and whether a person can delete a single story are open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#not-required).
 
