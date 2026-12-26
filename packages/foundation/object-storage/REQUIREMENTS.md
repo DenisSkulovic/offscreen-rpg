@@ -18,7 +18,7 @@ Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which move
   For: [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-12, TP-13), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-59, MEX-165).
 - **OBJ-P3** **Deleted means gone.** A deletion that succeeds has removed the object. One that fails says so, and can be repeated until it succeeds. This holds for a bucket that keeps no old versions, which nothing checks yet.
   For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-160).
-- **OBJ-P4** **Open to our own processes only.** Nothing that is stored here gets a public address, and to know its name opens nothing: it goes only to a process that holds the credentials of the storage, and these stand in none of its settings. A storage does not reach the objects of another that has a bucket or a prefix of its own; one prefix inside another is an exception still. No failure holds any of the stored bytes. The bytes are stored as they are given: who needs them encrypted does that before.
+- **OBJ-P4** **Open to our own processes only.** Nothing that is stored here gets a public address, and to know its name opens nothing: it goes only to a process that holds the credentials of the storage, and these stand in none of its settings. A storage does not reach the objects of another that has a bucket or a prefix of its own; two exceptions remain: a storage without a prefix reaches the whole bucket, and one prefix can lie inside another. No failure holds any of the stored bytes. The bytes are stored as they are given: who needs them encrypted does that before.
   For: [media is never at a public address](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-157).
 - **OBJ-P5** **No call without end.** Every call has a limit on its time and its size, is tried once, ends when the caller gives it up, and leaves nothing running behind it. A process that stops can close its storage, which then keeps no connection open.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-159), [the API](../../../apps/api/REQUIREMENTS.md) (API-83), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-22).
@@ -128,8 +128,8 @@ Constrained by [no unbounded reads](../../../docs/system/performance-and-capacit
 
 Consumer: Model Execution's disposal of an image job's stored image (MEX-160).
 
-- **OBJ-34** When `delete(key)` returns, the key holds no object, also when it held none before.
-  Without the second, a deletion whose answer was lost could be repeated for ever and never succeed. (for OBJ-P3)
+- **OBJ-34** `delete(key)` removes the object under the key, and succeeds also when there is none.
+  Without the latter, a deletion whose answer was lost could be repeated for ever and never succeed. (for OBJ-P3)
 - **OBJ-41** If the store fails a delete in any way, or the call is aborted, the call fails with `unavailable`.
   The object may be gone or still there: the caller deletes again. (for OBJ-P2, OBJ-P3)
 
@@ -253,7 +253,7 @@ None: every call ends with its result or a failure, and no work is started that 
 
 ### Defects to fix
 
-- **Defect:** a storage whose prefix is `tenant` reads and deletes the objects of one whose prefix is `tenant/a`, under the key `a/…`. A storage without a prefix reaches the whole bucket. Nobody is affected: only the end-to-end tests set a prefix, and none of theirs lies inside another. Recommended: accept a prefix of one segment only. Decides: the tech lead, how. Waits: OBJ-37.
+- **Defect:** a storage whose prefix is `tenant` reads and deletes the objects of one whose prefix is `tenant/a`, under the key `a/…`. A storage without a prefix reaches the whole bucket. Nobody is affected: only the end-to-end tests set a prefix, and none of theirs lies inside another. Recommended: accept a prefix of one segment only, and let no storage without a prefix share a bucket with others. Decides: the tech lead, how. Waits: OBJ-37.
 
 ### Questions for the owner
 
