@@ -34,5 +34,8 @@ temporal:
   address: ''
   namespace: storyhand
   taskQueue: story-play
+  # As the services apply them; empty, the Worker is not told (WL-24).
+  historyRetention: ''
+  payloadExpiry: ''
 telemetry:
   endpoint: ''

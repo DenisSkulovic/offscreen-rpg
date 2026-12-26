@@ -14,6 +14,22 @@ const digits = z.string().regex(/^\d+$/).transform(Number);
 
 const text = z.string().min(1);
 
+const SECONDS_PER_UNIT: Readonly<Record<string, number>> = {
+  s: 1,
+  m: 60,
+  h: 3_600,
+  d: 86_400,
+};
+
+/** A period such as `72h` or `3d`, in seconds. */
+const period = z
+  .string()
+  .regex(/^[1-9]\d{0,8}[smhd]$/)
+  .transform(
+    (value) =>
+      Number(value.slice(0, -1)) * (SECONDS_PER_UNIT[value.slice(-1)] ?? 0),
+  );
+
 const json = z.string().transform((value, context): unknown => {
   try {
     return JSON.parse(value);
@@ -64,6 +80,9 @@ export const schema = z.object({
   TEMPORAL_ADDRESS: text,
   TEMPORAL_NAMESPACE: text,
   TEMPORAL_TASK_QUEUE: text,
+  // How long histories are kept and when stored payloads expire, as the deployment applies them.
+  TEMPORAL_HISTORY_RETENTION: period.optional(),
+  TEMPORAL_PAYLOAD_EXPIRY: period.optional(),
   WORKER_DEPLOYMENT_NAME: text,
   WORKER_BUILD_ID: text,
   WORKFLOW_BUNDLE_PATH: text.optional(),

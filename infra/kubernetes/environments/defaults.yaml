@@ -51,8 +51,14 @@ services:
     mode: disabled
   objectStorage:
     mode: disabled
+    external:
+      # What the external store applies to the Temporal payload prefix, such as 4d (WL-24).
+      payloadExpiry: ''
   temporal:
     mode: disabled
+    external:
+      # What the external server applies to the namespace, such as 72h (WL-24).
+      historyRetention: ''
 # Empty: the applications run with telemetry export off (WL-12).
 telemetry:
   endpoint: ''

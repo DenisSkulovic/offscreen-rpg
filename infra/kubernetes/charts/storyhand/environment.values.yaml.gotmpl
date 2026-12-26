@@ -13,8 +13,12 @@ database:
 temporal:
   {{- if eq .Values.services.temporal.mode "external" }}
   address: {{ .Values.services.temporal.external.address }}
+  historyRetention: {{ .Values.services.temporal.external.historyRetention | quote }}
   {{- else }}
   address: temporal-frontend.temporal.svc:7233
+  {{- end }}
+  {{- if eq .Values.services.objectStorage.mode "external" }}
+  payloadExpiry: {{ .Values.services.objectStorage.external.payloadExpiry | quote }}
   {{- end }}
 telemetry:
   endpoint: {{ .Values.telemetry.endpoint | quote }}

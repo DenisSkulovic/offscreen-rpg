@@ -13,9 +13,12 @@ import {
 } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
+import { isRelease } from '../config/env.rules.js';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { HostedRole } from '../host/queue/task-queue.types.js';
 import type { AttemptEnded, RoleLog } from '../host/worker-host.types.js';
+import { HistoryRetentionClient } from './history-retention.client.js';
+import { checkHistoryRetention } from './history-retention.rules.js';
 import { ScriptModuleClient } from './script-module.client.js';
 import { StoryNoticesClient } from './story-notices.client.js';
 import { toStoryPlayConfig } from './story-play-config.mapper.js';
@@ -100,7 +103,28 @@ async function openResources(
   };
 }
 
-/** Refuses its settings before it opens anything. */
+/** WRK-70: in a release, Temporal itself must report the declared retention. */
+async function confirmHistoryRetention(
+  config: WorkerConfig,
+  client: Client,
+): Promise<void> {
+  if (!isRelease(config)) {
+    return;
+  }
+  const retention = new HistoryRetentionClient(
+    client.workflowService,
+    config.TEMPORAL_NAMESPACE,
+  );
+  checkHistoryRetention(
+    config.TEMPORAL_HISTORY_RETENTION,
+    await retention.read(),
+  );
+}
+
+/**
+ * Refuses its settings before it opens anything, and after that only what Temporal itself must
+ * answer. A Temporal that cannot be asked fails the start, as a connection to it does.
+ */
 export async function createStoryPlayRole(
   env: Record<string, string | undefined>,
   config: WorkerConfig,
@@ -111,6 +135,7 @@ export async function createStoryPlayRole(
   const { steps, suppliers } = await createModels(config);
   const resources = await openResources(databaseConfig, config, log);
   const { client, database, dataConverter } = resources;
+  await confirmHistoryRetention(config, client);
   const workflows = new StoryWorkflowClient(client, config.TEMPORAL_TASK_QUEUE);
   const storyPlay = toStoryPlayConfig({
     db: database.db,

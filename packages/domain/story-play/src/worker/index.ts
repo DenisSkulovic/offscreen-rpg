@@ -20,7 +20,10 @@ export const attemptWorkflowsPath = join(
 );
 
 export { toNoticeChannel } from '../watching/progress/notice.rules.js';
-export { STEP_DEADLINE_MS } from '../story-play-config.module.js';
+export {
+  ATTEMPT_EXECUTION_MS,
+  STEP_DEADLINE_MS,
+} from '../story-play-config.module.js';
 export { createStoryPlayWorkerServices } from '../story-play-worker.module.js';
 export type { StoryPlayWorkerServices } from '../story-play-worker.module.js';
 export {

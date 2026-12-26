@@ -12,6 +12,12 @@ import type {
 /** The deadline of one step: the Worker's shutdown grace time exceeds it. */
 export const STEP_DEADLINE_MS = 5 * 60_000;
 
+/**
+ * SP-262: the longest the execution of an attempt may take: the turn's deadline, one try of a model
+ * call and one try of the end.
+ */
+export const ATTEMPT_EXECUTION_MS = 15.5 * 60_000;
+
 /** SP-197: the MVP work limits of one attempt, the same for every mode and step kind. */
 const STEP_LIMITS = {
   steps: 40,

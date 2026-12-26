@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Connection } from '@temporalio/client';
+import proto from '@temporalio/proto';
 import { bundleWorkflowCode } from '@temporalio/worker';
 import { beforeAll, afterAll, onTestFinished, test } from 'vitest';
 import { createTestDatabase } from '@offscreen/db/test-database';
@@ -42,7 +43,9 @@ async function temporalKeepingThreeDays() {
   onTestFinished(() => connection.close());
   await connection.workflowService.updateNamespace({
     namespace,
-    config: { workflowExecutionRetentionTtl: { seconds: 259_200 } },
+    config: proto.temporal.api.namespace.v1.NamespaceConfig.fromObject({
+      workflowExecutionRetentionTtl: { seconds: 259_200 },
+    }),
   });
   return { address, connection };
 }
