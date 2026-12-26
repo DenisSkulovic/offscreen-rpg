@@ -40,7 +40,3 @@ it('SP-50 SP-64 an attempt runs under its execution, heartbeats every five secon
   assert.equal(beats, 2);
   assert.equal(vi.getTimerCount(), 0, 'the heartbeat ends with the run');
 });
-
-it.todo(
-  'SP-258 SP-259 each step has a longest time and a number of tries, within what the Worker allows',
-);

@@ -686,10 +686,5 @@ it('SP-115 a model call Usage has no attempt for is an error', async () => {
 });
 
 it.todo(
-  'SP-228 a publication that committed unacknowledged is reported as well',
-);
-
-it.todo('SP-256 the counts of a report cover a turn that several Workers ran');
-it.todo(
   'SP-257 an end that is recorded already gives neither a report nor a span',
 );

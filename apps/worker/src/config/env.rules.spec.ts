@@ -239,3 +239,7 @@ test.todo(
 test.todo(
   'WRK-69 payloads that expire before an execution and its history are over are refused',
 );
+
+test.todo(
+  'WRK-71 a drain deadline not above the longest try of a step is refused',
+);

@@ -11,3 +11,5 @@ test.todo(
 test.todo('OS-7 the store volume is kept when the release is removed');
 test.todo('OS-8 expiry rules for a prefix come from values');
 test.todo('OS-9 no expiry rule covers the image-jobs prefix');
+
+test.todo('OS-10 the release test reads the expiry rule of the payload prefix');

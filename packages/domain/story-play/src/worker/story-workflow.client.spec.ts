@@ -225,3 +225,5 @@ it('SP-114 a scheduled pass is ended after ten minutes', async () => {
   const { action } = scheduleOptions.parse(options);
   assert.equal(action.workflowRunTimeout, 600_000);
 });
+
+it.todo('SP-262 an attempt is started with the time its execution may take');

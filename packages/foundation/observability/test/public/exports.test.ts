@@ -40,6 +40,4 @@ test('OBS-40 the agent-tracing entry exports exactly startAgentTracing', () => {
   expect(names).toStrictEqual(['startAgentTracing']);
 });
 
-test.todo(
-  'OBS-55 the planned-span entry exports exactly continuePlannedSpan and planSpan',
-);
+test.todo('OBS-55 the planned-span entry exports exactly createPlannedSpans');

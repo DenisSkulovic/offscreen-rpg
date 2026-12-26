@@ -130,7 +130,9 @@ describe('durable recovery', () => {
   });
 });
 
-it.todo('SP-242 after the loss of a Worker no finished step runs again');
+it.todo(
+  'SP-242 after the loss of a Worker no step with a recorded result runs again',
+);
 it.todo(
   'SP-244 a file read before the loss of a Worker can be changed after it',
 );
@@ -139,4 +141,15 @@ it.todo('SP-261 a cancelled execution waits for the step it is running');
 it.todo(
   'SP-262 an execution that cannot go on ends in time, and recovery ends its attempt',
 );
-it.todo('SP-263 a step whose stored text is gone is not tried again');
+it.todo('SP-263 a step whose stored payload is gone is not tried again');
+
+it.todo(
+  'SP-243 an answer taken before the loss of a Worker is kept when the time left is short',
+);
+it.todo(
+  'SP-258 SP-259 each step has its longest time and its tries, within what the Worker allows',
+);
+it.todo(
+  'SP-264 a changed order of calls fails the replay of a recorded history',
+);
+it.todo('SP-265 the history of the largest turn stays below 10 MB');
