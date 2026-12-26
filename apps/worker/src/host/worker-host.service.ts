@@ -9,7 +9,7 @@ import { ConfigurationError } from '../config/env.errors.js';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { HealthProbes, HealthServer } from './health.server.js';
 import type { HostedRole } from './queue/task-queue.types.js';
-import { StopState } from './stop.state.js';
+import type { StopState } from './stop.state.js';
 import type {
   AttemptEnded,
   HostComposition,
@@ -31,8 +31,6 @@ interface Phase {
   readonly isStopping: () => boolean;
 }
 
-const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
-
 export class WorkerHostService {
   constructor(
     private readonly startTelemetry: StartTelemetry,
@@ -42,13 +40,9 @@ export class WorkerHostService {
   ) {}
 
   /** Runs the role between telemetry's start and its flush, and exits only after both. */
-  async startProcess(env: Environment): Promise<void> {
-    // Heard from the first moment: the first process of a container ignores what nobody handles.
-    const stop = new StopState();
-    const unlisten = this.listenSignals(stop);
+  async startProcess(env: Environment, stop: StopState): Promise<void> {
     const opened = this.openTelemetry(env);
     if (opened === undefined) {
-      unlisten();
       this.exit(1);
       return;
     }
@@ -61,8 +55,6 @@ export class WorkerHostService {
       console.error('Worker host could not start');
     } finally {
       await opened.telemetry.shutdown();
-      // Kept until here, so a second signal does not end the process before its last records.
-      unlisten();
     }
     // Always: a connection left open would keep the process alive.
     this.exit(succeeded ? 0 : 1);
@@ -211,19 +203,6 @@ export class WorkerHostService {
         this.finishStop(queue, stop);
       }
     }
-  }
-
-  /** A signal asks for the stop. Returns the removal of the listeners. */
-  private listenSignals(stop: StopState): () => void {
-    const ask = () => void stop.request();
-    for (const signal of SHUTDOWN_SIGNALS) {
-      process.on(signal, ask);
-    }
-    return () => {
-      for (const signal of SHUTDOWN_SIGNALS) {
-        process.off(signal, ask);
-      }
-    };
   }
 
   private probes(

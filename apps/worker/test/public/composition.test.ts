@@ -5,6 +5,7 @@ import { test, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { Connection, type ConnectionOptions } from '@temporalio/client';
 import { HealthServer } from '../../src/host/health.server.js';
+import { StopState } from '../../src/host/stop.state.js';
 import { WorkerHostService } from '../../src/host/worker-host.service.js';
 import * as hosting from '../../src/hosting.module.js';
 import { database, env, scriptedWriterRoute } from '../fixtures/env.js';
@@ -38,7 +39,7 @@ async function refusal(
     new HealthServer(),
     () => Promise.resolve({ ...hosting, createWorkerLogger: () => logger }),
     (code) => exits.push(code),
-  ).startProcess(given);
+  ).startProcess(given, new StopState());
   const stderr = printed.mock.calls
     .map((line) => `${line.join(' ')}\n`)
     .join('');
