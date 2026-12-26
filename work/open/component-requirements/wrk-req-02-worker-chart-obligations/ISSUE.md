@@ -10,7 +10,7 @@
 
 ## Outcome
 
-The [application workloads set](../../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) states what the Worker needs from the release chart: WL-17, a termination grace period longer than its drain, cancellation and cleanup, and WL-18, probes on its three health paths with health listening on the Pod's address. Both are marked not built, with `todo` specification tests.
+The [application workloads set](../../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) states what the Worker needs from the release chart: WL-17, a termination grace period longer than its drain, cancellation and cleanup, and WL-4, probes on its three health paths with health listening on the Pod's address. Both are marked not built, with `todo` specification tests.
 
 ## Requirements
 
