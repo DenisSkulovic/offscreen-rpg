@@ -5,7 +5,7 @@ import { optionSchema, type Option } from './shapes.schema.js';
 
 /** SP-194, SP-195: what one passage and one step may make the system store. */
 export const PASSAGE_UNITS = 100_000;
-/** SP-96: the spoiler-sensitive documents a Library may ever have held (DC-100's mask bound). */
+/** SP-330: the spoiler-sensitive documents a Library may ever have held (DC-100's mask bound). */
 export const SPOILER_DOCUMENT_LIMIT = 5000;
 const MAX_AT_HAND = 20;
 const MAX_PATH = 512;
@@ -15,7 +15,7 @@ const MAX_OPTIONS = 5;
 const MAX_TITLE = 200;
 
 const pathSchema = z.string().min(1).max(MAX_PATH);
-/** A Library path's rule is Document Collections' own, checked before the seal (SP-62). */
+/** A Library path's rule is Document Collections' own, checked before the seal (SP-294). */
 const libraryPathSchema = z.string().min(1);
 
 const LIBRARY_PATH_FORM = `relative and slash-separated, with no leading or trailing slash, no empty, "." or ".." part, no backslash, colon or control character, at most ${String(DOCUMENT_LIMITS.pathUnits)} characters (${String(DOCUMENT_LIMITS.pathBytes)} bytes) and ${String(DOCUMENT_LIMITS.pathSegments)} parts, the last at most ${String(DOCUMENT_LIMITS.titleCharacters)} characters`;
@@ -51,7 +51,7 @@ const atHand = z.array(libraryPathSchema);
 
 /**
  * What `submit` accepts from the model, without the counts and sizes a passage may have, so a
- * proposal beyond a bound reaches the check and is refused as a correctable proposal (SP-62), not
+ * proposal beyond a bound reaches the check and is refused as a correctable proposal (SP-286), not
  * rejected by the model's tool call. `checkProposal` applies the bounds.
  */
 export const submitInputSchema = z.strictObject({

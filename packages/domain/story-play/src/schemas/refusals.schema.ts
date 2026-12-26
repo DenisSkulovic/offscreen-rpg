@@ -1,4 +1,4 @@
-/** The refusals that prove the refused command started nothing (SP-39), each with its HTTP status. */
+/** The refusals that prove the refused command started nothing (SP-272), each with its HTTP status. */
 export const PROVING_STATUS = {
   invalid_request: 400,
   allowance_used_up: 402,

@@ -20,7 +20,7 @@ export function passageProblems(passage: string): string[] {
     : [];
 }
 
-/** SP-96: whether a publication would take the Library past its lifetime spoiler bound. */
+/** SP-330: whether a publication would take the Library past its lifetime spoiler bound. */
 export function pastSpoilerLimit(
   held: number,
   proposal: Proposal,

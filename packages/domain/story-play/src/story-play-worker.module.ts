@@ -200,7 +200,7 @@ function createToolCalls(
   );
 }
 
-/** SP-221: the other left work of a recovery pass, in the order it is started. */
+/** SP-317: the other left work of a recovery pass, in the order it is started. */
 function createUpkeep(
   config: StoryPlayConfig,
   { reconciliation }: ModelExecutionServices,

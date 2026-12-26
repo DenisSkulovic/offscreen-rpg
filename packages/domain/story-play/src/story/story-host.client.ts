@@ -7,7 +7,7 @@ import type {
   StoryListener,
 } from './story-host.types.js';
 
-/** How long making a report may take; a slow read or sink is left behind (SP-227). */
+/** How long making a report may take; a slow read or sink is left behind (SP-327). */
 const REPORT_WAIT_MS = 5_000;
 
 /** Everything Story Play asks of the application around it. */
@@ -27,7 +27,7 @@ export class StoryHostClient {
     await this.announce(storyId);
   }
 
-  /** Never fails: a start lost after the commit leaves the illustration pending (SP-212). */
+  /** Never fails: a start lost after the commit leaves the illustration pending (SP-311). */
   async launchIllustration(job: IllustrationStart): Promise<void> {
     try {
       await this.startIllustration(job);

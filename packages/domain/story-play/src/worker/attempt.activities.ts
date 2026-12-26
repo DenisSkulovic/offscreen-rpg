@@ -54,7 +54,7 @@ function executionRef(): string {
 
 /**
  * Runs one step under its execution. Heartbeats carry the Workflow's cancellation to the signal. A step
- * that throws once it was stopped ends with the stop and keeps nothing of what it threw (SP-57, SP-64).
+ * that throws once it was stopped ends with the stop and keeps nothing of what it threw (SP-301).
  */
 async function runStep<T>(
   step: (executionRef: string, signal: AbortSignal) => Promise<T>,

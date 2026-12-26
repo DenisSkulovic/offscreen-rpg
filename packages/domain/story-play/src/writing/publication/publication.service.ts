@@ -184,7 +184,7 @@ export class PublicationService {
 
   /**
    * Commits the proposal's Library edition and classes the documents it created; returns the
-   * edition the passage is published with. A Library past its spoiler bound is refused (SP-96).
+   * edition the passage is published with. A Library past its spoiler bound is refused (SP-330).
    */
   private async commitLibrary(
     tx: Tx,
