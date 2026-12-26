@@ -53,7 +53,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:play prepare`, `provision-scripted`, `provision-live`                                                                        | command   | DEV-11, DEV-18, DEV-21                                                                |
 | `pnpm dev:admin setup`, `disable`                                                                                                      | command   | DEV-20, DEV-42                                                                        |
 | `script`, in `./scripted-model`                                                                                                        | function  | DEV-16, DEV-17, DEV-47, DEV-48                                                        |
-| `generation`, in `./scripted-model`                                                                                                    | function  | The record of a scripted reply that [WRK-50](../../apps/worker/REQUIREMENTS.md) reads |
+| `generation`, in `./scripted-model`                                                                                                    | function  | The record of a scripted reply that [WRK-83](../../apps/worker/REQUIREMENTS.md) reads |
 | `./usage-operator`: the functions behind the two `provision` commands, and one for the end-to-end tests                                | functions | DEV-18, DEV-21                                                                        |
 
 ### Errors

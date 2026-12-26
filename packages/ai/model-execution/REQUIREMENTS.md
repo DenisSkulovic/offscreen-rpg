@@ -238,7 +238,7 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51, MEX-169 to MEX-188 and MEX-193 hold fo
 - **MEX-124** If a read is cut short by the budget or the caller, nothing is recorded, and the attempt is due again when its claim ends.
   Without it, a stopped process would look like a supplier that has no record. (for MEX-P3)
 - **MEX-125** With no supplier, `reconcileCosts` does nothing.
-  Without it, a process that has no supplier's key would fail at each pass (WRK-65). (for MEX-P10)
+  Without it, a process that has no supplier's key would fail at each pass. (for MEX-P10)
 - **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`. (for MEX-P5)
 
 **Agent steps.** For SP-58 and MEX-04.

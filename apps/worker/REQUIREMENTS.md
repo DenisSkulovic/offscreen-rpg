@@ -1,181 +1,333 @@
-# Worker requirements
+# apps/worker requirements
 
-Component requirements of `apps/worker`, ID prefix `WRK`. **Owns:** hosting one role's background work on native transports: role selection, claiming and settling units of work, bounded intake, the process lifecycle, health, and the operational records and metrics of that hosting. **Does not own:** what the work means, its idempotency or its retry policy values (the role's package, for Story Play the [Story Play requirements](../../packages/domain/story-play/REQUIREMENTS.md)); payload encryption and offloading ([Temporal Payloads](../../packages/foundation/temporal-payloads/REQUIREMENTS.md)); the logger and telemetry export ([Observability](../../packages/foundation/observability/REQUIREMENTS.md)); how many processes run and when they scale (the deployment). Which services and files the app has is in [Services](#services) and [Files](#files); operating notes and known gaps are in the [README](README.md).
+- **ID prefix:** `WRK`
+- **Kind:** app
+- **Owns:** hosting one role's background work on native transports: choosing the role, claiming and settling units of work, how many it takes at once, the life of the process, its health, and its own records and metrics; and putting each compiled role together from its packages.
+- **Does not own:** what the work means, what makes a repeat harmless, and how often it is tried (the role's package, today [Story Play](../../packages/domain/story-play/REQUIREMENTS.md)); encrypting and storing payloads ([Temporal Payloads](../../packages/foundation/temporal-payloads/REQUIREMENTS.md)); the logger and the export of telemetry ([Observability](../../packages/foundation/observability/REQUIREMENTS.md)); how many processes run and when they are replaced ([the application chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
 
 ## Purpose
 
-Run background work for any role, from any work source, so that work is taken only as fast as the process can do it, is never lost or silently dropped when a process fails, and stops cleanly when the process is told to stop, with health and diagnostics an operator can rely on. The Worker knows how to perform work and nothing about what the work is ([`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod)). Consumers: the transports that dispatch to it (today Temporal), the role packages whose handlers it runs (today Story Play), the orchestrator that starts, probes and stops it, and operators.
+The Worker is the program that does background work for any role, from any work source, so that work is taken only as fast as it can be done, is not lost when a process fails, and is finished before a process stops. It knows how to perform work and nothing about what the work is ([its law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod)).
+Consumers: the transports that hand it work (today Temporal), the packages whose handlers it runs (today `@offscreen/story-play`), the platform that starts, probes and stops it, and operators.
 
-A **work source** is one native transport subscription: a Temporal task queue, a RabbitMQ queue, a PostgreSQL table claimed by the Worker, or a later kind. A **unit** is one piece of work a source delivers: an Activity or Workflow task, a message, a claimed row. A **handler** is the package function that performs a unit.
+## Promises
+
+The first ten hold for any work. The last two are those of the one role that exists.
+
+- **WRK-P1** **Work that was taken is not lost.** A piece of work counts as done only when it has been done. It is given to one process at a time. When that process dies, the work is given out again, or, when it may be tried only once, a regular pass of its role finds it and finishes or ends it. So it can be begun twice; its handler can tell, because it has the same number both times.
+  For: [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [effects happen once](../../docs/system/data-integrity.md#invariants), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50).
+- **WRK-P2** **A stop cuts nothing off.** Told to stop, the process takes nothing new and gives what it has begun the time to finish, also the longest step there is. What takes longer still is stopped and made good like work that was lost. Then the process ends by itself. Two things are not built yet: a stop that comes in its first seconds is not heard, and a cleanup that hangs holds it.
+  For: [cancellation reaches running work](../../docs/system/durability-and-recovery.md#required-behavior), [rollout](../../docs/system/compatibility-and-delivery.md#rollout), [the application chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-P1), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-259).
+- **WRK-P3** **It takes no more than it can do at once.** The operator sets how much that is. The rest waits where it is kept safely, not in the process. More copies carry more work, without knowing of each other. How much memory a full process needs has not been measured yet.
+  For: [work is bounded by construction](../../docs/system/performance-and-capacity.md#invariants), [more processes carry more load](../../docs/system/performance-and-capacity.md#design-load).
+- **WRK-P4** **Work that fails comes to an end.** Every piece has a longest time. One that fails harms no other. It is tried again only where its owner says so, never without end, and what is given up for good is counted, not dropped in silence.
+  For: [retries are bounded](../../docs/system/durability-and-recovery.md#bounds), [cancellation reaches running work](../../docs/system/durability-and-recovery.md#required-behavior), [Temporal Payloads](../../packages/foundation/temporal-payloads/REQUIREMENTS.md) (TP-P4).
+- **WRK-P5** **The platform always knows how the process is.** It can ask whether the process lives, has started and can work. Once it has started, an outage elsewhere makes it wait and does not restart it; without the service that hands it work it cannot start, ends and is started again. When the process itself is broken it ends, says so by the way it ends, and is started anew. What it can do without never holds it up.
+  For: [health](../../docs/system/observability-and-operability.md#health), [no masking by an automatic restart](../../docs/system/durability-and-recovery.md#required-behavior), [telemetry never changes an outcome](../../docs/system/observability-and-operability.md#invariants), [the application chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-4), [Cache](../../packages/foundation/cache/REQUIREMENTS.md).
+- **WRK-P6** **The operator can see what happened.** Every piece of work leaves its beginning, its end and the time it took. Figures show how busy each source is, what failed and how long a stop took. Three things are not built yet: a start that failed does not say why, a click cannot be followed from the page into the work, and nothing is sent to the separate view of the steps inside a piece of work, which is for developers.
+  For: [useful diagnostic coverage](../../docs/system/observability-and-operability.md#telemetry), [the observability group](../../infra/platform/observability/dev/REQUIREMENTS.md) (OBG-32, OBG-37), [the trace store of agents](../../infra/platform/observability/phoenix/REQUIREMENTS.md) (OBP-P1), [the API](../api/REQUIREMENTS.md) (API-69).
+- **WRK-P7** **Nothing private is written down or shown.** What the process records holds nothing that the work contains and nothing of an error's text. What it hands to the service that keeps track of the work is encrypted. Developers can look into the work only in development. One gap remains: an error that nobody expected is printed as it is.
+  For: [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants), [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation), [Temporal Payloads](../../packages/foundation/temporal-payloads/REQUIREMENTS.md) (TP-P1).
+- **WRK-P8** **A wrong setup does not start.** Settings are checked before any work is taken, and a refusal names the wrong ones without their values. Answers made up for tests cannot take the place of real ones in a release. One gap remains: a process that is not told which environment it runs in starts all the same.
+  For: [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials), [scripted and live spending are separate](../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-120, SP-203).
+- **WRK-P9** **Any kind of work can run here, and a process does only its own.** Another role, or another way to receive work, is added beside the present one without a change to either. The rules of the work stay in its package. Each process holds only the keys of its role. One gap remains: every process is still asked for the settings of the one role that exists.
+  For: [each kind of background work gets its mechanism](../../docs/decisions/0015-background-work-mechanisms.md#decision), [the law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod), [least secret per process](../../docs/system/security-boundaries.md#invariants).
+- **WRK-P10** **Begun work stays with the version that began it.** Another version never goes on with it in the middle, and a release runs exactly the steps that were built for it. That a release keeps the earlier version until its work is over is not built yet, nor is anything that builds those steps.
+  For: [durable execution compatibility](../../docs/system/compatibility-and-delivery.md#durable-execution), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50).
+- **WRK-P11** **What a person erased does not live on in the background.** While a story is written, copies of its text lie in Temporal, the service that keeps track of the work, and in a storage for its long texts. In a release no story is written unless both are declared to drop them in time, 7 days after an erasure at the latest. The Worker asks Temporal whether that is so; nobody asks the storage yet.
+  For: [the bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds), [histories lapse](../../docs/decisions/0016-histories-lapse.md#decision), [Temporal](../../infra/kubernetes/platform/temporal/REQUIREMENTS.md) (TMP-3), [object storage](../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) (OS-8).
+- **WRK-P12** **Everything that writes a story in the background runs here.** That is its passages, its pictures where they are offered, and the regular pass that finds what was left behind and replaces an estimated cost by the supplier's own figure. The text that the writing needs is there as long as it needs it, and whoever has the story open hears of a change.
+  For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-216, SP-221), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works).
+
+## Interface
+
+### Offers
+
+Nothing imports this app: it is a process.
+
+| Name                                                                                                    | Kind    | Statements                     |
+| ------------------------------------------------------------------------------------------------------- | ------- | ------------------------------ |
+| `node dist/main.js`, under the role `story-play`                                                        | process | WRK-1, WRK-60, WRK-62          |
+| `/livez`, `/startupz`, `/readyz`                                                                        | probes  | WRK-16, WRK-17, WRK-27, WRK-28 |
+| `SIGTERM`, `SIGINT`                                                                                     | signals | WRK-18, WRK-19, WRK-76         |
+| `worker starting`, `worker stopped`, `worker failed`, and the role's diagnostics                        | records | WRK-34, WRK-36                 |
+| `activity started`, `activity completed`, `activity cancelled`, `activity failed`                       | records | WRK-37                         |
+| `story attempt ended`                                                                                   | record  | WRK-64                         |
+| The metrics of units, sources and drains; their names are in the [README](README.md#logs-and-telemetry) | metrics | WRK-13, WRK-39, WRK-40         |
+| One span for a unit                                                                                     | span    | WRK-42, WRK-63                 |
+
+### Errors
+
+What the platform and the operator can tell apart.
+
+| Error                                          | Means                                                                       | What changed                                       | Statements                      |
+| ---------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------- |
+| Exit 1, after a line that names settings       | A setting is missing, invalid or does not fit another                       | Nothing: no unit was taken                         | WRK-2, WRK-33, WRK-67 to WRK-70 |
+| Exit 1, after `worker failed` without a reason | The start failed, a source failed or stopped by itself, or a cleanup failed | Units in hand are offered again (WRK-7)            | WRK-23, WRK-25, WRK-79          |
+| The same, after a stop                         | Some units had to be stopped at the end of the drain                        | They are offered again or made good (WRK-7)        | WRK-21, WRK-23                  |
+| `503` from `/readyz`                           | It has not started, is stopping, or cannot reach what it needs              | Nothing                                            | WRK-14, WRK-17, WRK-30          |
+| `503` from `/livez`                            | A source has failed for good                                                | Nothing by the answer; the process is about to end | WRK-25, WRK-28                  |
+
+### Configuration
+
+Ranges and defaults are in [`src/config/env.schema.ts`](src/config/env.schema.ts); what the policy values are is under [Bounds](#bounds).
+
+| Setting                                                         | Required                                                                    | Checked by                                  | Statements                       |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------- |
+| `WORKER_ROLE`                                                   | Yes                                                                         | `readWorkerConfig`                          | WRK-1, WRK-44                    |
+| `WORKER_ACTIVITY_SLOTS`, `WORKER_WORKFLOW_SLOTS`                | No                                                                          | `readWorkerConfig`                          | WRK-43, WRK-47, WRK-57           |
+| `WORKER_SHUTDOWN_GRACE_MS`, `WORKER_SHUTDOWN_CANCEL_MS`         | No                                                                          | `readWorkerConfig`                          | WRK-19 to WRK-21, WRK-43, WRK-71 |
+| `HEALTH_HOST`, `HEALTH_PORT`, `HEALTH_READY_TIMEOUT_MS`         | No                                                                          | `readWorkerConfig`                          | WRK-27, WRK-30, WRK-43, WRK-70   |
+| `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE` | Yes                                                                         | `readWorkerConfig`                          | WRK-46, WRK-82                   |
+| `WORKER_DEPLOYMENT_NAME`, `WORKER_BUILD_ID`                     | Yes                                                                         | `readWorkerConfig`                          | WRK-45, WRK-46                   |
+| `WORKFLOW_BUNDLE_PATH`                                          | In staging and production                                                   | `readWorkerConfig`                          | WRK-48                           |
+| `PAYLOAD_CODEC_KEYS`                                            | Yes                                                                         | `@offscreen/temporal-payloads`              | WRK-49                           |
+| `TEMPORAL_HISTORY_RETENTION`, `TEMPORAL_PAYLOAD_EXPIRY`         | In staging and production                                                   | `readWorkerConfig`                          | WRK-67 to WRK-70                 |
+| `OFFSCREEN_DEPLOYMENT`                                          | For scripted writing, previews and inspectors                               | `readWorkerConfig`                          | WRK-50, WRK-52, WRK-53, WRK-81   |
+| `WRITER_ROUTES`                                                 | Yes                                                                         | `@offscreen/story-play`, `readWorkerConfig` | WRK-50, WRK-51                   |
+| `MODELS_API_KEY`                                                | With a live route                                                           | `readWorkerConfig`                          | WRK-51                           |
+| `MODELS_SCRIPT_MODULE`                                          | With a scripted route                                                       | `readWorkerConfig`, `ScriptModuleClient`    | WRK-50, WRK-83                   |
+| `REDIS_URL`                                                     | No                                                                          | `@offscreen/cache`                          | WRK-31                           |
+| `PREVIEW_REDIS_URL`                                             | No; refused outside `development-poc`                                       | `@offscreen/cache`, `readWorkerConfig`      | WRK-52                           |
+| `DEV_INSPECTORS`                                                | No; refused outside `development-poc`                                       | `readWorkerConfig`                          | WRK-53                           |
+| `STORYTELLER_REVISION_CACHE`                                    | No                                                                          | `readWorkerConfig`                          | WRK-66                           |
+| `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`               | No                                                                          | nothing yet                                 | WRK-54                           |
+| `DATABASE_URL` and the bounds of the pool                       | The first                                                                   | `@offscreen/db`                             | WRK-2                            |
+| `OBJECT_STORAGE_*`                                              | Yes, two of them                                                            | `@offscreen/object-storage`                 | WRK-2                            |
+| The settings of telemetry                                       | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig`                       | WRK-33, WRK-72                   |
 
 ## Required behavior
 
-Statements under this heading hold for every role and every source. How each source meets them is under [Sources](#sources); constraints of one role are under [Roles](#roles).
+A **work source** is one native transport subscription: a Temporal task queue, a RabbitMQ queue, a PostgreSQL table claimed by the Worker, or a later kind.
+A **unit** is one piece of work that a source delivers: an Activity or Workflow task, a message, a claimed row.
+A **handler** is the package function that performs a unit.
 
-**Role selection and composition.** Constrained by the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod).
+Everything up to [Temporal](#temporal) holds for every role and every source. How each source meets it stands under the name of the source, and what one role adds under [Roles](#roles).
 
-- **WRK-1** A process runs exactly one role, named by `WORKER_ROLE` from the roles compiled into the app. There is no default role, and no role, handler or source is discovered or loaded by name at run time.
-- **WRK-2** If `WORKER_ROLE` names no compiled role or any setting is invalid, the process refuses to start before it opens a connection or takes a unit: it writes the names of the invalid settings to stderr, never their values, and exits nonzero.
-- **WRK-3** Handlers are written in packages and registered by the role's composition in the app; the app holds no business rule, table, query, provider call or idempotency rule. (inspection)
+### Role and composition
+
+Constrained by the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod).
+
+- **WRK-1** A process runs exactly one role, named by `WORKER_ROLE` from the roles compiled into the app.
+  There is no default role, and no role, handler or source is discovered or loaded by name at run time.
+  Without the last, a setting could decide which code runs. (for WRK-P9)
+- **WRK-3** Handlers are written in packages and registered by the role's composition in the app; the app holds no business rule, table, query, provider call or idempotency rule. (inspection) (for WRK-P9)
 - **WRK-4** Each source is hosted with its transport's own SDK consumer, its own concurrency, acknowledgement and recovery options, and is not adapted to an interface shared with other transports. (inspection)
+  Without it, a source would get only the guarantees that every transport has. (for WRK-P9)
+- **WRK-44** Each deployment of a role holds only that role's credentials and network access; `WORKER_ROLE` is not a security boundary. (inspection) (for WRK-P9)
+- **WRK-86** What only one role needs (settings, messages, trace scopes, records) is given to the host by that role; the host names none of it. (not built)
+  Without it, a second role could not start without the settings of the first. (for WRK-P9)
 
-**Claiming and settling units.** Constrained by [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior) and [effect identity](../../docs/system/data-integrity.md#required-behavior).
+### Settings
 
-- **WRK-5** Any number of processes of the same role and build can serve the same sources at once, without coordinating with each other. (demonstration)
-- **WRK-6** A unit is held by at most one process at a time, through the transport's own claim (task dispatch, delivery to one consumer, a row lock or lease). The Worker keeps no registry, heartbeat table or other state of its own about which process holds what. (inspection)
+Constrained by [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
+
+- **WRK-2** If `WORKER_ROLE` names no compiled role or any setting is invalid, the process refuses to start before it opens a connection or takes a unit; only WRK-70 has to ask Temporal first.
+  It writes the names of the invalid settings to stderr, never their values, and exits nonzero. (for WRK-P7, WRK-P8)
+- **WRK-81** If the process is not told which deployment it runs in, it refuses to start. (not built)
+  Without it, a release that forgot to say so would write stories without the checks of a release (WRK-48, WRK-67 to WRK-70). (for WRK-P8, WRK-P11)
+- **WRK-43** Every cap, time bound and deadline is a setting validated against a fixed range; a value outside it is refused at startup.
+  Without it, a slip of a digit could take in more than the process can carry. (for WRK-P3, WRK-P8)
+- **WRK-72** The settings of telemetry have the names, values and refusals that [Observability](../../packages/foundation/observability/REQUIREMENTS.md#configuration-reading) gives them (OBS-3, OBS-4), and the process reads none in its own way. (inspection)
+  Without it, one setting would mean different things in our applications. (for WRK-P8)
+
+### Claiming and settling units
+
+Constrained by [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior) and [effect identity](../../docs/system/data-integrity.md#invariants).
+
+- **WRK-5** Any number of processes of the same role and build can serve the same sources at once, without coordinating with each other. (demonstration) (for WRK-P3)
+- **WRK-6** A unit is held by at most one process at a time, through the transport's own claim (task dispatch, delivery to one consumer, a row lock or lease).
+  The Worker keeps no registry, heartbeat table or other state of its own about which process holds what. (inspection) (for WRK-P1)
 - **WRK-7** A unit is acknowledged to its transport only after its handler has returned.
   If the process stops before that, the transport offers the unit again, after its timeout or on the loss of the connection.
-  A unit with one try is instead made good by its role's recovery. (demonstration)
-- **WRK-8** Delivery is at least once. Every handler can read its unit's stable identity and attempt number from the transport, so that the handler's owner can deduplicate the effects of a repeated delivery. (inspection)
+  A unit with one try is instead made good by its role's recovery. (demonstration) (for WRK-P1)
+- **WRK-8** Delivery is at least once.
+  Every handler can read its unit's stable identity and attempt number from the transport, so that the handler's owner can deduplicate the effects of a repeated delivery. (inspection) (for WRK-P1)
 - **WRK-9** Where a source's signal can be lost (a notification without a durable record behind it), the signal only wakes the Worker; units are claimed from a durable record. (inspection)
+  Without it, work whose signal was lost would never be done. (for WRK-P1)
 
-**Unit failure.** Constrained by [retries](../../docs/system/durability-and-recovery.md#required-behavior) and by poison-unit handling in the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod).
+### Unit failure
 
-- **WRK-10** Every unit runs under a bounded execution time, set by its role or its transport. When it is exceeded, the handler is cancelled and the unit fails. (inspection)
-- **WRK-11** A handler is told of cancellation, whether it comes from shutdown, from its transport or from its time bound, and the Worker waits for the handler to settle within the shutdown bounds (WRK-21). (demonstration)
-- **WRK-12** A failure the handler reports fails only that unit. The host passes the handler's classification to the transport unchanged: a failure marked non-retryable is never retried, and the host never retries a unit by itself. (inspection)
-- **WRK-13** A unit that exhausts its retries, or that cannot be decoded, ends in its transport's dead-letter or terminal failed state, and is counted by source and role. It is never dropped silently and never offered again without bound.
+Constrained by [retries](../../docs/system/durability-and-recovery.md#required-behavior) and by poison-message handling in the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod).
 
-**Dependencies.** Constrained by backpressure in the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [health](../../docs/system/observability-and-operability.md#health).
+- **WRK-10** Every unit runs under a bounded execution time, set by its role or its transport.
+  When it is exceeded, the handler is cancelled and the unit fails. (inspection) (for WRK-P4)
+- **WRK-11** A handler is told of cancellation, whether it comes from shutdown, from its transport or from its time bound, and the Worker waits for the handler to settle within the shutdown bounds (WRK-21). (demonstration) (for WRK-P2, WRK-P4)
+- **WRK-12** A failure the handler reports fails only that unit.
+  The host passes the handler's classification to the transport unchanged: a failure marked non-retryable is never retried, and the host never retries a unit by itself. (inspection) (for WRK-P4)
+- **WRK-13** A unit that exhausts its retries, or that cannot be decoded, ends in its transport's dead-letter or terminal failed state, and is counted by source and role.
+  It is never dropped silently and never offered again without bound. (for WRK-P4)
 
-- **WRK-14** A required dependency is one without which no unit of the role can succeed. While one is unreachable, readiness is false.
-- **WRK-15** Where a transport can stop delivering to a consumer natively, the Worker stops intake from that source while a required dependency is unreachable, and resumes when it is reachable again. Elsewhere a unit that fails on the dependency is returned to its transport as retryable, which retries it after its backoff. (inspection)
+### Dependencies
 
-**Lifecycle.** Constrained by lifecycle in the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [no masking by automatic restart](../../docs/system/durability-and-recovery.md#required-behavior).
+Constrained by backpressure in the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [health](../../docs/system/observability-and-operability.md#health).
 
-- **WRK-16** Startup reports started only after the role has started and every source has begun taking units.
-- **WRK-17** Readiness is true only while the process has started, every source is taking units and no shutdown has begun.
+- **WRK-14** A required dependency is one without which no unit of the role can succeed.
+  While one is unreachable, readiness is false. (for WRK-P5)
+- **WRK-15** Where a transport can stop delivering to a consumer natively, the Worker stops intake from that source while a required dependency is unreachable, and resumes when it is reachable again. (inspection)
+  Without it, an outage would use up the tries of work that has nothing wrong. (for WRK-P5)
+- **WRK-84** Where a transport cannot stop delivering, a unit that fails on a required dependency is returned to it as retryable, and it retries the unit after its backoff, unless it has only one try (WRK-7). (inspection)
+  Without it, a short outage would end work for good. (for WRK-P1)
+- **WRK-31** An optional dependency (the cache, the preview channel, telemetry, agent tracing) never makes the process unready or not live, and its failure never stops the role. (inspection) (for WRK-P5)
+
+### Start and stop
+
+Constrained by lifecycle in the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [no masking by automatic restart](../../docs/system/durability-and-recovery.md#required-behavior).
+
+- **WRK-16** Startup reports started only after the role has started and every source has begun taking units. (for WRK-P5)
+- **WRK-17** Readiness is true only while the process has started, every source is taking units and no shutdown has begun. (for WRK-P5)
 - **WRK-18** One owner in the process handles SIGTERM and SIGINT. (inspection)
-- **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source asks for a further unit. Units in flight then have until the drain deadline to finish.
-- **WRK-73** A unit handed to a request that was open at the signal is normally not begun.
-  It is offered again after its timeout, or, with one try, made good by its role's recovery.
-  One that is begun drains (WRK-19). (analysis)
-  Core 1.24 waits for open polls only if the server announces it; Temporal 1.32.2 does not by default.
-- **WRK-20** The drain deadline exceeds the longest execution time bound (WRK-10) of the role's units; a shorter deadline is refused at startup.
-- **WRK-21** At the drain deadline, the units still in flight are cancelled and given a further bounded time to settle, after which the process stops them. A unit not acknowledged by then is offered again by its transport (WRK-7).
+  Without it, a library could end the process before its work is finished. (for WRK-P2)
+- **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source asks for a further unit.
+  Units in flight then have until the drain deadline to finish. (for WRK-P2)
+- **WRK-76** A signal that comes before the role has been composed and its sources opened ends the start with exit status zero, and no unit is taken. (not built)
+  Without it, a container goes on to start as if nothing had been said, and what it then takes is cut off when the platform kills it. (for WRK-P2)
+- **WRK-20** The drain deadline exceeds the longest execution time bound (WRK-10) of the role's units; a shorter deadline is refused at startup. (for WRK-P2)
+- **WRK-21** At the drain deadline, the units still in flight are cancelled and given a further bounded time to settle, after which the process stops them.
+  A unit not acknowledged by then is offered again by its transport (WRK-7). (for WRK-P2)
 - **WRK-22** When the sources have stopped, the process closes its health surface, its role's resources and its transport connections, then flushes telemetry, then exits.
-- **WRK-23** The process exits zero only after a shutdown that drained every unit. A fatal error, a failed cleanup or a failure to load the host exits nonzero.
-- **WRK-24** A shutdown that had to stop units at the end of WRK-21 exits nonzero.
-- **WRK-25** A source that fails beyond its SDK's own recovery is fatal: the process exits nonzero and does not restart anything in process; the orchestrator restarts it.
-- **WRK-26** A source that stops taking units without a shutdown having begun is fatal in the same way.
+  Without this order, a unit could lose its database while it still runs, or the last records be missing. (for WRK-P2, WRK-P6)
+- **WRK-23** The process exits zero only after a shutdown that drained every unit.
+  A fatal error, a failed cleanup, a failure to load the host, or a shutdown that had to stop units (WRK-21) exits nonzero. (for WRK-P5)
+- **WRK-25** A source that fails beyond its SDK's own recovery, or that stops taking units without a shutdown having begun, is fatal: the process exits nonzero and does not restart anything in process; the orchestrator restarts it. (for WRK-P5)
+- **WRK-80** If an error reaches nobody who handles it, the process writes one fixed record without anything of the error, sends its telemetry and exits nonzero. (not built)
+  Without it, the text of the error, which can hold a person's words, is printed as it is. (for WRK-P5, WRK-P7)
 
-**Health.** Constrained by [health](../../docs/system/observability-and-operability.md#health).
+### Health
 
-- **WRK-27** The health surface answers `GET /livez`, `/startupz` and `/readyz` with 200 or 503 and no body, and every other path with 404, on the configured host and port; the host defaults to loopback.
+Constrained by [health](../../docs/system/observability-and-operability.md#health).
+
+- **WRK-27** The health surface answers `GET /livez`, `/startupz` and `/readyz` with 200 or 503 and no body, and every other path with 404, on the configured host and port; the host defaults to loopback. (for WRK-P5)
 - **WRK-28** `/livez` is 200 unless a source has failed; it never depends on a remote dependency.
-- **WRK-29** A readiness check that fails or throws answers 503.
-- **WRK-30** A readiness check answers within a fixed bound; a check that does not finish in time answers 503.
-- **WRK-31** An optional dependency (the cache, the preview channel, telemetry, agent tracing) never makes the process unready or not live, and its failure never stops the role. (inspection)
-- **WRK-32** A failure while answering a health request ends only that response; it never becomes an unhandled rejection or stops the process.
+  Without the last, an outage of the database would restart every process. (for WRK-P5)
+- **WRK-30** A readiness check answers within a fixed bound.
+  One that fails, throws or does not finish in time answers 503. (for WRK-P5)
+- **WRK-32** A failure while answering a health request ends only that response; it never becomes an unhandled rejection or stops the process. (for WRK-P5)
 
-**Records and metrics.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry), [bounded vocabularies](../../docs/system/observability-and-operability.md#invariants) and [no private content in telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants). Export, its configuration and runtime metrics are the [Observability package](../../packages/foundation/observability/REQUIREMENTS.md)'s (OBS-3 to OBS-14).
+### Records and metrics
 
-- **WRK-33** The process starts telemetry before it loads the host, under the producer identity `game-worker`; a telemetry setting that is invalid or cannot start refuses startup before the host loads, with a fixed line on stderr.
-- **WRK-72** The process reads its telemetry settings through `readTelemetryConfig` ([Observability](../../packages/foundation/observability/REQUIREMENTS.md#configuration-reading)), so that one setting means the same in every application. (inspection)
-- **WRK-34** The process records `worker starting` when the host begins, and then either `worker stopped` or `worker failed`.
-- **WRK-35** Every log record has a fixed message and bounded fields. No record carries an error's name, message, stack or cause, or any content of the work. This includes what the Temporal SDK and its native Core log: of such a record only the fixed part of its message, the identity, attempt, duration and state of the unit or Worker, the part of Core it came from, its own time and, for a failed call, the gRPC status name are written. What a handler logs through the SDK is not written.
-- **WRK-36** A role diagnostic is written with its message only when the message is one the role declared; any other is written as `worker diagnostic`.
-- **WRK-37** Each unit produces one record when it starts and one when it ends, as completed, cancelled or failed. A failed unit is recorded at error level and every other record at info, whatever outcome fields the handler adds.
-- **WRK-38** The start and end records of a unit carry its role, source, unit kind, unit identity and attempt number.
-- **WRK-39** For each source, metrics report the units in flight and the cap, the units ended by outcome (completed, cancelled, or failed and then either retried or dead-lettered), their execution duration and, where the transport exposes it, how long they waited before starting, labelled with role, source and unit kind. Metric names follow the OpenTelemetry messaging conventions where one exists.
-- **WRK-40** Metrics report the process lifecycle: the drain duration, units stopped at the end of a drain, and changes of each source's connection state.
-- **WRK-41** The process reports its database pool and, in development, the duration of its queries, when its role uses the database ([OBS-15](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior), [OBS-18](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior)). (inspection)
-- **WRK-42** When a unit carries trace context, the Worker continues that trace with one span for the unit, and the unit's log records carry the trace and span identity. A unit without trace context starts a new trace.
-- **WRK-63** The process exports the spans of its unit scope and of the role's packages' declared scopes, for Story Play `offscreen.story-play` ([SP-223](../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry)) and `offscreen.model-execution` ([MEX-53](../../packages/ai/model-execution/REQUIREMENTS.md#best-effort)), and of no other scope.
-- **WRK-64** Each attempt-end report of Story Play ([SP-224](../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry)) is one record `story attempt ended` with exactly the report's fields, at info level for `published` and warn level otherwise. Written during a unit, it is in the unit's trace and carries the identity of the span it was written under.
-- **WRK-59** A Workflow passes the trace context it was started with (`_tracer-data`, as the API sets it, [API-69](../api/REQUIREMENTS.md#required-behavior)) on to each Activity it schedules, unchanged, so that Activity's unit continues the trace of the request that started the execution (WRK-42). The Workflow makes no span of its own. (not built)
+Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry), [bounded vocabularies](../../docs/system/observability-and-operability.md#invariants) and [no private content in telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants). Export and the metrics of the runtime are [Observability](../../packages/foundation/observability/REQUIREMENTS.md)'s.
 
-**Configuration and access.** Constrained by [secrets in output](../../docs/system/security-boundaries.md) and the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod).
+- **WRK-33** The process starts telemetry before it loads the host, under the producer identity `game-worker`, the name by which the operator's views know it.
+  A telemetry setting that is invalid or cannot start refuses startup before the host loads, with a fixed line on stderr.
+  Without this order, what the host loads would not be measured. (for WRK-P6, WRK-P8)
+- **WRK-34** The process records `worker starting` when the host begins, and then either `worker stopped` or `worker failed`. (for WRK-P6)
+- **WRK-79** When a start fails, the process also names, under a fixed name, what was refused or could not be reached, and nothing of the error itself. (not built)
+  Without it, an operator cannot tell a wrong address from a missing right. (for WRK-P6)
+- **WRK-35** Every log record has a fixed message and bounded fields.
+  No record carries an error's name, message, stack or cause, or any content of the work.
+  This includes what the SDK of a transport logs. (for WRK-P7)
+- **WRK-36** When a role reports trouble of its own, such as a lost connection, the message is written only when it is one that the role declared; any other is written as `worker diagnostic`. (for WRK-P7)
+- **WRK-37** Each unit writes one record when it starts and one when it ends, as completed, cancelled or failed, both with its role, source, unit kind, unit identity and attempt number.
+  A failed unit is recorded at error level and every other record at info, whatever outcome fields the handler adds. (for WRK-P6)
+- **WRK-39** For each source, metrics report the units in flight and the cap, the units ended by outcome (completed, cancelled, or failed and then either retried or dead-lettered), their execution duration and, where the transport exposes it, their wait before starting.
+  Labels are role, source and unit kind; names follow the OpenTelemetry messaging conventions where one exists. (for WRK-P6)
+- **WRK-40** Metrics report the process lifecycle: the drain duration, units stopped at the end of a drain, and changes of each source's connection state. (for WRK-P6)
+- **WRK-41** The process reports its database pool and, in development, the duration of its queries, when its role uses the database ([OBS-15, OBS-18](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior)). (inspection) (for WRK-P6)
+- **WRK-42** When a unit carries trace context, the Worker continues that trace with one span for the unit, and the unit's log records carry the trace and span identity.
+  A unit without trace context starts a new trace. (for WRK-P6)
+- **WRK-63** The process exports the spans of its own unit scope and of the scopes that its role declares, and of no other scope.
+  Without it, the span of a library could carry content out. (for WRK-P7)
 
-- **WRK-43** Every cap, time bound and deadline is a setting validated against a fixed range; a value outside it is refused at startup.
-- **WRK-44** Each deployment of a role holds only that role's credentials and network access; `WORKER_ROLE` is not a security boundary. (inspection)
+### Build compatibility
 
-**Build compatibility.** Constrained by [recorded shape changes](../../docs/system/compatibility-and-delivery.md#required-behavior).
+Constrained by [recorded shape changes](../../docs/system/compatibility-and-delivery.md#durable-execution).
 
-- **WRK-45** Where a transport routes units by build, the process declares its build, and units pinned to another build are never run by it. A process without a declared build identity refuses to start.
+- **WRK-45** Where a transport routes units by build, the process declares its build, and units pinned to another build are never run by it.
+  A process without a declared build identity refuses to start. (for WRK-P10)
 
-## Sources
+### Temporal
 
-How each hosted transport meets the host statements. A source is written here with the first role that uses it.
+How the one source of today meets the statements above. A further source is written here with the first role that uses it.
 
-**Temporal.**
-
-- **WRK-46** A Temporal source polls one task queue in one namespace, for the role's Activities and Workflows, with Worker Versioning on and pinned by default to the process's deployment name and build identity (WRK-45). The Worker's configuration (`TEMPORAL_TASK_QUEUE`) owns the queue's name: no package exports one. The API starts Workflows on the queue its own `TEMPORAL_TASK_QUEUE` names, so a deployment sets the two to the same value; a start on a queue no Worker polls is never processed.
-- **WRK-47** Its caps are the Activity and Workflow task slots, and its drain deadline is the SDK's shutdown grace time.
+- **WRK-46** A Temporal source polls one task queue in one namespace, for the role's Activities and Workflows, with Worker Versioning on and pinned by default to the process's deployment name and build identity (WRK-45). (for WRK-P10)
+- **WRK-82** The Worker polls the queue that `TEMPORAL_TASK_QUEUE` names, and no package exports a name for one. (inspection)
+  Whoever starts Workflows, as the API does, names the queue in a setting of its own, so a deployment sets both to the same value.
+  Without it, work would wait on a queue that no process polls. (for WRK-P9)
+- **WRK-47** Its caps are the Activity and Workflow task slots, and its drain deadline is the SDK's shutdown grace time. (for WRK-P2, WRK-P3)
+- **WRK-73** A unit that Temporal hands out after the signal, in answer to a request for work that the process had already sent, is normally not begun.
+  It is offered again after its timeout, or, with one try, made good by its role's recovery.
+  One that is begun drains (WRK-19). (analysis) (for WRK-P1)
 - **WRK-48** In staging and production, Workflows run from a prebuilt bundle; a missing bundle path is refused at startup.
+  Without it, a release would put its Workflows together when it starts, and nobody would have tested the result. (for WRK-P10)
 - **WRK-49** Its client and worker use the one data converter ([TP-23](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#required-behavior)). (inspection)
+  Without it, texts would lie readable in Temporal, or work could not be begun because its input cannot be read. (for WRK-P1, WRK-P7)
+- **WRK-59** A Workflow passes the trace context it was started with (`_tracer-data`, [API-69](../api/REQUIREMENTS.md#what-is-recorded)) on to each Activity it schedules, unchanged, so that the Activity's unit continues the trace of the request that started the execution (WRK-42).
+  The Workflow makes no span of its own. (not built) (for WRK-P6)
+- **WRK-75** Of a record of the SDK or its native Core, only the fixed part of its message, the identity, attempt, duration and state of the unit or Worker, the part of Core it came from, its own time and a failed call's gRPC status name are written.
+  What a handler logs through the SDK is not written. (for WRK-P7)
 
-## Roles
+### Roles
 
-**Story Play.** Runs Story Play's Workflows and Activities on Temporal. Constrained by the [Story Play requirements](../../packages/domain/story-play/REQUIREMENTS.md) and [Redis progress hints](../../docs/decisions/0009-redis-progress-hints.md).
+Story Play is the one role. It runs the Workflows and Activities of [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) on Temporal, and the rest of this section and the four after it are its own.
+An **attempt** is one try at writing a passage. **Recovery** is the regular pass over the attempts that were left behind.
 
-- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`: the scripted provider's answer to a request, and its record of each generation, which Models reads for an estimated scripted cost as it reads a supplier's (MOD-22) ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
+- **WRK-60** The role registers the attempt Workflow and Activities and the recovery Workflow and Activity.
+  At start it ensures Story Play's recovery schedule on its task queue ([SP-110](../../packages/domain/story-play/REQUIREMENTS.md)); the Workers of a deployment may all do so.
+  A schedule that cannot be ensured fails startup.
+  Without the schedule, a story whose start was lost would never go on. (for WRK-P12)
+- **WRK-62** Where illustrations are offered, the role also registers Story Play's illustration Activities, and they tell a story's readers when an illustration is shown or failed, as the writing of a passage does.
+  The illustration Workflow is always registered; it never runs against a Worker without its Activities, because the API starts it only where illustrations are offered. (for WRK-P12)
+- **WRK-65** For each of its writer routes, the role gives Story Play's recovery the way to read that supplier's records, so that estimated costs are corrected from them ([MEX-55](../../packages/ai/model-execution/REQUIREMENTS.md)). (inspection) (for WRK-P12)
+- **WRK-66** `STORYTELLER_REVISION_CACHE`, `on` unless it says `off`, decides whether the process keeps built-in storytellers in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md)). (no reason found)
+- **WRK-71** The smallest drain deadline the role accepts lies above the longest try of a step of an attempt ([SP-258](../../packages/domain/story-play/REQUIREMENTS.md)), and not only above the deadline of the turn.
+  Without it, WRK-20 would not hold for a model call that is settled after the deadline. (for WRK-P2)
+
+### Who writes, live or scripted
+
+Constrained by [scripted and live spending are separate](../../docs/system/financial-integrity.md#required-behavior).
+
 - **WRK-51** No writer route has a default, and a live route is accepted only with a provider key.
-- **WRK-52** A preview channel is accepted only in the `development-poc` deployment, and only with a Redis user other than the cache's ([0009](../../docs/decisions/0009-redis-progress-hints.md)).
-- **WRK-53** Development inspectors are accepted only in the `development-poc` deployment ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)).
-- **WRK-66** `STORYTELLER_REVISION_CACHE`, `on` unless it says `off`, decides whether the process keeps built-in storytellers in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md#storytellers-in-memory)); any other value is refused.
-- **WRK-54** Agent tracing starts only in the `development-poc` deployment, after the role has started. Absent settings leave it off; invalid settings or a failed start leave it off with a fixed diagnostic, and the role keeps running. (not built)
-- **WRK-55** When tracing is on, each Activity of the role reaches the tracer, and tracing is shut down after the rest of the role's resources are closed. (not built)
-- **WRK-60** The role registers the attempt Workflow and Activities and the recovery Workflow and Activity, and at start ensures Story Play's recovery schedule on its task queue ([SP-110](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)); the Workers of a deployment may all do so. A schedule that cannot be ensured fails startup.
-- **WRK-62** Where illustrations are offered, the role also registers Story Play's illustration Activities, with the change notice the attempt path uses, so a story's readers hear when an illustration is shown or failed. The illustration Workflow is in the same Workflows file; it never runs against a Worker without its Activities, because the API starts it only where illustrations are offered.
-- **WRK-65** The role gives Story Play's recovery the transport of each of its writer routes, so that estimated costs are corrected from their suppliers' records ([MEX-55](../../packages/ai/model-execution/REQUIREMENTS.md#required-behavior)). A Worker with no route, and so no provider key, has none and reads none. (inspection)
-- **WRK-67** In staging and production, a Worker with a writer route starts only when told how long execution histories are kept (`TEMPORAL_HISTORY_RETENTION`) and when their stored payloads expire (`TEMPORAL_PAYLOAD_EXPIRY`), as `72h` or `3d`.
-  Without it, an erased story could live on in a history or a stored payload that nobody ever deletes.
-- **WRK-68** In staging and production, a Worker with a writer route refuses to start when the longest execution that Story Play starts for an attempt or an illustration, the longer of the two periods of WRK-67 and one day for the deletion itself are together longer than the [bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds).
-- **WRK-69** In staging and production, a Worker with a writer route refuses to start unless stored payloads expire later than that longest execution and the time its history is kept, taken together.
-  Without it, a running turn could lose the text it still needs, or a kept history could no longer be read.
-- **WRK-70** In staging and production, a Worker with a writer route refuses to start unless Temporal itself reports the declared retention for its namespace, within `HEALTH_READY_TIMEOUT_MS`.
-  Without it, a namespace whose retention was changed by hand, or never applied, would pass WRK-67 to WRK-69.
-- **WRK-71** The smallest drain deadline the role accepts lies above the longest try of a step of an attempt ([SP-258](../../packages/domain/story-play/REQUIREMENTS.md#bounds)), and not only above the deadline of the turn.
-  Without it, WRK-20 would not hold for a model call that is settled after the deadline.
+  Without the first, a forgotten setting could spend money. (for WRK-P8)
+- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md), SP-120).
+  Without it, people would be told made-up stories. (for WRK-P8)
+- **WRK-83** A script module is accepted only when it exports `script`, which answers a request in place of a supplier, and `generation`, which tells what such an answer cost, as a supplier's own record does for an estimated cost ([MOD-22](../../packages/ai/models/REQUIREMENTS.md)). (for WRK-P8)
 
-## Invariants
+### What developers see
 
-- **WRK-56** The Worker owns no business table and no work state that must outlive the process: everything needed to resume a unit is held by its transport or by its handler's store, so a process may be killed at any point. (inspection)
-- Telemetry never changes the outcome of a unit ([telemetry never changes an outcome](../../docs/system/observability-and-operability.md#invariants), [OBS-29](../../packages/foundation/observability/REQUIREMENTS.md#invariants)).
+Constrained by [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
 
-## Bounds
+- **WRK-52** A preview channel is accepted only in the `development-poc` deployment, and only with a Redis user other than the cache's ([0009](../../docs/decisions/0009-redis-progress-hints.md#decision)).
+  Without the second, whoever may use the cache could read stories as they are written. (for WRK-P7)
+- **WRK-53** Development inspectors are accepted only in the `development-poc` deployment ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md), SP-142). (for WRK-P7)
+- **WRK-54** Agent tracing starts only in the `development-poc` deployment, after the role has started.
+  Absent settings leave it off; invalid settings or a failed start leave it off with a fixed diagnostic, and the role keeps running. (not built) (for WRK-P5, WRK-P6)
+- **WRK-55** When tracing is on, each Activity of the role reaches the tracer, and tracing is shut down after the rest of the role's resources are closed. (not built) (for WRK-P6)
 
-- **WRK-57** **Limit:** for each source, the units in flight never exceed its cap. The Worker takes a unit only when it has a free slot; the remaining units stay with the transport, and no unbounded in-memory buffer of units exists. (inspection)
-- **WRK-58** **Limit:** the drain deadline, the cancellation time of WRK-21 and the cleanup together stay below the orchestrator's termination grace period, so the process is never killed before it exits. (analysis) (not built)
-- **Policy:** Activity slots 20 (1 to 500), Workflow slots 40 (2 to 500), drain deadline the Story Play step deadline plus 60 s (up to one hour), cancellation time after the drain deadline 30 s (1 s to 10 min), readiness check bound 2 s (0.1 to 60 s): `WORKER_ACTIVITY_SLOTS`, `WORKER_WORKFLOW_SLOTS`, `WORKER_SHUTDOWN_GRACE_MS`, `WORKER_SHUTDOWN_CANCEL_MS` and `HEALTH_READY_TIMEOUT_MS` in [`src/config/env.schema.ts`](src/config/env.schema.ts). Caps are fixed settings; resource-based slot control is adopted only where the SDK provides it.
+### What an attempt leaves
 
-> **Needs clarification:** the memory and event-loop objective: at its configured caps, under a sustained full backlog, the process stays below its memory limit and its event-loop delay below a target. The owner approved the objective on 2026-12-11; its numbers come from a load test of the role and are not chosen yet.
+Constrained by [Storyteller attempts are observable in development](../../docs/system/observability-and-operability.md#telemetry).
 
-## Best effort
+- **WRK-64** Each attempt-end report of Story Play ([SP-224](../../packages/domain/story-play/REQUIREMENTS.md)) is one record `story attempt ended` with exactly the report's fields, at info level for `published` and warn level otherwise.
+  Written during a unit, it is in the unit's trace and carries the identity of the span it was written under. (for WRK-P6)
+- **WRK-78** The role declares two scopes for export (WRK-63): `offscreen.story-play` ([SP-223](../../packages/domain/story-play/REQUIREMENTS.md)) and `offscreen.model-execution` ([MEX-53](../../packages/ai/model-execution/REQUIREMENTS.md#best-effort)).
+  Without it, a developer would see that an attempt took minutes and not in which call. (for WRK-P6)
 
-- Unit records, metrics and traces are delivered as every signal is ([OBS-33](../../packages/foundation/observability/REQUIREMENTS.md#best-effort)): bounded, possibly lost, never obstructing a unit.
+### Copies of an erased story
 
-## Not required
+Constrained by the [bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds).
 
-- Exactly-once effects and business idempotency: the handler's owner, under [data integrity](../../docs/system/data-integrity.md).
-- Retry policy values, timeouts per unit kind and what counts as retryable: the role's package.
-- How many processes run, and scaling on backlog: the deployment (Kubernetes, KEDA).
-- Schedules and timers: periodic work of one step is a CronJob of the release definition, not a role ([P9](../../docs/architecture/solution-strategy.md#p9-background-work-gets-the-mechanism-of-its-kind)); a pass over Temporal's executions uses Temporal's own schedule (WRK-60). A custom scheduler is refused by the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod), as are a common transport interface, envelope or retry engine.
-- Order between units, unless a source states it for a role.
-- Receiving external events over HTTP, such as payment webhooks: the [API](../../apps/api/REQUIREMENTS.md), which has the owning package record them durably and process them ([API-71](../../apps/api/REQUIREMENTS.md)).
-
-## Open questions
-
-### Defects to fix
-
-- **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Target: a live route requires a named deployment. Decides: the tech lead, how. Waits: WRK-48, WRK-67 to WRK-70.
-- **Defect:** a rollout of a new build leaves no Worker of the old one, so a turn that outlives the drain waits until the limit of its execution ([WL-36, the chart's](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)).
-- **Defect:** WRK-48 demands a prebuilt Workflow bundle for a release and nothing builds one, so nothing ensures that such a bundle holds the failure converter ([TP-9](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#failures)). Decides: the tech lead, how. Waits: WRK-48.
+- **WRK-67** In staging and production, the role starts only when told how long execution histories are kept (`TEMPORAL_HISTORY_RETENTION`) and when their stored payloads expire (`TEMPORAL_PAYLOAD_EXPIRY`), as `72h` or `3d`.
+  Without it, an erased story could live on in a history or a stored payload that nobody ever deletes. (for WRK-P11)
+- **WRK-68** In staging and production, the role refuses to start when the longest execution that Story Play starts for an attempt or an illustration, the longer of the two periods of WRK-67 and one day for the deletion itself are together longer than the [bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds). (for WRK-P11)
+- **WRK-69** In staging and production, the role refuses to start unless stored payloads expire later than that longest execution and the time its history is kept, taken together.
+  Without it, a running turn could lose the text it still needs, or a kept history could no longer be read. (for WRK-P12)
+- **WRK-70** In staging and production, the role refuses to start unless Temporal itself reports the declared retention for its namespace, within `HEALTH_READY_TIMEOUT_MS`.
+  Without it, a namespace whose retention was changed by hand, or never applied, would pass WRK-67 to WRK-69. (for WRK-P11)
 
 ## Services
 
-Three services, as the owner approved on 2026-12-23. All three live as long as the process.
+Three services. All three live as long as the process.
 
-| Service                  | Responsible for                                                                                                                                                        | Statements                                                                                | May call                 | Not its job                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
-| `WorkerHostService`      | Starts the process's role, its health surface and its orderly shutdown: telemetry around everything, the lifecycle records, the signals, readiness and the exit status | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-36, WRK-63, WRK-64                  | `TaskQueueService`       | The Temporal SDK, composing a role, or what is recorded about a unit                    |
-| `TaskQueueService`       | Runs a Temporal task queue's worker and connection: its caps, build and shutdown bounds, and each Activity handed to observation as a unit                             | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59 | `UnitObservationService` | Signals, health or closing the role's resources                                         |
-| `UnitObservationService` | Observes the units of work the Worker runs: each unit's span, records, metrics and end, and the metrics of the source that runs them                                   | WRK-13, WRK-37 to WRK-40, WRK-42                                                          | none                     | Anything of one transport: how a Temporal Activity names itself or fails is the queue's |
+| Service                  | Responsible for                                                                                                             | Statements                                                                                                                                                 | May call                 | Not its job                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
+| `WorkerHostService`      | The life of the process: telemetry around everything, the role's start, health, signals, orderly stop and exit status       | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-23, WRK-25, WRK-27, WRK-28, WRK-30 to WRK-36, WRK-63, WRK-64, WRK-72, WRK-76, WRK-77, WRK-79, WRK-80 | `TaskQueueService`       | The Temporal SDK, composing a role, or what is recorded about a unit                    |
+| `TaskQueueService`       | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, and handing each Activity to observation | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82                                          | `UnitObservationService` | Signals, health or closing the role's resources                                         |
+| `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source                        | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74                                                                                                             | none                     | Anything of one transport: how a Temporal Activity names itself or fails is the queue's |
 
 `WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and calls the `TaskQueueService` that the loaded wiring creates.
 
-These statements hold for the unit as a whole and no service carries them: WRK-3, WRK-5, WRK-9, WRK-20, WRK-41, WRK-43, WRK-44, WRK-48, WRK-50 to WRK-56, WRK-58, WRK-60, WRK-62, WRK-65 and WRK-67 to WRK-71 and WRK-73. The settings are refused by the rules in `config/`, the role's statements are met by its composition in `roles/`, and the rest by the Worker's design and deployment.
+The other statements hold for the unit as a whole and no service carries them. The settings are refused by the rules in `config/`, the role's statements are met by its composition in `roles/`, and the rest by the Worker's design and deployment.
 
 ## Files
 
@@ -190,35 +342,120 @@ Paths are relative to `src/`. A service used by one other service sits inside th
 | `host/queue/observation/` | What the Worker records about units and their source                          | none                                                                   |
 | `roles/`                  | The composition of each compiled role from the packages it runs               | `config/`, `host/`, `host/queue/`                                      |
 
-| File                                                 | Its job                                                                                                                                                                                                    | Must not hold                                                                                                                              |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `main.ts`                                            | The process entry: creates the host with the process's exit and starts it on the process's environment                                                                                                     | Telemetry, the exit status or a `catch`: `host/worker-host.service.ts`                                                                     |
-| `worker.module.ts`                                   | `createWorkerHost`: the host with telemetry's start, the health client, the exit `main.ts` gives it and the loader of `hosting.module.ts`, which it imports only dynamically                               | A static import of anything that loads Pino, PostgreSQL, Redis or the Temporal SDK: `hosting.module.ts`                                    |
-| `hosting.module.ts`                                  | What is loaded once telemetry has started: the `game-worker` logger, the settings reader, the compiled roles by name (WRK-1) and `createTaskQueue`                                                         | What one role is built from: `roles/story-play.module.ts`                                                                                  |
-| `config/env.schema.ts`                               | The environment's shape, each cap, bound and default with its range (WRK-43), and the `WorkerConfig` type                                                                                                  | A refusal that reads two settings: `config/env.rules.ts`                                                                                   |
-| `config/env.rules.ts`                                | `readWorkerConfig`: the environment to `WorkerConfig`, or a refusal naming every invalid setting, with the refusals across settings (WRK-20, WRK-48, WRK-50 to WRK-53, WRK-67 to WRK-69); `isRelease`      | The range of one setting: `config/env.schema.ts`                                                                                           |
-| `config/env.errors.ts`                               | `ConfigurationError`, a refusal whose message is safe to print; it imports nothing, so the host can know it before telemetry starts                                                                        | A message holding a setting's value                                                                                                        |
-| `host/worker-host.service.ts`                        | `WorkerHostService`: telemetry's start and flush around the host, the lifecycle, diagnostic and attempt-end records, the role's start, readiness and close, the two signals, the drain and the exit status | `Worker.create` or a connection to Temporal: `host/queue/`; the HTTP exchange: `host/health.server.ts`                                     |
-| `host/worker-host.types.ts`                          | What the host takes from outside itself: the loaded composition, the role diagnostic sink and the attempt-end sink                                                                                         | The role the queue runs: `host/queue/task-queue.types.ts`                                                                                  |
-| `host/worker-record.rules.ts`                        | The declared role messages (WRK-36), the level of an attempt-end record (WRK-64) and the exported trace scopes (WRK-63)                                                                                    | The record of a unit: `host/queue/observation/unit-record.mapper.ts`                                                                       |
-| `host/stop.state.ts`                                 | One shutdown: whether it was asked for, its deadline, whether it expired and how long it took                                                                                                              | The signal listeners and the call that drains the queue: `host/worker-host.service.ts`                                                     |
-| `host/health.server.ts`                              | The health surface's HTTP server: `/livez`, `/startupz` and `/readyz` answered from the probes it is given, each readiness check bounded (WRK-27, WRK-29, WRK-30, WRK-32)                                  | What makes the process live or ready: `host/worker-host.service.ts`                                                                        |
-| `host/queue/task-queue.service.ts`                   | `TaskQueueService`: connects, creates the Worker with its queue, build, caps, bounds and converter, hands each Activity to observation, runs, drains and closes, and reports the source                    | A direct SDK call: `host/queue/temporal-worker.client.ts`; how an Activity's failure ends: `host/queue/activity-outcome.rules.ts`          |
-| `host/queue/task-queue.types.ts`                     | `HostedRole`: what a role gives the queue and the host, namely activities, converter, Workflows path, start, readiness check and close                                                                     | A type of one role's package: `roles/`                                                                                                     |
-| `host/queue/temporal-worker.client.ts`               | The Temporal Worker SDK: installs the runtime with its logger and Core metrics, connects, creates the Worker, asks the frontend whether it serves, and reports units the SDK could not run                 | The queue's name, caps or versioning: `host/queue/task-queue.service.ts`                                                                   |
-| `host/queue/sdk-record.rules.ts`                     | What is kept of a record the Temporal SDK or its Core logs, or that nothing is (WRK-35)                                                                                                                    | Writing it: `host/queue/temporal-worker.client.ts`                                                                                         |
-| `host/queue/activity-unit.mapper.ts`                 | A Temporal Activity as a unit: its identity, how long it waited and the trace context it carries                                                                                                           | Whether a failure is retried: `host/queue/activity-outcome.rules.ts`                                                                       |
-| `host/queue/activity-outcome.rules.ts`               | How a failed Activity ends: cancelled, retried or dead-lettered, and whether the drain stopped it                                                                                                          | Reading the clock or a header: the caller passes the time; headers are `host/queue/activity-unit.mapper.ts`                                |
-| `host/queue/trace-context.workflow.ts` (not built)   | The Workflow interceptor that passes `_tracer-data` on to each Activity unchanged (WRK-59)                                                                                                                 | A span, a timer or a business step                                                                                                         |
-| `host/queue/observation/unit-observation.service.ts` | `UnitObservationService`: each unit's span and start and end records, the unit, source and drain metrics, and the count of units that could not run                                                        | Anything naming Temporal: `host/queue/`                                                                                                    |
-| `host/queue/observation/unit.types.ts`               | A unit's identity and end, a source's labels and probes, the Worker's instrumentation scope and the duration buckets                                                                                       | A role's or a transport's types                                                                                                            |
-| `host/queue/observation/unit-record.mapper.ts`       | A unit's start or end as one log record: its level, message and fields (WRK-37, WRK-38)                                                                                                                    | Writing the record: `host/queue/observation/unit-observation.service.ts`                                                                   |
-| `roles/story-play.module.ts`                         | `createStoryPlayRole`: the database, object storage, Temporal client and converter, Models services and Story Play's services, their readiness check and the order in which they close                     | What a setting means or whether it is accepted: `roles/story-play-settings.rules.ts` and `config/`; Redis: `roles/story-notices.client.ts` |
-| `roles/story-play-config.mapper.ts`                  | The role's connections and settings as Story Play's configuration: its deployment, starts, hints, previews, illustrations and attempt-end reports (WRK-53, WRK-64)                                         | Opening or closing a connection: `roles/story-play.module.ts`                                                                              |
-| `roles/story-play-workload.module.ts`                | `createStoryPlayWorkload`: the Workflows file and Activities the role registers through Story Play's Worker entry, and its recovery schedule at start (WRK-60, WRK-62)                                     | Opening a connection: `roles/story-play.module.ts`                                                                                         |
-| `roles/history-retention.client.ts`                  | `HistoryRetentionClient`: asks Temporal how long the namespace keeps a history (WRK-70)                                                                                                                    | The refusal of a start: `roles/history-retention.rules.ts`                                                                                 |
-| `roles/history-retention.rules.ts`                   | Whether the retention that Temporal reports is the declared one, and the refusal when it is not (WRK-70)                                                                                                   | Asking Temporal: `roles/history-retention.client.ts`                                                                                       |
-| `roles/story-play-settings.rules.ts`                 | The settings turned into the deployment, the database settings, the live and scripted transports and each route's model options, or refused (WRK-51, SP-203)                                               | Loading the script module: `roles/script-module.client.ts`                                                                                 |
-| `roles/story-notices.client.ts`                      | `StoryNoticesClient`: the cache client and the previews' own client, connected in the background, each failure a fixed diagnostic; a story's hint, whose loss changes nothing (WRK-31, WRK-52)             | What a preview message holds: `@offscreen/story-play/inspection`                                                                           |
-| `roles/script-module.client.ts`                      | Loads the configured script module and checks that it and its answers have the shape of a provider's (WRK-50)                                                                                              | Which deployment may script: `config/env.rules.ts`                                                                                         |
-| `roles/script-module.types.ts`                       | `ScriptedAnswers`: what a loaded script module gives                                                                                                                                                       | Loading or checking it: `roles/script-module.client.ts`                                                                                    |
+| File                                                 | Its job                                                                                                                                                                                                | Must not hold                                                                                                                              |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `main.ts`                                            | The process entry: creates the host with the process's exit and starts it on the process's environment                                                                                                 | Telemetry, the exit status or a `catch`: `host/worker-host.service.ts`                                                                     |
+| `worker.module.ts`                                   | `createWorkerHost`: the host with telemetry's start, the health client, the exit that `main.ts` gives it and the loader of `hosting.module.ts`, which it imports only dynamically                      | A static import of anything that loads Pino, PostgreSQL, Redis or the Temporal SDK: `hosting.module.ts`                                    |
+| `hosting.module.ts`                                  | What is loaded once telemetry has started: the `game-worker` logger, the settings reader, the compiled roles by name (WRK-1) and `createTaskQueue`                                                     | What one role is built from: `roles/story-play.module.ts`                                                                                  |
+| `config/env.schema.ts`                               | The environment's shape, each cap, bound and default with its range (WRK-43), and the `WorkerConfig` type                                                                                              | A refusal that reads two settings: `config/env.rules.ts`                                                                                   |
+| `config/env.rules.ts`                                | `readWorkerConfig`: the environment to `WorkerConfig`, or a refusal naming the invalid settings, also those that do not fit together (WRK-20, WRK-48, WRK-50 to WRK-53, WRK-67 to WRK-69); `isRelease` | The range of one setting: `config/env.schema.ts`                                                                                           |
+| `config/env.errors.ts`                               | `ConfigurationError`, a refusal whose message is safe to print; it imports nothing, so the host can know it before telemetry starts                                                                    | A message holding a setting's value                                                                                                        |
+| `host/worker-host.service.ts`                        | `WorkerHostService`: its row under Services, with the lifecycle, diagnostic and attempt-end records                                                                                                    | `Worker.create` or a connection to Temporal: `host/queue/`; the HTTP exchange: `host/health.server.ts`                                     |
+| `host/worker-host.types.ts`                          | What the host takes from outside itself: the loaded composition, the role diagnostic sink and the attempt-end sink                                                                                     | The role the queue runs: `host/queue/task-queue.types.ts`                                                                                  |
+| `host/worker-record.rules.ts`                        | The declared role messages (WRK-36), the level of an attempt-end record (WRK-64) and the exported trace scopes (WRK-63, WRK-78)                                                                        | The record of a unit: `host/queue/observation/unit-record.mapper.ts`                                                                       |
+| `host/stop.state.ts`                                 | One shutdown: whether it was asked for, its deadline, whether it expired and how long it took                                                                                                          | The signal listeners and the call that drains the queue: `host/worker-host.service.ts`                                                     |
+| `host/health.server.ts`                              | The health surface's HTTP server, which answers from the probes it is given, each readiness check bounded (WRK-27, WRK-30, WRK-32)                                                                     | What makes the process live or ready: `host/worker-host.service.ts`                                                                        |
+| `host/queue/task-queue.service.ts`                   | `TaskQueueService`: its row under Services, with the source's report of itself                                                                                                                         | A direct SDK call: `host/queue/temporal-worker.client.ts`; how an Activity's failure ends: `host/queue/activity-outcome.rules.ts`          |
+| `host/queue/task-queue.types.ts`                     | `HostedRole`: what a role gives the queue and the host, namely activities, converter, Workflows path, start, readiness check and close                                                                 | A type of one role's package: `roles/`                                                                                                     |
+| `host/queue/temporal-worker.client.ts`               | The Temporal Worker SDK: installs its runtime, logger and Core metrics, connects, creates the Worker, asks whether the frontend serves, and reports units the SDK could not run                        | The queue's name, caps or versioning: `host/queue/task-queue.service.ts`                                                                   |
+| `host/queue/sdk-record.rules.ts`                     | What is kept of a record the Temporal SDK or its Core logs, or that nothing is (WRK-75)                                                                                                                | Writing it: `host/queue/temporal-worker.client.ts`                                                                                         |
+| `host/queue/activity-unit.mapper.ts`                 | A Temporal Activity as a unit: its identity, how long it waited and the trace context it carries                                                                                                       | Whether a failure is retried: `host/queue/activity-outcome.rules.ts`                                                                       |
+| `host/queue/activity-outcome.rules.ts`               | How a failed Activity ends: cancelled, retried or dead-lettered, and whether the drain stopped it                                                                                                      | Reading the clock or a header: the caller passes the time; headers are `host/queue/activity-unit.mapper.ts`                                |
+| `host/queue/trace-context.workflow.ts` (not built)   | The Workflow interceptor that passes `_tracer-data` on to each Activity unchanged (WRK-59)                                                                                                             | A span, a timer or a business step                                                                                                         |
+| `host/queue/observation/unit-observation.service.ts` | `UnitObservationService`: each unit's span and start and end records, the unit, source and drain metrics, and the count of units that could not run                                                    | Anything naming Temporal: `host/queue/`                                                                                                    |
+| `host/queue/observation/unit.types.ts`               | A unit's identity and end, a source's labels and probes, the Worker's instrumentation scope and the duration buckets                                                                                   | A role's or a transport's types                                                                                                            |
+| `host/queue/observation/unit-record.mapper.ts`       | A unit's start or end as one log record: its level, message and fields (WRK-37)                                                                                                                        | Writing the record: `host/queue/observation/unit-observation.service.ts`                                                                   |
+| `roles/story-play.module.ts`                         | `createStoryPlayRole`: the role's connections, model services and Story Play's services, their readiness check and the order in which they close                                                       | What a setting means or whether it is accepted: `roles/story-play-settings.rules.ts` and `config/`; Redis: `roles/story-notices.client.ts` |
+| `roles/story-play-config.mapper.ts`                  | The role's connections and settings as Story Play's configuration (WRK-53, WRK-64, WRK-66)                                                                                                             | Opening or closing a connection: `roles/story-play.module.ts`                                                                              |
+| `roles/story-play-workload.module.ts`                | `createStoryPlayWorkload`: the Workflows file and Activities the role registers, and its recovery schedule at start (WRK-60, WRK-62)                                                                   | Opening a connection: `roles/story-play.module.ts`                                                                                         |
+| `roles/history-retention.client.ts`                  | `HistoryRetentionClient`: asks Temporal how long the namespace keeps a history (WRK-70)                                                                                                                | The refusal of a start: `roles/history-retention.rules.ts`                                                                                 |
+| `roles/history-retention.rules.ts`                   | Whether the retention that Temporal reports is the declared one, and the refusal when it is not (WRK-70)                                                                                               | Asking Temporal: `roles/history-retention.client.ts`                                                                                       |
+| `roles/story-play-settings.rules.ts`                 | The settings turned into the database settings, the live and scripted transports and each route's model options, or refused (WRK-51, SP-203)                                                           | Loading the script module: `roles/script-module.client.ts`                                                                                 |
+| `roles/story-notices.client.ts`                      | `StoryNoticesClient`: the cache's client and the previews' own, connected in the background, each failure a fixed diagnostic; a story's hint (WRK-31, WRK-52)                                          | What a preview message holds: `@offscreen/story-play/inspection`                                                                           |
+| `roles/script-module.client.ts`                      | Loads the configured script module and checks that it and its answers have the shape of a provider's (WRK-83)                                                                                          | Which deployment may script: `config/env.rules.ts`                                                                                         |
+| `roles/script-module.types.ts`                       | `ScriptedAnswers`: what a loaded script module gives                                                                                                                                                   | Loading or checking it: `roles/script-module.client.ts`                                                                                    |
+
+## Owned data
+
+None: a unit is held by its transport and by its handler's store, and what the process remembers ends with it (WRK-56).
+
+## Invariants
+
+- **WRK-56** The Worker owns no business table and no work state that must outlive the process: everything needed to resume a unit is held by its transport or by its handler's store, so a process may be killed at any point. (inspection) (for WRK-P1)
+- **WRK-85** Telemetry never changes the outcome of a unit ([OBS-29](../../packages/foundation/observability/REQUIREMENTS.md#invariants)). (inspection) (for WRK-P5)
+
+## Bounds
+
+- **WRK-57** **Limit:** for each source, the units in flight never exceed its cap.
+  The Worker takes a unit only when it has a free slot; the remaining units stay with the transport, and no unbounded in-memory buffer of units exists. (inspection) (for WRK-P3)
+- **WRK-77** **Limit:** closing the role's resources and connections ends within a fixed time; after that the process still sends its telemetry, within its bound ([OBS-14](../../packages/foundation/observability/REQUIREMENTS.md)), and exits nonzero. (not built)
+  Without it, one connection that does not close holds the process until the platform kills it, and its last records are lost. (for WRK-P2)
+- **WRK-58** **Limit:** the drain deadline, the cancellation time of WRK-21 and the cleanup together stay below the orchestrator's termination grace period, so the process is never killed before it exits. (analysis) (not built: the cleanup has no limit, WRK-77) (for WRK-P2)
+
+The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.schema.ts). Caps are fixed settings; resource-based slot control is adopted only where the SDK provides it.
+
+| Policy value                | Value                                                                   | Serves                 |
+| --------------------------- | ----------------------------------------------------------------------- | ---------------------- |
+| `WORKER_ACTIVITY_SLOTS`     | 20 (1 to 500)                                                           | WRK-47, WRK-57         |
+| `WORKER_WORKFLOW_SLOTS`     | 40 (2 to 500)                                                           | WRK-47, WRK-57         |
+| `WORKER_SHUTDOWN_GRACE_MS`  | The deadline of a Story Play turn plus 60 s (above WRK-71, to one hour) | WRK-19, WRK-20, WRK-71 |
+| `WORKER_SHUTDOWN_CANCEL_MS` | 30 s (1 s to 10 min)                                                    | WRK-21                 |
+| `HEALTH_READY_TIMEOUT_MS`   | 2 s (0.1 to 60 s)                                                       | WRK-30, WRK-70         |
+
+## Best effort
+
+- **WRK-74** The records, metrics and traces of units may be lost, as every signal may ([OBS-33](../../packages/foundation/observability/REQUIREMENTS.md#best-effort)).
+  Losing them never obstructs a unit. (inspection) (for WRK-P5)
+
+## Concerns
+
+| Concern                   | Answer                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Authorization             | None: nobody asks this process for anything but its health; what a unit may do is decided by its handler's owner. |
+| Untrusted input           | WRK-2, WRK-13, WRK-83; what a unit carries is checked by its converter and its handler                            |
+| Secrets and personal data | WRK-2, WRK-35, WRK-36, WRK-44, WRK-49, WRK-52, WRK-63, WRK-75, WRK-80                                             |
+| Concurrent calls          | WRK-5, WRK-6, WRK-60                                                                                              |
+| Repetition and retry      | WRK-7, WRK-8, WRK-12, WRK-13                                                                                      |
+| A dependency fails        | WRK-14, WRK-15, WRK-84, WRK-25, WRK-28, WRK-31, WRK-54, WRK-70, WRK-79                                            |
+| Atomicity                 | None: it writes no record of the work; WRK-7 says when a unit counts as done.                                     |
+| Retention and erasure     | WRK-67 to WRK-70: nothing is stored here; the copies in Temporal and beside it lapse in time                      |
+| Telemetry                 | WRK-33 to WRK-37, WRK-39 to WRK-42, WRK-59, WRK-63, WRK-64, WRK-74, WRK-75, WRK-78 to WRK-80, WRK-85              |
+| Paid or external calls    | WRK-3, WRK-50, WRK-51, WRK-65: the app calls no provider itself; its role's packages hold a paid call to once     |
+
+## Not required
+
+- Exactly-once effects and business idempotency: the handler's owner, under [data integrity](../../docs/system/data-integrity.md).
+- How often a unit is tried, how long a kind of unit may take and what counts as retryable: the role's package.
+- How many processes run, and scaling on backlog: the deployment ([the application chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
+- Schedules and timers: periodic work of one step is a CronJob of the release definition, not a role ([P9](../../docs/architecture/solution-strategy.md#p9-background-work-gets-the-mechanism-of-its-kind)); a pass over Temporal's executions uses Temporal's own schedule (WRK-60).
+- A scheduler of its own, a common interface, envelope or retry engine for all transports: the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) refuses them.
+- Order between units, unless a source states it for a role.
+- Receiving external events over HTTP, such as payment webhooks: the [API](../api/REQUIREMENTS.md) (API-71).
+
+## Open questions
+
+### Defects to fix
+
+Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
+
+- **Defect:** a stop that comes in the first seconds is not heard. The signals are handled only once the role is composed and Temporal is connected. Our images [start the application directly](../../infra/images/REQUIREMENTS.md) (IMG-13), and to the first process of a container a signal that nobody handles does nothing: the Worker would go on, take work, and be killed at the end of its grace period. Decides: the tech lead, how. Waits: WRK-P2, WRK-76.
+- **Defect:** a cleanup that hangs has no limit. The time of a stop is watched while units run and no longer while the role's connections are closed. Decides: the tech lead, how. Waits: WRK-P2, WRK-58, WRK-77.
+- **Defect:** a start that failed does not say why. An address that cannot be reached, a missing right to ask Temporal for its retention and a port that is taken all leave the same `worker failed`. Of wrong settings, only those found by the first check are named; those of the database and of object storage come one start later. Decides: the tech lead, how. Waits: WRK-P6, WRK-79.
+- **Defect:** an error that nobody handles is printed by Node, or by the Temporal SDK, with its whole text, and what was not yet sent of telemetry is lost. The [system](../../docs/system/privacy-and-data-lifecycle.md#invariants) keeps the message of an exception out of every log. The API ends in order in the same case ([API-60](../api/REQUIREMENTS.md#start-and-stop)). Decides: the tech lead, how. Waits: WRK-P7, WRK-80.
+- **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Decides: the tech lead, how. Waits: WRK-P8, WRK-81.
+- **Defect:** a rollout of a new build leaves no Worker of the old one, so a turn that outlives the drain waits until the limit of its execution ([WL-36, the chart's](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)). Waits: WRK-P10.
+- **Defect:** WRK-48 demands a prebuilt Workflow bundle for a release and nothing builds one ([IMG-7](../../infra/images/REQUIREMENTS.md)), so nothing ensures that such a bundle holds the failure converter ([TP-9](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#failures)). Decides: the tech lead, how. Waits: WRK-P10, WRK-48.
+- **Defect:** the generic part knows its one role. The host writes the record of WRK-64, holds the messages and the scopes that Story Play declares (WRK-36, WRK-78) and takes a type from its package, and every process is asked for Story Play's settings. A second role could not start without them. Decides: the tech lead, how. Waits: WRK-P9, WRK-86.
+- **Defect:** when a notice to a story's readers cannot be sent, the operator reads only `worker diagnostic`. The role reports `story notice not sent`, which is not among its declared messages. [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-180) wants that logged. Decides: the tech lead, how. Waits: WRK-P6, WRK-36.
+
+### Questions for the owner
+
+None was found: nothing open here is for the owner to decide.
+
+### For the tech lead to find out
+
+- **Needs clarification:** the memory and event-loop objective: at its configured caps, under a sustained full backlog, the process stays below its memory limit and its event-loop delay below a target. The owner wants the objective; its numbers come from a load test of the role. Decides: the tech lead, after the test. Waits: WRK-P3, WRK-57.
+- **Needs clarification:** does an operator need the record, the span and the figures of WRK-37, WRK-39 and WRK-42 for a Workflow task too? By our words it is a unit, but only an Activity gets them; of a Workflow task only a failure is counted (WRK-13). Recommended: no, because it is one short decision between two Activities, and there are many. Then the three statements say so. Decides: the tech lead. Waits: WRK-37, WRK-39, WRK-42.
+- **Needs clarification:** may a refusal repeat the name of a supplier? One of Story Play's does ([SP-203](../../packages/domain/story-play/REQUIREMENTS.md)), although WRK-2 allows no value. A supplier's name is no secret and says at once what is wrong. Recommended: name the route alone, so that the rule has no exception. Decides: the tech lead. Waits: WRK-2.
+- **Needs clarification:** which work is the first to come from another source than Temporal? WRK-9 and WRK-15 speak of such a source, and nothing uses them yet. [Decision 0015](../../docs/decisions/0015-background-work-mechanisms.md#decision) gives RabbitMQ to many short jobs and to one event with several receivers; Stripe's events have that shape. Recommended: keep both as they are and check them with that first use. Decides: the tech lead, with the design of that work. Waits: WRK-9, WRK-15.
+- **Needs clarification:** who needs to switch the memory of built-in storytellers off? A developer can do it in `.env.play`; no page says why, and the API has the same switch (API-86). Recommended: drop both switches once the memory has proven itself in a release. Decides: the tech lead. Waits: WRK-66.

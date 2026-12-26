@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { ConfigurationError } from '../config/env.errors.js';
 import type { ScriptedAnswers } from './script-module.types.js';
 
-/** The configured module that answers in place of a provider (WRK-50). */
+/** The configured module that answers in place of a provider (WRK-83). */
 export class ScriptModuleClient {
   async load(module: string | undefined): Promise<ScriptedAnswers> {
     const answers =
