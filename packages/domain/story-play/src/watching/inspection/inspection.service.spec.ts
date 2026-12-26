@@ -153,12 +153,13 @@ describe('preview batches', () => {
     const controller = new AbortController();
     const batches = await previewOf(hub, 'a', controller.signal);
     await Promise.resolve();
-    receive('a', { from: 1, to: 1, text: 'x' });
-    receive('a', { from: 2, to: 2, text: 'y' });
+    receive('a', { step: 1, from: 1, to: 1, text: 'x' });
+    receive('a', { step: 1, from: 2, to: 2, text: 'y' });
     const first = await batches.next();
-    assert.deepEqual(first.value, { from: 1, to: 2, text: 'xy' });
-    receive('a', { from: 3, to: 3, text: 'z' });
+    assert.deepEqual(first.value, { step: 1, from: 1, to: 2, text: 'xy' });
+    receive('a', { step: 1, from: 3, to: 3, text: 'z' });
     assert.deepEqual((await batches.next()).value, {
+      step: 1,
       from: 3,
       to: 3,
       text: 'z',
@@ -171,16 +172,19 @@ describe('preview batches', () => {
     const deliver = await messagesInto(hub);
     const { signal } = new AbortController();
     const batches = await previewOf(hub, 'a', signal);
-    const piece = (n: number) => JSON.stringify({ from: n, to: n, text: 'x' });
+    const piece = (n: number) =>
+      JSON.stringify({ step: 1, from: n, to: n, text: 'x' });
     for (const message of [piece(1), 'not a batch', undefined, piece(3)]) {
       deliver(message, 'preview:a');
     }
     assert.deepEqual((await batches.next()).value, {
+      step: 1,
       from: 1,
       to: 1,
       text: 'x',
     });
     assert.deepEqual((await batches.next()).value, {
+      step: 1,
       from: 3,
       to: 3,
       text: 'x',
@@ -193,7 +197,7 @@ describe('preview batches', () => {
     const controller = new AbortController();
     const batches = await previewOf(hub, 'a', controller.signal);
     for (let i = 0; i < PREVIEW_QUEUE_PIECES + 4; i += 1) {
-      receive('a', { from: i + 1, to: i + 1, text: 'p' });
+      receive('a', { step: 1, from: i + 1, to: i + 1, text: 'p' });
     }
     const result = await batches.next();
     assert.ok(result.done !== true);
@@ -205,7 +209,7 @@ describe('preview batches', () => {
 });
 
 describe('who a preview still reaches', () => {
-  const piece = { from: 1, to: 1, text: 'x' };
+  const piece = { step: 1, from: 1, to: 1, text: 'x' };
 
   it('SP-141 a refused or failed read check before a batch withholds it and ends the stream', async () => {
     for (const later of [
@@ -236,7 +240,7 @@ describe('who a preview still reaches', () => {
     receive('a', piece);
     assert.deepEqual((await reading.next()).value, piece);
     erased = true;
-    receive('a', { from: 2, to: 2, text: 'y' });
+    receive('a', { step: 1, from: 2, to: 2, text: 'y' });
     for (const batches of [waiting, reading]) {
       assert.deepEqual(await batches.next(), { done: true, value: undefined });
     }

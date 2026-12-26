@@ -8,15 +8,22 @@ it('SP-149 pieces after a gap are kept and come as the next batch, and none reac
   const subscription = new PreviewSubscription();
   const { signal } = new AbortController();
   for (const number of [1, 2, 4]) {
-    subscription.push({ from: number, to: number, text: String(number) });
+    subscription.push({
+      step: 1,
+      from: number,
+      to: number,
+      text: String(number),
+    });
   }
   assert.deepEqual(await subscription.take(signal), {
+    step: 1,
     from: 1,
     to: 2,
     text: '12',
   });
   assert.equal(await subscription.take(AbortSignal.abort()), undefined);
   assert.deepEqual(await subscription.take(signal), {
+    step: 1,
     from: 4,
     to: 4,
     text: '4',
