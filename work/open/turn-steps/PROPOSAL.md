@@ -156,8 +156,6 @@ Not shown by a prototype: the converter, pinned builds and a cancelled Workflow.
 
 Steps 2, 3, 5, 6 and 7 can be built at the same time. Until step 8 the running system keeps its present shape.
 
-Found while building step 3, for step 8: a tool call that was cancelled from outside, or that failed before its change began, must end its Activity with an error, since Temporal does not repeat an Activity that returned. A call that failed in this way must also leave no record that it never ran, or its repetition answers "cancelled" and never writes. An ordinary refusal, which the Storyteller reads, stays an answer.
-
 ## Tests and switch-over
 
 - About 90 calls in 16 integration files run an attempt in process. They keep doing so with the same `StorytellerTurnService`. To be honest evidence, the driver sends every input and answer of a step through JSON and wraps errors as Temporal does.
