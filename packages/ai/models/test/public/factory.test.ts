@@ -169,7 +169,7 @@ test.each([
     changes: { transport: LIVE, caps: { ...CAPS, rawBytes: 4095 } },
   },
 ])(
-  'MOD-1 MOD-9 MOD-93 MOD-147 an invalid $id throws when the services are made, before any request',
+  'MOD-1 MOD-9 MOD-93 an invalid $id throws when the services are made, before any request',
   ({ message, changes }) => {
     const fetch = vi.spyOn(globalThis, 'fetch');
 

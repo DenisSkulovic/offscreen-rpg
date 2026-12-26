@@ -168,7 +168,7 @@ test('MOD-149 a request of exactly the bound is sent', async () => {
   expect(order).toStrictEqual([`permitted ${body}`, `sent ${body}`]);
 });
 
-test('MOD-7 MOD-47 MOD-90 a capture takes the bytes, and neither asks a permit nor sends', async () => {
+test('MOD-7 MOD-47 a capture takes the bytes, and neither asks a permit nor sends', async () => {
   const { guardedTransportClient, makeContext, order } = setup();
   const captured: string[] = [];
   const context = makeContext({

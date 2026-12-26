@@ -115,7 +115,7 @@ test('MOD-7 MOD-47 MOD-48 a wire captured twice is the exact bytes a send carrie
   expect(posts().map(({ body }) => body)).toStrictEqual([sent]);
 });
 
-test('MOD-90 capturing a wire asks no permit', async () => {
+test('MOD-47 capturing a wire asks no permit', async () => {
   const live = { kind: 'live', ...BOUNDS, apiKey: KEY } as const;
   const transport = new GuardedTransportClient(
     live,

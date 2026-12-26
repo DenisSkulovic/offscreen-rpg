@@ -22,7 +22,7 @@ export class ChargeRecordService {
     return this.transport.supplier;
   }
 
-  /** Reads the supplier's record of an earlier call once; it never throws (MOD-24, MOD-75). */
+  /** Reads the supplier's record of an earlier call once; it never throws (MOD-24, MOD-74). */
   async resolveCharge(
     call: ChargedCall,
     signal: AbortSignal,
@@ -82,7 +82,7 @@ export class ChargeRecordService {
     return utf8.decode(Buffer.concat(parts));
   }
 
-  /** Text that is no UTF-8, as against a read that failed or was stopped (MOD-135, MOD-136). */
+  /** Text that is no UTF-8, as against a read that failed or was stopped (MOD-133). */
   private isDecodingError(error: unknown): boolean {
     return (
       error instanceof TypeError &&

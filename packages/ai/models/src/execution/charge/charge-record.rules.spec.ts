@@ -84,7 +84,7 @@ test('MOD-22 a host without a verified name is recorded under its own', async ()
 });
 
 test.each([{ text: '{nope' }, { text: '' }, { text: '[]' }, { text: 'null' }])(
-  'MOD-74 MOD-136 the text "$text" is no JSON object, so malformed',
+  'MOD-74 MOD-133 the text "$text" is no JSON object, so malformed',
   ({ text }) => {
     const answer = judgeRecord(text, CALL);
 
@@ -97,7 +97,7 @@ test.each([
   { missing: 'model', changes: { model: undefined } },
   { missing: 'host', changes: { provider_name: null } },
 ])(
-  'MOD-74 MOD-137 a record without its $missing is incomplete',
+  'MOD-74 MOD-133 a record without its $missing is incomplete',
   async ({ changes }) => {
     const text = await makeRecord(changes);
 
@@ -107,13 +107,13 @@ test.each([
   },
 );
 
-test('MOD-74 MOD-137 a record without data is incomplete', () => {
+test('MOD-74 MOD-133 a record without data is incomplete', () => {
   const answer = judgeRecord('{}', CALL);
 
   expect(answer).toStrictEqual({ kind: 'unavailable', code: 'incomplete' });
 });
 
-test('MOD-74 MOD-138 a record with another id is another record', async () => {
+test('MOD-74 MOD-133 a record with another id is another record', async () => {
   const text = await makeRecord({ id: 'gen-other' });
 
   const answer = judgeRecord(text, CALL);
@@ -122,7 +122,7 @@ test('MOD-74 MOD-138 a record with another id is another record', async () => {
 });
 
 test.each([{ stated: true }, { stated: undefined }, { stated: 'false' }])(
-  'MOD-74 MOD-139 a record that states bring-your-own-key as $stated has no cost to take',
+  'MOD-74 MOD-133 a record that states bring-your-own-key as $stated has no cost to take',
   async ({ stated }) => {
     const text = await makeRecord({ is_byok: stated });
 
@@ -133,7 +133,7 @@ test.each([{ stated: true }, { stated: undefined }, { stated: 'false' }])(
 );
 
 test.each([{ cost: null }, { cost: 'null' }])(
-  'MOD-74 MOD-140 a record whose cost is $cost states none',
+  'MOD-74 MOD-133 a record whose cost is $cost states none',
   async ({ cost }) => {
     const text = await makeRecord({}, cost);
 
@@ -148,7 +148,7 @@ test.each([
   { form: 'negative', cost: '-0.1' },
   { form: 'too long', cost: `0.${'1'.repeat(70)}` },
 ])(
-  'MOD-74 MOD-141 a $form cost is no USD decimal, so invalid',
+  'MOD-74 MOD-133 a $form cost is no USD decimal, so invalid',
   async ({ cost }) => {
     const text = await makeRecord({}, cost);
 

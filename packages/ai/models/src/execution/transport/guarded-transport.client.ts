@@ -73,7 +73,7 @@ export class GuardedTransportClient {
     return wire;
   }
 
-  /** A capture takes the bytes and sends nothing; otherwise the permit port decides (MOD-3, MOD-43, MOD-90). */
+  /** A capture takes the bytes and sends nothing; otherwise the permit port decides (MOD-3, MOD-43, MOD-47). */
   private takePermit(ctx: SendContext, wire: Uint8Array): void {
     if (ctx.onCapture !== undefined) {
       ctx.onCapture(wire);

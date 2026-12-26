@@ -64,7 +64,7 @@ export interface StepEvidence {
 export interface StepOutcome {
   /** The validated output (an answer or proposals), or why the step has none. */
   readonly result: StepObservation;
-  /** False only when the request was proven unsent: the permit was never asked, or refused (MOD-17, MOD-113). */
+  /** False only when the request was proven unsent: the permit was never asked, or refused (MOD-17). */
   readonly possiblySent: boolean;
   /** Present exactly when the step was possibly sent. */
   readonly evidence?: StepEvidence;

@@ -77,7 +77,7 @@ test.each([
   { status: 404, body: '{}' },
   { status: 503, body: null },
 ])(
-  'MOD-24 MOD-74 MOD-134 a read answered with $status is an http_error, asked once',
+  'MOD-24 MOD-74 MOD-133 a read answered with $status is an http_error, asked once',
   async ({ status, body }) => {
     const { chargeRecordService, asked } = setup(
       () => new Response(body, { status }),
@@ -94,7 +94,7 @@ test.each([
   },
 );
 
-test('MOD-134 the body of a refused read is cancelled, also when that fails', async () => {
+test('MOD-133 the body of a refused read is cancelled, also when that fails', async () => {
   const cancel = vi.fn(() => Promise.reject(new Error('no cancel')));
   const { chargeRecordService } = setup(
     () => new Response(new ReadableStream({ cancel }), { status: 500 }),
@@ -110,7 +110,7 @@ test('MOD-134 the body of a refused read is cancelled, also when that fails', as
   expect(cancel).toHaveBeenCalledTimes(1);
 });
 
-test('MOD-24 MOD-75 MOD-135 a read that rejects is a read_failed, asked once', async () => {
+test('MOD-24 MOD-74 MOD-133 a read that rejects is a read_failed, asked once', async () => {
   const { chargeRecordService, asked } = setup(() =>
     Promise.reject(new Error('network down')),
   );
@@ -121,7 +121,7 @@ test('MOD-24 MOD-75 MOD-135 a read that rejects is a read_failed, asked once', a
   expect(asked).toHaveLength(1);
 });
 
-test('MOD-75 MOD-135 a body that breaks off is a read_failed', async () => {
+test('MOD-74 MOD-133 a body that breaks off is a read_failed', async () => {
   const body = new ReadableStream({
     pull: () => Promise.reject(new TypeError('terminated')),
   });
@@ -135,7 +135,7 @@ test('MOD-75 MOD-135 a body that breaks off is a read_failed', async () => {
 test.each([
   { record: 'that is no UTF-8', body: Uint8Array.of(0xff) },
   { record: 'without a body', body: null },
-])('MOD-75 MOD-136 a record $record is malformed', async ({ body }) => {
+])('MOD-74 MOD-133 a record $record is malformed', async ({ body }) => {
   const { chargeRecordService } = setup(() => new Response(body));
 
   const answer = await chargeRecordService.resolveCharge(CALL, NEVER);
@@ -143,7 +143,7 @@ test.each([
   expect(answer).toStrictEqual({ kind: 'unavailable', code: 'malformed' });
 });
 
-test("MOD-31 MOD-135 the caller's abort ends the read", async () => {
+test("MOD-31 MOD-133 the caller's abort ends the read", async () => {
   const caller = new AbortController();
   const { chargeRecordService } = setup(untilAborted);
 
@@ -156,7 +156,7 @@ test("MOD-31 MOD-135 the caller's abort ends the read", async () => {
   });
 });
 
-test('MOD-31 MOD-135 the request bound of 5 s ends the read', async () => {
+test('MOD-31 MOD-133 the request bound of 5 s ends the read', async () => {
   const bound = new AbortController();
   const timeout = vi
     .spyOn(AbortSignal, 'timeout')

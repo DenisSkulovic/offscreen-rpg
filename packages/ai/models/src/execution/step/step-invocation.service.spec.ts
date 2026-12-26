@@ -48,7 +48,7 @@ async function invoke(
   return await stepInvocationService.invoke(request, makeContext(over));
 }
 
-test('MOD-7 MOD-44 MOD-47 MOD-89 the prepared wire is the bytes the permit sees and the provider gets, with their digest and size, and preparing it sends nothing', async () => {
+test('MOD-7 MOD-44 MOD-47 MOD-89 MOD-177 the prepared wire is the bytes the permit sees and the provider gets, with their digest and size, and preparing it sends nothing', async () => {
   const { stepInvocationService } = setup(() => completion('hello'));
   const permit = given.makePermit();
 
@@ -94,7 +94,7 @@ test('MOD-35 nothing the module reaches names a financial port', () => {
 });
 
 test.each(cases.UNTOLD_REPLIES)(
-  'MOD-11 MOD-113 MOD-116 MOD-123 MOD-169 a reply $given is sent for once, is unknown and states no finish reason, and nothing is logged',
+  'MOD-11 MOD-17 MOD-116 MOD-123 MOD-125 MOD-169 a reply $given is sent for once, is unknown and states no finish reason, and nothing is logged',
   async ({ respond }) => {
     const logged = given.muteConsole();
 
@@ -353,7 +353,7 @@ test('MOD-56 MOD-116 a reply that arrives after the deadline is not accepted, no
   expect(posts()).toHaveLength(1);
 });
 
-test('MOD-21 MOD-30 MOD-113 MOD-116 a step aborted in the stream is over within the cleanup bound though its body never acknowledges, unknown and possibly sent, and keeps the id seen', async () => {
+test('MOD-17 MOD-21 MOD-30 MOD-116 a step aborted in the stream is over within the cleanup bound though its body never acknowledges, unknown and possibly sent, and keeps the id seen', async () => {
   const { abort, request } = abortable();
   const reply = () => given.stalledWithId('gen-header', abort);
 
