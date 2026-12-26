@@ -21,6 +21,7 @@ export const toolScope: ToolScope = {
   skillVersionIds: [],
   filesRead: new Map(),
   nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+  mode: 'scripted',
 };
 
 /** The one binding of a tool, and what a call of it with these arguments comes to. */

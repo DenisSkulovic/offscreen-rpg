@@ -94,6 +94,7 @@ async function answerCall(
         references: [],
         skillVersionIds: [],
         nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+        mode: 'scripted',
       },
       call: {
         ordinal: 1,

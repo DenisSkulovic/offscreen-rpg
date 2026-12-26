@@ -56,6 +56,7 @@ const scope = {
   references: [],
   skillVersionIds: [],
   nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+  mode: 'scripted' as const,
 };
 const submit = bindLocalTool(
   {

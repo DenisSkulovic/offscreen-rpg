@@ -76,8 +76,8 @@ function stepOver(given: Case) {
   const outer = new AbortController();
   const service = new ModelStepService(
     {
-      readOwned: (execution) => {
-        read.push(execution);
+      readOwned: (execution, mode) => {
+        read.push([execution, mode]);
         return Promise.resolve(attempt);
       },
       stopIfWithdrawn: (_attempt, cancellation) => {
@@ -147,6 +147,7 @@ function stepOver(given: Case) {
       references: [],
       skillVersionIds: ['skill-1'],
       nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+      mode: 'scripted' as const,
     },
   };
   const request: StepRequest = {
@@ -316,7 +317,8 @@ it('SP-64 SP-207 each step reads its attempt and asks its permission again, what
   const made = stepOver({});
   await made.generate();
   await made.generate();
-  assert.deepEqual(made.read, [made.execution, made.execution]);
+  const asked = [made.execution, 'scripted'];
+  assert.deepEqual(made.read, [asked, asked]);
   assert.equal(made.asked(), 2);
 });
 

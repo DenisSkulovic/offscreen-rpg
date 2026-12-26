@@ -110,6 +110,7 @@ export async function bindTools(
     skillVersionIds,
     filesRead: new Map(),
     nextPolicy: { steps: 8, toolCalls: 40, tokens: 20_000 },
+    mode: 'scripted',
   } as const;
   const bindings = [];
   for (const tool of tools) {

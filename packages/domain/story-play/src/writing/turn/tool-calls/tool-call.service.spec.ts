@@ -39,6 +39,7 @@ const scope: Omit<ToolScope, 'filesRead'> = {
   references: [],
   skillVersionIds: [],
   nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+  mode: 'scripted',
 };
 
 const row = (state: string, resultTextId: string | null = null) => ({
@@ -215,8 +216,8 @@ function serviceOver(given: Case = {}) {
         Promise.resolve(void done.push(`announce ${storyId}`)),
     },
     {
-      readOwned: (execution) => {
-        read.push(execution);
+      readOwned: (execution, mode) => {
+        read.push([execution, mode]);
         return Promise.resolve(attempt);
       },
       hasSealed: () => Promise.resolve(given.sealed ?? false),
@@ -259,6 +260,7 @@ const inputOf = (
     references: scope.references,
     skillVersionIds: scope.skillVersionIds,
     nextPolicy: scope.nextPolicy,
+    mode: 'scripted',
   },
   call: call(toolName),
   filesRead,
@@ -676,7 +678,10 @@ it('SP-64 SP-207 each call reads its attempt and asks its permission again, what
   await made.run();
   await made.run();
   const execution = { attemptId: 'attempt', executionRef: 'run' };
-  assert.deepEqual(made.read, [execution, execution]);
+  assert.deepEqual(made.read, [
+    [execution, 'scripted'],
+    [execution, 'scripted'],
+  ]);
   assert.equal(made.asked.length, 2);
 });
 
