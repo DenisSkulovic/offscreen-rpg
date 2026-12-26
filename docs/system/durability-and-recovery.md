@@ -22,7 +22,7 @@ A participant who comes back days later must find their story exactly as they le
 
 **Retries.**
 
-- A paid or mutating step runs once and is never retried automatically. A provider attempt that may have been sent is repeated only when it is proven unsent.
+- What a paid or mutating step has sent or changed is never sent or changed again automatically. A step of durable execution may run again under the same identity, because it reads its record first and answers from it. A provider attempt that may have been sent is repeated only when it is proven unsent.
 - A store transaction is retried automatically only as a whole operation, after a confirmed abort, under the same stable identity.
 - A refusal proven to have had no effect returns to its requester and is not retried automatically.
 - Overload, a refusal or unavailability never triggers an automatic retry of a mutation.

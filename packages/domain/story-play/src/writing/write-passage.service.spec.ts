@@ -209,3 +209,10 @@ it('SP-64 the turn’s cancellation follows the run’s', async () => {
   const { signals } = await write({ runAborted: true });
   assert.deepEqual(signals, [true]);
 });
+
+it.todo(
+  'SP-245 the instructions and the first message are composed once, when the attempt begins',
+);
+it.todo(
+  'SP-250 every proposed call that never ran is recorded once, under an identity of its own',
+);

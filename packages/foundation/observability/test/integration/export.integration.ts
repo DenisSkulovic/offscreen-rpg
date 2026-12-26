@@ -74,3 +74,14 @@ test('OBS-9 every signal carries the service name, a new instance id per start a
   ).toStrictEqual([]);
   expect(second.metrics).not.toContain('deployment.environment.name');
 });
+
+test.todo(
+  'OBS-51 a planned span is plain data, and its number follows from its key',
+);
+test.todo(
+  'OBS-52 spans made under a planned span are its children in another process',
+);
+test.todo(
+  'OBS-53 a planned span is written with its number, its start and its real end',
+);
+test.todo('OBS-54 a planned span is admitted and reduced as every other span');

@@ -10,7 +10,7 @@ Run the Temporal server for the API and the Worker on any cluster, persisted in 
 
 - **TMP-1** The upstream Temporal server chart at a pinned version runs the server, with history and visibility both persisted in PostgreSQL and no other store (no Cassandra, MySQL or Elasticsearch). (not built)
 - **TMP-2** Apply creates and upgrades the Temporal schema before the server version that needs it rolls out; if the schema step fails, the server is not upgraded. (demonstration)
-- **TMP-3** Every Temporal namespace the applications use is declared in values with its retention, and apply creates it when it is absent. (not built)
+- **TMP-3** Every Temporal namespace the applications use is declared in values with its retention, which is short enough for the [bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), and apply creates it when it is absent. (not built)
 - **TMP-4** The frontend accepts connections only from inside the cluster, and only from the API and the Worker. (not built)
 - **TMP-5** Where values enable the web interface, it is reachable only inside the cluster. (not built)
 - **TMP-6** The release's `helm test` reaches the frontend's health check. (not built)

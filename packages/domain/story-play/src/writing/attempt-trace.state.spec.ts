@@ -83,3 +83,11 @@ describe('the span of a run', () => {
     }
   });
 });
+
+it.todo(
+  'SP-253 a turn that several Workers ran is one span with every call as its child',
+);
+it.todo('SP-254 an attempt that recovery ends has no span of its turn');
+it.todo(
+  'SP-255 refused calls are written at the end, each with the time of its refusal',
+);

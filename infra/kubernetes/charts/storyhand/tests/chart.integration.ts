@@ -314,3 +314,7 @@ test('WL-23 a repair starts on time or is skipped, and is over before the next i
   assert.equal(job.activeDeadlineSeconds, 240);
   assert.equal(job.template.spec.terminationGracePeriodSeconds, 10);
 });
+
+test.todo(
+  'WL-24 the Worker is told the retention and the payload expiry that are applied',
+);

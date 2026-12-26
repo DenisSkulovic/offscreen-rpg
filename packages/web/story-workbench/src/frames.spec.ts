@@ -93,3 +93,5 @@ describe('nextPreview', () => {
     });
   });
 });
+
+it.todo('SWB-30 a gap in a preview is judged within its model step');

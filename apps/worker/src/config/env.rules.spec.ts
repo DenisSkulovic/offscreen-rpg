@@ -229,3 +229,17 @@ test('WRK-2: object storage settings are read, and a missing one is refused by n
     /^Invalid Worker configuration: .*OBJECT_STORAGE_BUCKET/,
   );
 });
+
+test.todo(
+  'WRK-67 a release without the declared periods of histories and payloads is refused',
+);
+test.todo(
+  'WRK-68 periods that together exceed the bound for an erased story are refused',
+);
+test.todo(
+  'WRK-69 payloads that expire before an execution and its history are over are refused',
+);
+
+test.todo(
+  'WRK-71 a drain deadline not above the longest try of a step is refused',
+);

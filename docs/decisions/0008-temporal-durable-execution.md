@@ -56,7 +56,7 @@ The workflows and activities live in the story-play package. The Worker applicat
 - Temporal is a second stateful service, with its own persistence, to run in every environment that writes stories.
 - Workflow code is deterministic. It imports no database or network client; histories are replay-tested, but replay of a history written by an earlier build is not yet tested.
 - Running attempts finish on the build that started them, so Worker releases are versioned and old builds drain before retirement.
-- Activity inputs and results carry story content into history. That content is encrypted, large payloads leave history ([0010](0010-s3-object-storage.md)), and story erasure deletes the matching workflow histories.
+- Activity inputs and results carry story content into history. That content is encrypted, large payloads leave history ([0010](0010-s3-object-storage.md)), and [story erasure deletes the matching workflow histories](0016-histories-lapse.md).
 - Temporal's own retry cannot resolve a paid step whose outcome is unknown. That case is handled by recovery against PostgreSQL and Usage.
 - The release environment does not run Temporal today, so story writing has not run in a cluster.
 
