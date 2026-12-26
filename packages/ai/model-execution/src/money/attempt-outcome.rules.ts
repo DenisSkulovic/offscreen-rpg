@@ -8,7 +8,7 @@ const toUsdText = (micro: bigint) => {
   return `${digits.slice(0, -6)}.${digits.slice(-6)}000000`;
 };
 
-/** What a possibly sent call or job costs when nothing states it: what was reserved, as an estimate (MEX-18, MEX-40). */
+/** What a possibly sent call or job costs when nothing states it: what was reserved, as an estimate (MEX-111, MEX-132). */
 export const toReservationOutcome = (amountMicrousd: bigint): Outcome => ({
   costUsd: toUsdText(amountMicrousd),
   basis: 'estimated',
@@ -27,7 +27,7 @@ export const toStatedOutcome = (
       }
     : undefined;
 
-/** What Usage warned of when it settled, as the line to log; it holds nothing (MEX-13). */
+/** What Usage warned of when it settled, as the line to log; it holds nothing (MEX-169). */
 export const toSettlementWarning = (
   attemptId: string,
   outcome: Outcome,

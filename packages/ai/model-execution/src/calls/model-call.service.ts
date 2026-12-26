@@ -39,7 +39,7 @@ import {
 import { toCallInput, toCallObservation } from './step.mapper.js';
 import type { StepSource } from './step.types.js';
 
-/** A call proven unsent is sent again at most this often within one step (MEX-21). */
+/** A call proven unsent is sent again at most this often within one step (MEX-81). */
 const MAX_UNSENT_RETRIES = 3;
 
 type Authorization = Awaited<ReturnType<CallBudgetService['authorize']>>;
@@ -88,7 +88,7 @@ export class ModelCallService {
     if (row.state === 'accepted') {
       return this.readAccepted(input, row, trace);
     }
-    // A call that may have been sent and has no result is settled first (MEX-17).
+    // A call that may have been sent and has no result is settled first (MEX-76).
     const state =
       row.state === 'authorized'
         ? (await this.budget.settleOpenCall(input, row)).state
@@ -110,7 +110,7 @@ export class ModelCallService {
   ): Promise<ModelCallResult> {
     const row = await this.findOrRecord(input);
     if (row === 'erased') {
-      // The input could not be stored, so the call is not sent (MEX-2).
+      // The input could not be stored, so the call is not sent (MEX-60).
       return { kind: 'failed', reason: 'cancelled' };
     }
     if (row === 'deadline') {
@@ -124,7 +124,7 @@ export class ModelCallService {
   }
 
   /**
-   * The row to run: recorded first, or reset for another try of a call proven unsent (MEX-10).
+   * The row to run: recorded first, or reset for another try of a call proven unsent (MEX-62).
    * None when the call was never recorded and its cutoff has passed, or its input cannot be stored.
    */
   private async findOrRecord(
@@ -143,7 +143,7 @@ export class ModelCallService {
     return row.state === 'released' ? this.resetForRetry(input, row) : row;
   }
 
-  /** Fixes the deadline and durably records the exact input; a call whose input is not stored is not sent (MEX-2). */
+  /** Fixes the deadline and durably records the exact input; a call whose input is not stored is not sent (MEX-2, MEX-60). */
   private async record(
     input: ModelCallInput,
   ): Promise<Row | 'deadline' | 'erased'> {
@@ -263,7 +263,7 @@ export class ModelCallService {
       : { kind: 'held' };
   }
 
-  /** What the authorization allows: the one send, or the stop it says (MEX-6, MEX-8). */
+  /** What the authorization allows: the one send, or the stop it says (MEX-6, MEX-106). */
   private async followAuthorization(
     call: AuthorizedCall,
     granted: Authorization,
@@ -355,7 +355,7 @@ export class ModelCallService {
     return settled;
   }
 
-  /** B: settles the sent call and accepts its result with the settlement; a refusal of Usage leaves it open (MEX-16). */
+  /** B: settles the sent call and accepts its result with the settlement; a refusal of Usage leaves it open (MEX-16, MEX-73). */
   private async settle(call: AuthorizedCall, sent: SentCall): Promise<Settled> {
     const { outcome, charge, cancelled } = sent;
     const { input, row, usageAttemptId } = call;
@@ -368,7 +368,7 @@ export class ModelCallService {
       'the settlement',
       async (tx, fin) => {
         await input.scope.lock(tx);
-        // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-15).
+        // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-70).
         const stopped =
           (await this.texts.isScopeErased(tx, input.scope.id)) ||
           !(await input.admit(tx));
@@ -391,7 +391,7 @@ export class ModelCallService {
   }
 
   /**
-   * MEX-15, MEX-16: the row's final state, with the result when it is kept. When another run closed
+   * MEX-16, MEX-70: the row's final state, with the result when it is kept. When another run closed
    * the row first, a kept result has to be read back (`changed`).
    */
   private async closeRow(
@@ -424,7 +424,7 @@ export class ModelCallService {
       : { kind: 'changed' };
   }
 
-  /** The committed result of the call, only while its text is present and not erased (MEX-17). */
+  /** The committed result of the call, only while its text is present and not erased (MEX-74). */
   private async readAccepted(
     input: ModelCallInput,
     row: Row,

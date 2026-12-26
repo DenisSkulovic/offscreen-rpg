@@ -10,7 +10,7 @@ import { fakeUsage } from '@offscreen/usage/testing';
 import { test } from 'vitest';
 import { consumerOf } from '../fixtures/image-job.js';
 
-test('MEX-22 the main entry exports the services of funded calls and the image job; ./db exports the tables', () => {
+test('MEX-22 MEX-170 MEX-171 the main entry exports the services of funded calls and the image job; ./db exports the tables', () => {
   assert.deepEqual(Object.keys(main).sort(), [
     'DISPOSAL_BUDGET_MS',
     'IMAGE_JOB_LIFETIME_MS',
@@ -36,7 +36,7 @@ const assertOffers = (service: object, names: readonly string[]) => {
   }
 };
 
-test('MEX-22 the services of funded calls are calls, their budget, reconciliation and the image job records', () => {
+test('MEX-22 MEX-172 the services of funded calls are calls, their budget, reconciliation and the image job records', () => {
   const services = main.createModelExecutionServices({
     db: scriptedDatabase().db,
     usage: fakeUsage().services,
@@ -59,7 +59,7 @@ test('MEX-22 the services of funded calls are calls, their budget, reconciliatio
   ]);
 });
 
-test('MEX-22 the services of an image job are submission and completion, and stored images are drained', () => {
+test('MEX-171 the services of an image job are submission and completion, and stored images are drained', () => {
   const parts = {
     db: scriptedDatabase().db,
     generators: {},
@@ -79,7 +79,7 @@ test('MEX-22 the services of an image job are submission and completion, and sto
   assertOffers(stored.images, ['drain']);
 });
 
-test('MEX-45 the failure reasons a job row accepts are the ones the requirement lists', () => {
+test('MEX-45 MEX-183 the failure reasons a job row accepts are the ones the requirement lists', () => {
   const text = readFileSync(
     resolve(import.meta.dirname, '../../REQUIREMENTS.md'),
     'utf8',

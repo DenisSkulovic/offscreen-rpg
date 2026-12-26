@@ -34,7 +34,7 @@ export class ImageJobCompletionService {
     try {
       await this.requestStop(row, signal);
     } catch (error) {
-      // One attempt: the job costs its quote whatever the provider answered (MEX-39).
+      // One attempt: the job costs its quote whatever the provider answered (MEX-132, MEX-154).
       if (signal.aborted) {
         throw error;
       }
@@ -116,7 +116,7 @@ export class ImageJobCompletionService {
       return { failure: 'no_generator' };
     }
     const result = await generator.result(requestId, { signal });
-    // An answer the abort cut short is no failure of the job: the finish is run again (MEX-41).
+    // An answer the abort cut short is no failure of the job: the finish is run again (MEX-156).
     signal.throwIfAborted();
     switch (result.kind) {
       case 'succeeded':

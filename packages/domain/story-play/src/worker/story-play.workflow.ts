@@ -82,7 +82,7 @@ const finishing = proxyActivities<IllustrationActivities>({
 /**
  * SP-214: the image job's Activities in the order their answers name: authorize, submit once,
  * poll on durable timers, cancel past the deadline, then finish. Every answer says what comes
- * next; the rules are the job's (MEX-33 to MEX-43) and this holds none.
+ * next; the rules are the job's (MEX-38) and this holds none.
  */
 export async function storyIllustrationWorkflow({
   jobId,

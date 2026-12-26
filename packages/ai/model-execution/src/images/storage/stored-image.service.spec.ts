@@ -84,7 +84,7 @@ async function drain(
 const removals = (statements: Parameters<typeof writes>[0]) =>
   writes(statements, 'delete from', 'model_image_job_disposal');
 
-it('MEX-48: a disposal ends when the image is deleted and the provider confirms or has no such job', async () => {
+it('MEX-160: a disposal ends when the image is deleted and the provider confirms or has no such job', async () => {
   for (const dispose of ['disposed', 'not_found'] as const) {
     const run = await drain({ dispose });
     assert.deepEqual([removals(run.statements).length, run.gone], [1, true]);
@@ -92,7 +92,7 @@ it('MEX-48: a disposal ends when the image is deleted and the provider confirms 
   assert.equal(removals((await drain({ stored: false })).statements).length, 1);
 });
 
-it('MEX-48: a job still in progress, an unavailable provider, no generator or a failing store leave the disposal for the next pass, logging fixed text', async () => {
+it('MEX-160, MEX-177: a job still in progress, an unavailable provider, no generator or a failing store leave the disposal for the next pass, logging fixed text', async () => {
   for (const [options, expected] of [
     [{ dispose: 'not_finished' as const }, 'not_finished'],
     [{ dispose: 'unavailable' as const }, 'unavailable'],
@@ -108,7 +108,7 @@ it('MEX-48: a job still in progress, an unavailable provider, no generator or a 
   assert.equal((await drain({ dispose: 'not_finished' })).gone, true);
 });
 
-it('MEX-48: a pass stops taking disposals once it is aborted or its budget is spent', async () => {
+it('MEX-159: a pass stops taking disposals once it is aborted or its budget is spent', async () => {
   for (const options of [{ signal: AbortSignal.abort() }, { budgetMs: 0 }]) {
     const { statements } = await drain(options);
     assert.equal(removals(statements).length, 0);
@@ -140,7 +140,7 @@ it('MEX-48: a pass reads the oldest first by last attempt (else queueing) then i
   assert.deepEqual(seen, ['attempt recorded']);
 });
 
-it('MEX-49: an entry is removed only while its last attempt is the one the drain recorded', async () => {
+it('MEX-161: an entry is removed only while its last attempt is the one the drain recorded', async () => {
   const { statements } = await drain();
   const [removal] = removals(statements);
   assert.match(removal?.text ?? '', /"attempted_at" = \$/u);
@@ -165,7 +165,7 @@ const acquired = {
   sha256: '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81',
 } as const;
 
-it('MEX-42: an acquired image is stored once under the job’s key with the caller’s signal, and recorded as it is', async () => {
+it('MEX-157, MEX-182: an acquired image is stored once under the job’s key with the caller’s signal, and recorded as it is', async () => {
   const deps = depsOf(serverOf({}).db, generatorWith());
   const put = deps.storage.putIfAbsent.bind(deps.storage);
   const given: unknown[] = [];
@@ -201,7 +201,7 @@ it('MEX-42: an acquired image is stored once under the job’s key with the call
   );
 });
 
-it('MEX-41: an image not acquired stores nothing and answers the acquisition’s reason', async () => {
+it('MEX-155: an image not acquired stores nothing and answers the acquisition’s reason', async () => {
   for (const outcome of [
     { kind: 'invalid', reason: 'type' },
     { kind: 'refused' },
@@ -223,7 +223,7 @@ it('MEX-41: an image not acquired stores nothing and answers the acquisition’s
   }
 });
 
-it('MEX-48: a provider that throws leaves the disposal, logged by a fixed label only', async () => {
+it('MEX-160, MEX-177: a provider that throws leaves the disposal, logged by a fixed label only', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const base = generatorWith();
   const { db, statements } = queueOf(await requestIdOf(base));
@@ -243,7 +243,7 @@ it('MEX-48: a provider that throws leaves the disposal, logged by a fixed label 
   ]);
 });
 
-it('MEX-48: a pass takes no further disposal once its budget is spent', async () => {
+it('MEX-159: a pass takes no further disposal once its budget is spent', async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: 0 });
   onTestFinished(() => void vi.useRealTimers());
   const base = generatorWith();

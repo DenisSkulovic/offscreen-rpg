@@ -156,7 +156,7 @@ export class ImageJobSubmissionService {
 
   /**
    * The transition to `sending` is committed before anything is sent, together with a fresh check
-   * of the consumer, the prompt, the quote and the deadline under the consumer's lock (MEX-35); a
+   * of the consumer, the prompt, the quote and the deadline under the consumer's lock (MEX-143); a
    * rerun finds the transition and sends nothing. A refused job is released unsent and fails.
    */
   private commitGate(
@@ -185,7 +185,7 @@ export class ImageJobSubmissionService {
     });
   }
 
-  /** The wire for the consumer's prompt; none when it gives no text or the generator refuses it (MEX-37). */
+  /** The wire for the consumer's prompt; none when it gives no text or the generator refuses it (MEX-148). */
   private async prepare(
     scope: JobScope,
     row: ImageJobRow,
@@ -225,7 +225,7 @@ export class ImageJobSubmissionService {
     return { next: 'poll', pollMs: decidePollMs(generator) };
   }
 
-  /** The job is proven unsent: its attempt is released and the job fails (MEX-36). */
+  /** The job is proven unsent: its attempt is released and the job fails (MEX-146). */
   private releaseUnsent(
     row: ImageJobRow,
     attempt: AttemptView,
@@ -238,7 +238,7 @@ export class ImageJobSubmissionService {
     });
   }
 
-  /** The provider's request id is kept on the job as soon as it is known (MEX-35). */
+  /** The provider's request id is kept on the job as soon as it is known (MEX-144). */
   private async recordAccepted(
     row: ImageJobRow,
     requestId: string,
@@ -249,7 +249,7 @@ export class ImageJobSubmissionService {
     await this.records.recordLateRequest(row, requestId);
   }
 
-  /** A read that did not answer is waiting, bounded by the deadline (MEX-38). */
+  /** A read that did not answer is waiting, bounded by the deadline (MEX-150). */
   private async readStatus(
     row: ImageJobRow | undefined,
     signal: AbortSignal,

@@ -36,7 +36,7 @@ import { JobNoticeState } from './job-notice.state.js';
 /**
  * A job's one finance transaction under the consumer's lock, what it asks and tells the consumer in
  * it, the job's money in Usage and how a job ends without an image: the attempt is settled or
- * released first, then the job and its operation close, then the consumer is told (MEX-43).
+ * released first, then the job and its operation close, then the consumer is told (MEX-138).
  */
 export class ImageJobService {
   constructor(
@@ -171,7 +171,7 @@ export class ImageJobService {
 
   /**
    * The job fails and its operation closes as failed. A subject that is gone is finished with
-   * nothing, and what the job stored is queued for disposal (MEX-43, MEX-47).
+   * nothing, and what the job stored is queued for disposal (MEX-137, MEX-47).
    */
   async failIn(
     scope: JobScope,
@@ -241,7 +241,7 @@ export class ImageJobService {
 
   /**
    * The request id of a job that ended while it was being sent is still recorded, and the provider's
-   * job is queued for disposal, since nothing will ever read it (MEX-35).
+   * job is queued for disposal, since nothing will ever read it (MEX-145).
    */
   async recordLateRequest(row: ImageJobRow, requestId: string): Promise<void> {
     await this.db.transaction(async (tx) => {
@@ -254,7 +254,7 @@ export class ImageJobService {
     });
   }
 
-  /** Settles an attempt; what Usage warns of is logged and holds nothing (MEX-13). */
+  /** Settles an attempt; what Usage warns of is logged and holds nothing (MEX-169). */
   private async settleAttempt(
     tx: Tx,
     fin: FinanceLock,
@@ -279,7 +279,7 @@ export class ImageJobService {
   ): Promise<void> {
     if (as === 'settle') {
       if (!(await this.settle(scope, of, charge))) {
-        // The job still ends (MEX-40).
+        // The job still ends (MEX-135).
         console.error(`image job: ${row.id} settlement was refused`);
       }
       return;
@@ -325,7 +325,7 @@ export class ImageJobService {
     }
   }
 
-  /** Tells the consumer its subject changed; a lost notice is only a refresh hint (MEX-44). */
+  /** Tells the consumer its subject changed; a lost notice is only a refresh hint (MEX-140). */
   private async announce(subject: string): Promise<void> {
     try {
       await this.consumer.notify(subject);

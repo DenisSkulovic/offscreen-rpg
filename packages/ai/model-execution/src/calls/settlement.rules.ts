@@ -9,7 +9,7 @@ export type Closed =
   | { readonly kind: 'accepted'; readonly digest: string }
   | { readonly kind: 'settled' | 'stopped' | 'changed' | 'usage-refused' };
 
-/** Whether the output of a sent call may continue the step at all (MEX-15). */
+/** Whether the output of a sent call may continue the step at all (MEX-70). */
 export const isAcceptable = (outcome: StepOutcome, cancelled: boolean) =>
   (outcome.result.kind === 'answer' || outcome.result.kind === 'proposals') &&
   outcome.cleanup === 'confirmed' &&

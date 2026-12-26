@@ -34,7 +34,7 @@ function toObservation(json: string): StepObservation {
   return stored;
 }
 
-/** A call's result as the turn's observation; none for a call proven unsent, which is sent again (MEX-21). */
+/** A call's result as the turn's observation; none for a call proven unsent, which is sent again (MEX-81). */
 export function toCallObservation(
   result: ModelCallResult,
 ): StepObservation | undefined {

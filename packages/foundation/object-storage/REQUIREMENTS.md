@@ -7,7 +7,7 @@
 
 ## Purpose
 
-Store immutable byte objects in a private S3-compatible bucket, written once and read back within a caller-chosen size, so that a capability can keep large bytes out of its other stores. Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which moves large payloads out of workflow history (TP-10 to TP-14, TP-29 to TP-32); [Model Execution](../../ai/model-execution/REQUIREMENTS.md#image-jobs), which stores, reads and deletes the images of image jobs (MEX-42, MEX-46, MEX-48); the API and Worker composition roots, which build it; and the tests of both packages, through the test double.
+Store immutable byte objects in a private S3-compatible bucket, written once and read back within a caller-chosen size, so that a capability can keep large bytes out of its other stores. Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which moves large payloads out of workflow history (TP-10 to TP-14, TP-29 to TP-32); [Model Execution](../../ai/model-execution/REQUIREMENTS.md#image-jobs), which stores, reads and deletes the images of image jobs (MEX-157, MEX-46, MEX-160); the API and Worker composition roots, which build it; and the tests of both packages, through the test double.
 
 ## Interface
 
@@ -101,7 +101,7 @@ Constrained by [no unbounded reads](../../../docs/system/performance-and-capacit
 
 ### Delete
 
-Consumer: Model Execution's disposal of an image job's stored image (MEX-48).
+Consumer: Model Execution's disposal of an image job's stored image (MEX-160).
 
 - **OBJ-34** `delete(key)` removes the object under the key.
 - **OBJ-40** Deleting a key with no object also succeeds, so a repeated delete is safe.

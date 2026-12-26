@@ -144,7 +144,7 @@ const counts = (over: Record<string, number>) => ({
   ),
 });
 
-it('MEX-55 MEX-57 a pass commits its claim, reads each due record once, longest due first, and records each answer apart', async () => {
+it('MEX-55 MEX-57 MEX-117 MEX-118 MEX-119 MEX-120 MEX-128 a pass commits its claim, reads each due record once, longest due first, and records each answer apart', async () => {
   const warned = warnings();
   const s = setup([estimate(3), estimate(2), estimate(1)], {
     'gen-1': () => record('gen-1', '0.00035', { cancelled: true }),
@@ -174,7 +174,7 @@ it('MEX-55 MEX-57 a pass commits its claim, reads each due record once, longest 
   ]);
 });
 
-it('MEX-55 a pass claims only its suppliers’ attempts, at most the row limit, and writes no span when none is due', async () => {
+it('MEX-55 MEX-116 MEX-127 a pass claims only its suppliers’ attempts, at most the row limit, and writes no span when none is due', async () => {
   const s = setup(
     [estimate(1, { provider: 'fal' }), estimate(2), estimate(3)],
     { 'gen-2': () => new Response('{}', { status: 404 }) },
@@ -192,13 +192,13 @@ it('MEX-55 a pass claims only its suppliers’ attempts, at most the row limit, 
   assert.equal(exporter.getFinishedSpans().length, 0);
 });
 
-it('MEX-55 without a supplier a pass does nothing', async () => {
+it('MEX-125 without a supplier a pass does nothing', async () => {
   const s = setup([estimate(1)], {});
   await s.pass({ suppliers: [] });
   assert.deepEqual(s.events, []);
 });
 
-it('MEX-55 MEX-57 a row that fails leaves its attempt, logs no error text and does not stop the others', async () => {
+it('MEX-122 MEX-128 a row that fails leaves its attempt, logs no error text and does not stop the others', async () => {
   const warned = warnings();
   const s = setup([estimate(1), estimate(2), estimate(3)], {
     'gen-1': () => record('gen-1', '0.0003'),
@@ -231,7 +231,7 @@ it('MEX-55 MEX-57 a row that fails leaves its attempt, logs no error text and do
   );
 });
 
-it('MEX-55 MEX-57 a cost Usage cannot hold is logged and postpones the reads', async () => {
+it('MEX-120 MEX-128 a cost Usage cannot hold is logged and postpones the reads', async () => {
   const warned = warnings();
   const s = setup([estimate(1)], {
     'gen-1': () => record('gen-1', '1000000000000000000'),
@@ -247,14 +247,14 @@ it('MEX-55 MEX-57 a cost Usage cannot hold is logged and postpones the reads', a
   ]);
 });
 
-it('MEX-55 a pass whose claim is refused reads nothing', async () => {
+it('MEX-117 a pass whose claim is refused reads nothing', async () => {
   const s = setup([estimate(1)], {});
   s.usage.answer('financeTransaction', { kind: 'refused', code: 'busy' }, 1);
   await s.pass();
   assert.deepEqual(s.events, ['financeTransaction']);
 });
 
-it('MEX-57 a correction above the reservation and a contradicted cost are logged', async () => {
+it('MEX-128 a correction above the reservation and a contradicted cost are logged', async () => {
   const warned = warnings();
   const s = setup([estimate(1), estimate(2), estimate(3)], {
     'gen-1': () => record('gen-1', '0.000501'),
@@ -280,7 +280,7 @@ it('MEX-57 a correction above the reservation and a contradicted cost are logged
   ]);
 });
 
-it('MEX-55 MEX-56 a pass takes nothing once its time is spent, and a read cut short records nothing', async () => {
+it('MEX-56 MEX-123 MEX-124 a pass takes nothing once its time is spent, and a read cut short records nothing', async () => {
   for (const over of [{ budgetMs: 0 }, { signal: AbortSignal.abort() }]) {
     const s = setup([estimate(1)], {});
     await s.pass(over);
@@ -301,7 +301,7 @@ it('MEX-55 MEX-56 a pass takes nothing once its time is spent, and a read cut sh
   ]);
 });
 
-it('MEX-55 MEX-56 the pass is bounded by its budget, and its claim outlasts it by 30 seconds', async () => {
+it('MEX-56 MEX-126 the pass is bounded by its budget, and its claim outlasts it by 30 seconds', async () => {
   const spent = new AbortController();
   const timeout = vi
     .spyOn(AbortSignal, 'timeout')

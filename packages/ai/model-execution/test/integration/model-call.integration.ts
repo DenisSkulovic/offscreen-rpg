@@ -112,7 +112,7 @@ describe('the call and its record', () => {
     });
   });
 
-  it('MEX-2 a call whose input cannot be stored is not sent: an erased scope cancels it', async () => {
+  it('MEX-60 a call whose input cannot be stored is not sent: an erased scope cancels it', async () => {
     const { f, scope, provider } = await setup();
     await fx.db.transaction(async (tx) => {
       await scope.lock(tx);
@@ -152,7 +152,7 @@ describe('scope binding and settlement under the lock', () => {
 });
 
 describe('dispatch', () => {
-  it('MEX-10 a call proven unsent is released once, and a later run reserves again under the next key and sends once', async () => {
+  it('MEX-10 MEX-62 a call proven unsent is released once, and a later run reserves again under the next key and sends once', async () => {
     const { f, scope, provider } = await setup();
     let withheld = true;
     const invoker = wrapped(provider.invoker, {
@@ -224,7 +224,7 @@ describe('dispatch', () => {
 });
 
 describe('provider identity and settlement', () => {
-  it('MEX-14 MEX-27 two different effect ids settle the reservation as an estimate and the reply is used', async () => {
+  it('MEX-14 MEX-27 MEX-69 two different effect ids settle the reservation as an estimate and the reply is used', async () => {
     const { f, scope, provider } = await setup([{ kind: 'conflicting_ids' }]);
     const input = callInput(f, scope);
     const first = await runModelCall(deps(fx, provider.invoker), input);
@@ -238,7 +238,7 @@ describe('provider identity and settlement', () => {
       basis: 'estimated',
       cost: '1000',
     });
-    // Neither id is kept, the early one included, so no record is ever read (MEX-14).
+    // Neither id is kept, the early one included, so no record is ever read (MEX-68).
     assert.deepEqual(
       await rowsOf(
         fx,
@@ -249,7 +249,7 @@ describe('provider identity and settlement', () => {
     );
   });
 
-  it('MEX-15 MEX-25 a scope erased during the send still settles, and the proposals come back unused', async () => {
+  it('MEX-15 MEX-25 MEX-72 a scope erased during the send still settles, and the proposals come back unused', async () => {
     const tools: Step = {
       kind: 'tools',
       calls: [{ name: 'echo', input: { text: 'x' } }],
@@ -285,7 +285,7 @@ describe('provider identity and settlement', () => {
     assert.equal((await rowOf(fx, f.operationId))?.state, 'settled');
   });
 
-  it('MEX-17 MEX-25 a replay of an accepted call whose scope was later erased is held; the row and Usage records stay', async () => {
+  it('MEX-25 MEX-77 a replay of an accepted call whose scope was later erased is held; the row and Usage records stay', async () => {
     const { f, scope, provider } = await setup();
     const input = callInput(f, scope);
     assert.equal(
@@ -306,7 +306,7 @@ describe('provider identity and settlement', () => {
 });
 
 describe('recovery', () => {
-  it('MEX-18 a call whose process died mid-call is freed by the next recovery pass', async () => {
+  it('MEX-18 MEX-111 a call whose process died mid-call is freed by the next recovery pass', async () => {
     const { f, scope, provider } = await setup();
     const died = wrapped(provider.invoker, {
       invoke: (_request, ctx) => {
@@ -330,7 +330,7 @@ describe('recovery', () => {
 });
 
 describe('owned data', () => {
-  it('MEX-23 the row is unique by operation and ordinal and by reservation key, its states are closed and its texts belong to its scope', async () => {
+  it('MEX-23 MEX-179 MEX-180 MEX-181 the row is unique by operation and ordinal and by reservation key, its states are closed and its texts belong to its scope', async () => {
     const { f, scope, provider } = await setup();
     await runModelCall(deps(fx, provider.invoker), callInput(f, scope));
     const row = await rowOf(fx, f.operationId);

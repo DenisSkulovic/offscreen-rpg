@@ -239,7 +239,7 @@ export class IllustrationService {
       accountId,
       allocations: [allocation],
       maxAttempts: 1,
-      // The job's own lifetime (MEX-29).
+      // The job's own lifetime (MEX-175).
       deadline: new Date(
         this.records.now().getTime() + IMAGE_JOB_LIFETIME_MS,
       ).toISOString(),

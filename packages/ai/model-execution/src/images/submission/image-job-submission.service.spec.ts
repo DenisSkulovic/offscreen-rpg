@@ -114,7 +114,7 @@ it('MEX-34: a job that is not pending is not authorized, and one past authorizat
   }
 });
 
-it('MEX-34: a subject that stopped or is gone is refused at the authorization: the attempt is released unsent and nothing is spent', async () => {
+it('MEX-142: a subject that stopped or is gone is refused at the authorization: the attempt is released unsent and nothing is spent', async () => {
   for (const [answer, reason] of [
     ['stop', 'stopped'],
     ['gone', 'gone'],
@@ -157,7 +157,7 @@ async function authorizeWith(frozen: boolean, stage: 'opened' | 'reserved') {
   };
 }
 
-it('MEX-33: a job frozen before its reservation ends with nothing reserved or sent', async () => {
+it('MEX-141: a job frozen before its reservation ends with nothing reserved or sent', async () => {
   assert.deepEqual(await authorizeWith(true, 'opened'), {
     next: END,
     failure: 'not_reserved',
@@ -192,7 +192,7 @@ it('MEX-33, MEX-34: a job authorized by a run whose answer was lost goes on to i
   assert.equal(failedWrite(statements), undefined);
 });
 
-it('MEX-36, MEX-43: a job of unknown outcome fails at its quote, keeping its request id, and a gone subject is finished with nothing but its disposal is queued', async () => {
+it('MEX-36, MEX-137: a job of unknown outcome fails at its quote, keeping its request id, and a gone subject is finished with nothing but its disposal is queued', async () => {
   const { db, statements } = serverOf(RECORDED, [
     found(jobOf({ submission: 'sending', requestId: 'req-1' })),
   ]);
@@ -215,7 +215,7 @@ it('MEX-36, MEX-43: a job of unknown outcome fails at its quote, keeping its req
   ]);
 });
 
-it('MEX-35: the job is sent once after the transition to sending is committed, and its request id is recorded at once', async () => {
+it('MEX-35, MEX-143, MEX-144: the job is sent once after the transition to sending is committed, and its request id is recorded at once', async () => {
   const { next, statements, sent, reports } = await step();
   assert.equal(sent, 1);
   assert.equal(next.next, 'poll');
@@ -228,7 +228,7 @@ it('MEX-35: the job is sent once after the transition to sending is committed, a
   assert.ok(sendingAt >= 0 && sendingAt < acceptedAt);
 });
 
-it('MEX-38: a poll step carries the polling interval', async () => {
+it('MEX-149: a poll step carries the polling interval', async () => {
   const { next } = await step();
   assert.deepEqual(next, {
     next: 'poll',
@@ -266,7 +266,7 @@ it('MEX-36: a transition another run already made is not sent again', async () =
   assert.equal(failure, 'submission_unknown');
 });
 
-it('MEX-36: a submission with an unknown outcome costs its quote and fails, recording the request id when it is known', async () => {
+it('MEX-36, MEX-144: a submission with an unknown outcome costs its quote and fails, recording the request id when it is known', async () => {
   const lost = await step({ script: { submit: 'lost' } });
   assert.equal(lost.sent, 1);
   assert.equal(lost.failure, 'submission_unknown');
@@ -279,7 +279,7 @@ it('MEX-36: a submission with an unknown outcome costs its quote and fails, reco
   assert.deepEqual(withId.reports, [AT_QUOTE]);
 });
 
-it('MEX-36: a job proven unsent is released and fails', async () => {
+it('MEX-146: a job proven unsent is released and fails', async () => {
   const { next, failure, failed, released, reports } = await step({
     generator: (g) =>
       delegatingTo(g, {
@@ -308,7 +308,7 @@ it('MEX-36: a job with no authorized attempt is not sent and fails', async () =>
   assert.deepEqual(released, []);
 });
 
-it('MEX-37: a route with no generator, no prompt or a different quote releases the attempt unsent', async () => {
+it('MEX-37, MEX-146, MEX-148: a route with no generator, no prompt or a different quote releases the attempt unsent', async () => {
   const noGenerator = await step({ generator: () => undefined });
   assert.equal(noGenerator.failure, 'no_generator');
   const noPrompt = await step({ prompt: undefined });
@@ -332,7 +332,7 @@ it('MEX-37: a route with no generator, no prompt or a different quote releases t
   }
 });
 
-it('MEX-35: a subject that stopped or is gone is refused at the gate and nothing is sent', async () => {
+it('MEX-143: a subject that stopped or is gone is refused at the gate and nothing is sent', async () => {
   const stopped = await step({ admit: ['stop'] });
   const gone = await step({ admit: ['gone'] });
   assert.deepEqual([stopped.failure, gone.failure], ['stopped', 'gone']);
@@ -343,7 +343,7 @@ it('MEX-35: a subject that stopped or is gone is refused at the gate and nothing
   }
 });
 
-it('MEX-29: a job is not sent with less than the send margin left: the attempt is released as not sent and the job fails as deadline', async () => {
+it('MEX-174: a job is not sent with less than the send margin left: the attempt is released as not sent and the job fails as deadline', async () => {
   const late = await step({ now: new Date(NOW.getTime() + 8 * 60_000 + 1) });
   assert.equal(late.sent, 0);
   assert.equal(late.failure, 'deadline');
@@ -366,7 +366,7 @@ it('MEX-31, MEX-32: every job transaction takes the finance lock, then the consu
   assert.deepEqual(calls.log.slice(0, 2), ['lock', 'admit']);
 });
 
-it('MEX-33, MEX-34: a job reserves its quote, then is not authorized when the consumer stopped', async () => {
+it('MEX-33, MEX-142: a job reserves its quote, then is not authorized when the consumer stopped', async () => {
   const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
   const deps = depsOf(db, generatorWith(), {
     admit: ['stop'],
@@ -398,7 +398,7 @@ it('MEX-36: a job whose attempt is neither reserved nor authorized is not provab
   assert.equal(setOf(failedWrite(server.statements)).failure, 'no_attempt');
 });
 
-it('MEX-35, MEX-47: a job that ended while it was sent records its request id and queues the provider job for disposal', async () => {
+it('MEX-145: a job that ended while it was sent records its request id and queues the provider job for disposal', async () => {
   const { statements, sent } = await step({
     // The job is no longer pending, so recording the acceptance moves no row.
     extra: [
@@ -436,7 +436,7 @@ async function statusOf(
   return { kind: step.next === 'cancel' ? 'timeout' : 'waiting' };
 }
 
-it('MEX-38, MEX-39: a status read is lost without a request id or generator, a timeout past the deadline, and waiting or completed otherwise', async () => {
+it('MEX-150, MEX-151, MEX-152: a status read is lost without a request id or generator, a timeout past the deadline, and waiting or completed otherwise', async () => {
   const generator = generatorWith({ delayMs: 10_000 }, () => NOW.getTime());
   const requestId = await requestIdOf(generator);
   const live = jobOf({ requestId, submission: 'accepted' });
@@ -486,7 +486,7 @@ it('MEX-40: a failed provider job carries its charge evidence to the last Activi
   assert.equal(status.kind, 'failed');
 });
 
-it('MEX-38, MEX-39: a status past the deadline answers cancel', async () => {
+it('MEX-151: a status past the deadline answers cancel', async () => {
   const { db } = serverOf({
     model_image_job: [
       rowOf(modelImageJob, {

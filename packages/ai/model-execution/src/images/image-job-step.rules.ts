@@ -23,7 +23,7 @@ export const decideRefusal = (
 ): Extract<ImageJobFailure, 'gone' | 'stopped'> | undefined =>
   admission === 'continue' ? undefined : REFUSALS[admission];
 
-/** MEX-35: why a job is refused at the send gate, from its subject, its deadline and its quote. */
+/** MEX-143: why a job is refused at the send gate, from its subject, its deadline and its quote. */
 export function decideSendRefusal(facts: {
   readonly admission: Admission;
   readonly now: Date;
@@ -55,7 +55,7 @@ const STATUS_KIND = {
   unavailable: 'waiting',
 } as const;
 
-/** What the provider's answer means for the job (MEX-38). */
+/** What the provider's answer means for the job (MEX-150, MEX-152). */
 export const toJobStatus = (
   status: Awaited<ReturnType<ImageGenerator['status']>>,
 ): ImageJobStatus =>

@@ -87,7 +87,7 @@ export async function operationOf(h: DurableHarness, illustrationId: string) {
   return row;
 }
 
-/** MEX-40: a possibly submitted job costs its quote, estimated and final. */
+/** MEX-132, MEX-133: a possibly submitted job costs its quote, estimated and final. */
 export function assertCostsQuote(
   operation: Awaited<ReturnType<typeof operationOf>>,
 ): void {
@@ -121,7 +121,7 @@ export async function stored(
   }
 }
 
-/** Waits until the erased illustration's job has met the erasure and ended (MEX-43). */
+/** Waits until the erased illustration's job has met the erasure and ended (MEX-137). */
 export async function awaitDeleted(h: DurableHarness, illustrationId: string) {
   const until = Date.now() + 30_000;
   for (;;) {

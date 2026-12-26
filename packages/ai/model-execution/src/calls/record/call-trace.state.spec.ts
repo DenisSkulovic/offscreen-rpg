@@ -20,7 +20,7 @@ beforeEach(() => {
 
 const HELD: ModelCallResult = { kind: 'held' };
 
-it('MEX-53 a proposal step says how many calls, what the supplier reported and the consumer identifiers', async () => {
+it('MEX-85 MEX-89 MEX-90 a proposal step says how many calls, what the supplier reported and the consumer identifiers', async () => {
   const trace = new CallTraceState(
     inputOf([], { traceAttributes: { 'offscreen.story.id': 'story-1' } }),
   );
@@ -58,7 +58,7 @@ it('MEX-53 a proposal step says how many calls, what the supplier reported and t
   assert.equal(attributes['gen_ai.usage.reasoning.output_tokens'], 1);
 });
 
-it('MEX-53 what the supplier does not report is left out, and a failed result carries its code', async () => {
+it('MEX-89 MEX-90 what the supplier does not report is left out, and a failed result carries its code', async () => {
   const trace = new CallTraceState(inputOf([], { ordinal: 2 }));
   await trace.traceCall(() => {
     trace.recordSent(
@@ -84,7 +84,7 @@ it('MEX-53 what the supplier does not report is left out, and a failed result ca
   });
 });
 
-it('MEX-53 a held run is an error span named by why it is held, else as held', async () => {
+it('MEX-93 MEX-94 a held run is an error span named by why it is held, else as held', async () => {
   for (const [note, expected] of [
     [
       (t: CallTraceState) => {
@@ -115,7 +115,7 @@ it('MEX-53 a held run is an error span named by why it is held, else as held', a
   }
 });
 
-it('MEX-53 a throw is an error span with its class from a closed set, and is passed on', async () => {
+it('MEX-94 MEX-96 a throw is an error span with its class from a closed set, and is passed on', async () => {
   for (const [error, expected] of [
     [new ModelCallUnacknowledged('secret'), 'ModelCallUnacknowledged'],
     [new ScopeMismatch('secret'), 'ScopeMismatch'],

@@ -10,7 +10,7 @@ import { toEnded, toPrompt, type JobOutcome } from './illustration.rules.js';
 /**
  * What the story answers to the image job (SP-214, SP-216); the subject is the illustration's id.
  * A record that is gone is a subject that is gone (SP-218). The job's own rules are model
- * execution's (MEX-28 to MEX-50).
+ * execution's (its set, Image jobs).
  */
 export class IllustrationAnswerService implements ImageJobConsumer {
   constructor(

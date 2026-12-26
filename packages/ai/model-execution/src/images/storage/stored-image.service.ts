@@ -24,14 +24,14 @@ export class StoredImageService {
     assertSupplied(storage, 'object storage');
   }
 
-  /** The image's bytes are stored once; an object already there must be the same bytes (MEX-42). */
+  /** The image's bytes are stored once; an object already there must be the same bytes (MEX-158). */
   async store(
     jobId: string,
     acquire: AcquireImage,
     signal: AbortSignal,
   ): Promise<StoredImage | ImageJobFailure> {
     const acquired = await acquire();
-    // As for the result read (MEX-41).
+    // As for the result read (MEX-156).
     signal.throwIfAborted();
     if (acquired.kind !== 'acquired') {
       return `image_${acquired.kind}`;
@@ -65,7 +65,7 @@ export class StoredImageService {
   /**
    * MEX-48: the disposals longest waiting first, up to `rows`, for at most `budgetMs`. Each attempt
    * is recorded before it starts, and an entry is removed only while that record is still its last
-   * attempt (MEX-49). Only the id and a fixed label are logged.
+   * attempt (MEX-161). Only the id and a fixed label are logged.
    */
   async drain(
     limits: { readonly rows: number; readonly budgetMs: number },
