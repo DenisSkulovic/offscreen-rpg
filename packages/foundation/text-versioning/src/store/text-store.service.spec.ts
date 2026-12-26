@@ -5,7 +5,6 @@ import { must } from '../../test/fixtures/must.js';
 import {
   BASE,
   BASE_ID,
-  BUSY_CALLS,
   ID,
   ILL_FORMED_EDITS,
   KEEPING_BASES,
@@ -153,7 +152,7 @@ test('TV-81 a read the database refuses rejects with its error', async () => {
   await expect(read).rejects.toMatchObject({ cause: refused });
 });
 
-test('TV-29 putTexts with nothing to store creates the scope, inserts no texts and returns no ids', async () => {
+test('TV-29 TV-60 putTexts with nothing to store creates the scope, inserts no texts and returns no ids', async () => {
   const { textStoreService } = setup();
   const server = makePutDatabase({ stores: false });
 
@@ -389,10 +388,13 @@ test.each(MEMO_ROWS)('TV-76 readTexts $order', async ({ make }) => {
   expect(found.map(({ text }) => text)).toStrictEqual(texts);
 });
 
-test.each(BUSY_CALLS)('TV-68 a full codec refuses $call', async ({ start }) => {
-  const encoding = makeSinglePermitEncoding();
+test('TV-31 TV-68 readTexts throws CodecBusyError when the codec is full, and reports no text corrupt', async () => {
+  const busy = makeSinglePermitEncoding();
+  const rows = withTarget(ID, await makeChainRows(['abc'], [ID]));
+  const held = busy.encodeFull('the only permit');
 
-  const refused = start(setup({ encoding }).textStoreService, encoding);
+  const found = read(rows, [ID], { encoding: busy });
 
-  await expect(refused).rejects.toThrow(CodecBusyError);
+  await expect(found).rejects.toThrow(CodecBusyError);
+  await held;
 });

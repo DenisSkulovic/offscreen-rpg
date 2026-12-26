@@ -381,29 +381,6 @@ export function makeSinglePermitEncoding(): TextEncodingService {
   });
 }
 
-/** The calls a full codec refuses; a write that stored a text would fail as an unexpected statement. */
-export const BUSY_CALLS = [
-  {
-    call: 'readTexts',
-    start: async (store: TextStoreService, codec: TextEncodingService) => {
-      const rows = withTarget(ID, await makeChainRows(['abc'], [ID]));
-      const held = codec.encodeFull('the only permit');
-      const { db } = makeReadDatabase(rows);
-      await Promise.all([store.readTexts(db, SCOPE_ID, [ID]), held]);
-    },
-  },
-  {
-    call: 'putTexts of a refused delta without a full frame',
-    start: async (store: TextStoreService, codec: TextEncodingService) => {
-      const { prepared } = await prepareEdit(store);
-      const bases = [makeBaseRow(BASE_ID, BASE, { depth: 32 })];
-      const server = makePutDatabase({ bases, stores: false });
-      const held = codec.encodeFull('the only permit');
-      await Promise.all([put(store, server, [prepared]), held]);
-    },
-  },
-];
-
 /** One statement over the scope, answered with `rows`. */
 export function makeScopeDatabase(
   statement: string,

@@ -345,6 +345,12 @@ describe('erasure', () => {
     'TV-83 a text stored as the difference from an erased one reads back exactly',
   );
 
+  test.todo('TV-86 erasing chosen texts again succeeds and changes nothing');
+
+  test.todo(
+    'TV-87 a damaged text does not stop the erasure of chosen texts and stays corrupt',
+  );
+
   test('TV-35 TV-41 erasing one scope leaves every other scope readable', async () => {
     const a = await put(['a text']);
     const b = await put(['b text']);
@@ -498,6 +504,10 @@ describe('owned data, enforced by PostgreSQL', () => {
       'P0001',
     );
   });
+
+  test.todo(
+    'TV-85 a live text whose base is erased may be stored in another form',
+  );
 
   test('TV-73 TV-74 a scope erased mark is never cleared, and a live text is never inserted into an erased scope', async () => {
     const scope = await scopeRow();
