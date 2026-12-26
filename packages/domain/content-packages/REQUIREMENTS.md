@@ -16,12 +16,12 @@ Consumers: the API, which reads the release once when it starts and lists it for
   For: [beginning a story](../../../docs/product/story/configuration.md#beginning-a-story), [story presets on the form](../../../docs/product/experience/story-creation.md#beginning), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-42).
 - **CPK-P2** **What was written is what is offered.** A person reads each prompt word for word as its makers recorded it, and nothing that one reader does changes it for another.
   For: [the prompts are kept](../../../docs/product/experience/story-creation.md#invariants), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-42).
-- **CPK-P3** **All of it, or a refusal.** One wrong prompt refuses the whole set, with an error that says what is wrong. So a mistake shows in the tests or at the start of the API, and never as a prompt that is missing or damaged for a person.
+- **CPK-P3** **All of it, or a refusal.** One wrong prompt refuses the whole set. So a mistake shows in the tests or at the start of the API, and never as a prompt that is missing or damaged for a person. The refusal does not always say yet where the mistake is (CPK-33).
   For: [a boundary that cannot check refuses](../../../docs/system/security-boundaries.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md) (API-59).
 - **CPK-P4** **Only words.** A ready-made prompt is a text for the field. It brings no hidden setting and gives nobody a right.
   For: [no creative settings](../../../docs/product/experience/story-creation.md#not-required), [configuration never grants authority](../../../docs/product/story/configuration.md#invariants), [no authority from content](../../../docs/system/security-boundaries.md#invariants).
-- **CPK-P5** **Read once, then ready.** The API reads the set with one call, which has fixed limits and needs nothing but the folder. After that every request is answered from what was read.
-  For: [many people at one template](../../../docs/system/performance-and-capacity.md#design-load), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md) (API-4).
+- **CPK-P5** **Read once, then ready.** The prompts are read once, when Storyhand starts, from their own folder alone and within fixed limits. However many people ask, nothing is read again.
+  For: [many people at one template](../../../docs/system/performance-and-capacity.md#design-load), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
 
 ## Interface
 
@@ -29,29 +29,29 @@ Consumers: the API, which reads the release once when it starts and lists it for
 
 The one entry is `@offscreen/content-packages`.
 
-| Name                                                                  | Kind     | Statements                      |
-| --------------------------------------------------------------------- | -------- | ------------------------------- |
-| `createContentPackageServices`                                        | function | CPK-1                           |
-| `starterReleases.read`                                                | method   | CPK-2, CPK-20 to CPK-24, CPK-29 |
-| `listTemplates` of a release                                          | method   | CPK-3, CPK-5, CPK-25            |
-| `getTemplate` of a release                                            | method   | CPK-4, CPK-5, CPK-25            |
-| `StarterReleaseError`                                                 | class    | CPK-20 to CPK-22                |
-| `ContentPackageServices`, `StarterReleaseService`                     | types    | CPK-1                           |
-| `StarterRelease`, `TemplateSummary`, `PreparedTemplate`               | types    | CPK-3, CPK-4, CPK-6             |
-| `StarterPin`                                                          | type     | CPK-25                          |
-| `StarterReleaseErrorCode`                                             | type     | CPK-20 to CPK-22                |
-| `pnpm --filter @offscreen/content-packages verify:history <baseline>` | command  | CPK-11                          |
+| Name                                                                  | Kind     | Statements                              |
+| --------------------------------------------------------------------- | -------- | --------------------------------------- |
+| `createContentPackageServices`                                        | function | CPK-1                                   |
+| `starterReleases.read`                                                | method   | CPK-2, CPK-20 to CPK-24, CPK-29, CPK-33 |
+| `listTemplates` of a release                                          | method   | CPK-3, CPK-25                           |
+| `getTemplate` of a release                                            | method   | CPK-4, CPK-25                           |
+| `StarterReleaseError`                                                 | class    | CPK-20 to CPK-22                        |
+| `ContentPackageServices`, `StarterReleaseService`                     | types    | CPK-1                                   |
+| `StarterRelease`, `TemplateSummary`, `PreparedTemplate`               | types    | CPK-3, CPK-4, CPK-6                     |
+| `StarterPin`                                                          | type     | CPK-25                                  |
+| `StarterReleaseErrorCode`                                             | type     | CPK-20 to CPK-22                        |
+| `pnpm --filter @offscreen/content-packages verify:history <baseline>` | command  | CPK-10                                  |
 
 The files of a release are described in the [authoring guide](../../../docs/guides/content-package-authoring.md); their exact shapes are [`inventory.schema.ts`](src/starter-release/inventory.schema.ts) and [`template-catalogue.schema.ts`](src/starter-templates/template-catalogue.schema.ts).
 
 ### Errors
 
-| Error                                     | Means                                                                 | What changed        | Statements                                               |
-| ----------------------------------------- | --------------------------------------------------------------------- | ------------------- | -------------------------------------------------------- |
-| `release-unrecorded`                      | A template has no inventory entry                                     | Nothing; no release | CPK-20                                                   |
-| `release-mismatch`                        | A template is not what its inventory entry recorded                   | Nothing; no release | CPK-21                                                   |
-| `release-incomplete`                      | A listed inventory entry has no template                              | Nothing; no release | CPK-22                                                   |
-| Any other error of `starterReleases.read` | A file is missing, unreadable or refused, or its content is not valid | Nothing; no release | CPK-7 to CPK-9, CPK-18, CPK-23, CPK-24, CPK-27 to CPK-31 |
+| Error                                     | Means                                                                 | What changed        | Statements                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------ |
+| `release-unrecorded`                      | A template has no inventory entry                                     | Nothing; no release | CPK-20                                                                   |
+| `release-mismatch`                        | A template is not what its inventory entry recorded                   | Nothing; no release | CPK-21                                                                   |
+| `release-incomplete`                      | A listed inventory entry has no template                              | Nothing; no release | CPK-22                                                                   |
+| Any other error of `starterReleases.read` | A file is missing, unreadable or refused, or its content is not valid | Nothing; no release | CPK-7 to CPK-9, CPK-18, CPK-23, CPK-24, CPK-27 to CPK-30, CPK-32, CPK-33 |
 
 ### Configuration
 
@@ -62,24 +62,25 @@ None: the package reads no setting; the folder arrives with the call.
 ### Reading a release
 
 - **CPK-2** `starterReleases.read(folder)` answers with the release only when every part of the folder's release is acceptable.
-  If any part is not, it rejects with an error that says what is wrong; nothing is left out, defaulted or repaired. (for CPK-P3)
+  If any part is not, it rejects with an error; nothing is left out, defaulted or repaired. (for CPK-P3)
 - **CPK-20** If a template has no inventory entry of its kind, key and version, reading rejects with `release-unrecorded`.
   Without it, a prompt that nobody put on offer would be offered or silently missing. (for CPK-P1, CPK-P3)
 - **CPK-21** If the digest computed from a template differs from the one its inventory entry records, reading rejects with `release-mismatch`, and the message names both.
   Without it, a text that was damaged or changed after it was recorded would be offered. (for CPK-P2)
-- **CPK-22** If a listed inventory entry has no template of its kind, key and version, reading rejects with `release-incomplete`.
+- **CPK-22** If a listed inventory entry has no template of its kind, key and version, reading rejects with `release-incomplete`; an entry that says `listed: false` needs no template and no file, whatever its kind.
   Without it, a prompt that is meant to be on offer would silently be missing. (for CPK-P1, CPK-P3)
 - **CPK-23** If the inventory or the catalogue is not UTF-8 JSON of its own format, holds a field that the format does not have, or names a template's file otherwise than `<key>.md`, reading rejects.
   Without it, a misspelt field would be ignored and its mistake never seen. (for CPK-P3)
 - **CPK-24** If a kind, key and version stands twice in the inventory, or a key twice in the catalogue, reading rejects.
-  Without it, one prompt could be on offer and withdrawn at the same time, or have two texts. (for CPK-P1, CPK-P2)
+  Without it, one prompt could be on offer and withdrawn at the same time, or stand in the list twice. (for CPK-P1)
+- **CPK-33** If the inventory or the catalogue is refused for what it holds (CPK-8, CPK-23, CPK-24, CPK-27, CPK-30), the error names that file and, for a duplicate, the key that stands twice. (not built)
+  Without it, whoever made the mistake has to search for it. (for CPK-P3)
 
 ### What a release offers
 
-- **CPK-3** `listTemplates()` answers with the key, title and summary of each template whose inventory entry is listed, in the order of the catalogue, and of no other. (for CPK-P1)
-- **CPK-4** `getTemplate(key)` answers with a listed template and its text, and with nothing for any other key. (for CPK-P1)
-- **CPK-5** When an inventory entry says `listed: false`, its template is neither listed nor answered by key, and needs no files.
-  Without it, a prompt that the makers withdrew would still be offered. (for CPK-P1)
+- **CPK-3** `listTemplates()` answers with the key, title and summary of each template whose inventory entry is listed, in the order of the catalogue, and of no other.
+  Without it, a prompt that the makers withdrew with `listed: false` would still be offered. (for CPK-P1)
+- **CPK-4** `getTemplate(key)` answers with a listed template and its text, and with nothing for any other key, also that of a withdrawn template. (for CPK-P1)
 - **CPK-25** Every listed or answered template also carries its version and its digest. (no reason found)
 
 ### A template
@@ -89,14 +90,14 @@ None: the package reads no setting; the folder arrives with the call.
   Without it, a file saved in another encoding would be offered as unreadable text, or an empty one as a prompt. (for CPK-P1)
 - **CPK-9** If a text is longer than the direction bound of [Stories](../stories/REQUIREMENTS.md#bounds), which is read from `@offscreen/stories/schemas`, reading rejects.
   Without it, a person could choose a prompt that is then refused when they begin. (for CPK-P1)
-- **CPK-26** If a text has line endings other than LF, reading rejects. (not built) (no reason found)
 - **CPK-8** If a title or a summary is empty, or contains NUL or a lone surrogate code unit, reading rejects.
   Without it, a person would be asked to choose a prompt without a name, or see a broken character in it. (for CPK-P1)
 
 ### The history of the inventory
 
-- **CPK-10** A recorded kind, key and version stays in the inventory with its digest for good: a changed template gets a new version and a new entry, and a withdrawn one keeps its entry. (no reason found)
-- **CPK-11** `verify:history <baseline>` fails when an inventory entry recorded at that commit is gone or has another digest, and when one of the two inventories is not valid. (no reason found)
+- **CPK-10** A recorded kind, key and version keeps its inventory entry and digest for good, also when withdrawn: a changed template gets a new version and entry.
+  `verify:history <baseline>` fails when an entry at that commit is gone or changed its digest, or an inventory is not valid.
+  Exit code and Git reading: (inspection) (no reason found)
 
 ### Public surface
 
@@ -107,11 +108,11 @@ None: the package reads no setting; the folder arrives with the call.
 
 Content Packages is one service ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
-| Service                 | Responsible for                                                 | Statements                       | May call | Not its job      |
-| ----------------------- | --------------------------------------------------------------- | -------------------------------- | -------- | ---------------- |
-| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-9, CPK-20 to CPK-26 | none     | Storing anything |
+| Service                 | Responsible for                                                 | Statements                                               | May call | Not its job      |
+| ----------------------- | --------------------------------------------------------------- | -------------------------------------------------------- | -------- | ---------------- |
+| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-4, CPK-6 to CPK-9, CPK-20 to CPK-25, CPK-33 | none     | Storing anything |
 
-Whole package: CPK-1, CPK-10, CPK-11, CPK-13 to CPK-16, CPK-18, CPK-19 and CPK-27 to CPK-31.
+Whole package: CPK-1, CPK-10, CPK-13, CPK-15, CPK-16, CPK-18, CPK-19, CPK-27 to CPK-30 and CPK-32.
 
 ## Files
 
@@ -151,29 +152,28 @@ None: nothing is stored. The release is a folder of the repository, which the pa
 
 ## Invariants
 
-- **CPK-13** The same bytes give the same release and the same digests in every process.
-  Without it, a set that one API accepted could be refused by the next. (for CPK-P2, CPK-P3)
-- **CPK-14** A template's digest covers, in this order, the format, key, version, title and summary, and the byte length and SHA-256 of the body.
-  Without it, a changed title could pass for the recorded one. (for CPK-P2)
+- **CPK-13** The same bytes give the same release in every process, and a template's digest covers, in this order, the format, key, version, title and summary, and the byte length and SHA-256 of the body.
+  Without it, a changed title could pass for the recorded one, or a set that one API accepted be refused by the next. (for CPK-P2, CPK-P3)
 - **CPK-15** What a release returns stays the same for the life of the process, also when a consumer tries to change it. (for CPK-P2)
 - **CPK-16** Nothing in a release grants a permission, a game mechanic, access, time, spending or consent to it, and a template's identity that a client sends proves nothing. (inspection) (for CPK-P4)
-- **CPK-18** If a file of a release is not a regular file, is replaced between its check and its opening, or changes its size while it is read, reading rejects.
-  Without it, the API could wait at its start for a file that never ends, or offer half a text. (for CPK-P2, CPK-P5)
-- **CPK-28** If a file name leads out of the folder, holds a backslash, NUL or an empty, `.` or `..` part, or meets a symbolic link below the folder, reading rejects. (no reason found)
+- **CPK-18** If a file of a release is not a regular file, reading rejects.
+  Without it, the API could wait at its start for a pipe or a device that never ends. (for CPK-P5)
+- **CPK-32** If a file is replaced between its check and its opening, or changes its size while it is read, reading rejects. (no reason found)
+- **CPK-28** If a file name leads out of the folder, holds a backslash, NUL or an empty, `.` or `..` part, or meets a symbolic link below the folder, reading rejects.
+  Without it, a set could pass every test and still depend on a file outside the folder, which is missing where only the folder is shipped. (for CPK-P5)
 - **CPK-19** Reading uses nothing but the folder, and a release answers any number of readers from memory: no database, network, provider, cache, clock or stored state. (inspection) (for CPK-P5)
 
 ## Bounds
 
 - **CPK-29** **Limit:** at most 64 KiB of the inventory, 64 KiB of the catalogue and 256 KiB of each text are read; a larger file is refused. (for CPK-P5)
 - **CPK-30** **Limit:** a catalogue holds at most 64 templates.
-  Without it, the list, which the API sends with every text, could grow without end. (for CPK-P5)
-- **CPK-31** **Limit:** a catalogue holds at least one template. (no reason found)
+  Without it, the list, which the API sends with every text, could grow to hundreds of prompts, each with its text. (for CPK-P5)
 - **CPK-27** **Limit:** a key is 1 to 64 of `a-z`, `0-9` and `-`, a version is 1 to 2,147,483,647, a title has at most 160 UTF-16 units and a summary at most 512. (no reason found)
 
-| Policy value                                                      | Value                                                                                | Serves                 |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------- |
-| `maximumStarterDescriptorBytes`, `maximumStarterBodyBytes`        | [`starter-release.service.ts`](src/starter-release/starter-release.service.ts)       | CPK-29                 |
-| The number of templates, and the lengths of a title and a summary | [`template-catalogue.schema.ts`](src/starter-templates/template-catalogue.schema.ts) | CPK-27, CPK-30, CPK-31 |
+| Policy value                                                      | Value                                                                                | Serves         |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------- |
+| `maximumStarterDescriptorBytes`, `maximumStarterBodyBytes`        | [`starter-release.service.ts`](src/starter-release/starter-release.service.ts)       | CPK-29         |
+| The number of templates, and the lengths of a title and a summary | [`template-catalogue.schema.ts`](src/starter-templates/template-catalogue.schema.ts) | CPK-27, CPK-30 |
 
 ## Best effort
 
@@ -202,7 +202,7 @@ None: a release is read whole or refused.
 - Storyteller profiles that ship with the product: [Storyteller](../storyteller/REQUIREMENTS.md).
 - The route, the folder setting and what happens while there is no release: [the API](../../../apps/api/REQUIREMENTS.md) (API-4). Bringing the folder into a release environment: [the Storyhand chart](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-20).
 - Whether the texts may be published: whoever reviews the content. A release that is accepted is no legal clearance.
-- Noticing at run time that an earlier inventory entry was changed or removed: only CPK-11 compares two inventories.
+- Noticing at run time that an earlier inventory entry was changed or removed: only `verify:history` compares two inventories (CPK-10).
 - Protection against somebody who changes the folder on purpose while it is read: the caller gives a trusted folder that stays as it is.
 - Reusable worlds and rules families: they stay intended, with their owners ([Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md), [mechanics](../../../docs/product/story/mechanics.md)).
 - Prompts that people offer to others, an editor for the makers, storage in a database, plugins, a cache, or a new release without a restart. A withdrawn prompt disappears when every API has started again, so this is no way to remove something at once.
@@ -211,8 +211,9 @@ None: a release is read whole or refused.
 
 ### Defects to fix
 
-- **Defect:** when a release is refused, the operator does not learn why. The error says what is wrong, but the API logs only that its start failed ([its defects](../../../apps/api/REQUIREMENTS.md#open-questions)). Waits: CPK-P3 for the operator; the tests of the content do show the error.
-- **Defect:** a release environment offers no ready-made prompt yet, because its API runs without the story settings and its image does not carry the folder ([known gaps of the chart](../../../infra/kubernetes/charts/storyhand/README.md#known-gaps)). Waits: CPK-P1 there.
+- **Defect:** an error about what the inventory or the catalogue holds gives the position of the mistake but not the file, and for a duplicate not even the key. Target: CPK-33. Decides: the tech lead, how. Waits: CPK-P3, CPK-33.
+- **Defect:** when a release is refused, the operator does not learn why: the API logs only that its start failed ([its defects](../../../apps/api/REQUIREMENTS.md#open-questions)). Decides: the tech lead. Waits: CPK-P3 for the operator; the tests of the content do show the error.
+- **Defect:** a release environment offers no ready-made prompt yet, because its API runs without the story settings and its image does not carry the folder ([known gaps of the chart](../../../infra/kubernetes/charts/storyhand/README.md#known-gaps)). Decides: the tech lead, when. Waits: CPK-P1 there.
 
 ### Questions for the owner
 
@@ -220,5 +221,6 @@ No question about a person, money or the product was found.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** who needs a template's version, and an inventory that is never rewritten? They let a story say exactly which prompt it began from, but a story keeps the text and no longer records its preset, and nobody was found who reads a version or a digest that is handed out. Nothing runs `verify:history` by itself either. The digest inside the inventory has its own use (CPK-21). Recommended: name a use, or let an entry simply follow its text. Decides: the tech lead. Waits: CPK-10, CPK-11, CPK-25.
-- **Needs clarification:** what goes wrong without these four? The refusal of links and of names that lead out of the folder, since a file is always named after its key and an unrecorded text is refused anyway; the shape of a key, the largest version, and the lengths of a title and a summary; the refusal of a catalogue without templates, although one whose prompts are all withdrawn is accepted; and LF as the only line ending. Recommended: keep the first as an ordinary precaution, give the lengths to whoever designs the window, and drop the last two. Decides: the tech lead. Waits: CPK-26, CPK-27, CPK-28, CPK-31.
+- **Needs clarification:** who needs a template's version, and an inventory that is never rewritten? They let a story say exactly which prompt it began from, but a story keeps the text and no longer records its preset, and nobody was found who uses a version or a digest that is handed out. Nothing runs `verify:history` by itself either. The API does send both, and `catalogueTemplatesSchema` of [Story Play](../story-play/REQUIREMENTS.md) requires them, so leaving them out would change that contract. The digest inside the inventory has its own use (CPK-21). Recommended: name a use, or let an entry simply follow its text. Decides: the tech lead. Waits: CPK-10, CPK-25.
+- **Needs clarification:** who needs `StarterReleaseError` and its codes? Nothing outside the package imports it, and the API treats every refusal alike. Recommended: let the record of a failed start carry the code, once the API says why it failed. Decides: the tech lead. Waits: CPK-1, CPK-20 to CPK-22.
+- **Needs clarification:** what goes wrong without these two? The shape of a key, the largest version, and the lengths of a title and a summary; and the refusal of a file that is replaced or changes its size, since a half-read text is refused by its digest (CPK-21), a half-read inventory or catalogue is not valid JSON (CPK-23), and the limits hold anyway (CPK-29). Recommended: give the lengths to whoever designs the window, and keep the second as an ordinary precaution. Decides: the tech lead. Waits: CPK-27, CPK-32.
