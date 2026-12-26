@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe('LocalTime', () => {
   it.each(['UTC', 'Asia/Tokyo'])(
-    'DS-50 DS-63 a server in %s prints UTC, and hydration moves to the zone of the reader',
+    'DS-50 a server in %s prints UTC, and hydration moves to the zone of the reader',
     (server) => {
       const consoleError = vi.spyOn(console, 'error');
       const { printed, shown, kept, onRecoverableError } = hydrate(
@@ -45,7 +45,7 @@ describe('LocalTime', () => {
     },
   );
 
-  it('DS-50 DS-63 a date alone names its zone only until it is the date of the reader', () => {
+  it('DS-50 a date alone names its zone only until it is the date of the reader', () => {
     const { printed, shown, onRecoverableError } = hydrate(
       <LocalTime iso={iso} format="date" />,
       'UTC',
@@ -82,6 +82,11 @@ describe('LocalTime', () => {
       expect(shown).toBe('Feb 2, 2026, 00:30 GMT+1');
     },
   );
+
+  it('DS-50 an instant that is not valid throws', () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
+    expect(() => render(<LocalTime iso="soon" />)).toThrow(RangeError);
+  });
 
   it('DS-50 carries the exact instant', () => {
     render(<LocalTime iso={iso} data-testid="time" />);

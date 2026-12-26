@@ -144,7 +144,7 @@ describe('semantic tokens', () => {
     }
   });
 
-  it("DS-57 removes Tailwind's own palette, so only the roles are colors", () => {
+  it("DS-1 removes Tailwind's own palette, so only the roles are colors", () => {
     expect(block(css, '@theme {')).toContain('--color-*: initial;');
   });
 
@@ -157,7 +157,7 @@ describe('semantic tokens', () => {
     expect(block(css, '@theme {')).toContain('--font-sans:');
   });
 
-  it('DS-3 components use no raw color, palette color or arbitrary color value', () => {
+  it('DS-2 components use no raw color, palette color or arbitrary color value', () => {
     const raw =
       /#[0-9a-f]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\(|\b(bg|text|border|ring|outline|fill|stroke|from|to|via|shadow|decoration|accent|caret)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)\b/i;
     for (const source of componentSources) {
@@ -190,7 +190,7 @@ describe('color schemes', () => {
       expectContrast(tokens, textPairs, 4.5);
     });
 
-    it(`DS-7 input and ring reach 3:1 against surfaces in the ${name} scheme`, () => {
+    it(`DS-6 input and ring reach 3:1 against surfaces in the ${name} scheme`, () => {
       expectContrast(tokens, controlPairs, 3);
     });
   }
@@ -255,7 +255,7 @@ describe('display preferences', () => {
     );
   });
 
-  it('DS-8 DS-13 lets an explicit root scheme override prefers-color-scheme', () => {
+  it('DS-8 DS-4 lets an explicit root scheme override prefers-color-scheme', () => {
     const variant = block(css, '@custom-variant dark');
     expect(variant).toContain("[data-theme='dark']");
     expect(variant).toContain(":not([data-theme='light']");

@@ -160,7 +160,7 @@ describe('Field around a Textarea', () => {
 });
 
 describe('Field around a Radio Group', () => {
-  it('DS-61 DS-62 names the group and each of its options', async () => {
+  it('DS-33 DS-62 names the group and each of its options', async () => {
     render(
       <Field invalid>
         <FieldTitle>Pace</FieldTitle>

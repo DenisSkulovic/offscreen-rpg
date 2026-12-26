@@ -132,7 +132,7 @@ describe('linked fields', () => {
     },
   );
 
-  it('DS-61 DS-62 Radio Group is named and refused as a group, and each label chooses its option', async () => {
+  it('DS-33 DS-62 Radio Group is named and refused as a group, and each label chooses its option', async () => {
     render(
       <Field invalid>
         <FieldTitle>Place</FieldTitle>

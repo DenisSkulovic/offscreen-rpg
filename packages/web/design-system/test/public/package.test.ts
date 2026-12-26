@@ -70,6 +70,7 @@ describe('public surface', () => {
       'card',
       'alert',
       'skeleton',
+      'spinner',
       'empty',
       'page',
       'loading',
@@ -137,7 +138,7 @@ describe('specimens', () => {
   });
 
   it.fails.each(['button', 'input', 'checkbox', 'switch', 'select'])(
-    'DS-66 the stories of %s show it under the pointer and focused by keyboard',
+    'DS-65 the stories of %s show it under the pointer and focused by keyboard',
     (family) => {
       const source = read(`stories/${family}.stories.tsx`);
       expect(source).toMatch(/export const \w*(Hover|Pointer)/);

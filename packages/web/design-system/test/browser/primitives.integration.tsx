@@ -8,6 +8,11 @@ import {
   Badge,
   Button,
   Checkbox,
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -71,6 +76,11 @@ afterEach(() => {
 
 const token = (name: string) =>
   getComputedStyle(root).getPropertyValue(`--${name}`).trim();
+
+const setForcedColors = (value: 'active' | 'none') =>
+  cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'forced-colors', value }],
+  });
 
 /** The computed color a token resolves to, in the browser's rgb() notation. */
 function resolvedColor(name: string): string {
@@ -446,8 +456,8 @@ function Overlays({ children }: { children?: ReactNode }) {
   );
 }
 
-describe('DS-16 and DS-17 overlays', () => {
-  it('DS-16 a portalled overlay takes the root theme, not the opener area', async () => {
+describe('DS-15 and DS-17 overlays', () => {
+  it('DS-15 a portalled overlay takes the root theme, not the opener area', async () => {
     render(<Overlays />);
     await userEvent.click(screen.getByRole('button', { name: 'Open popover' }));
     const body = await screen.findByText('Popover body');
@@ -590,6 +600,93 @@ describe('DS-58 the parts between and around content', () => {
   );
 });
 
+describe('DS-58 the item that the keyboard has reached', () => {
+  const places = ['Harbor', 'Ferry'];
+  const lists = [
+    {
+      family: 'Select',
+      role: 'option',
+      list: (
+        <Select>
+          <SelectTrigger aria-label="Place">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {places.map((place) => (
+              <SelectItem key={place} value={place}>
+                {place}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ),
+    },
+    {
+      family: 'Combobox',
+      role: 'option',
+      list: (
+        <Combobox items={places}>
+          <ComboboxInput aria-label="Place" triggerLabel="Open" />
+          <ComboboxContent>
+            <ComboboxList>
+              {(place: string) => (
+                <ComboboxItem key={place} value={place}>
+                  {place}
+                </ComboboxItem>
+              )}
+            </ComboboxList>
+          </ComboboxContent>
+        </Combobox>
+      ),
+    },
+    {
+      family: 'Dropdown Menu',
+      role: 'menuitem',
+      list: (
+        <DropdownMenu>
+          <DropdownMenuTrigger>Place</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {places.map((place) => (
+              <DropdownMenuItem key={place}>{place}</DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
+    },
+  ];
+
+  afterEach(async () => {
+    await setForcedColors('none');
+  });
+
+  it.fails.each(
+    lists.flatMap((list) =>
+      (['none', 'active'] as const).map((forced) => ({ ...list, forced })),
+    ),
+  )(
+    'DS-58 alone has the focus outline in a $family, with forced colors $forced',
+    async ({ list, role, forced }) => {
+      await setForcedColors(forced);
+      render(list);
+      await userEvent.tab();
+      await userEvent.keyboard('{ArrowDown}');
+      await expect.poll(() => screen.queryAllByRole(role)).toHaveLength(2);
+      const items = screen.getAllByRole(role);
+      const reached = () =>
+        items.filter((item) => item.hasAttribute('data-highlighted'));
+      if (reached().length === 0) {
+        await userEvent.keyboard('{ArrowDown}');
+      }
+      await expect.poll(() => reached().length).toBe(1);
+      const outlined = items.filter((item) => {
+        const { outlineStyle, outlineWidth } = getComputedStyle(item);
+        return outlineStyle === 'solid' && outlineWidth === '2px';
+      });
+      expect(outlined).toEqual(reached());
+    },
+  );
+});
+
 describe('DS-59 the look under the pointer', () => {
   it.fails('DS-59 an Input looks different under the pointer', async () => {
     root.dataset.motion = 'reduce';
@@ -607,11 +704,6 @@ describe('DS-59 the look under the pointer', () => {
 });
 
 describe('DS-67 the chosen one in forced colors', () => {
-  const setForcedColors = (value: 'active' | 'none') =>
-    cdp().send('Emulation.setEmulatedMedia', {
-      features: [{ name: 'forced-colors', value }],
-    });
-
   beforeEach(async () => {
     await setForcedColors('active');
   });
@@ -690,5 +782,26 @@ describe('DS-68 a text longer than its place', () => {
     root.style.fontSize = '200%';
     render(part);
     expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  });
+
+  it.fails('DS-68 is not cut off in an option of a Select', async () => {
+    await page.viewport(320, 640);
+    root.style.fontSize = '200%';
+    render(
+      <Select items={[{ value: 'a', label: long }]} defaultOpen>
+        <SelectTrigger aria-label="Passage">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="a">{long}</SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+    const option = await screen.findByRole('option');
+    const list = must(
+      option.closest('[data-slot="select-content"]'),
+      'the open list',
+    );
+    expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
   });
 });
