@@ -453,7 +453,7 @@ describe('the Storyteller step', () => {
     return { owner, storyId, storyteller, end };
   }
 
-  it('SP-57 a write whose effect is unknown fails the attempt, and the turn does not continue', async () => {
+  it('SP-279 a write whose effect is unknown fails the attempt, and the turn does not continue', async () => {
     const { owner, storyId, storyteller, end } = await unknownWrite();
     assert.deepEqual(end, { state: 'failed', reason: 'model_failure' });
     assert.equal(storyteller.requests.length, 1);
@@ -521,7 +521,26 @@ describe('the Storyteller step', () => {
     ]);
   });
 
-  it('SP-64 a run stopped from outside records no end, and the next run of its execution decides', async () => {
+  it.fails(
+    'SP-277 an attempt whose work limits are no longer those it was admitted with sends nothing',
+    async () => {
+      const owner = await h.participant();
+      const { attemptId } = await begin(h, owner);
+      const storyteller = h.storyteller(submitting({}));
+      const limits: { steps: number } = h.policy.opening.scripted;
+      const admitted = limits.steps;
+      limits.steps = admitted - 1;
+      try {
+        const end = await h.runAttempt(attemptId, storyteller);
+        assert.equal(end.state, 'failed');
+        assert.equal(storyteller.requests.length, 0);
+      } finally {
+        limits.steps = admitted;
+      }
+    },
+  );
+
+  it('SP-247 a run stopped from outside records no end, and the next run of its execution decides', async () => {
     const owner = await h.participant();
     const { attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({}));
@@ -545,7 +564,7 @@ describe('the Storyteller step', () => {
     assert.deepEqual([state, charged], ['failed', '123']);
   });
 
-  it('SP-64 MEX-27 a call sent by a process that died is settled at its reservation when the cancelled attempt runs again', async () => {
+  it('SP-299 MEX-27 a call sent by a process that died is settled at its reservation when the cancelled attempt runs again', async () => {
     const owner = await h.participant();
     const { attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({}));

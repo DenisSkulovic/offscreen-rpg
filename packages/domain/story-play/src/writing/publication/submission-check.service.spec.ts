@@ -49,7 +49,7 @@ const problemsOf = async (
   return checked.ok ? [] : checked.problems;
 };
 
-it('SP-235 a check reads the captured configuration once, and only for a proposal it can judge', async () => {
+it('SP-234 a check reads the captured configuration once, and only for a proposal it can judge', async () => {
   for (const [input, reads] of [
     [proposal, 1],
     [{ ...proposal, options: 'none' }, 0],
@@ -94,7 +94,7 @@ it('SP-231 a document at hand counts with the text the Library will hold after t
   assert.match(published.join(), tooLong);
 });
 
-it('SP-62 SP-96 the spoiler bound is told at the check, once the Library would take the changes', async () => {
+it('SP-330 the spoiler bound is told at the check, once the Library would take the changes', async () => {
   const secret = {
     ...proposal,
     publish: [{ file: 'f.md', path: 'a.md', spoiler: true }],
@@ -128,7 +128,7 @@ it('SP-61 SP-62 a submission is checked against the workspace’s paths and the 
   );
 });
 
-it('SP-61 SP-194 a file named with a leading slash or "./" is read at its workspace path', async () => {
+it('SP-61 SP-193 a file named with a leading slash or "./" is read at its workspace path', async () => {
   const check = checkOver({});
   for (const file of ['p.md', '/p.md', './p.md']) {
     const texts = await check.readProposalTexts(

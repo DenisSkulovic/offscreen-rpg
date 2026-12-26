@@ -7,7 +7,7 @@ export class ToolCallTally {
   private refusedCalls = 0;
   private submissionRefused = false;
 
-  /** Only a refused submission that was the last work makes a run-out an invalid proposal (SP-46). */
+  /** Only a refused submission that was the last work makes a run-out an invalid proposal (SP-275). */
   get endedOnRefusedSubmission(): boolean {
     return this.submissionRefused;
   }
@@ -24,7 +24,7 @@ export class ToolCallTally {
     this.submissionRefused = toolName === 'submit' && answer === 'recoverable';
   }
 
-  /** A call refused before it ran. A submission among them was not refused on its content (SP-46). */
+  /** A call refused before it ran. A submission among them was not refused on its content (SP-275). */
   countNeverRun(toolName: string): void {
     this.toolCalls += 1;
     this.refusedCalls += 1;

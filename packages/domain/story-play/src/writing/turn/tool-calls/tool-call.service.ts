@@ -64,14 +64,14 @@ interface CallResult {
   readonly committed: boolean;
   /** The kind of the tool that ran; absent where none did. */
   readonly kind?: LocalToolBinding['kind'];
-  /** This copy was cancelled or failed before it did anything, and makes no record (SP-57). */
+  /** This copy was cancelled or failed before it did anything, and makes no record (SP-280). */
   readonly abandoned?: boolean;
 }
 
 /** What one copy of a call answers, unless it is to run again. */
 interface CopyAnswer {
   readonly outcome: ToolOutcome;
-  /** Nothing is recorded of this copy, so its step ends with an error (SP-57). */
+  /** Nothing is recorded of this copy, so its step ends with an error (SP-280). */
   readonly toRunAgain?: boolean;
   /** What the tool of such a copy threw. */
   readonly cause?: unknown;
@@ -176,7 +176,7 @@ export class ToolCallService {
     return bindings;
   }
 
-  /** The error says what kind of thing failed, and holds no content (SP-57, SP-174). */
+  /** The error says what kind of thing failed, and holds no content (SP-281, SP-174). */
   private endWithError({ toolName }: ToolInvocation, cause: unknown): never {
     throw new Error(
       `the tool ${toolName} failed before it had any effect: ${describeCause(cause)}`,

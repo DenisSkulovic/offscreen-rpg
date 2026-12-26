@@ -179,7 +179,7 @@ export class SpendingService {
     });
   }
 
-  /** Settles the model calls the attempt never saw the end of (SP-64). */
+  /** Settles the model calls the attempt never saw the end of (SP-299). */
   async settleOpenCalls(
     { tx, financeLock }: FundedTransaction,
     attempt: AttemptSpending,

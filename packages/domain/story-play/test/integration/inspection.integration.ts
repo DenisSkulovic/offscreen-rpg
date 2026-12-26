@@ -135,7 +135,7 @@ describe('development inspection', () => {
     assert.ok((drafts[1]?.revision ?? 0) > (drafts[0]?.revision ?? 0));
   });
 
-  it('SP-163 SP-140 SP-92 tool calls keep the order they were recorded in when the clock stepped back between them', async () => {
+  it('SP-328 SP-140 SP-92 tool calls keep the order they were recorded in when the clock stepped back between them', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await inspectedOpening(h, owner);
     const end = await h.runAttempt(
@@ -235,7 +235,7 @@ describe('the preview of model output', () => {
     await h.cleanup();
   });
 
-  it('SP-204 once the story is erased, neither an open preview nor a new one gives any of its words', async () => {
+  it('SP-320 once the story is erased, neither an open preview nor a new one gives any of its words', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await inspectedOpening(h, owner);
     const inspection = inspectionOf(h, owner);

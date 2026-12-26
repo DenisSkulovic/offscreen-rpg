@@ -6,7 +6,7 @@ import { PublicationRepository } from './publication.repository.js';
 
 const LIBRARY = '00000000-0000-4000-8000-000000000004';
 
-it('SP-96: the spoiler-sensitive documents a Library has had are counted, none as zero', async () => {
+it('SP-330: the spoiler-sensitive documents a Library has had are counted, none as zero', async () => {
   for (const [answer, held] of [
     [[{ n: 3 }], 3],
     [[], 0],

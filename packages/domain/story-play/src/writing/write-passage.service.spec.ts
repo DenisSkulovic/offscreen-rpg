@@ -252,7 +252,7 @@ it('SP-255 the calls the turn refused are written when it ends', async () => {
   );
 });
 
-it('SP-52 SP-223 an attempt whose configuration changed fails without a turn', async () => {
+it('SP-223 an attempt that fails before its turn still has its span, and calls no model', async () => {
   const { end, done } = await write({ sameConfiguration: false });
   assert.deepEqual(end, { state: 'failed' });
   assert.deepEqual(done, [
@@ -306,7 +306,7 @@ it('SP-64 SP-131 an attempt withdrawn before its turn reads and sends nothing, a
   ]);
 });
 
-it('SP-64 a run stopped from outside before its turn records no failure and ends with the reason it was stopped with', async () => {
+it('SP-247 a run stopped from outside before its turn records no failure and ends with the reason it was stopped with', async () => {
   const reason = new Error('the Worker shuts down');
   const { service, execution, done, signals } = composed({
     runAborted: reason,
@@ -327,7 +327,7 @@ it('SP-64 a run stopped from outside before its turn records no failure and ends
   assert.deepEqual(turnSpans(), []);
 });
 
-it('SP-64 a withdrawn attempt is recorded as cancelled, also when its run is stopped from outside', async () => {
+it('SP-301 a withdrawn attempt is recorded as cancelled, also when its run is stopped from outside', async () => {
   const { end, done } = await write({
     withdrawn: true,
     runAborted: new Error('the Worker shuts down'),

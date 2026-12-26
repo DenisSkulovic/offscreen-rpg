@@ -40,7 +40,7 @@ export function isLiveAt(
   return version.toEdition === null || version.toEdition > edition;
 }
 
-/** Each version at the first passage published with it, or at 0 before the first passage (SP-96). */
+/** Each version at the first passage published with it, or at 0 before the first passage (SP-307). */
 export function placeVersions(
   versions: readonly {
     readonly versionId: string;

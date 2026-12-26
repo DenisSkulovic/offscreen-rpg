@@ -96,7 +96,7 @@ Constrained by [authorization](../../../docs/system/identity-and-access.md#autho
   It is opened anew when that attempt changes, without hiding the evidence. (for SWB-P6)
 - **SWB-36** The preview is labelled provisional and never shown as a result; a preview of another attempt is ignored. (for SWB-P4)
 - **SWB-30** After a gap in its numbers the preview shows as interrupted for that model step.
-  Numbers that begin again with another step or another try are no gap ([SP-251](../../domain/story-play/REQUIREMENTS.md#development-inspection)).
+  Numbers that begin again with another step or another try are no gap ([SP-149](../../domain/story-play/REQUIREMENTS.md#development-inspection)).
   Without the second, every new step would show as an interruption. (for SWB-P4)
 - **SWB-37** A new try replaces the earlier text of its step, and a text without the first piece of its step says that earlier text is missing. (for SWB-P4)
 - **SWB-38** One status that stays on the page says what the preview lacks, so that a change is announced.

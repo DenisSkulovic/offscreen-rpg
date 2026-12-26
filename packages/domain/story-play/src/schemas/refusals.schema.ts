@@ -1,8 +1,9 @@
-/** The refusals that prove the refused command started nothing (SP-39), each with its HTTP status. */
+/** The refusals that prove the refused command started nothing (SP-272), each with its HTTP status. */
 export const PROVING_STATUS = {
   invalid_request: 400,
   allowance_used_up: 402,
-  // Only for a command sent for the first time: a start sent again may have been admitted before.
+  // Only for a command sent for the first time: a start, choice or retry sent
+  // again may have been admitted before its participant lost the story.
   not_found: 404,
   already_chosen: 409,
   out_of_date: 409,

@@ -64,7 +64,7 @@ it('SP-54 a passage of this story is read by its number, from the offset asked f
   });
 });
 
-it('SP-57 a passage that is not there is refused with what to do', async () => {
+it('SP-285 a passage that is not there is refused with what to do', async () => {
   const { outcome } = await read({ number: 9 });
   assert.ok(outcome.kind === 'recoverable');
   assert.equal(outcome.code, 'not-found');

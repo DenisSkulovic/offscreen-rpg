@@ -31,7 +31,7 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 - **MEX-P3** **Every cost is recorded at once, and set right later.** What a call or an image cost is recorded when it ends, also when its result is of no use. A cost that nobody stated is an estimate, never nothing, and the estimate for a call or an image is replaced by the supplier's own figure once that can be read.
   For: [an unknown cost is estimated, and failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [unknown is never zero](../../../docs/system/financial-integrity.md#invariants).
 - **MEX-P4** **Paid work is not thrown away.** The usable answer of a model call is kept together with its cost and given again when it is asked for again, and a short disturbance loses neither an answer nor an image that was paid for. An answer that is broken, cancelled or without a recorded cost never carries the work on.
-  For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [terminal output is validated](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-66, SP-173).
+  For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [terminal output is validated](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-58, SP-332).
 - **MEX-P5** **It comes to an end, and says how.** A call or an image ends with its result or as failed for a stated reason, and one whose outcome is not known says so. After a crash, a lost answer or a busy database it can be run again or closed from its record, so that nobody waits for ever and the money of work that may have been sent does not stay held.
   For: [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [refusals and recovery](../../../docs/system/financial-integrity.md#required-behavior), [writing paused, failed and illustration states](../../../docs/product/experience/reading-and-choosing.md#states), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-110, SP-115, SP-215, SP-221).
 - **MEX-P6** **The right image, or none.** The consumer is given an image only when it is complete, not flagged by the supplier, accounted for and still wanted, and later reads back exactly the image that was stored or learns why it cannot.
@@ -200,11 +200,11 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51, MEX-169 to MEX-188 and MEX-193 hold fo
 - **MEX-70** Only an answer or proposals, with confirmed cleanup and no cancellation (neither the abort signal nor the consumer's `admit` in the settlement transaction), are kept as the call's accepted result. (for MEX-P4)
 - **MEX-71** Any other result settles the call as failed: `deadline` when the step reached its cutoff, `cancelled` when it was cancelled, and `model_failure` otherwise. (for MEX-P5)
 - **MEX-72** When a call ends as `cancelled`, its unused result is returned to the consumer.
-  Without it, the consumer could not record which proposed tool calls never ran (SP-57). (for MEX-P9)
+  Without it, the consumer could not record which proposed tool calls never ran (SP-250). (for MEX-P9)
 - **MEX-16** The accepted result is stored in the call's scope in the transaction that settles its cost.
   Without it, a crash between the two could leave a cost without its answer. (for MEX-P4)
 - **MEX-192** The accepted result is stored together with the provider-reported token counts of its step. (analysis)
-  Without them, a replayed step would count as the most it could have used, and its turn would end early (SP-201). (for MEX-P4)
+  Without them, a replayed step would count as the most it could have used, and its turn would end early (SP-332). (for MEX-P4)
 - **MEX-73** If Usage refuses a settlement, no result is kept: the call answers `held` and stays open for MEX-18. (for MEX-P3, MEX-P4)
 
 **Delivery, replay and recovery.** Constrained by [a result is delivered only after the operation is clear](../../../docs/system/financial-integrity.md#required-behavior).
@@ -247,7 +247,7 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51, MEX-169 to MEX-188 and MEX-193 hold fo
 - **MEX-194** A call built from an agent step allows as many output tokens as the smaller of the limit its quote is priced at and what the turn has left.
   Without it, a long answer could cost far more than was held for it. (for MEX-P2)
 - **MEX-79** `generateStep` calls the consumer's `onResult` with each call result.
-  Without it, the consumer would not learn why a step failed, nor which tool calls never ran (SP-57). (for MEX-P5, MEX-P9)
+  Without it, the consumer would not learn why a step failed, nor which tool calls never ran (SP-250). (for MEX-P5, MEX-P9)
 - **MEX-80** `generateStep` gives failed and unsent-exhausted calls as the observation the turn treats as failed, and a `held` answer as the one it treats as unknown. (for MEX-P5)
 - **MEX-81** A call proven unsent is retried at most three times within one run of its step; when the consumer runs the step again, they count anew. (for MEX-P11)
 - **MEX-82** One agent turn runs per operation: the step number is the call's ordinal, so running a step again under the same operation is a replay of its call. (for MEX-P1)
