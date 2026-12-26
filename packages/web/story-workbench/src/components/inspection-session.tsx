@@ -81,7 +81,7 @@ interface PanelContentProps {
   steps: InspectionEvidence['steps'];
   loading: string;
   failure: string;
-  /** Shown once the steps are read. A failure hides them on purpose (SWB-16). */
+  /** Shown once the steps are read. A failure hides them on purpose (SWB-39). */
   children: ReactNode;
 }
 

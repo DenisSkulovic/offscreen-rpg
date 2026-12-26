@@ -71,7 +71,7 @@ export function WorkbenchShell({
   );
 }
 
-/** Keeps a defect in the panels away from the player's page (SWB-4). */
+/** Keeps a defect in the panels away from the player's page (SWB-31). */
 const SessionBoundary = catchError((_props: object, { error }) => (
   <DefectNotice title="The developer panels cannot be shown." error={error} />
 ));
