@@ -12,7 +12,7 @@ Consumers: `@offscreen/web`, which imports the theme, and the web packages `admi
 
 ## Promises
 
-- **DS-P1** **Everybody can read it.** Text stands out from what is behind it, grows to the size that a person needs, and is not cut off in a narrow window. Color is never the only sign of anything. In a narrow window, a very long label can still widen the page or be cut off.
+- **DS-P1** **Everybody can read it.** Text stands out from what is behind it, grows to the size that a person needs, and is not cut off in a narrow window. Color is never the only sign of anything. The reached item of an open list still shows by color alone. In a narrow window, a very long label can still widen the page or be cut off.
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [reading at any width](../../../docs/product/experience/reading-and-choosing.md#accessibility), [the archive](../library/REQUIREMENTS.md) (LW-P7).
 - **DS-P2** **Everybody can operate it.** Every control works by keyboard, shows where the keyboard is, is large enough to hit, and tells a screen reader what it is and what state it is in. A few parts do not do all of this yet; the statements marked as not built name them.
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [the archive](../library/REQUIREMENTS.md) (LW-P7).
@@ -30,7 +30,7 @@ Consumers: `@offscreen/web`, which imports the theme, and the web packages `admi
   For: [a look that repeats has one component](../../../.agents/rules/web-interface.md#using-the-design-system), [WCAG 2.2, consistent identification](https://www.w3.org/TR/WCAG22/#consistent-identification).
 - **DS-P9** **A page loads only what it needs.** Cards, notices, page frames and the placeholders of a wait send no program code to the browser, and a page carries only the parts that it uses.
   For: [less JavaScript first](../../../.agents/rules/web-interface.md#performance).
-- **DS-P10** **Any screen can be built from it.** Whoever builds a screen gets finished parts, can rely on their names, place them and add to their look. The parts know nothing of stories, accounts or servers, and keep nothing.
+- **DS-P10** **Any screen can be built from it.** Whoever builds a screen gets finished parts, can rely on their names and place them. The parts know nothing of stories, accounts or servers, and keep nothing.
   For: [the web family](../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages), [New Story and the shelf](../stories/REQUIREMENTS.md), [the story screens](../story-play/REQUIREMENTS.md).
 
 ## Interface
@@ -155,8 +155,7 @@ Constrained by [accessibility](../../../docs/product/policies/accessibility.md#r
 - **DS-20** Each interactive family follows the [WAI-ARIA pattern](https://www.w3.org/WAI/ARIA/apg/patterns/) that the [family table](README.md#public-contract) names for it: its roles, states and properties, and its keyboard interaction. (for DS-P2)
 - **DS-22** Everything that can have the focus, except the parts of DS-58, shows a solid outline of 2 px in `ring`, set off from it, when the keyboard brings the focus there, and a caller's `className` does not remove it.
   A group around an input (Input Group, the chips of Combobox) draws it itself ([SC 2.4.7](https://www.w3.org/TR/WCAG22/#focus-visible)). (for DS-P2)
-- **DS-23** Everything that can be pressed, except the handle of DS-58, is at least 24 × 24 CSS px.
-  A smaller one is activated by its label as well, and a circle of 24 px around its middle overlaps nothing else that can be pressed ([SC 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)). (for DS-P2)
+- **DS-23** Everything that can be pressed, except the handle of DS-58, is at least 24 × 24 CSS px, or, where smaller, is activated by its label as well, and a circle of 24 px around its middle overlaps nothing else that can be pressed ([SC 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)). (for DS-P2)
 - **DS-58** The handle between two panes meets DS-22 and DS-23, and the inside of a Scroll Area DS-22.
   The item that the keyboard has reached in a list of Select, Combobox or Dropdown Menu shows it as DS-22 says, also in forced-colors mode. (not built) (for DS-P2)
 - **DS-24** Each interactive family looks different when idle, focused by keyboard, disabled and invalid (`aria-invalid`), and one that can be chosen also when it is checked or selected.
@@ -166,7 +165,7 @@ Constrained by [accessibility](../../../docs/product/policies/accessibility.md#r
 - **DS-67** In forced-colors mode the chosen tab of Tabs and the current page of Pagination stay visible too. (not built) (for DS-P1, DS-P2)
 - **DS-25** A disabled control does nothing when it is pressed, by pointer or keyboard, and tells assistive technology that it is disabled.
   A Button that a disabled `fieldset` disables looks disabled too. (for DS-P2)
-- **DS-35** At a width of 320 CSS px, with text at 200 % and with the [spacing of WCAG](https://www.w3.org/TR/WCAG22/#text-spacing), no component, except those of DS-68, clips, shortens or overlaps its text or hides a control; the content wraps, and only a Table (DS-51) scrolls sideways ([SC 1.4.4](https://www.w3.org/TR/WCAG22/#resize-text), [1.4.10](https://www.w3.org/TR/WCAG22/#reflow)). (for DS-P1)
+- **DS-35** At a width of 320 CSS px, with text at 200 % and with the [spacing of WCAG](https://www.w3.org/TR/WCAG22/#text-spacing), no component, except those of DS-68, clips, shortens or overlaps its text or hides a control; the content wraps and the page scrolls only downwards ([SC 1.4.4](https://www.w3.org/TR/WCAG22/#resize-text), [1.4.10](https://www.w3.org/TR/WCAG22/#reflow)). (for DS-P1)
 - **DS-68** At that width and text size, a label longer than its place wraps inside a Badge, a tab, the trigger or an option of a Select and a Button of any size, is not cut off, and does not widen the page. (not built) (for DS-P1)
 - **DS-34** Every component passes `ref`, native attributes and event handlers on to its native element, and `className` too; a `className` that is a function receives the state of the component.
   A Button is of `type="button"` unless the caller says otherwise.
@@ -202,9 +201,9 @@ What opens above the page is a Dialog, Alert Dialog, Sheet, Popover, Dropdown Me
 
 ### Fields
 
-- **DS-33** In a Field, FieldLabel names and activates the one control in it, and FieldDescription, then FieldError, describe it, without an identifier from the caller.
+- **DS-33** In a Field, FieldLabel names and activates its one control, and FieldDescription, then FieldError, describe it, without an identifier from the caller.
   It holds for Input, Textarea, Select, Combobox, Checkbox and Switch, also with an identifier of its own.
-  Around a Radio Group, FieldTitle names the group, and each FieldItem links an option to its FieldLabel. (for DS-P2)
+  A Radio Group is described alike, FieldTitle names it, and each FieldItem links an option to its FieldLabel. (for DS-P2)
 - **DS-62** A control in a Field is exposed as invalid exactly while the caller says so and it is not disabled; the browser's own validation never marks it.
   FieldError then appears as an alert beside the description, and does not move the focus. (for DS-P2, DS-P5)
 - **DS-27** A control of Combobox that shows no text (clear, open, remove a chip) takes its name from the caller; without one, or with a blank one, the component throws instead of showing it.
@@ -222,9 +221,9 @@ What opens above the page is a Dialog, Alert Dialog, Sheet, Popover, Dropdown Me
   Without the last, permanent text would interrupt a screen reader. (for DS-P1, DS-P5)
 - **DS-51** While a Table is wider than its place, its container scrolls sideways, by keyboard too, as a focusable `region` with the table's name; while it fits, it is neither a region nor a stop for Tab.
   The name comes from the caller: a TableCaption, `aria-label` or `aria-labelledby`. (for DS-P2)
-- **DS-50** LocalTime shows an instant in English and in the browser's time zone, even a nameless one: a date and time with the zone, or a date alone without.
+- **DS-50** LocalTime shows an ISO instant with its offset, in English and the browser's time zone, even a nameless one: a date and time with the zone, or a date alone without.
   The server and the first drawing show the same text, in UTC with the zone named.
-  Its `<time>` carries the exact ISO value given; an invalid one throws. (for DS-P7, DS-P9)
+  Its `<time>` carries the exact value; an invalid one throws. (for DS-P7)
 
 ### Waiting and failing
 
@@ -256,7 +255,7 @@ A story shows one part in one state, on its own; it is never part of the applica
 
 - **DS-36** Every family has a Storybook story, shown in both schemes, with invented data only.
   There every story, except those of DS-65, passes the automatic check (axe) of the WCAG 2.2 A and AA rules.
-  Without it, nobody would notice that a part became hard to read or to operate. (for DS-P1, DS-P2)
+  Without it, a part that became hard to read or to operate could pass unseen. (for DS-P1, DS-P2)
 - **DS-65** The stories that show several parts together, alone and inside an atmosphere, pass the same check, and the stories of a family show each state of DS-24 and DS-59 that it has. (not built)
   Without it, a control that its surroundings or its state make hard to read would pass unseen. (for DS-P1, DS-P2)
 
@@ -264,7 +263,7 @@ A story shows one part in one state, on its own; it is never part of the applica
 
 - **DS-42** The entry `.` exports at runtime exactly the names under [Offers](#offers), and `./theme.css` is a style sheet and exports no name.
   There is no other entry, and both are source that the host compiles, without a build. (for DS-P10)
-- **DS-19** The entry `.` and the families without a state of their own (Card, Alert, Skeleton, Spinner, Empty, Page, Loading) are no client modules: they are drawn on the server and add no JavaScript to a page. (for DS-P9)
+- **DS-19** The entry `.` and Card, Alert, Skeleton, Spinner, Empty, Page and Loading are no client modules: they are drawn on the server and add no JavaScript to a page. (for DS-P9)
 - **DS-38** No module acts when it is loaded, and `package.json` (`sideEffects`) says so of everything but the style sheets.
   Without that word, the build would send a page every part, used or not. (for DS-P9)
 - **DS-39** The source imports only its declared dependencies and its own files: no `@offscreen/*` package, `next`, server-only module or Node built-in, and no relative path that leaves the package.
@@ -349,8 +348,6 @@ None: the package stores nothing.
 
 - **DS-40** A person's display and accessibility settings outrank the theme of the platform, the identity of a story and the appearance of a scene.
   No appearance of a story removes the visible focus, hides text, clips an option or switches a setting off. (for DS-P3, DS-P4)
-- **DS-69** No screen uses `className` to remove the visible focus, hide text, clip an option or switch a setting off. (inspection)
-  A part cannot prevent it, because it passes `className` on (DS-34). (for DS-P1, DS-P3)
 - **DS-41** The package holds no state but that of a component's own interaction and the mounted warnings (DS-56), asks no server and stores nothing in the browser. (inspection)
   Without it, what a screen shows could outlive the session that it belongs to. (for DS-P10)
 
@@ -381,6 +378,7 @@ None: a part is drawn as its caller asks, or its caller hears of the error.
 
 - Keeping a person's display settings ([AuthN](../../platform/authn/REQUIREMENTS.md), AN-54) and writing them on the root element ([Web](../../../apps/web/REQUIREMENTS.md), WEB-50).
 - Saying which link leads away and what would be lost, sending a command and guarding it against a second one, announcing how it ended, catching a defect, giving LocalTime a valid instant with its offset, making the element of `listRef` able to take the focus, and showing a FirstRead only while there is nothing to show: the screen that uses the part.
+- Keeping a screen's `className` from hiding text or the focus: [the rule for screens](../../../.agents/rules/web-interface.md#using-the-design-system).
 - Parts of the product, such as the reading surface, the options and the journal, and their wording, except the general words "Try again", "Loading…" and "Close": the web feature packages.
 - Making the appearance of a story: the Storyteller. This package only bounds what an appearance may change (DS-15).
 - Families that no screen needs yet, such as a context menu or a tree: they are added on demand ([design system rule](../../../.agents/rules/web-interface.md#maintaining-the-design-system)).

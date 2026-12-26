@@ -20,7 +20,7 @@ Consumers: an operator, and the local development start (`pnpm dev:play prepare`
   For: [a result is shown as it actually is](../../docs/product/policies/operator-authority.md#acting), [unknown outcomes are read, never repeated](../../docs/system/durability-and-recovery.md#required-behavior), [Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md) (STL-P8).
 - **PUB-P4** **A built-in Storyteller can be taken out of use and brought back.** Either is one command for one Storyteller, and says whether it changed anything. Who did it is printed and not recorded yet.
   For: [archive](../../docs/product/storyteller/profiles-and-settings.md#profiles), [Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md) (STL-28, STL-90).
-- **PUB-P5** **No secret is printed.** What the command prints names what is wrong, and never a password, the address of the database or what was sent to it. An address that is typed by mistake as an argument is still repeated.
+- **PUB-P5** **No secret is printed.** What the command prints names what is wrong, and never a password, the address of the database or what was sent to it. An address that is typed by mistake as an argument or a folder is still repeated.
   For: [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
 
 ## Interface
@@ -86,7 +86,7 @@ What an operator does after each line is in the [README](README.md). Every row e
   Without it, a script such as the local development start would go on without a Storyteller. (for PUB-P3)
 - **PUB-9** An unknown command or argument, a missing or too long `--operator`, an empty or too long `--source-ref` and a malformed key are refused with the reason, before anything is read or connected. (for PUB-P2)
 - **PUB-10** If a setting of the database is invalid, the command prints its name, never its value, and changes nothing. (for PUB-P5)
-- **PUB-15** The refusal of an argument names the option or the rule that was broken and never repeats a value that was typed. (not built)
+- **PUB-15** The refusal of an argument or a folder names what is wrong and never repeats a value that was typed. (not built)
   Without it, a database address typed in the wrong place is printed with its password. (for PUB-P5)
 
 ## Services
@@ -127,7 +127,7 @@ None: the command stores nothing itself; [Storyteller](../../packages/domain/sto
 
 ## Invariants
 
-- **PUB-11** No printed line carries a message of the database, a parameter of a query or the address of the database, except an argument that is repeated (PUB-15): at most the error code of the database (SQLSTATE).
+- **PUB-11** No printed line carries a message of the database, a parameter of a query or the address of the database, except a typed value that is repeated (PUB-15): at most the error code of the database (SQLSTATE).
   Only refusals of an argument, of a setting and of the folder are printed as text. (for PUB-P5)
 
 ## Bounds
@@ -170,7 +170,7 @@ None: each key gets its line, or the command ends with an error.
 ### Defects to fix
 
 - **PUB-12:** without a body, a manifest or the folder `profiles`, the line is the text of the file system, and for a field that is not known it is a list of the validator (`src/release-tree/release-tree.service.ts`, `release-tree.rules.ts`).
-- **PUB-15:** an argument that the command does not know, and a key that has not the form of one, are printed as they were typed (`src/command-line.rules.ts`).
+- **PUB-15:** an argument that the command does not know, and a key that has not the form of one, are printed as they were typed (`src/command-line.rules.ts`), and so is a folder that is not there (`src/release-tree/source-file.client.ts`).
 - A released environment has no built-in Storyteller to choose (STL-P4): no image carries this command or `content/storyteller`, and nothing runs it there ([known gaps of the chart](../../infra/kubernetes/charts/storyhand/README.md#known-gaps); [the ready-made prompts](../../packages/domain/content-packages/REQUIREMENTS.md#defects-to-fix) wait for the same).
 - Who took a Storyteller out of use, and why, is not recorded: [Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md), STL-90.
 
