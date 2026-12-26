@@ -1,5 +1,5 @@
 # The release definition (REQUIREMENTS.md, KUB). One environment per file under environments/;
-# charts and templates are identical across environments (KUB-2).
+# charts and templates are identical across environments (KUB-1).
 #   helmfile --environment <env> diff | apply | template
 environments:
   {{- range $file := readDirEntries "environments" }}

@@ -29,7 +29,7 @@ type Objects = readonly KubernetesObject[];
 /** Values that one rendering sets, by their path in the environment file. */
 type Values = Readonly<Record<string, string>>;
 
-/** The environment that is always present; every one renders the same charts (KUB-2). */
+/** The environment that is always present; every one renders the same charts (KUB-1). */
 const ENVIRONMENT = 'kind';
 export const environments = readdirSync(join(root, 'environments'))
   .filter((file) => file.endsWith('.yaml') && file !== 'defaults.yaml')
