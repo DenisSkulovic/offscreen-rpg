@@ -23,6 +23,10 @@
       "types": "./dist/src/pool-metrics/pool-metrics.module.d.ts",
       "default": "./dist/src/pool-metrics/pool-metrics.module.js"
     },
+    "./planned-span": {
+      "types": "./dist/src/spans/planned-span.module.d.ts",
+      "default": "./dist/src/spans/planned-span.module.js"
+    },
     "./agent-tracing": {
       "types": "./dist/src/agent-tracing/agent-tracing.module.d.ts",
       "default": "./dist/src/agent-tracing/agent-tracing.module.js"

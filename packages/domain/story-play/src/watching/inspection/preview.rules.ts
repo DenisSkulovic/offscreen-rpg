@@ -10,6 +10,7 @@ export const PREVIEW_PATTERN = 'preview:*';
 const PREVIEW_CHANNEL = /^preview:([^:]+)$/;
 
 const batchSchema = z.object({
+  step: z.int().positive(),
   from: z.int().positive(),
   to: z.int().positive(),
   text: z.string(),
@@ -26,18 +27,18 @@ export function appendBounded(
   }
 }
 
-/** One batch holds only consecutive pieces, so its numbers never hide a gap (SP-149). */
+/** One batch holds only consecutive pieces of one step, so its numbers never hide a gap (SP-149). */
 export function takeConsecutive(
   first: PreviewBatch,
   following: readonly PreviewBatch[],
 ) {
   let batch = first;
   let count = 0;
-  for (const { from, to, text } of following) {
-    if (from !== batch.to + 1) {
+  for (const { step, from, to, text } of following) {
+    if (step !== batch.step || from !== batch.to + 1) {
       break;
     }
-    batch = { from: batch.from, to, text: batch.text + text };
+    batch = { ...batch, to, text: batch.text + text };
     count += 1;
   }
   return { batch, rest: following.slice(count) };

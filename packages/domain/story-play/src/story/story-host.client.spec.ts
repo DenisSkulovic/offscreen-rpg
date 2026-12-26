@@ -95,13 +95,14 @@ it('SP-111 recovery gets a failed start and a failed lookup as errors', async ()
 it('SP-181 a preview reaches the host, and the answer says whether the host took it', async () => {
   const offered: string[] = [];
   const answer = (client: StoryHostClient): Promise<unknown> =>
-    client.offerPreview('attempt', 'words');
+    client.openPreview('attempt', 2)('words');
   const taking = hostOver({
-    preview: (id, text) => void offered.push(`${id}: ${text}`),
+    preview: (id: string, step: number) => (text: string) =>
+      void offered.push(`${id} ${String(step)}: ${text}`),
   }).client;
   assert.equal(await answer(taking), true);
-  assert.deepEqual(offered, ['attempt: words']);
-  assert.equal(await answer(hostOver({ preview: down }).client), false);
+  assert.deepEqual(offered, ['attempt 2: words']);
+  assert.equal(await answer(hostOver({ preview: () => down }).client), false);
   assert.equal(await answer(hostOver().client), false);
 });
 

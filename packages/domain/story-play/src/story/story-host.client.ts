@@ -56,16 +56,26 @@ export class StoryHostClient {
     return await this.host.lookupExecution(attempt);
   }
 
-  /** A lost preview is never evidence and never changes an attempt (SP-181). */
-  async offerPreview(attemptId: string, text: string): Promise<boolean> {
-    let taken = false;
-    await this.tryBestEffort(async () => {
-      if (this.host.preview !== undefined) {
-        await this.host.preview(attemptId, text);
-        taken = true;
-      }
-    });
-    return taken;
+  /**
+   * One try of a model step: each piece is offered to the host, and the answer says whether it took
+   * it. A lost preview is never evidence and never changes an attempt (SP-181).
+   */
+  openPreview(
+    attemptId: string,
+    step: number,
+  ): (text: string) => Promise<boolean> {
+    let write: ReturnType<NonNullable<StoryHost['preview']>> | undefined;
+    return async (text) => {
+      let taken = false;
+      await this.tryBestEffort(async () => {
+        write ??= this.host.preview?.(attemptId, step);
+        if (write !== undefined) {
+          await write(text);
+          taken = true;
+        }
+      });
+      return taken;
+    };
   }
 
   /**

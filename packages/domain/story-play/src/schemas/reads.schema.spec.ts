@@ -33,14 +33,14 @@ it('SP-148 SP-149 a stream frame is one of the five kinds, a ready one naming it
     { type: 'ready', owner: 'o', storyId: 's' },
     { type: 'changed' },
     { type: 'heartbeat' },
-    { type: 'preview', attemptId: 'a', from: 1, to: 2, text: 'x' },
+    { type: 'preview', attemptId: 'a', step: 1, from: 1, to: 2, text: 'x' },
     { type: 'preview-unavailable' },
   ]) {
     assert.ok(inspectionFrameSchema.safeParse(frame).success);
   }
   for (const frame of [
     { type: 'ready', storyId: 's' },
-    { type: 'preview', attemptId: 'a', text: 'x' },
+    { type: 'preview', attemptId: 'a', from: 1, to: 2, text: 'x' },
     { type: 'changed', storyId: 's' },
     { type: 'done' },
   ]) {

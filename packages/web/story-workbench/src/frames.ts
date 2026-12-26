@@ -6,6 +6,10 @@ import {
 /** Provisional model text of one attempt. It is never replayed and never a result. */
 export interface Preview {
   attemptId: string;
+  /** The model step of the newest piece; pieces are numbered within it. */
+  step: number;
+  /** The text of the steps before it, which a new try of the step starts from again. */
+  before: string;
   /** Above 1, the text before it was never received. */
   firstPiece: number;
   lastPiece: number;
@@ -39,23 +43,52 @@ export function isReadyFor(
   );
 }
 
-/** A gap in the numbered pieces clears the attempt's text (SWB-10); a new attempt starts again. */
+/**
+ * A gap in the numbered pieces of a model step clears the text until another step, or a new try of
+ * one, begins, and a new try replaces the text of the try before it (SWB-30); a new attempt starts
+ * again.
+ */
 export function nextPreview(
   current: Preview | undefined,
   frame: Extract<InspectionFrame, { type: 'preview' }>,
 ): Preview {
-  const { attemptId, from, to, text } = frame;
+  const { attemptId, step, from, to, text } = frame;
+  const alone = {
+    attemptId,
+    step,
+    before: '',
+    firstPiece: from,
+    lastPiece: to,
+    text,
+    interrupted: false,
+  };
   if (current?.attemptId !== attemptId) {
-    return {
-      attemptId,
-      firstPiece: from,
-      lastPiece: to,
-      text,
-      interrupted: false,
-    };
+    return alone;
   }
-  if (current.interrupted || from !== current.lastPiece + 1) {
-    return { ...current, lastPiece: to, text: '', interrupted: true };
+  return step === current.step && from === 1
+    ? startedAgain(current, alone)
+    : followedBy(current, alone);
+}
+
+/** A new try of the step: the text of the steps before it stays. */
+function startedAgain(current: Preview, piece: Preview): Preview {
+  const { before } = current;
+  const firstPiece = before === '' ? piece.firstPiece : current.firstPiece;
+  return { ...piece, before, firstPiece, text: before + piece.text };
+}
+
+/** The next pieces of the same step, or the first of another one. */
+function followedBy(current: Preview, piece: Preview): Preview {
+  const { step, lastPiece } = piece;
+  const sameStep = step === current.step;
+  if (current.interrupted && !sameStep) {
+    return piece;
   }
-  return { ...current, lastPiece: to, text: current.text + text };
+  const before = sameStep ? current.before : current.text;
+  const next = { ...current, step, before, lastPiece };
+  const expected = sameStep ? current.lastPiece + 1 : 1;
+  if (current.interrupted || piece.firstPiece !== expected) {
+    return { ...next, text: '', interrupted: true };
+  }
+  return { ...next, text: current.text + piece.text };
 }

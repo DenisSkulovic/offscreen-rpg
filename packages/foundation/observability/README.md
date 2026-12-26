@@ -13,6 +13,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 - Call `startTelemetry` before the first import of Pino or a framework: it registers the ESM import hook that makes Pino instrumentation work (`esmHook: false` skips it for a bundled host that does not log through Pino from ESM, such as Next standalone).
 - With `traces: true`, `admitSpan` drops spans before export and `spanAttributes` exports only the listed attribute keys, without events or status descriptions: a host whose framework emits its own spans (Web, with Next's) uses both. `fetch: true` adds a client span per `fetch`, carrying its trace context; its own metric is dropped.
 - `withPoolMetrics(database, name)` takes what `@offscreen/db`'s `createDatabase` returns; call it after `startTelemetry`. The SDK keeps exporting the last value of a series it has seen, so a process that closes a pool and lives on still shows that pool's last counts.
+- `createPlannedSpans` (from `./planned-span`) is for work that no single process lives as long as: `plan(key)` in the first step, `under(plan, work)` in each process that does part of it, `write(plan, end)` where the end is known, with the instrumentation scope that the host's `admitSpan` admits.
 - `startAgentTracing` takes the Storyteller vocabulary from `@offscreen/story-play/activities` (`storyTraceVocabulary`); the Worker decides when to start it and supplies the endpoint and key.
 
 ## Tests

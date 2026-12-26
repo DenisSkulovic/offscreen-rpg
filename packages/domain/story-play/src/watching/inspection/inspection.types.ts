@@ -46,8 +46,9 @@ export type InspectionEvent =
     }
   | { readonly type: 'changed' };
 
-/** Output pieces `from` to `to` (inclusive, counted per attempt from 1) joined as `text` (SP-149). */
+/** Output pieces `from` to `to` (inclusive, counted within model step `step` from 1) joined as `text` (SP-251). */
 export interface PreviewBatch {
+  readonly step: number;
   readonly from: number;
   readonly to: number;
   readonly text: string;

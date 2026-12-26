@@ -1,26 +1,22 @@
 import type { PreviewBatch, PreviewPublisher } from './inspection.types.js';
 
-/** Attempts the Worker numbers at once; the oldest is forgotten first. */
-const NUMBERED_ATTEMPTS = 1000;
-
 /**
- * The Worker's end of the preview channel: each piece of an attempt's model output is numbered per
- * attempt from 1 and goes to that attempt's channel as its first and last number and its text
- * (SP-149).
+ * The Worker's end of the preview channel: the pieces of one try of a model step are numbered from
+ * 1, and each goes to its attempt's channel as its step, its first and last number and its text
+ * (SP-251, SP-252).
  */
 export class PreviewPublisherClient {
-  private readonly counts = new Map<string, number>();
-
   constructor(private readonly publisher: PreviewPublisher) {}
 
-  async publish(attemptId: string, text: string): Promise<void> {
-    const number = (this.counts.get(attemptId) ?? 0) + 1;
-    this.counts.delete(attemptId);
-    this.counts.set(attemptId, number);
-    if (this.counts.size > NUMBERED_ATTEMPTS) {
-      this.counts.delete(this.counts.keys().next().value ?? attemptId);
-    }
-    const batch: PreviewBatch = { from: number, to: number, text };
-    await this.publisher.publish(`preview:${attemptId}`, JSON.stringify(batch));
+  openStep(attemptId: string, step: number): (text: string) => Promise<void> {
+    let number = 0;
+    return async (text) => {
+      number += 1;
+      const batch: PreviewBatch = { step, from: number, to: number, text };
+      await this.publisher.publish(
+        `preview:${attemptId}`,
+        JSON.stringify(batch),
+      );
+    };
   }
 }

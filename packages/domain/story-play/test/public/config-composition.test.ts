@@ -15,7 +15,7 @@ it('SP-181 SP-224 the preview and end reports the host gives are used, and none 
     startAttempt: () => Promise.resolve(),
     notify: () => undefined,
   } as const;
-  const preview = () => Promise.resolve();
+  const preview = () => () => Promise.resolve();
   const attemptEnded = () => Promise.resolve();
   const given = composeStoryPlayConfig({ ...host, preview, attemptEnded });
   assert.equal(given.preview, preview);
