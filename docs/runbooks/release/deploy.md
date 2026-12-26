@@ -37,7 +37,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 3. The migrations the build adds are reviewed and compatible with the running version, which keeps running during and after the migration ([rollout](../../system/compatibility-and-delivery.md#rollout)). `<deployed>` is the revision that runs now.
 
    ```sh
-   git diff <deployed> HEAD -- packages/foundation/db/migrations
+   git diff <deployed> HEAD -- tools/db-migrations/migrations
    ```
 
    If a migration is not compatible with the running version, drain first (step 3).

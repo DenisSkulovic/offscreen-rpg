@@ -69,7 +69,7 @@ Intended product operations, kept although nothing calls them yet: create, save,
 
 **Structure and ownership**
 
-- **Direct cross-package reads.** Only the documented read-only joins above (the Stories composite foreign key and Story Play's context metadata). The migrations live in `packages/foundation/db/migrations`, registered by `tools/db-migrations`.
+- **Direct cross-package reads.** Only the documented read-only joins above (the Stories composite foreign key and Story Play's context metadata). The migrations live in `tools/db-migrations/migrations`, generated from that tool's registry.
 
 ## Build and test
 

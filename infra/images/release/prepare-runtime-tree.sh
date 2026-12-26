@@ -47,9 +47,6 @@ for rel in "${CLOSURE[@]}"; do
   mkdir -p "$OUTPUT/$rel"
   cp "$src/package.json" "$OUTPUT/$rel/"
   cp -a "$src/dist" "$OUTPUT/$rel/dist"
-  if [[ -d "$src/migrations" ]]; then
-    cp -a "$src/migrations" "$OUTPUT/$rel/migrations"
-  fi
   if [[ -d "$src/node_modules" ]]; then
     cp -a "$src/node_modules" "$OUTPUT/$rel/node_modules"
   fi

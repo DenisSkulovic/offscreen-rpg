@@ -9,10 +9,7 @@ import { z } from 'zod';
 import { journalEntrySchema, type JournalEntry } from './git-history.ts';
 
 export const toolRoot = path.resolve(import.meta.dirname, '..');
-export const migrationsDir = path.resolve(
-  toolRoot,
-  '../../packages/foundation/db/migrations',
-);
+export const migrationsDir = path.resolve(toolRoot, 'migrations');
 
 const ROOT_ID = '00000000-0000-0000-0000-000000000000';
 const headerSchema = z.object({
