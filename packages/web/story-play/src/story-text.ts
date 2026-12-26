@@ -52,6 +52,10 @@ export function noticeText(code: NoticeCode, again = 'Choose again'): string {
   return NOTICE_TEXT[code];
 }
 
+/** What a notice asks for next after this command; a retry is tried, not chosen (SPW-61). */
+export const againAfter = (command: CommandBody | null) =>
+  command?.kind === 'retry' ? 'Try again' : undefined;
+
 /** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-75). */
 export function illustrationFailureText(error: unknown): string {
   // web-http refuses a malformed request before it sends one.

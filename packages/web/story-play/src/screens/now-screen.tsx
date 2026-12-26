@@ -45,7 +45,7 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
 
   return (
     <Page width="prose">
-      <LiveRegion
+      <Announcements
         story={shown}
         command={command}
         connection={connection}
@@ -67,7 +67,7 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
   );
 }
 
-interface LiveRegionProps {
+interface AnnouncementsProps {
   story: StorySnapshot | undefined;
   command: Command;
   connection: StreamConnection;
@@ -75,37 +75,56 @@ interface LiveRegionProps {
 }
 
 /**
- * The screen's one live region. It says whichever changed last of the story and the request, a lost
- * connection, and a failure that was not there when the page was opened. So nothing is said
- * again because something else came and went.
+ * What there is to say: the story and the request, a lost connection, and a failure that was not
+ * there when the page was opened.
  */
-function LiveRegion({
+function Announcements({
   story,
   command,
   connection,
   isSettled,
-}: LiveRegionProps) {
-  const view = story?.kind === 'story' ? story.view : undefined;
-  const step = view?.continuation;
-  const failed = step?.state === 'failed' ? step : undefined;
+}: AnnouncementsProps) {
+  const failed = failureOf(story);
   const attempt = failed?.retry.attemptId ?? '';
   const [openedOn, setOpenedOn] = useState<string>();
-  if (view && openedOn === undefined) {
+  if (story?.kind === 'story' && openedOn === undefined) {
     setOpenedOn(attempt);
   }
   const request = announcement(story, command, isSettled);
   const lost = connection === 'offline' ? OFFLINE_TEXT : '';
-  // The last one wins where several change at once. A failure is told apart by its attempt, so
-  // two in the same words are two.
-  const sources = [
-    { key: request, words: request },
-    { key: lost, words: lost },
-    failed && openedOn !== undefined && attempt !== openedOn
-      ? { key: attempt, words: stepText(failed) }
-      : { key: '', words: '' },
-  ];
+  const isNewFailure = openedOn !== undefined && attempt !== openedOn;
+  return (
+    <LiveRegion
+      sources={[
+        { key: request, words: request },
+        { key: lost, words: lost },
+        // Told apart by its attempt, so two failures in the same words are two.
+        failed && isNewFailure
+          ? { key: attempt, words: stepText(failed) }
+          : { key: '', words: '' },
+      ]}
+    />
+  );
+}
 
-  const [heard, setHeard] = useState({ keys: ['', '', ''], said: '' });
+function failureOf(story: StorySnapshot | undefined) {
+  const step = story?.kind === 'story' ? story.view.continuation : null;
+  return step?.state === 'failed' ? step : undefined;
+}
+
+/**
+ * The screen's one live region. It says what changed last, the later source where several changed
+ * at once, so nothing is said again because something else came and went.
+ */
+function LiveRegion({
+  sources,
+}: {
+  sources: { key: string; words: string }[];
+}) {
+  const [heard, setHeard] = useState(() => ({
+    keys: sources.map(() => ''),
+    said: '',
+  }));
   const changed = sources.filter(({ key }, index) => key !== heard.keys[index]);
   if (changed.length > 0) {
     setHeard({

@@ -3,7 +3,7 @@
 import { Alert, AlertTitle, Button } from '@offscreen/design-system';
 import type { Command } from '../hooks/use-command';
 import type { StreamConnection } from '../hooks/use-story-events';
-import { noticeText, OFFLINE_TEXT } from '../story-text';
+import { againAfter, noticeText, OFFLINE_TEXT } from '../story-text';
 
 interface StoryProgressProps {
   command: Command;
@@ -17,12 +17,7 @@ export function StoryProgress({ command, connection }: StoryProgressProps) {
     <>
       {notice && (
         <Alert role="alert">
-          <AlertTitle>
-            {noticeText(
-              notice,
-              pressed?.kind === 'retry' ? 'Try again' : undefined,
-            )}
-          </AlertTitle>
+          <AlertTitle>{noticeText(notice, againAfter(pressed))}</AlertTitle>
         </Alert>
       )}
       {status === 'unreadable' && (
