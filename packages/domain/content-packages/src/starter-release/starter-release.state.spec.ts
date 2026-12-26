@@ -13,7 +13,7 @@ const template = (key: string) => ({
 const release = () =>
   new ListedStarterRelease([template('one'), template('two')]);
 
-test('CPK-3 the listing is each template key, version, digest, title and summary, without its text', () => {
+test('CPK-3 CPK-25 the listing is each template key, version, digest, title and summary, without its text', () => {
   assert.deepEqual(release().listTemplates(), [
     {
       key: 'one',
@@ -32,7 +32,7 @@ test('CPK-3 the listing is each template key, version, digest, title and summary
   ]);
 });
 
-test('CPK-4 a key answers its own template, an unknown key nothing, and no pin is resolved', () => {
+test('CPK-4 CPK-25 a key answers its own template, an unknown key nothing, and no pin is resolved', () => {
   assert.deepEqual(release().getTemplate('two'), template('two'));
   assert.equal(release().getTemplate('missing'), undefined);
   assert.equal('resolveTemplate' in release(), false);
