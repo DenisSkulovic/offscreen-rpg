@@ -67,7 +67,7 @@ Constrained by [the current passage](../../../docs/product/experience/reading-an
 - **SPW-1** The screen shows the current published passage in full, as text, in order and paragraph by paragraph, with its title when it has one. (for SPW-P1)
 - **SPW-53** If the text of a passage was erased or cannot be read, the page says which of the two it is.
   Without it, the passage would look empty. (for SPW-P1, SPW-P7)
-- **SPW-2** Every current option appears exactly once, in one group, never clipped or inside a nested scroll; a long passage or enlarged text makes the page grow. (for SPW-P1)
+- **SPW-2** Every current option appears exactly once, with the risk it states, in one group, never clipped or inside a nested scroll; a long passage or enlarged text makes the page grow. (for SPW-P1)
 - **SPW-55** Where the current passage offers no options and the story goes on, the screen offers to read on. (not built) (for SPW-P1)
 - **SPW-27** A new passage and its options replace the old ones together.
   When the participant is reading elsewhere on the page, a discreet **Read new passage** notice appears instead of moving the page; it never takes focus or scrolls by itself. (for SPW-P1)
