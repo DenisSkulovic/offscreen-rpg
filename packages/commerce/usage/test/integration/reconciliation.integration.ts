@@ -152,7 +152,7 @@ test('USG-73 USG-173 two claims at once share the due reads, the longest due fir
   assert.ok(held && held.seconds > 50 && held.seconds <= 60);
 });
 
-test('USG-174 a claim whose caller stopped is due again once its time has passed', async () => {
+test('USG-173 a claim whose caller stopped is due again once its time has passed', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId);
   const attemptId = await authorized(t.db, operationId, 200n);

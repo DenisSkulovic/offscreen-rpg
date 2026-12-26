@@ -80,7 +80,7 @@ test('USG-9 a new allocation holds its whole cap', () => {
   });
 });
 
-test('USG-38 USG-110 an open allocation holds what is reserved and the unreserved rest', () => {
+test('USG-38 USG-6 an open allocation holds what is reserved and the unreserved rest', () => {
   expect(describePosition(OPEN, makeMoney())).toStrictEqual({
     held: 900n,
     settled: 100n,

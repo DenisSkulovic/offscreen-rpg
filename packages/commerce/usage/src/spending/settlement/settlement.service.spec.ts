@@ -136,7 +136,7 @@ test.each([
     entry: { seq: 2, measurements: TOKENS, price_list: PRICES },
   },
 ])(
-  'USG-29 USG-68 USG-147 USG-151 USG-153 USG-165 USG-166 USG-169 USG-170 USG-249 the report $report on the attempt $attempt is recorded with it and in its settlement record',
+  'USG-29 USG-68 USG-147 USG-151 USG-153 USG-165 USG-166 USG-169 USG-249 the report $report on the attempt $attempt is recorded with it and in its settlement record',
   async ({ report, attempt, settled, written, entry }) => {
     const { settlementService, writes, moves } = setup([
       makeAttemptLock(attempt),

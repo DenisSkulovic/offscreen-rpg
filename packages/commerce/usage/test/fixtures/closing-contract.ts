@@ -70,7 +70,7 @@ export function closingContract(start: StartCase): void {
     });
   });
 
-  test('USG-234 USG-58 USG-206 USG-207 USG-208 USG-209 a result is deliverable while its operation is open and none of its calls is, also when a cost is an estimate', async () => {
+  test('USG-234 USG-58 USG-206 USG-207 USG-208 a result is deliverable while its operation is open and none of its calls is, also when a cost is an estimate', async () => {
     const c = await start();
     const operationId = await c.opened();
     await c.estimated(operationId, 'k1');

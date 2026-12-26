@@ -121,7 +121,7 @@ test('USG-260 what the caller’s body throws rolls back and propagates unchange
   expect(statements.at(-1)?.text).toBe('rollback');
 });
 
-test('USG-258 USG-260 an error with a code that is not the database’s propagates as it was thrown', async () => {
+test('USG-257 USG-260 an error with a code that is not the database’s propagates as it was thrown', async () => {
   const foreign = Object.assign(new Error('not the driver'), {
     code: 'invalid_input',
   });

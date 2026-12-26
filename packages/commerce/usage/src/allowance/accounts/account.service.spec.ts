@@ -40,7 +40,7 @@ function setup(script: readonly ExpectedStatement[] = []) {
   return { accountService, db, queries, writes: () => listWrites(queries()) };
 }
 
-test('USG-1 USG-77 the payer is the account of the user, locked until the transaction ends, whatever a freeze says', async () => {
+test('USG-1 USG-197 the payer is the account of the user, locked until the transaction ends, whatever a freeze says', async () => {
   const { accountService, db } = setup([makePayerLock(HELD)]);
 
   const payer = await underLock(db, (tx, fin) =>
@@ -60,7 +60,7 @@ test('USG-76 a user without a paying account is refused as payer', async () => {
   expect(payer).toStrictEqual({ kind: 'refused', code: 'payer_missing' });
 });
 
-test('USG-2 USG-78 USG-79 USG-261 an account is added unless the user has one, no freeze is written, and the user’s account is answered', async () => {
+test('USG-2 USG-78 USG-261 an account is added unless the user has one, no freeze is written, and the user’s account is answered', async () => {
   const { accountService, db, writes } = setup(makeCreation(HELD));
 
   const created = await underLock(db, (tx, fin) =>
