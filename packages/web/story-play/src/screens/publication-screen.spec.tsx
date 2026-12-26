@@ -46,7 +46,7 @@ describe('past passage', () => {
     vi.useRealTimers();
   });
 
-  it('SPW-29 SPW-39 SPW-52 shows its exact text, and its options and their risk as inert text', async () => {
+  it('SPW-29 SPW-52 shows its exact text, and its options and their risk as inert text', async () => {
     server.use(
       http.get(`${API}/passages/3`, () =>
         HttpResponse.json(passage(3, 'The tide is <b>out</b>.')),
@@ -81,7 +81,7 @@ describe('past passage', () => {
   });
 
   it.each(['0', 'first'])(
-    'SPW-24 reads nothing for the passage number %s',
+    'SPW-64 reads nothing for the passage number %s',
     (sequence) => {
       const { client } = render(sequence);
       expect(
@@ -95,7 +95,7 @@ describe('past passage', () => {
     },
   );
 
-  it('SPW-24 SPW-34 SPW-52 a missing passage reads as not available', async () => {
+  it('SPW-64 SPW-79 SPW-52 a missing passage reads as not available', async () => {
     serve(() => problem(404, 'not_found'));
     render();
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -115,7 +115,25 @@ describe('past passage', () => {
     ).toBeInTheDocument();
   });
 
-  it('SPW-24 SPW-52 an outage says what could not be loaded, and is retried by asking', async () => {
+  // Not built: only a read of the story itself ends its refusal.
+  it.fails(
+    'SPW-82 shows the passage again once the server answers it',
+    async () => {
+      serve(() => passage(1, 'Mine again.'));
+      const client = scopedQueryClient();
+      serveStory(() => problem(404, 'not_found'));
+      await client.query(storyViewOptions(OWNER, STORY));
+      render('1', client);
+      await waitFor(() => {
+        expect(
+          client.getQueryData(passageOptions(OWNER, STORY, 1).queryKey)?.kind,
+        ).toBe('passage');
+      });
+      expect(screen.getByText('Mine again.')).toBeInTheDocument();
+    },
+  );
+
+  it('SPW-63 SPW-52 an outage says what could not be loaded, and is retried by asking', async () => {
     let answer: Passage | undefined = undefined;
     serve(() => answer ?? problem(400, 'invalid_request'));
     render();
@@ -141,7 +159,7 @@ describe('past passage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('SPW-24 keeps the passage when a later read fails, and says so', async () => {
+  it('SPW-63 keeps the passage when a later read fails, and says so', async () => {
     let answer: () => Passage | Response = () => passage(1, 'Old words.');
     serve(() => answer());
     const { client } = render();
@@ -156,7 +174,7 @@ describe('past passage', () => {
     expect(screen.getByText('Old words.')).toBeInTheDocument();
   });
 
-  it('SPW-47 offers the request on a past passage, sends its maximum and shows it pending after reading it again', async () => {
+  it('SPW-47 SPW-74 offers the request on a past passage, sends its maximum and shows it pending after reading it again', async () => {
     let past = illustrated({ state: 'none', maximum: '40000' });
     serve(() => past);
     const sent = servePost('passages/1/illustration', () => {
@@ -205,5 +223,6 @@ describe('past passage', () => {
     expect(reads).toBe(2);
   });
 
+  // Not built: Story Play reports no look.
   it.todo('SPW-39 a past passage is shown with what it was published with');
 });

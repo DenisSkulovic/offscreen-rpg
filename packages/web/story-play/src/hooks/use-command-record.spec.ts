@@ -21,7 +21,7 @@ describe('useCommandRecord', () => {
     expect(window.sessionStorage.getItem(RECORD)).toBe('not a record');
   });
 
-  it('SPW-12 clears a record only once the view shows it resolved', async () => {
+  it('SPW-58 clears a record only once the view shows it resolved', async () => {
     window.sessionStorage.setItem(RECORD, JSON.stringify(recorded));
     const { result, rerender } = renderHook(
       (number: number) =>
