@@ -183,12 +183,47 @@ test('PG-8 WAL is archived and base backups are scheduled to object storage', ()
   assert.equal(ofKind(postgres(WITH_BACKUP), SCHEDULED_BACKUP).length, 1);
 });
 
-test('PG-9 backup retention is a value', () => {
+test('PG-9 the operator removes backups by the retention in the values', () => {
   const objects = postgres({
     ...WITH_BACKUP,
     'postgres.backup.retention': '9d',
   });
   assert.match(JSON.stringify(objects), /"retentionPolicy":"9d"/);
+});
+
+test.fails(
+  'PG-20 no backup holds what was erased more than 30 days ago',
+  () => {
+    const stores = postgres(WITH_BACKUP).filter(
+      ({ kind }) => kind === 'ObjectStore',
+    );
+    const days = /"retentionPolicy":"(\d+)d"/.exec(JSON.stringify(stores))?.[1];
+    assert.ok(days, 'the retention is a number of days');
+    // The full backup before the retention's beginning is kept too, and one is taken each day.
+    assert.ok(Number(days) + 1 <= 30, `${days} days and one more`);
+  },
+);
+
+test.todo('PG-10 a new cluster is created from the backups');
+test.todo('PG-13 at most the last 5 minutes are lost with the volumes');
+test.todo('PG-14 a restore makes the database available within 1 hour');
+test.todo(
+  'PG-19 what was erased since is erased again before anybody uses a restore',
+);
+
+test('PG-21 no setting gives up what was confirmed for speed', () => {
+  const { parameters } = clusterOf().postgresql;
+  assert.ok(parameters.max_connections, 'the settings are read');
+  // On is the default of each, and a cluster that names none keeps it.
+  for (const name of ['fsync', 'full_page_writes', 'synchronous_commit']) {
+    assert.equal(parameters[name] ?? 'on', 'on', name);
+  }
+});
+
+test.fails('PG-18 the server does not log a refused row', () => {
+  const { parameters } = clusterOf().postgresql;
+  assert.ok(parameters.max_connections, 'the settings are read');
+  assert.equal(parameters.log_error_verbosity, 'terse');
 });
 
 test('PG-11 the release test runs a query as the runtime role', () => {

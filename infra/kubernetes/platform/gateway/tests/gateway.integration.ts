@@ -68,7 +68,7 @@ test.each([
   ['false', true],
   ['true', false],
 ])(
-  'GW-3 cert-manager is installed unless the cluster provides it: provided %s',
+  'GW-8 cert-manager is installed unless the cluster provides it: provided %s',
   (provided, installed) => {
     const objects = render({ 'certManager.provided': provided });
     const deployments = ofKind(ofRelease(objects, 'cert-manager'), DEPLOYMENT);
@@ -93,6 +93,34 @@ test('GW-5 the dashboard and admin endpoints are not exposed', () => {
     const ports = spec.ports.map((port) => port.name ?? '').join(' ');
     assert.doesNotMatch(ports, /dashboard|admin|traefik/, metadata.name);
   }
+});
+
+test.fails.each(['NodePort', 'LoadBalancer'])(
+  'GW-9 the applications are told the address of the client, not that of a node: %s',
+  (type) => {
+    const services = ofKind(
+      ofRelease(render({ 'gateway.service.type': type }), 'traefik'),
+      SERVICE,
+    );
+    assert.ok(services.length > 0);
+    for (const { metadata, spec } of services) {
+      assert.equal(spec.externalTrafficPolicy, 'Local', metadata.name);
+    }
+  },
+);
+
+test('GW-10 the Gateway writes no record of single requests', () => {
+  const [traefik, ...others] = ofKind(
+    ofRelease(render(), 'traefik'),
+    DEPLOYMENT,
+  );
+  assert.ok(traefik && others.length === 0);
+  const args = traefik.spec.template.spec.containers.flatMap(
+    (container) => container.args,
+  );
+  assert.ok(args.includes('--ping=true'), 'the settings are arguments');
+  // Traefik keeps an access log only when told to; its own log is kept above DEBUG.
+  assert.doesNotMatch(args.join('\n'), /accesslog|log\.level=(debug|trace)/i);
 });
 
 test.fails('GW-7 answers over HTTPS carry Strict-Transport-Security', () => {

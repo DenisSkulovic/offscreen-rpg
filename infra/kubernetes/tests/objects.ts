@@ -60,6 +60,7 @@ const container = z.object({
   name: z.string(),
   image: z.string(),
   command: z.array(z.string()).optional(),
+  args: z.array(z.string()).default([]),
   imagePullPolicy: z.string().optional(),
   env: z
     .array(
@@ -156,6 +157,7 @@ export const SERVICE = {
   name: 'Service',
   spec: z.object({
     type: z.string().optional(),
+    externalTrafficPolicy: z.string().optional(),
     selector: strings,
     ports: z.array(z.object({ name: z.string().optional() })).default([]),
   }),
@@ -258,7 +260,10 @@ export const DATABASE_CLUSTER = {
         }),
       ),
     }),
-    postgresql: z.object({ pg_hba: z.array(z.string()).default([]) }),
+    postgresql: z.object({
+      pg_hba: z.array(z.string()).default([]),
+      parameters: strings,
+    }),
     bootstrap: z.object({
       initdb: z.object({ postInitApplicationSQL: z.array(z.string()) }),
     }),

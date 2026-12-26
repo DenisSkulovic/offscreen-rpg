@@ -213,7 +213,7 @@ describe.each(environments)('every workload of the %s environment', (name) => {
     }
   });
 
-  test('KUB-20 PG-12 volume claims and database clusters are kept when their release is removed', () => {
+  test('KUB-20 volume claims and database clusters are kept when their release is removed', () => {
     const durable = [...ofKind(objects(), VOLUME_CLAIM), ...clusters()];
     assert.ok(durable.length > 0);
     for (const { metadata } of durable) {
