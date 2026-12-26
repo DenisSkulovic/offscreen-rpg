@@ -329,7 +329,7 @@ function overJson<Value>(value: Value): Value {
   return arrived;
 }
 
-it('SP-50 a model step and its answer go through JSON and come back equal', async () => {
+it('SP-242 a model step and its answer go through JSON and come back equal', async () => {
   const made = stepOver({ answer: { kind: 'failed', reason: 'cancelled' } });
   overJson(made.input);
   overJson(await made.generate());

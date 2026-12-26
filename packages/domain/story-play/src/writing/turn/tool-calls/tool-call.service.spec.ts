@@ -692,7 +692,7 @@ function overJson<Value>(value: Value): Value {
   return arrived;
 }
 
-it('SP-50 a call and its answer go through JSON and come back equal', async () => {
+it('SP-242 a call and its answer go through JSON and come back equal', async () => {
   const answer = overJson(
     await serviceOver().service.answerCall(
       overJson(inputOf('read_file', [fileRead('a.md')])),

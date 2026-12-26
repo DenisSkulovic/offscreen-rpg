@@ -246,14 +246,14 @@ it('SP-50 an attempt that could not be bound or committed is an error, and is no
   const unstarted = serviceOver({ boundTo: 'run-1', startedAt: null });
   await assert.rejects(
     unstarted.service.begin(run, writer),
-    /running attempt has no start time/,
+    /bound attempt has no start time/,
   );
 });
 
 it('SP-51 SP-248 an attempt is read for the execution it is bound to, sealed or ended too', async () => {
   for (const state of ['running', 'sealed', 'published', 'failed']) {
     const { service } = serviceOver({ state, boundTo: 'run-1' });
-    const read = await service.readOwned(run);
+    const read = await service.readOwned(run, 'scripted');
     assert.equal(read.executionRef, 'run-1', state);
     assert.equal(read.attemptId, ATTEMPT, state);
   }
@@ -273,7 +273,7 @@ it('SP-51 an attempt of another execution, of none or gone is not read', async (
     { gone: 'at once' },
   ] as const) {
     await assert.rejects(
-      serviceOver(given).service.readOwned(run),
+      serviceOver(given).service.readOwned(run, 'scripted'),
       /not this execution/,
     );
   }

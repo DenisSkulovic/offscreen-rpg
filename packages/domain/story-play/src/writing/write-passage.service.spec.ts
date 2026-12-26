@@ -120,8 +120,8 @@ function composed(answers: Answers) {
   };
   const service = new WritePassageService(
     {
-      readOwned: ({ attemptId, executionRef }) =>
-        answer(['attempt', attemptId, executionRef], attempt),
+      readOwned: ({ attemptId, executionRef }, mode) =>
+        answer(['attempt', attemptId, executionRef, mode], attempt),
       begin: ({ attemptId, executionRef }, requireWriter) => {
         requireWriter('scripted');
         return answer(
@@ -246,7 +246,7 @@ const begin = [
   ['writer', 'scripted'],
   ['begin', 'attempt', 'run-1'],
 ];
-const finishing = ['attempt', 'attempt', 'run-1'];
+const finishing = ['attempt', 'attempt', 'run-1', 'scripted'];
 const preparing = [
   ['permission'],
   ['scope'],
@@ -466,14 +466,15 @@ function overJson<Value>(value: Value): Value {
   return arrived;
 }
 
-it('SP-50 each end of an attempt takes and answers what goes through JSON and comes back equal', async () => {
+it('SP-242 each end of an attempt takes and answers what goes through JSON and comes back equal', async () => {
   const { service } = composed({});
   const execution = { attemptId: 'attempt', executionRef: 'run-1' };
   const prepared = overJson(
     await service.prepare(overJson(execution), new AbortController().signal),
   );
   assert.equal(prepared.kind, 'turn');
-  const input = { ...execution, span: prepared.span, finished: sealed };
+  const { scope: given, span } = prepared;
+  const input = { ...execution, mode: given.mode, span, finished: sealed };
   const end = overJson(await service.finish(overJson(input)));
   assert.deepEqual(end, { state: 'published', passage: 3 });
 });
