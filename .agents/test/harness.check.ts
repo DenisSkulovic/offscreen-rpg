@@ -115,7 +115,7 @@ describe('Entry', () => {
     );
   });
 
-  test('AH-1 AGENTS.md states that the rules stand above existing code, under its own heading', () => {
+  test('AH-38 AGENTS.md states that the rules stand above existing code, under its own heading', () => {
     assert.match(
       source('AGENTS.md'),
       /^## Rules stand above existing code[^\n]*\n\n\S/m,
@@ -194,7 +194,7 @@ describe('Entry', () => {
     assert.equal(brokenLinks(...targets), '');
   });
 
-  test('AH-5 every harness path named in a code span exists', () => {
+  test('AH-4 every harness path named in a code span exists', () => {
     const missing = HARNESS_PAGES.flatMap((page) =>
       [...inlineCode(page), ...codeBlocks(page)]
         .flatMap(
@@ -209,7 +209,7 @@ describe('Entry', () => {
     assert.deepEqual(missing, []);
   });
 
-  test('AH-6 every pnpm script the harness names exists in the root package.json', () => {
+  test('AH-4 every pnpm script the harness names exists in the root package.json', () => {
     const missing = missingScripts(HARNESS_PAGES).filter(
       (call) => !call.includes(': pnpm <'),
     );
@@ -248,7 +248,7 @@ describe('Layers', () => {
     );
   });
 
-  test('AH-10 every knowledge guide opens with the roles and decisions it serves', () => {
+  test('AH-9 every knowledge guide opens with the roles and decisions it serves', () => {
     assert.deepEqual(
       failures(layerFiles('knowledge'), (page) =>
         openingLine(page).startsWith('**For:**'),
