@@ -44,7 +44,7 @@ A participant's story is theirs alone, and an operator acts only within a grant 
 
 ### Operator and developer access
 
-- An operator acts only under exact grants held in trusted configuration, each naming actor, action, subject, environment, purpose and expiry. Holding several grants never yields a power none of them grants. Story ownership, sign-up order, email, provider identity and anything the browser sends confer nothing ([authority comes from grants](../product/policies/operator-authority.md#authority-comes-from-grants)).
+- An operator acts only under exact grants held in trusted configuration, each naming actor, action, subject, environment, purpose and expiry; the subject may be every account only for spending. Holding several grants never yields a power none of them grants. Story ownership, sign-up order, email, provider identity and anything the browser sends confer nothing ([authority comes from grants](../product/policies/operator-authority.md#authority-comes-from-grants)).
 - Before each disclosure or change, the operator's session and every grant used are rechecked. An expired grant refuses at once.
 - Every disclosure is audited before it happens, as [observability and operability](observability-and-operability.md) requires; an operator's change attempt is audited the same way.
 - A subject the operator is not granted looks the same as one that does not exist.

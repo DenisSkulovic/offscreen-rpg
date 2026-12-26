@@ -20,7 +20,7 @@ const accepts = (
 
 const change = { frozen: true, expectedVersion: null, reason: 'why' };
 
-test('AD-16 a freeze command says what to set, against which version and why, and nothing else', () => {
+test('AD-46 a freeze command says what to set, against which version and why, and nothing else', () => {
   assert.ok(accepts(setPlatformFreezeSchema, change));
   assert.ok(
     accepts(setPlatformFreezeSchema, { ...change, expectedVersion: '1' }),
@@ -51,7 +51,7 @@ const state = {
   changedAt: AT,
 };
 
-test('AD-16 a freeze is shown with who, why and when, and a receipt with its version', () => {
+test('AD-11 AD-14 AD-43 a freeze is shown with who, why and when, and a receipt with its version', () => {
   assert.ok(accepts(freezeStateSchema, state));
   assert.ok(
     !accepts(freezeStateSchema, { ...state, reason: 'r'.repeat(1025) }),

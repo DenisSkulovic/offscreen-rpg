@@ -10,7 +10,7 @@ const grantFile = readFileSync(
   'utf8',
 );
 
-test('AD-32 the allowance login may set limits and read figures, and change nothing else', () => {
+test('AD-56 the allowance login may set limits and read figures, and change nothing else', () => {
   const expected = expectedAllowanceRights(grantFile);
   assert.ok(expected.includes('column public.usage_limit.window INSERT'));
   assert.ok(
@@ -57,7 +57,7 @@ test('AD-32 the allowance login may set limits and read figures, and change noth
   assert.ok(!expected.some((line) => line.startsWith('table ')));
 });
 
-test('AD-32 a grant file with anything the check cannot read is refused', () => {
+test('AD-57 a grant file with anything the check cannot read is refused', () => {
   const role = 'game_admin_allowance';
   const base = `GRANT CONNECT ON DATABASE game TO ${role};\nGRANT USAGE ON SCHEMA public TO ${role};\n`;
   const column = `GRANT SELECT (id) ON usage_account TO ${role};`;
@@ -91,7 +91,7 @@ test('AD-32 a grant file with anything the check cannot read is refused', () => 
   }
 });
 
-test('AD-32 LF and CRLF grant files give the same rights', () => {
+test('AD-57 LF and CRLF grant files give the same rights', () => {
   assert.ok(grantFile.includes('\n') && !grantFile.includes('\r'));
   assert.deepEqual(
     expectedAllowanceRights(grantFile.replaceAll('\n', '\r\n')),
@@ -99,7 +99,7 @@ test('AD-32 LF and CRLF grant files give the same rights', () => {
   );
 });
 
-test('AD-32 a control character that could hide a statement is refused', () => {
+test('AD-57 a control character that could hide a statement is refused', () => {
   const role = 'game_admin_allowance';
   const base = `GRANT CONNECT ON DATABASE game TO ${role};\nGRANT USAGE ON SCHEMA public TO ${role};\n`;
   for (const [name, text] of Object.entries({
@@ -121,14 +121,14 @@ test('AD-32 a control character that could hide a statement is refused', () => {
   assert.ok(expectedAllowanceRights(`${base}\t-- indented note\n`));
 });
 
-test('AD-32 the expected lines start with who is connected and what the role may be', () => {
+test('AD-56 the expected lines start with who is connected and what the role may be', () => {
   assert.deepEqual(expectedAllowanceRights(grantFile).slice(0, 2), [
     'connected as game_admin_allowance/game_admin_allowance to game',
     'superuser=f inherit=f createrole=f createdb=f login=t replication=f bypassrls=f connections=2',
   ]);
 });
 
-test('AD-32 anything extra or missing is reported, once', () => {
+test('AD-56 anything extra or missing is reported, once', () => {
   assert.deepEqual(compareRights(['a', 'b', 'b'], ['a', 'c', 'c', 'd']), {
     unexpected: ['c', 'd'],
     missing: ['b'],

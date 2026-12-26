@@ -12,7 +12,7 @@ import {
   values,
 } from '../../test/fixtures/profile.js';
 
-test('AD-4 AD-6 one designation expands into its grants: reading oneself, the Usage and allowance of every account and the platform freeze', () => {
+test('AD-6 one designation expands into its grants: reading oneself, the Usage and allowance of every account and the platform freeze', () => {
   const profile = parseLocalAdminProfile(file(), expected);
   assert.deepEqual(
     profile.grants.map((grant) => [grant.action, grant.resourceUserId]),
@@ -28,7 +28,7 @@ test('AD-4 AD-6 one designation expands into its grants: reading oneself, the Us
   assert.ok(profile.grants.every((grant) => Object.isFrozen(grant)));
 });
 
-test('AD-4 anything that does not match this checkout is refused, without echoing it', () => {
+test('AD-55 anything that does not match this checkout is refused, without echoing it', () => {
   const otherUrl = (change: (url: string) => string) => ({
     ADMIN_DATABASE_URL: change(values.ADMIN_DATABASE_URL),
   });
@@ -79,7 +79,7 @@ test('AD-4 anything that does not match this checkout is refused, without echoin
   );
 });
 
-test('AD-4 The private profile is small and exact: a file that is too large, or has extra or missing keys, is refused', () => {
+test('AD-55 The private profile is small and exact: a file that is too large, or has extra or missing keys, is refused', () => {
   assert.throws(
     () => parseLocalAdminProfile('x'.repeat(64 * 1024 + 1), expected),
     /too large/,
@@ -126,7 +126,7 @@ test('AD-4 the profile gives its own user, designation, expiry and login, and no
   }
 });
 
-test('AD-4 a profile of 64 KiB is read and one byte more is too large', () => {
+test('AD-55 a profile of 64 KiB is read and one byte more is too large', () => {
   const sized = (bytes: number) => `${'x'.repeat(bytes - 1)}\n`;
   assert.throws(
     () => parseLocalAdminProfile(sized(64 * 1024), expected),
@@ -138,7 +138,7 @@ test('AD-4 a profile of 64 KiB is read and one byte more is too large', () => {
   );
 });
 
-test('AD-32 only a regular file of this user with mode 0600 is trusted', () => {
+test('AD-55 only a regular file of this user with mode 0600 is trusted', () => {
   const stat = (mode: number, uid = 1000, file = true) => ({
     isFile: () => file,
     uid,

@@ -524,7 +524,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-245** A limit's identity is never reused for another limit. (inspection) (for USG-P10)
 - **USG-246** When a story is erased or its user loses access, the records of its spending stay ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)). (inspection) (for USG-P10)
 - **USG-247** The database role of the applications can delete nothing of Usage and can rewrite no record of USG-244 ([threat model](../../../docs/architecture/threat-model.md)). (for USG-P10)
-- **USG-248** The database role of the applications can neither write a limit or a limit change nor record a freeze ([AD-32](../../domain/admin/REQUIREMENTS.md#invariants)). (for USG-P6)
+- **USG-248** The database role of the applications can neither write a limit or a limit change nor record a freeze ([AD-59](../../domain/admin/REQUIREMENTS.md#local-setup)). (for USG-P6)
 - **USG-40** A settlement record holds only the provider's identity for the effect, the cost and its basis, the measurements, the price list, who reported it and when, never a prompt, a provider payload or a credential. (for USG-P10)
 - **USG-249** The settlement records that moved money are numbered from 1 in their attempt: the charge, then its correction.
   Without it, a charge or its correction could be recorded twice. (for USG-P2)

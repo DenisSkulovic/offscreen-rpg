@@ -26,11 +26,11 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-test('AD-32 a private regular file is read', () => {
+test('AD-55 a private regular file is read', () => {
   assert.equal(localSetup.readProfile(path, expected).userId, 'owner-1');
 });
 
-test('AD-32 a link to the private file is refused', () => {
+test('AD-55 a link to the private file is refused', () => {
   const link = join(folder, 'link');
   symlinkSync(path, link);
   assert.throws(
@@ -39,7 +39,7 @@ test('AD-32 a link to the private file is refused', () => {
   );
 });
 
-test('AD-32 a file others may read is refused', () => {
+test('AD-55 a file others may read is refused', () => {
   chmodSync(path, 0o640);
   assert.throws(() => localSetup.readProfile(path, expected), /0600/);
 });

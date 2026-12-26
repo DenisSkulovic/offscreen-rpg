@@ -62,7 +62,7 @@ export class ProfilePinService {
       SkillRepository,
       'listByIds' | 'insertBlobs' | 'findBlobs'
     >,
-    /** Absent when the cache is off (STL-52). */
+    /** Absent when the cache is off (STL-48). */
     private readonly builtins?: MemoryCache<ProfileRevisionCapture>,
   ) {}
 
@@ -138,7 +138,7 @@ export class ProfilePinService {
     return capture;
   }
 
-  /** STL-46, STL-47: the name of each revision by its id, in one read; a missing one is an integrity failure. */
+  /** STL-5: the name of each revision by its id, in one read; a missing one is an integrity failure. */
   async readNames(
     db: Executor,
     revisionIds: readonly string[],

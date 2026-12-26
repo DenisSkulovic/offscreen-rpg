@@ -12,7 +12,7 @@ afterAll(async () => {
   await world.close();
 });
 
-test('STL-13 history pages hold every revision once, newest first, though one is added between them', async () => {
+test('STL-13 STL-64 history pages hold every revision once, newest first, though one is added between them', async () => {
   let head = await world.newProfile('u-hist');
   const { profileId } = head;
   for (const n of [2, 3, 4, 5]) {
