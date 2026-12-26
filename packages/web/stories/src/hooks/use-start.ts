@@ -142,7 +142,7 @@ const toLastStart = ({ variables, status, data }: Sending): LastStart | null =>
     : null;
 
 /**
- * The last start, where it was refused after its form was left (STW-21). TanStack keeps it for
+ * The last start, where it was refused after its form was left (STW-77). TanStack keeps it for
  * five minutes from then.
  */
 export function useRefusalLeftBehind(ownerTag: string) {
@@ -158,7 +158,7 @@ export function useRefusalLeftBehind(ownerTag: string) {
 /**
  * Sends a new start, or the recorded one again (STW-16). A lost answer is followed by one read by
  * client key, never an automatic resend. The scope does not cancel the request: its answer still
- * resolves the record (STW-19).
+ * resolves the record (STW-75).
  */
 async function sendOnce(
   client: QueryClient,

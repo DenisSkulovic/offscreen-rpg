@@ -10,7 +10,7 @@ export interface RetryOpening {
   retry: (offered: OfferedRetry) => void;
 }
 
-/** The retry of a failed opening: one request in flight, after which the start is read again (STW-24). */
+/** The retry of a failed opening: one request in flight, after which the start is read again (STW-78, STW-79). */
 export function useRetryOpening(
   ownerTag: string,
   clientKey: string,

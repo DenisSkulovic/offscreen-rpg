@@ -17,7 +17,7 @@ interface UnresolvedStartProps {
   onSendAgain: () => void;
 }
 
-/** Check it, or send that same start again: it can start only once (STW-25). */
+/** Check it, or send that same start again: it can start only once (STW-81). */
 export function UnresolvedStart({
   record,
   status,

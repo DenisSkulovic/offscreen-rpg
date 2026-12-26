@@ -48,7 +48,7 @@ function toWriter(chosen: StorytellerChoice) {
   };
 }
 
-/** A Begin was refused for its Storyteller: the picker says so, not the form (STW-43). */
+/** A Begin was refused for its Storyteller: the picker says so, not the form (STW-63). */
 export const refusesWriter = (last: LastStart | null): boolean =>
   last !== null &&
   !last.resent &&
@@ -80,7 +80,7 @@ export function startUnderWay(
 }
 
 /**
- * What the last start says (STW-48). A refusal of a Begin speaks only for the mode it was sent in;
+ * What the last start says (STW-74). A refusal of a Begin speaks only for the mode it was sent in;
  * that of a start sent again speaks of the earlier start, whatever is chosen. Its maximum is for
  * its own mode only.
  */
