@@ -130,7 +130,7 @@ test('BIL-10 the portal is opened for the Customer, returning to the given URL',
   ]);
 });
 
-test('BIL-16 a subscription is read with its latest invoice', async () => {
+test('BIL-16 BIL-145 a subscription is read with its latest invoice', async () => {
   const { billingStripeClient, fake } = setup();
   const { id } = fake.subscription({
     customer: CUSTOMER,

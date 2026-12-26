@@ -175,7 +175,7 @@ export class CheckoutService {
     }
   }
 
-  /** Asks Stripe whether an open session is complete, expired or still open (BIL-68 to BIL-71, BIL-138). */
+  /** Asks Stripe whether an open session is complete, expired or still open (BIL-68 to BIL-71, BIL-138, BIL-146). */
   async resolveSession(
     operation: Operation,
   ): Promise<CheckoutResult | ExpiredSession> {
@@ -197,7 +197,7 @@ export class CheckoutService {
     return resolvedSession(state, session.url);
   }
 
-  /** What a Checkout Session read from Stripe does to its operation in flight (BIL-20, BIL-68, BIL-91, BIL-92). */
+  /** What a Checkout Session read from Stripe does to its operation in flight (BIL-20, BIL-68, BIL-91, BIL-92, BIL-146). */
   async applySession(
     session: Stripe.Checkout.Session,
   ): Promise<AppliedSession> {

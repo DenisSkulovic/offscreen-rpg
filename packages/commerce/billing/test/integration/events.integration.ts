@@ -110,7 +110,7 @@ test('BIL-18 a sync that started earlier never overwrites a later one, though it
   });
 });
 
-test('BIL-16 BIL-19 BIL-99 BIL-140 a paid invoice shows its subscription and its amounts to the account', async () => {
+test('BIL-16 BIL-19 BIL-99 BIL-140 BIL-143 BIL-144 a paid invoice shows its subscription and its amounts to the account', async () => {
   const world = await openWorld();
   const { userId, invoice } = await world.subscribe();
 

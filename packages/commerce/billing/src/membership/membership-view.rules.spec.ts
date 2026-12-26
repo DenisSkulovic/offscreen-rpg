@@ -82,7 +82,7 @@ test.each([
   },
 );
 
-test('BIL-99 an account that never subscribed is shown without a subscription or an invoice', () => {
+test('BIL-99 BIL-143 BIL-144 an account that never subscribed is shown without a subscription or an invoice', () => {
   const view = accountView(makeFacts(), NOW);
 
   expect(view).toStrictEqual({
@@ -96,7 +96,7 @@ test('BIL-99 an account that never subscribed is shown without a subscription or
   });
 });
 
-test('BIL-99 BIL-105 the current subscription and its invoice are shown as projected, in the shape of the schema', () => {
+test('BIL-99 BIL-105 BIL-143 BIL-144 the current subscription and its invoice are shown as projected, in the shape of the schema', () => {
   const facts = makeFacts({
     subscriptions: [
       makeSubscription({

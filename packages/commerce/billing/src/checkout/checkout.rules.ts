@@ -107,7 +107,7 @@ export function createdSession(
   };
 }
 
-/** What a session settles its operation as, and which subscription to read (BIL-68, BIL-70). */
+/** What a session settles its operation as, and which subscription to read (BIL-68, BIL-70, BIL-146). */
 export function readSession(
   session: Pick<Stripe.Checkout.Session, 'status' | 'subscription'>,
 ): SessionReading {

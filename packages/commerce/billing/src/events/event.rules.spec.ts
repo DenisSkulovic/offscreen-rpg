@@ -67,7 +67,7 @@ test.each([{ attempts: 1 }, { attempts: 9 }])(
 );
 
 test.each([{ attempts: 10 }, { attempts: 11 }])(
-  'BIL-88 BIL-133 an error on attempt $attempts is the last',
+  'BIL-88 an error on attempt $attempts is the last',
   ({ attempts }) => {
     const decision = afterEventError(attempts, FAILURE);
 

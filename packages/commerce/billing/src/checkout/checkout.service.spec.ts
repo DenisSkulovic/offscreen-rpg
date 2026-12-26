@@ -207,7 +207,7 @@ test.each([
   },
 );
 
-test('BIL-5 BIL-51 BIL-52 BIL-53 BIL-54 BIL-55 BIL-57 a new checkout asks for the subscriptions, stores its key and exact request, sends that and answers with its URL', async () => {
+test('BIL-5 BIL-51 BIL-52 BIL-53 BIL-54 BIL-55 BIL-57 BIL-148 a new checkout asks for the subscriptions, stores its key and exact request, sends that and answers with its URL', async () => {
   const { checkoutService, fake, statements } = setup(given.NEW_CHECKOUT);
   vi.setSystemTime(AT.getTime() + 999);
 
@@ -310,7 +310,7 @@ test('BIL-136 after three operations that settled without a session the checkout
   expect(started).toStrictEqual([ANSWER.retryLater]);
 });
 
-test('BIL-68 BIL-69 a completed session succeeds, its subscription is synced and no other starts', async () => {
+test('BIL-68 BIL-69 BIL-146 a completed session succeeds, its subscription is synced and no other starts', async () => {
   const reads = [...given.OPENED, given.SESSION_OPERATION, ticket];
   const script = [...reads, moves('succeeded', 'op_old'), ...given.SYNCING];
   const fake = given.makeStripeWithSession();

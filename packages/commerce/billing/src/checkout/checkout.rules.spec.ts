@@ -62,7 +62,7 @@ test.each([
   },
 );
 
-test('BIL-51 BIL-52 BIL-53 BIL-54 the request is for one of the offer, names the account, returns to the page and expires an hour after the operation', () => {
+test('BIL-51 BIL-52 BIL-53 BIL-54 BIL-148 the request is for one of the offer, names the account, returns to the page and expires an hour after the operation', () => {
   const request = checkoutRequest({
     createdAt: new Date(AT.getTime() + 999),
     customerId: CUSTOMER,
@@ -114,7 +114,7 @@ test.each([
   { status: 'expired', settled: 'expired', subscriptionId: null },
   { status: 'open', settled: undefined, subscriptionId: null },
 ] as const)(
-  'BIL-68 BIL-70 BIL-71 a session read as $status settles its operation as $settled',
+  'BIL-68 BIL-70 BIL-71 BIL-146 a session read as $status settles its operation as $settled',
   ({ status, ...reading }) => {
     const session = { status, subscription: 'sub_1' };
 

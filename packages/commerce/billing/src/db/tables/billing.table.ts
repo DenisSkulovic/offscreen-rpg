@@ -40,7 +40,7 @@ export const billingCustomer = pgTable(
 
 /**
  * One Stripe mutation whose outcome can be lost, committed with its key and exact request
- * before it is sent (BIL-45, BIL-55, BIL-32). At most one in flight per account and kind (BIL-7).
+ * before it is sent (BIL-45, BIL-55). At most one in flight per account and kind (BIL-7).
  */
 export const billingOperation = pgTable(
   'billing_operation',
