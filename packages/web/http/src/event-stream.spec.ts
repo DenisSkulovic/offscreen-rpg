@@ -193,7 +193,7 @@ describe('keepStreamOpen', () => {
     expect(reads).not.toHaveBeenCalled();
   });
 
-  it.fails('WH-31 opens nothing for a caller that has already left', () => {
+  it.fails('WH-38 opens nothing for a caller that has already left', () => {
     keepStreamOpen({
       path: '/api/stories/1/events',
       ownerTag: 'owner-1',

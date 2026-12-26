@@ -348,8 +348,35 @@ describe('OwnerScope', () => {
     },
   );
 
+  // How a feature tells the scope is open; Story Play and Stories resolve with such a word today.
   it.fails(
-    'AW-36 a command that was refused is not said to have perhaps taken effect',
+    'AW-26 a scope ending after a feature recorded an unknown outcome says that it is unknown',
+    async () => {
+      const view = render(
+        scope('a', <Mutation run={() => Promise.resolve('stillUnknown')} />),
+      );
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() => {
+        expect(client.getMutationCache().getAll()[0]?.state.status).toBe(
+          'success',
+        );
+      });
+      view.rerender(
+        scope(
+          'a',
+          <Query id="gone" run={() => Promise.reject(asError(ownerChanged))} />,
+        ),
+      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /may or may not have/i,
+      );
+    },
+  );
+
+  it.fails(
+    'AW-26 a command that was refused is not said to have perhaps taken effect',
     async () => {
       const run = () => Promise.reject(asError(ownerChanged));
       render(scope('a', <Mutation run={run} />));

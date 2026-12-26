@@ -16,11 +16,11 @@ describe('public surface', () => {
     ]);
   });
 
-  it('WH-25 the server entry exports exactly ApiError and requestJson', () => {
+  it('WH-24 the server entry exports exactly ApiError and requestJson', () => {
     expect(Object.keys(server).sort()).toEqual(['ApiError', 'requestJson']);
   });
 
-  it('WH-25 WH-6 the server entry sends the cookie and origin its caller passes', async () => {
+  it('WH-6 the server entry sends the cookie and origin its caller passes', async () => {
     const fetchMock = vi
       .fn<(url: string, init: RequestInit) => Promise<Response>>()
       .mockResolvedValue(new Response('{}', { status: 200 }));

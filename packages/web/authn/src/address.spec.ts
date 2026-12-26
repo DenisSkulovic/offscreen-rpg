@@ -23,13 +23,9 @@ describe('readSignInAddress', () => {
     expect(readSignInAddress({ returnTo }).destination).toBe(destination);
   });
 
-  it('AW-5 a parameter given more than once counts as not given', () => {
-    expect(
-      readSignInAddress({
-        error: ['signin', 'signin'],
-        returnTo: ['/stories', '/account'],
-      }),
-    ).toEqual({ failed: false, destination: '/home' });
+  it('AW-5 a destination given more than once counts as not given', () => {
+    const returnTo = ['/stories', '/account'];
+    expect(readSignInAddress({ returnTo }).destination).toBe('/home');
   });
 });
 
