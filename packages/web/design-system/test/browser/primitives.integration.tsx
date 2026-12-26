@@ -528,8 +528,8 @@ describe('DS-9 and DS-35 text size and reflow', () => {
   });
 });
 
-describe('DS-40 preferences outrank story styling', () => {
-  it('DS-40 the root motion setting stops a story area animation and keeps focus visible', async () => {
+describe('DS-40 preferences outrank the styling of content', () => {
+  it('DS-40 the root motion setting stops an animation in an area of content and keeps focus visible', async () => {
     root.dataset.motion = 'reduce';
     render(<Overlays />);
     await userEvent.click(screen.getByRole('button', { name: 'Open dialog' }));
