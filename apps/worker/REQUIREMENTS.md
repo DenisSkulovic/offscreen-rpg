@@ -44,7 +44,7 @@ Statements under this heading hold for every role and every source. How each sou
 - **WRK-16** Startup reports started only after the role has started and every source has begun taking units.
 - **WRK-17** Readiness is true only while the process has started, every source is taking units and no shutdown has begun.
 - **WRK-18** One owner in the process handles SIGTERM and SIGINT. (inspection)
-- **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source takes a further unit. Units in flight then have until the drain deadline to finish.
+- **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source asks its transport for a further unit. Units in flight then have until the drain deadline to finish. A unit that the transport still hands to a request that was open at the signal is not lost: it is finished within the drain, or the transport offers it again (WRK-7).
 - **WRK-20** The drain deadline exceeds the longest execution time bound (WRK-10) of the role's units; a shorter deadline is refused at startup.
 - **WRK-21** At the drain deadline, the units still in flight are cancelled and given a further bounded time to settle, after which the process stops them. A unit not acknowledged by then is offered again by its transport (WRK-7).
 - **WRK-22** When the sources have stopped, the process closes its health surface, its role's resources and its transport connections, then flushes telemetry, then exits.
@@ -155,6 +155,8 @@ How each hosted transport meets the host statements. A source is written here wi
 
 - **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Target: a live route requires a named deployment. Decides: the tech lead, how. Waits: WRK-48, WRK-67 to WRK-70.
 - **Defect:** a rollout of a new build leaves no Worker of the old one, so a turn that outlives the drain waits until the limit of its execution ([WL-36, the chart's](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)).
+- **Defect:** WRK-48 demands a prebuilt Workflow bundle for a release and nothing builds one, so nothing ensures that such a bundle holds the failure converter ([TP-9](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#failures)). Decides: the tech lead, how. Waits: WRK-48.
+- **Defect:** one try of Story Play's recovery pass may last 10 minutes, longer than the default drain deadline and than the smallest one the role accepts, so WRK-20 does not hold for it. Decides: the tech lead, how. Waits: WRK-20.
 
 ## Services
 
