@@ -12,13 +12,13 @@ Consumers: `@offscreen/library-web` (the story archive).
 
 ## Promises
 
-- **DV-P1** **A document does nothing by itself.** Whatever the Storyteller wrote, showing it runs nothing, contacts nobody and leaves nothing behind in the browser. Only a link that the reader follows leads anywhere, and only to a place outside the product or within the same document.
+- **DV-P1** **A document does nothing by itself.** Whatever the Storyteller wrote, showing it runs nothing, contacts nobody and leaves nothing behind in the browser. Only a link that the reader follows leads anywhere, and only to a web address or within the same document.
   For: [model output is untrusted](../../../docs/system/security-boundaries.md#trust-boundaries), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story).
 - **DV-P2** **Everyone can read it.** A document can be read and its links followed by keyboard, with a screen reader, in a narrow window, with large text and in the reader's own colors. Text in a script that runs from right to left is not shown in its own direction yet.
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [settings](../../../docs/product/experience/settings.md#personal-settings).
-- **DV-P3** **Nothing is left out in silence.** Where a picture, the rest of a longer document or the text itself is not shown, the viewer says so. Words inside or beside raw HTML are still lost without a word, which is a defect.
+- **DV-P3** **No words go missing in silence.** Where a picture, the rest of a longer document or its whole text is not shown, the viewer says so. Words inside raw HTML are still lost without notice, which is a defect. A link that is refused keeps its words, but not the address it led to.
   For: [nothing hides text](../../../docs/product/policies/accessibility.md#invariants), [loading and errors are shown as such](../../../docs/product/experience/story-context.md#states), [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-P1).
-- **DV-P4** **One part shows every document.** A web package shows a document with this part alone, and the page that the server sends already holds the text.
+- **DV-P4** **Ready for any page.** Any page of the product can show a document with this part and needs nothing else for it. The text comes with the page and does not wait for scripts.
   For: [library-web](../library/REQUIREMENTS.md) (LW-10), [the only Markdown renderer](../../../.agents/rules/web-interface.md#untrusted-content-and-the-browser).
 
 ## Interface
@@ -43,13 +43,13 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
 ### Untrusted content
 
 - **DV-1** Raw HTML in a Markdown body never becomes markup and never runs; plain-text mode shows the body exactly as given, markup included. (for DV-P1, DV-P3)
-- **DV-18** Words that stand inside or beside raw HTML in a Markdown body, or that only look like it, such as `<The Tower>`, are shown as text. (not built) (for DV-P3)
+- **DV-18** Raw HTML in a Markdown body, its tags and comments included, and words that only look like it, such as `<The Tower>`, are shown as the text they are. (not built) (for DV-P3)
 - **DV-2** The viewer makes no network request: an image is shown as its alternative text, marked as an image, and never loaded.
   Without it, the address of a picture could tell somebody outside that the document is being read. (for DV-P1, DV-P3)
 - **DV-3** Only an absolute `https:` link, or a fragment link within the document, is a link; any other target (another scheme, a relative or malformed URL) renders as plain text.
-  Without it, a click could run a script, or open a page of the product that the text chose. (for DV-P1)
+  Without it, a click could run a script. (for DV-P1)
 - **DV-4** An external link opens in a new browsing context without a referrer and without access to the opening page.
-  Without it, the page outside could learn where the reader came from, or replace the page behind it. (for DV-P1)
+  Without it, the page outside could learn which site the reader came from, or replace the page behind it. (for DV-P1)
 - **DV-16** The identifiers of a document's headings carry a prefix, so that they never collide with those of the host page.
   Without it, a heading could take the place of a part of the page that is found by its identifier. (for DV-P1)
 
@@ -75,8 +75,8 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
 
 ### Public surface
 
-- **DV-14** The viewer renders completely on the server.
-  Without it, a document would appear only after the page's scripts have run. (for DV-P4)
+- **DV-14** The viewer renders completely on the server, in a Server Component as well as in a Client Component.
+  Without it, a document would appear only after the page's scripts have run, or its renderer would always be sent to the reader's device ([less JavaScript first](../../../.agents/rules/web-interface.md#performance)). (for DV-P4)
 - **DV-15** `@offscreen/document-viewer` exports at runtime exactly `DocumentViewer`, and nothing else.
   Without it, another package could build on a part of the inside. (for DV-P4)
 
@@ -108,7 +108,8 @@ None: the viewer stores nothing (DV-13); its caller holds the text.
 
 - **DV-13** The viewer stores nothing in the browser. (inspection)
   Without it, private text could stay there after the person has signed out. (for DV-P1)
-- **DV-21** The viewer depends on no other `@offscreen` package at runtime, holds no state of its own, and renders in a Server Component as well as in a Client Component. (inspection) (no reason found)
+- **DV-21** The viewer depends on no other `@offscreen` package at runtime and holds no state of its own. (inspection)
+  Without it, a page would take in other parts with it, or could not render it in a Server Component. (for DV-P4)
 
 ## Bounds
 
@@ -144,7 +145,7 @@ None: one call renders one text, and nothing is done beside it.
 
 ### Defects to fix
 
-- **Defect:** what looks like raw HTML vanishes from a Markdown document. "The door to <The Tower> opens." is shown as "The door to opens.", and a whole block of HTML disappears with the words in it. [Nothing may hide text](../../../docs/product/policies/accessibility.md#invariants), and the reader is not told. Recommended: show raw HTML as the text it is. Decides: the tech lead, how. Waits: DV-P3, DV-18.
+- **Defect:** what looks like raw HTML vanishes from a Markdown document. "The door to <The Tower> opens." is shown as "The door to opens.", and a whole block of HTML disappears with the words in it. [Nothing may hide text](../../../docs/product/policies/accessibility.md#invariants), and the reader is not told. Recommended: show raw HTML as the text it is; tags and comments then become visible too. Decides: the tech lead, how. Waits: DV-P3, DV-18.
 - **Defect:** a document in Arabic or Hebrew is laid out as if it ran from left to right, because its paragraphs and lines carry no direction. Decides: the tech lead, when. Waits: DV-P2, DV-19.
 
 ### Questions for the owner
@@ -153,7 +154,7 @@ No question about a person, money or the product was found.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** who needs the fragment and the states? The archive passes a whole text that has arrived, and shows loading and failure itself, so nobody uses the fragment, `loading`, `error`, `empty` or `unavailable`. Recommended: decide it when a long document is first read in parts, and until then keep one owner for each state. Decides: the tech lead. Waits: DV-10 to DV-12.
-- **Needs clarification:** what goes wrong without these? The numbers of the lines, which nobody refers to. The address of an image, which is shown when it has no alternative text and which no statement asks for. And that the viewer stands alone: the rule that a document is safe and accessible does not need it, and today it renders only as part of a Client Component. Recommended: keep the last, since a Server Component sends less JavaScript to the reader. Decides: the tech lead. Waits: DV-20, DV-21.
+- **Needs clarification:** who needs the fragment and the states? The archive needs `empty` and does not use it yet ([LW-35](../library/REQUIREMENTS.md)). It passes a whole text that has arrived, and shows loading, failure and an unavailable document itself, so nobody uses the fragment, `loading`, `error` or `unavailable`. Recommended: decide it when a long document is first read in parts, and until then keep one owner for each state. Decides: the tech lead. Waits: DV-10 to DV-12.
+- **Needs clarification:** what goes wrong without these two? The numbers of the lines, which nobody refers to, and the address of an image, which is shown when it has no alternative text and which no statement asks for. Decides: the tech lead. Waits: DV-20.
 - **Needs clarification:** may a document hold a table? The viewer knows only basic Markdown, so a table is shown as lines with bars. Nobody has looked whether the Storyteller writes tables. Recommended: look at stored documents first. Decides: the tech lead. Waits: a statement about it.
 - **Needs clarification:** is a document readable when only the text is enlarged to 200 %? The page checks of [Web](../../../apps/web/REQUIREMENTS.md) open the archive with a document at 320 pixels and at 200 % zoom, not with larger text alone. Decides: the tech lead. Waits: DV-8.
