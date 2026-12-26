@@ -34,10 +34,14 @@ describe('Passage', () => {
     ).toHaveAttribute('dir', 'auto');
   });
 
+  // Not built: Story Play reports neither a look nor a language.
+  it.todo('SPW-57 keeps the look of the story, and of its scene');
+  it.todo('SPW-81 names the language of its text');
+
   it.each([
     ['erased', 'This passage has been erased.'],
     ['corrupt', 'This passage could not be read.'],
-  ] as const)('SPW-1 never shows %s content as empty', (content, words) => {
+  ] as const)('SPW-53 never shows %s content as empty', (content, words) => {
     render(<Passage passage={{ ...passage(1, ''), content }} />);
     expect(screen.getByText(words)).toBeInTheDocument();
   });

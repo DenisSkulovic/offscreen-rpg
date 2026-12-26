@@ -54,7 +54,7 @@ test('WRK-13: an Activity the SDK could not start is reported from its log recor
   ]);
 });
 
-test('WRK-35: what the SDK logs is written without an error or any content, at info and above', () => {
+test('WRK-35 WRK-75: what the SDK logs is written without an error or any content, at info and above', () => {
   const lines = written();
   const { logger } = install();
   const secret = 'SECRET-TEXT';
@@ -80,7 +80,7 @@ test('WRK-35: what the SDK logs is written without an error or any content, at i
   assert.match(output, /\[INFO\] Worker state changed .*RUNNING/);
 });
 
-test("WRK-35: Temporal Core's records pass through the same logger, with their own time", () => {
+test("WRK-35 WRK-75: Temporal Core's records pass through the same logger, with their own time", () => {
   const lines = written();
   const { installed, logger } = install();
   assert.deepEqual(installed.telemetryOptions?.logging, {

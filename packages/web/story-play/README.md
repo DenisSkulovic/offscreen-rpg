@@ -21,13 +21,16 @@ A component is built when a surface needs it: the reading surface, the passage t
 
 ## Development
 
-`pnpm test:unit --filter=@offscreen/story-play-web` runs the specification tests, one beside each file and titled by the `SPW` IDs they prove; a `(not built)` statement waits as a todo in the spec of the file that would show it.
+`pnpm test:unit --filter=@offscreen/story-play-web` runs the specification tests, one beside each file and titled by the `SPW` IDs they prove; the `(not built)` statements are todos or expected failures in the spec of the file that would show them. The package's exports are tested in `test/public/`.
 
-The Now screen has one persistent live region, a polite `role="status"` for received, pending and settled. Refusals, failures and refresh errors are inserted as alerts. They have not been checked with a screen reader. Whether the reader is elsewhere on the page (SPW-27) and the return to a journal entry (SPW-30) are tested in happy-dom only, with a stubbed layout and without Next navigation.
+The Now screen has one persistent live region, a polite `role="status"` for received, pending and settled. Refusals and failed reads are inserted as alerts.
 
 ## Known gaps
 
-- Not built until the provider has them (see the markers): passage titles (SPW-1), reading on and endings (SPW-3, SPW-41), the named refusals of SPW-21, why an opening is blocked (SPW-32) and publication-time presentation (SPW-39). SPW-18 waits for its threshold.
-- A choice or retry whose request never reached the server is never resolved by the story view (SPW-12), so that tab's paid controls stay blocked until the tab is closed. Unlike a start (STW-16, STW-25), the participant cannot explicitly send the same command again under its identity, although its replay would be safe ([SP-22](../../domain/story-play/REQUIREMENTS.md#continuing-a-story)). Changing this is a requirements change to this set, recorded separately by the owner on 2026-12-20.
-- The API does not name a story's language, so a passage has a direction but no `lang`: a screen reader may pronounce it in the wrong language ([owner decision](../../../work/open/frontend-standard/EPIC.md#owner-decisions)).
+- The announcements (SPW-34, SPW-79) were not heard with a screen reader.
+- Whether the reader is elsewhere on the page (SPW-27) and the return to a journal entry (SPW-30) are tested in happy-dom only, with a stubbed layout and without Next navigation.
+- Of SPW-33, `apps/web/e2e/pages/usable.spec.ts` checks the width of 320 pixels, a zoom of 200 % and the keyboard in a browser, with a short passage; long words and reduced motion are not tried.
+- An unexpected failure does not show the request's reference: the package reads only the status and the code of a problem, as the other web packages do.
 - Some tests assert the private storage key.
+
+What is not built, and the defects, are in the [open questions](REQUIREMENTS.md#open-questions).

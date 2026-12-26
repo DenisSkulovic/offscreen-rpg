@@ -10,7 +10,7 @@ describe('address', () => {
     ['1.5', null],
     ['first', null],
     ['', null],
-  ])('SPW-24 the address part %j names the passage %s', (part, number) => {
+  ])('SPW-64 the address part %j names the passage %s', (part, number) => {
     expect(readPassageNumber(part)).toBe(number);
   });
 

@@ -18,7 +18,7 @@ describe('refusals', () => {
     ['writing_unavailable', 503, 'writerUnavailable'],
     ['writing_paused', 503, 'writingPaused'],
   ])(
-    'SPW-13 SPW-16 %s at %i was refused before admission and reads as %s',
+    'SPW-13 SPW-16 SPW-23 %s at %i was refused before admission and reads as %s',
     (code, status, notice) => {
       const error = new ApiError(status, code);
       expect(isDefinitive(error) && refusalNotice(error)).toBe(notice);
@@ -32,11 +32,11 @@ describe('refusals', () => {
     ['a lost answer', new ApiError(0, 'timeout')],
     ['a code the API does not publish', new ApiError(409, 'odd')],
     ['a failure that is no refusal', new Error('boom')],
-  ])('SPW-13 %s leaves the outcome unknown', (_name, error) => {
+  ])('SPW-13 SPW-75 %s leaves the outcome unknown', (_name, error) => {
     expect(isDefinitive(error)).toBe(false);
   });
 
-  it('SPW-24 only a 404 refuses the story', () => {
+  it('SPW-24 SPW-63 only a 404 refuses the story', () => {
     expect(isStoryRefusal(new ApiError(404, 'not_found'))).toBe(true);
     expect(isStoryRefusal(new ApiError(503, 'not_found'))).toBe(false);
     expect(isStoryRefusal(new Error('404'))).toBe(false);

@@ -47,7 +47,7 @@ function query<T>(data: T | undefined) {
 }
 
 describe('poll delay', () => {
-  it('SPW-26 failed reads back off 2, 5 and 10 s, and a success starts again', () => {
+  it('SPW-65 failed reads back off 2, 5 and 10 s, and a success starts again', () => {
     const read = query<StorySnapshot>(writing);
     const delays = [storyPollDelay(read)];
     for (let failure = 0; failure < 3; failure += 1) {
@@ -80,11 +80,11 @@ describe('poll delay', () => {
     ['nothing read yet', undefined],
     ['a refused story', { kind: 'refused' }],
     ['a settled story', { kind: 'story', view: view(passage(1, 'x')) }],
-  ])('SPW-26 does not poll %s', (_name, data) => {
+  ])('SPW-65 does not poll %s', (_name, data) => {
     expect(storyPollDelay(query<StorySnapshot>(data))).toBe(false);
   });
 
-  it('SPW-26 stops polling once the owner is refused', () => {
+  it('SPW-65 stops polling once the owner is refused', () => {
     const read = query<StorySnapshot>(writing);
     read.fail(new ApiError(401, 'unauthenticated'));
     expect(storyPollDelay(read)).toBe(false);

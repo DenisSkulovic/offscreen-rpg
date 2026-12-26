@@ -105,3 +105,5 @@ test('SP-203: a route naming a supplier other than its transport bills through r
 test.todo(
   'WRK-54 WRK-55: the role starts agent tracing and its Activities reach the tracer',
 );
+
+test.todo('WRK-79: a start that fails names what it could not reach');

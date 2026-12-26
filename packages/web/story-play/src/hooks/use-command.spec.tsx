@@ -318,7 +318,7 @@ describe('useCommand: a refusal', () => {
     });
   });
 
-  it('SPW-16 that names a story already moved on stays beside what is there now', async () => {
+  it('SPW-23 that names a story already moved on stays beside what is there now', async () => {
     let shown = first;
     serveStory(() => shown);
     servePost(CHOICE, () => {
@@ -371,7 +371,7 @@ describe('useCommand: an unknown outcome', () => {
     expect(stored()).toBe(record);
   });
 
-  it('SPW-12 clears the record at once when that one read shows the choice admitted', async () => {
+  it('SPW-58 clears the record at once when that one read shows the choice admitted', async () => {
     let shown = first;
     serveStory(() => shown);
     servePost(CHOICE, () => {
@@ -400,7 +400,7 @@ describe('useCommand: an unknown outcome', () => {
     expect(stored()).toBe(record);
   });
 
-  it('SPW-8 a session refusal of the command keeps the record and reads nothing', async () => {
+  it('SPW-13 a session refusal of the command keeps the record and reads nothing', async () => {
     const story = serveStory(() => first);
     servePost(CHOICE, () => problem(401, 'unauthenticated'));
     const { result, client } = await commandOnScreen();
@@ -424,7 +424,7 @@ describe('useCommand: an unknown outcome', () => {
     expect(result.current.command.notice).toBeNull();
   });
 
-  it('SPW-12 a session that ends midway leaves the record for a later check, and reads nothing', async () => {
+  it('SPW-58 a session that ends midway leaves the record for a later check, and reads nothing', async () => {
     const story = serveStory(() => first);
     const scope = new AbortController();
     const answer = held(() => HttpResponse.error());
@@ -444,7 +444,7 @@ describe('useCommand: an unknown outcome', () => {
 });
 
 describe('useCommand: resolving a record', () => {
-  it('SPW-12 clears a record the story read shows resolved', async () => {
+  it('SPW-58 clears a record the story read shows resolved', async () => {
     window.sessionStorage.setItem(RECORD, record);
     serveStory(() => admitted);
     const { result } = await commandOnScreen();
@@ -491,18 +491,21 @@ describe('useCommand: resolving a record', () => {
   it.each([
     ['a view that proves nothing', () => HttpResponse.json(first)],
     ['a failed read', () => problem(400, 'invalid_request')],
-  ])('SPW-12 checking with %s keeps the record', async (_name, answer) => {
-    window.sessionStorage.setItem(RECORD, record);
-    let next: () => Response = () => HttpResponse.json(first);
-    serveStory(() => next());
-    const { result } = await commandOnScreen();
-    next = answer;
-    check(result);
-    await waitFor(() => {
-      expect(result.current.command.notice).toBe('stillUnknown');
-    });
-    expect(stored()).toBe(record);
-  });
+  ])(
+    'SPW-12 SPW-58 checking with %s keeps the record',
+    async (_name, answer) => {
+      window.sessionStorage.setItem(RECORD, record);
+      let next: () => Response = () => HttpResponse.json(first);
+      serveStory(() => next());
+      const { result } = await commandOnScreen();
+      next = answer;
+      check(result);
+      await waitFor(() => {
+        expect(result.current.command.notice).toBe('stillUnknown');
+      });
+      expect(stored()).toBe(record);
+    },
+  );
 
   it('SPW-12 a check replaces the notice of the send', async () => {
     let shown = first;
@@ -543,7 +546,7 @@ describe('useCommand: resolving a record', () => {
     expect(result.current.command.notice).toBeNull();
   });
 
-  it('SPW-12 a retry is resolved once its failed attempt is no longer the one shown', async () => {
+  it('SPW-58 a retry is resolved once its failed attempt is no longer the one shown', async () => {
     const failed = view(null, {
       continuation: {
         state: 'failed',

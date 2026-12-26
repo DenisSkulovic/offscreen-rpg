@@ -68,7 +68,7 @@ const fail = (error: unknown) => () =>
 const value = async (name: string, of: string) =>
   (await points(name, of)).map((point) => point.value);
 
-test('WRK-37 WRK-38: a unit is recorded as it starts and as it ends, with its identity and time', async () => {
+test('WRK-37: a unit is recorded as it starts and as it ends, with its identity and time', async () => {
   let now = 1_000;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   lines.length = 0;
