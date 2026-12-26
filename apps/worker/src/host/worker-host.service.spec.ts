@@ -262,8 +262,8 @@ test('WRK-22: when the source stops, health, then the role, then the connection 
     'shutdown requested',
     'role closed, health refused',
     'connection closed',
+    'exit 0',
   ]);
-  assert.deepEqual(h.exits, []);
 });
 
 test('WRK-40: the drain is timed from the signal until the source and its resources stopped', async () => {
@@ -340,7 +340,7 @@ test('WRK-18 WRK-19: a shutdown signal makes the host unready at once and asks t
     assert.deepEqual(h.events, ['role started', 'shutdown requested']);
     h.sdk.end();
     await h.running;
-    assert.deepEqual(h.exits, []);
+    assert.deepEqual(h.exits, [0]);
   }
 });
 
@@ -371,6 +371,7 @@ test('WRK-18 WRK-19: a second signal neither asks again nor ends the process ear
     'shutdown requested',
     'role closed, health refused',
     'connection closed',
+    'exit 0',
   ]);
   assert.deepEqual(listeners(), before);
 });
@@ -388,7 +389,7 @@ test('WRK-21 WRK-23: the source is stopped a bounded time after the drain deadli
   ]);
 });
 
-test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', async () => {
+test('WRK-19 WRK-23: a signal while the role is starting runs no Worker, and ends with exit status zero', async () => {
   const h = host();
   const running = h.run();
   await eventually(async () => (await h.probe('/livez')) === 200);
@@ -397,9 +398,8 @@ test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', as
   await running;
   assert.deepEqual(h.events, [
     'role started',
-    'shutdown requested',
     'role closed, health refused',
-    'connection closed',
+    'exit 0',
   ]);
 });
 
@@ -473,7 +473,7 @@ test('WRK-34 WRK-35 WRK-36: a settled role records fixed text and succeeds', asy
       'time',
     ]);
   }
-  assert.deepEqual(h.exits, []);
+  assert.deepEqual(h.exits, [0]);
   assert.deepEqual(stderr, []);
 });
 
@@ -587,7 +587,7 @@ const secret = () => new Error('secret-canary');
 
 /** The process's start and end around each way the host can go. */
 for (const [outcome, scenario, end] of [
-  ['succeeds', {}, ['telemetry shut down']],
+  ['succeeds', {}, ['telemetry shut down', 'exit 0']],
   ['fails', failing(secret()), ['telemetry shut down', 'exit 1']],
   [
     'throws',
@@ -826,6 +826,28 @@ for (const held of ['role', 'connection'] as const) {
     ]);
   });
 }
+
+test('WRK-76 WRK-77: a cleanup that hangs after a start that a signal ended is given up, and the process exits nonzero', async () => {
+  const { close, release } = hanging();
+  const h: ReturnType<typeof host> = host({
+    compose: () => void h.signal(),
+    close,
+    slowTelemetry: true,
+  });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const running = h.run();
+  onTestFinished(async () => {
+    release();
+    await running;
+    vi.useRealTimers();
+  });
+  await eventually(() => h.events.includes('role closed, health refused'));
+  vi.advanceTimersByTime(700 - 1);
+  assert.equal(await settled(running), false);
+  vi.advanceTimersByTime(1);
+  await eventually(() => h.exits.length > 0);
+  assert.deepEqual(h.events.slice(-2), ['telemetry shut down', 'exit 1']);
+});
 
 test.todo(
   'WRK-80: an error that nobody handles is one fixed record without its text, and ends the process',

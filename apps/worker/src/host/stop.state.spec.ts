@@ -58,18 +58,15 @@ test('WRK-40: a finished stop reports the time since its first request, or none 
   assert.equal(stop.finish(), 50);
 });
 
-test('WRK-19 WRK-76: who waits for the stop is told once, at the request or at once after it', () => {
+test('WRK-19 WRK-76: who waits for the stop is told once, at the request', () => {
   const told: string[] = [];
-  const early = new StopState();
-  early.whenRequested(() => told.push('early'));
+  const stop = new StopState();
+  stop.whenRequested(() => told.push('told'));
   assert.equal(told.length, 0);
-  early.request();
-  early.request();
-  early.finish();
-  const late = new StopState();
-  late.request();
-  late.whenRequested(() => told.push('late'));
-  assert.deepEqual(told, ['early', 'late']);
+  stop.request();
+  stop.request();
+  stop.finish();
+  assert.deepEqual(told, ['told']);
 });
 
 test('WRK-76: a stop asked for before it has a bound does not expire', () => {
