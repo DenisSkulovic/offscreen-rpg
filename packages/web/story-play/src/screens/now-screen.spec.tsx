@@ -87,8 +87,10 @@ const renderNow = ({
 const said = () => screen.findByRole('alert');
 /** The step's words where a person reads them, apart from what the live region says. */
 const step = () => screen.findByRole('region', { name: 'The next passage' });
-/** The live region is on the page from the start, before anything else. */
+/** The live regions are on the page from the start, before anything else: the request, the connection, a failure. */
 const announced = () => screen.getAllByRole('status')[0];
+const announcedLoss = () => screen.getAllByRole('status')[1];
+const announcedFailure = () => screen.getAllByRole('status')[2];
 const streamOpens = () =>
   waitFor(() => {
     expect(openStreams()).toHaveLength(1);
@@ -284,9 +286,10 @@ describe('Now: reading', () => {
       screen.queryByText(/Live updates are unavailable/),
     ).not.toBeInTheDocument();
     onlineManager.setOnline(false);
-    await waitFor(() => {
-      expect(screen.getAllByText(/You are offline/)).toHaveLength(2);
-    });
+    expect(
+      await screen.findByText(/You are offline/, { selector: 'p:not([role])' }),
+    ).toBeInTheDocument();
+    expect(announcedLoss()).toHaveTextContent('You are offline.');
   });
 
   it('SPW-26 SPW-34 a change notice reads the story again, and the new passage is announced', async () => {
@@ -319,34 +322,67 @@ describe('Now: reading', () => {
     current = view(second, { continuation: failedStep.continuation });
     openStream().send({ storyId: STORY });
     await waitFor(() => {
-      expect(announced()).toHaveTextContent(/did not finish.*ran out of time/);
+      expect(announcedFailure()).toHaveTextContent(
+        /did not finish.*ran out of time/,
+      );
     });
+    expect(announced()).toBeEmptyDOMElement();
+    const told = announcedFailure()?.firstElementChild;
     await press('Try this step again');
     expect(await said()).toHaveTextContent('Try again.');
     expect(sent).toHaveLength(1);
-    expect(announced()).not.toHaveTextContent(
-      /did not finish|passage is ready/,
-    );
+    expect(announced()).toBeEmptyDOMElement();
+    expect(announcedFailure()?.firstElementChild).toBe(told);
   });
 
-  it('SPW-80 a failure there when the page was opened is not announced, the next one is', async () => {
+  it('SPW-80 a failure after a choice whose answer was lost is announced, and stays so', async () => {
+    let current = view(first);
+    serve(() => current);
+    servePost(CHOICE, () => HttpResponse.error());
+    renderNow();
+    await streamOpens();
+    await press();
+    expect(await said()).toHaveTextContent(/not yet known/);
+    current = view(
+      { ...first, chosen: 0 },
+      { continuation: failedStep.continuation },
+    );
+    openStream().send({ storyId: STORY });
+    await waitFor(() => {
+      expect(option('Try this step again')).toBeEnabled();
+    });
+    expect(stored()).toBeNull();
+    expect(announcedFailure()).toHaveTextContent(/did not finish/);
+  });
+
+  it('SPW-80 a failure there when the page was opened is not announced, each later one is', async () => {
     let current = failedStep;
     serve(() => current);
     renderNow();
     await screen.findByText(/ran out of time/);
     await streamOpens();
-    expect(announced()).toBeEmptyDOMElement();
-    current = view(null, {
-      continuation: {
-        state: 'failed',
-        reason: 'model_failure',
-        retry: { attemptId: uuid(7), maximum: '15000' },
-      },
-    });
+    expect(announcedFailure()).toBeEmptyDOMElement();
+    const failedAs = (attemptId: string) =>
+      view(null, {
+        continuation: {
+          state: 'failed',
+          reason: 'model_failure',
+          retry: { attemptId, maximum: '15000' },
+        },
+      });
+    current = failedAs(uuid(7));
     openStream().send({ storyId: STORY });
     await waitFor(() => {
-      expect(announced()).toHaveTextContent('The writing model failed.');
+      expect(announcedFailure()).toHaveTextContent('The writing model failed.');
     });
+    const told = announcedFailure()?.firstElementChild;
+    current = failedAs(uuid(6));
+    openStream().send({ storyId: STORY });
+    // The same words in a new element are told again.
+    await waitFor(() => {
+      expect(announcedFailure()?.firstElementChild).not.toBe(told);
+    });
+    expect(announcedFailure()).toHaveTextContent('The writing model failed.');
   });
 
   it('SPW-80 a screen reader hears that the connection is lost, and its return repeats nothing', async () => {
@@ -356,11 +392,12 @@ describe('Now: reading', () => {
     act(() => {
       onlineManager.setOnline(false);
     });
-    expect(announced()).toHaveTextContent('You are offline.');
+    expect(announcedLoss()).toHaveTextContent('You are offline.');
     act(() => {
       onlineManager.setOnline(true);
     });
-    expect(announced()).toBeEmptyDOMElement();
+    expect(announcedLoss()).toBeEmptyDOMElement();
+    expect(announced()).toHaveTextContent('The next passage is being written.');
   });
 
   it('SPW-27 offers a new passage to a reader elsewhere on the page, and goes there only when asked', async () => {
