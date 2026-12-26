@@ -2,7 +2,7 @@
 
 **State:** Exploring
 
-**Type:** design proposal, architecturally significant. **Standing:** the direction was settled by the owner's request to follow the industry; the design was reviewed once and revised with the results of three prototypes; the reviewer confirmed the revision, and it waits for the owner's approval. No production code is written.
+**Type:** design proposal, architecturally significant. **Standing:** approved by the owner on 2026-12-26, with histories and their stored payloads expiring within 7 days instead of being deleted when a story is erased. Reviewed twice, and three prototypes are done. Next: step 1, the requirements. No production code is written.
 
 ## Problem
 
@@ -128,7 +128,7 @@ After a crash Temporal waits about 10 seconds before another Worker takes over t
 
 **More story text is stored.** Every model step carries the conversation into the history, encrypted. Histories are kept three days in development, but stored large payloads never expire (OS-8, not built). An erased story must not live on there, so story writing stays off in the release environment until both expiries are declared, and the Worker checks it.
 
-**For the owner, with the approval:** histories are not deleted at the moment a story is erased; they lapse a few days later, encrypted until then. Recommended: accept that, with at most 7 days for histories and stored payloads together, and record it in a decision that replaces that sentence of 0008. The seven days become a stated bound of the system's privacy page. Deleting each history at once would add an operation of its own that can fail, and would still leave the large payloads in object storage until they expire, for text that is unreadable outside our systems and gone within the week.
+**Decided by the owner:** histories are not deleted at the moment a story is erased; they lapse, encrypted until then, within 7 days for histories and stored payloads together. A new decision record replaces that sentence of 0008. The seven days become a stated bound of the system's privacy page. Deleting each history at once would add an operation of its own that can fail, and would still leave the large payloads in object storage until they expire, for text that is unreadable outside our systems and gone within the week.
 
 ## Prototypes before the plan
 
