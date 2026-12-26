@@ -65,7 +65,7 @@ describe('AccountScreen', () => {
     ]);
   });
 
-  it('AW-7 a sign-out refused because the session is gone ends the scope', async () => {
+  it('AW-17 a sign-out refused because the session is gone ends the scope', async () => {
     authOperation('sign-out', 'expired');
     render(
       <OwnerScope ownerTag="a">
