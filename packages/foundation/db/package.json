@@ -23,7 +23,6 @@
   },
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.ts -p tsconfig.build.json",
-    "migrate": "node dist/src/migrations/migrate.entry.js",
     "typecheck": "tsc --noEmit",
     "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
     "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",

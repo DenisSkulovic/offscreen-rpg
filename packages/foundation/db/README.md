@@ -13,7 +13,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 | `@offscreen/db` | `dist/src/index.js` | `createDatabase`, `readDatabaseConfig` and the types `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig` |
 | `@offscreen/db/migrate` | `dist/src/migrations/index.js` | `createMigrationService`, `MigrationService`, `MigrationTarget` and the two migration errors |
 | `@offscreen/db/test-database` | `dist/src/test-database/index.js` | `createTestDatabase`: the private database of an integration test, and the type `TestDatabase` |
-| `pnpm --filter @offscreen/db migrate` | `dist/src/migrations/migrate.entry.js` | The `migrate` command; the release migration Job runs the same file |
+| `node dist/src/migrations/migrate.entry.js <folder>` | `dist/src/migrations/migrate.entry.js` | The `migrate` command, given the folder of the history; `pnpm dev:migrate` and the release migration Job run it |
 
 ## How it works
 

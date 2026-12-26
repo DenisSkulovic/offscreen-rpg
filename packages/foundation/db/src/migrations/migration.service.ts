@@ -2,6 +2,7 @@ import type { MigrationMeta } from 'drizzle-orm/migrator';
 import type { Client } from 'pg';
 import {
   describeMigrationFailure,
+  readMigrationFolder,
   readMigrationTarget,
 } from './migrate-command.rules.js';
 import type { MigrateOutcome } from './migrate-command.rules.js';
@@ -53,14 +54,18 @@ export class MigrationService {
   /** The `migrate` command: what one run of it did, and the one line it prints. */
   async migrateFromEnvironment(
     env: Readonly<Record<string, string | undefined>>,
-    migrationsFolder: string,
+    folderArgument: string | undefined,
   ): Promise<MigrateOutcome> {
+    const history = readMigrationFolder(folderArgument);
+    if ('refused' in history) {
+      return history.refused;
+    }
     const read = readMigrationTarget(env);
     if ('refused' in read) {
       return read.refused;
     }
     try {
-      await this.applyMigrations(read.target, migrationsFolder);
+      await this.applyMigrations(read.target, history.folder);
       return { applied: true, line: 'Database migrations applied.' };
     } catch (error) {
       return { applied: false, line: describeMigrationFailure(error) };

@@ -45,6 +45,21 @@ export function readMigrationTarget(
   return { target: { connectionString, expectedDatabase, expectedRole } };
 }
 
+/** The folder the command's argument names, or the outcome that says it is missing. */
+export function readMigrationFolder(
+  argument: string | undefined,
+): { readonly folder: string } | { readonly refused: MigrateOutcome } {
+  if (argument === undefined || argument === '') {
+    return {
+      refused: {
+        applied: false,
+        line: 'Migration not started: no migrations folder given.',
+      },
+    };
+  }
+  return { folder: argument };
+}
+
 /** One line for the operator: never SQL, a URL, a database identifier or a driver message. */
 export function describeMigrationFailure(error: unknown): string {
   if (error instanceof MigrationRefusedError) {
