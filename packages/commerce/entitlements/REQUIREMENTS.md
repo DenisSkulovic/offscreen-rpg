@@ -145,10 +145,10 @@ A statement the row does not name holds for the package as a whole.
 
 The columns are in [the table declarations](src/db/tables/entitlements.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-| Data                  | Kept until                                                                                                      | Erased by                                             | Statements                     |
-| --------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------ |
-| `entitlement_feature` | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions)                        | ENT-11, ENT-12                 |
-| `entitlement_change`  | [5 years after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions); never by this package | ENT-11, ENT-13, ENT-29, ENT-32 |
+| Data                  | Kept until                                                                                                                                           | Erased by                                             | Statements                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------ |
+| `entitlement_feature` | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted)                                      | [Nothing yet](#open-questions)                        | ENT-11, ENT-12                 |
+| `entitlement_change`  | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions); never by this package | ENT-11, ENT-13, ENT-29, ENT-32 |
 
 - **ENT-11** A feature state is identified by the user and the feature, a change by its change identity. (inspection)
   Without it, one account could have two states of a feature, or the identity of a saved change could be used again for another account. (for ENT-P1, ENT-P4)
@@ -209,7 +209,7 @@ None: every answer comes from committed state and every change is recorded or re
 - **Defect:** a new account does not hold live writing. The owner decided that every account holds it by default and that only its allowance limits it; scripted writing is for tests. Nobody is stopped today, because no step asks for the feature. Target: ENT-34 says that every account holds it by default, and the product page says the same. Decides: settled. Waits: ENT-34.
 - **Defect:** several pages still speak of a daily limit of steps, which the owner [ended](../../../work/open/entitlements/PROPOSAL.md). A person could be told of a limit that does not exist. They are AD-18 in [Admin](../../domain/admin/REQUIREMENTS.md), ADW-25 and ADW-26 in [Admin web](../../web/admin/REQUIREMENTS.md), STW-14 in [Stories web](../../web/stories/REQUIREMENTS.md), "the day's steps" in [reading and choosing](../../../docs/product/experience/reading-and-choosing.md#illustrations), the [commerce overview](../README.md), and the two planned tests of ADW-25 and ADW-26. None of it is built. Target: the limit goes from all of them, and Admin's say [what the product asks](../../../docs/product/experience/operator-accounts-and-spending.md#features). Decides: the tech lead, before Admin is built on Entitlements. Waits: Admin's use of ENT-6 and ENT-10.
 
-- **Defect:** when a person deletes their account, nothing here is ever deleted. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the features they held go after 30 days, and the record of what operators changed stays for 5 years. Decides: settled; the tech lead, how. Waits: account deletion, and the retention of both tables.
+- **Defect:** when a person deletes their account, nothing here is ever deleted. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the record of what operators changed stays for 5 years, or longer where the law requires it. The features they held are details of the account and go with it after 30 days. Decides: the periods are settled; the tech lead, how. Waits: account deletion, and the retention of both tables.
 
 ### For the tech lead to find out
 

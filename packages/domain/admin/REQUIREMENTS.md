@@ -146,7 +146,7 @@ Financial bounds of the limits themselves (amount domain, version overflow) are 
 ## Not required
 
 - Creating an account without giving it an allowance, and setting platform or day limits: the local provisioning scripts in `infra/development/` do that.
-- Production staff access, staff identity, step-up authentication, live grant revocation, grant issuance UI, audit retention, audit viewing or export. These remain future intent ([staff step-up](../../../docs/system/identity-and-access.md#not-required), [operator authority](../../../docs/product/policies/operator-authority.md)); the local grants are not a production model.
+- Production staff access, staff identity, step-up authentication, live grant revocation, grant issuance UI, deleting audit rows when their [5 years](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) end, audit viewing or export. These remain future intent ([staff step-up](../../../docs/system/identity-and-access.md#not-required), [operator authority](../../../docs/product/policies/operator-authority.md)); the local grants are not a production model.
 - Grant changes without restart: grants are fixed when the process starts.
 - Arbitrary SQL, general IAM, impersonation, refunds, payments, limit changes beyond an account's lifetime limit, story or membership reads or changes, raw prompts, provider activation and automatic story writing. Story membership reads and attempt and publication investigation remain planned intent in the [Administration design](../../../work/backlog/administration/PROPOSAL.md) and are not built.
 - Limits, accounting and every financial rule and liability: [Usage](../../commerce/usage/REQUIREMENTS.md#invariants).

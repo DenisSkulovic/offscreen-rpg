@@ -171,7 +171,7 @@ Stories is exactly these files ([what this section is](../../../.agents/rules/se
 
   Today these copies are outside the reach of Story Play's content erasure, which reaches the same Story Prompt it stores. Stories must not depend on Story Play to close the gap.
 
-  > **Needs clarification.** The invoking authority, whole-story deletion, receipt retention and any retention period are unselected. They remain behind the [participant data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure) activation gate; this set selects none of them.
+  > **Needs clarification.** The invoking authority, deletion of a single story and receipt retention are unselected; what goes with a deleted account, and when, is [decided](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). They remain behind the [participant data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure) activation gate; this set selects none of them.
 
 **Compatibility obligations.** Consumers rely on the following, so a change needs a coordinated migration with them:
 

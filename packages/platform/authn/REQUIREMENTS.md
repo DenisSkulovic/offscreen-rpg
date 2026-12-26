@@ -202,12 +202,12 @@ A statement no row names is met by the Better Auth instance, which `BetterAuthCl
 
 The columns are in [the table declarations](src/db/auth.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-| Data           | Kept until                                          | Erased by                                 | Statements                        |
-| -------------- | --------------------------------------------------- | ----------------------------------------- | --------------------------------- |
-| `user`         | [Not settled](#open-questions)                      | [Not settled](#open-questions)            | AN-36, AN-37                      |
-| `account`      | Its user is removed                                 | The database, with the user               | AN-38, AN-39, AN-50, AN-79        |
-| `session`      | Sign-out, or the first sign-in after it expired     | Sign-out; the removal of what expired     | AN-26, AN-39, AN-51, AN-79, AN-89 |
-| `verification` | The callback, or the first sign-in after it expired | The callback; the removal of what expired | AN-13, AN-52                      |
+| Data           | Kept until                                                                                                      | Erased by                                 | Statements                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------- |
+| `user`         | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions)            | AN-36, AN-37                      |
+| `account`      | Its user is removed                                                                                             | The database, with the user               | AN-38, AN-39, AN-50, AN-79        |
+| `session`      | Sign-out, or the first sign-in after it expired                                                                 | Sign-out; the removal of what expired     | AN-26, AN-39, AN-51, AN-79, AN-89 |
+| `verification` | The callback, or the first sign-in after it expired                                                             | The callback; the removal of what expired | AN-13, AN-52                      |
 
 - **AN-35** `@offscreen/authn/db` declares every table, column and constraint the instance uses. (inspection)
 - **AN-36** The package is the only reader and writer of its tables; no other unit joins or references them. (inspection)
@@ -283,4 +283,4 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 
 ## Open questions
 
-- **Needs clarification:** what deletes, exports and corrects an account, and when. Decides: the owner, with [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#not-required). Waits: the retention of `user`.
+- **Needs clarification:** what deletes, exports and corrects an account. When its details go is [decided](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): 30 days after the deletion. Decides: the owner, with [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#not-required). Waits: the retention of `user`.

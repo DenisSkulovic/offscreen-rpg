@@ -370,14 +370,14 @@ A statement no row names holds for the package as a whole.
 
 The columns are in [the table declarations](src/db/tables/billing.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-| Data                               | Kept until                                            | Erased by                      | Statements                              |
-| ---------------------------------- | ----------------------------------------------------- | ------------------------------ | --------------------------------------- |
-| `billing_customer`                 | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-3, BIL-29, BIL-30, BIL-43           |
-| `billing_operation`                | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-7, BIL-29, BIL-45, BIL-55           |
-| `billing_event`                    | [Not settled](#open-questions)                        | [Not settled](#open-questions) | BIL-29, BIL-30, BIL-31, BIL-79, BIL-147 |
-| `billing_subscription`             | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-16, BIL-30, BIL-116                 |
-| `billing_invoice`                  | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-19, BIL-30, BIL-145                 |
-| The sequence `billing_sync_ticket` | It is a counter and holds no record                   | Nothing                        | BIL-18                                  |
+| Data                               | Kept until                                                                                                                                           | Erased by                      | Statements                              |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------- |
+| `billing_customer`                 | [Not settled](#open-questions) after account deletion                                                                                                | [Not settled](#open-questions) | BIL-3, BIL-29, BIL-30, BIL-43           |
+| `billing_operation`                | [Not settled](#open-questions) after account deletion                                                                                                | [Not settled](#open-questions) | BIL-7, BIL-29, BIL-45, BIL-55           |
+| `billing_event`                    | [Not settled](#open-questions)                                                                                                                       | [Not settled](#open-questions) | BIL-29, BIL-30, BIL-31, BIL-79, BIL-147 |
+| `billing_subscription`             | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-16, BIL-30, BIL-116                 |
+| `billing_invoice`                  | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-19, BIL-30, BIL-145                 |
+| The sequence `billing_sync_ticket` | It is a counter and holds no record                                                                                                                  | Nothing                        | BIL-18                                  |
 
 - **BIL-29** Billing is the authority for the Customer mapping, its operations and its stored events. (inspection)
   Without it, nobody could say whose Customer it is or which request was sent. (for BIL-P1, BIL-P3)
@@ -457,7 +457,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** the repair is given the secret that proves a message comes from Stripe, and never uses it. Whoever broke into the repair could forge such messages. The [system](../../../docs/system/security-boundaries.md#secrets-and-credentials) gives each process only the secrets of its own role; BIL-36 and [WL-21](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) ask for all three settings. Target: the repair runs without it. Decides: the tech lead, how. Waits: BIL-25, BIL-36.
 - **Defect:** a repair that is stopped at its time limit says nothing about what it did or what failed, because it reports only at the end. The stopped run itself does show as failed. Target: the report covers what was done until then. Decides: the tech lead, how. Waits: BIL-P11, BIL-25, BIL-117.
 - **Defect:** a person has paid, every message about it was lost, and the membership ended within the hour. Subscribe then sends them back to the finished checkout, until it expires. Target: Subscribe starts a new one. It is rare and costs no money. Decides: the tech lead, whether it is worth asking Stripe each time. Waits: BIL-P5, BIL-58.
-- **Defect:** when a person deletes their account, nothing is deleted, here or at Stripe, and nothing ends their membership. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the records of payments stay for 5 years, or longer where the law requires it, and the rest goes. Decides: settled; the tech lead, how the membership ends and which rows are records of payments. Waits: account deletion, and the retention of every table.
+- **Defect:** when a person deletes their account, nothing is deleted, here or at Stripe, and nothing ends their membership. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the records of payments stay for 5 years, or longer where the law requires it, and the rest follows from the table. Decides: the periods are settled; the tech lead, how the membership ends, and which rows beside subscriptions and invoices are records of payments. Waits: account deletion, and the retention of every table.
 
 ### Questions for the owner
 
