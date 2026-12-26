@@ -11,7 +11,7 @@ const accepts = (
   value: unknown,
 ) => schema.safeParse(value).success;
 
-test('CPK-14 a digest is exactly 64 lowercase hexadecimal characters', () => {
+test('CPK-13 a digest is exactly 64 lowercase hexadecimal characters', () => {
   assert.equal(accepts(contentHashSchema, '0123456789abcdef'.repeat(4)), true);
   for (const value of [
     'a'.repeat(63),

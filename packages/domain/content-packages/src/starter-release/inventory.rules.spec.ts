@@ -12,7 +12,7 @@ import {
 
 const item = { key: 'tide', version: 1, digest: 'a'.repeat(64) };
 
-test('CPK-3 CPK-5 a recorded item with its digest answers whether it is listed', () => {
+test('CPK-3 a recorded item with its digest answers whether it is listed', () => {
   for (const listed of [true, false]) {
     assert.equal(
       requireInventoryEntry(
@@ -56,7 +56,7 @@ test('CPK-21 an item whose digest differs from its entry is a mismatch', () => {
   );
 });
 
-test('CPK-5 CPK-22 a listed entry with no matched item is incomplete; a delisted one needs none', () => {
+test('CPK-22 a listed entry with no matched item is incomplete; a delisted one needs none', () => {
   assert.throws(
     () => {
       requireListedItems(inventoryOf(inventoryEntry()), new Set());
@@ -78,7 +78,7 @@ test('CPK-5 CPK-22 a listed entry with no matched item is incomplete; a delisted
   });
 });
 
-test('CPK-3 CPK-5 only the listed items are selected, in the order they were read', () => {
+test('CPK-3 only the listed items are selected, in the order they were read', () => {
   const read = ['c', 'a', 'b'].map((key) => ({ ...item, key }));
   const inventory = inventoryOf(
     inventoryEntry({ key: 'a' }),

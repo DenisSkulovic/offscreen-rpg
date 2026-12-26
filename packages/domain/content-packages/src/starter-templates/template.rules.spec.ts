@@ -34,7 +34,7 @@ test('CPK-13 five synthetic templates match a hand-computed digest vector', () =
   assert.equal(new Set(prepared.map((t) => t.digest)).size, 5);
 });
 
-test('CPK-14 the digest counts the body in bytes and keeps a byte order mark', () => {
+test('CPK-13 the digest counts the body in bytes and keeps a byte order mark', () => {
   const body = '\uFEFFé😀\n';
   const [first] = validateTemplates(catalogue, bodies(encode(body)));
   assert.equal(first?.text, body);
@@ -96,5 +96,3 @@ test('CPK-7 templates refuse malformed, NUL, blank and missing input', () => {
     message: 'Template file is missing: three.md',
   });
 });
-
-test.todo('CPK-26 a body with line endings other than LF is refused');

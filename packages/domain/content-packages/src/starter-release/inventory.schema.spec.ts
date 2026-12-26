@@ -9,7 +9,7 @@ import { starterReleaseInventorySchema } from './inventory.schema.js';
 const accepts = (value: unknown) =>
   starterReleaseInventorySchema.safeParse(value).success;
 
-test('CPK-5 an inventory records templates and the retired experience kind, listed or not', () => {
+test('CPK-10 an inventory records templates and the retired experience kind, listed or not', () => {
   assert.equal(
     accepts(
       inventoryOf(

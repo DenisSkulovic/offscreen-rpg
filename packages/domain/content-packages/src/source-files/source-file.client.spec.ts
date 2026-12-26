@@ -118,7 +118,7 @@ test('CPK-18 CPK-28 a link, a folder or a device is never opened, wherever it st
   await assert.rejects(source('body').read(1024, '../entry.md'));
 });
 
-test('CPK-18 a file replaced between the check and the opening is refused and closed', async () => {
+test('CPK-32 a file replaced between the check and the opening is refused and closed', async () => {
   const size = 4;
   for (const [opened, reason] of [
     [facts('file', { size, ino: 2 }), /file identity changed/],
@@ -132,7 +132,7 @@ test('CPK-18 a file replaced between the check and the opening is refused and cl
   }
 });
 
-test('CPK-18 a file that grows or shrinks while it is read is refused and closed', async () => {
+test('CPK-32 a file that grows or shrinks while it is read is refused and closed', async () => {
   for (const size of [3, 5]) {
     const { read, events } = source('body', {
       opened: facts('file', { size }),

@@ -19,7 +19,7 @@ test('CPK-6 CPK-23 a suggested profile, or any other unknown field, is refused',
   assert.equal(accepts({ ...withFirst({}), extra: 1 }), false);
 });
 
-test('CPK-30 CPK-31 a catalogue holds 1 to 64 templates', () => {
+test('CPK-30 a catalogue holds 1 to 64 templates', () => {
   assert.equal(accepts(catalogueOf(...entries(1))), true);
   assert.equal(accepts(catalogueOf(...entries(64))), true);
   assert.equal(accepts(catalogueOf()), false);

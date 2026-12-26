@@ -76,7 +76,7 @@ test('CPK-3 CPK-4 a matching tree is a release of its listed templates', async (
   assert.equal(release.getTemplate('two')?.text, bodies.two);
 });
 
-test('CPK-5 a delisted entry is hidden from the listing and by key', async () => {
+test('CPK-3 CPK-4 a delisted entry is hidden from the listing and by key', async () => {
   const release = await releaseTree(
     inventoried(entryFor('one'), entryFor('two', { listed: false })),
   ).read();
@@ -113,7 +113,7 @@ test('CPK-22 a listed entry with no matching item is refused as incomplete', asy
   });
 });
 
-test('CPK-5 delisted entries with no files, also of the retired experience kind, are accepted', async () => {
+test('CPK-22 delisted entries with no files, also of the retired experience kind, are accepted', async () => {
   const release = await releaseTree(
     inventoried(
       ...recorded,
@@ -164,3 +164,7 @@ test('CPK-2 the shipped starter content is accepted as a release', async () => {
   );
   assert.ok(release.listTemplates().length > 0);
 });
+
+test.todo(
+  'CPK-33 an error about the content of a descriptor names its file, and a duplicate its key',
+);
