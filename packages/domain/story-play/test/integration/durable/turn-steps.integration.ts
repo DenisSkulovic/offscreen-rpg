@@ -78,6 +78,15 @@ const twoSteps = (attemptId: string, again?: string) =>
     ['attemptFinish', '-'],
   ].map(([name, id]) => [name, id, id === again ? 2 : 1]);
 
+const turnSpansOf = (attemptId: string) =>
+  exporter
+    .getFinishedSpans()
+    .filter(
+      (span) =>
+        span.name === 'invoke_agent storyteller' &&
+        span.attributes['offscreen.story.attempt.id'] === attemptId,
+    );
+
 const revisionsOf = (h: DurableHarness, attemptId: string) =>
   h.rows(
     `select r.path, r.revision from story_workspace_revision r
@@ -148,10 +157,7 @@ describe('a Worker lost between two steps', () => {
     const report = h.attemptEnds.find((end) => end.attemptId === attemptId);
     assert.equal(report?.toolCalls, 2);
     assert.equal(report.refusedCalls, 0);
-    const turns = exporter
-      .getFinishedSpans()
-      .filter((span) => span.name === 'invoke_agent storyteller');
-    assert.equal(turns.length, 1);
+    assert.equal(turnSpansOf(attemptId).length, 1);
   }, 20_000);
 });
 
@@ -274,12 +280,13 @@ describe('a Worker lost near the deadline', () => {
 describe('a step that keeps failing', () => {
   const held = harness();
 
-  it('SP-246 SP-258 ends the execution as failed after its last try, records no failure and leaves the attempt to recovery', async () => {
+  it('SP-246 SP-254 SP-258 ends the execution as failed after its last try, records no failure and leaves the attempt to recovery', async () => {
     const { h } = held;
     const { attemptId } = await begin(h);
     h.atStep({ part: 'toolCall', when: 'before' }, () =>
       Promise.reject(new Error('the database is gone')),
     );
+    exporter.reset();
     await h.execute(attemptId, h.storyteller(submitting({ text: 'Never.' })));
 
     assert.equal(await closedAs(temporal, attemptId), 'FAILED');
@@ -294,6 +301,7 @@ describe('a step that keeps failing', () => {
       state: 'failed',
       reason: 'model_failure',
     });
+    assert.deepEqual(turnSpansOf(attemptId), []);
   }, 20_000);
 });
 
