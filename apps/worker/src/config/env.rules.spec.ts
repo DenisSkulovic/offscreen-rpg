@@ -79,13 +79,6 @@ test('WRK-50: a scripted route without a script module is refused', () => {
   );
 });
 
-test('WRK-20 WRK-43: a drain deadline not above the step deadline is refused', () => {
-  assert.equal(
-    refusal({ ...env, WORKER_SHUTDOWN_GRACE_MS: '300000' }),
-    invalid('WORKER_SHUTDOWN_GRACE_MS'),
-  );
-});
-
 test('WRK-52: a preview channel is refused outside the development deployment', () => {
   for (const deployment of ['production', 'staging'] as const) {
     assert.equal(
@@ -351,13 +344,23 @@ test.each([{ payload: '87600s' }, { payload: '87599s' }])(
   },
 );
 
-// Expected to fail until the role refuses such a drain (piece 6a of TURN-01).
-test.fails(
-  'SP-259 WRK-71 a drain deadline not above the longest try of a step is refused',
-  () => {
-    // 5.5 minutes, the longest try of a step: that of a model call (SP-258).
-    const given = { ...env, WORKER_SHUTDOWN_GRACE_MS: '330000' };
+// 5.5 minutes, the longest try of a step: that of a model call (SP-258).
+test('SP-259 WRK-71 a drain deadline not above the longest try of a step is refused', () => {
+  const given = { ...env, WORKER_SHUTDOWN_GRACE_MS: '330000' };
 
-    assert.equal(refusal(given), invalid('WORKER_SHUTDOWN_GRACE_MS'));
-  },
-);
+  const message = refusal(given);
+
+  assert.equal(message, invalid('WORKER_SHUTDOWN_GRACE_MS'));
+});
+
+test('SP-259 WRK-71 a drain deadline above the longest try of a step is accepted', () => {
+  const given = {
+    ...env,
+    ...database,
+    WORKER_SHUTDOWN_GRACE_MS: '330001',
+  };
+
+  const config = readWorkerConfig(given);
+
+  assert.equal(config.WORKER_SHUTDOWN_GRACE_MS, 330_001);
+});

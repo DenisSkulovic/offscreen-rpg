@@ -88,6 +88,33 @@ const turnSpansOf = (attemptId: string) =>
         span.attributes['offscreen.story.attempt.id'] === attemptId,
     );
 
+/**
+ * Every model call and tool call, whichever Worker ran it, is a child of one span that is not the
+ * Activity's own, in the trace of the turn's span. That the number of the planned span follows from
+ * the attempt is proved with Observability (OBS-51, OBS-53).
+ */
+function expectCallsUnderTurn(attemptId: string, calls: number) {
+  const made = exporter
+    .getFinishedSpans()
+    .filter(
+      (span) =>
+        /^(?:chat|execute_tool) /u.test(span.name) &&
+        span.attributes['offscreen.story.attempt.id'] === attemptId,
+    );
+  assert.equal(made.length, calls);
+  const [turn] = turnSpansOf(attemptId);
+  assert.ok(turn?.parentSpanContext, 'no span of the turn under its Activity');
+  const parents = new Set(made.map((span) => span.parentSpanContext?.spanId));
+  assert.equal(parents.size, 1);
+  const [parent] = parents;
+  assert.ok(parent);
+  assert.notEqual(parent, turn.parentSpanContext.spanId);
+  assert.deepEqual(
+    new Set(made.map((span) => span.spanContext().traceId)),
+    new Set([turn.spanContext().traceId]),
+  );
+}
+
 const revisionsOf = (h: DurableHarness, attemptId: string) =>
   h.rows(
     `select r.path, r.revision from story_workspace_revision r
@@ -137,12 +164,12 @@ describe('a Worker lost between two steps', () => {
     const { h } = held;
     const { attemptId } = await begin(h);
     const storyteller = h.storyteller(submitting({ text: 'Between.' }));
+    exporter.reset();
     await h.executeUntilLost(attemptId, storyteller, {
       part: 'toolCall',
       nth: 1,
       when: 'before',
     });
-    exporter.reset();
     await h.replaceWorker();
 
     assert.equal(await closedAs(temporal, attemptId), 'COMPLETED');
@@ -159,6 +186,7 @@ describe('a Worker lost between two steps', () => {
     assert.equal(report?.toolCalls, 2);
     assert.equal(report.refusedCalls, 0);
     assert.equal(turnSpansOf(attemptId).length, 1);
+    expectCallsUnderTurn(attemptId, 4);
   }, 20_000);
 });
 
