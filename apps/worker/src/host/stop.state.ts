@@ -23,12 +23,9 @@ export class StopState {
     this.boundMs = boundMs;
   }
 
-  /** Runs `action` when the stop is asked for, and at once if it already was. */
+  /** Runs `action` when the stop is asked for. Set it before that. */
   whenRequested(action: () => void): void {
     this.act = action;
-    if (this.requested) {
-      action();
-    }
   }
 
   /** Starts the deadline, if there is a bound. False when the stop was already asked for. */
