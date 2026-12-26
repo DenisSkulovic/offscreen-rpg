@@ -23,7 +23,9 @@ Statements under this heading hold for every role and every source. How each sou
 
 - **WRK-5** Any number of processes of the same role and build can serve the same sources at once, without coordinating with each other. (demonstration)
 - **WRK-6** A unit is held by at most one process at a time, through the transport's own claim (task dispatch, delivery to one consumer, a row lock or lease). The Worker keeps no registry, heartbeat table or other state of its own about which process holds what. (inspection)
-- **WRK-7** A unit is acknowledged to its transport only after its handler has returned. If the process stops before that, the transport offers the unit again, after its timeout or on the loss of the connection. (demonstration)
+- **WRK-7** A unit is acknowledged to its transport only after its handler has returned.
+  If the process stops before that, the transport offers the unit again, after its timeout or on the loss of the connection.
+  A unit with one try is instead made good by its role's recovery. (demonstration)
 - **WRK-8** Delivery is at least once. Every handler can read its unit's stable identity and attempt number from the transport, so that the handler's owner can deduplicate the effects of a repeated delivery. (inspection)
 - **WRK-9** Where a source's signal can be lost (a notification without a durable record behind it), the signal only wakes the Worker; units are claimed from a durable record. (inspection)
 
@@ -44,7 +46,10 @@ Statements under this heading hold for every role and every source. How each sou
 - **WRK-16** Startup reports started only after the role has started and every source has begun taking units.
 - **WRK-17** Readiness is true only while the process has started, every source is taking units and no shutdown has begun.
 - **WRK-18** One owner in the process handles SIGTERM and SIGINT. (inspection)
-- **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source asks for a further unit. Units in flight then have until the drain deadline. A unit still handed to a request open at the signal is finished within the drain or offered again by its transport (WRK-7).
+- **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source asks for a further unit. Units in flight then have until the drain deadline to finish.
+- **WRK-73** A unit that the transport still hands to a request open at the signal is not begun.
+  It counts as lost and is offered again after its timeout, or, if it has one try, is made good by its role's recovery. (analysis)
+  Core 1.24 waits for open polls only if the server reports `worker_poll_complete_on_shutdown`; Temporal 1.32.2 does not.
 - **WRK-20** The drain deadline exceeds the longest execution time bound (WRK-10) of the role's units; a shorter deadline is refused at startup.
 - **WRK-21** At the drain deadline, the units still in flight are cancelled and given a further bounded time to settle, after which the process stops them. A unit not acknowledged by then is offered again by its transport (WRK-7).
 - **WRK-22** When the sources have stopped, the process closes its health surface, its role's resources and its transport connections, then flushes telemetry, then exits.
@@ -156,7 +161,6 @@ How each hosted transport meets the host statements. A source is written here wi
 - **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Target: a live route requires a named deployment. Decides: the tech lead, how. Waits: WRK-48, WRK-67 to WRK-70.
 - **Defect:** a rollout of a new build leaves no Worker of the old one, so a turn that outlives the drain waits until the limit of its execution ([WL-36, the chart's](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)).
 - **Defect:** WRK-48 demands a prebuilt Workflow bundle for a release and nothing builds one, so nothing ensures that such a bundle holds the failure converter ([TP-9](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#failures)). Decides: the tech lead, how. Waits: WRK-48.
-- **Defect:** one try of Story Play's recovery pass may last 10 minutes, longer than the default drain deadline and than the smallest one the role accepts, so WRK-20 does not hold for it. Decides: the tech lead, how. Waits: WRK-20.
 
 ## Services
 
@@ -170,7 +174,7 @@ Three services, as the owner approved on 2026-12-23. All three live as long as t
 
 `WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and calls the `TaskQueueService` that the loaded wiring creates.
 
-These statements hold for the unit as a whole and no service carries them: WRK-3, WRK-5, WRK-9, WRK-20, WRK-41, WRK-43, WRK-44, WRK-48, WRK-50 to WRK-56, WRK-58, WRK-60, WRK-62, WRK-65 and WRK-67 to WRK-71. The settings are refused by the rules in `config/`, the role's statements are met by its composition in `roles/`, and the rest by the Worker's design and deployment.
+These statements hold for the unit as a whole and no service carries them: WRK-3, WRK-5, WRK-9, WRK-20, WRK-41, WRK-43, WRK-44, WRK-48, WRK-50 to WRK-56, WRK-58, WRK-60, WRK-62, WRK-65 and WRK-67 to WRK-71 and WRK-73. The settings are refused by the rules in `config/`, the role's statements are met by its composition in `roles/`, and the rest by the Worker's design and deployment.
 
 ## Files
 
