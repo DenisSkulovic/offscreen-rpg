@@ -318,7 +318,7 @@ export class EditionReadingService {
       beforeEdition,
       fetch: size + 1,
     });
-    // A first page with no version: the document is not in this collection at `scope` (DC-112).
+    // A first page with no version: the document is not in this collection at `scope` (DC-42).
     if (rows.length === 0 && beforeEdition === undefined) {
       return NOT_AVAILABLE;
     }

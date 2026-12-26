@@ -37,7 +37,7 @@ test('DC-40 DC-135 the last page has no continuation, and gives the digest of ea
   });
 });
 
-test('DC-47 DC-135 the listing for members leaves the digests out and keeps the continuation', () => {
+test('DC-47 DC-164 the listing for members leaves the digests out and keeps the continuation', () => {
   const page = withoutDigests({
     kind: 'ok',
     documents: [makeRow('a')],

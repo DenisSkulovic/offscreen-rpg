@@ -32,3 +32,8 @@ test.each([
 ])('DC-40 DC-53 a continuation $name is not a position', ({ cursor }) => {
   expect(decodePathCursor(view, cursor)).toBe(undefined);
 });
+
+// (not built)
+test.todo(
+  'DC-159 a continuation of a preview does not hold the path it goes on after',
+);

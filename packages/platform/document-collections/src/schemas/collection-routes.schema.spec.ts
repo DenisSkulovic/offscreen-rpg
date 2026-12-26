@@ -104,7 +104,7 @@ test.each([
 );
 
 test.each([
-  { parameter: '0' },
+  { parameter: '-1' },
   { parameter: '2147483648' },
   { parameter: '1.5' },
   { parameter: 'x' },
@@ -152,7 +152,7 @@ test.each([
   },
 );
 
-test('DC-135 an answer that names the digest of a text is refused', () => {
+test('DC-164 an answer that names the digest of a text is refused', () => {
   const answer = { ...summary, digest: 'd' };
 
   expect(documentSummarySchema.safeParse(answer).success).toBe(false);
@@ -178,3 +178,11 @@ test.each([
     expect(schema.safeParse(text).success).toBe(accepted);
   },
 );
+
+// (not built)
+test.todo(
+  'DC-163 a page that lists a collection still at its first edition, 0, is accepted',
+);
+
+// (not built)
+test.todo('DC-163 the first edition, 0, can be named in a read');

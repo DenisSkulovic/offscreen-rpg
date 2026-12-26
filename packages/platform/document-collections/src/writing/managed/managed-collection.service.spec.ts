@@ -111,7 +111,7 @@ test('DC-32 a managed collection is created with its scope and first edition, an
   ]);
 });
 
-test('DC-111 a repeated managed creation returns the same collection', async () => {
+test('DC-30 a repeated managed creation returns the same collection', async () => {
   const { managedCollectionService, run } = setup([
     { statement: 'insert into "document_collection"', answer: [] },
     {
