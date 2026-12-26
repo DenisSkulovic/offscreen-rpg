@@ -1,4 +1,4 @@
--- The read-only login of `pnpm dev:data` (DEV-23). The launcher runs this as the bootstrap role, then sets the
+-- The read-only login of `pnpm dev:data` (DEV-23, DEV-38, DEV-39). The launcher runs this as the bootstrap role, then sets the
 -- password, in one transaction; the lock keeps two commands at once from colliding. Running it again renews
 -- the rights.
 SELECT pg_advisory_xact_lock(hashtext('offscreen game_viewer'));
