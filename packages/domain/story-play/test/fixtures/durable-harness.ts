@@ -36,6 +36,8 @@ const SHORT_HEARTBEAT = join(
   'short-heartbeat.interceptor.ts',
 );
 const END_TIMEOUT_MS = 60_000;
+/** The build of a harness's Workers, until a case deploys another. */
+export const FIRST_BUILD = 'build-1';
 
 function cliPath(): string {
   const cli = process.env.TEMPORAL_CLI;
@@ -54,6 +56,12 @@ const sleep = (ms: number) =>
 export interface TemporalHost {
   readonly env: TestWorkflowEnvironment;
   readonly workflowBundle: WorkflowBundleWithSourceMap;
+  /** What the server's Clients and Workers keep outside the history (TP-10). */
+  readonly storedPayloads: {
+    count(): number;
+    /** Every object goes, as a lifecycle rule removes it. */
+    expire(): Promise<void>;
+  };
   close(): Promise<void>;
 }
 
@@ -79,7 +87,8 @@ export async function startTemporal({
       workflowsPath: WORKFLOWS,
       workflowInterceptorModules: losesWorkers ? [SHORT_HEARTBEAT] : [],
     });
-    return { env, workflowBundle, close };
+    const storedPayloads = { count: () => 0, expire: () => Promise.resolve() };
+    return { env, workflowBundle, storedPayloads, close };
   } catch (error) {
     await close();
     throw error;
@@ -160,6 +169,9 @@ export async function provisionDurable(
 
   const durable: DurableHarness = {
     ...h,
+    taskQueue,
+    stopWorker,
+    deploy: () => startWorker(),
     async execute(attemptId: string, storyteller: ScriptedStoryteller) {
       h.internals.bind(storyteller);
       await realStart(attemptId);
