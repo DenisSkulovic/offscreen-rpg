@@ -13,19 +13,19 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 
 ## Promises
 
-- **DEV-P1** **One command starts the services.** After a restart of the computer it starts the database and whatever writing stories needs, if that was set up. One more starts the applications, one says what runs, and one stops everything; Grafana and Phoenix have start commands of their own. What does not start is named with the reason. One gap is left: after a pull has replaced a file that a service reads, the commands can refuse that service.
+- **DEV-P1** **One command starts the services.** After a restart of the computer it starts the database and what else the applications need, if that was set up. One more starts the applications, one says what runs, and one stops everything; Grafana and Phoenix have start commands of their own. What does not start is named with the reason. One gap is left: after a pull has replaced a file that a service reads, the commands can refuse that service.
   For: [local environments](../../docs/system/engineering-environment.md#local-environments), [operable by a person](../../docs/system/observability-and-operability.md#operator-control), [run Storyhand locally](../../docs/guides/fresh-clone-bootstrap.md#day-to-day).
-- **DEV-P2** **Nothing is lost by itself.** Stories, accounts and settings survive a stop, a restart and a repeated setup, and only an explicit command changes the structure of the data. A command that empties a checkout on purpose, and a look at what a start would change, are not built yet.
+- **DEV-P2** **Nothing is lost by itself.** Data, accounts and settings survive a stop, a restart and a repeated setup, and only an explicit command changes the structure of the data. A command that empties a checkout on purpose, and a look at what a start would change, are not built yet.
   For: [explicit, preserving lifecycle](../../docs/system/engineering-environment.md#local-environments), [data survives everything but teardown](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
 - **DEV-P3** **Two checkouts never touch each other.** Each has its own services, data, passwords and sign-in, and a command works on its own checkout only. No other computer can reach any of it, and what a person sends to sign in never goes to a program of another checkout. One gap is left: signing in to one checkout's Phoenix ends the sign-in to another's.
   For: [independent checkouts](../../docs/system/engineering-environment.md#local-environments), [distinct cookie names](../../docs/system/security-boundaries.md#development-and-release-separation), [bound to an explicit target](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
 - **DEV-P4** **The computer keeps room for other work.** Only what was set up runs, and no service can take more than its share of memory. That a start is refused when too little memory or disk is left is not built yet.
   For: [local environments keep the workstation's headroom](../../docs/system/performance-and-capacity.md#admission-and-bounds), [no mandatory always-on services](../../docs/system/engineering-environment.md#local-environments).
-- **DEV-P5** **Each program gets only the secrets that its work needs.** No command here prints one, and the application shows the inside of a story only after the developer has written so into the settings. One right is still too wide: the key to the stored files also allows managing the store.
+- **DEV-P5** **Each program gets only the secrets that its work needs.** No command here prints one, and the application's inspection panels show private texts only after the developer has written so into the settings. One right is still too wide: the key to the stored files also allows managing the store.
   For: [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials), [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
-- **DEV-P6** **A change to the API or to Web is seen at once.** While they run, an edit reaches them without a restart by hand, and a mistake in the code leaves the last good version running. The Worker, which may be writing a story, takes an edit only when the developer restarts `pnpm dev`.
+- **DEV-P6** **A change to the API or to Web is seen at once.** While they run, an edit reaches them without a restart by hand, and a mistake in the code leaves the last good version running. The Worker, which may be in the middle of long work, takes an edit only when the developer restarts `pnpm dev`.
   For: [a safe edit loop](../../docs/system/engineering-environment.md#local-environments).
-- **DEV-P7** **Anybody may look at the data, and nobody can break it that way.** A developer who knows no SQL sees a map of the tables or browses them, and a coding agent asks one question at a time. All rows can be seen, stories included, except those that would let somebody sign in as another person.
+- **DEV-P7** **Anybody may look at the data, and nobody can break it that way.** A developer who knows no SQL sees a map of the tables or browses them, and a coding agent asks one question at a time. All rows can be seen, private texts included, except those that would let somebody sign in as another person.
   For: [see the database](../../docs/guides/database.md), [what is true now](../../.agents/rules/runtime-evidence.md#which-source-answers-which-question), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
 - **DEV-P8** **A story can be played without a model and without money.** A scripted writer answers in the model's place and pays no heed to what was written to it. All else on the way is the real thing.
   For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-120, SP-121), [automated checks are provider-free](../../docs/system/engineering-environment.md#invariants), [write stories locally](../../docs/guides/story-play.md#scripted-story-writing).
@@ -144,7 +144,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 ### Object storage and cache
 
 - **DEV-11** `pnpm dev:play prepare` writes the settings of story writing, publishes the built-in Storytellers and creates the bucket of this checkout when it is absent; it never empties or deletes one.
-  Without the bucket, a large step of a story fails (TP-10). (for DEV-P1, DEV-P2)
+  Without the bucket, a large step of the Worker fails (TP-10). (for DEV-P1, DEV-P2)
 - **DEV-40** The generated key with which the applications reach object storage opens this checkout's bucket alone and allows no management of the store. (not built) (for DEV-P5)
 - **DEV-15** The Redis login of the applications may do what they need and nothing else.
   It runs the commands that they use, and publishes and listens on the channels `story:*:hint`, which tell that a story has changed, one by one or all at once (SP-180, CA-24).
@@ -160,7 +160,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 - **DEV-13** Web reaches the API over TLS with a certificate that is made once for each checkout and that Web alone trusts.
   Without it, another program on that port could be handed somebody's sign-in. (for DEV-P3)
 - **DEV-43** While `pnpm dev` runs, an edit reaches the API and Web by itself, and one that does not compile leaves the version that runs as it is.
-  The Worker, which may be writing a story, is never restarted by an edit. (demonstration) (for DEV-P6)
+  The Worker, which may be in the middle of long work, is never restarted by an edit. (demonstration) (for DEV-P6)
 - **DEV-45** Inspecting stories is off until `DEV_INSPECTORS` and `OFFSCREEN_DEV_WORKBENCH` stand in the checkout's own files; the same names in the caller's shell change nothing. (for DEV-P5)
 
 ### Paying with test money
@@ -196,7 +196,7 @@ These commands use the login that may change the structure, which on a developer
 - **DEV-17** At an opening it writes two short documents, then submits a titled passage of several lorem ipsum paragraphs in Markdown, two to five options and both documents, one of them for the Storyteller to have at hand in every step.
   At a continuation it revises one of them, then submits another passage with options and that document. (for DEV-P8)
 - **DEV-48** Its reply states token counts and a cost; with `OFFSCREEN_E2E_MODEL_NO_COST` set, it states the counts and no cost, as a supplier may.
-  Without it, charging for a story could be tried only with real money. (for DEV-P8)
+  Without it, charging could be tried only with real money. (for DEV-P8)
 
 ### Starting, stopping and starting afresh
 
@@ -253,7 +253,7 @@ None: what the forwarder of DEV-29 cannot deliver is listed under [Not required]
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Authorization             | DEV-6, DEV-8, DEV-9, DEV-23, DEV-42; whoever uses this computer as the developer may run every command.               |
 | Untrusted input           | DEV-18, DEV-35, DEV-55                                                                                                |
-| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-40, DEV-42; the stories here are the developer's own, never a participant's.              |
+| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-40, DEV-42; the texts here are the developer's own, never another person's.               |
 | Concurrent calls          | DEV-5, DEV-7; two starts of one service meet in Docker Compose.                                                       |
 | Repetition and retry      | DEV-7, DEV-18, DEV-20, DEV-21, DEV-26                                                                                 |
 | A dependency fails        | DEV-3, DEV-12, DEV-26, DEV-52                                                                                         |

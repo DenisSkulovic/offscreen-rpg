@@ -13,7 +13,7 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
 
 ## Promises
 
-- **OBG-P1** **A developer can see what a run did.** What the API, Web and the program that writes stories (the Worker) noted down, what each did one after the other and how long it took, and their measurements are in one place. A line of the log leads to what happened around it, and ready-made pages show whether things go well. That the Worker's page is right while a Worker runs is not seen yet.
+- **OBG-P1** **A developer can see what a run did.** What the API, Web and the Worker, which does the long work, noted down, what each did one after the other and how long it took, and their measurements are in one place. A line of the log leads to what happened around it, and ready-made pages show whether things go well. That the Worker's page is right while a Worker runs is not seen yet.
   For: [useful diagnostic coverage and navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry), [runtime evidence](../../../../.agents/rules/runtime-evidence.md#which-source-answers-which-question), [observe the local system](../../../../docs/guides/development-observability.md), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-53), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-45), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-39, WRK-64).
 - **OBG-P2** **A coding agent can ask as well.** It reads the same logs, steps and measurements from the terminal, without a password, and can change nothing. It gets the newest part of a long answer; that it is told so, and that a too long answer is refused in clear words, is not built yet.
   For: [runtime evidence](../../../../.agents/rules/runtime-evidence.md#how), [reading from a terminal](../../../../docs/guides/development-observability.md#reading-from-a-terminal).
@@ -85,9 +85,9 @@ Constrained by [bounded vocabularies](../../../../docs/system/observability-and-
   Without it, an update of a library would silence an application. (for OBG-P1)
 - **OBG-37** Declared is what the applications promise to send: WEB-40 to WEB-42 and WEB-54 for `game-web`, and WRK-37, WRK-64, SP-223 and MEX-53 for `game-worker`.
   For `game-api` and `game-worker`, that is also CA-44 to CA-46 and OBJ-45 to OBJ-47.
-  Without it, an attempt of the Storyteller or a slow page would leave no trail. (for OBG-P1)
-- **OBG-41** The identifier of a story, an attempt, a request or a trace is declared for spans and log records only, never as an attribute of a metric. (inspection)
-  Without it, every story would add series of its own until the memory is used up. (for OBG-P6)
+  Without it, an attempt of an agent or a slow page would leave no trail. (for OBG-P1)
+- **OBG-41** The identifier of a single piece of work, an attempt, a request or a trace is declared for spans and log records only, never as an attribute of a metric. (inspection)
+  Without it, every piece of work would add series of its own until the memory is used up. (for OBG-P6)
 
 ### Storage
 
@@ -103,7 +103,7 @@ Constrained by [navigable operator view](../../../../docs/system/observability-a
 - **OBG-12** Grafana starts with the group's three data sources and its dashboards, which cannot be changed in the interface. (for OBG-P1)
 - **OBG-13** From a log record that carries a trace id, Grafana opens that trace. (for OBG-P1)
 - **OBG-14** The Overview dashboard shows whether runtime data is fresh, whether each store is up, and for the API and Web the request rate, server errors and latency by route; for Web also its Core Web Vitals at the 75th percentile.
-  It also shows how long the Worker's Activities took, which failed, and how attempts of the Storyteller ended. (for OBG-P1)
+  It also shows how long the Worker's Activities took, which failed, and how the attempts of WRK-64 ended. (for OBG-P1)
 - **OBG-32** For each Worker role and source, the Overview dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built) (for OBG-P1)
 - **OBG-15** The Node runtime dashboard shows, for each process, event loop utilization, heap use, database pool connections, limits and waiting callers, and query rate and latency. (for OBG-P1)
 - **OBG-16** The Telemetry dashboard shows, for each kind of signal (logs, metrics and spans), how much the Collector received, dropped and exported; every dropped log record, metric point and span counts. (for OBG-P3, OBG-P5)
@@ -222,4 +222,4 @@ None was found.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** what do the Worker's panels show with a running Worker, and how much memory does the group take then? One session with story writing answers both. Decides: the tech lead. Waits: OBG-28, OBG-32.
+- **Needs clarification:** what do the Worker's panels show with a running Worker, and how much memory does the group take then? One session with a working Worker answers both. Decides: the tech lead. Waits: OBG-28, OBG-32.
