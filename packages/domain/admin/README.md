@@ -30,14 +30,14 @@ The unit tests sit beside the files they test and run Usage's statements against
 
 ## Known gaps
 
+What the requirements ask and the build does not do is under [Open questions](REQUIREMENTS.md#open-questions).
+
 - A lost response or an ended session can hide the receipt of a change that was saved (`outcome_unknown`). Read the account again; nothing is undone or retried automatically.
 - A logout that happens while Usage is already writing does not cancel that write.
-- Grants are fixed when the process starts. Removing or renewing one needs a restart.
 - A grant that expires between the change and its commit is checked by the second database-clock check, but no test reaches that instant deterministically.
 - The Usage read is two snapshots, one per mode, not one moment across both.
 - **Low:** a change in flight at shutdown is saved but answered `outcome_unknown`, because the shared auth drain refuses the final session check. Resending the same command returns the receipt.
 - **Low:** a timeout between two statements is logged with code `unknown`.
-- **Low:** a target refused by the database-time grant check after the process-clock check passed answers 404 without a denial audit row.
 - `spending/spending.rules.ts` maps a `retired` receipt that `setLimit` never returns, because Usage's `setLimit` and `retireLimit` share a result type.
 - Only unit or source tests cover an unacknowledged audit insert, cleanup after a failed startup, symlinked or malformed profile files and two payer accounts in the browser.
 - Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `grant-check`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.

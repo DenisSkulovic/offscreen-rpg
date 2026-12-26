@@ -68,7 +68,7 @@ test('AD-29 every expiry is asked of the database clock, on the allowance login'
   );
 });
 
-test('AD-29 AD-26 a given transaction is asked, and anything but true has expired', async () => {
+test('AD-29 a given transaction is asked, and anything but true has expired', async () => {
   for (const answer of [[{ current: false }], [{ current: 'true' }], []]) {
     const unused = scriptedDatabase();
     const given = scriptedDatabase([

@@ -23,7 +23,7 @@ test('AD-31 a failed step is reported as itself, anything else as the operation'
   ]);
 });
 
-test('AD-31 a reporter that throws changes nothing for its caller', () => {
+test('AD-69 a reporter that throws changes nothing for its caller', () => {
   let asked = 0;
   const log = new FailureLog(() => {
     asked += 1;

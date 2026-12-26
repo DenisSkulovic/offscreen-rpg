@@ -69,7 +69,7 @@ const everyOperation = (
 
 const grants = [...everyAccount, grant('account.summary.read', 'player')];
 
-test('AD-7 AD-8 AD-12 AD-16 AD-17 every operation reaches its service and answers', async () => {
+test('AD-7 AD-8 AD-12 AD-16 AD-17 AD-43 every operation reaches its service and answers', async () => {
   const stack = setup({
     grants,
     ledger: { accounts: [accountRow('player')] },
@@ -102,7 +102,7 @@ test('AD-7 AD-8 AD-12 AD-16 AD-17 every operation reaches its service and answer
   assert.equal(ENVIRONMENT, stack.access.environment);
 });
 
-test('AD-7 AD-19 another signed-in user is refused every operation and learns nothing', async () => {
+test('AD-19 AD-36 another signed-in user is refused every operation and learns nothing', async () => {
   const stack = setup({
     grants,
     ledger: { accounts: [accountRow('player')] },
@@ -177,7 +177,7 @@ test('AD-22 AD-31 a failed audit withholds reads and stops a change before Usage
   assert.equal(stack.usage.statements.length, 1);
 });
 
-test('AD-25 AD-26 a change is audited and rechecked before Usage is reached', async () => {
+test('AD-21 AD-22 a change is audited and rechecked before Usage is reached', async () => {
   const stack = setup({
     ledger: {
       failing: [
@@ -203,7 +203,7 @@ test('AD-25 AD-26 a change is audited and rechecked before Usage is reached', as
   assert.deepEqual(stack.failures, ['account-lookup 08006']);
 });
 
-test('AD-31 a reporter that throws changes no answer', async () => {
+test('AD-69 a reporter that throws changes no answer', async () => {
   const stack = setup({ reportThrows: true, auditFails: true });
   assert.equal(
     code(await stack.operations.setAllowance(stack.caller, allowance)),
@@ -240,7 +240,7 @@ test('AD-30 four requests run at once, the fifth is refused, and a finished one 
   assert.ok((await Promise.all([...running, next])).every((one) => one.ok));
 });
 
-test('AD-30 shutdown refuses new requests and waits for the admitted ones', async () => {
+test('AD-54 shutdown refuses new requests and waits for the admitted ones', async () => {
   let finish = () => {
     void 0;
   };
@@ -264,7 +264,7 @@ test('AD-30 shutdown refuses new requests and waits for the admitted ones', asyn
   assert.equal(code(await operations.me(caller)), 'unavailable');
 });
 
-test('AD-30 after stopping, even an idle service admits nothing', async () => {
+test('AD-54 after stopping, even an idle service admits nothing', async () => {
   const stack = setup();
   await stack.operations.settled();
   stack.operations.stopAdmission();
