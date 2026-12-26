@@ -65,8 +65,8 @@ test('WRK-66: the memory of built-in storytellers is on unless it is switched of
 const BOUNDS = [
   ['WORKER_ACTIVITY_SLOTS', 1, 500],
   ['WORKER_WORKFLOW_SLOTS', 2, 500],
-  // Above the Story Play step deadline of five minutes, up to one hour.
-  ['WORKER_SHUTDOWN_GRACE_MS', 300_001, 3_600_000],
+  // Above the longest try of a step of an attempt, 5.5 minutes, up to one hour.
+  ['WORKER_SHUTDOWN_GRACE_MS', 330_001, 3_600_000],
   ['WORKER_SHUTDOWN_CANCEL_MS', 1_000, 600_000],
   ['HEALTH_READY_TIMEOUT_MS', 100, 60_000],
   ['HEALTH_PORT', 0, 65_535],

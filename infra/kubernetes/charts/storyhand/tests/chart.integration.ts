@@ -124,6 +124,14 @@ test('WL-7 the migration Job is its own release, from the API image', () => {
   assert.deepEqual(ofKind(apps(), JOB), []);
 });
 
+test('WL-7 the migration Job gives the command the folder of the history', () => {
+  assert.deepEqual(migrationJob().container.command, [
+    'node',
+    'packages/foundation/db/dist/src/migrations/migrate.entry.js',
+    'packages/foundation/db/migrations',
+  ]);
+});
+
 test('WL-8 the migration Job is never retried automatically', () => {
   const { activeDeadlineSeconds, backoffLimit, template } = migrationJob();
   assert.equal(activeDeadlineSeconds, 300);

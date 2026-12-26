@@ -53,14 +53,14 @@ export class MigrationService {
   /** The `migrate` command: what one run of it did, and the one line it prints. */
   async migrateFromEnvironment(
     env: Readonly<Record<string, string | undefined>>,
-    migrationsFolder: string,
+    folderArgument: string | undefined,
   ): Promise<MigrateOutcome> {
-    const read = readMigrationTarget(env);
+    const read = readMigrationTarget(env, folderArgument);
     if ('refused' in read) {
       return read.refused;
     }
     try {
-      await this.applyMigrations(read.target, migrationsFolder);
+      await this.applyMigrations(read.target, read.folder);
       return { applied: true, line: 'Database migrations applied.' };
     } catch (error) {
       return { applied: false, line: describeMigrationFailure(error) };
@@ -72,7 +72,7 @@ export class MigrationService {
     try {
       history = this.migrator.readHistory(folder);
     } catch {
-      throw new MigrationRefusedError('history');
+      throw new MigrationRefusedError('folder');
     }
     assertOrderedHistory(history);
     return history;

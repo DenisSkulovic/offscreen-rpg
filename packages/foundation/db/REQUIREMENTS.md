@@ -2,8 +2,8 @@
 
 - **ID prefix:** `DB`
 - **Kind:** server package
-- **Owns:** the connection pool and native Drizzle client of each process that runs SQL, the semantics of its transactions, the shared database types, applying the application migration history to one database, and that history's ledger.
-- **Does not own:** any domain table, query or business transaction (each capability package, under the [data conventions](../../../.agents/rules/stack-data.md#ownership)), or generating and reviewing migrations ([`tools/db-migrations`](../../../tools/db-migrations/README.md#requirements)).
+- **Owns:** the connection pool and native Drizzle client of each process that runs SQL, the semantics of its transactions, the shared database types, applying a history of migrations to one database, and that database's ledger.
+- **Does not own:** any domain table, query or business transaction (each capability package, under the [data conventions](../../../.agents/rules/stack-data.md#ownership)), or generating and reviewing migrations ([`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md)).
 
 ## Purpose
 
@@ -38,7 +38,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                   |
 | `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70                            |
 | `MigrationService`, `MigrationTarget`                                  | types     | DB-18, DB-45                                                   |
-| `migrate`                                                              | command   | DB-31, DB-32                                                   |
+| `migrate <folder>`                                                     | command   | DB-31, DB-32                                                   |
 | `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                   |
 | `storedRows`, `storedRow`                                              | functions | DB-50, DB-63, DB-65                                            |
 | `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-45, DB-47                                                   |
@@ -55,7 +55,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | The server's cancellation error                   | A statement ran longer than the statement timeout | Nothing by that statement                                          | DB-4                       |
 | `Error` of `checkConnection`                      | The database did not answer in time               | Nothing                                                            | DB-6                       |
 | Drizzle's `TransactionRollbackError`              | The server answered the commit with a rollback    | Nothing                                                            | DB-13                      |
-| `MigrationRefusedError`, with `reason`            | A check of the target or history failed           | Nothing                                                            | DB-20                      |
+| `MigrationRefusedError`, with `reason`            | A check of the folder, history or target failed   | Nothing                                                            | DB-20                      |
 | `MigrationUnconfirmedError`                       | A failure after applying began                    | Unknown until the ledger is read                                   | DB-30, DB-67               |
 | `Error` of `createTestDatabase`                   | No usable test server or history, or unknown tag  | Nothing                                                            | DB-54, DB-57, DB-75        |
 | `Error` of `waitUntilBlocked`                     | Too few sessions waited for a lock in time        | Nothing                                                            | DB-59                      |
@@ -63,17 +63,18 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 
 ### Configuration
 
-| Setting                          | Required                 | Checked by                                  | Statements               |
-| -------------------------------- | ------------------------ | ------------------------------------------- | ------------------------ |
-| `DATABASE_URL`                   | Yes                      | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
-| `DB_POOL_MAX`                    | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_CONNECT_TIMEOUT_MS`          | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_STATEMENT_TIMEOUT_MS`        | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_IDLE_TRANSACTION_TIMEOUT_MS` | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_MIGRATE_EXPECTED_DATABASE`   | For `migrate`            | the `migrate` command                       | DB-31                    |
-| `DB_MIGRATE_EXPECTED_ROLE`       | For `migrate`            | the `migrate` command                       | DB-31                    |
-| `DB_TEST_ADMIN_URL`              | For `createTestDatabase` | `createTestDatabase`                        | DB-54                    |
-| `DB_TEST_MIGRATIONS`             | For `createTestDatabase` | `createTestDatabase`                        | DB-75                    |
+| Setting                                  | Required                 | Checked by                                  | Statements               |
+| ---------------------------------------- | ------------------------ | ------------------------------------------- | ------------------------ |
+| `DATABASE_URL`                           | Yes                      | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
+| `DB_POOL_MAX`                            | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_CONNECT_TIMEOUT_MS`                  | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_STATEMENT_TIMEOUT_MS`                | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_IDLE_TRANSACTION_TIMEOUT_MS`         | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_MIGRATE_EXPECTED_DATABASE`           | For `migrate`            | the `migrate` command                       | DB-31                    |
+| `DB_MIGRATE_EXPECTED_ROLE`               | For `migrate`            | the `migrate` command                       | DB-31                    |
+| The folder of the history (the argument) | For `migrate`            | the `migrate` command                       | DB-31                    |
+| `DB_TEST_ADMIN_URL`                      | For `createTestDatabase` | `createTestDatabase`                        | DB-54                    |
+| `DB_TEST_MIGRATIONS`                     | For `createTestDatabase` | `createTestDatabase`                        | DB-75                    |
 
 The source map, development notes and known gaps are in the [README](README.md).
 
@@ -153,7 +154,7 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
   When every migration is recorded, it changes nothing. (for DB-P4)
 - **DB-19** The pending migrations apply in one transaction: either all of them and their ledger entries commit, or none does. (for DB-P4)
 - **DB-20** A refused run rejects with `MigrationRefusedError`, whose `reason` names the failed check, and has changed nothing in the database. (for DB-P4)
-- **DB-21** If the history in `folder` cannot be read, or its timestamps are not strictly increasing, the run is refused before connecting.
+- **DB-21** If the history in `folder` cannot be read, or its timestamps are not strictly increasing, the run is refused before connecting, with the reason `folder` for the first and `history` for the second.
   Without it, a migration dated before the last one would be left out unseen. (for DB-P4)
 - **DB-22** If the target URL carries a parameter other than its TLS settings and application name, the run is refused before connecting.
   Without it, a parameter could lead the run to another role, schema or limit. (for DB-P4)
@@ -168,8 +169,8 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
   Without it, the run could build on tables that nobody reviewed. (for DB-P4)
 - **DB-29** The run succeeds only when, after applying, the ledger records exactly the full history. (for DB-P4)
 - **DB-30** If anything fails after applying began, the run rejects with `MigrationUnconfirmedError`: the database state must be read from the ledger before another run. (for DB-P4, DB-P5)
-- **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies this package's history, and exits 0 on success and 1 on failure.
-  A missing variable is a failure before connecting, and the output names it. (for DB-P4, DB-P5)
+- **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies the history in the folder given as its argument, and exits 0 on success and 1 on failure.
+  A missing variable or argument is a failure before connecting, and the output names everything that is missing. (for DB-P4, DB-P5)
 - **DB-32** The `migrate` command's output says whether the history was applied, the run was refused (with its reason), failed before applying or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message. (for DB-P2, DB-P5)
 
 ### The database stub
@@ -262,10 +263,10 @@ Paths are relative to `src/`.
 | `migrations/target-database.repository.ts`  | What the run asks of and sets on the target's session: identity, privilege, lock, ledger                                                                         | What an answer means: `migrations/migration.rules.ts`                                                    |
 | `migrations/migrator.client.ts`             | `MigratorClient`: the dedicated connection, Drizzle's history reader and native migrator                                                                         | Which history or target is acceptable: `migrations/migration.rules.ts`                                   |
 | `migrations/migration.rules.ts`             | Whether a URL, a history, an identity and a ledger are acceptable (DB-21 to DB-23, DB-26, DB-44)                                                                 | The command's variables and lines: `migrations/migrate-command.rules.ts`                                 |
-| `migrations/migrate-command.rules.ts`       | The target the command's variables name and the one line per outcome (DB-31, DB-32)                                                                              | Applying: `migrations/migration.service.ts`                                                              |
+| `migrations/migrate-command.rules.ts`       | The target and folder the command is given, and the one line per outcome (DB-31, DB-32)                                                                          | Applying: `migrations/migration.service.ts`                                                              |
 | `migrations/migration.errors.ts`            | `MigrationRefusedError`, `MigrationUnconfirmedError` and the refusal words                                                                                       | The printed lines: `migrations/migrate-command.rules.ts`                                                 |
 | `migrations/migration.types.ts`             | `MigrationTarget` and `LedgerRow`                                                                                                                                | Connection settings: `migrations/migrator.client.ts`                                                     |
-| `migrations/migrate.entry.ts`               | The `migrate` command: runs the service and sets the exit code                                                                                                   | Messages: `migrations/migrate-command.rules.ts`                                                          |
+| `migrations/migrate.entry.ts`               | The `migrate` command: passes its argument to the service and sets the exit code                                                                                 | Messages: `migrations/migrate-command.rules.ts`                                                          |
 | `testing/index.ts`                          | The `./testing` export (DB-45)                                                                                                                                   | Behavior: the files beside it                                                                            |
 | `testing/scripted-database.module.ts`       | `scriptedDatabase`: one case's script, pool and client, verified when the case ends                                                                              | How a statement is answered: `testing/script.state.ts`                                                   |
 | `testing/scripted-database.client.ts`       | The pg client and pool that never connect                                                                                                                        | Which answer fits: `testing/script.state.ts`                                                             |
@@ -296,7 +297,7 @@ The interface specification is the history in [`migrations/`](migrations) (its j
 
 - **DB-33** The history is the one application migration stream for every package that declares tables.
   Once an entry is applied to any database, it is never edited, reordered or removed ([applied history is never rewritten](../../../docs/system/compatibility-and-delivery.md#invariants)).
-  `check:history` of [`tools/db-migrations`](../../../tools/db-migrations/README.md#requirements) checks it. (inspection) (for DB-P4)
+  `review:change` of [`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md) (MIG-10) finds a change, when a reviewer runs it. (inspection) (for DB-P4)
 - **DB-34** Each database's ledger (`drizzle.__drizzle_migrations`) records one entry per applied migration, with its content hash and history timestamp.
   Only the run that applies a migration writes its entry; this package never rewrites or deletes ledger entries. (for DB-P4)
 
@@ -347,7 +348,7 @@ None: the package starts no work whose loss it hides from its caller.
 - What the login of a running program may do in the database: the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) (PG-17) for every table, and the migration of the package that owns a table for less than that. Such a login cannot change the structure; a test database gives it the same rights (DB-52).
 - Declaring tables, queries and transaction boundaries: each capability package ([data conventions](../../../.agents/rules/stack-data.md#ownership)).
 - Refusing a database because another role owns something in it, or an index in it is invalid, also when nothing is pending: PostgreSQL refuses a migration that changes what the role does not own, and the run then changes nothing (DB-19). Restoring a database with its owners is the release's ([PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior)).
-- Generating, checking and reviewing the history: [`tools/db-migrations`](../../../tools/db-migrations/README.md#requirements).
+- Generating, checking and reviewing the history: [`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md).
 - Down migrations and rollback of applied history ([destructive rollback is not recovery](../../../docs/system/compatibility-and-delivery.md#invariants)); ordering migrations against application rollout: the release environment.
 - Transport security to the server: [security boundaries](../../../docs/system/security-boundaries.md) (the release environment is not yet designed).
 
