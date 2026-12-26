@@ -241,7 +241,12 @@ export function formatFindings({
       ...(interfaceBody === undefined ? [] : interfaceFindings(interfaceBody)),
       ...(promises === undefined
         ? []
-        : promisesFindings({ text, promises, openQuestions })),
+        : promisesFindings({
+            prefix: prefixOf(text),
+            text,
+            promises,
+            openQuestions,
+          })),
       ...(hasConcerns ? concernFindings(file, text) : []),
       ...citationFindings(text, sections),
       ...ownedDataFindings(sections, tables),

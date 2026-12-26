@@ -109,7 +109,7 @@ Before handing off, check each item and fix every failure. `pnpm check:trace` en
 3. Every promise links the source it serves, and every statement names the promise that breaks without it or says `(no reason found)`. No product rule, system requirement or consumer need that concerns the unit is without a promise.
 4. No statement restates a system requirement or a provider unit's requirement; each links it instead.
 5. No signature, type definition, route list, configuration value or resource name is copied when a source or interface specification exists. Policy values are labelled and point at their source.
-6. No standing, evidence, history, increment scope or rationale.
+6. No standing, evidence, history, increment scope or rationale. The one sentence that says what goes wrong without a statement is no rationale: it says whom the behavior protects, never why the code does it this way.
 7. Every capability states its failure behavior.
 8. Every limit and objective is labelled; every missing consequential bound is a Needs clarification note.
 9. Not required names its other owners.

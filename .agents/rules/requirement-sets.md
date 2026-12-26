@@ -59,7 +59,7 @@ Hundreds of statements, each correct, do not show whether the whole makes sense.
 | A promise breaks, and its words make that plain                | Names the promise                                                                                                                                                                                            |
 | A promise breaks, but a reader would not see how               | Names the promise, and its last sentence says it: "Without it, a retry would send twice."                                                                                                                    |
 | Somebody outside is hurt, and no promise says so               | Shows a missing promise. Add it with its source                                                                                                                                                              |
-| Nothing, because other statements already say it               | Is a repetition or a consequence. Remove it, and let its test name the statement that remains. Keep it only when a product or system requirement demands exactly this in words                               |
+| Nothing, because other statements already say it               | Is a repetition or a consequence. Remove it, and let its test name the statement that remains. Keep it only when an engineer who meets the others could still get this case wrong                            |
 | Nothing anybody can name; it is there because the code does it | Ends with `(no reason found)` and stands under Open questions. The behavior stays until its owner decides. **This is an honest answer; an invented reason is a High finding**, because it hides the question |
 
 **Precedence.** Product rules stand above system requirements, these above a unit's promises, and promises above statements. A lower level never narrows, widens or overrides a higher one. Two levels that disagree are a defect: the higher one holds until one of the two is corrected, and when the lower turns out to be right, the higher is changed first, by whoever decides it.
@@ -122,7 +122,7 @@ A question without an answer is an entry under Open questions, and the row links
 7. **It can be shown false** by a test, or ends with the one other way it is verified: `(inspection)`, `(analysis)` or `(demonstration)`.
 8. **It names no mechanism** that could be replaced while the promise is kept. The parts have their own sections.
 9. **`(not built)` ends a statement** that is accepted and not met yet.
-10. **It names the promise it keeps,** `(for CA-P2)`, after the verification method ([promises](#promises)).
+10. **It ends with the promise it keeps,** `(for CA-P2)` ([promises](#promises)). The order is: the obligation, its verification method, the sentence that says what would go wrong without it, the promise.
 11. **What another unit must do stands in that unit's set.** Here it is linked, never repeated.
 12. **It holds no history:** no date, approval, work item, migration number, pinned commit or test result. Git, the work items and the decision records keep those.
 
