@@ -15,6 +15,12 @@ import {
 
 const queue = env.TEMPORAL_TASK_QUEUE;
 
+/**
+ * More than the requests a Worker can hold open for Workflow tasks: at most 10. Each takes one unit
+ * of those started after the signal, so the last is taken only by a request made after it.
+ */
+const LATE_UNITS = 12;
+
 /** New Workflows go to the Worker's build: the operator's step after a rollout. */
 async function makeCurrent({ workflowService }: Connection): Promise<boolean> {
   await workflowService.setWorkerDeploymentCurrentVersion({
@@ -45,7 +51,7 @@ beforeEach(async () => {
   client = new Client({ connection });
 });
 
-test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, takes no other, and exits zero', async () => {
+test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, asks for no other, and exits zero', async () => {
   const start = (workflowId: string) =>
     client.workflow.start('storyRecoveryWorkflow', {
       workflowId,
@@ -64,7 +70,10 @@ test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, takes no other
 
   worker.signal('SIGTERM');
   await becomes(worker.ready, 503, 1);
-  const late = await start('late');
+  const late = [];
+  for (let unit = 1; unit <= LATE_UNITS; unit += 1) {
+    late.push(await start(`late-${String(unit)}`));
+  }
   assert.ok(worker.isRunning());
   await database.admin.query('COMMIT');
 
@@ -74,7 +83,9 @@ test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, takes no other
     (event) => event.activityTaskCompletedEventAttributes,
   );
   assert.equal(ends?.length, 1);
-  const { events: untouched } = await late.fetchHistory();
+  const last = late.at(-1);
+  assert.ok(last);
+  const { events: untouched } = await last.fetchHistory();
   assert.ok(
     !untouched?.some((event) => event.workflowTaskStartedEventAttributes),
   );
