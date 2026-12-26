@@ -69,7 +69,7 @@ Constrained by [signing in](../../../docs/product/experience/first-contact.md#si
 - **AW-33** When a sign-in fails or is given up, the sign-in page keeps the destination, so that a further attempt still leads there. (for AW-P1)
 - **AW-5** A sign-in returns to a given destination only when that is a path on Web's own origin in every decoding: one leading `/`, no second `/` or `\` after it, no scheme, no dot segment, no control character.
   Any other value, several or none lead home.
-  Without it, a link could end a sign-in on a stranger's page that looks like ours. (for AW-P1)
+  Without it, a sign-in could end on a stranger's page. (for AW-P1)
 - **AW-30** When a sign-in comes back because the account is closed, the sign-in page says that the account is closed, not only that signing in failed ([Authn](../../platform/authn/REQUIREMENTS.md), AN-96). (not built) (for AW-P1)
 
 ### Signing out
