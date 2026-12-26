@@ -28,8 +28,11 @@ export interface StoryHost {
   readonly lookupExecution?: (
     attempt: BoundExecution,
   ) => Promise<ExecutionAnswer>;
-  /** A piece of model output, as it arrives (SP-181). */
-  readonly preview?: (attemptId: string, text: string) => void | Promise<void>;
+  /** Opens one try of a model step; what it returns takes each piece as it arrives (SP-181, SP-252). */
+  readonly preview?: (
+    attemptId: string,
+    step: number,
+  ) => (text: string) => void | Promise<void>;
   /** Told of each end an attempt reaches (SP-224). */
   readonly attemptEnded?: (report: AttemptEndReport) => void | Promise<void>;
 }

@@ -16,6 +16,7 @@ import type { ViewOptions } from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace-base';
 import { BoundedShutdown } from '../shutdown/bounded-shutdown.state.js';
+import { PlannedSpanIds } from '../spans/planned-span-ids.client.js';
 import { PostgresMetricsClient } from './postgres-metrics.client.js';
 import { SpanExportClient } from './span-export.client.js';
 import { BATCH } from './telemetry.types.js';
@@ -99,6 +100,8 @@ export class NodeSdkClient implements Telemetry {
       ],
       spanProcessors: tracing.spanProcessors,
       ...(tracing.sampler ? { sampler: tracing.sampler } : {}),
+      // Random numbers, except for a planned span that is being written.
+      idGenerator: new PlannedSpanIds(),
       instrumentations: [
         new PinoInstrumentation(),
         new RuntimeNodeInstrumentation({ monitoringPrecision: 5000 }),

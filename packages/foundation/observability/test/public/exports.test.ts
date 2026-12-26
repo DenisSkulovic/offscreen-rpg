@@ -40,4 +40,10 @@ test('OBS-36 the agent-tracing entry exports exactly startAgentTracing', () => {
   expect(names).toStrictEqual(['startAgentTracing']);
 });
 
-test.todo('OBS-55 the planned-span entry exports exactly createPlannedSpans');
+test('OBS-55 the planned-span entry exports exactly createPlannedSpans', async () => {
+  const names = import('@offscreen/observability/planned-span').then(
+    Object.keys,
+  );
+
+  await expect(names).resolves.toStrictEqual(['createPlannedSpans']);
+});

@@ -46,7 +46,7 @@ interface Case {
 
 /** A step whose funded call gives the case's answer to the turn. */
 function stepOver(given: Case) {
-  const offered: [string, string][] = [];
+  const offered: [string, number, string][] = [];
   const answered: unknown[] = [];
   const unrun: unknown[] = [];
   const funded: FundedStepOptions[] = [];
@@ -86,8 +86,8 @@ function stepOver(given: Case) {
     },
     toWriterModels(routes, { scripted: invoker }),
     {
-      offerPreview: (id, text) => {
-        offered.push([id, text]);
+      openPreview: (id: string, step: number) => (text: string) => {
+        offered.push([id, step, text]);
         return Promise.resolve(given.taken ?? true);
       },
     },
@@ -149,8 +149,8 @@ it('SP-181 SP-207: the call is funded under the attempt’s permission, and each
   await made.generate();
   assert.equal(made.asked(), 1);
   assert.deepEqual(made.offered, [
-    ['attempt-1', 'The door '],
-    ['attempt-1', 'opens.'],
+    ['attempt-1', 3, 'The door '],
+    ['attempt-1', 3, 'opens.'],
   ]);
   assert.deepEqual(made.answered, [true, true]);
   assert.equal(made.steps.failureReason, undefined);
