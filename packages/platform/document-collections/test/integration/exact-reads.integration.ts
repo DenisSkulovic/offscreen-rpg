@@ -69,30 +69,6 @@ test('DC-39 a version not live at the named edition is not available, with no fa
   assert.deepEqual(await readFirst(2), NOT_AVAILABLE);
 });
 
-test('DC-100 an excluded document takes no place on a page and never ends one', async () => {
-  const id = await newCollection(store.db);
-  const made = await commit(
-    store.db,
-    id,
-    ['a', 'b', 'c', 'd'].map((path) => create(path, path)),
-  );
-  const page = async (afterPath?: string) => {
-    const listed = await store.db.transaction((tx) =>
-      reading.listDocumentsAt(tx, {
-        ref: refOf(id, 1),
-        authorize: allow,
-        maskedDocumentIds: new Set([made.at('b').documentId]),
-        limit: 2,
-        ...(afterPath === undefined ? {} : { afterPath }),
-      }),
-    );
-    assert.ok(listed.kind === 'ok');
-    return [listed.documents.map((d) => d.path), listed.nextAfterPath];
-  };
-  assert.deepEqual(await page(), [['a', 'c'], 'c']);
-  assert.deepEqual(await page('c'), [['d'], undefined]);
-});
-
 test('DC-102 listing narrows to a path prefix or one exact path before paging', async () => {
   const id = await newCollection(store.db);
   await commit(

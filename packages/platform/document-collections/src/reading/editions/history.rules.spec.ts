@@ -1,7 +1,5 @@
 import { expect, test } from 'vitest';
-import { isHistoryCursor, isReadableDocumentId } from './history.rules.js';
-
-const ID = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
+import { isHistoryCursor } from './history.rules.js';
 
 test.each([
   { cursor: undefined, valid: true },
@@ -16,21 +14,3 @@ test.each([
     expect(isHistoryCursor(cursor)).toBe(valid);
   },
 );
-
-test.each([
-  { name: 'a document', id: ID, excluded: [], readable: true },
-  {
-    name: 'an excluded document asked for in capitals',
-    id: ID.toUpperCase(),
-    excluded: [ID],
-    readable: false,
-  },
-  {
-    name: 'an id that is no UUID',
-    id: 'not-a-uuid',
-    excluded: [],
-    readable: false,
-  },
-])('DC-58 whether $name is read is $readable', ({ id, excluded, readable }) => {
-  expect(isReadableDocumentId(id, new Set(excluded))).toBe(readable);
-});

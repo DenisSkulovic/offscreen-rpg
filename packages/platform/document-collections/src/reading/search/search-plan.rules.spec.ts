@@ -59,13 +59,8 @@ test.each([
 test.each([
   {
     name: 'a bad query before all else',
-    changes: { query: '', maskedDocumentIds: new Set(['nope']), cursor: '!' },
+    changes: { query: '', cursor: '!' },
     refused: { kind: 'invalid_query', reason: 'empty' },
-  },
-  {
-    name: 'a bad set of excluded documents before the continuation',
-    changes: { maskedDocumentIds: new Set(['nope']), cursor: '!' },
-    refused: { kind: 'invalid_query', reason: 'invalid_masked_id' },
   },
   {
     name: 'an unreadable continuation',
@@ -77,12 +72,24 @@ test.each([
     changes: { cursor: '' },
     refused: { kind: 'invalid_cursor' },
   },
-])(
-  'DC-53 DC-58 DC-115 DC-136 a search refuses $name',
-  ({ changes, refused }) => {
-    expect(planSearch(ref, makeRequest(changes))).toStrictEqual({ refused });
-  },
-);
+])('DC-53 DC-115 a search refuses $name', ({ changes, refused }) => {
+  expect(planSearch(ref, makeRequest(changes))).toStrictEqual({ refused });
+});
+
+test('DC-50 a search plan leaves no document out because a caller names it', () => {
+  const named = { maskedDocumentIds: new Set(['nope']) };
+
+  const planned = planSearch(ref, { ...makeRequest(), ...named });
+
+  expect(planned).toStrictEqual({
+    plan: {
+      limit: 10,
+      binding: cursorBinding(ref, 'content', 'x'),
+      after: undefined,
+      timeoutMs: 10_000,
+    },
+  });
+});
 
 test('DC-50 a search resumes after a continuation of its own edition, mode and query', () => {
   const key = { score: '0.5', path: 'a', documentId: ID };

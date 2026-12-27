@@ -10,7 +10,7 @@ import {
 } from './grep-page.mapper.js';
 import type { PageQuery } from './grep.types.js';
 
-const EXCLUDED = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
+const DOCUMENT = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ref = {
   collectionId: '00000000-0000-4000-8000-000000000001',
   edition: 3,
@@ -29,20 +29,15 @@ function makePage(changes: Partial<PageQuery> = {}): PageQuery {
 }
 
 function renderCandidates(
-  ...[scope, excluded, narrowing]: [
-    scope: string,
-    excluded: readonly string[],
-    narrowing?: { readonly source: string; readonly operator: '~' | '~*' },
-  ]
+  scope: string,
+  narrowing?: { readonly source: string; readonly operator: '~' | '~*' },
 ): QueryWithTypings {
-  return dialect.sqlToQuery(
-    must(buildCandidateWhere(ref, scope, new Set(excluded), narrowing)),
-  );
+  return dialect.sqlToQuery(must(buildCandidateWhere(ref, scope, narrowing)));
 }
 
 test('DC-54 DC-90 a page follows path and id, ends at its rows or bytes, and always keeps its first row', () => {
   const page = makePage({
-    after: { path: 'a', documentId: EXCLUDED },
+    after: { path: 'a', documentId: DOCUMENT },
     size: 500,
     maxBytes: 1234,
   });
@@ -57,7 +52,7 @@ test('DC-54 DC-90 a page follows path and id, ends at its rows or bytes, and alw
   expect(sql).toMatch(/"running" <= \$\d+::bigint OR "ordinal" = 1/);
   expect(sql).toMatch(/COLLATE "C" asc, "page_running"."document_id" asc$/);
   expect(params).toStrictEqual(
-    expect.arrayContaining(['a', EXCLUDED, 500, 1234]),
+    expect.arrayContaining(['a', DOCUMENT, 500, 1234]),
   );
 });
 
@@ -86,20 +81,20 @@ test('DC-52 DC-54 a page of an edition that is not indexed reads sizes from the 
 });
 
 test('DC-54 a grep of the whole edition that PostgreSQL cannot narrow filters by the edition alone', () => {
-  const { sql, params } = renderCandidates('', []);
+  const { sql, params } = renderCandidates('');
 
   expect(sql).not.toMatch(/ ~\*? |starts_with|<> all/i);
   expect(params).toStrictEqual([ref.collectionId, 4, 3]);
 });
 
-test('DC-54 DC-58 the directory, the excluded documents and the pattern of a grep are bound as parameters', () => {
-  const { sql, params } = renderCandidates('dir', [EXCLUDED], {
+test('DC-54 the directory and the pattern of a grep are bound as parameters', () => {
+  const { sql, params } = renderCandidates('dir', {
     source: '(?n)foo',
     operator: '~*',
   });
 
   expect(sql).toMatch(/"path" = \$\d+ OR starts_with/);
-  expect(sql).toMatch(/<> ALL \(ARRAY\[\$\d+\]::uuid\[\]\)/);
+  expect(sql).not.toMatch(/<> all/i);
   expect(sql).toMatch(/"text" ~\* \$\d+/);
   expect(params).toStrictEqual([
     ref.collectionId,
@@ -107,7 +102,6 @@ test('DC-54 DC-58 the directory, the excluded documents and the pattern of a gre
     3,
     'dir',
     'dir/',
-    EXCLUDED,
     '(?n)foo',
   ]);
 });
