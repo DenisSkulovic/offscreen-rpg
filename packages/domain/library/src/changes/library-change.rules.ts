@@ -1,5 +1,14 @@
-import type { ManagerContext } from '@offscreen/document-collections';
+// What a check finds wrong in changes, as codes, decided from facts already read, and the edition
+// that a check judges and a commit saves.
+import {
+  pathSetCollision,
+  pathViolation,
+  prepareManagedEdition,
+  type ManagerContext,
+} from '@offscreen/document-collections';
+import { calculateDigest } from '@offscreen/text-versioning';
 import type { LiveDocument } from '../reading/library-reading.types.js';
+import { toEditionChanges } from './library-change.mapper.js';
 import type {
   ChangeProblem,
   EditionProblem,
@@ -7,40 +16,212 @@ import type {
   ProposedCommit,
 } from './library-change.types.js';
 
+/** Changes, and the paths their caller expects the Library to hold afterwards. */
+type Asked = LibraryChanges & { readonly expected: readonly string[] };
+
 type Library = ReadonlyMap<string, LiveDocument>;
 
-export function findChangeProblems(
-  _changes: LibraryChanges & { readonly expected: readonly string[] },
-  _live: Library,
+/** Each path Document Collections' rule refuses. */
+function invalidPaths(
+  field: 'publish' | 'remove' | 'expected',
+  paths: readonly string[],
 ): ChangeProblem[] {
-  throw new Error('not built');
+  return paths.flatMap((path, index) => {
+    const violation = pathViolation(path);
+    return violation === undefined
+      ? []
+      : [{ code: 'invalid_path', field, index, path, violation }];
+  });
 }
 
-export function findEditionProblems(
-  _manager: ManagerContext,
-  _at: {
-    readonly collectionId: string;
-    readonly operationId: string;
-    readonly baseEdition: number;
-  },
-  _changes: LibraryChanges,
-  _live: Library,
+/** Changes that contradict each other or name a document that is not, or would not be, there. */
+function conflictingChanges(
+  { publish, remove, expected }: Asked,
+  live: Library,
+): ChangeProblem[] {
+  const published = publish.map((p) => p.path);
+  const removed = new Set(remove);
+  const after = new Set([
+    ...[...live.keys()].filter((path) => !removed.has(path)),
+    ...published,
+  ]);
+  return [
+    ...published.flatMap<ChangeProblem>((path, index) =>
+      published.indexOf(path) < index
+        ? [{ code: 'published_twice', index, path }]
+        : [],
+    ),
+    ...remove.flatMap<ChangeProblem>((path, index) => {
+      if (remove.indexOf(path) < index) {
+        return [{ code: 'removed_twice', index, path }];
+      }
+      if (published.includes(path)) {
+        return [{ code: 'also_published', index, path }];
+      }
+      return live.has(path) || pathViolation(path) !== undefined
+        ? []
+        : [{ code: 'nothing_to_remove', index, path }];
+    }),
+    ...expected.flatMap<ChangeProblem>((path, index) =>
+      after.has(path) || pathViolation(path) !== undefined
+        ? []
+        : [{ code: 'expected_absent', index, path }],
+    ),
+  ];
+}
+
+/** A path that would be both a document and the folder of another. */
+function folderCollisions(
+  { publish, remove }: LibraryChanges,
+  live: Library,
+): ChangeProblem[] {
+  const removed = new Set(remove);
+  const paths = new Set([
+    ...[...live.keys()].filter((path) => !removed.has(path)),
+    ...publish.map((p) => p.path),
+  ]);
+  const collision = pathSetCollision([...paths]);
+  return collision === undefined
+    ? []
+    : [
+        {
+          code: 'folder_collision',
+          path: collision.path,
+          other: collision.other,
+        },
+      ];
+}
+
+/**
+ * The path of another document that holds exactly this text and stays beside it: one the changes
+ * neither remove nor publish with a different text.
+ */
+function findHolder(
+  library: Library,
+  { path, text }: { path: string; text: string },
+  leaving: (path: string, text: string) => boolean,
+): string | undefined {
+  const digest = calculateDigest(text);
+  if (library.get(path)?.digest === digest) {
+    return undefined;
+  }
+  for (const [other, document] of library) {
+    if (document.digest === digest && !leaving(other, text)) {
+      return other;
+    }
+  }
+  return undefined;
+}
+
+/** LIB-35: each entry that copies a document the Library keeps to another path. */
+function copies(
+  { publish, remove }: LibraryChanges,
+  live: Library,
+): ChangeProblem[] {
+  const removed = new Set(remove);
+  const written = new Map(publish.map(({ path, text }) => [path, text]));
+  const leaving = (path: string, text: string) =>
+    removed.has(path) || (written.get(path) ?? text) !== text;
+  return publish.flatMap<ChangeProblem>(({ path, text }, index) => {
+    const holder =
+      text === undefined
+        ? undefined
+        : findHolder(live, { path, text }, leaving);
+    return holder === undefined ? [] : [{ code: 'copy', index, path, holder }];
+  });
+}
+
+/** Everything the changes name wrongly, against the documents the Library holds (LIB-33 to LIB-35). */
+function findChangeProblems(changes: Asked, live: Library): ChangeProblem[] {
+  const invalid = [
+    ...invalidPaths(
+      'publish',
+      changes.publish.map((p) => p.path),
+    ),
+    ...invalidPaths('remove', changes.remove),
+    ...invalidPaths('expected', changes.expected),
+  ];
+  return [
+    ...invalid,
+    ...conflictingChanges(changes, live),
+    ...(invalid.length > 0 ? [] : folderCollisions(changes, live)),
+    ...copies(changes, live),
+  ];
+}
+
+const CHANGE_ISSUE =
+  /^changes\.(\d+)\.(title|body|path)(?:: (nul|ill_formed|too_large)$)?(.*)$/s;
+
+const PARTS = ['title', 'body', 'path'] as const;
+const REASONS = ['nul', 'ill_formed', 'too_large'] as const;
+
+function toEditionProblem(issue: string): EditionProblem {
+  const match = CHANGE_ISSUE.exec(issue);
+  const part = PARTS.find((p) => p === match?.[2]);
+  if (match === null || part === undefined) {
+    return { code: 'refused_edition', issue };
+  }
+  const reason = REASONS.find((r) => r === match[3]);
+  return {
+    code: 'refused_change',
+    index: Number(match[1]),
+    part,
+    ...(reason !== undefined && { reason }),
+    detail: match[4] ?? '',
+  };
+}
+
+/** Where an edition is made: on which edition of which collection, by which operation. */
+interface EditionAt {
+  readonly collectionId: string;
+  readonly operationId: string;
+  readonly baseEdition: number;
+}
+
+/** The edition the changes make, checked by Document Collections' rules and not yet saved. */
+export function prepareEdition(
+  manager: ManagerContext,
+  at: EditionAt,
+  changes: LibraryChanges,
+  live: Library,
+): ReturnType<typeof prepareManagedEdition> {
+  return prepareManagedEdition(manager, {
+    ...at,
+    changes: toEditionChanges(changes, live),
+  });
+}
+
+/**
+ * LIB-36: what Document Collections' own rules refuse in the edition the changes make. For changes
+ * in which `findChangeProblems` finds nothing and every entry has its text.
+ */
+function findEditionProblems(
+  manager: ManagerContext,
+  at: EditionAt,
+  changes: LibraryChanges,
+  live: Library,
 ): EditionProblem[] {
-  throw new Error('not built');
+  const prepared = prepareEdition(manager, at, changes, live);
+  return prepared.kind === 'ok' ? [] : prepared.issues.map(toEditionProblem);
 }
 
+/** Every problem of the changes; their edition is judged only when nothing keeps it from being made. */
 export function judgeChanges(
-  _manager: ManagerContext,
-  _at: {
-    readonly collectionId: string;
-    readonly operationId: string;
-    readonly baseEdition: number;
-  },
-  _proposed: Pick<ProposedCommit, 'changes' | 'expected'>,
-  _live: Library,
+  manager: ManagerContext,
+  at: EditionAt,
+  { changes, expected }: Pick<ProposedCommit, 'changes' | 'expected'>,
+  live: Library,
 ): {
   readonly problems: ChangeProblem[];
   readonly editionProblems: EditionProblem[];
 } {
-  throw new Error('not built');
+  const problems = findChangeProblems({ ...changes, expected }, live);
+  const complete = changes.publish.every(({ text }) => text !== undefined);
+  return {
+    problems,
+    editionProblems:
+      problems.length === 0 && complete
+        ? findEditionProblems(manager, at, changes, live)
+        : [],
+  };
 }

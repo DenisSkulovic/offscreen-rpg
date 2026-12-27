@@ -1,6 +1,7 @@
 import type { Db, Tx } from '@offscreen/db';
 import {
   AuthorityDenied,
+  toStoryScope,
   type MembershipService,
   type StoryReadingService,
   type StoryServices,
@@ -99,12 +100,16 @@ export class StoryAccessService {
   }
 
   /** The story's Library and whom it is changed as; a story that is not there is an error. */
-  readStoryLibrary(
-    _tx: Db | Tx,
-    _storyId: string,
-    _actorId: string,
+  async readStoryLibrary(
+    tx: Db | Tx,
+    storyId: string,
+    actorId: string,
   ): Promise<ManagedLibrary> {
-    return Promise.reject(new Error('not built'));
+    const libraryId = await this.readLibraryId(tx, storyId);
+    if (libraryId === undefined) {
+      throw new Error('story not found');
+    }
+    return { libraryId, manager: { scopeId: toStoryScope(storyId), actorId } };
   }
 
   async listForMember(

@@ -1,7 +1,8 @@
 // SP-61, SP-62: what a proposal names wrongly, decided from facts already read.
-import type { LibraryCheck } from '@offscreen/library';
+import type { LibraryCheck, LiveDocument } from '@offscreen/library';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
+import { toChangeWords, toEditionWords } from './library-problem.rules.js';
 
 /** SP-292: the fields whose text the story cannot store, the sealed proposal included. */
 export function unstorableText(value: unknown, at = ''): string[] {
@@ -17,18 +18,64 @@ export function unstorableText(value: unknown, at = ''): string[] {
 }
 
 /**
+ * What only a proposal gets wrong in each publish entry, a missing workspace file or the passage,
+ * else what the Library found the entry to copy.
+ */
+function publishEntryProblems(
+  live: ReadonlyMap<string, LiveDocument>,
+  proposal: Proposal,
+  texts: {
+    readonly passage: string;
+    readonly files: ReadonlyMap<string, string>;
+  },
+  copies: ReadonlyMap<number, string>,
+): string[] {
+  const passageFile =
+    'file' in proposal.passage ? proposal.passage.file : undefined;
+  return proposal.publish.flatMap(({ file, path }, i) => {
+    const text = texts.files.get(file);
+    if (text === undefined) {
+      const held = [file, path].find((p) => live.has(p));
+      return [
+        held === undefined
+          ? `${file}: the workspace has no such file`
+          : `${file}: the workspace has no such file; the Library already holds ${held}, which stays as it is. Publish it only if you changed it, from a workspace file with its new full text`,
+      ];
+    }
+    if (file === passageFile || text === texts.passage) {
+      return [
+        `publish.${String(i)}.file "${file}": this is the passage; the passage is kept by itself and is not published. Remove this entry`,
+      ];
+    }
+    const copy = copies.get(i);
+    return copy === undefined ? [] : [copy];
+  });
+}
+
+/**
  * SP-293 to SP-298: what keeps the changes from being published: what is wrong with how they are
  * named or filled, else what Document Collections' own rules refuse in the edition they make.
  */
 export function editionProblems(
-  _check: Pick<LibraryCheck, 'live' | 'problems' | 'editionProblems'>,
-  _proposal: Proposal,
-  _texts: {
+  check: Pick<LibraryCheck, 'live' | 'problems' | 'editionProblems'>,
+  proposal: Proposal,
+  texts: {
     readonly passage: string;
     readonly files: ReadonlyMap<string, string>;
   },
 ): string[] {
-  throw new Error('not built');
+  const { live, problems } = check;
+  const copies = new Map(
+    problems.flatMap((p) =>
+      p.code === 'copy' ? [[p.index, toChangeWords(p)] as const] : [],
+    ),
+  );
+  const found = [
+    ...problems.filter((p) => p.code !== 'copy').map(toChangeWords),
+    ...publishEntryProblems(live, proposal, texts, copies),
+  ];
+  // The edition's own rules are told only for changes that are otherwise sound.
+  return found.length > 0 ? found : check.editionProblems.map(toEditionWords);
 }
 
 /**

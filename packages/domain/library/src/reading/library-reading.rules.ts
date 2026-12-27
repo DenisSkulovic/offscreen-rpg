@@ -52,5 +52,5 @@ export const allowRead = (): Promise<void> => Promise.resolve();
 
 /** The error of an edition that has to be there and is not (LIB-8, LIB-31). */
 export function missingEdition(): Error {
-  return new Error('not built');
+  return new Error('the story Library edition is missing');
 }

@@ -1,9 +1,44 @@
 import type { LiveDocument } from '../reading/library-reading.types.js';
 import type { LibraryChanges } from './library-change.types.js';
 
+const MEDIA_TYPE = 'text/plain; charset=utf-8';
+
+/** The edition changes these changes make against the live documents. */
 export function toEditionChanges(
-  _changes: LibraryChanges,
-  _live: ReadonlyMap<string, LiveDocument>,
+  { publish, remove }: LibraryChanges,
+  live: ReadonlyMap<string, LiveDocument>,
 ): unknown[] {
-  throw new Error('not built');
+  const changes: unknown[] = [];
+  for (const p of publish) {
+    const body = p.text ?? '';
+    const existing = live.get(p.path);
+    changes.push(
+      existing === undefined
+        ? {
+            kind: 'create',
+            path: p.path,
+            title: p.path.split('/').at(-1) ?? p.path,
+            mediaType: MEDIA_TYPE,
+            body,
+          }
+        : {
+            kind: 'update',
+            documentId: existing.documentId,
+            expectedVersionId: existing.versionId,
+            path: p.path,
+            body,
+          },
+    );
+  }
+  for (const path of remove) {
+    const existing = live.get(path);
+    if (existing !== undefined) {
+      changes.push({
+        kind: 'remove',
+        documentId: existing.documentId,
+        expectedVersionId: existing.versionId,
+      });
+    }
+  }
+  return changes;
 }
