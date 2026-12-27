@@ -175,7 +175,7 @@ A blocked item names the missing decision, prerequisite or permission and who ow
 
 **Definition of Done.** The outcome exists on its target branch, and on `main` the owner merged its pull request with green checks; a red CI run on `main` afterwards reopens the work that caused it. The structure gate passed. The assigned verification passed, and anything NOT RUN is named with an owner. The independent review left no open Critical or High finding. Affected specifications, status and links are current. The issue is closed, and its line in the epic is checked. A passing subtask, a green test run or a merged commit is not Done by itself. An epic is Done when its increment passes acceptance; an initiative when its outcome is validated.
 
-**Selection.** Only the owner chooses work, with the label `selected` or by naming an issue or a batch directly. An open issue, Ready status and roadmap position never select anything, and selection never grants a permission that needs separate authority: spending, live systems, destructive operations.
+**Selection.** Only the owner chooses work, with the column Next of the [board](.agents/rules/github-issues.md#the-board) or by naming an issue or a batch directly. An open issue, Ready status and roadmap position never select anything, and selection never grants a permission that needs separate authority: spending, live systems, destructive operations.
 
 **Tracking.** The [GitHub issues rule](.agents/rules/github-issues.md) says how an issue is written, labelled, ordered, worked on, handed over and closed, and whose words in it count.
 

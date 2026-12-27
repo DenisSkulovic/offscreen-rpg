@@ -125,7 +125,7 @@ Product prose explains the participant or operator promise, agency, consequences
 | Technical contract, state authority      | Existing technical heading, constrained by product                                              |
 | A package's own requirements             | That package's requirement set                                                                  |
 | Actual capability or test outcome        | The status section of the root README, and dated evidence with revision, environment and limits |
-| Current work                             | The issue; the label `selected` for what is chosen                                              |
+| Current work                             | The issue; the column Next of the board for what is chosen                                      |
 | A file's job, limits and dependencies    | The unit's `## Files` section                                                                   |
 | A cross-package route                    | Nearest source map, linking the contract                                                        |
 | Non-obvious local invariant              | Comment beside the governing code                                                               |

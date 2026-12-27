@@ -39,7 +39,7 @@ The Temporal infrastructure renewal demonstrated this distinction in practice: i
 
 A **Change** is a planned lasting implementation **or substantive authoritative-document** diff, not synonymous with a product feature or a broad initiative. Its smallest useful dossier identifies the desired behavior, source/technical authority, baseline, intended files, exclusions, a normal case, a meaningful negative case and cheap verification. Significant work can add a short PLAN/checkpoint.
 
-**Only the label [`selected`](https://github.com/DenisSkulovic/offscreen-rpg/issues?q=is%3Aopen+label%3Aselected) selects tracked work.** No selected issue is a legitimate state, not a reason to pick a random old one. Upon landing code, reconcile the affected permanent docs, and the implementation evidence, and close the issue.
+**Only the column Next of the [board](.agents/rules/github-issues.md#the-board) selects tracked work.** No selected issue is a legitimate state, not a reason to pick a random old one. Upon landing code, reconcile the affected permanent docs, and the implementation evidence, and close the issue.
 
 See the [Change work-unit standard](.agents/references/planning.md#issue-shape), [workflow skill](.agents/skills/issue-workflow/SKILL.md) and [change reconciliation guard](.agents/rules/documentation.md). Avoid inventing implementation Changes for research-only work or trivial text fixes; a substantive canonical documentation revision may legitimately be a documentation Change.
 

@@ -8,7 +8,7 @@ description: 'Use when you own one whole issue (feature, fix, improvement, docum
 One issue is one independently mergeable, verifiable outcome ([work items](../../../WORKFLOW.md#work-items)). This skill sequences the steps; each step's rules live in the file it links.
 
 1. **Confirm the issue and its authority.**
-   - The issue is selected (the label `selected`, or a direct owner selection), and you are on the actual target branch and HEAD it names.
+   - The issue is selected (the column Next of the board, or a direct owner selection), and you are on the actual target branch and HEAD it names.
    - Pick its [rigor level](../../../WORKFLOW.md#rigor-levels). A small settled edit needs no issue. A selection authorizes the issue's routine lifecycle, not its siblings and not live, paid or destructive actions ([decision rights](../../rules/decision-rights.md#completion-and-stop-conditions)).
    - Classify it under the [two kinds of change](../../../WORKFLOW.md#two-kinds-of-change). A requirements change needs its baseline written into the maintained specifications first. Architecturally significant work goes through the [design rule](../../rules/design.md) before it becomes an issue.
 
