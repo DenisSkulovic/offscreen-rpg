@@ -3,7 +3,7 @@
 - **ID prefix:** `WK`
 - **Kind:** document tree
 - **Owns:** the shape of the open records, what a deferred item says, where a closed work item is filed, when it is deleted, and the ledger row that keeps it recoverable.
-- **Does not own:** what the kinds of work item and their states are ([process model](../WORKFLOW.md#work-items)), which work is selected ([queue](QUEUE.md)), the layout of the tree and the names of the records ([work README](README.md)), when session minutes are written ([session minutes](../.agents/rules/session-minutes.md)), or the lasting documentation ([docs](../docs/REQUIREMENTS.md)).
+- **Does not own:** what the kinds of work item and their states are ([process model](../WORKFLOW.md#work-items)), which work is selected ([queue](QUEUE.md)), the layout of the tree and the names of the records ([work README](README.md)), how unfinished work is handed over ([hand-off notes](../.agents/rules/session-minutes.md)), or the lasting documentation ([docs](../docs/REQUIREMENTS.md)).
 
 ## Purpose
 
@@ -105,7 +105,6 @@ None: this section lists the source of packages and apps; the layout of this tre
 | ---------------------------------- | ----------------------------------------------- | ----------------- | ----------- |
 | An open item, with all it contains | It is closed and moved to the archive           | Nobody            | WK-1, WK-11 |
 | A deferred item                    | The owner makes it current or rejects it        | Whoever closes it | WK-17       |
-| A session log                      | Not settled ([open questions](#open-questions)) | Nobody yet        | None        |
 | An archived item                   | Two days after it closed; Git keeps it for good | `pnpm work:prune` | WK-3, WK-7  |
 | A ledger row                       | Always                                          | Nobody            | WK-3, WK-6  |
 
@@ -160,7 +159,7 @@ None: a check passes or names what is wrong, and a deletion is complete or refus
 
 ### Questions for the owner
 
-- **Needs clarification:** when do session logs go? More than 450 files lie in [sessions](sessions/README.md), and the [repository structure](../REPOSITORY-STRUCTURE.md#4-work-is-temporary-coordination-not-product-truth) says only that old logs retire. Recommended: an entry goes 30 days after its date, once its decisions have moved to their places; Git keeps it. Decides: the owner, because files are deleted. Waits: WK-P2.
+Nothing is open.
 
 ### For the tech lead to find out
 

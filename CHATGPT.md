@@ -45,7 +45,6 @@ Use `dependencies` (path → blob SHA) only when the edit would become wrong if 
 - **Make each anchor unique, small and local.** Include enough context to be unique, and keep it to a sentence or a paragraph, not a section. Prefer several small anchors to one large one.
 - **Avoid busy text.** Do not anchor on text that parallel work is likely to touch, such as status tables or shared progress lines, unless that text is the subject of the edit.
 - **Remove obsolete text with replacement anchors.** Never append a correction. Anchor safety is no excuse for leaving a contradictory specification or adding a companion file. If a real overlap prevents a safe edit, re-read and reconcile the affected file.
-- **Session entries go in new files.** Use a new independent file for a session entry.
 
 The commit message must pass `scripts/repo-tools/check-commit-message.ts` ([commit policy](.agents/rules/git-commits.md)). Show the full message in the response; the helper also prints it before publishing.
 

@@ -66,7 +66,7 @@ The [runtime evidence rule](.agents/rules/runtime-evidence.md) says which source
 ## Start
 
 1. Check the actual repository, branch, HEAD, assignment and any uncommitted work.
-2. If you are resuming, read the [session continuity rule](.agents/rules/session-minutes.md) and the latest relevant session minutes.
+2. If you are resuming, read the [hand-off rule](.agents/rules/session-minutes.md) and the latest comments on the issue.
 3. Treat memory, summaries, verification records and earlier verdicts as claims with limits, not proof. Check the premises of your next action against the source.
 4. Know which artifact owns what ([artifacts](WORKFLOW.md#artifacts)): product requirements own intended behavior, system requirements own cross-package guarantees, component requirements own what each package provides. Code and tests show what is built.
 5. An approved design binds execution but stays open to challenge on evidence.

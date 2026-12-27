@@ -1,67 +1,27 @@
-# Session minutes | continuity of owner intent and decisions
+# Hand-off notes | continuity of owner intent and decisions
 
-**Owns:** how session minutes keep the owner's consequential technical thinking (intent, constraints, doubts, decisions and next steps) available across context limits, client switches and agent handoffs, for every agent working on the repository. **Does not own:** specifications, issues or permission to implement: minutes are a record of what was discussed and decided, not any of those.
+**Owns:** how unfinished work is handed to a fresh session or another agent, so that the owner's intent, constraints, doubts and decisions survive. **Does not own:** specifications, issues or permission to implement.
 
-## When to write
+## When and where
 
-- **Only on an unfinished hand-off.** Write an entry when work stops with something a fresh agent must continue or avoid: an interrupted episode, a switch of session or agent, or an owner decision, constraint or doubt that no issue record or specification holds yet. Work that finished leaves its state in its issue record, the specifications and Git; do not write a session entry for it, and do not log greetings, typo fixes, tool calls or empty days.
-- **Entries are independent, immutable files.**
-  - Path: `work/sessions/entries/YYYY-MM-DD/<scope>--<episode>--<id>.md`.
-  - Scope and episode: lowercase alphanumeric slugs separated by hyphens, never with a double hyphen. Id: a random 32-character lowercase hex UUID, allocated once per episode or hand-off.
-  - One file per episode. Never edit a shared daily file. Retrying the same episode reuses the same path and exact bytes; a different payload at an existing identity is a conflict, not an overwrite.
-  - A correction is a new entry that references the earlier identity.
-  - The date is the day of the discussion, not the commit. Give the exact time only when known.
-- **Write at the hand-off, not when the context is nearly full.** Include the owner's significant messages, accepted or rejected architectures and design objections, investigation findings and meaningful unresolved problems that the hand-off depends on.
+- **Only on an unfinished hand-off:** an interrupted task, a switch of session or agent, or an owner decision, constraint or doubt that no issue or specification holds yet. Finished work leaves its state in its issue, the specifications and Git.
+- **As a comment on the GitHub issue it belongs to.** Work without an issue gets one first. A correction is a new comment. No log of sessions is kept in the repository.
+- **The repository is public.** Never write credentials, tokens, provider payloads, personal data, unrelated personal context or transcripts.
+- **Write it at the hand-off,** not when the context is nearly full. Without write access, put the text in the hand-off message and say it was **not saved**.
 
-- **Extract every distinct point from a long owner message.** Keep:
-  - negative constraints ("not now", "not this way");
-  - the owner's reasons;
-  - proposed future work that was not chosen;
-  - concerns about agent behavior;
-  - the difference between near-term and long-term goals.
+## What it says
 
-  Record disagreements and rejected alternatives as well as agreements. Quote a short phrase when its wording carries a distinctive requirement. Never paste a whole conversation.
+- **Owner input:** what the owner asked for or argued, apart from any agent's interpretation, with the negative constraints ("not now", "not this way"), the reasons, and the ideas that were not chosen. Quote a short phrase when its wording matters.
+- **Decision state:** decided, proposed, rejected, put off or open, and who decides. An agent's recommendation is not the owner's approval.
+- **Work and evidence:** the branch, the commits, the checks actually run with their revision and limits. If nothing ran, say so.
+- **Next step:** what a fresh agent does or avoids.
 
-## What an entry records
-
-- **Owner input and rationale:** what the owner asked for or argued, kept separate from any agent's interpretation.
-- **Decision state:** Owner direction, Agreed, Proposed, Rejected, Deferred, Replaced or Open, with the owner of any pending decision. An agent recommendation is not owner approval.
-- **Engineering substance:** the accepted state of the selected increment, significant alternatives and trade-offs, risks and constraints, relevant paths, and what was explicitly excluded.
-- **Actions and evidence:** links to documents, issues and commits actually created, and checks actually run, with revision and limits. If nothing ran, say so. A source read is not runtime evidence.
-- **Next handoff:** what a fresh agent should do or avoid, and the smallest meaningful next question.
-
-Prefer useful detail to artificially short minutes, but link maintained documents rather than copying them. Never invent timestamps.
+Prefer useful detail to artificial shortness, and link maintained documents instead of copying them. Never invent times.
 
 ## Authority
 
-**Minutes record history; they hold no authority.** These keep their own roles:
+A hand-off note records history and authorizes nothing: no code, provider call, spending, migration, release or deployment. When the owner accepts a lasting rule, requirement or code change, update its maintained owner too, so nobody has to extract a binding rule from a comment.
 
-- the owner's active directions;
-- the maintained specifications and approved design proposals;
-- the issue records;
-- the source code and current verification.
+## Resuming
 
-An idea in the minutes never authorizes code, provider calls, paid tools, migrations, releases or deployments. A rejected or proposed option does not become a requirement because it was written down.
-
-When the owner accepts a lasting rule, requirement or code change, update its maintained owner or issue record too. The minutes keep the rationale and a link, so future agents never have to extract binding rules from them. A later reversal is a new entry that links the new authority. Label reconstructed minutes with their source and uncertainty.
-
-Never write credentials, tokens, provider payloads, unredacted personal data, unrelated personal context or transcripts into Git. Keep entries about repository engineering, and respect concurrent edits in the working tree.
-
-## Reading and writing access
-
-- **Fresh substantial session:**
-  - Read the latest relevant entries ([finding entries](#reading-and-writing-access)), plus the [roadmap](../../ROADMAP.md) and [queue](../../work/QUEUE.md) as needed.
-  - For a focused known task, start from its issue and read minutes only when earlier intent matters.
-  - Never preload the whole archive.
-- **During work:** create your own entry when documentation edits and Git writes are authorized.
-  - Do not edit the stable session index for ordinary episodes.
-  - Unrelated minutes never block a design, issue or review handoff. Include your entry in the handoff when that is safe; otherwise deliver it and say it is not yet saved.
-  - Never stage another agent's notes. Shared records follow the [Git lifecycle](git-lifecycle.md#shared-records).
-- **Read-only or no write access:** put the proposed entry in the handoff and state clearly that it was **not saved**. The next authorized agent applies it. A rule cannot grant missing tool permissions.
-- **Before switching sessions or agents:** make sure the important directions, decisions, open items and links are in the minutes, or tell the owner what is unrecorded.
-
-**Finding entries.**
-
-- List `work/sessions/entries/<date>/` and read the relevant entries. Do not rely on a manually maintained index.
-- `git show <ref>:<path>` reads an entry from another revision.
-- A read-only GitHub agent lists the date directory the same way.
+Read the issue and its latest comments, then check their premises against the source. For a focused known task, read older comments only when earlier intent matters.
