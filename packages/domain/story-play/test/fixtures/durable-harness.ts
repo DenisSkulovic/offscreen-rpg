@@ -2,7 +2,8 @@
 // server (VERIFICATION.md, Durable). The Temporal CLI path is `TEMPORAL_CLI`.
 //
 // The release's Worker is composed by `apps/worker`, which no package may import. Its converter is
-// the shared one; its build and versioning options are repeated here (`pinnedTo`).
+// the shared one; its build and versioning options are repeated here (`pinnedTo`), and its
+// heartbeats in `sign-of-life.interceptor.ts`.
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -42,6 +43,7 @@ import {
   type ScriptedStoryteller,
   type StepAt,
 } from './harness.js';
+import { signOfLife } from './sign-of-life.interceptor.js';
 
 // The Workflow's source beside the constant's compiled file: Temporal bundles it for each run of a
 // file, so a case never runs an earlier build.
@@ -296,6 +298,7 @@ export async function provisionDurable(
             run.add(context);
             return {};
           },
+          signOfLife,
         ],
       },
     });

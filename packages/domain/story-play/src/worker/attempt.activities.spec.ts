@@ -1,10 +1,10 @@
 // Specification: the four Activities of an attempt each hand their step to its service under the
-// attempt's Workflow execution (SP-50, SP-51, SP-242), with the cancellation that the heartbeats
-// bring and as whose end a stopped step ends (SP-64), and give their sign of life often enough for the limit after which a step counts
-// as lost (SP-260). A call runs under the span planned for its turn (SP-253).
+// attempt's Workflow execution (SP-50, SP-51, SP-242), with the cancellation signal as whose end a
+// stopped step ends (SP-64), and leave the sign of life to their Worker (SP-260). A call runs under
+// the span planned for its turn (SP-253).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { afterEach, beforeEach, it, vi } from 'vitest';
+import { beforeEach, it, onTestFinished, vi } from 'vitest';
 import { context as telemetry, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { CancelledFailure } from '@temporalio/common';
@@ -19,10 +19,6 @@ telemetry.setGlobalContextManager(
 
 beforeEach(() => {
   exporter.reset();
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 type Activities = ReturnType<typeof createAttemptActivities>;
@@ -163,15 +159,10 @@ it('SP-242 an attempt has these four Activities', () => {
 });
 
 it.each(STEPS)(
-  'SP-50 SP-51 SP-64 SP-260 $name runs under its execution, heartbeats and is told of a cancellation',
+  'SP-50 SP-51 SP-64 $name runs under its execution and is told of a cancellation',
   async ({ name, input, passed, underSpan }) => {
-    const env = new MockActivityEnvironment({ heartbeatTimeoutMs: 30_000 });
-    let beats = 0;
-    env.on('heartbeat', () => {
-      beats += 1;
-    });
+    const env = new MockActivityEnvironment();
     const made = registered(env, () => {
-      vi.advanceTimersByTime(10_000);
       env.cancel();
     });
 
@@ -184,8 +175,6 @@ it.each(STEPS)(
       made.signals.map((signal) => signal.aborted),
       name === 'attemptFinish' ? [] : [true],
     );
-    assert.equal(beats, 2);
-    assert.equal(vi.getTimerCount(), 0, 'the heartbeat ends with the run');
     const [probe] = exporter.getFinishedSpans();
     assert.equal(
       probe?.parentSpanContext?.spanId,
@@ -228,16 +217,24 @@ it.each(STEPS)(
   },
 );
 
-// Temporal reports 0 for an Activity whose Workflow set no limit.
-it('SP-260 without a limit an Activity gives no sign of life', async () => {
-  const env = new MockActivityEnvironment({ heartbeatTimeoutMs: 0 });
-  // Counted and not run: a beat every 0 ms would never let the clock move on.
-  let timers: number | undefined;
-  const made = registered(env, () => {
-    timers = vi.getTimerCount();
-  });
+it.each(STEPS)(
+  'SP-260 $name leaves the sign of life to its Worker',
+  async ({ name, input }) => {
+    const env = new MockActivityEnvironment({ heartbeatTimeoutMs: 30_000 });
+    let beats = 0;
+    env.on('heartbeat', () => {
+      beats += 1;
+    });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const made = registered(env, () => {
+      vi.advanceTimersByTime(30_000);
+    });
 
-  await env.run(run(made.activities, 'attemptPrepare', { attemptId: 'a1' }));
+    await env.run(run(made.activities, name, input));
 
-  assert.equal(timers, 0);
-});
+    assert.equal(beats, 0);
+  },
+);
