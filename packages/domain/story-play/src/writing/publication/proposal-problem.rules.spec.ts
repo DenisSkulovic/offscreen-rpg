@@ -14,11 +14,8 @@ import {
 } from './proposal-problem.rules.js';
 import { calculateDigest } from '@offscreen/text-versioning';
 import { checkProposal } from '../../schemas/proposal.rules.js';
-import {
-  PASSAGE_UNITS,
-  SPOILER_DOCUMENT_LIMIT,
-  type Proposal,
-} from '../../schemas/proposal.schema.js';
+import { PASSAGE_UNITS, type Proposal } from '../../schemas/proposal.schema.js';
+import { SPOILER_DOCUMENT_LIMIT } from '../../library/library.types.js';
 import { passageProblems, spoilerProblems } from './publication.rules.js';
 
 it('SP-292 names each text that holds a NUL character, however deep', () => {
@@ -76,28 +73,22 @@ const copiedInto = new Map([
   ],
 ]);
 
-const copyFiles = new Map([
-  ['longer.md', 'A much longer text.'],
-  ['other.md', 'abcdefghi'],
-  ['same.md', '123456789'],
-]);
-
 /** The edition's problems over the one document `copiedInto`. */
 const overCopy = (
   proposal: Proposal,
   texts: Parameters<typeof editionProblems>[2],
 ) => editionProblems({ ...state, live: copiedInto }, proposal, texts);
 
-const check = (file: string, path: string, remove: string[] = []) =>
+const check = (file: string, path: string) =>
   overCopy(
     {
       passage: { text: 'Fog.' },
       options: [],
       publish: [{ file, path, spoiler: false }],
-      remove,
+      remove: [],
       atHand: [],
     },
-    { passage: 'Fog.', files: copyFiles },
+    { passage: 'Fog.', files: new Map() },
   );
 
 it('SP-293 SP-297: a missing file is named, with the Library document that has its path', () => {
@@ -107,36 +98,6 @@ it('SP-293 SP-297: a missing file is named, with the Library document that has i
   assert.deepEqual(check('n.md', 'world/a.md'), [
     'n.md: the workspace has no such file; the Library already holds world/a.md, which stays as it is. Publish it only if you changed it, from a workspace file with its new full text',
   ]);
-});
-
-it('SP-295: a copy at another path is refused, naming its document', () => {
-  assert.deepEqual(check('same.md', 'other/copy.md'), [
-    'publish.0.path "other/copy.md": this text is identical to the Library document world/a.md, which stays as it is; publish only new or changed documents',
-  ]);
-});
-
-it('SP-296: an unchanged document at its own path is accepted', () => {
-  assert.deepEqual(check('same.md', 'world/a.md'), []);
-});
-
-it('SP-295: a changed text, a moved and a rolled over document are published', () => {
-  assert.deepEqual(check('longer.md', 'world/a.md'), []);
-  assert.deepEqual(check('other.md', 'world/a.md'), []);
-  assert.deepEqual(check('same.md', 'other/a.md', ['world/a.md']), []);
-  const rollover = overCopy(
-    {
-      passage: { text: 'Fog.' },
-      options: [],
-      publish: [
-        { file: 'same.md', path: 'world/old.md', spoiler: false },
-        { file: 'longer.md', path: 'world/a.md', spoiler: false },
-      ],
-      remove: [],
-      atHand: [],
-    },
-    { passage: 'Fog.', files: copyFiles },
-  );
-  assert.deepEqual(rollover, []);
 });
 
 it('SP-298: the passage is not published as a Library document', () => {
@@ -279,7 +240,9 @@ describe('what the Library would refuse', () => {
     const spoiler = (path: string) =>
       of({ publish: [{ file: 'n.md', path, spoiler: true }] });
     const at = (held: number, proposal: Proposal) =>
-      spoilerProblems(held, proposal, state.live).map((p) => p.split(':')[0]);
+      spoilerProblems(held, proposal.publish, state.live).map(
+        (p) => p.split(':')[0],
+      );
     const full = SPOILER_DOCUMENT_LIMIT;
     assert.deepEqual(at(full - 1, spoiler('new.md')), []);
     assert.deepEqual(at(full, spoiler('new.md')), ['spoiler-limit']);

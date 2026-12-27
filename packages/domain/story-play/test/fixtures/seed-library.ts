@@ -10,7 +10,7 @@ import {
 import type { Db } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
 import { storyDocumentClass } from '../../src/db/tables/record.table.js';
-import { MEDIA_TYPE } from '../../src/writing/publication/library-change.mapper.js';
+import { MEDIA_TYPE } from '../../src/library/library-change.mapper.js';
 
 const { captures } = createStoryServices();
 
