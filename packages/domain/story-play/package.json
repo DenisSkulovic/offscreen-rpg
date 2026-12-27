@@ -55,6 +55,7 @@
     "@temporalio/activity": "1.24.0",
     "@temporalio/client": "1.24.0",
     "@temporalio/workflow": "1.24.0",
+    "diff": "10.0.1",
     "drizzle-orm": "catalog:",
     "zod": "4.6.7"
   },
