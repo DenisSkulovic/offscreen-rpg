@@ -39,7 +39,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36 |
 | `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13    |
 | `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29   |
-| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42, LIB-43   |
+| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44 |
 
 ### Errors
 
@@ -119,9 +119,10 @@ None: the package reads no setting; what it reads arrives with each call.
 
 - **LIB-42** `@offscreen/library/testing` exports at runtime exactly `MemoryLibraryReading`, and neither `@offscreen/library` nor `./agent-tools` loads it.
   Without it, each package that tests over a Library would write its own reads, and they would drift apart. (for LIB-P1)
-- **LIB-43** `MemoryLibraryReading` answers the reads of an edition over the documents a test names, as Document Collections would: an edition holds what was saved by it and nothing removed by then, a list is by path in pages of at most what the caller asks, and what is not there, or has no readable text, is answered `not_available`.
-  A page holds two documents where the caller asks no number, and never more than the test allows, so that a read of all has to follow pages.
+- **LIB-43** `MemoryLibraryReading` answers the reads of an edition over the documents a test names, as Document Collections would: an edition holds what was saved by it, nothing removed by then, and what is not there or has no readable text is `not_available`.
   Without it, a test could pass over reads that the real ones would not give. (for LIB-P1, LIB-P3)
+- **LIB-44** A list of `MemoryLibraryReading` is by path in pages of at most what the caller asks, two documents where it asks no number, and never more than the test allows.
+  Without it, a read of all could pass without ever following a page. (for LIB-P3)
 
 ### The Storyteller's tools
 
@@ -154,7 +155,7 @@ Library is three services ([what this section is](../../../.agents/rules/service
 
 `LibraryToolsService` has four constructor dependencies: `documents` lists and reads for a model, `search` compares words, `reading` finds a document and its history, and `snapshot` gives each call one state.
 
-These statements hold for the package as a whole: LIB-2 (the transaction of every call), LIB-16 (what every read does), LIB-3 (who decides a right), LIB-14, LIB-29 and LIB-42 (the public surfaces), LIB-43 (the reads in memory), and LIB-17, LIB-25, LIB-27 and LIB-28 (what the tools are, which `agent-tools/` declares).
+These statements hold for the package as a whole: LIB-2 (the transaction of every call), LIB-16 (what every read does), LIB-3 (who decides a right), LIB-14, LIB-29 and LIB-42 (the public surfaces), LIB-43 and LIB-44 (the reads in memory), and LIB-17, LIB-25, LIB-27 and LIB-28 (what the tools are, which `agent-tools/` declares).
 
 ## Files
 
@@ -189,7 +190,7 @@ Library is exactly these files ([what this section is](../../../.agents/rules/se
 | `agent-tools/library-read.tool.ts`         | The `library_read` tool: its description, input, output and pages, and the call of `LibraryToolsService`; the `path` argument.                  | The read itself (`agent-tools/library-tools.service.ts`)          |
 | `agent-tools/library-history.tool.ts`      | The `library_history` tool: its description, input and output, and the call of `LibraryToolsService`.                                           | The read itself (`agent-tools/library-tools.service.ts`)          |
 | `testing/index.ts`                         | The `./testing` export (LIB-42).                                                                                                                | Behavior: the file beside it                                      |
-| `testing/memory-library-reading.client.ts` | `MemoryLibraryReading`: the reads Library asks of Document Collections, over documents a test names (LIB-43).                                   | Documents of any test, and anything a host that runs needs        |
+| `testing/memory-library-reading.client.ts` | `MemoryLibraryReading`: the reads Library asks of Document Collections, over documents a test names (LIB-43, LIB-44).                           | Documents of any test, and anything a host that runs needs        |
 
 ## Owned data
 
