@@ -11,8 +11,10 @@ import {
 } from '@offscreen/db/testing';
 import { LibraryService } from './library.service.js';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { DocumentClassRepository } from './document-class.repository.js';
 import { LibraryRepository } from './library.repository.js';
 import {
+  classes,
   OWN,
   reading,
   records,
@@ -27,7 +29,7 @@ const NOTHING = { refused: 'not_found' };
 function readsOver(given: { libraryId?: string | undefined } = {}) {
   const { db } = scriptedDatabase([]);
   const libraryId = 'libraryId' in given ? given.libraryId : OWN;
-  const service = new LibraryService(reading, records, {
+  const service = new LibraryService(reading, records, classes, {
     inTransaction: (work) => db.transaction(work),
     inSnapshot: (work) => db.transaction(work),
     mayRead: () => settled(true),
@@ -232,12 +234,17 @@ const edition = (exists: boolean): ExpectedStatement => ({
 /** The service over a scripted database; the story is readable as `mayRead` says. */
 function libraryOver(script: ExpectedStatement[] = [], mayRead = true) {
   const { db, statements } = scriptedDatabase(script);
-  const service = new LibraryService(content.reading, new LibraryRepository(), {
-    inTransaction: (work) => db.transaction(work),
-    inSnapshot: (work) => db.transaction(work),
-    mayRead: () => Promise.resolve(mayRead),
-    readLibraryId: () => Promise.resolve(LIBRARY),
-  });
+  const service = new LibraryService(
+    content.reading,
+    new LibraryRepository(),
+    new DocumentClassRepository(),
+    {
+      inTransaction: (work) => db.transaction(work),
+      inSnapshot: (work) => db.transaction(work),
+      mayRead: () => Promise.resolve(mayRead),
+      readLibraryId: () => Promise.resolve(LIBRARY),
+    },
+  );
   return { service, db, statements };
 }
 

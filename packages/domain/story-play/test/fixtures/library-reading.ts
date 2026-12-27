@@ -196,6 +196,9 @@ export const records: ConstructorParameters<typeof LibraryService>[1] = {
         edition,
       })),
     ),
+};
+
+export const classes: ConstructorParameters<typeof LibraryService>[2] = {
   listOrdinary: (_tx, _library, ids) =>
     settled(new Set(ids.filter((id) => id === 'bell' || id === 'map'))),
   listSpoilers: () => settled(['secret']),

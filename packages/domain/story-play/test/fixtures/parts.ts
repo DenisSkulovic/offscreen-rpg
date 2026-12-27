@@ -7,12 +7,14 @@ import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from '../../src/attempts/attempt.repository.js';
 import { AttemptService } from '../../src/attempts/attempt.service.js';
+import { DocumentClassRepository } from '../../src/library/document-class.repository.js';
 import { LibraryRepository } from '../../src/library/library.repository.js';
 import { LibraryService } from '../../src/library/library.service.js';
 import { SpendingService } from '../../src/spending/spending.service.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import { StoryAccessService } from '../../src/story/story-access.service.js';
 import { StoryHostClient } from '../../src/story/story-host.client.js';
+import { LibraryCommitService } from '../../src/writing/publication/library-commit.service.js';
 import { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import { PublicationService } from '../../src/writing/publication/publication.service.js';
 import { SubmissionCheckService } from '../../src/writing/publication/submission-check.service.js';
@@ -51,19 +53,26 @@ export function partsOf(config: StoryPlayConfig) {
     texts,
     access,
   );
+  const classes = new DocumentClassRepository();
+  const submission = new SubmissionCheckService(
+    classes,
+    texts,
+    workspace,
+    new LibraryService(
+      content.reading,
+      new LibraryRepository(),
+      classes,
+      access,
+    ),
+    content.managed,
+    access,
+  );
   const publication = new PublicationService(
     attempts,
     records,
     texts,
-    new SubmissionCheckService(
-      records,
-      texts,
-      workspace,
-      new LibraryService(content.reading, new LibraryRepository(), access),
-      content.managed,
-      access,
-    ),
-    content.managed,
+    submission,
+    new LibraryCommitService(submission, classes, content.managed),
     access,
   );
   return {

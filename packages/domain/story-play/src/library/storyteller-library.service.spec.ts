@@ -5,12 +5,14 @@ import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
+  classes,
   LORE,
   OWN,
   reading,
   records,
   settled,
 } from '../../test/fixtures/library-reading.js';
+import { DocumentClassRepository } from './document-class.repository.js';
 import { LibraryRepository } from './library.repository.js';
 import { LibraryService } from './library.service.js';
 import { StorytellerLibraryService } from './storyteller-library.service.js';
@@ -31,7 +33,7 @@ function storytellerOver(found: Found = { kind: 'ok', items: [] }) {
   return new StorytellerLibraryService(
     reading,
     { searchDocumentsAt: () => settled(found) },
-    new LibraryService(reading, records, access),
+    new LibraryService(reading, records, classes, access),
     access,
   );
 }
@@ -156,7 +158,12 @@ it('SP-55 a call naming a Library the step does not have is refused before anyth
   const scripted = new StorytellerLibraryService(
     content.reading,
     content.search,
-    new LibraryService(content.reading, new LibraryRepository(), access),
+    new LibraryService(
+      content.reading,
+      new LibraryRepository(),
+      new DocumentClassRepository(),
+      access,
+    ),
     access,
   );
   const scope = {
