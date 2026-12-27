@@ -111,7 +111,7 @@ None: the package reads no setting; what it reads arrives with each call.
 
 - **LIB-14** `@offscreen/library` exports at runtime exactly `createLibraryServices`, which gives the services `reading` and `changes` over the Document Collections operations it is given. (for LIB-P1, LIB-P5)
 - **LIB-29** `@offscreen/library/agent-tools` exports at runtime exactly `createLibraryTools`, and loading `@offscreen/library` loads nothing of Agents.
-  Without it, the API, which runs no agent, would load the libraries that run an agent. (for LIB-P4)
+  Without it, the API, which runs no agent, would load what runs an agent. (for LIB-P4)
 
 ### The Storyteller's tools
 
