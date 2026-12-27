@@ -130,7 +130,7 @@ Do **not** place `AUDIT-*.md`, `HANDOFF-*.md`, `STATUS*.md`, `ROADMAP*.md`, `PRO
 2. **Classify the assertion and artifact:** selected, proposed, implemented, observed, active work, concluded historical. Directory placement alone does not grant authority.
 3. **One canonical home per claim.** Cross-link instead of duplicating. New folders need owner, entrance link, bounded purpose and retirement condition.
 4. **Work items are not permanent encyclopedias.** Their decisions and evidence outlive them, in the proper durable owner.
-5. **No new uncontrolled queue or cemetery.** [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work, put-off work included, and the label `selected` is the only selection. No file or folder lists, plans or queues work beside them.
+5. **No new uncontrolled queue or cemetery.** [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work, put-off work included, and the column Next of their [board](.agents/rules/github-issues.md#the-board) is the only selection. No file or folder lists, plans or queues work beside them.
 6. **Preserve safely and honestly.** Do not mass-move or delete unknown files; don't mark Done just to shorten the list; do not claim unrun checks passed.
 7. **A package's inside is specified by the package.** Its requirement set names every folder and file ([file list](.agents/rules/service-structure.md#the-file-list)); this guide does not repeat it, and code that differs from the list is wrong.
 

@@ -11,7 +11,7 @@ Read this before writing, restructuring or reviewing any product document, and b
 - **Accepted target only** ([DOC-16](../../docs/REQUIREMENTS.md#required-behavior)). A statement not yet built carries `(not built)` (DOC-68, [requirement sets](documentation.md#requirement-sets)).
 - **Not an initiative PRD.** A document that proposes, argues for or scopes one change is a design proposal, a GitHub issue. On acceptance its requirements are written into the specification and the proposal retires.
 - **Not a plan, status report or rationale.** Which requirements an increment delivers, what has been demonstrated, and why a choice was made each have their own home ([content that belongs elsewhere](#content-that-belongs-elsewhere)).
-- **Moving content out never deletes intent.** Unaccepted content moves to an issue with the label `later`; accepted meaning moves to its owning document. Removing an owner-intended capability needs the owner.
+- **Moving content out never deletes intent.** Unaccepted content moves to an issue in the column Backlog; accepted meaning moves to its owning document. Removing an owner-intended capability needs the owner.
 
 ## How the document set is decided
 
@@ -48,7 +48,7 @@ The eight types, their locations and what each contains and excludes are [DOC-11
 | Evidence: acceptance verdicts, runs, POC records, claim registers, historical links                       | Verification records and evidence                                                                                                            |
 | Mechanism: receipts, keys, leases, queues, schemas, packages, APIs, providers, technology names           | [System requirements](../../docs/system/README.md) or the component requirement set; the product keeps only the promise its user can observe |
 | Visual language: palette, typography, component styling, layout composition                               | The [design system](../../packages/web/design-system/README.md); the product keeps obligations such as "presentation never blocks reading"   |
-| Ideas, deferred features, open questions                                                                  | An issue with the label `later`                                                                                                              |
+| Ideas, deferred features, open questions                                                                  | An issue in the column Backlog                                                                                                               |
 | Specific worlds, starts and their prose                                                                   | `content/`                                                                                                                                   |
 | Instructions to agents, process, review procedure                                                         | `.agents/` and [WORKFLOW](../../WORKFLOW.md)                                                                                                 |
 

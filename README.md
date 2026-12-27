@@ -101,7 +101,7 @@ Why each was chosen: [decision records](docs/decisions/README.md). How the parts
 | A requirement set with specification tests for every unit; what the code does not meet yet is marked `(not built)` there | Several participants in one story ([issue](https://github.com/DenisSkulovic/offscreen-rpg/issues/181)) |
 | Illustrations of a passage: funded, durable, privately stored, with the scripted image generator | Real illustrations ([issue](https://github.com/DenisSkulovic/offscreen-rpg/issues/172)) |
 
-**What comes next** is in the [milestones](https://github.com/DenisSkulovic/offscreen-rpg/milestones); what is put off has the label [`later`](https://github.com/DenisSkulovic/offscreen-rpg/issues?q=is%3Aopen+label%3Alater).
+**What comes next** is in the [milestones](https://github.com/DenisSkulovic/offscreen-rpg/milestones); everything else that is open is in the [issues](https://github.com/DenisSkulovic/offscreen-rpg/issues).
 
 ## Explore
 

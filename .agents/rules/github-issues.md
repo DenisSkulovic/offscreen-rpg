@@ -12,7 +12,7 @@
 | A small settled edit the owner asks for directly                 | The pull request alone                                                                                     |
 | A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else an issue                       |
 | A known limit or defect of one unit that nobody plans to work on | The unit's requirement set, under its open questions. It gets an issue when somebody should act on it      |
-| An idea or a wish of the owner                                   | An issue with the label `later`                                                                            |
+| An idea or a wish of the owner                                   | An issue in the column Backlog                                                                             |
 | A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it |
 | A finding of a review                                            | Corrected in the pull request; what is put off becomes an issue only when somebody should act on it        |
 | A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                 |
@@ -43,7 +43,7 @@ The text follows the [template](../../.github/ISSUE_TEMPLATE/work-item.md). A he
 
 ## Labels
 
-Every open issue has exactly one label of its kind. The others are added where they apply. A new label needs the owner's yes.
+Every open issue has exactly one label of its kind and one of its area. The others are added where they apply. A new label needs the owner's yes.
 
 | Label            | Kind or meaning                                                        |
 | ---------------- | ---------------------------------------------------------------------- |
@@ -53,11 +53,29 @@ Every open issue has exactly one label of its kind. The others are added where t
 | `documentation`  | Kind: a specification or rule changes, no code                         |
 | `operation`      | Kind: something is run or checked; no lasting change to the code       |
 | `epic`           | Needs several pull requests                                            |
-| `selected`       | The owner has chosen it                                                |
-| `later`          | Put off. The text says why and what would bring it back                |
 | `needs decision` | Waits for the owner. The text states the question and a recommendation |
+| `story`          | Area: writing and playing a story                                      |
+| `library`        | Area: the story's documents and collections                            |
+| `platform`       | Area: accounts, money, agents, telemetry and running the system        |
+| `tooling`        | Area: code structure, tests, checks and rules                          |
 
-A spike has the kind of the work that it prepares, and its title is the question. `selected` and `later` never stand together.
+A spike has the kind of the work that it prepares, and its title is the question.
+
+## The board
+
+**(B) Where an issue stands is shown by its column on the [board](https://github.com/users/DenisSkulovic/projects/1), and nowhere else:** no label and no sentence in the text repeats it. The board is private to the owner.
+
+| Column              | Holds                                                                            | Who moves an issue there                     |
+| ------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Backlog**         | Not now. When it was put off on purpose, its text says what would bring it back  | GitHub, when the issue is added to the board |
+| **Next**            | The owner has chosen it. The top one comes first; there is no label for priority | The owner, or an agent on the owner's word   |
+| **In progress**     | An agent works on it                                                             | The agent that starts                        |
+| **Waiting for you** | Its pull request is green and waits for the owner to merge it                    | The agent that hands it over                 |
+| **Done**            | Closed                                                                           | GitHub, when the issue is closed             |
+
+- **Every open issue is on the board.** Whoever creates one adds it (`--project Storyhand`).
+- **Never move an issue to Done by hand:** GitHub then closes it, also when its work is not on `main`.
+- **Without access to the board,** an agent says which column is due, and works only on what the owner named.
 
 ## State
 
@@ -66,10 +84,10 @@ GitHub shows the [states](../../WORKFLOW.md#work-items) like this. Nobody writes
 | State             | On GitHub                                                        |
 | ----------------- | ---------------------------------------------------------------- |
 | Proposed or Ready | Open. Ready when its text answers the Definition of Ready        |
-| Put off           | Open, `later`                                                    |
-| Selected          | Open, `selected`                                                 |
-| In progress       | Open, with a draft pull request or a branch named in a comment   |
-| In verification   | Open, with a pull request ready to merge, or a check not yet run |
+| Put off           | Open, in Backlog                                                 |
+| Selected          | Open, in Next                                                    |
+| In progress       | Open, in In progress, with its branch named in a comment         |
+| In verification   | Open, in Waiting for you, or with a check not yet run            |
 | Blocked           | Open, "blocked by" another issue, or `needs decision`            |
 | Done              | Closed as completed                                              |
 | Cancelled         | Closed as not planned, with the reason in a comment              |
@@ -85,13 +103,13 @@ GitHub shows the [states](../../WORKFLOW.md#work-items) like this. Nobody writes
 ## Direction
 
 - **A [milestone](https://github.com/DenisSkulovic/offscreen-rpg/milestones) is the next step of the product.** Its description says what a participant can do when it is reached and what is left out on purpose. Its issues are what is still missing. It is closed when that is shown, not when it is built.
-- **Few at a time:** the current step, and at most the next. What comes later is an issue with the label `later`.
+- **Few at a time:** the current step, and at most the next. What comes later is an issue in Backlog.
 - **The owner sets the direction.** An agent creates, changes or closes a milestone only on the owner's word. Being in one does not make an issue chosen.
 - What holds for the product at any time, a limit for example, is a requirement and stands in its specification, not only in a milestone.
 
 ## Choosing work
 
-- **Only the owner chooses.** An agent sets `selected` when the owner has said so in the conversation, and says so in a comment. An issue that is open, ready, labelled or old is not thereby chosen.
+- **Only the owner chooses,** by moving an issue to Next or by naming it. An agent moves one there when the owner has said so in the conversation, and says so in a comment. An issue that is open, ready, labelled or old is not thereby chosen.
 - A choice covers the routine work of that issue through its pull request. It does not cover other issues, spending, live systems or destructive steps ([decision rights](decision-rights.md#selection-and-authorization)). Choosing an epic chooses its parts.
 - Asked what comes next, recommend one issue with the reason: harm to people or data first, then what blocks other work, then the owner's product goals.
 
@@ -99,7 +117,7 @@ GitHub shows the [states](../../WORKFLOW.md#work-items) like this. Nobody writes
 
 1. **Read** its text, its comments and what blocks it. Check its claims against today's code: an old issue may be half done or wrong. Correct the text before you build.
 2. **Check that nobody else works on it:** no open pull request, no branch and no comment of an agent that has started.
-3. **Start:** name the branch `change/<number>-<slug>` and say in a comment that work has begun, with the branch. Open the draft pull request as soon as there is something to push.
+3. **Start:** name the branch `change/<number>-<slug>` and say in a comment that work has begun, with the branch, and move the issue to In progress. Open the draft pull request as soon as there is something to push.
 4. **Connect:** the pull request says `Closes #<number>` when it completes the issue, `Part of #<number>` when it does not. GitHub closes an issue only when the pull request goes into `main`.
 5. **Comment only when something changed for the reader:** a decision, a surprise, a blocker, a hand-off. Progress is visible in the pull request.
 6. **What does not belong** to the issue becomes another issue. The outcome never grows silently.
@@ -129,10 +147,11 @@ Closed too early, or broken again by the same cause: reopen it. A new cause is a
 With each [maintenance round](../references/repository-maintenance.md), and whenever the owner asks:
 
 - **Every open issue** still describes a real gap, has one kind and an outcome one can test. Correct the text, merge duplicates, close what is done.
-- **`selected`** without a pull request or a comment for two weeks: ask the owner whether it still stands.
+- **Next or In progress** without a pull request or a comment for two weeks: ask the owner whether it still stands.
 - **`needs decision`:** bring the questions to the owner together, each with a recommendation.
 - **The status section of the README** and the milestones still say what is true.
-- **`later`:** close one only when the owner drops the idea.
+- **Backlog:** close one only when it is done or the owner drops the idea.
+- **The board:** every open issue is on it, in the column that is true.
 - **Pages:** a page that names an issue still to be done does not name a closed one. Find them with `git grep -nE 'issues/[0-9]+'`.
 
 ## Public and open to strangers
@@ -149,16 +168,18 @@ The repository is public, so everybody reads the issues, and anybody can write o
 
 | To                           | Run                                                                                                            |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| See what is chosen           | `gh issue list --label selected`                                                                               |
+| See what is chosen, in order | `gh project item-list 1 --owner DenisSkulovic --query "status:Next"`                                           |
 | See what waits for the owner | `gh issue list --label "needs decision"`                                                                       |
 | Read one                     | `gh issue view <number> --comments`                                                                            |
-| Create one                   | `gh issue create --title "<outcome>" --label <kind> --body-file <file>`                                        |
+| Create one                   | `gh issue create --title "<outcome>" --label <kind> --label <area> --project Storyhand --body-file <file>`     |
 | Create a part of an epic     | the same with `--parent <number>`                                                                              |
 | Rewrite the text             | `gh issue view <number> --json body -q .body > <file>`, edit, then `gh issue edit <number> --body-file <file>` |
 | Record a dependency          | `gh issue edit <number> --add-blocked-by <number>`                                                             |
 | See the direction            | `gh api repos/{owner}/{repo}/milestones`, `gh issue list --milestone "<title>"`                                |
-| Put off, or bring back       | `gh issue edit <number> --add-label later`, or `--remove-label later`                                          |
+| Move one to another column   | `gh project item-edit 1 --owner DenisSkulovic --url <issue url> --field Status --value "In progress"`          |
 | Hand over or comment         | `gh issue comment <number> --body-file <file>`                                                                 |
 | Drop one                     | `gh issue close <number> --reason "not planned" --comment "<why>"`                                             |
+
+The commands of the board need a login with the scope `project`, which only the owner grants: `gh auth refresh -s project`.
 
 A client that only reads GitHub hands over the text, and an agent with write access saves it.
