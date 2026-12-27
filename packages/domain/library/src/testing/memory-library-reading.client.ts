@@ -16,34 +16,195 @@ interface Version {
 /** The versions of each Library's documents, by collection id, in the order they were saved. */
 type Libraries = Readonly<Record<string, readonly Version[]>>;
 
+type Asked<Method extends keyof LibraryReading> = Parameters<
+  LibraryReading[Method]
+>;
+
 type Answered<Method extends keyof LibraryReading> = ReturnType<
   LibraryReading[Method]
 >;
 
-/** Declared for its specification; no read is built yet. */
+/** How many documents a page holds where the caller asks no number. */
+const UNASKED_PAGE = 2;
+
+const gone = { kind: 'not_available' } as const;
+
+/** The reads of an edition as Document Collections answers them, over documents held in memory. */
 export class MemoryLibraryReading implements LibraryReading {
   constructor(
-    readonly libraries: Libraries,
-    readonly pageAtMost = Infinity,
+    private readonly libraries: Libraries,
+    private readonly pageAtMost = Infinity,
   ) {}
 
-  listDocumentsAt(): Answered<'listDocumentsAt'> {
-    return Promise.reject(new Error('not built'));
+  listDocumentsAt(
+    ...[, request]: Asked<'listDocumentsAt'>
+  ): Answered<'listDocumentsAt'> {
+    const { ref, afterPath, limit } = request;
+    return Promise.resolve(
+      ref.collectionId in this.libraries
+        ? this.pageOf(
+            this.liveAt(ref.collectionId, ref.edition),
+            afterPath,
+            limit,
+          )
+        : gone,
+    );
   }
 
-  listDocumentsByPathAt(): Answered<'listDocumentsByPathAt'> {
-    return Promise.reject(new Error('not built'));
+  listDocumentsByPathAt(
+    ...[, request]: Asked<'listDocumentsByPathAt'>
+  ): Answered<'listDocumentsByPathAt'> {
+    const { ref, path, pathPrefix = '', afterPath, limit } = request;
+    if (!(ref.collectionId in this.libraries)) {
+      return Promise.resolve(gone);
+    }
+    const named = this.liveAt(ref.collectionId, ref.edition).filter(
+      (d) =>
+        d.path.startsWith(pathPrefix) &&
+        (path === undefined || d.path === path),
+    );
+    return Promise.resolve(this.pageOf(named, afterPath, limit));
   }
 
-  readDocumentAt(): Answered<'readDocumentAt'> {
-    return Promise.reject(new Error('not built'));
+  readDocumentAt(
+    ...[, request]: Asked<'readDocumentAt'>
+  ): Answered<'readDocumentAt'> {
+    const { ref, documentId, versionId } = request;
+    const found = this.liveAt(ref.collectionId, ref.edition).find(
+      (d) => d.id === documentId && this.versionIdOf(d) === versionId,
+    );
+    return Promise.resolve(
+      typeof found?.text === 'string'
+        ? {
+            kind: 'ok' as const,
+            ...this.summaryOf(found),
+            text: found.text,
+            utf16Length: found.text.length,
+          }
+        : gone,
+    );
   }
 
-  readDocumentHistory(): Answered<'readDocumentHistory'> {
-    return Promise.reject(new Error('not built'));
+  /** Newest first, one version a page. */
+  readDocumentHistory(
+    ...[, ref, documentId, options]: Asked<'readDocumentHistory'>
+  ): Answered<'readDocumentHistory'> {
+    const { beforeEdition } = options;
+    const all = (this.libraries[ref.collectionId] ?? []).filter(
+      ({ id }) => id === documentId,
+    );
+    const versions = all.filter(
+      ({ from, text }) =>
+        text !== null &&
+        from <= ref.edition &&
+        from < (beforeEdition ?? Infinity),
+    );
+    const newest = versions.at(-1);
+    if (newest === undefined) {
+      return Promise.resolve(
+        beforeEdition === undefined
+          ? gone
+          : { kind: 'ok' as const, versions: [] },
+      );
+    }
+    return Promise.resolve({
+      kind: 'ok' as const,
+      versions: [
+        {
+          documentId,
+          versionId: this.versionIdOf(newest),
+          fromEdition: newest.from,
+          toEdition: all[all.indexOf(newest) + 1]?.from ?? null,
+          path: newest.path,
+          title: newest.id,
+        },
+      ],
+      ...(versions.length > 1 && { nextBeforeEdition: newest.from }),
+    });
   }
 
-  readEditionChanges(): Answered<'readEditionChanges'> {
-    return Promise.reject(new Error('not built'));
+  readEditionChanges(
+    ...[, ref, { afterDocumentId = '', limit }]: Asked<'readEditionChanges'>
+  ): Answered<'readEditionChanges'> {
+    return Promise.resolve(
+      ref.collectionId in this.libraries && ref.edition > 0
+        ? {
+            kind: 'ok' as const,
+            changes: this.changesOf(ref.collectionId, ref.edition)
+              .filter(({ documentId }) => documentId > afterDocumentId)
+              .slice(0, limit),
+          }
+        : gone,
+    );
+  }
+
+  /** Each document's version live at the edition, by path. */
+  private liveAt(library: string, edition: number): Version[] {
+    const live = new Map<string, Version>();
+    for (const version of this.libraries[library] ?? []) {
+      if (version.from <= edition) {
+        live.set(version.id, version);
+      }
+    }
+    return [...live.values()]
+      .filter(({ text }) => text !== null)
+      .sort((a, b) => (a.path < b.path ? -1 : 1));
+  }
+
+  private changesOf(library: string, edition: number) {
+    return (this.libraries[library] ?? [])
+      .filter(({ from }) => from === edition)
+      .map((version) => {
+        const before = this.liveAt(library, edition - 1).find(
+          ({ id }) => id === version.id,
+        );
+        return {
+          documentId: version.id,
+          before: before ? this.sideOf(before) : null,
+          after: version.text === null ? null : this.sideOf(version),
+        };
+      })
+      .sort((a, b) => (a.documentId < b.documentId ? -1 : 1));
+  }
+
+  private pageOf(
+    documents: readonly Version[],
+    after: string | undefined,
+    limit = UNASKED_PAGE,
+  ) {
+    const left = documents.filter(
+      ({ path }) => after === undefined || path > after,
+    );
+    const page = left.slice(0, Math.min(limit, this.pageAtMost));
+    const last = page.at(-1);
+    return {
+      kind: 'ok' as const,
+      documents: page.map((version) => this.summaryOf(version)),
+      ...(left.length > page.length && last && { nextAfterPath: last.path }),
+    };
+  }
+
+  private summaryOf(version: Version) {
+    return {
+      documentId: version.id,
+      ...this.sideOf(version),
+      mediaType: 'text/markdown' as const,
+      labels: [],
+      utf8Bytes: 1,
+    };
+  }
+
+  private sideOf(version: Version) {
+    const versionId = this.versionIdOf(version);
+    return {
+      versionId,
+      path: version.path,
+      title: version.id,
+      digest: version.digest ?? `digest of ${versionId}`,
+    };
+  }
+
+  private versionIdOf({ id, from, versionId }: Version) {
+    return versionId ?? `${id}@${String(from)}`;
   }
 }
