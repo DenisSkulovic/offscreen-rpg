@@ -1,5 +1,6 @@
 import {
   createToolServices,
+  withStatedBound,
   Workspace,
   WORKSPACE_TOOLS_CONFIG,
   type AnyWorkspace,
@@ -11,10 +12,10 @@ import type { Db } from '@offscreen/db';
 import type { ProfilePinService } from '@offscreen/storyteller';
 import {
   CALL_INPUT_BYTES,
+  CALL_INPUT_COUNTS,
   PATHS_INPUT_BYTES,
 } from '../../../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../../../tools/story-tool.types.js';
-import { withStatedBound } from '../../../tools/stated-bound.mapper.js';
 import { FileReadState } from './file-read.state.js';
 import { StepFilesystem } from './step-filesystem.state.js';
 import { toToolRefusal } from './workspace.rules.js';
@@ -63,7 +64,7 @@ export class FileTool implements StoryTool {
     return [
       ...files.map((binding) =>
         binding.name === 'write_file' || binding.name === 'edit_file'
-          ? withStatedBound(binding)
+          ? withStatedBound(binding, CALL_INPUT_BYTES, CALL_INPUT_COUNTS)
           : binding,
       ),
       ...(base.skills === undefined ? [] : workspaceTools.bindSkillTools(base)),

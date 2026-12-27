@@ -1,5 +1,4 @@
-// Specification: `library_read` (SP-54, SP-55, SP-232). Where a page is cut is proved in
-// paged-text.rules.spec.
+// Specification: `library_read` (SP-54, SP-55, SP-232).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { LibraryReadTool } from './library-read.tool.js';
@@ -47,6 +46,20 @@ it('SP-232 SP-55 answers one page of the version asked for, with where the rest 
     output: { path: 'a.md', version: 'v2', text: 'rest' },
   });
   assert.deepEqual(asked[0], [toolScope, input]);
+});
+
+it('SP-232 a page never ends inside a character', async () => {
+  const text = `a${'\u{1F600}'.repeat(5000)}`;
+  const { call } = await bound(reading(text).tool);
+  assert.deepEqual(await call({ path: 'a.md' }), {
+    kind: 'ok',
+    output: {
+      path: 'a.md',
+      version: 'v2',
+      text: text.slice(0, 9999),
+      next: 9999,
+    },
+  });
 });
 
 it('SP-54 refuses a blank or over-long path, an over-long version and a negative offset before anything is read', async () => {
