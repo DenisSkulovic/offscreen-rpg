@@ -20,6 +20,7 @@ Each row is one pnpm workspace with a unique `@offscreen/<name>` identity. READM
 | -------------- | -------------------------- | --------------------------------------------------------------- |
 | **domain**     | admin                      | [domain/admin](domain/admin/)                                   |
 |                | content-packages           | [domain/content-packages](domain/content-packages/)             |
+|                | library                    | [domain/library](domain/library/)                               |
 |                | stories                    | [domain/stories](domain/stories/)                               |
 |                | story-play                 | [domain/story-play](domain/story-play/)                         |
 |                | storyteller                | [domain/storyteller](domain/storyteller/)                       |
@@ -58,7 +59,6 @@ Candidate names and splits below are hypotheses, not implementation assignments.
 
 | Family   | Candidate package | Owns                                                                                 | Excludes                                   |
 | -------- | ----------------- | ------------------------------------------------------------------------------------ | ------------------------------------------ |
-| domain   | library           | Governed collections, paths, roots, visibility, mounts, document revision references | Generic revision algorithms                |
 | platform | identity/access   | Principals, tenancy, membership, access policies                                     | Creative profile or provider selection     |
 | platform | notifications     | User-facing event delivery and preferences                                           | Agent authority                            |
 | platform | search/retrieval  | Generic indexing, query and ranking mechanisms if warranted                          | Library visibility policy, canonical facts |
