@@ -1,6 +1,6 @@
 # `@offscreen/images`: one asynchronous image job
 
-Requirements: [REQUIREMENTS.md](REQUIREMENTS.md). Live activation: [live illustrations](../../../work/backlog/live-illustrations/PROPOSAL.md).
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md). Live activation: [live illustrations](https://github.com/DenisSkulovic/offscreen-rpg/issues/172).
 
 One text-to-image job through fal's documented queue HTTP API, or through a scripted generator with the same lifecycle. Each call is one bounded step (prepare, submit, status, result, acquire, cancel, dispose); the caller's durable workflow waits between them on timers and records every outcome. Admission, dispatch authorization and settlement belong to the caller and Usage.
 

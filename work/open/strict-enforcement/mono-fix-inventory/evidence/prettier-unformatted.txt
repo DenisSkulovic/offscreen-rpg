@@ -1,3 +1,0 @@
-packages/domain/story-play/src/activities/create-activities.ts
-packages/domain/story-play/src/writing/steps/generate-step.ts
-packages/domain/story-play/src/writing/steps/recover.ts

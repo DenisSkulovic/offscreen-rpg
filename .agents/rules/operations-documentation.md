@@ -96,7 +96,7 @@ The runbook router is [DOC-55](../../docs/REQUIREMENTS.md#required-behavior), th
 | PASS, NOT RUN, receipts, acceptance or qualification state                  | Verification records and STATUS; only the Exercised line stays                                              |
 | "Retired", "historical", "do not run" and "previous version" content        | Nowhere: delete it; Git is the history                                                                      |
 | Change, epic or issue IDs, and what an increment delivered                  | Issue records, the epic plan or ROADMAP                                                                     |
-| An environment that is intended but has no roadmap item or owner            | A design proposal under `work/`                                                                             |
+| An environment that is intended but has no roadmap item or owner            | A GitHub issue                                                                                              |
 | Configuration values and command-flag references                            | The source file or the command's own help                                                                   |
 
 ## Compliance audit
@@ -109,7 +109,7 @@ An audit of operations documentation, or of one runbook or guide, checks stateme
 rg -n -i '\b(retired|historical|former|previous version|legacy|do not run|not authorized|no .* is authorized)\b' docs/runbooks docs/guides
 rg -n '\b(PASS|NOT RUN|FAIL|NOT TESTED)\b|receipt|ratified|accepted' docs/runbooks docs/guides
 rg -n '\b[A-Z]{2,}-[A-Z0-9]+(-[0-9]+)?\b|\bINF[0-9]+\b' docs/runbooks docs/guides
-rg -n '(work/|evidence/|research/|/blob/[0-9a-f]{40}/)' docs/runbooks docs/guides
+rg -n '(evidence/|research/|/blob/[0-9a-f]{40}/)' docs/runbooks docs/guides
 rg -n -i '\b(must|shall|never|guarantee)\b' docs/runbooks docs/guides
 rg --files-without-match '^\*\*Exercised:\*\*' docs/runbooks --glob '!README.md'
 ```

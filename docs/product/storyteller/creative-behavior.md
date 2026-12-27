@@ -51,5 +51,5 @@ The Storyteller's writing is judged by these criteria, each against the story's 
 - A drama quota, a fixed rate of incidents or a dramatic density.
 - A grand arc, a climax or an ending. Whether a story can be concluded deliberately is not specified yet ([participation](../story/participation.md)).
 - Writing supporting material at every passage, or material created for its own sake. A quiet passage may change none.
-- Activities, routines and pace that run in real time: a backlog idea (`work/backlog/real-time-life/`).
+- Activities, routines and pace that run in real time: a backlog idea ([issue 168](https://github.com/DenisSkulovic/offscreen-rpg/issues/168)).
 - How the criteria are evaluated and how much evidence is needed: verification.

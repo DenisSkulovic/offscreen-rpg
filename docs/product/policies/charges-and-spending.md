@@ -40,4 +40,4 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 
 - Tiers, automatic top-ups, or buying allowance ([membership and payments](membership-and-payments.md#not-required)).
 - A separate allowance per story.
-- Automatically continuing once an allowance is replenished: a backlog design (`work/backlog/usage-exhaustion-continuation/`).
+- Automatically continuing once an allowance is replenished: a backlog design ([issue 173](https://github.com/DenisSkulovic/offscreen-rpg/issues/173)).

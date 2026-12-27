@@ -32,5 +32,5 @@ Some preferences belong to the person, not to any story: how text looks, motion,
 
 ## Not required
 
-- Notification settings: notifications belonged to real-time life, a backlog idea (`work/backlog/real-time-life/`).
+- Notification settings: notifications belonged to real-time life, a backlog idea ([issue 168](https://github.com/DenisSkulovic/offscreen-rpg/issues/168)).
 - Per-story copies of personal settings.

@@ -58,6 +58,6 @@ What happens to a profile when an account is deleted, or when [the law or safety
 ## Not required
 
 - A panel of sliders, or a single "creativity" or "eagerness" control.
-- Tags with their own meanings, or settings for activity emphasis, pace or unattended risk: settings of that kind belonged to real-time life, a backlog idea (`work/backlog/real-time-life/`).
+- Tags with their own meanings, or settings for activity emphasis, pace or unattended risk: settings of that kind belonged to real-time life, a backlog idea ([issue 168](https://github.com/DenisSkulovic/offscreen-rpg/issues/168)).
 - Ratings, a marketplace, notifications about profiles, real-time co-editing or remotely linked images.
 - Limits on models and spending: [charges and spending](../policies/charges-and-spending.md).

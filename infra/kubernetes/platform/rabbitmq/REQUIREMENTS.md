@@ -16,7 +16,7 @@ Consumers: none yet.
 ## Promises
 
 - **MQ-P1** **A place for messages is ready when the first work needs one.** One program can leave a message there for another. An environment turns it on with a single setting, it keeps the messages that their sender asked it to keep when it restarts, and one check shows that a message goes through. This is not built yet.
-  For: [background work by its kind](../../../../docs/decisions/0015-background-work-mechanisms.md#decision), [kept for later consumers](../../../../work/backlog/platform-estate-simplification/PROPOSAL.md), [admitted work survives](../../../../docs/system/durability-and-recovery.md#required-behavior).
+  For: [background work by its kind](../../../../docs/decisions/0015-background-work-mechanisms.md#decision), [kept for later consumers](https://github.com/DenisSkulovic/offscreen-rpg/issues/176), [admitted work survives](../../../../docs/system/durability-and-recovery.md#required-behavior).
 - **MQ-P2** **Each program reaches only its own messages.** No program holds the key to all of them, and nobody outside gets to it. This is not built yet.
   For: [least secret per process](../../../../docs/system/security-boundaries.md#invariants), [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries).
 

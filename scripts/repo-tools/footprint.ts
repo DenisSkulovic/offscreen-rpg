@@ -23,9 +23,6 @@ function kindOf(path: string): string {
   if (isGenerated(path)) {
     return 'generated';
   }
-  if (path.startsWith('work/')) {
-    return 'work records';
-  }
   if (path.endsWith('.md')) {
     return 'docs';
   }

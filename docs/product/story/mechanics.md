@@ -37,6 +37,6 @@ A story may be told without any mechanics, or it may enable a rules family such 
 
 - Full Dungeons & Dragons, or any rule not in the defined subset.
 - A universal economy, currency, wage, profession, crafting or merchant system.
-- Mechanics that depend on real elapsed time: a backlog idea (`work/backlog/real-time-life/`).
+- Mechanics that depend on real elapsed time: a backlog idea ([issue 168](https://github.com/DenisSkulovic/offscreen-rpg/issues/168)).
 - Several rules families in one story, or switching a story's rules family after it began.
 - The exact contents of a rules family: its own documents and content packages.

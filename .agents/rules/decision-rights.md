@@ -30,7 +30,7 @@ The construction rules on simplification, abstractions and one owner per fact ar
 
 - **Investigation is not implementation.** A request to redesign or investigate authorizes non-destructive research, prototypes and their ordinary execution under [resource permissions](#resource-authority-and-live-operations), and writes to the design proposal. It does not authorize baseline changes, product implementation, deployment, provider spend or destructive operations. A request to plan is not a selection.
 - **Baseline approval and selection are separate.** Approving an architecture does not select its implementation.
-- **Selection.** [work/QUEUE.md](../../work/QUEUE.md) names the selected work; an owner-named issue or batch may coexist with it. An operation issue also needs exact authority for the operation it performs.
+- **Selection.** The label [`selected`](https://github.com/DenisSkulovic/offscreen-rpg/issues?q=is%3Aopen+label%3Aselected) names the selected work; an owner-named issue or batch may coexist with it. An operation issue also needs exact authority for the operation it performs.
 - **Scope of a selection.** Selecting an issue authorizes its routine lifecycle through merge, not unlisted successors or unassigned heavy or live verification.
 - **Routine route.** For level 1 work, an explicit owner instruction to implement a named, bounded outcome under settled requirements is the selection; no separate plan approval or plan review. Record baseline revision, target, scope and exclusions, prerequisites and the verification plan in the issue record before editing source.
 - An unresolved material decision or a missing permission stops the affected scope.
@@ -82,4 +82,4 @@ Ask the owner only at a real exceptional boundary: paid or provider-facing opera
 
 ## Where status lives
 
-[Repository structure](../../REPOSITORY-STRUCTURE.md) owns placement and retention; the work catalogs own navigation. Exact status comes from the issue record, the epic plan, the actual branch and the evidence, never from a summary. Follow [shared-record custody](git-lifecycle.md#shared-records) for catalog edits. `open/` holds every current issue whatever its state; `backlog/` holds genuinely deferred work. Move work into `open/` when it becomes current, and never move a current blocker to the backlog. Medium and Low findings do not automatically create backlog items.
+[Repository structure](../../REPOSITORY-STRUCTURE.md) owns placement and retention; [GitHub issues](../../WORKFLOW.md#work-items) hold the work. Exact status comes from the issue record, the epic plan, the actual branch and the evidence, never from a summary. Follow [shared-record custody](git-lifecycle.md#shared-records). The label `later` is for work that is genuinely put off, never for a current blocker. Medium and Low findings do not automatically create issues.

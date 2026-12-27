@@ -1,10 +1,10 @@
 # Roadmap
 
-**Owner strategy, not a work selector.** [QUEUE](work/QUEUE.md) holds the selection, and the [open work](work/README.md) records hold each item's plan, dependencies and evidence. [STATUS](STATUS.md) distinguishes demonstrated maturity from this direction.
+**Owner strategy, not a work selector.** The label [`selected`](https://github.com/DenisSkulovic/offscreen-rpg/issues?q=is%3Aopen+label%3Aselected) on a GitHub issue holds the selection, and each [issue](https://github.com/DenisSkulovic/offscreen-rpg/issues) holds its plan and dependencies. [STATUS](STATUS.md) distinguishes demonstrated maturity from this direction.
 
 ## Current direction | first increment of Storyhand
 
-Storyhand is story co-creation with a writer, the Storyteller ([product specification](docs/product/README.md)). The first increment proves one continuing story for one participant, not another disconnected infrastructure demo. The earlier first-playable programme is retired ([STATUS](STATUS.md)); this section is the scope that replaces it, and [QUEUE](work/QUEUE.md) selects the work.
+Storyhand is story co-creation with a writer, the Storyteller ([product specification](docs/product/README.md)). The first increment proves one continuing story for one participant, not another disconnected infrastructure demo. The earlier first-playable programme is retired ([STATUS](STATUS.md)); this section is the scope that replaces it, and the label `selected` selects the work.
 
 **In the first increment** (narrative only, one participant per story):
 
@@ -20,7 +20,7 @@ Storyhand is story co-creation with a writer, the Storyteller ([product specific
 
 **Not in the first increment:** a story clock, dice, combat, inventory, an economy, autonomous activities, scheduled events, forks, several participants, steering in a participant's own words, a visual overhaul, hosted release and payments.
 
-**Later, unscheduled.** Co-op stories with a small group are the next ambition: not cancelled, not built and not required by the first increment. Clock-based story life, large shared worlds, the operator back office and rules families are [backlog proposals](work/backlog/README.md).
+**Later, unscheduled.** Co-op stories with a small group are the next ambition: not cancelled, not built and not required by the first increment. Clock-based story life, large shared worlds, the operator back office and rules families are [put off](https://github.com/DenisSkulovic/offscreen-rpg/issues?q=is%3Aopen+label%3Alater).
 
 ## Selected and still binding
 

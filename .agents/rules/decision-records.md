@@ -22,7 +22,7 @@ If nobody could reasonably have chosen otherwise, there was no decision to recor
 
 ## Where records come from
 
-- **Exploration happens in a design proposal** under `work/`. Options, prototypes and reviews live there. `docs/decisions/` holds no proposed, draft or rejected records.
+- **Exploration happens in a design proposal,** a GitHub issue. Options, prototypes and reviews live there. `docs/decisions/` holds no proposed, draft or rejected records.
 - **Acceptance writes the record.** When the owner approves a baseline, each consequential choice in it gets a decision record with status `Accepted`, in the same change that writes the accepted requirements into their specifications ([gate before planning](design.md#gate-before-planning)). The record links the proposal at its full revision as context.
 - **A decision made outside a proposal** is recorded the same way. It still needs the considered options and the acceptance by the role that owns that decision.
 

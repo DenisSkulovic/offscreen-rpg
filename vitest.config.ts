@@ -1,7 +1,7 @@
 // The tests of what lives outside a workspace: scripts, infrastructure and the checked documents.
 import type { ViteUserConfig } from 'vitest/config';
 
-const FOLDERS = '{scripts,infra,work/test,docs/test,.agents/test,.cursor}';
+const FOLDERS = '{scripts,infra,docs/test,.agents/test,.cursor}';
 
 /** Two tests that write files, and so belong to the integration tests whatever their name says. */
 const MISNAMED =

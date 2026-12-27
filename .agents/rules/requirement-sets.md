@@ -2,7 +2,7 @@
 
 **Owns:** the format of a unit's `REQUIREMENTS.md`: its opening, its sections and their order, the form of each entry, and how a statement is written. **Does not own:** the authority of requirements ([requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact)), what a requirement is and where one comes from ([documentation](documentation.md#requirement-sets)), the service and file lists ([service structure](service-structure.md#the-service-list)), or the procedure of writing a set ([component requirements skill](../skills/component-requirements/SKILL.md)).
 
-A unit is a package, an app, a tool, an infrastructure unit, or one of the trees `docs/`, `work/` and `.agents/`. Its requirement set is its drawing ([engineering precision](engineering-precision.md)): whoever has read one can find anything in another, and sees at once what is missing. A drawing also says what each part is for: **a requirement without a reason is not a requirement yet.**
+A unit is a package, an app, a tool, an infrastructure unit, or one of the trees `docs/` and `.agents/`. Its requirement set is its drawing ([engineering precision](engineering-precision.md)): whoever has read one can find anything in another, and sees at once what is missing. A drawing also says what each part is for: **a requirement without a reason is not a requirement yet.**
 
 Every sentence here is binding. The [template](../skills/component-requirements/assets/REQUIREMENTS.md) is this format as an empty form. `pnpm check:trace` refuses what it can judge ([what it refuses](../../docs/system/engineering-environment.md#required-behavior)).
 

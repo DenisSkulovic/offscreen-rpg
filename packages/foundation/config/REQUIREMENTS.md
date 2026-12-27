@@ -105,7 +105,7 @@ A workspace checks its imports against the repository's dependency rules with `n
 - **CFG-51** This package's own files are also those of its `bin/`, `unit-test/` and `vitest/`. (not built)
   Without it, a forbidden import passes unseen in the very commands that everybody runs. (for CFG-P5)
 - **CFG-26** With `--all`, the command checks those files of every workspace in one run, and exits 0 when no rule is broken. (for CFG-P5)
-- **CFG-49** With `--all`, the command also checks every file that belongs to no workspace: the configurations in the root, `scripts/`, `infra/`, and the tests and hooks of `docs/`, `work/`, `.agents/` and `.cursor/`. (not built)
+- **CFG-49** With `--all`, the command also checks every file that belongs to no workspace: the configurations in the root, `scripts/`, `infra/`, and the tests and hooks of `docs/`, `.agents/` and `.cursor/`. (not built)
   Without it, a forbidden import there passes unseen. (for CFG-P5)
 - **CFG-11** When a rule is broken it lists each violation by rule, importing file and imported file, and exits 1 whatever the number of violations.
   When the checker cannot run, it names the cause and exits 1. (for CFG-P5)

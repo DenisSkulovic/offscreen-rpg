@@ -1,1 +1,0 @@
-pnpm lint:deps on main 2026-12-18: no dependency violations found (1347 modules, 5963 dependencies cruised).

@@ -8,12 +8,12 @@ description: 'Use when you own one whole issue (feature, fix, improvement, docum
 One issue is one independently mergeable, verifiable outcome ([work items](../../../WORKFLOW.md#work-items)). This skill sequences the steps; each step's rules live in the file it links.
 
 1. **Confirm the issue and its authority.**
-   - The issue is selected ([work/QUEUE.md](../../../work/QUEUE.md) or a direct owner selection), and you are on the actual target branch and HEAD it names.
-   - Pick its [rigor level](../../../WORKFLOW.md#rigor-levels). A small settled edit needs no issue record. A selection authorizes the issue's routine lifecycle, not its siblings and not live, paid or destructive actions ([decision rights](../../rules/decision-rights.md#completion-and-stop-conditions)).
+   - The issue is selected (the label `selected`, or a direct owner selection), and you are on the actual target branch and HEAD it names.
+   - Pick its [rigor level](../../../WORKFLOW.md#rigor-levels). A small settled edit needs no issue. A selection authorizes the issue's routine lifecycle, not its siblings and not live, paid or destructive actions ([decision rights](../../rules/decision-rights.md#completion-and-stop-conditions)).
    - Classify it under the [two kinds of change](../../../WORKFLOW.md#two-kinds-of-change). A requirements change needs its baseline written into the maintained specifications first. Architecturally significant work goes through the [design rule](../../rules/design.md) before it becomes an issue.
 
-2. **Write the issue record.**
-   - Copy the [issue record template](assets/issue-record.md) to `ISSUE.md` in the issue's own folder ([layout](../../../work/README.md#layout)): inside its epic or other parent, or directly under `work/open/` when it stands alone.
+2. **Write the issue.**
+   - Open a GitHub issue in the form of the [template](../../../.github/ISSUE_TEMPLATE/work-item.md), with its [labels](../../../WORKFLOW.md#work-items), as a sub-issue when it belongs to an epic. The title says what will be true when it is done. Issues are public.
    - When the issue adds or moves a responsibility, write its [allocation table](../../rules/architecture-boundaries.md#responsibility-allocation--before-anything-is-specified) and get it independently reviewed before writing any requirement.
    - For delegated or multi-part work, follow [planning](../../references/planning.md): source investigation, mechanism map, dependencies, verification plan, [subtasks](../../references/planning.md#subtasks).
    - One issue is one [pull request](../../rules/pull-requests.md). Estimate its size now; work above the limits becomes several issues, planned as a sequence.
@@ -31,7 +31,7 @@ One issue is one independently mergeable, verifiable outcome ([work items](../..
    - A material contradiction in the plan goes back to the tech lead.
 
 4. **Verify and review.**
-   - Record what ran in the issue's verification record: commands, revision, environment, result, and anything NOT RUN.
+   - Record what ran in the pull request, or for an operation in a comment on the issue: commands, revision, environment, result, and anything NOT RUN.
    - An exit code of zero is not proof of the outcome. Check the observable postcondition.
    - Get one independent review of the actual diff before merge, under the [review policy](../../rules/review-policy.md).
 
@@ -42,7 +42,7 @@ One issue is one independently mergeable, verifiable outcome ([work items](../..
      - Record lasting findings and deferred gaps with their maintained owner.
    - **Checks.** Run `pnpm docs:check` and the merge checks.
    - **Merge.** Merge and close under the [Git lifecycle](../../rules/git-lifecycle.md#closing-an-issue).
-   - **Record and queue.** Archive the record, and clear the issue from the queue if it was selected there.
+   - **The issue.** The pull request closes it (`Closes #<number>`). Check its line in the epic.
    - **Failures and cancellations.**
      - A failed or blocked issue stays open with its exact next action.
      - A cancelled issue records the reason and keeps its unique findings.

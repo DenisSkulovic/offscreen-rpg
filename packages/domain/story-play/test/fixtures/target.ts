@@ -1,5 +1,5 @@
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
-// The target public surface of Story Play (work/open/story-play-renewal/E1-INTERFACE.md),
+// The target public surface of Story Play,
 // written as types so the specification tests compile before the package provides it.
 // Construction replaces this file with re-exports from the package's own entries.
 

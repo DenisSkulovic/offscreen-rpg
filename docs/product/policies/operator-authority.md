@@ -34,4 +34,4 @@ Operators can reach every account and story. That power must stay bounded, attri
 
 ## Not required
 
-- Approval workflows, capability packages and a catalog of grants: part of the back-office backlog idea (`work/backlog/operator-back-office/`).
+- Approval workflows, capability packages and a catalog of grants: part of the back-office backlog idea ([issue 175](https://github.com/DenisSkulovic/offscreen-rpg/issues/175)).

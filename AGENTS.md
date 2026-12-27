@@ -165,9 +165,9 @@ This file is the only one always loaded. Load only what the task needs.
 | Looking up a table, its relations and its data, or an API route's input, answer and refusals; before you design, change, call or explain either | Tables: `pnpm -s dev:data query '<sql or \d table>'`, read-only ([see the database](docs/guides/database.md)), with owners in the [information view](docs/architecture/information.md). Routes: `apps/api/openapi.json`, asked with `jq`, never opened whole ([study and try the API](docs/guides/api.md)) |
 | Debugging, explaining runtime behavior, or checking a change in the running system | [Runtime evidence](.agents/rules/runtime-evidence.md), [observe the local system](docs/guides/development-observability.md) |
 | Verification runs or acceptance | [Verification](.agents/rules/verification.md), the target runbook |
-| Selecting work, or unclear authority | [Decision rights](.agents/rules/decision-rights.md), [QUEUE](work/QUEUE.md), [roadmap](ROADMAP.md), [open work](work/README.md), [STATUS](STATUS.md) |
+| Selecting work, or unclear authority | [Decision rights](.agents/rules/decision-rights.md), the [open issues](https://github.com/DenisSkulovic/offscreen-rpg/issues) and their label `selected`, [roadmap](ROADMAP.md), [STATUS](STATUS.md) |
 | An operation issue (run, migration application, experiment) | [Issue workflow](.agents/skills/issue-workflow/SKILL.md) |
-| Initiative supervision | The `INITIATIVE.md` brief and its constituent records ([work layout](work/README.md#layout)) |
+| Initiative supervision | The issue that holds its brief, and its sub-issues ([work items](WORKFLOW.md#work-items)) |
 | Repository health and cleanliness | [Repository maintenance](.agents/references/repository-maintenance.md) |
 | Bootstrap, infrastructure and operations | [Fresh-clone guide](docs/guides/fresh-clone-bootstrap.md), [guides](docs/guides/README.md), [resource authority](.agents/rules/decision-rights.md#resource-authority-and-live-operations) |
 | Coding-agent harness | [Harness](.agents/HARNESS.md), [file index](.agents/README.md) |

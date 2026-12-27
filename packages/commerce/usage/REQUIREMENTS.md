@@ -616,7 +616,7 @@ None: every change is recorded or refused, every read answers from committed rec
 - Sliding windows, which count the spending of the last fixed interval at every instant: deferred by the owner for their cost. Elapsed windows start at first use instead.
 - Deciding who may read or change an account or a limit: [Admin](../../domain/admin/README.md) for operators, the [domain](../../../docs/system/identity-and-access.md#authorization) for the person whose account it is.
 - Payments, invoices, refunds and renewing allowances: [Billing](../billing/README.md) and [Pricing](../pricing/README.md). A cost is never refunded.
-- Pausing a task when its account runs out and continuing when it is topped up: the [continuation design](../../../work/backlog/usage-exhaustion-continuation/PROPOSAL.md).
+- Pausing a task when its account runs out and continuing when it is topped up: the [continuation design](https://github.com/DenisSkulovic/offscreen-rpg/issues/173).
 - Reading a provider's record of an estimated call: [model execution](../../ai/model-execution/REQUIREMENTS.md) reads it and calls `correctAttempt` or `postponeReconciliation`. Usage keeps which estimates are due and applies the reported cost.
 - Keeping paid work stopped after a restore that lost records, until they are compared with the suppliers': the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#backup-and-restore) (PG-22).
 - Database roles and grants for production: not selected ([financial integrity](../../../docs/system/financial-integrity.md#not-required)).

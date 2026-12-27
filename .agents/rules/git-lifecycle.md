@@ -6,7 +6,7 @@ The model is trunk-based development with short-lived branches. **`main` changes
 
 ## Branches
 
-- **`main` is the trunk.** Design proposals, reviews and issue records reach it like code, through a pull request. A review stays bound to its exact revision; a change to reviewed content invalidates the affected evidence.
+- **`main` is the trunk.** Specifications and rules reach it like code, through a pull request; plans and design proposals are GitHub issues. A review stays bound to its exact revision; a change to reviewed content invalidates the affected evidence.
 - **An epic lands on `main` issue by issue,** each through its own [pull request](pull-requests.md#splitting-larger-work), in the order of its plan. It has no branch of its own.
 - **An epic branch is the exception,** for an epic whose steps cannot each leave `main` working. The owner agrees to it when selecting the epic, because its checkpoints are harder to review; the plan records that reason, the branch, base revision, scope and dependency schedule. It is named `implementation/<slug>` and created from the verified `main` revision that holds the approved design and plan. That epic's issues merge only into it. Existing epic branches keep their names.
 - **Issue branches** are named `change/<id>-<slug>`, one per issue, never one per subtask. `infra/monitoring/operation-event.ts` reads the issue ID from that prefix.
@@ -47,13 +47,13 @@ A worktree and its branch exist for one issue and end with it. Accumulated workt
 
 - **The close is not complete until both are gone.** Report the removed worktree path and deleted branch in the closure record. A coordinator that closes an issue and leaves either has not closed it.
 - **The only reasons to keep one** are indispensable acceptance still pending (**In verification**), an open pull request, an epic branch with open issues, and uncommitted work the owner has not yet disposed of. Each kept worktree is named with its reason and owner in the issue or epic record. "Might need it later" is not a reason: Git history and the pushed branch keep the work.
-- **Abandoned, superseded or cancelled work is retired the same way.** Record the last SHA in the issue record or the closure ledger, then remove the worktree and branch. Do not park work in a worktree.
+- **Abandoned, superseded or cancelled work is retired the same way.** Record the last SHA in the issue, then remove the worktree and branch. Do not park work in a worktree.
 - **No new worktree while an earlier one for the same issue is unretired.** Reuse the assigned one or retire it first.
 - **Check at every start and every handoff.** `git worktree list` shows only the primary checkout, the worktrees of selected issues in progress, and any named exceptions. Anything else is reported to the owner at that moment, not left for a later sweep.
 - **Dirty and unpushed work is never deleted silently.** An agent does not remove a dirty or unpushed worktree on its own (rule 4.6); it reports the path, the SHA and the contents to the owner, who decides. The owner may order a bulk deletion by age.
 - **Do not merge rule commits into old worktrees** (see rule migrations); retire them instead.
 
-For an issue inside an initiative, the integrator reconciles the accepted verification record, STATUS and the technical specification with the initiative brief at the same merge when the merge materially changes the big picture. Re-estimate progress only when milestones, risk or priorities actually changed.
+For an issue inside an initiative, the integrator reconciles STATUS and the technical specification with the issue of the initiative at the same merge when the merge materially changes the big picture. Re-estimate progress only when milestones, risk or priorities actually changed.
 
 ## Structure gate at merge
 
@@ -75,23 +75,21 @@ In the candidate worktree with dependencies installed from its lockfile, before 
 
 ## Shared records
 
-- **Owned current state:** the design proposal, issue record, epic plan and evidence hold the exact standing, selection, dependencies, verification records and results. Developers edit only their assigned mechanism; the coordinator updates the epic plan in the issue's own pull request, or under the merge lock of an epic branch. No shadow registry, and no permission inferred from a summary.
-- **Shared navigation:** the [work catalog](../../work/README.md), the [backlog](../../work/backlog/README.md) and initiative briefs keep the required current routes. At admission, archive, or a material epic-level disposition, the integrator reconciles the exact row or link in the same pull request, or under the merge lock on an epic branch. Ordinary subtask, review or branch progress does not copy counts or status into catalogs. For exact status read the issue record, epic plan, actual target and evidence.
-- **Global truth and priority:** `STATUS.md` changes when demonstrated capabilities or material verification limits change, and its `**As of:**` date is renewed at least every 30 days (`pnpm check:work`); `ROADMAP.md` when priorities change; initiative briefs at material checkpoints. Make narrow edits against the current committed target, not broad snapshots from parallel branches. Do not close an issue while its affected specifications, required routes or indispensable evidence remain materially stale.
-- **History:** the monthly [ledger](../../work/ledger/) is a compact, serialized append at the owning merge. No union merge driver, automatic last-writer-wins or blanket append mode.
-- **Shared writes:** a real mutable authority or a required navigation or ledger change stays guarded and serialized. `QUEUE.md` changes only for an authorized selection. Migration journal, snapshot and workspace lockfile ownership stay exclusive across affected merges. Do not add shared paths to unrelated work as incidental bookkeeping. Preserve dirty unrelated files.
+- **Owned current state:** the issue, its epic and the pull request hold the exact standing, selection, dependencies, verification records and results. Developers edit only their assigned mechanism; the coordinator updates the epic's text when a part lands. No shadow registry, and no permission inferred from a summary.
+- **Global truth and priority:** `STATUS.md` changes when demonstrated capabilities or material verification limits change, and its `**As of:**` date is renewed at least every 30 days (`pnpm docs:check`); `ROADMAP.md` when priorities change. Make narrow edits against the current committed target, not broad snapshots from parallel branches. Do not close an issue while its affected specifications, required routes or indispensable evidence remain materially stale.
+- **Shared writes:** a real mutable authority or a required navigation change stays guarded and serialized. Migration journal, snapshot and workspace lockfile ownership stay exclusive across affected merges. Do not add shared paths to unrelated work as incidental bookkeeping. Preserve dirty unrelated files.
 
 Existing compatible assignments keep their approved contracts. Revalidate affected rules at new assignments and merges; do not merge rule commits into old worktrees or bypass a frozen helper's semantic guard.
 
 ## Closing an issue
 
-**On the issue branch,** complete the required reconciliation and mark the issue record Done before merging (a top-level item is also archived); reconcile references, catalogs and transferred epic obligations. Honor any explicitly requested pre-merge review. After the merge, verify at the target that the record is Done and, for a top-level item, archived and absent from `work/open/`, stop only resources you own, retire the clean merged worktree, delete its branch ([lifetime](#worktree-and-branch-lifetime)) and return a factual verification record.
+**On the issue branch,** complete the required reconciliation before merging, and let the pull request close the issue (`Closes #<number>`); reconcile references and transferred epic obligations. Honor any explicitly requested pre-merge review. After the merge, check that the issue is closed and its line in the epic is checked, stop only resources you own, retire the clean merged worktree, delete its branch ([lifetime](#worktree-and-branch-lifetime)) and return a factual verification record.
 
 **Source completion.** The coordinator commits and reports the exact SHA, paths, tests, known failures, remaining acceptance and resource state.
 
 - If indispensable issue-level acceptance is pending or failed, stop at **In verification**, keep the worktree and do not merge.
-- An epic may allow its issues to merge after their own gate while epic-level acceptance is still pending. That merge is not runtime certification, live activation or a waiver of joint verification. Record the remaining epic obligations in the epic plan without marking them passed; then verify the issue record is Done on the target and retire the clean worktree.
-- With an epic branch, `main` may keep the open record until that branch lands. Lookups read the epic branch, so a Done issue is not started again.
+- An epic may allow its issues to merge after their own gate while epic-level acceptance is still pending. That merge is not runtime certification, live activation or a waiver of joint verification. Record the remaining epic obligations in the epic plan without marking them passed; then verify that the issue is closed and retire the clean worktree.
+- With an epic branch, a pull request into it closes no issue by itself: close the issue by hand when it lands there, so that it is not started again.
 - The exact source, merge, tests and unresolved epic obligations stay recorded in the epic plan, and with an epic branch are reconciled on `main` at an authorized checkpoint. The test lead and owner certify joint verification. Standalone issues close on their own when their required verification passes.
 
 ## Epic integration to main
@@ -108,7 +106,7 @@ Before requesting owner acceptance or an explicitly requested integration approv
 
 ## Parallel work and recovery
 
-**Parallel work.** Before splitting an epic, map its issue dependency graph. Prefer independently useful issues built around independent mechanisms. Serialize only for a real source dependency, a safety boundary or a shared write; an ownership collision is not a directional dependency. Never split an atomic transaction, authority, migration or safety boundary to create parallelism. An epic keeps one folder under `work/open/`, whose `EPIC.md` is its plan ([planning](../references/planning.md)); standalone issues stay directly under `work/open/`. See [coordination](../references/coordination.md#parallel-dispatch).
+**Parallel work.** Before splitting an epic, map its issue dependency graph. Prefer independently useful issues built around independent mechanisms. Serialize only for a real source dependency, a safety boundary or a shared write; an ownership collision is not a directional dependency. Never split an atomic transaction, authority, migration or safety boundary to create parallelism. The text of an epic is its plan ([planning](../references/planning.md)). See [coordination](../references/coordination.md#parallel-dispatch).
 
 **Commits and hooks.** Inspect status before broad editing and before committing; do not push silently when the handoff is unclear. [Commit policy](git-commits.md) owns commit messages. `pnpm repo:hooks:install` installs the local hooks (commit-msg and pre-push); check first that no custom hooks path is set.
 

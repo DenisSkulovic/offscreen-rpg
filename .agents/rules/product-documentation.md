@@ -9,9 +9,9 @@ Read this before writing, restructuring or reviewing any product document, and b
 `docs/product/` is the **living product specification**: the owner-accepted target behavior of the product as its users experience it (stakeholder requirements, ISO/IEC/IEEE 29148 StRS). It is edited in place, describes one coherent target, and is what product behavior is built and judged against.
 
 - **Accepted target only** ([DOC-16](../../docs/REQUIREMENTS.md#required-behavior)). A statement not yet built carries `(not built)` (DOC-68, [requirement sets](documentation.md#requirement-sets)).
-- **Not an initiative PRD.** A document that proposes, argues for or scopes one change is a design proposal under `work/`. On acceptance its requirements are written into the specification and the proposal retires.
+- **Not an initiative PRD.** A document that proposes, argues for or scopes one change is a design proposal, a GitHub issue. On acceptance its requirements are written into the specification and the proposal retires.
 - **Not a plan, status report or rationale.** Which requirements an increment delivers, what has been demonstrated, and why a choice was made each have their own home ([content that belongs elsewhere](#content-that-belongs-elsewhere)).
-- **Moving content out never deletes intent.** Unaccepted content moves to a backlog design proposal; accepted meaning moves to its owning document. Removing an owner-intended capability needs the owner.
+- **Moving content out never deletes intent.** Unaccepted content moves to an issue with the label `later`; accepted meaning moves to its owning document. Removing an owner-intended capability needs the owner.
 
 ## How the document set is decided
 
@@ -43,12 +43,12 @@ The eight types, their locations and what each contains and excludes are [DOC-11
 | Content found in a product document                                                                       | Its home                                                                                                                                     |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Increment or release scope: what a milestone, first playable, proof of concept or epic includes or defers | [ROADMAP](../../ROADMAP.md) or the epic plan, linking requirement headings                                                                   |
-| Standing: selected, proposed, ratified, accepted, activated, demonstrated, historical                     | Demonstrated capability in [STATUS](../../STATUS.md); unaccepted proposals in `work/`; only `(not built)` stays                              |
+| Standing: selected, proposed, ratified, accepted, activated, demonstrated, historical                     | Demonstrated capability in [STATUS](../../STATUS.md); unaccepted proposals in issues; only `(not built)` stays                               |
 | Rationale: why a behavior was chosen, alternatives considered                                             | [Decision records](../../docs/decisions/README.md) (product decisions included) or the design proposal                                       |
 | Evidence: acceptance verdicts, runs, POC records, claim registers, historical links                       | Verification records and evidence; STATUS links them                                                                                         |
 | Mechanism: receipts, keys, leases, queues, schemas, packages, APIs, providers, technology names           | [System requirements](../../docs/system/README.md) or the component requirement set; the product keeps only the promise its user can observe |
 | Visual language: palette, typography, component styling, layout composition                               | The [design system](../../packages/web/design-system/README.md); the product keeps obligations such as "presentation never blocks reading"   |
-| Ideas, deferred features, open questions                                                                  | A backlog design proposal under `work/backlog/`                                                                                              |
+| Ideas, deferred features, open questions                                                                  | An issue with the label `later`                                                                                                              |
 | Specific worlds, starts and their prose                                                                   | `content/`                                                                                                                                   |
 | Instructions to agents, process, review procedure                                                         | `.agents/` and [WORKFLOW](../../WORKFLOW.md)                                                                                                 |
 
@@ -71,7 +71,7 @@ An audit of `docs/product/`, or of one product document, checks statements DOC-5
 rg -n '\b(E[0-9]+|[A-Z]{2,}-[A-Z0-9]+(-[0-9]+)?)\b' docs/product
 rg -n -i '\b(POC|proof of concept|first[- ]playable|milestone|increment)\b' docs/product
 rg -n -i '\b(selected|proposed|ratified|accepted|activated|demonstrated|historical|not a claim|supersed)' docs/product
-rg -n '(work/|evidence/|research/|/blob/[0-9a-f]{40}/)' docs/product
+rg -n '(evidence/|research/|/blob/[0-9a-f]{40}/)' docs/product
 rg -n -i '\b(package|worker|API|endpoint|schema|table|queue|lease|idempoten|Temporal|Postgres|Redis|provider)\b' docs/product
 ```
 

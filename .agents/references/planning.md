@@ -1,6 +1,6 @@
 # Planning | from a baseline to issues and subtasks
 
-**Owns:** the tech lead's method: source investigation, the mechanism map, issue shape, dependencies and parallel dispatch, the verification plan, issue record files and scale, the subtask format and the artifact handoff. **Does not own:** the developer's procedure ([implementation](../skills/implementation/SKILL.md)), design of architecturally significant work ([design practice](../rules/design.md)), running a selected issue ([coordination](coordination.md)), the plan review ([review policy](../rules/review-policy.md#plan-review)), or a client's access, which its adapter such as [CHATGPT.md](../../CHATGPT.md) describes.
+**Owns:** the tech lead's method: source investigation, the mechanism map, issue shape, dependencies and parallel dispatch, the verification plan, issue size, the subtask format and the artifact handoff. **Does not own:** the developer's procedure ([implementation](../skills/implementation/SKILL.md)), design of architecturally significant work ([design practice](../rules/design.md)), running a selected issue ([coordination](coordination.md)), the plan review ([review policy](../rules/review-policy.md#plan-review)), or a client's access, which its adapter such as [CHATGPT.md](../../CHATGPT.md) describes.
 
 ## Deliver the whole assignment
 
@@ -23,16 +23,16 @@ If blocked, name the exact decision, verification or permission, its owner and r
 
 An issue needs an exact intended outcome that can be shown false: "improve memory" is an initiative; "distinguish published revisions in the report" is an issue. A **documentation** issue edits maintained specifications or standards and never silently expands into executable edits ([documentation issues](../rules/documentation.md#documentation-issues)). Prefer one measurable outcome per issue. Issue types and states are defined in the [process model](../../WORKFLOW.md#work-items).
 
-An epic with several issues has its own folder inside its parent, holding `EPIC.md` and one folder per issue ([layout](../../work/README.md#layout)). `EPIC.md` is the epic plan: the issues in landing order, each with its [one sentence, kind and expected size](../rules/pull-requests.md#splitting-larger-work) as a pull request, their dependencies and collisions. No separate tracker, ledger or schedule file.
+The text of an epic is its plan: the issues in landing order, as sub-issues, each with its [one sentence, kind and expected size](../rules/pull-requests.md#splitting-larger-work) as a pull request, their dependencies and collisions. No separate tracker or schedule file.
 
 ## Source investigation
 
-1. **Verify the ground:** actual repository, target branch and HEAD, rules, queue, related open and archived work, in-flight worktrees and permissions. Mark inaccessible indispensable source as such; never guess a path or readiness.
+1. **Verify the ground:** actual repository, target branch and HEAD, rules, selection, related open and closed issues, in-flight worktrees and permissions. Mark inaccessible indispensable source as such; never guess a path or readiness.
 2. **Establish the target requirement set before the mechanism.** Read the affected [requirement sets](../rules/documentation.md#requirement-sets), then state what the outcome adds, changes, removes and excludes, including the [services and files](../rules/service-structure.md#the-file-list) of each affected package, each linked to its owner ([requirements analysis](../rules/design.md#requirements-analysis-comes-first)). Keep required intent, implemented behavior and demonstrated qualification apart. A fix cites the unchanged requirement it restores. A missing or contradictory requirement set for the affected scope is reconciled first, with its owner where the meaning is consequential. Apply [standard-first engineering](../rules/architecture-boundaries.md#standard-first-procedure-before-writing-any-new-structure). Do the [external research](../rules/design.md#external-research) yourself; never delegate architecture research to developers.
 3. **Trace the real path:** entrypoints, owning functions, mutable rows and IDs, transactions or checkpoints, outbox and consumers, readers and UI. Read implementations, schemas, tests, configuration, callers and composition roots. Identify retries, failure, concurrency, migration, permissions, privacy and spend. For workload-sensitive choices carry the [workload envelope](../rules/design.md#workload-and-capacity) into the plan.
 4. **Settle consequential semantics** before selection: transaction, security, financial and migration algorithms, permissions, idempotency and failure behavior. A Critical or High choice that cannot be settled makes the affected scope blocked by planning.
 
-Depth follows risk, not file count. Record shared source facts once in the epic plan or `SOURCE-MAP.md` and let subtasks link the relevant part.
+Depth follows risk, not file count. Record shared source facts once in the epic plan and let subtasks link the relevant part.
 
 ## The mechanism map
 
@@ -66,28 +66,18 @@ Do not turn a collision into a direction or copy a total order the source does n
 
 Plan verification by requirement statement ([tests are specification](../rules/verification.md#tests-are-specification)), using the [retirement table](../rules/verification.md#retiring-code-and-its-tests) for what goes. Every construction subtask runs `pnpm check:structure`. A subtask that implements statements names their IDs and writes or changes their specification tests before its production change; give the command, working directory, fixtures and the expected result before and after. Where its tests cannot pass until a later subtask lands, name that point and owner. Heavy verification belongs to the test lead and owner at its point.
 
-## Issue record files and scale
+## Issue size
 
-A routine issue normally fits in `ISSUE.md` alone. A significant multi-subtask issue uses these files, and never empty ones:
-
-| File                             | Contents                                                                                                                                      |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ISSUE.md`                       | The issue record: outcome, authority, baseline, scope and exclusions, permissions, mechanism map, route to subtasks and verification, closure |
-| `SUBTASKS.md`                    | The subtask index and [subtasks](#subtasks)                                                                                                   |
-| `SOURCE-MAP.md`                  | Verified SHA, caller and data graph, source facts, named gaps; no dumps or chronology                                                         |
-| `EXECUTION.md` / `INTERFACES.md` | Only when consequential algorithms or interfaces do not fit the subtasks or a specification                                                   |
-| `VERIFICATION.md`                | The verification plan: commands, fixtures, negatives, owners and cleanup                                                                      |
-| `PLAN.md`                        | Only a single current checkpoint: phase, blocker, next step, revision                                                                         |
+The text of the issue holds the whole plan, in the form of the [template](../../.github/ISSUE_TEMPLATE/work-item.md); its subtasks stand in one comment that is kept current. A consequential algorithm or interface goes into the specification that owns it, not into the issue.
 
 **Seven subtasks per issue is a strong default.** Exceed it only when splitting would add coordination, break an atomic boundary or raise integration risk. A subtask is about 150 words. These are signals, not gates:
 
-| Scale    | Design proposal documents / prose | Issue subtasks / documents / prose |
-| -------- | --------------------------------- | ---------------------------------- |
-| Small    | 1–4 / up to 15 KiB                | 1–2 / 1–3 / up to 8 KiB            |
-| Standard | 4–8 / 15–50 KiB                   | 3–5 / 3–6 / 8–20 KiB               |
-| Large    | 8–15 / 50–100 KiB                 | 6–7 / 6–8 / 20–35 KiB              |
+| Scale    | Design proposal | Issue: subtasks and text |
+| -------- | --------------- | ------------------------ |
+| Small    | Up to 15 KiB    | 1 to 2, up to 4 KiB      |
+| Standard | 15 to 50 KiB    | 3 to 5, up to 10 KiB     |
 
-Above the upper band, consolidate, simplify or split. Size is High only when it prevents reliable review, hides a decision, forces unbounded developer context or creates contradictory authority. When size matters to a verdict, measure at the exact SHA (`git ls-tree -rl <sha> -- <folder>`); never fabricate figures, pad, or fragment files to game a number.
+Above the upper band, consolidate, simplify or split; GitHub refuses a text of more than 65,536 characters. Size is High only when it prevents reliable review, hides a decision, forces unbounded developer context or creates contradictory authority. Never fabricate figures, or pad or fragment a text to game a number.
 
 ## Subtasks
 
@@ -105,7 +95,7 @@ A subtask is **Ready** when it states:
 8. **Gate:** `pnpm check:structure`.
 9. **Stop conditions:** the contradictions or unsafe states that end the work.
 
-`SUBTASKS.md` format:
+Format, in a comment on the issue:
 
 ```text
 # <issue ID> | subtasks
@@ -159,4 +149,4 @@ When the assigned designer, tech lead or reviewer cannot write to the repository
 
 The integrator verifies the target branch and affected paths. A moving tip, unrelated commits and nonoverlapping edits in the same file are not reasons to refuse; actual overlap, ambiguity, lost authority or semantic drift are. Preserve unrelated work, apply only authorized edits, run focused checks, commit under policy and report the resulting SHA. An artifact is not integration, approval or permission for live operations.
 
-At a meaningful interruption, update the issue's `PLAN.md` checkpoint if it has one: phase, files, checks, open issue, next step and revision. It is not a diary.
+At a meaningful interruption, leave a [hand-off note](../rules/session-minutes.md) on the issue.
