@@ -8,7 +8,6 @@ import {
   chosenOptionText,
   stepContext,
 } from '../../story/step-context.mapper.js';
-import { readText } from '../../story/stored-text.rules.js';
 import { optionsSchema, toolCaptureSchema } from '../../story/stored.schema.js';
 import type { BriefedToolContext } from '../../tools/story-tool.types.js';
 import type { BriefingRepository } from './briefing.repository.js';
@@ -21,7 +20,7 @@ export class BriefingService {
       BriefingRepository,
       keyof BriefingRepository
     >,
-    private readonly texts: Pick<TextStoreService, 'readTexts'>,
+    private readonly texts: Pick<TextStoreService, 'readText'>,
     private readonly library: Pick<LibraryService, 'readAtHand'>,
     private readonly access: Pick<
       StoryAccessService,
@@ -100,10 +99,9 @@ export class BriefingService {
     }
     const choice = await this.records.findChoice(storyId, latest.number);
     const options = optionsSchema.parse(latest.options);
-    const [stored] = await this.access.inTransaction((tx) =>
-      this.texts.readTexts(tx, storyId, [latest.textId]),
+    const text = await this.access.inTransaction((tx) =>
+      this.texts.readText(tx, storyId, latest.textId),
     );
-    const text = readText(stored);
     const chosen = choice === undefined ? undefined : options[choice];
     if (text === undefined || chosen === undefined) {
       throw new Error('the passage to continue from cannot be read');

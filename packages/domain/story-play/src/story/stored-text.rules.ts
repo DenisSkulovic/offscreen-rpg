@@ -27,20 +27,10 @@ export function contentState(read: TextRead | undefined): ContentState {
   return read?.state === 'erased' ? 'erased' : 'corrupt';
 }
 
-/** The id of the one text just saved; an erased write is never a live result (SP-204). */
-export function storedTextId(
-  storyId: string,
-  {
-    erased,
-    ids,
-  }: { readonly erased: boolean; readonly ids: readonly string[] },
-): string {
-  if (erased) {
-    throw new StoryErased(storyId);
-  }
-  const [id] = ids;
+/** The id of the one text just saved; the store gives none for an erased story (SP-204). */
+export function storedTextId(storyId: string, id: string | undefined): string {
   if (id === undefined) {
-    throw new Error('the text store returned no id');
+    throw new StoryErased(storyId);
   }
   return id;
 }

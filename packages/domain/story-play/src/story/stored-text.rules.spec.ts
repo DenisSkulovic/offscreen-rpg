@@ -18,17 +18,10 @@ describe('a stored text to a reader', () => {
 
 describe('the id a saved text got', () => {
   it('SP-204: is refused when the story was erased meanwhile', () => {
-    assert.throws(
-      () => storedTextId('story', { erased: true, ids: [] }),
-      StoryErased,
-    );
+    assert.throws(() => storedTextId('story', undefined), StoryErased);
   });
 
-  it('SP-204: is the first id the store answered, and there is one', () => {
-    assert.equal(storedTextId('story', { erased: false, ids: ['a'] }), 'a');
-    assert.throws(
-      () => storedTextId('story', { erased: false, ids: [] }),
-      /the text store returned no id/,
-    );
+  it('SP-204: is the id the store answered', () => {
+    assert.equal(storedTextId('story', 'a'), 'a');
   });
 });

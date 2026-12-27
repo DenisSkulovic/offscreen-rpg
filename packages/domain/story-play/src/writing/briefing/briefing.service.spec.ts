@@ -84,13 +84,9 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
   return new BriefingService(
     records,
     {
-      readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) =>
+      readText: () =>
         Promise.resolve(
-          ids.map((id) =>
-            given.missing === 'text'
-              ? { id, state: 'missing' }
-              : { id, state: 'present', text: 'The tide turns.' },
-          ),
+          given.missing === 'text' ? undefined : 'The tide turns.',
         ),
     },
     {

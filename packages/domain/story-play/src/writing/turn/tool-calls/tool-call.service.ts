@@ -4,7 +4,7 @@ import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { AttemptService } from '../../../attempts/attempt.service.js';
 import type { AttemptExecution } from '../../../attempts/attempt.types.js';
 import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
-import { readText, storedTextId } from '../../../story/stored-text.rules.js';
+import { storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { StoryHostClient } from '../../../story/story-host.client.js';
@@ -94,7 +94,7 @@ export class ToolCallService {
     >,
     private readonly texts: Pick<
       TextStoreService,
-      'prepareText' | 'putTexts' | 'readTexts' | 'isScopeErased'
+      'prepareText' | 'putText' | 'readText' | 'isScopeErased'
     >,
     private readonly access: Pick<
       StoryAccessService,
@@ -252,10 +252,9 @@ export class ToolCallService {
     if (textId === null) {
       return undefined;
     }
-    const [stored] = await this.access.inTransaction((tx) =>
-      this.texts.readTexts(tx, storyId, [textId]),
+    const text = await this.access.inTransaction((tx) =>
+      this.texts.readText(tx, storyId, textId),
     );
-    const text = readText(stored);
     return text === undefined ? undefined : parseStoredOutcome(text);
   }
 
@@ -369,7 +368,7 @@ export class ToolCallService {
           ? null
           : storedTextId(
               storyId,
-              await this.texts.putTexts(tx, storyId, [prepared]),
+              await this.texts.putText(tx, storyId, prepared),
             );
       if (row === undefined) {
         await this.records.save(tx, {

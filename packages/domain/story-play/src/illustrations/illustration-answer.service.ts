@@ -1,7 +1,6 @@
 import type { Tx } from '@offscreen/db';
 import type { Admission, ImageJobConsumer } from '@offscreen/model-execution';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
-import { readText } from '../story/stored-text.rules.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
 import type { IllustrationRepository } from './illustration.repository.js';
@@ -21,7 +20,7 @@ export class IllustrationAnswerService implements ImageJobConsumer {
     >,
     private readonly texts: Pick<
       TextStoreService,
-      'isScopeErased' | 'readTexts'
+      'isScopeErased' | 'readText'
     >,
     private readonly host: Pick<StoryHostClient, 'announceSilently'>,
   ) {}
@@ -64,11 +63,9 @@ export class IllustrationAnswerService implements ImageJobConsumer {
     passage: number,
   ): Promise<string | undefined> {
     const textId = await this.records.findPassageTextId(tx, storyId, passage);
-    if (textId === undefined) {
-      return undefined;
-    }
-    const [found] = await this.texts.readTexts(tx, storyId, [textId]);
-    return readText(found);
+    return textId === undefined
+      ? undefined
+      : await this.texts.readText(tx, storyId, textId);
   }
 
   async finish(tx: Tx, subject: string, outcome: JobOutcome): Promise<void> {
