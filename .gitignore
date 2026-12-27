@@ -33,8 +33,6 @@ playwright-report/
 *.tsbuildinfo
 next-env.d.ts
 # Private runtime data and scratch work
-# Local scratch. Work is tracked in GitHub issues (WORKFLOW.md).
-work/
 data/
 saves/
 *.log

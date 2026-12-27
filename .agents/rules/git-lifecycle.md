@@ -53,7 +53,7 @@ A worktree and its branch exist for one issue and end with it. Accumulated workt
 - **Dirty and unpushed work is never deleted silently.** An agent does not remove a dirty or unpushed worktree on its own (rule 4.6); it reports the path, the SHA and the contents to the owner, who decides. The owner may order a bulk deletion by age.
 - **Do not merge rule commits into old worktrees** (see rule migrations); retire them instead.
 
-For an issue inside an initiative, the integrator reconciles STATUS and the technical specification with the issue of the initiative at the same merge when the merge materially changes the big picture. Re-estimate progress only when milestones, risk or priorities actually changed.
+For an issue inside an initiative, the integrator reconciles the status in the README and the technical specification with the issue of the initiative at the same merge when the merge materially changes the big picture. Re-estimate progress only when milestones, risk or priorities actually changed.
 
 ## Structure gate at merge
 
@@ -76,7 +76,7 @@ In the candidate worktree with dependencies installed from its lockfile, before 
 ## Shared records
 
 - **Owned current state:** the issue, its epic and the pull request hold the exact standing, selection, dependencies, verification records and results. Developers edit only their assigned mechanism; the coordinator updates the epic's text when a part lands. No shadow registry, and no permission inferred from a summary.
-- **Global truth and priority:** `STATUS.md` changes when demonstrated capabilities or material verification limits change, and its `**As of:**` date is renewed at least every 30 days (`pnpm docs:check`); `ROADMAP.md` when priorities change. Make narrow edits against the current committed target, not broad snapshots from parallel branches. Do not close an issue while its affected specifications, required routes or indispensable evidence remain materially stale.
+- **Status:** the [status section of the README](../../README.md#status) changes in the same pull request that changes what is demonstrated. Make narrow edits against the current committed target, not broad snapshots from parallel branches. Do not close an issue while its affected specifications, required routes or indispensable evidence remain materially stale.
 - **Shared writes:** a real mutable authority or a required navigation change stays guarded and serialized. Migration journal, snapshot and workspace lockfile ownership stay exclusive across affected merges. Do not add shared paths to unrelated work as incidental bookkeeping. Preserve dirty unrelated files.
 
 Existing compatible assignments keep their approved contracts. Revalidate affected rules at new assignments and merges; do not merge rule commits into old worktrees or bypass a frozen helper's semantic guard.

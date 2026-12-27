@@ -6,7 +6,7 @@
 
 Product docs own intended behavior, rights and acceptance; [product documentation](product-documentation.md) owns their document types, boundaries and compliance audit. Technical docs own system-wide and cross-package guarantees: identity, authority, failure and retry, concurrency and cost; [technical documentation](technical-documentation.md) owns their document types, boundaries and compliance audit. [Operations documentation](operations-documentation.md) owns runbooks and contributor guides. What every page under `docs/` must be is stated once, as the [documentation requirements](../../docs/REQUIREMENTS.md) with their specification tests; the type rules are the practice of meeting them. Each package owns its local requirements in its [requirement set](#requirement-sets). Code, tests and evidence describe realization, not authority. The binding order and the two legitimate classes of change are the [requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact). A green suite with materially stale permanent owners is not successful delivery.
 
-Write owner-accepted meaning into its owning heading, even before code exists (that is the baseline), and distinguish the selected future from what is implemented and proven. Ideas not yet approved stay in the design proposal. Path placement grants no authority. For a settled defect, cite the accepted contract, repair the code and reconcile realization, maps, STATUS and evidence; do not rewrite unchanged intent to announce a passing test. If implementation contradicts authority, return the exact file, symbol, conflict and negative case to the owner or tech lead.
+Write owner-accepted meaning into its owning heading, even before code exists (that is the baseline), and distinguish the selected future from what is implemented and proven. Ideas not yet approved stay in the design proposal. Path placement grants no authority. For a settled defect, cite the accepted contract, repair the code and reconcile realization, maps and evidence; do not rewrite unchanged intent to announce a passing test. If implementation contradicts authority, return the exact file, symbol, conflict and negative case to the owner or tech lead.
 
 ## Requirement sets
 
@@ -119,30 +119,30 @@ Product prose explains the participant or operator promise, agency, consequences
 
 ## One explanation, several useful levels
 
-| Changed information                      | Maintained owner                                                  |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| Product purpose, behavior and rights     | Existing product heading; root README only if orientation changes |
-| Technical contract, state authority      | Existing technical heading, constrained by product                |
-| A package's own requirements             | That package's requirement set                                    |
-| Actual capability or test outcome        | STATUS and dated evidence with revision, environment and limits   |
-| Current work                             | The issue; the label `selected` for what is chosen                |
-| A file's job, limits and dependencies    | The unit's `## Files` section                                     |
-| A cross-package route                    | Nearest source map, linking the contract                          |
-| Non-obvious local invariant              | Comment beside the governing code                                 |
-| Repeated operating mistake               | The existing agent rule or skill; one policy owner                |
-| Human decision, alternatives and handoff | Hand-off note on the issue; promote lasting meaning separately    |
+| Changed information                      | Maintained owner                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Product purpose, behavior and rights     | Existing product heading; root README only if orientation changes                               |
+| Technical contract, state authority      | Existing technical heading, constrained by product                                              |
+| A package's own requirements             | That package's requirement set                                                                  |
+| Actual capability or test outcome        | The status section of the root README, and dated evidence with revision, environment and limits |
+| Current work                             | The issue; the label `selected` for what is chosen                                              |
+| A file's job, limits and dependencies    | The unit's `## Files` section                                                                   |
+| A cross-package route                    | Nearest source map, linking the contract                                                        |
+| Non-obvious local invariant              | Comment beside the governing code                                                               |
+| Repeated operating mistake               | The existing agent rule or skill; one policy owner                                              |
+| Human decision, alternatives and handoff | Hand-off note on the issue; promote lasting meaning separately                                  |
 
 Find the existing owner before creating one.
 
 ## Keep the entry cheap
 
-The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; the label `selected` alone selects work ([work items](../../WORKFLOW.md#work-items)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Continuity between sessions follows [hand-over comments](github-issues.md#handing-over-unfinished-work); history may record chronological corrections, unlike current instructions.
+The root README orients, and its [status section](../../README.md#status) alone says what is demonstrated; milestones and issues hold the direction ([GitHub issues](github-issues.md#direction)). No other page reports status or plans. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Continuity between sessions follows [hand-over comments](github-issues.md#handing-over-unfinished-work); history may record chronological corrections, unlike current instructions.
 
 ## Fresh-context discovery
 
 Name the uncertainty, locate the exact file, heading or symbol, narrow the output, and expand only to the immediate caller or failure path.
 
-- Known route: open that heading. Unknown question: search headings in `docs/` with `rg -n '^#{1,4} '`, then read the matching section. For what is built, open STATUS or the source.
+- Known route: open that heading. Unknown question: search headings in `docs/` with `rg -n '^#{1,4} '`, then read the matching section. For what is built, open the source.
 - Use `rg --files` and the first ~20 lines of a file before reading it whole; `rg -n -C 5 'Symbol' <files>` for code, then its immediate callers and tests. In PowerShell: `Get-Content <path> -TotalCount 20`, then `Get-Content <path> | Select-Object -Skip N -First M`.
 - If output truncates, retrieve the missing range; never claim unseen text was inspected.
 - Do not preload the whole documentation tree, session history or engineering guides when the task already settles the decision.

@@ -198,18 +198,6 @@ describe('Every page', () => {
     );
   });
 
-  test('DOC-70 the status page was read again in the last 30 days', () => {
-    const day = /^\*\*As of:\*\*\s*(\d{4}-\d{2}-\d{2})\s*$/m.exec(
-      read('STATUS.md').source,
-    )?.[1];
-    assert.ok(day, 'STATUS.md has no line "**As of:** yyyy-mm-dd"');
-    const age = Math.floor((Date.now() - Date.parse(day)) / 86_400_000);
-    assert.ok(
-      age <= 30,
-      `STATUS.md is as of ${day}: read it again, correct it and renew the day`,
-    );
-  });
-
   test('DOC-10 decision records link work, evidence, research and SHA-pinned revisions only from their Context', () => {
     assert.deepEqual(pages().filter(isRecord).flatMap(stray), []);
   });

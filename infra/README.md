@@ -62,7 +62,7 @@ The release is being rebuilt as a cluster-agnostic definition ([issue 176](https
 | `verification/smoke/`                        | Per-service smoke tests; each unit's README says when to run them                              |
 | [`verification/chaos/`](verification/chaos/README.md) | The Pod-deletion fault controller                                                     |
 
-Demonstrated coverage is in [STATUS](../STATUS.md).
+Demonstrated coverage is in the [README](../README.md#status).
 
 ## Known gaps
 

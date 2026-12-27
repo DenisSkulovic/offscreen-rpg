@@ -88,8 +88,6 @@ Who reads the pages against the statements marked `(inspection)`: the [reviewer]
 - **DOC-13** Story, experience, Storyteller, policy and system pages use only the [requirement-set headings](../.agents/rules/documentation.md#requirement-sets), in their order. (for DOC-P1)
 - **DOC-10** Only these link `evidence/`, `research/` or a version pinned by its commit: the Context of a decision record, a risk, a target in a view (DOC-31), and the last line of a runbook (DOC-51).
   Without it, a reader would be sent to a record of the past to learn what holds today. (for DOC-P3)
-- **DOC-70** The [status page](../STATUS.md) has a line `**As of:** <yyyy-mm-dd>` with a day at most 30 days before today.
-  The failure is deliberate: whoever runs the checks next reads the page again, corrects it and renews the day. (for DOC-P3)
 
 ### Product pages
 
@@ -198,7 +196,7 @@ Participants and operators are users of one product, and their pages share the t
 `docs/runbooks/` holds procedures for operating a named environment on one trigger.
 
 - **DOC-47** Every runbook is `<environment>/<trigger>.md`, and its Environment links the deployment-view heading of that environment. (for DOC-P1, DOC-P8)
-- **DOC-48** The environment of every runbook exists in the current `infra/` source, or is being brought up under a ROADMAP item or an epic plan with an owner. (inspection)
+- **DOC-48** The environment of every runbook exists in the current `infra/` source, or is being brought up under an open issue. (inspection)
   No runbook exists for a retired environment, unit, fixture or command. (for DOC-P3)
 - **DOC-49** A runbook answers exactly one trigger, and no two runbooks of an environment answer the same one. (inspection)
   Without it, an operator in a hurry would have to choose between two procedures. (for DOC-P2, DOC-P8)

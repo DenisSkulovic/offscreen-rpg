@@ -41,18 +41,18 @@ Runbooks and contributor guides are governed by [operations documentation](opera
 
 ## Content that belongs elsewhere
 
-| Content found in a technical document                                                             | Its home                                                                                                               |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Technology choice and its reasoning                                                               | A decision record; the architecture description links it                                                               |
-| Configuration values, resource names, chart contents, schema columns, route lists                 | The source file, or generated reference                                                                                |
-| Commands, procedures, preconditions for operating                                                 | A runbook, a guide or the unit README's operating section, per [operations documentation](operations-documentation.md) |
-| Standing: accepted, ratified, defended, pass N, owner closure, pending reconciliation, historical | Reviews and issues on GitHub; demonstrated capability in [STATUS](../../STATUS.md); only `(not built)` stays           |
-| Evidence: PASS, NOT RUN, receipts, qualification state, source baselines pinned to a revision     | Verification records and evidence; STATUS links them; a source map may name its inspected revision                     |
-| Amendment chains: "later text overrides", "supersedes earlier claims", dated closure paragraphs   | Nowhere: rewrite the owning statement in place ([current state](documentation.md#current-state-not-an-edit-log))       |
-| Increment scope, construction commissions, what an epic delivers                                  | The epic plan or [ROADMAP](../../ROADMAP.md)                                                                           |
-| Product behavior the user can observe                                                             | [Product specification](product-documentation.md)                                                                      |
-| Binding laws for where code lives                                                                 | [Architecture boundaries](architecture-boundaries.md)                                                                  |
-| Guarantees of a single unit, or of one infrastructure service                                     | That unit's component requirements                                                                                     |
+| Content found in a technical document                                                             | Its home                                                                                                                |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Technology choice and its reasoning                                                               | A decision record; the architecture description links it                                                                |
+| Configuration values, resource names, chart contents, schema columns, route lists                 | The source file, or generated reference                                                                                 |
+| Commands, procedures, preconditions for operating                                                 | A runbook, a guide or the unit README's operating section, per [operations documentation](operations-documentation.md)  |
+| Standing: accepted, ratified, defended, pass N, owner closure, pending reconciliation, historical | Reviews and issues on GitHub; demonstrated capability in the [README](../../README.md#status); only `(not built)` stays |
+| Evidence: PASS, NOT RUN, receipts, qualification state, source baselines pinned to a revision     | Verification records and evidence; a source map may name its inspected revision                                         |
+| Amendment chains: "later text overrides", "supersedes earlier claims", dated closure paragraphs   | Nowhere: rewrite the owning statement in place ([current state](documentation.md#current-state-not-an-edit-log))        |
+| Increment scope, construction commissions, what an epic delivers                                  | The epic or its milestone                                                                                               |
+| Product behavior the user can observe                                                             | [Product specification](product-documentation.md)                                                                       |
+| Binding laws for where code lives                                                                 | [Architecture boundaries](architecture-boundaries.md)                                                                   |
+| Guarantees of a single unit, or of one infrastructure service                                     | That unit's component requirements                                                                                      |
 
 ## Compliance audit
 

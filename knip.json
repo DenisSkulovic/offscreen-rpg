@@ -11,11 +11,7 @@
   ],
   "workspaces": {
     ".": {
-      "entry": ["!work/**/prototypes/**"],
-      "project": [
-        "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-        "!work/**/prototypes/**"
-      ]
+      "project": ["**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}"]
     },
     "packages/*/*": {
       "project": [
@@ -39,5 +35,5 @@
       "includeEntryExports": false
     }
   },
-  "ignore": ["work/**", "**/test/**"]
+  "ignore": ["**/test/**"]
 }

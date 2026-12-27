@@ -798,7 +798,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 
 ## Bounds
 
-- **SP-192** **Limit:** in this increment, a passage offers 2 to 5 options; that is no rule of the product, which also knows passages with none ([first increment](../../../ROADMAP.md#current-direction--first-increment-of-storyhand), [options](../../../docs/product/story/options-and-choices.md#options)).
+- **SP-192** **Limit:** in this increment, a passage offers 2 to 5 options; that is no rule of the product, which also knows passages with none ([options](../../../docs/product/story/options-and-choices.md#options)).
   Without it, a story could stop at a passage that offers nothing, because reading on is not built. (for SP-P9)
 - **SP-193** **Limit:** the words of an option, the length of a passage, the number of documents at hand, and the number and size of a workspace's files stay within the values below. (for SP-P9)
 - **SP-330** **Limit:** a Library holds at most a fixed number of spoilers over its whole life; a proposal that would pass it is refused as `spoiler-limit` before it is sealed.
