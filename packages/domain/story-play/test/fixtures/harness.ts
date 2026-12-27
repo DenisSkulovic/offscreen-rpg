@@ -264,7 +264,7 @@ export interface Harness {
   ): Promise<void>;
   /** Changes the policy cap for future admissions (SP-16, SP-22, SP-31). */
   setCap(kind: 'opening' | 'continuation', mode: Mode, cap: Microusd): void;
-  /** The document id behind a Library path, including a withheld spoiler-sensitive one. */
+  /** The document id behind a Library path. */
   documentId(storyId: string, path: string): Promise<string>;
   /**
    * Erases the story, then removes the cancellation request erasure recorded on its attempts: the

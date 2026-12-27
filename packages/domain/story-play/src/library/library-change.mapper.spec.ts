@@ -12,8 +12,8 @@ it('SP-81 a published file revises the document at its path or creates one, and 
   const changes = toEditionChanges(
     {
       publish: [
-        { path: 'places/quay.md', text: 'Stone.', spoiler: true },
-        { path: 'characters/keeper.md', text: 'Old.', spoiler: true },
+        { path: 'places/quay.md', text: 'Stone.' },
+        { path: 'characters/keeper.md', text: 'Old.' },
       ],
       remove: ['history/flood.md', 'gone.md'],
     },

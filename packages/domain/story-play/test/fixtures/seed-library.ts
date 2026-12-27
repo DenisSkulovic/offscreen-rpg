@@ -1,5 +1,5 @@
 // Seeds documents into a story's Library as a publication would: one managed edition on the
-// story's Library, and the spoiler class of each created document. It exists for the cases that
+// story's Library. It exists for the cases that
 // prove Library reads over thousands of documents, which the per-step work limits forbid
 // publishing through attempts (SP-197); the reads are what those cases prove.
 import { randomUUID } from 'node:crypto';
@@ -9,7 +9,6 @@ import {
 } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
-import { storyDocumentClass } from '../../src/db/tables/record.table.js';
 import { MEDIA_TYPE } from '../../src/library/library-change.mapper.js';
 
 const { captures } = createStoryServices();
@@ -17,8 +16,6 @@ const { captures } = createStoryServices();
 export interface SeededDocument {
   readonly path: string;
   readonly text: string;
-  /** Unset is spoiler-sensitive, as a published document is by default. */
-  readonly spoiler?: boolean;
 }
 
 const BATCH = 200;
@@ -67,17 +64,6 @@ export async function seedLibrary(
       if (committed.kind !== 'committed') {
         throw new Error(`harness seed not committed: ${committed.kind}`);
       }
-      const spoiler = new Map(batch.map((d) => [d.path, d.spoiler]));
-      await tx.insert(storyDocumentClass).values(
-        committed.changed.map((c) => ({
-          libraryId,
-          documentId: c.documentId,
-          class:
-            spoiler.get(c.path) === false
-              ? ('ordinary' as const)
-              : ('spoiler_sensitive' as const),
-        })),
-      );
     });
   }
 }

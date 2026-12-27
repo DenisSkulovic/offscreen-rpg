@@ -5,14 +5,12 @@ import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
-  classes,
   LORE,
   OWN,
   reading,
   records,
   settled,
 } from '../../test/fixtures/library-reading.js';
-import { DocumentClassRepository } from './document-class.repository.js';
 import { LibraryRepository } from './library.repository.js';
 import { LibraryService } from './library.service.js';
 import { StorytellerLibraryService } from './storyteller-library.service.js';
@@ -33,7 +31,7 @@ function storytellerOver(found: Found = { kind: 'ok', items: [] }) {
   return new StorytellerLibraryService(
     reading,
     { searchDocumentsAt: () => settled(found) },
-    new LibraryService(reading, records, classes, access),
+    new LibraryService(reading, records, access),
     access,
   );
 }
@@ -45,7 +43,7 @@ const scope = {
   references: [{ collectionId: LORE, edition: 0, alias: 'Lore' }],
 };
 
-it("SP-55 the Storyteller lists its own Library at the step's base, spoilers included, and a reference by name", async () => {
+it("SP-55 the Storyteller lists its own Library at the step's base, and a reference by name", async () => {
   assert.deepEqual(await storyteller.listDocuments(scope, {}), {
     entries: [
       { path: 'notes/bell.md', version: 'bell@2' },
@@ -57,8 +55,8 @@ it("SP-55 the Storyteller lists its own Library at the step's base, spoilers inc
     await storyteller.listDocuments(scope, { cursor: 'places/map.md' }),
     {
       entries: [
-        { path: 'plan.md', version: 'secret@1' },
-        { path: 'stray.md', version: 'unclassed@1' },
+        { path: 'plan.md', version: 'plan@1' },
+        { path: 'stray.md', version: 'stray@1' },
       ],
     },
   );
@@ -158,12 +156,7 @@ it('SP-55 a call naming a Library the step does not have is refused before anyth
   const scripted = new StorytellerLibraryService(
     content.reading,
     content.search,
-    new LibraryService(
-      content.reading,
-      new LibraryRepository(),
-      new DocumentClassRepository(),
-      access,
-    ),
+    new LibraryService(content.reading, new LibraryRepository(), access),
     access,
   );
   const scope = {

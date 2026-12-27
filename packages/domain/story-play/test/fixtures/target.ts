@@ -292,7 +292,6 @@ export interface Proposal {
   readonly publish: readonly {
     readonly file: string;
     readonly path: string;
-    readonly spoiler?: boolean;
   }[];
   readonly remove: readonly string[];
   readonly atHand: readonly string[];

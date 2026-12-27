@@ -318,9 +318,7 @@ describe('the Storyteller step', () => {
       proposalSteps(
         { 'secret.md': 'A-LIBRARY-MARKER lantern' },
         {
-          publish: [
-            { file: 'secret.md', path: 'world/secret-a.md', spoiler: false },
-          ],
+          publish: [{ file: 'secret.md', path: 'world/secret-a.md' }],
         },
       ),
     );

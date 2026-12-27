@@ -59,7 +59,6 @@ const untouched = (name: string) => () => {
 
 /** The check as built, over dependencies that fail when read. */
 const submissionCheck = new SubmissionCheckService(
-  { countSpoilers: untouched('classes') },
   { readTexts: untouched('texts') },
   { listLive: untouched('workspace') },
   { listLive: untouched('library'), readText: untouched('library') },
@@ -170,15 +169,24 @@ const says = (schema: Schema, ...expected: RegExp[]) => {
 };
 
 describe('the tool definitions the model receives', () => {
-  it('SP-229 says what publish, spoiler, remove and atHand do', async () => {
+  it('SP-229 says what publish, remove and atHand do', async () => {
     const submit = (await sentTools()).get('submit')?.parameters;
     const publish = field(submit, 'publish');
     says(publish, /Library/);
     says(field(publish.items, 'file'), /workspace/);
     says(field(publish.items, 'path'), /revises/, /creates/, /slash/);
-    says(field(publish.items, 'spoiler'), /ordinary/, /spoiler-sensitive/);
     says(field(submit, 'remove'), /Library path/);
     says(field(submit, 'atHand'), /next passage/, /replaces the whole list/);
+  });
+
+  it('SP-61 a document to publish is a file and a path, with no mark that would hide it', async () => {
+    const submit = (await sentTools()).get('submit');
+    const publish = field(submit?.parameters, 'publish');
+    assert.deepEqual(Object.keys(publish.items?.properties ?? {}).sort(), [
+      'file',
+      'path',
+    ]);
+    assert.doesNotMatch(JSON.stringify(submit), /spoiler/i);
   });
 
   it('SP-287 publish says that Library documents stay and only new or changed ones are published', async () => {

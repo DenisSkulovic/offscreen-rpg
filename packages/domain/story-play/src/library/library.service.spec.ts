@@ -10,11 +10,10 @@ import {
   type ExpectedStatement,
 } from '@offscreen/db/testing';
 import { LibraryService } from './library.service.js';
+import type { StoryAccessService } from '../story/story-access.service.js';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
-import { DocumentClassRepository } from './document-class.repository.js';
 import { LibraryRepository } from './library.repository.js';
 import {
-  classes,
   OWN,
   reading,
   records,
@@ -26,15 +25,21 @@ const ACTOR = { userId: 'participant' };
 
 const NOTHING = { refused: 'not_found' };
 
+type Access = Pick<
+  StoryAccessService,
+  'inTransaction' | 'inSnapshot' | 'mayRead' | 'readLibraryId'
+>;
+
 function readsOver(given: { libraryId?: string | undefined } = {}) {
   const { db } = scriptedDatabase([]);
   const libraryId = 'libraryId' in given ? given.libraryId : OWN;
-  const service = new LibraryService(reading, records, classes, {
+  const access: Access = {
     inTransaction: (work) => db.transaction(work),
     inSnapshot: (work) => db.transaction(work),
     mayRead: () => settled(true),
     readLibraryId: () => settled(libraryId),
-  });
+  };
+  const service = new LibraryService(reading, records, access);
   const inside = <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work);
   return { service, inside };
 }
@@ -47,7 +52,7 @@ const at = (passage: number, documentId = 'bell') => ({
   documentId,
 });
 
-it('SP-96 the list of a passage holds its edition, page by page, without a spoiler-sensitive document', async () => {
+it('SP-96 the list of a passage holds every document of its edition, page by page', async () => {
   const first = await service.listForParticipant(ACTOR, at(2));
   assert.deepEqual(first, {
     items: [
@@ -73,21 +78,9 @@ it('SP-96 the list of a passage holds its edition, page by page, without a spoil
   assert.ok('items' in rest);
   assert.deepEqual(
     [rest.items.map(({ path }) => path), rest.next],
-    [['stray.md'], undefined],
+    [['plan.md', 'stray.md'], undefined],
   );
 });
-
-it.fails(
-  'SP-304 a document without a class is left out of the list',
-  async () => {
-    const listed = await service.listForParticipant(ACTOR, {
-      ...at(2),
-      cursor: 'map',
-    });
-    assert.ok('items' in listed);
-    assert.deepEqual(listed.items, []);
-  },
-);
 
 it('SP-305 a cursor from another passage goes on after its document as it stands at this one', async () => {
   const rest = await service.listForParticipant(ACTOR, {
@@ -97,16 +90,15 @@ it('SP-305 a cursor from another passage goes on after its document as it stands
   assert.ok('items' in rest);
   assert.deepEqual(
     rest.items.map(({ path }) => path),
-    ['stray.md', 'torn.md'],
+    ['plan.md', 'stray.md'],
   );
 });
 
-it('SP-306 a cursor of no document the list shows is refused alike, a withheld one included', async () => {
+it('SP-306 a cursor of no document the list shows is refused alike', async () => {
   for (const [passage, cursor] of [
     [2, 'places/map.md'],
     [2, 'nobody'],
     [2, 'tides'],
-    [2, 'secret'],
     [2, 'torn'],
     [3, 'map'],
   ] as const) {
@@ -134,16 +126,18 @@ it('SP-96 a document is read at the version of the passage, or at an earlier one
   assert.equal(earlier.text, 'A bell.');
 });
 
-it('SP-96 nothing later than the passage, spoiler-sensitive or without a class is read by id', async () => {
+it('SP-96 nothing that the Library did not hold by the passage is read by id', async () => {
   for (const answer of [
     await service.readForParticipant(ACTOR, {
       ...at(1),
       versionId: 'bell@2',
     }),
-    await service.readForParticipant(ACTOR, at(2, 'secret')),
-    await service.readForParticipant(ACTOR, at(2, 'unclassed')),
-    await service.readHistory(ACTOR, at(2, 'secret')),
-    await service.readHistory(ACTOR, at(2, 'unclassed')),
+    await service.readForParticipant(ACTOR, at(2, 'torn')),
+    await service.readForParticipant(ACTOR, at(2, 'tides')),
+    await service.readForParticipant(ACTOR, at(2, 'nobody')),
+    await service.readHistory(ACTOR, at(2, 'torn')),
+    await service.readHistory(ACTOR, at(2, 'tides')),
+    await service.readHistory(ACTOR, at(2, 'nobody')),
   ]) {
     assert.deepEqual(answer, NOTHING);
   }
@@ -234,16 +228,16 @@ const edition = (exists: boolean): ExpectedStatement => ({
 /** The service over a scripted database; the story is readable as `mayRead` says. */
 function libraryOver(script: ExpectedStatement[] = [], mayRead = true) {
   const { db, statements } = scriptedDatabase(script);
+  const access: Access = {
+    inTransaction: (work) => db.transaction(work),
+    inSnapshot: (work) => db.transaction(work),
+    mayRead: () => Promise.resolve(mayRead),
+    readLibraryId: () => Promise.resolve(LIBRARY),
+  };
   const service = new LibraryService(
     content.reading,
     new LibraryRepository(),
-    new DocumentClassRepository(),
-    {
-      inTransaction: (work) => db.transaction(work),
-      inSnapshot: (work) => db.transaction(work),
-      mayRead: () => Promise.resolve(mayRead),
-      readLibraryId: () => Promise.resolve(LIBRARY),
-    },
+    access,
   );
   return { service, db, statements };
 }

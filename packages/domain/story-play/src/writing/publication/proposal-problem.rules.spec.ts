@@ -15,8 +15,7 @@ import {
 import { calculateDigest } from '@offscreen/text-versioning';
 import { checkProposal } from '../../schemas/proposal.rules.js';
 import { PASSAGE_UNITS, type Proposal } from '../../schemas/proposal.schema.js';
-import { SPOILER_DOCUMENT_LIMIT } from '../../library/library.types.js';
-import { passageProblems, spoilerProblems } from './publication.rules.js';
+import { passageProblems } from './publication.rules.js';
 
 it('SP-292 names each text that holds a NUL character, however deep', () => {
   assert.deepEqual(
@@ -24,7 +23,7 @@ it('SP-292 names each text that holds a NUL character, however deep', () => {
       title: 'fine',
       passage: { text: 'a\0b' },
       options: [{ label: 'fine' }, { label: '\0' }],
-      publish: [{ file: 'a.md', path: 'a.md', spoiler: true }],
+      publish: [{ file: 'a.md', path: 'a.md' }],
       remove: [],
     }),
     [
@@ -49,7 +48,7 @@ it('SP-294 names the file whose text the Library itself refuses, and why', () =>
       {
         passage: { text: 'The tide went out.' },
         options: [],
-        publish: [{ file: 'a.md', path: 'a.md', spoiler: true }],
+        publish: [{ file: 'a.md', path: 'a.md' }],
         remove: [],
         atHand: [],
       },
@@ -84,7 +83,7 @@ const check = (file: string, path: string) =>
     {
       passage: { text: 'Fog.' },
       options: [],
-      publish: [{ file, path, spoiler: false }],
+      publish: [{ file, path }],
       remove: [],
       atHand: [],
     },
@@ -106,8 +105,8 @@ it('SP-298: the passage is not published as a Library document', () => {
       passage: { file: 'passage.md' },
       options: [],
       publish: [
-        { file: 'passage.md', path: 'world/passage.md', spoiler: false },
-        { file: 'copy.md', path: 'world/copy.md', spoiler: false },
+        { file: 'passage.md', path: 'world/passage.md' },
+        { file: 'copy.md', path: 'world/copy.md' },
       ],
       remove: [],
       atHand: [],
@@ -162,7 +161,7 @@ const sound: Proposal = {
 const of = (parts: Partial<Proposal>): Proposal => ({ ...sound, ...parts });
 
 const publishing = (path: string, file = 'n.md'): Partial<Proposal> => ({
-  publish: [{ file, path, spoiler: false }],
+  publish: [{ file, path }],
 });
 
 const refused = (parts: Partial<Proposal>) =>
@@ -235,27 +234,13 @@ describe('what the Library would refuse', () => {
       assert.deepEqual(refused(parts), []);
     }
   });
-
-  it('SP-330 the last spoiler document the Library may hold is taken and one more is refused; a revision and an ordinary document add none', () => {
-    const spoiler = (path: string) =>
-      of({ publish: [{ file: 'n.md', path, spoiler: true }] });
-    const at = (held: number, proposal: Proposal) =>
-      spoilerProblems(held, proposal.publish, state.live).map(
-        (p) => p.split(':')[0],
-      );
-    const full = SPOILER_DOCUMENT_LIMIT;
-    assert.deepEqual(at(full - 1, spoiler('new.md')), []);
-    assert.deepEqual(at(full, spoiler('new.md')), ['spoiler-limit']);
-    assert.deepEqual(at(full, spoiler('world/secret.md')), []);
-    assert.deepEqual(at(full, of(publishing('new.md'))), []);
-  });
 });
 
 describe('the files a proposal names', () => {
   it('SP-61 a leading slash or "./" names the workspace file of that path', () => {
     const proposal = of({
       passage: { file: '/passage.md' },
-      publish: [{ file: './n.md', path: 'n.md', spoiler: false }],
+      publish: [{ file: './n.md', path: 'n.md' }],
     });
     assert.deepEqual(omitMissingFiles(proposal, ['passage.md', 'n.md']), {
       readable: proposal,
@@ -264,7 +249,7 @@ describe('the files a proposal names', () => {
   });
 
   it('SP-62 a missing passage file is named, and what is held is still read and checked', () => {
-    const held = { file: 'n.md', path: 'n.md', spoiler: false };
+    const held = { file: 'n.md', path: 'n.md' };
     const checked = omitMissingFiles(
       of({
         passage: { file: 'gone.md' },
@@ -294,7 +279,7 @@ it('SP-62 every problem of form, workspace and Library is named in one refusal',
   const submitted = {
     passage: { text: 'Fog.' },
     options: [{ label: 'Wait.' }],
-    publish: [{ file: 'none.md', path: '/x.md', spoiler: false }],
+    publish: [{ file: 'none.md', path: '/x.md' }],
     remove: ['gone.md'],
     atHand: [],
   };
