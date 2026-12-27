@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
+import { onTestFinished, test, vi } from 'vitest';
 import { context, propagation, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
@@ -84,7 +84,8 @@ test('WRK-46: nothing is asked of a queue that is not open', async () => {
 });
 
 // A change to the versioning options is repeated in `pinnedTo` of Story Play's durable harness
-// (packages/domain/story-play/test/fixtures/durable-harness.ts), which cannot import this app.
+// (packages/domain/story-play/test/fixtures/durable-harness.ts), which cannot import this app. A
+// change to the heartbeats is repeated in its sign-of-life.interceptor.ts.
 test('WRK-46 WRK-47 WRK-48: the source polls its queue, pinned to its build, with its caps and drain deadline', async () => {
   for (const bundle of [undefined, '/bundle.js']) {
     const { queue, sdk } = queueOf('queue', {
@@ -282,6 +283,21 @@ test('WRK-13 WRK-39: each unit is observed with its wait, its trace and how it e
     'units',
   );
   assert.equal(stopped?.value, 1);
+});
+
+test('WRK-87: every Activity the queue runs gets its heartbeats, and none after it', async () => {
+  const { activity } = await opened('beating');
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const heartbeat = vi.fn<() => void>();
+  await activity({ heartbeatTimeoutMs: 30_000, heartbeat })(() => {
+    vi.advanceTimersByTime(30_000);
+    return Promise.resolve();
+  });
+  assert.equal(heartbeat.mock.calls.length, 6);
+  assert.equal(vi.getTimerCount(), 0);
 });
 
 test.todo(

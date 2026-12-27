@@ -21,7 +21,6 @@ import type {
   Preparation,
   WritePassageService,
 } from '../writing/write-passage.service.js';
-import { ActivityHeartbeat } from './activity-heartbeat.state.js';
 
 /** A step's input as the Workflow gives it: the execution is read from the Activity itself. */
 type StepInput<Input> = Omit<Input, 'executionRef'>;
@@ -53,22 +52,21 @@ function executionRef(): string {
 }
 
 /**
- * Runs one step under its execution. Heartbeats carry the Workflow's cancellation to the signal. A step
- * that throws once it was stopped ends with the stop and keeps nothing of what it threw (SP-301).
+ * Runs one step under its execution. The Worker's heartbeats carry the Workflow's cancellation to the
+ * signal. A step that throws once it was stopped ends with the stop and keeps nothing of what it threw
+ * (SP-301).
  */
 async function runStep<T>(
   step: (executionRef: string, signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   const context = Context.current();
   const ref = executionRef();
-  return new ActivityHeartbeat(context).keepDuring(async () => {
-    try {
-      return await step(ref, context.cancellationSignal);
-    } catch (error) {
-      context.cancellationSignal.throwIfAborted();
-      throw error;
-    }
-  });
+  try {
+    return await step(ref, context.cancellationSignal);
+  } catch (error) {
+    context.cancellationSignal.throwIfAborted();
+    throw error;
+  }
 }
 
 export function createAttemptActivities({
