@@ -18,7 +18,6 @@
     "dev:admin": "bash scripts/dev.sh admin",
     "dev:data": "bash scripts/dev.sh data",
     "dev:up": "bash scripts/dev.sh up",
-    "dev:up:grafana": "bash scripts/dev.sh up grafana",
     "dev:status": "bash scripts/dev.sh status",
     "dev:stop": "bash scripts/dev.sh stop-all",
     "check": "turbo run build typecheck typecheck:root lint lint:root --continue=dependencies-successful --concurrency=2 && pnpm -s test:unit && pnpm -s test:unit:root",

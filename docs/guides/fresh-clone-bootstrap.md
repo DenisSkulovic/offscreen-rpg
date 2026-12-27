@@ -62,8 +62,7 @@ The local system is the development environment of the [deployment view](../arch
 
 | Command | Use it to |
 | --- | --- |
-| `pnpm dev:up` | Start everything `pnpm dev` needs, after a reboot or a Docker restart |
-| `pnpm dev:up:grafana` | The same, with [Grafana, logs, metrics and traces](development-observability.md) once they are set up |
+| `pnpm dev:up` | Start everything `pnpm dev` needs, with [Grafana, logs, metrics and traces](development-observability.md) once they are set up, after a reboot or a Docker restart |
 | `pnpm dev:status` | See which services are up |
 | `pnpm dev:migrate` | Apply migrations after pulling new ones |
 | `pnpm dev` | Run the applications; leave it running while you edit, Ctrl-C stops everything |

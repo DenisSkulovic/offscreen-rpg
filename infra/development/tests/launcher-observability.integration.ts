@@ -19,13 +19,18 @@ const foreign = ({ observability, phoenix }: DockerState) => {
   phoenix.directory = '/elsewhere';
 };
 
-test.each(['observability', 'phoenix'] as const)(
-  'DEV-8 a group created from another directory is refused before Compose: %s',
-  async (service) => {
+test.each([
+  ['observability', 'up'],
+  ['observability', 'stop'],
+  ['phoenix', 'up'],
+  ['phoenix', 'stop'],
+] as const)(
+  'DEV-8 a group created from another directory is refused before Compose: %s %s',
+  async (service, action) => {
     const launcher = await createLauncher();
     launcher.setup(service);
     await launcher.refuses(
-      ['service', service, 'stop'],
+      ['service', service, action],
       /not confirmed as this checkout's/,
       { docker: foreign },
     );
@@ -80,6 +85,17 @@ test('DEV-14 DEV-49 ps and logs only read, and stop keeps the data', async () =>
   );
 });
 
+test('DEV-14 DEV-59 up makes the stopped members anew, and keeps the running ones and the data', async () => {
+  const launcher = await createLauncher();
+  launcher.setup('observability');
+  const { log } = await launcher.succeeds(['service', 'observability', 'up']);
+  // Without `--stop` it passes over a member that runs, and without `--volumes` it keeps the data.
+  assert.deepEqual(composeCalls(log, OBSERVABILITY), [
+    'rm --force collector prometheus loki tempo grafana',
+    'up --detach --pull never',
+  ]);
+});
+
 const STARTS = [
   ['up', 'up --detach --pull never'],
   ['restart', 'restart'],
@@ -93,7 +109,7 @@ test.each(STARTS)(
     const args = ['service', 'observability', action];
     const { stdout, log } = await launcher.succeeds(args);
     assert.ok(stdout.endsWith(`Grafana http://127.0.0.1:${GRAFANA_PORT}\n`));
-    assert.deepEqual(composeCalls(log, OBSERVABILITY), [verb]);
+    assert.equal(composeCalls(log, OBSERVABILITY).at(-1), verb);
     assert.ok(
       log.includes(
         `\ngroup ready ${GRAFANA_PORT} ${launcher.tree}/.env.observability.grafana\n`,

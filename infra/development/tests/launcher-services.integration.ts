@@ -18,6 +18,7 @@ test.todo('DEV-56 what up would change is shown without changing it');
 
 test.each([
   ['up', 'redis'],
+  ['up', 'grafana'],
   ['stop-all', 'redis'],
   ['status', 'redis'],
   ['db', 'redis'],
@@ -61,6 +62,29 @@ test('DEV-26 DEV-31 up succeeds where only PostgreSQL is set up', async () => {
   const launcher = await createLauncher();
   const { stdout } = await launcher.succeeds(['up']);
   assert.match(stdout, /^postgres +up$/m);
+});
+
+test('DEV-26 up starts the Grafana group with the rest, and leaves Phoenix to its own command', async () => {
+  const launcher = await createLauncher();
+  launcher.setup('observability', 'phoenix');
+  const { stdout, log } = await launcher.succeeds(['up']);
+  assert.match(stdout, /^postgres +up$/m);
+  assert.match(stdout, /^observability +up$/m);
+  assert.equal(
+    composeCalls(log, 'compose.observability.yaml').at(-1),
+    'up --detach --pull never',
+  );
+  assert.deepEqual(composeCalls(log, 'compose.phoenix.yaml'), []);
+});
+
+test('DEV-26 up names a Grafana group that is not ready, and starts the others all the same', async () => {
+  const launcher = await createLauncher();
+  launcher.setup('observability');
+  const up = await launcher.run(['up'], { groupNotReady: 'loki' });
+  assert.notEqual(up.status, 0);
+  assert.match(up.stdout, /^postgres +up$/m);
+  assert.match(up.stdout, /^observability +failed$/m);
+  assert.match(up.stderr, /the observability group is not ready: loki/);
 });
 
 test('DEV-27 stop names the service that fails and still stops the others', async () => {

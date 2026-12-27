@@ -465,6 +465,7 @@ data_map() {
 # The optional observability group (infra/platform/observability/dev/REQUIREMENTS.md): five members in
 # this checkout's Compose project. compose-members.ts decides ownership, observability-group.ts readiness.
 OBS_GROUP="$ROOT/infra/development/observability-group.ts"
+OBS_MEMBERS=(collector prometheus loki tempo grafana)
 
 observability_roles() {
   load_role compose
@@ -477,7 +478,7 @@ observability_roles() {
 # One `<member> <status> <health>` line per member; refuses a group created from another directory.
 observability_members() {
   timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.ts" "$ROOT" "$DOCKER_CONTEXT" \
-    "$COMPOSE_PROJECT_NAME" collector prometheus loki tempo grafana \
+    "$COMPOSE_PROJECT_NAME" "${OBS_MEMBERS[@]}" \
     || refuse "observability group was not confirmed as this checkout's"
 }
 
@@ -531,6 +532,9 @@ observability_action() {
       observability_ready
       echo "dev: observability group restarted; Grafana http://127.0.0.1:$GRAFANA_PORT" ;;
     up)
+      # Stopped containers only (DEV-59): one that runs stays, and so does every volume.
+      observability_compose rm --force "${OBS_MEMBERS[@]}" \
+        || refuse "the stopped members of the observability group could not be made anew"
       observability_compose up --detach --pull never \
         || refuse "observability up did not complete; resources are left in place"
       observability_ready
@@ -597,7 +601,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | stripe-forward | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect> | up [grafana] | stop-all | status | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | stripe-forward | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect> | up | stop-all | status | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
 
 check_play_services() {
   local service state
@@ -700,10 +704,8 @@ case "$action" in
     exec docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
       --project-directory "$ROOT" --env-file "$ROOT/.env.compose" -f "$ROOT/compose.yaml" stop postgres ;;
   up)
-    [ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = grafana ]; } || refuse "usage: dev.sh up [grafana]"
-    [ "$#" -eq 0 ] || is_set_up observability \
-      || refuse "Grafana is not set up; run: pnpm dev:service observability setup <otlp-port> <grafana-port>"
-    all_services up up postgres redis temporal objects ${1:+observability} || exit 1 ;;
+    arity 0 "$@"
+    all_services up up postgres redis temporal objects observability || exit 1 ;;
   stop-all)
     arity 0 "$@"
     all_services stop stopped postgres "${OPTIONAL_SERVICES[@]}" || exit 1 ;;
