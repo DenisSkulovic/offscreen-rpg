@@ -14,6 +14,7 @@ import { storedTextId } from '../../story/stored-text.rules.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { captureSchema } from '../../story/stored.schema.js';
 import type { LibraryCommitService } from './library-commit.service.js';
+import { toLibraryChanges } from './proposal-change.mapper.js';
 import type { PublicationRepository } from './publication.repository.js';
 import type {
   ProposalTexts,
@@ -149,10 +150,11 @@ export class PublicationService {
       throw new Error('the sealed proposal does not parse');
     }
     const { proposal } = sealed;
-    const libraryEdition = await this.libraryCommit.commit(tx, row, {
-      proposal,
-      files: sealed.files,
-    });
+    const libraryEdition = await this.libraryCommit.commit(
+      tx,
+      row,
+      toLibraryChanges(proposal, sealed.files),
+    );
     const number = step.base + 1;
     const { profile } = captureSchema.parse(step.capture);
     await this.records.savePassage(tx, {
