@@ -13,6 +13,13 @@ export type {
 export type { WorkspaceToolService } from '../tools/workspace-tool.service.js';
 export type { InvocationSettlementService } from '../tools/invocation-settlement.service.js';
 export { LocalToolRefusal } from '../tools/invocation.errors.js';
+export { withStatedBound } from '../tools/stated-bound.mapper.js';
+export {
+  cutPage,
+  maxPageBytes,
+  pagingNote,
+} from '../tools/paged-text.rules.js';
+export { offsetArgument } from '../tools/paged-text.schema.js';
 export type {
   LocalOperation,
   LocalToolDescriptor,

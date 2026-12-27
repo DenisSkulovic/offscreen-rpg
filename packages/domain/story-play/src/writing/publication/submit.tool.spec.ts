@@ -16,6 +16,7 @@ import {
   type Schema,
   sentTools,
   field,
+  bindTools,
 } from '../../../test/fixtures/model-tools.js';
 
 const written = {
@@ -210,6 +211,49 @@ describe('the tool definitions the model receives', () => {
     const tools = await sentTools();
     for (const name of ['write_file', 'edit_file', 'submit']) {
       assert.match(tools.get(name)?.description ?? '', /\b262144\b/, name);
+    }
+  });
+
+  it('SP-230 each tool that takes text ends its description with the bound, and refuses a call over it with the same words', async () => {
+    const bound =
+      'One call takes at most 262144 bytes of input, path and text included.';
+    const tools = await sentTools();
+    const { bindings } = await bindTools([]);
+    const over = 'x'.repeat(262_144);
+    for (const [name, input] of [
+      ['write_file', { path: 'a', content: over }],
+      ['edit_file', { path: 'a', old_string: 'a', new_string: over }],
+      ['submit', { ...written, title: over }],
+    ] as const) {
+      assert.ok(tools.get(name)?.description?.endsWith(`\n\n${bound}`), name);
+      const binding = bindings.find((each) => each.name === name);
+      assert.ok(binding, name);
+      const { outcome } = await binding.invoke(input, {
+        effectKey: 'turn:e0',
+        signal: new AbortController().signal,
+      });
+      assert.ok(outcome.kind === 'recoverable', name);
+      assert.equal(outcome.code, 'input-too-large', name);
+      assert.equal(outcome.detail, bound, name);
+    }
+  });
+
+  it('SP-232 each reading tool that pages says the page size and how to read on', async () => {
+    const tools = await sentTools();
+    for (const name of ['library_read', 'passage_read']) {
+      const tool = tools.get(name);
+      assert.ok(tool, name);
+      assert.ok(
+        tool.description?.endsWith(
+          ' At most 10000 characters per call; a longer text has next: pass it as offset for the rest.',
+        ),
+        name,
+      );
+      assert.equal(
+        field(tool.parameters, 'offset').description,
+        'Where to start reading, in characters: the next of the previous call. Omit for the start.',
+        name,
+      );
     }
   });
 

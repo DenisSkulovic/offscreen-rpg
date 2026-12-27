@@ -2,15 +2,18 @@ import { z } from 'zod';
 import {
   bindLocalTool,
   LocalToolRefusal,
+  withStatedBound,
   type LocalToolBinding,
   type ObserveEffect,
 } from '@offscreen/agents/composition';
 import type { AttemptService } from '../../attempts/attempt.service.js';
 import { submitInputSchema } from '../../schemas/proposal.schema.js';
-import { CALL_INPUT_BYTES } from '../../story/story-limits.types.js';
+import {
+  CALL_INPUT_BYTES,
+  CALL_INPUT_COUNTS,
+} from '../../story/story-limits.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import type { StoryTool, ToolScope } from '../../tools/story-tool.types.js';
-import { withStatedBound } from '../../tools/stated-bound.mapper.js';
 import type {
   CheckedSubmission,
   SubmissionCheckService,
@@ -36,7 +39,9 @@ export class SubmitTool implements StoryTool {
       },
       (input, _signal, observe) => this.submit(scope, input, observe),
     );
-    return Promise.resolve([withStatedBound(submit)]);
+    return Promise.resolve([
+      withStatedBound(submit, CALL_INPUT_BYTES, CALL_INPUT_COUNTS),
+    ]);
   }
 
   /**

@@ -25,5 +25,10 @@ test('AGT-77 the composition entry exposes exactly its runtime names', () => {
     'bindLocalTool',
     'composeAgent',
     'createToolServices',
+    'cutPage',
+    'maxPageBytes',
+    'offsetArgument',
+    'pagingNote',
+    'withStatedBound',
   ]);
 });

@@ -70,3 +70,18 @@ it('SP-285 a passage that is not there is refused with what to do', async () => 
   assert.equal(outcome.code, 'not-found');
   assert.match(outcome.detail ?? '', /passage number/);
 });
+
+it('SP-232 a long passage is given a page at a time, never with half a character', async () => {
+  const text = `a${'\u{1F600}'.repeat(5000)}`;
+  const passage = { number: 1, title: '', text };
+  const first = await read({ number: 1 }, passage);
+  assert.deepEqual(first.outcome, {
+    kind: 'ok',
+    output: { number: 1, text: text.slice(0, 9999), next: 9999 },
+  });
+  const rest = await read({ number: 1, offset: 9999 }, passage);
+  assert.deepEqual(rest.outcome, {
+    kind: 'ok',
+    output: { number: 1, text: text.slice(9999) },
+  });
+});
