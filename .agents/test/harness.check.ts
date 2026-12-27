@@ -182,6 +182,30 @@ describe('Entry', () => {
     );
   });
 
+  test('AH-45 the issues rule names the columns of the board, and no page names a label for them', () => {
+    const table = source('.agents/rules/github-issues.md')
+      .split(/^## /m)
+      .find((section) => section.startsWith('The board'));
+    assert.deepEqual(
+      [...(table ?? '').matchAll(/^\| \*\*([^*]+)\*\* /gm)].map(
+        (match) => match[1],
+      ),
+      ['Backlog', 'Next', 'In progress', 'Waiting for you', 'Done'],
+    );
+    const pages = execFileSync('git', ['ls-files', '*.md'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter(Boolean);
+    assert.deepEqual(
+      pages.filter((page) =>
+        /label(?:s|%3A|:)?[ [`]*(?:selected|later)\b/i.test(source(page)),
+      ),
+      [],
+    );
+  });
+
   test('AH-2 every client is led to AGENTS.md', () => {
     assert.match(source('CLAUDE.md'), /^@AGENTS\.md$/m);
     assert.match(source('.github/copilot-instructions.md'), /AGENTS\.md/);
