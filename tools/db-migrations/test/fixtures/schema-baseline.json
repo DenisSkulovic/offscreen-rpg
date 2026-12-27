@@ -3228,57 +3228,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.story_document_class": {
-      "name": "story_document_class",
-      "schema": "",
-      "columns": {
-        "library_id": {
-          "name": "library_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "class": {
-          "name": "class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "story_document_class_document_id_fkey": {
-          "name": "story_document_class_document_id_fkey",
-          "tableFrom": "story_document_class",
-          "tableTo": "collection_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "story_document_class_pkey": {
-          "name": "story_document_class_pkey",
-          "columns": ["library_id", "document_id"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "story_document_class_class_check": {
-          "name": "story_document_class_class_check",
-          "value": "class in ('spoiler_sensitive', 'ordinary')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.story_illustration": {
       "name": "story_illustration",
       "schema": "",

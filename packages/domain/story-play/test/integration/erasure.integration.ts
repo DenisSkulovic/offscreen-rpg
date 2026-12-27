@@ -28,7 +28,6 @@ const OWN_TABLES: ReadonlySet<string> = new Set(
   [
     'story_attempt',
     'story_choice',
-    'story_document_class',
     'story_illustration',
     'story_inspection_audit',
     'story_passage',

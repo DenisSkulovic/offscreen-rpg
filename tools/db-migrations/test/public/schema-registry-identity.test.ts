@@ -125,7 +125,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0047_drop_auth_rate_limit';
+const MIGRATION_TERMINAL_TAG = '0048_drop_story_document_class';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -170,7 +170,6 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'storyAttempt',
   'storyToolCall',
   'storyWorkspaceRevision',
-  'storyDocumentClass',
   'storyInspectionAudit',
   'storyIllustration',
 ] as const;
@@ -178,7 +177,6 @@ const STORY_PLAY_TABLE_EXPORTS = [
 const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_attempt',
   'public.story_choice',
-  'public.story_document_class',
   'public.story_illustration',
   'public.story_inspection_audit',
   'public.story_passage',
@@ -531,7 +529,7 @@ test('MIG-1 stories tables in the registry are exactly the five story tables by 
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('MIG-1 story-play tables in the registry are exactly the ten story-play tables by object identity', () => {
+test('MIG-1 story-play tables in the registry are exactly the nine story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -602,7 +600,7 @@ test('MIG-25 the migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 48);
+  assert.equal(journal.length, 49);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
