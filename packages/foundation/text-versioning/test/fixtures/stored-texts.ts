@@ -8,7 +8,8 @@ import { calculateDigest } from '../../src/encoding/content.rules.js';
 import { DEFAULT_ADMISSION } from '../../src/encoding/frame.types.js';
 import { TextEncodingService } from '../../src/encoding/text-encoding.service.js';
 import { createTextEncoding } from '../../src/text-encoding.module.js';
-import type { TextStoreService } from '../../src/store/text-store.service.js';
+import { StoredTextRepository } from '../../src/store/stored-text.repository.js';
+import { TextStoreService } from '../../src/store/text-store.service.js';
 import type {
   ChainRow,
   PreparedText,
@@ -261,6 +262,16 @@ export async function put(
   );
 }
 
+export async function putOne(
+  textStoreService: TextStoreService,
+  { db }: ScriptedDatabase,
+  prepared: PreparedText,
+) {
+  return await db.transaction((tx) =>
+    textStoreService.putText(tx, SCOPE_ID, prepared),
+  );
+}
+
 /** A small edit of the base, prepared as a delta against it. */
 export async function prepareEdit(textStoreService: TextStoreService) {
   const prepared = await textStoreService.prepareText(`${BASE}!`, {
@@ -412,3 +423,33 @@ export const ILL_FORMED_EDITS = [
   { which: 'text', text: 'lone \ud800', base: 'fine' },
   { which: 'base text', text: 'fine', base: 'lone \ud800' },
 ];
+
+export function setup({
+  encoding = new TextEncodingService(DEFAULT_ADMISSION),
+}: {
+  encoding?: ConstructorParameters<typeof TextStoreService>[1];
+} = {}) {
+  const textStoreService = new TextStoreService(
+    new StoredTextRepository(),
+    encoding,
+  );
+  return { textStoreService, encoding };
+}
+
+export async function read(
+  rows: readonly Record<string, unknown>[],
+  ids: readonly string[],
+  given?: Parameters<typeof setup>[0],
+) {
+  const { textStoreService } = setup(given);
+  const { db } = makeReadDatabase(rows);
+  return await textStoreService.readTexts(db, SCOPE_ID, ids);
+}
+
+export async function readOne(
+  rows: readonly Record<string, unknown>[],
+  id: string,
+) {
+  const { db } = makeReadDatabase(rows);
+  return await setup().textStoreService.readText(db, SCOPE_ID, id);
+}

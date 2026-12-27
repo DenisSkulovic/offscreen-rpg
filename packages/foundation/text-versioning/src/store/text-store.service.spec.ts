@@ -24,9 +24,13 @@ import {
   prepareEdit,
   put,
   putEdit,
+  putOne,
+  read,
+  readOne,
   readInserted,
   REFUSING_BASES,
   SCOPE_ID,
+  setup,
   textId,
   UNREADABLE_ROWS,
   withTarget,
@@ -34,32 +38,6 @@ import {
 import { CHAIN_POLICY } from '../encoding/chain-policy.rules.js';
 import { calculateDigest } from '../encoding/content.rules.js';
 import { CodecBusyError } from '../encoding/encoding.errors.js';
-import { DEFAULT_ADMISSION } from '../encoding/frame.types.js';
-import { TextEncodingService } from '../encoding/text-encoding.service.js';
-import { StoredTextRepository } from './stored-text.repository.js';
-import { TextStoreService } from './text-store.service.js';
-
-function setup({
-  encoding = new TextEncodingService(DEFAULT_ADMISSION),
-}: {
-  encoding?: ConstructorParameters<typeof TextStoreService>[1];
-} = {}) {
-  const textStoreService = new TextStoreService(
-    new StoredTextRepository(),
-    encoding,
-  );
-  return { textStoreService, encoding };
-}
-
-async function read(
-  rows: readonly Record<string, unknown>[],
-  ids: readonly string[],
-  given?: Parameters<typeof setup>[0],
-) {
-  const { textStoreService } = setup(given);
-  const { db } = makeReadDatabase(rows);
-  return await textStoreService.readTexts(db, SCOPE_ID, ids);
-}
 
 test('TV-28 TV-58 prepareText of a text with no base prepares the full frame, digest and byte length without a database', async () => {
   const { textStoreService, encoding } = setup();
@@ -179,6 +157,16 @@ test('TV-29 putTexts stores a text without a base as a full frame in one insert 
   expect(readInserted(server)).toContain(calculateDigest('one'));
 });
 
+test('TV-88 putText stores one text and returns its new id', async () => {
+  const { textStoreService } = setup();
+  const server = makePutDatabase();
+  const prepared = await textStoreService.prepareText('one');
+
+  const id = await putOne(textStoreService, server, prepared);
+
+  expect(readInserted(server)).toContain(id);
+});
+
 test.each(KEEPING_BASES)(
   'TV-29 TV-61 putTexts keeps a prepared delta when its base is $base',
   async ({ bases }) => {
@@ -248,7 +236,7 @@ test('TV-29 TV-61 putTexts encodes the full frame itself when the prepared delta
   expect(listFrames(readInserted(server))).toContainEqual(full.payload);
 });
 
-test('TV-30 TV-34 TV-63 putTexts into an erased scope stores tombstones with no frame and no base, and reports the scope erased', async () => {
+test('TV-30 TV-34 TV-63 TV-89 putTexts and putText into an erased scope stores tombstones with no frame and no base, and reports the scope erased', async () => {
   const { textStoreService } = setup();
   const { prepared } = await prepareEdit(textStoreService);
   const plain = await textStoreService.prepareText('plain');
@@ -269,6 +257,8 @@ test('TV-30 TV-34 TV-63 putTexts into an erased scope stores tombstones with no 
       .queries()
       .map((query) => query.text.trim().split(/\s+/)[0]?.toLowerCase()),
   ).toStrictEqual(['insert', 'select', 'insert']);
+  const other = makePutDatabase({ erased: true });
+  expect(await putOne(textStoreService, other, plain)).toBeUndefined();
 });
 
 test('TV-31 TV-32 TV-64 readTexts decodes a chain root first and reads present texts, including the empty text', async () => {
@@ -281,6 +271,15 @@ test('TV-31 TV-32 TV-64 readTexts decodes a chain root first and reads present t
     { id: ids[1], state: 'present', text: texts[1] },
   ]);
 });
+
+test.each(['abc', ''])(
+  "TV-90 readText returns the words '%s' of a present text",
+  async (text) => {
+    const rows = withTarget(ID, await makeChainRows([text], [ID]));
+
+    await expect(readOne(rows, ID)).resolves.toBe(text);
+  },
+);
 
 test('TV-31 TV-33 reading no ids and finding no digests issue no statement', async () => {
   const { textStoreService } = setup();
@@ -308,15 +307,16 @@ test('TV-31 TV-65 readTexts answers duplicate ids in input order and an unknown 
 });
 
 test.each(UNREADABLE_ROWS)(
-  'TV-31 TV-42 TV-65 TV-66 readTexts reads $stored as $state',
+  'TV-31 TV-42 TV-65 TV-66 TV-90 $stored reads as $state, with no words',
   async ({ change, state }) => {
     const [row] = await makeChainRows(['abc'], [ID]);
 
-    const found = await read(withTarget(ID, [{ ...must(row), ...change }]), [
-      ID,
-    ]);
+    const rows = withTarget(ID, [{ ...must(row), ...change }]);
+
+    const found = await read(rows, [ID]);
 
     expect(found).toStrictEqual([{ id: ID, state }]);
+    await expect(readOne(rows, ID)).resolves.toBeUndefined();
   },
 );
 
