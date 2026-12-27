@@ -28,7 +28,7 @@ What the group guarantees is in its [requirements](../../infra/platform/observab
    pnpm dev:service observability up
    ```
 
-   It creates or starts the five services and waits until Grafana, its three data sources and the Collector answer. Success prints `dev: observability group ready; Grafana http://127.0.0.1:<grafana-port>`. Otherwise it names what is not ready and leaves the group in place.
+   From then on, `pnpm dev:up` starts the group with the other services. A start makes stopped members anew from the files now in the checkout and keeps their data. It waits until Grafana, its three data sources and the Collector answer. Success prints `dev: observability group ready; Grafana http://127.0.0.1:<grafana-port>`. Otherwise it names what is not ready and leaves the group in place.
 
 3. Restart `pnpm dev` (Ctrl-C, then start it again). At start, the launcher checks that this checkout's Collector is running and turns export on for the API, Web and Worker. Do not set `OTEL_*` variables yourself. If the group is not running, the applications still start, with export off and a one-line message.
 
