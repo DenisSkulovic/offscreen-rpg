@@ -1,7 +1,6 @@
 import { Context } from '@temporalio/activity';
 import type { RecoveryService } from '../writing/recovery/recovery.service.js';
 import type { RecoveryLimits } from '../writing/recovery/recovery.types.js';
-import { ActivityHeartbeat } from './activity-heartbeat.state.js';
 
 export interface RecoveryActivities {
   /** One bounded pass (SP-110); the Workflow's timeout ends a pass that stalls (SP-114). */
@@ -14,10 +13,7 @@ export function createRecoveryActivities(
 ): RecoveryActivities {
   return {
     async recoveryPass() {
-      const context = Context.current();
-      await new ActivityHeartbeat(context).keepDuring(() =>
-        recovery.recover(limits, context.cancellationSignal),
-      );
+      await recovery.recover(limits, Context.current().cancellationSignal);
     },
   };
 }
