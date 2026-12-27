@@ -45,8 +45,6 @@ export interface SearchRequest {
   readonly mode: SearchMode;
   readonly limit: number;
   readonly cursor?: string | undefined;
-  /** Documents excluded before ranking, limits and exposure. */
-  readonly maskedDocumentIds?: ReadonlySet<string> | undefined;
   readonly statementTimeoutMs?: number | undefined;
 }
 
@@ -130,10 +128,4 @@ export interface OnDemandRow extends MetadataRow {
   readonly byte_length: number | string;
 }
 
-type InvalidQueryReason =
-  | 'empty'
-  | 'too_long'
-  | 'nul'
-  | 'no_positive_terms'
-  | 'too_many_masked'
-  | 'invalid_masked_id';
+type InvalidQueryReason = 'empty' | 'too_long' | 'nul' | 'no_positive_terms';

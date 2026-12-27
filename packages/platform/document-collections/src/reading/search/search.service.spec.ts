@@ -89,13 +89,8 @@ test.each([
     input: makeContentInput({ cursor: 'garbage!' }),
     expected: { kind: 'invalid_cursor' },
   },
-  {
-    fault: 'an excluded id that is no UUID',
-    input: makeInput({ maskedDocumentIds: new Set(['one']) }),
-    expected: { kind: 'invalid_query', reason: 'invalid_masked_id' },
-  },
 ])(
-  'DC-53 DC-115 DC-136 a search with $fault is refused before a transaction opens',
+  'DC-53 DC-115 a search with $fault is refused before a transaction opens',
   async ({ input, expected }) => {
     const { search, statements } = setup();
 

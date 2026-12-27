@@ -239,26 +239,6 @@ test('DC-45 DC-54 a match carries its document, its version, and its place in th
   ]);
 });
 
-test('DC-58 an excluded document is not matched and takes nothing from the match limit', async () => {
-  const { ref, made } = await editionOf({
-    'a.md': 'foo\nfoo',
-    'b.md': 'foo\nfoo',
-    'c.md': 'foo',
-  });
-  const { results } = await runGrep(store.db, ref, {
-    pattern: 'foo',
-    maxTotalMatches: 3,
-    maskedDocumentIds: new Set([made.at('a.md').documentId]),
-  });
-  assert.deepEqual(
-    results.map((r) => [r.path, r.matches.length]),
-    [
-      ['b.md', 2],
-      ['c.md', 1],
-    ],
-  );
-});
-
 test('property: PostgreSQL narrowing never misses a JavaScript match over the accepted dialect', async () => {
   const random = prng(0x5_ee_d1);
   const bodies = Array.from({ length: 70 }, () => generateBody(random));

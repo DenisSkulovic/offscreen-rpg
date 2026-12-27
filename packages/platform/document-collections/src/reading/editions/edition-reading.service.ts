@@ -1,8 +1,7 @@
 import type { Db, Tx } from '@offscreen/db';
+import { isUuid } from '../../operations/identifier.rules.js';
 import { NOT_AVAILABLE } from '../../operations/operation.types.js';
 import type { NotAvailable } from '../../operations/operation.types.js';
-import { normalizeMaskedIds } from '../../masks/mask.rules.js';
-import type { MaskRefusal } from '../../masks/mask.rules.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import {
   toDocumentPage,
@@ -22,14 +21,12 @@ import type {
   ExactDocument,
 } from '../../versions/edition.types.js';
 import { clampLimit, splitPage } from '../../versions/page.rules.js';
-import { isHistoryCursor, isReadableDocumentId } from './history.rules.js';
+import { isHistoryCursor } from './history.rules.js';
 
 export interface ExactListInput {
   readonly ref: EditionRef;
   readonly afterPath?: string;
   readonly limit?: number;
-  /** Documents to leave out before paging (DC-100); at most MAX_MASKED_DOCUMENTS. */
-  readonly maskedDocumentIds?: ReadonlySet<string>;
   readonly authorize: ExactAuthorize;
 }
 
@@ -60,15 +57,12 @@ export type DocumentHistoryResult =
       readonly nextBeforeEdition?: number;
     }
   | NotAvailable
-  | { readonly kind: 'invalid_cursor' }
-  | { readonly kind: 'invalid_query'; readonly reason: MaskRefusal };
+  | { readonly kind: 'invalid_cursor' };
 
 export interface HistoryOptions {
   readonly authorize: ExactAuthorize;
   readonly beforeEdition?: number | undefined;
   readonly limit?: number | undefined;
-  /** A masked document is not available, exactly like a missing one. */
-  readonly maskedDocumentIds?: ReadonlySet<string> | undefined;
 }
 
 /** A document whose version ended, started or was replaced at an edition. */
@@ -99,7 +93,7 @@ interface VersionAt {
   readonly path: string;
 }
 
-/** At most this many versions per metadata lookup (the overlay mask bound). */
+/** At most this many versions per metadata lookup (DC-156). */
 const MAX_METADATA_VERSIONS = 5000;
 
 /**
@@ -133,15 +127,7 @@ export class EditionReadingService {
   async listDocumentsAt(
     tx: Tx,
     input: ExactListInput,
-  ): Promise<
-    | DocumentPage<ExactDocument>
-    | NotAvailable
-    | { readonly kind: 'invalid_query'; readonly reason: MaskRefusal }
-  > {
-    const masked = normalizeMaskedIds(input.maskedDocumentIds);
-    if (!masked.ok) {
-      return { kind: 'invalid_query', reason: masked.reason };
-    }
+  ): Promise<DocumentPage<ExactDocument> | NotAvailable> {
     await input.authorize(tx);
     if (!(await this.editions.exists(tx, input.ref))) {
       return NOT_AVAILABLE;
@@ -149,7 +135,7 @@ export class EditionReadingService {
     return await this.listPage(
       tx,
       input.ref,
-      { afterPath: input.afterPath, excluded: masked.ids },
+      { afterPath: input.afterPath },
       input.limit,
     );
   }
@@ -191,16 +177,12 @@ export class EditionReadingService {
     if (!isHistoryCursor(beforeEdition)) {
       return { kind: 'invalid_cursor' };
     }
-    const masked = normalizeMaskedIds(options.maskedDocumentIds);
-    if (!masked.ok) {
-      return { kind: 'invalid_query', reason: masked.reason };
-    }
     const read = async (tx: Tx): Promise<DocumentHistoryResult> => {
       await options.authorize(tx);
       if (!(await this.editions.exists(tx, scope))) {
         return NOT_AVAILABLE;
       }
-      if (!isReadableDocumentId(documentId, masked.ids)) {
+      if (!isUuid(documentId)) {
         return NOT_AVAILABLE;
       }
       return await this.readHistoryPage(tx, scope, documentId, options);

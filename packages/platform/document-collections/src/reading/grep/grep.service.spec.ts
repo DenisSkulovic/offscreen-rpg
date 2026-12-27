@@ -26,9 +26,10 @@ import {
   storedChains,
 } from '../../../test/fixtures/statements.js';
 import type { GrepEditionOptions } from './grep-options.mapper.js';
-import { BoundedMatchStopped, GrepMaskError } from './grep.errors.js';
+import { BoundedMatchStopped } from './grep.errors.js';
 import { GrepService } from './grep.service.js';
 
+const DOCUMENT = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const TIMEOUT = Object.assign(new Error('canceled'), { code: '57014' });
 
 function setup(given: GivenPages = {}) {
@@ -255,15 +256,13 @@ test.each([
   },
 );
 
-test('DC-58 DC-123 DC-136 a bad set of excluded documents is refused before anything is read', async () => {
-  const { grep, queries } = setup();
+test('DC-54 a grep leaves no document out because a caller names it', async () => {
+  const { grep, asked } = setup({ statements: INDEXED });
+  const named = { maskedDocumentIds: new Set([DOCUMENT]) };
 
-  const refused = grep({ maskedDocumentIds: new Set(['not-a-uuid']) });
+  await grep({ pattern: 'foo', ...named });
 
-  await expect(refused).rejects.toThrow(
-    new GrepMaskError('invalid_masked_id', ''),
-  );
-  expect(queries()).toStrictEqual([]);
+  expect(asked[0]?.filter.params).not.toContain(DOCUMENT);
 });
 
 test.each([

@@ -1,7 +1,6 @@
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import type { Tx } from '@offscreen/db';
 import { calculateDigest } from '@offscreen/text-versioning';
-import { normalizeMaskedIds } from '../../masks/mask.rules.js';
 import { NOT_AVAILABLE } from '../../operations/operation.types.js';
 import type { NotAvailable } from '../../operations/operation.types.js';
 import { isStatementTimeout } from '../../operations/statement-timeout.rules.js';
@@ -18,11 +17,7 @@ import type { GrepEditionOptions } from './grep-options.mapper.js';
 import { buildCandidateWhere } from './grep-page.mapper.js';
 import type { GrepPageRepository } from './grep-page.repository.js';
 import { GrepTally } from './grep-tally.state.js';
-import {
-  BoundedMatchStopped,
-  DecodeDeadlineError,
-  GrepMaskError,
-} from './grep.errors.js';
+import { BoundedMatchStopped, DecodeDeadlineError } from './grep.errors.js';
 import { decodeBatches } from './grep.rules.js';
 import type {
   CandidateRow,
@@ -84,10 +79,6 @@ export class GrepService {
       );
     }
     const predicate = toCandidateSql(options.pattern, options.caseSensitive);
-    const masked = normalizeMaskedIds(options.maskedDocumentIds);
-    if (!masked.ok) {
-      throw new GrepMaskError(masked.reason, options.path);
-    }
     if (!(await this.requireSnapshot(tx, ref))) {
       return NOT_AVAILABLE;
     }
@@ -100,7 +91,7 @@ export class GrepService {
         ? predicate
         : undefined;
     const scope: PageScope = {
-      where: buildCandidateWhere(ref, options.path, masked.ids, narrowing),
+      where: buildCandidateWhere(ref, options.path, narrowing),
       source,
       collectionId: ref.collectionId,
       deadlineAt: options.deadlineAt,

@@ -9,7 +9,6 @@ import {
 } from '../../db/index.js';
 import { liveAt } from '../../versions/edition-scope.mapper.js';
 import type { EditionRef } from '../../versions/edition.types.js';
-import { maskedOut } from '../../masks/mask.mapper.js';
 import type { PageQuery, PageSource } from './grep.types.js';
 
 // The PostgreSQL page queries of grep: candidate scope and keyset pages.
@@ -20,14 +19,13 @@ type PageBuilder = Pick<Tx, 'select'>;
 type Counted = ReturnType<typeof pageWindow>;
 
 /**
- * Where-clause of the candidate query: edition scope, optional path scope, masking,
+ * Where-clause of the candidate query: edition scope, optional path scope,
  * and (only when narrowable) the PostgreSQL regex over the whole body. Narrowing reads
  * `collection_search_text`, so it exists only for an indexed edition.
  */
 export function buildCandidateWhere(
   ref: EditionRef,
   scope: string,
-  maskedDocumentIds: ReadonlySet<string>,
   narrowing:
     { readonly source: string; readonly operator: '~' | '~*' } | undefined,
 ): SQL | undefined {
@@ -37,7 +35,6 @@ export function buildCandidateWhere(
     scope === ''
       ? undefined
       : sql`(${path} = ${scope} OR starts_with(${path}, ${`${scope}/`}))`,
-    maskedOut(collectionDocumentVersion.documentId, maskedDocumentIds),
     narrowing === undefined
       ? undefined
       : sql`${collectionSearchText.text} ${sql.raw(narrowing.operator)} ${narrowing.source}`,
@@ -101,7 +98,7 @@ export function buildOnDemandPageQuery(page: PageBuilder, q: PageQuery) {
 }
 
 /**
- * The page statement: the keyset-ordered `size` rows (masking and scope already in
+ * The page statement: the keyset-ordered `size` rows (scope already in
  * `where`) with a running byte total over that order; rows are kept while the total is
  * within the budget, plus always the first. Only ids, path, size and the body id travel
  * through the limit and the window; the body text is joined for the kept rows alone, so
