@@ -1,15 +1,6 @@
-// Fakes of the Library's documents and passages, for the specs of both Library services.
-import type { createLibraryServices } from '@offscreen/library';
+// The documents and passages the specs of Story Play's LibraryService read, held in memory.
+import { MemoryLibraryReading } from '@offscreen/library/testing';
 import type { LibraryService } from '../../src/library/library.service.js';
-
-/** A version of a document: what the edition it began at wrote. */
-interface Version {
-  readonly id: string;
-  readonly path: string;
-  readonly from: number;
-  /** Null when the version is a removal; undefined when its text cannot be read. */
-  readonly text?: string | null;
-}
 
 export const OWN = 'own-library';
 
@@ -17,12 +8,10 @@ export const LORE = 'lore-library';
 
 export const STORY = 'story';
 
-const gone = { kind: 'not_available' } as const;
-
 export const settled = <T>(value: T) => Promise.resolve(value);
 
 /** Documents over three editions: two that change, two that do not, and one whose text is lost. */
-const LIBRARIES: Readonly<Record<string, readonly Version[]>> = {
+const LIBRARIES = {
   [OWN]: [
     { id: 'bell', path: 'notes/bell.md', from: 0, text: 'A bell.' },
     { id: 'bell', path: 'notes/bell.md', from: 2, text: '\nIt rings.\nTwice.' },
@@ -35,132 +24,8 @@ const LIBRARIES: Readonly<Record<string, readonly Version[]>> = {
   [LORE]: [{ id: 'tides', path: 'tides.md', from: 0, text: 'Low at noon.' }],
 };
 
-const versionIdOf = ({ id, from }: Version) => `${id}@${String(from)}`;
-
-/** The document's version live at the edition. */
-const liveAt = (library: string, edition: number) => {
-  const live = new Map<string, Version>();
-  for (const version of LIBRARIES[library] ?? []) {
-    if (version.from <= edition) {
-      live.set(version.id, version);
-    }
-  }
-  return [...live.values()]
-    .filter(({ text }) => text !== null)
-    .sort((a, b) => (a.path < b.path ? -1 : 1));
-};
-
-const summaryOf = (version: Version) => ({
-  documentId: version.id,
-  versionId: versionIdOf(version),
-  path: version.path,
-  title: version.id,
-  mediaType: 'text/markdown',
-  labels: [],
-  utf8Bytes: 1,
-  digest: `digest of ${versionIdOf(version)}`,
-});
-
-/** Pages of `size` documents, so that every read has to follow them. */
-const pageOf = (documents: readonly Version[], after: string | undefined) => {
-  const left = documents.filter(
-    ({ path }) => after === undefined || path > after,
-  );
-  const page = left.slice(0, 2);
-  const last = page.at(-1);
-  return {
-    kind: 'ok' as const,
-    documents: page.map(summaryOf),
-    ...(left.length > page.length && last && { nextAfterPath: last.path }),
-  };
-};
-
-export const reading: Parameters<typeof createLibraryServices>[0]['reading'] = {
-  listDocumentsAt: (_tx, { ref, afterPath }) =>
-    settled(
-      ref.collectionId in LIBRARIES
-        ? pageOf(liveAt(ref.collectionId, ref.edition), afterPath)
-        : gone,
-    ),
-  listDocumentsByPathAt: (_tx, { ref, path, pathPrefix = '', afterPath }) =>
-    settled(
-      ref.collectionId in LIBRARIES
-        ? pageOf(
-            liveAt(ref.collectionId, ref.edition).filter(
-              (d) =>
-                d.path.startsWith(pathPrefix) &&
-                (path === undefined || d.path === path),
-            ),
-            afterPath,
-          )
-        : gone,
-    ),
-  readDocumentAt: (_tx, { ref, documentId, versionId }) => {
-    const found = liveAt(ref.collectionId, ref.edition).find(
-      (d) => d.id === documentId && versionIdOf(d) === versionId,
-    );
-    return settled(
-      typeof found?.text === 'string'
-        ? {
-            kind: 'ok',
-            ...summaryOf(found),
-            text: found.text,
-            utf16Length: found.text.length,
-          }
-        : gone,
-    );
-  },
-  // Newest first, one version a page.
-  readDocumentHistory: (_tx, ref, documentId, options) => {
-    const { beforeEdition } = options;
-    const all = (LIBRARIES[ref.collectionId] ?? []).filter(
-      ({ id }) => id === documentId,
-    );
-    const versions = all.filter(
-      ({ from, text }) =>
-        text !== null &&
-        from <= ref.edition &&
-        from < (beforeEdition ?? Infinity),
-    );
-    const newest = versions.at(-1);
-    return settled(
-      newest === undefined && beforeEdition === undefined
-        ? gone
-        : {
-            kind: 'ok',
-            versions: newest
-              ? [
-                  {
-                    documentId,
-                    versionId: versionIdOf(newest),
-                    fromEdition: newest.from,
-                    toEdition: all[all.indexOf(newest) + 1]?.from ?? null,
-                    path: newest.path,
-                    title: newest.id,
-                  },
-                ]
-              : [],
-            ...(newest &&
-              versions.length > 1 && { nextBeforeEdition: newest.from }),
-          },
-    );
-  },
-  readEditionChanges: (_tx, { collectionId, edition }) =>
-    settled(
-      collectionId in LIBRARIES && edition > 0
-        ? {
-            kind: 'ok',
-            changes: [
-              {
-                documentId: 'map',
-                before: { versionId: 'map@1', path: 'places/map.md' },
-                after: null,
-              },
-            ],
-          }
-        : gone,
-    ),
-};
+/** Pages of two documents, whatever is asked, so that every read has to follow them. */
+export const reading = new MemoryLibraryReading(LIBRARIES, 2);
 
 const EDITIONS: Readonly<Record<number, number | null>> = { 1: 1, 2: 2, 3: 3 };
 

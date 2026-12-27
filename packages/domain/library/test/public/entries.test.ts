@@ -1,42 +1,61 @@
-// Specification of LIB-29: what each built entry loads. Node's own resolve hook records it, so
-// this file imports nothing of the package: a module already loaded is not resolved again.
+// Specification of LIB-29: what each built entry loads. The static imports of the built files are
+// followed through the workspace packages by reading them: nothing is run, so the time does not
+// grow with the libraries behind them.
 import assert from 'node:assert/strict';
-import { createRequire, registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
-const load = createRequire(import.meta.url);
+// `from '…'` of an import or re-export, and `import '…'`, as the compiler writes them.
+const IMPORTED =
+  /^(?:import|export)\s(?:[\w\s{},*$]*?\sfrom\s)?\s*['"]([^'"]+)['"]/gm;
 
-/** Every module Node loads for one of the built entries. */
-const loadedBy = (entry: string) => {
-  const loaded: string[] = [];
-  const hooks = registerHooks({
-    resolve(specifier, context, next) {
-      const result = next(specifier, context);
-      loaded.push(result.url);
-      return result;
-    },
-  });
-  try {
-    // Node's own loader, which the hook sees; `import` here would go through Vite's.
-    load(entry);
-  } finally {
-    hooks.deregister();
+/** What a built entry reaches: every specifier, and every file of this workspace. */
+const reachedBy = (entry: string) => {
+  const specifiers = new Set<string>();
+  const files = new Set([fileURLToPath(new URL(entry, import.meta.url))]);
+  // A set visits what is added while it is walked, and each file once.
+  for (const file of files) {
+    for (const [, specifier = ''] of readFileSync(file, 'utf8').matchAll(
+      IMPORTED,
+    )) {
+      specifiers.add(specifier);
+      if (/^(\.|@offscreen\/)/.test(specifier)) {
+        files.add(createRequire(file).resolve(specifier));
+      }
+    }
   }
-  return loaded;
+  return { specifiers: [...specifiers], files: [...files] };
 };
 
 // Agents and its model SDK. Zod and Mastra are no sign of it: Document Collections, whose rules
 // `.` loads, brings both.
-const ofAgents = (url: string) => /\/(ai\/agents|node_modules\/ai)\//.test(url);
+const ofAgents = (specifier: string) =>
+  /^(@offscreen\/agents|ai)(\/|$)/.test(specifier);
 
 test('LIB-29 loading `.` loads nothing of Agents, which `./agent-tools` does load', () => {
-  const main = loadedBy('../../dist/src/index.js');
-  const tools = loadedBy('../../dist/src/agent-tools/index.js');
+  const main = reachedBy('../../dist/src/index.js');
+  const tools = reachedBy('../../dist/src/agent-tools/index.js');
 
-  // Seeing the service shows that the hook saw what the entry imports, not a cached entry.
+  // Seeing the service shows that the walk followed what the entry imports.
   assert.ok(
-    main.some((url) => url.endsWith('/reading/library-reading.service.js')),
+    main.files.some((file) =>
+      file.endsWith('/reading/library-reading.service.js'),
+    ),
   );
-  assert.deepEqual(main.filter(ofAgents), []);
-  assert.ok(tools.some(ofAgents));
+  assert.deepEqual(main.specifiers.filter(ofAgents), []);
+  assert.ok(tools.specifiers.some(ofAgents));
+});
+
+test('LIB-42 neither `.` nor `./agent-tools` loads the reads in memory, which `./testing` does load', () => {
+  const inMemory = (file: string) =>
+    file.includes('/library/dist/src/testing/');
+
+  for (const entry of ['index.js', 'agent-tools/index.js']) {
+    const { files } = reachedBy(`../../dist/src/${entry}`);
+    assert.deepEqual(files.filter(inMemory), [], entry);
+  }
+  const testing = reachedBy('../../dist/src/testing/index.js');
+  assert.ok(testing.files.some(inMemory));
 });

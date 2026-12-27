@@ -1,29 +1,17 @@
-// A Library's live documents as Document Collections lists them, for the Library's own check.
-import type { createLibraryServices, LiveDocument } from '@offscreen/library';
+// A Library's live documents as a check is given them: by path, over the Library's reads in memory.
+import type { LiveDocument } from '@offscreen/library';
+import { MemoryLibraryReading } from '@offscreen/library/testing';
 
-type Reading = Parameters<typeof createLibraryServices>[0]['reading'];
-
-const unasked = () => {
-  throw new Error('a check asked for more than the list of documents');
-};
-
+/** The reads of the Library of that id, which holds these documents; none has a text to read. */
 export const libraryOver = (
+  libraryId: string,
   live: ReadonlyMap<string, LiveDocument>,
-): Reading => ({
-  listDocumentsAt: () =>
-    Promise.resolve({
-      kind: 'ok',
-      documents: [...live].map(([path, document]) => ({
-        ...document,
-        path,
-        title: path,
-        mediaType: 'text/plain',
-        labels: [],
-        utf8Bytes: 1,
-      })),
-    }),
-  listDocumentsByPathAt: unasked,
-  readDocumentAt: unasked,
-  readDocumentHistory: unasked,
-  readEditionChanges: unasked,
-});
+) =>
+  new MemoryLibraryReading({
+    [libraryId]: [...live].map(([path, { documentId, ...held }]) => ({
+      ...held,
+      id: documentId,
+      path,
+      from: 0,
+    })),
+  });

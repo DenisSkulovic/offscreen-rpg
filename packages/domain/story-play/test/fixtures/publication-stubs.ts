@@ -214,7 +214,7 @@ export function stubbed(given: Case = {}) {
   };
   // The Library's own check and commit, over the documents and editions given here.
   const { changes } = createLibraryServices({
-    reading: libraryOver(given.live ?? new Map()),
+    reading: libraryOver(LIBRARY, given.live ?? new Map()),
     managed,
   });
   return {

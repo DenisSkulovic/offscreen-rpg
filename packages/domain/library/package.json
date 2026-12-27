@@ -11,6 +11,10 @@
     "./agent-tools": {
       "types": "./dist/src/agent-tools/index.d.ts",
       "default": "./dist/src/agent-tools/index.js"
+    },
+    "./testing": {
+      "types": "./dist/src/testing/index.d.ts",
+      "default": "./dist/src/testing/index.js"
     }
   },
   "scripts": {

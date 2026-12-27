@@ -3,6 +3,7 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import * as root from '@offscreen/library';
 import * as agentTools from '@offscreen/library/agent-tools';
+import * as testing from '@offscreen/library/testing';
 import { reading } from '../fixtures/editions.js';
 
 // Post-build check of the public surface through the package's own export map.
@@ -26,6 +27,10 @@ test('LIB-14 the factory gives the services `reading` and `changes`', () => {
 
 test('LIB-29 `./agent-tools` exposes exactly the factory of the tools', () => {
   assert.deepEqual(Object.keys(agentTools), ['createLibraryTools']);
+});
+
+test('LIB-42 `./testing` exposes exactly the reads in memory', () => {
+  assert.deepEqual(Object.keys(testing), ['MemoryLibraryReading']);
 });
 
 const argumentsOf = z.object({
