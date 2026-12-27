@@ -130,13 +130,13 @@ Product prose explains the participant or operator promise, agency, consequences
 | A cross-package route                    | Nearest source map, linking the contract                          |
 | Non-obvious local invariant              | Comment beside the governing code                                 |
 | Repeated operating mistake               | The existing agent rule or skill; one policy owner                |
-| Human decision, alternatives and handoff | Session minutes; promote lasting meaning separately               |
+| Human decision, alternatives and handoff | Hand-off note on the issue; promote lasting meaning separately    |
 
 Find the existing owner before creating one. An initiative needs its brief (`INITIATIVE.md`); the [process model](../../WORKFLOW.md#work-items) defines it.
 
 ## Keep the entry cheap
 
-The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; QUEUE alone selects global work ([work items](../../WORKFLOW.md#work-items)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Session continuity follows [session minutes](session-minutes.md); history may record chronological corrections, unlike current instructions.
+The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; QUEUE alone selects global work ([work items](../../WORKFLOW.md#work-items)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Continuity between sessions follows [hand-off notes](session-minutes.md); history may record chronological corrections, unlike current instructions.
 
 ## Fresh-context discovery
 

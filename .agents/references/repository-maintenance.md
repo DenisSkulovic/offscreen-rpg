@@ -61,7 +61,7 @@ It is an owner-requested investigation. It is not a CI gate, a quota, a standing
      - whether further evidence or an owner decision is needed.
    - Separate confirmed defects from suspicious volume, justified complexity and unclassified mass.
    - Report the actual sample coverage and what was omitted. Never invent a quality percentage or a savings figure.
-   - Summarize the main findings in the owning design proposal or the relevant session minutes, not in a new registry. For significant readability decisions, show the owner representative code with before-and-after alternatives.
+   - Summarize the main findings in the owning design proposal or the relevant issue, not in a new registry. For significant readability decisions, show the owner representative code with before-and-after alternatives.
 6. **Act proportionately.**
    - Route confirmed problems to their existing owner as an issue, and avoid duplicates.
    - Do not pause unrelated delivery for a volume warning.

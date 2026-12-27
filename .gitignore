@@ -33,7 +33,7 @@ playwright-report/
 *.tsbuildinfo
 next-env.d.ts
 # Private runtime data and scratch work
-# Track work records; keep local scratch under work/ and session prose bulk ignored.
+# Track work records; keep local scratch under work/ ignored.
 work/*
 !work/README.md
 !work/QUEUE.md
@@ -48,15 +48,6 @@ work/*
 !work/archive/**
 !work/ledger/
 !work/ledger/**
-!work/sessions/
-work/sessions/*
-!work/sessions/README.md
-# Track dated session entries; keep other session payloads ignored.
-!/work/sessions/entries/
-/work/sessions/entries/*
-!/work/sessions/entries/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
-/work/sessions/entries/*/*
-!/work/sessions/entries/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/[a-z0-9]*--*--*.md
 data/
 saves/
 *.log

@@ -63,4 +63,4 @@ Next: exact acceptance, planning or permission condition
 Usage: measured cost and time, or unknown
 ```
 
-Record session minutes as the [session minutes rule](../rules/session-minutes.md) requires.
+Leave a hand-off note as the [hand-off rule](../rules/session-minutes.md) requires.

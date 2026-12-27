@@ -33,7 +33,7 @@
     "test:e2e:coverage": "E2E_COVERAGE=1 pnpm --filter @offscreen/web test:e2e",
     "test:e2e:root": "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && vitest run --project=e2e",
     "coverage": "pnpm -s test:unit && pnpm -s test:unit:root && node scripts/repo-tools/check-coverage.ts",
-    "repo:snapshot": "mkdir -p out && git archive --format=zip -o out/offscreen-snapshot.zip HEAD . \":(exclude)work/archive\" \":(exclude)work/sessions\"",
+    "repo:snapshot": "mkdir -p out && git archive --format=zip -o out/offscreen-snapshot.zip HEAD . \":(exclude)work/archive\"",
     "docs:links": "remark . --frail --quiet --no-stdout",
     "docs:check": "pnpm docs:links && pnpm check:work && vitest run --project=check && pnpm check:trace --target origin/main && pnpm agents:lint",
     "agents:lint": "agnix .",

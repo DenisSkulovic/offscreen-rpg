@@ -87,7 +87,7 @@ Subscription usage bars are not API prices.
 
 ## Sessions and evidence
 
-- **Continuity:** [session minutes](rules/session-minutes.md) keep significant owner statements and decisions across sessions. They are context, not requirements or permission.
+- **Continuity:** [hand-off notes](rules/session-minutes.md) keep significant owner statements and decisions across sessions. They are context, not requirements or permission.
 - **Roles:** [roles](references/roles.md) helps choose specialist roles and shapes handoffs. A subagent or independent session costs context and grants no permission. A native read-only critic does not replace an independent review context when one is required.
 - **Revision identity:** for substantial investigations, designs, reviews and writes:
   - name the branch and full HEAD SHA you inspected;

@@ -11,7 +11,6 @@ work/
   backlog/          deferred work items, each with a reason and a trigger to revisit
   archive/          closed work items awaiting reconciliation and pruning
   ledger/           the closure ledger: one line per closed item and its Git locator
-  sessions/         session logs for resuming work
 ```
 
 **A work item lives inside its parent.** Only a top-level item, one with no parent, sits directly under `open/`, `backlog/` or `archive/`. Every level above the issue is optional, so a standalone issue or design proposal is a top-level item too.
@@ -64,5 +63,5 @@ Standing is summarized here; each record owns the detail.
 
 ## Elsewhere
 
-- [Selection](QUEUE.md) · [backlog](backlog/README.md) · [archive](archive/README.md) · [ledger](ledger/) · [sessions](sessions/README.md)
+- [Selection](QUEUE.md) · [backlog](backlog/README.md) · [archive](archive/README.md) · [ledger](ledger/)
 - What is demonstrated today: [STATUS](../STATUS.md). Strategy and priority: [ROADMAP](../ROADMAP.md).
