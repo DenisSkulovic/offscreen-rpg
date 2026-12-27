@@ -246,7 +246,7 @@ Documents **at hand** are those that the next step is given in full.
 - **SP-294** Refused is also whatever the Library finds wrong in the paths of the changes and in the edition they would make ([LIB-34, LIB-36](../library/REQUIREMENTS.md#checking-and-saving-changes)). (for SP-P8)
 - **SP-295** A file that the Library finds to be a copy ([LIB-35](../library/REQUIREMENTS.md#checking-and-saving-changes)) is refused, naming the document that holds its text.
   Without it, the Storyteller would not know what to publish instead, and could work from the wrong one. (for SP-P6)
-- **SP-296** A proposal that changes no document of the Library is accepted, and its passage is published with the edition the Library stands at ([LIB-39](../library/REQUIREMENTS.md#checking-and-saving-changes)). (for SP-P8)
+- **SP-296** A document published at its own path with its text unchanged changes nothing, and is accepted; a passage that changes nothing else keeps the Library's edition ([LIB-39](../library/REQUIREMENTS.md#checking-and-saving-changes)). (for SP-P8)
 - **SP-297** When a missing workspace file has the path of a Library document, the refusal says that the document is already there and stays unless a changed text is published. (for SP-P8)
 - **SP-298** The passage is kept by itself and is no Library document: publishing the passage's file, or a text equal to the passage, is refused with that reason.
   Without it, the Storyteller would find the same text twice, as a passage and as a note. (for SP-P6)

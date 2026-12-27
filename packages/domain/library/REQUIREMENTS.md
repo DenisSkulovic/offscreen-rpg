@@ -34,7 +34,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | `reading.readVersion`, `findEditionVersions`                                            | methods  | LIB-9, LIB-10    |
 | `reading.findDocument`, `reading.readText`                                              | methods  | LIB-11, LIB-12   |
 | `reading.readChanges`                                                                   | method   | LIB-13           |
-| `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-40 |
+| `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41 |
 | `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32   |
 | `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36 |
 | `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13    |
@@ -104,7 +104,8 @@ None: the package reads no setting; what it reads arrives with each call.
 - **LIB-36** Where a check finds no such problem and every entry has its text, it also names what Document Collections refuses in the edition a commit would make, a title or a limit of a batch among them (DC-85, DC-86). (for LIB-P5)
 - **LIB-37** A commit saves the changes as one edition of the Library, and answers its number. (for LIB-P5)
 - **LIB-38** In that edition a new path holds a new plain text document, titled by the last part of the path, a published path that has a document revises it, and a removed path holds none. (for LIB-P5)
-- **LIB-39** A commit of changes that leave every document as it was makes no edition, and answers the current one. (for LIB-P5)
+- **LIB-39** A commit that publishes only documents with the text they have at their paths, and removes none, makes no edition and answers the current one. (for LIB-P5)
+- **LIB-41** A commit with nothing to publish or remove makes an edition that holds what the current one holds ([DC-34](../../platform/document-collections/REQUIREMENTS.md#managed-collections)). (for LIB-P5)
 - **LIB-40** If Document Collections refuses the edition or does not commit it, the commit fails, and nothing is saved. (for LIB-P5)
 
 ### What the package gives out
@@ -140,7 +141,7 @@ Library is three services ([what this section is](../../../.agents/rules/service
 | ----------------------- | ----------------------------------------------------- | ------------------------------ | ---------------- | ----------------------------------------------------------------------- |
 | `LibraryReadingService` | Reads a Library as it stood at an edition             | LIB-1, LIB-4 to LIB-13, LIB-15 | none             | Who may read, and which edition a reader is at                          |
 | `LibraryToolsService`   | Answers the Storyteller's four tools over a scope     | LIB-18 to LIB-24, LIB-26       | `LibraryReading` | Which editions are in the scope                                         |
-| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-40               | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
+| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41               | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
 
 `LibraryToolsService` has four constructor dependencies: `documents` lists and reads for a model, `search` compares words, `reading` finds a document and its history, and `snapshot` gives each call one state.
 
