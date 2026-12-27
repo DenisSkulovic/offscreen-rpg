@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
+import { onTestFinished, test, vi } from 'vitest';
 import { context, propagation, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
@@ -283,6 +283,64 @@ test('WRK-13 WRK-39: each unit is observed with its wait, its trace and how it e
   );
   assert.equal(stopped?.value, 1);
 });
+
+/** The timers of one case, moved by hand, and a count of the heartbeats of its Activity. */
+function heartbeats(heartbeatTimeoutMs: number | undefined) {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const heartbeat = vi.fn<() => void>();
+  return { heartbeat, attempt: { heartbeatTimeoutMs, heartbeat } };
+}
+
+test.each([
+  { limitMs: 30_000, expected: 6 },
+  { limitMs: 2_400, expected: 75 },
+])(
+  'WRK-87: an Activity with a limit of $limitMs ms gets $expected heartbeats in 30 s, and none after it',
+  async ({ limitMs, expected }) => {
+    const { activity } = await opened(`limit-${String(limitMs)}`);
+    const { heartbeat, attempt } = heartbeats(limitMs);
+    await activity(attempt)(() => {
+      vi.advanceTimersByTime(30_000);
+      return Promise.resolve();
+    });
+    assert.equal(heartbeat.mock.calls.length, expected);
+    assert.equal(vi.getTimerCount(), 0, 'the heartbeats end with the handler');
+  },
+);
+
+test('WRK-87: a handler that fails gets heartbeats until it fails, and its error is passed on', async () => {
+  const { activity } = await opened('failed-beats');
+  const { heartbeat, attempt } = heartbeats(6_000);
+  const thrown = new Error('the work failed');
+  await assert.rejects(
+    activity(attempt)(() => {
+      vi.advanceTimersByTime(3_000);
+      return Promise.reject(thrown);
+    }),
+    (error) => error === thrown,
+  );
+  assert.equal(heartbeat.mock.calls.length, 3);
+  assert.equal(vi.getTimerCount(), 0);
+});
+
+test.each([0, undefined])(
+  'WRK-88: an Activity whose limit is reported as %s gets no heartbeat',
+  async (limitMs) => {
+    const { activity } = await opened(`no-limit-${String(limitMs)}`);
+    const { heartbeat, attempt } = heartbeats(limitMs);
+    // Counted and not run: a heartbeat every 0 ms would never let the clock move on.
+    let timers: number | undefined;
+    await activity(attempt)(() => {
+      timers = vi.getTimerCount();
+      return Promise.resolve();
+    });
+    assert.equal(timers, 0);
+    assert.equal(heartbeat.mock.calls.length, 0);
+  },
+);
 
 test.todo(
   'WRK-59: a Workflow passes the trace context it was started with on to each Activity it schedules',

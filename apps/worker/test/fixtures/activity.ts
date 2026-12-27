@@ -21,6 +21,9 @@ export interface Attempt {
   readonly scheduleToClose?: number;
   readonly scheduledAgoMs?: number;
   readonly cancellation?: Cancellation;
+  /** Temporal reports 0 where the Workflow set no heartbeat limit. */
+  readonly heartbeatTimeoutMs?: number | undefined;
+  readonly heartbeat?: () => void;
 }
 
 export const POLICY: RetryPolicy = {
@@ -39,6 +42,8 @@ export function activityContext({
   scheduleToClose = 0,
   scheduledAgoMs = waitedMs,
   cancellation,
+  heartbeat = () => undefined,
+  ...limit
 }: Attempt = {}): ActivityContext {
   return stub<ActivityContext>({
     info: stub<ActivityInfo>({
@@ -50,7 +55,10 @@ export function activityContext({
       scheduledTimestampMs: now - scheduledAgoMs,
       scheduleToCloseTimeoutMs: scheduleToClose,
       retryPolicy: policy,
+      heartbeatTimeoutMs:
+        'heartbeatTimeoutMs' in limit ? limit.heartbeatTimeoutMs : 0,
     }),
+    heartbeat,
     cancellationDetails:
       cancellation && new ActivityCancellationDetails(cancellation),
   });
