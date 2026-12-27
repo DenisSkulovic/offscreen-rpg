@@ -165,6 +165,23 @@ describe('Entry', () => {
     );
   });
 
+  test('AH-44 AGENTS.md links the GitHub issues rule, and the template has the headings the rule names', () => {
+    const rule = '.agents/rules/github-issues.md';
+    const template = '.github/ISSUE_TEMPLATE/work-item.md';
+    assert.ok(linkedPages('AGENTS.md').includes(rule), `no link to ${rule}`);
+    const text = source(rule)
+      .split(/^## /m)
+      .find((section) => section.startsWith('How an issue is written'));
+    const named = [...(text ?? '').matchAll(/^\| \*\*([^*]+)\*\* /gm)].map(
+      (match) => match[1],
+    );
+    assert.ok(named.length > 0, 'the rule names no headings');
+    assert.deepEqual(
+      [...source(template).matchAll(/^## (.+)$/gm)].map((match) => match[1]),
+      named,
+    );
+  });
+
   test('AH-2 every client is led to AGENTS.md', () => {
     assert.match(source('CLAUDE.md'), /^@AGENTS\.md$/m);
     assert.match(source('.github/copilot-instructions.md'), /AGENTS\.md/);
