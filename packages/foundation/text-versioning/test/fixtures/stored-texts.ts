@@ -8,8 +8,7 @@ import { calculateDigest } from '../../src/encoding/content.rules.js';
 import { DEFAULT_ADMISSION } from '../../src/encoding/frame.types.js';
 import { TextEncodingService } from '../../src/encoding/text-encoding.service.js';
 import { createTextEncoding } from '../../src/text-encoding.module.js';
-import { StoredTextRepository } from '../../src/store/stored-text.repository.js';
-import { TextStoreService } from '../../src/store/text-store.service.js';
+import type { TextStoreService } from '../../src/store/text-store.service.js';
 import type {
   ChainRow,
   PreparedText,
@@ -186,6 +185,12 @@ export async function makeCorruptRows() {
   const [erasedRoot, erasedDelta] = await makeChainRows(texts, erased);
   return {
     ids: [good, badDigest, broken[1], erased[1]] as const,
+    answers: [
+      { id: good, state: 'present', text: 'fine' },
+      { id: badDigest, state: 'corrupt' },
+      { id: broken[1], state: 'corrupt' },
+      { id: erased[1], state: 'corrupt' },
+    ],
     rows: [
       ...withTarget(good, [must(goodRow)]),
       ...withTarget(badDigest, [
@@ -424,32 +429,47 @@ export const ILL_FORMED_EDITS = [
   { which: 'base text', text: 'fine', base: 'lone \ud800' },
 ];
 
-export function setup({
-  encoding = new TextEncodingService(DEFAULT_ADMISSION),
-}: {
-  encoding?: ConstructorParameters<typeof TextStoreService>[1];
-} = {}) {
-  const textStoreService = new TextStoreService(
-    new StoredTextRepository(),
-    encoding,
-  );
-  return { textStoreService, encoding };
+export const SIZED_DELTAS = [
+  { deltaBytes: 99, fullTexts: [] },
+  { deltaBytes: 100, fullTexts: ['x'.repeat(400)] },
+];
+
+/** A server that refuses the read of stored texts with this error. */
+export function makeRefusingDatabase(refused: Error): ScriptedDatabase {
+  return scriptedDatabase([
+    { statement: 'stored_text', answer: refused, times: 1 },
+  ]);
+}
+
+/** A server that takes one erasure of the scope: its mark, then its texts. */
+export function makeEraseDatabase(): ScriptedDatabase {
+  return scriptedDatabase([
+    { statement: 'INSERT INTO text_scope', values: [SCOPE_ID], times: 1 },
+    { statement: 'UPDATE stored_text', values: [SCOPE_ID], times: 1 },
+  ]);
+}
+
+/** The first word of each query the server took, in order. */
+export function listVerbs(server: ScriptedDatabase) {
+  return server
+    .queries()
+    .map((query) => query.text.trim().split(/\s+/)[0]?.toLowerCase());
 }
 
 export async function read(
+  textStoreService: TextStoreService,
   rows: readonly Record<string, unknown>[],
   ids: readonly string[],
-  given?: Parameters<typeof setup>[0],
 ) {
-  const { textStoreService } = setup(given);
   const { db } = makeReadDatabase(rows);
   return await textStoreService.readTexts(db, SCOPE_ID, ids);
 }
 
 export async function readOne(
+  textStoreService: TextStoreService,
   rows: readonly Record<string, unknown>[],
   id: string,
 ) {
   const { db } = makeReadDatabase(rows);
-  return await setup().textStoreService.readText(db, SCOPE_ID, id);
+  return await textStoreService.readText(db, SCOPE_ID, id);
 }

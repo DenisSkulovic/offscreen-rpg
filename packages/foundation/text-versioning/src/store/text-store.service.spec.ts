@@ -10,10 +10,13 @@ import {
   KEEPING_BASES,
   listFrames,
   listInserts,
+  listVerbs,
   makeBaseRow,
   makeChainAndEmptyRows,
   makeChainRows,
   makeCorruptRows,
+  makeEraseDatabase,
+  makeRefusingDatabase,
   makePutDatabase,
   makeReadDatabase,
   makeScopeDatabase,
@@ -30,7 +33,7 @@ import {
   readInserted,
   REFUSING_BASES,
   SCOPE_ID,
-  setup,
+  SIZED_DELTAS,
   textId,
   UNREADABLE_ROWS,
   withTarget,
@@ -38,6 +41,22 @@ import {
 import { CHAIN_POLICY } from '../encoding/chain-policy.rules.js';
 import { calculateDigest } from '../encoding/content.rules.js';
 import { CodecBusyError } from '../encoding/encoding.errors.js';
+import { DEFAULT_ADMISSION } from '../encoding/frame.types.js';
+import { TextEncodingService } from '../encoding/text-encoding.service.js';
+import { StoredTextRepository } from './stored-text.repository.js';
+import { TextStoreService } from './text-store.service.js';
+
+function setup({
+  encoding = new TextEncodingService(DEFAULT_ADMISSION),
+}: {
+  encoding?: ConstructorParameters<typeof TextStoreService>[1];
+} = {}) {
+  const textStoreService = new TextStoreService(
+    new StoredTextRepository(),
+    encoding,
+  );
+  return { textStoreService, encoding };
+}
 
 test('TV-28 TV-58 prepareText of a text with no base prepares the full frame, digest and byte length without a database', async () => {
   const { textStoreService, encoding } = setup();
@@ -71,10 +90,7 @@ test.each(PREPARED_EDITS)(
   },
 );
 
-test.each([
-  { deltaBytes: 99, fullTexts: [] },
-  { deltaBytes: 100, fullTexts: ['x'.repeat(400)] },
-])(
+test.each(SIZED_DELTAS)(
   'TV-12 beside a delta of $deltaBytes bytes for 400 of text, the full frames prepared are $fullTexts.length',
   async ({ deltaBytes, fullTexts }) => {
     const encoding = makeSizedDeltaEncoding(deltaBytes);
@@ -121,9 +137,7 @@ test('TV-78 a write leaves the caller to begin and commit', async () => {
 test('TV-81 a read the database refuses rejects with its error', async () => {
   const { textStoreService } = setup();
   const refused = new Error('connection lost');
-  const { db } = scriptedDatabase([
-    { statement: 'stored_text', answer: refused, times: 1 },
-  ]);
+  const { db } = makeRefusingDatabase(refused);
 
   const read = textStoreService.readTexts(db, SCOPE_ID, ['one']);
 
@@ -252,34 +266,23 @@ test('TV-30 TV-34 TV-63 TV-89 putTexts and putText into an erased scope stores t
   expect(values).not.toContain(BASE_ID);
   expect(values).toContain(prepared.digest);
   // The scope exists before its erased mark is read, and both before the texts.
-  expect(
-    server
-      .queries()
-      .map((query) => query.text.trim().split(/\s+/)[0]?.toLowerCase()),
-  ).toStrictEqual(['insert', 'select', 'insert']);
+  expect(listVerbs(server)).toStrictEqual(['insert', 'select', 'insert']);
   const other = makePutDatabase({ erased: true });
   expect(await putOne(textStoreService, other, plain)).toBeUndefined();
 });
 
-test('TV-31 TV-32 TV-64 readTexts decodes a chain root first and reads present texts, including the empty text', async () => {
+test('TV-31 TV-32 TV-64 TV-90 readTexts decodes a chain root first and reads present texts, including the empty text', async () => {
   const { ids, texts, rows } = await makeChainAndEmptyRows();
 
-  const found = await read(rows, ids);
+  const found = await read(setup().textStoreService, rows, ids);
 
   expect(found).toStrictEqual([
     { id: ids[0], state: 'present', text: texts[0] },
     { id: ids[1], state: 'present', text: texts[1] },
   ]);
+  const words = ids.map((id) => readOne(setup().textStoreService, rows, id));
+  await expect(Promise.all(words)).resolves.toStrictEqual(texts);
 });
-
-test.each(['abc', ''])(
-  "TV-90 readText returns the words '%s' of a present text",
-  async (text) => {
-    const rows = withTarget(ID, await makeChainRows([text], [ID]));
-
-    await expect(readOne(rows, ID)).resolves.toBe(text);
-  },
-);
 
 test('TV-31 TV-33 reading no ids and finding no digests issue no statement', async () => {
   const { textStoreService } = setup();
@@ -297,7 +300,7 @@ test('TV-31 TV-65 readTexts answers duplicate ids in input order and an unknown 
   const unknown = textId(9);
   const rows = withTarget(ID, await makeChainRows(['abc'], [ID]));
 
-  const found = await read(rows, [unknown, ID, ID]);
+  const found = await read(setup().textStoreService, rows, [unknown, ID, ID]);
 
   expect(found).toStrictEqual([
     { id: unknown, state: 'missing' },
@@ -312,25 +315,21 @@ test.each(UNREADABLE_ROWS)(
     const [row] = await makeChainRows(['abc'], [ID]);
 
     const rows = withTarget(ID, [{ ...must(row), ...change }]);
-
-    const found = await read(rows, [ID]);
+    const found = await read(setup().textStoreService, rows, [ID]);
 
     expect(found).toStrictEqual([{ id: ID, state }]);
-    await expect(readOne(rows, ID)).resolves.toBeUndefined();
+    await expect(
+      readOne(setup().textStoreService, rows, ID),
+    ).resolves.toBeUndefined();
   },
 );
 
 test('TV-31 TV-66 readTexts reads a text with a wrong digest, a broken chain or an erased base as corrupt, for that id only', async () => {
-  const { ids, rows } = await makeCorruptRows();
+  const { ids, rows, answers } = await makeCorruptRows();
 
-  const found = await read(rows, ids);
+  const found = await read(setup().textStoreService, rows, ids);
 
-  expect(found).toStrictEqual([
-    { id: ids[0], state: 'present', text: 'fine' },
-    { id: ids[1], state: 'corrupt' },
-    { id: ids[2], state: 'corrupt' },
-    { id: ids[3], state: 'corrupt' },
-  ]);
+  expect(found).toStrictEqual(answers);
 });
 
 test('TV-42 TV-77 TV-78 readTexts is one statement on the executor it was given, asking at most 33 rows per chain for many ids', async () => {
@@ -368,10 +367,7 @@ test('TV-33 findLiveTextsByDigest maps each digest the store reports to its id i
 
 test('TV-35 TV-71 eraseScope marks the scope then erases its live texts in two statements and does no codec work', async () => {
   const { textStoreService } = setup();
-  const server = scriptedDatabase([
-    { statement: 'INSERT INTO text_scope', values: [SCOPE_ID], times: 1 },
-    { statement: 'UPDATE stored_text', values: [SCOPE_ID], times: 1 },
-  ]);
+  const server = makeEraseDatabase();
 
   await server.db.transaction((tx) =>
     textStoreService.eraseScope(tx, SCOPE_ID),
@@ -383,7 +379,7 @@ test('TV-35 TV-71 eraseScope marks the scope then erases its live texts in two s
 test.each(MEMO_ROWS)('TV-76 readTexts $order', async ({ make }) => {
   const { ids, texts, rows } = await make();
 
-  const found = await read(rows, ids);
+  const found = await read(setup().textStoreService, rows, ids);
 
   expect(found.map(({ text }) => text)).toStrictEqual(texts);
 });
@@ -393,7 +389,7 @@ test('TV-31 TV-68 readTexts throws CodecBusyError when the codec is full, and re
   const rows = withTarget(ID, await makeChainRows(['abc'], [ID]));
   const held = busy.encodeFull('the only permit');
 
-  const found = read(rows, [ID], { encoding: busy });
+  const found = read(setup({ encoding: busy }).textStoreService, rows, [ID]);
 
   await expect(found).rejects.toThrow(CodecBusyError);
   await held;
