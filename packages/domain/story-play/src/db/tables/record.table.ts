@@ -11,14 +11,12 @@ import {
   text,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { collectionDocument } from '@offscreen/document-collections/db';
 import { story } from '@offscreen/stories/db';
 import { storedText } from '@offscreen/text-versioning/db';
 import { hex64, inList, ts } from './column.table.js';
 import { storyAttempt, storyStep } from './progression.table.js';
 
 export const TOOL_CALL_STATES = ['applied', 'not_invoked', 'unknown'] as const;
-export const DOCUMENT_CLASSES = ['spoiler_sensitive', 'ordinary'] as const;
 
 /** One tool call of an attempt, identified by its effect key. */
 export const storyToolCall = pgTable(
@@ -108,31 +106,6 @@ export const storyWorkspaceRevision = pgTable(
     check(
       'story_workspace_revision_deleted_check',
       sql`deleted = (text_id is null)`,
-    ),
-  ],
-);
-
-/** Unused: nothing writes or reads it. A migration is to drop it. */
-export const storyDocumentClass = pgTable(
-  'story_document_class',
-  {
-    libraryId: uuid('library_id').notNull(),
-    documentId: uuid('document_id').notNull(),
-    class: text('class').notNull(),
-  },
-  (t) => [
-    primaryKey({
-      name: 'story_document_class_pkey',
-      columns: [t.libraryId, t.documentId],
-    }),
-    foreignKey({
-      name: 'story_document_class_document_id_fkey',
-      columns: [t.documentId],
-      foreignColumns: [collectionDocument.id],
-    }).onDelete('restrict'),
-    check(
-      'story_document_class_class_check',
-      inList('class', DOCUMENT_CLASSES),
     ),
   ],
 );
