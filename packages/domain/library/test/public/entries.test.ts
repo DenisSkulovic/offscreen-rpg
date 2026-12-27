@@ -47,3 +47,15 @@ test('LIB-29 loading `.` loads nothing of Agents, which `./agent-tools` does loa
   assert.deepEqual(main.specifiers.filter(ofAgents), []);
   assert.ok(tools.specifiers.some(ofAgents));
 });
+
+test('LIB-42 neither `.` nor `./agent-tools` loads the reads in memory, which `./testing` does load', () => {
+  const inMemory = (file: string) =>
+    file.includes('/library/dist/src/testing/');
+
+  for (const entry of ['index.js', 'agent-tools/index.js']) {
+    const { files } = reachedBy(`../../dist/src/${entry}`);
+    assert.deepEqual(files.filter(inMemory), [], entry);
+  }
+  const testing = reachedBy('../../dist/src/testing/index.js');
+  assert.ok(testing.files.some(inMemory));
+});
