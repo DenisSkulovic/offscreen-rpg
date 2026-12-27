@@ -56,7 +56,6 @@ Standing is summarized here; each record owns the detail.
 | [ENT-PRD-01 Entitlements](open/entitlements/PROPOSAL.md) | Decided 2026-12-10 and written into the requirement sets; next: Story Play and Admin consume it |
 | [Agent observability](open/agent-observability/EPIC.md) (epic) | Boundary A approved ([design](open/agent-observability/WRITER-QUALITY-EVALUATION.md)); OBS-01 to OBS-03 merged; [OBS-06](open/agent-observability/obs-06-local-acceptance/ISSUE.md) open |
 | [TURN-01 each call of a turn is its own step](open/turn-steps/PROPOSAL.md) | Design approved by the owner 2026-12-26; being built, step 8 of 9 |
-| [Component requirements](open/component-requirements/EPIC.md) (epic) | Skill, template, worked example and stubs in place; one issue per unit, not selected |
 | [Strict enforcement](open/strict-enforcement/EPIC.md) (epic) | Baseline approved 2026-12-11 (MONO-REQ-02); MONO-05 Done; [MONO-04A](open/strict-enforcement/mono-04a-restricted-disables/ISSUE.md) Done; [fix inventory](open/strict-enforcement/mono-fix-inventory/ISSUE.md) recorded; MONO-06 next remaining tooling |
 | [Repository health](open/repository-health/EPIC.md) (epic) | In progress; selected 2026-12-19 with D1–D5 approved; HEALTH-01, 02, 06 and 07 done; 03 and 04 next |
 | [TEL-01 telemetry import hook](open/telemetry-import-hook/ISSUE.md) | Proposed 2026-12-25; a started process wraps only the modules that telemetry instruments |

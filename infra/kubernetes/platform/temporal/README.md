@@ -13,4 +13,4 @@ The values and release of Temporal in the [release definition](../../README.md).
 
 ## Known gaps
 
-- Not built here yet: today's source is under [`infra/platform/temporal/`](../../../platform/temporal/README.md) until conformance replaces it ([INFRA-REQ-01](../../../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- Not built here yet: today's source is under [`infra/platform/temporal/`](../../../platform/temporal/README.md) until conformance replaces it ([INFRA-REQ-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).

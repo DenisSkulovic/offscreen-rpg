@@ -10,7 +10,7 @@
 
 ## Outcome
 
-WRK-40 of the [Worker requirements](../../../../apps/worker/REQUIREMENTS.md) is built, and WRK-13 is built for Activities; their specification tests pass. WRK-13 stays marked not built, because Workflow tasks are not covered.
+WRK-40 of the [Worker requirements](../../../../../../apps/worker/REQUIREMENTS.md) is built, and WRK-13 is built for Activities; their specification tests pass. WRK-13 stays marked not built, because Workflow tasks are not covered.
 
 ## Requirements
 

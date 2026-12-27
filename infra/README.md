@@ -13,7 +13,7 @@ The installers in [`platform/`](#infrastructure-toolkit) form an infrastructure 
 
 ## Target
 
-The release is being rebuilt as a cluster-agnostic definition ([INFRA-REQ-01](../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)). Its requirement sets are written; the source below moves into them unit by unit, and the custom installers, `environments/`, `platform/common/` and `verification/` are retired as each is replaced.
+The release is being rebuilt as a cluster-agnostic definition ([INFRA-REQ-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)). Its requirement sets are written; the source below moves into them unit by unit, and the custom installers, `environments/`, `platform/common/` and `verification/` are retired as each is replaced.
 
 | Path | Requirements |
 | --- | --- |

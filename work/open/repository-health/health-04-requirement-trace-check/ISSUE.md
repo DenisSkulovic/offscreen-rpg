@@ -37,7 +37,7 @@ Untraced tests, meaning those with no ID, are reported per unit. They are leads,
   - The check script, reusing the ID grammar `- **PFX-n**`.
   - Its CI step.
   - Unifying the three set names (`REQUIREMENTS.md`, `CONTRACT.md`, README section) to `REQUIREMENTS.md`, if the owner agrees: the check then knows where to look.
-- **Out of scope:** fixing each unit's findings, which are routed per unit to [component requirements](../../component-requirements/EPIC.md) with the [unit reports](../evidence/) as their lists.
+- **Out of scope:** fixing each unit's findings, which are routed per unit to [component requirements](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/EPIC.md) with the [unit reports](../evidence/) as their lists.
 - **Investigated source:** the three unit reports at `e6c836bb8`.
 - **Removed or replaced:** nothing.
 

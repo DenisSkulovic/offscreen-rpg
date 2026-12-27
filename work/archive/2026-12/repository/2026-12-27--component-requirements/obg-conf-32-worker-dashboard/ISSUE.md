@@ -10,7 +10,7 @@
 
 ## Outcome
 
-The panels OBG-32 of the [development Grafana group](../../../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior) asks for are on the Overview dashboard, and every query runs. OBG-32 stays marked not built until a running Worker's data has been shown in them.
+The panels OBG-32 of the [development Grafana group](../../../../../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior) asks for are on the Overview dashboard, and every query runs. OBG-32 stays marked not built until a running Worker's data has been shown in them.
 
 ## Requirements
 

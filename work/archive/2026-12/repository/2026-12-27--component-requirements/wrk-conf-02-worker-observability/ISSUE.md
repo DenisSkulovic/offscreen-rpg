@@ -10,12 +10,12 @@
 
 ## Outcome
 
-WRK-38, WRK-39 and WRK-42 of the [Worker requirements](../../../../apps/worker/REQUIREMENTS.md) are built, and their specification tests pass. WRK-13 and WRK-40 are built except for the gaps below, so they stay marked not built.
+WRK-38, WRK-39 and WRK-42 of the [Worker requirements](../../../../../../apps/worker/REQUIREMENTS.md) are built, and their specification tests pass. WRK-13 and WRK-40 are built except for the gaps below, so they stay marked not built.
 
 ## Requirements
 
 - **Kind of change:** corrective maintenance against the baseline. Those statements are unchanged; their tests judge the result.
-- **Built to:** WRK-13, WRK-38, WRK-39, WRK-40 and WRK-42, with [OBS-8](../../../../packages/foundation/observability/REQUIREMENTS.md#required-behavior) (records written inside an active span carry its ids), and OBG-4, whose interface specification is the Collector's admission configuration.
+- **Built to:** WRK-13, WRK-38, WRK-39, WRK-40 and WRK-42, with [OBS-8](../../../../../../packages/foundation/observability/REQUIREMENTS.md#required-behavior) (records written inside an active span carry its ids), and OBG-4, whose interface specification is the Collector's admission configuration.
 
 ## Changes
 

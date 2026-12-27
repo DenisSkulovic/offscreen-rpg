@@ -17,4 +17,4 @@ The values and release of the Gateway platform in the [release definition](../..
 ## Known gaps
 
 - What is not built is under [defects](REQUIREMENTS.md#defects-to-fix).
-- The superseded source under [`infra/platform/gateway/`](../../../platform/gateway/README.md) is not retired yet ([INFRA-REQ-01](../../../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- The superseded source under [`infra/platform/gateway/`](../../../platform/gateway/README.md) is not retired yet ([INFRA-REQ-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).

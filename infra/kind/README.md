@@ -26,7 +26,7 @@ Images are pushed to `localhost:5001/storyhand-<name>` and deployed by digest. T
 
 ## Known gaps
 
-- KND-4 remains an expected failure until the old Kind image loader under `infra/images/distribution/` and its callers are retired ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- KND-4 remains an expected failure until the old Kind image loader under `infra/images/distribution/` and its callers are retired ([INFRA-REQ-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
 - `secrets.sh` gives the values to `kubectl` as arguments (KND-12), which other programs on the machine can read while it runs.
 - No telemetry export (KND-9) until the collector and the release instance of the observability group exist.
 
