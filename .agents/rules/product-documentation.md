@@ -42,10 +42,10 @@ The eight types, their locations and what each contains and excludes are [DOC-11
 
 | Content found in a product document                                                                       | Its home                                                                                                                                     |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Increment or release scope: what a milestone, first playable, proof of concept or epic includes or defers | [ROADMAP](../../ROADMAP.md) or the epic plan, linking requirement headings                                                                   |
-| Standing: selected, proposed, ratified, accepted, activated, demonstrated, historical                     | Demonstrated capability in [STATUS](../../STATUS.md); unaccepted proposals in issues; only `(not built)` stays                               |
+| Increment or release scope: what a milestone, first playable, proof of concept or epic includes or defers | The milestone or the epic, linking requirement headings                                                                                      |
+| Standing: selected, proposed, ratified, accepted, activated, demonstrated, historical                     | Demonstrated capability in the [README](../../README.md#status); unaccepted proposals in issues; only `(not built)` stays                    |
 | Rationale: why a behavior was chosen, alternatives considered                                             | [Decision records](../../docs/decisions/README.md) (product decisions included) or the design proposal                                       |
-| Evidence: acceptance verdicts, runs, POC records, claim registers, historical links                       | Verification records and evidence; STATUS links them                                                                                         |
+| Evidence: acceptance verdicts, runs, POC records, claim registers, historical links                       | Verification records and evidence                                                                                                            |
 | Mechanism: receipts, keys, leases, queues, schemas, packages, APIs, providers, technology names           | [System requirements](../../docs/system/README.md) or the component requirement set; the product keeps only the promise its user can observe |
 | Visual language: palette, typography, component styling, layout composition                               | The [design system](../../packages/web/design-system/README.md); the product keeps obligations such as "presentation never blocks reading"   |
 | Ideas, deferred features, open questions                                                                  | An issue with the label `later`                                                                                                              |
@@ -59,7 +59,7 @@ The eight types, their locations and what each contains and excludes are [DOC-11
 - **Name the user-observable subject:** "A participant can…", "A story never…", "An operator cannot…". Not "the system", "the worker" or a package.
 - **One home per fact.** Another product document that needs it links the owning heading and does not restate it. The vision's pillars and the glossary's definitions are cited, never paraphrased into rules.
 - **Dependency direction.** A product requirement never defers its meaning to a system or component document. It may name, under _Not required_, that a mechanism belongs to such an owner.
-- **No hedging about standing.** A sentence such as "this is a selected guarantee, not a claim that it plays" signals misplaced standing. Delete it and record the realization in STATUS.
+- **No hedging about standing.** A sentence such as "this is a selected guarantee, not a claim that it plays" signals misplaced standing. Delete it and record the realization where it belongs.
 
 ## Compliance audit
 

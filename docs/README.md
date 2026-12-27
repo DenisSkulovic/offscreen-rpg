@@ -29,5 +29,5 @@ Component requirements live beside each package, in its `REQUIREMENTS.md` ([wher
 | Question | Start here |
 | --- | --- |
 | Where is the code? | [Web](../apps/web/README.md), [API](../apps/api/README.md), [Worker](../apps/worker/README.md), [packages](../packages/README.md), [infrastructure](../infra/README.md) |
-| What is demonstrated today, and what comes next? | [STATUS](../STATUS.md), [ROADMAP](../ROADMAP.md) |
+| What is demonstrated today, and what comes next? | [README](../README.md#status), [milestones](https://github.com/DenisSkulovic/offscreen-rpg/milestones) |
 | Which architecture rules bind new code? | [Architecture laws](../.agents/rules/architecture-boundaries.md) |

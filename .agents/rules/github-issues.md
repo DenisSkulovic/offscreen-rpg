@@ -1,6 +1,6 @@
 # GitHub issues | how work is tracked
 
-**Owns:** what gets an issue, how one is written, labelled, ordered, chosen, worked on, handed over and closed, how the list is kept true, and whose words in it count. **Does not own:** the kinds of work, their states and the Definitions of Ready and Done ([process model](../../WORKFLOW.md#work-items)), what one pull request holds ([pull requests](pull-requests.md)), branches and merging ([Git lifecycle](git-lifecycle.md)), or how work is broken down ([planning](../references/planning.md)).
+**Owns:** what gets an issue, how one is written, labelled, ordered, chosen, where the direction stands, worked on, handed over and closed, how the list is kept true, and whose words in it count. **Does not own:** the kinds of work, their states and the Definitions of Ready and Done ([process model](../../WORKFLOW.md#work-items)), what one pull request holds ([pull requests](pull-requests.md)), branches and merging ([Git lifecycle](git-lifecycle.md)), or how work is broken down ([planning](../references/planning.md)).
 
 **(B) The [issues of this repository](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work.** No file, folder, chat or agent memory plans, queues or logs work beside them. What must stay true after the work is done goes into the specifications, never only into an issue.
 
@@ -82,6 +82,13 @@ GitHub shows the [states](../../WORKFLOW.md#work-items) like this. Nobody writes
 - **"Blocked by"** records a real need: one issue cannot start or be accepted without the result of the other. A preferred order is a sentence in the epic, not a dependency.
 - **An epic closes** when its own "Done when" is met, not merely when its last part closes.
 
+## Direction
+
+- **A [milestone](https://github.com/DenisSkulovic/offscreen-rpg/milestones) is the next step of the product.** Its description says what a participant can do when it is reached and what is left out on purpose. Its issues are what is still missing. It is closed when that is shown, not when it is built.
+- **Few at a time:** the current step, and at most the next. What comes later is an issue with the label `later`.
+- **The owner sets the direction.** An agent creates, changes or closes a milestone only on the owner's word. Being in one does not make an issue chosen.
+- What holds for the product at any time, a limit for example, is a requirement and stands in its specification, not only in a milestone.
+
 ## Choosing work
 
 - **Only the owner chooses.** An agent sets `selected` when the owner has said so in the conversation, and says so in a comment. An issue that is open, ready, labelled or old is not thereby chosen.
@@ -124,6 +131,7 @@ With each [maintenance round](../references/repository-maintenance.md), and when
 - **Every open issue** still describes a real gap, has one kind and an outcome one can test. Correct the text, merge duplicates, close what is done.
 - **`selected`** without a pull request or a comment for two weeks: ask the owner whether it still stands.
 - **`needs decision`:** bring the questions to the owner together, each with a recommendation.
+- **The status section of the README** and the milestones still say what is true.
 - **`later`:** close one only when the owner drops the idea.
 - **Pages:** a page that names an issue still to be done does not name a closed one. Find them with `git grep -nE 'issues/[0-9]+'`.
 
@@ -148,6 +156,7 @@ The repository is public, so everybody reads the issues, and anybody can write o
 | Create a part of an epic     | the same with `--parent <number>`                                                                              |
 | Rewrite the text             | `gh issue view <number> --json body -q .body > <file>`, edit, then `gh issue edit <number> --body-file <file>` |
 | Record a dependency          | `gh issue edit <number> --add-blocked-by <number>`                                                             |
+| See the direction            | `gh api repos/{owner}/{repo}/milestones`, `gh issue list --milestone "<title>"`                                |
 | Put off, or bring back       | `gh issue edit <number> --add-label later`, or `--remove-label later`                                          |
 | Hand over or comment         | `gh issue comment <number> --body-file <file>`                                                                 |
 | Drop one                     | `gh issue close <number> --reason "not planned" --comment "<why>"`                                             |

@@ -165,7 +165,7 @@ This file is the only one always loaded. Load only what the task needs.
 | Looking up a table, its relations and its data, or an API route's input, answer and refusals; before you design, change, call or explain either | Tables: `pnpm -s dev:data query '<sql or \d table>'`, read-only ([see the database](docs/guides/database.md)), with owners in the [information view](docs/architecture/information.md). Routes: `apps/api/openapi.json`, asked with `jq`, never opened whole ([study and try the API](docs/guides/api.md)) |
 | Debugging, explaining runtime behavior, or checking a change in the running system | [Runtime evidence](.agents/rules/runtime-evidence.md), [observe the local system](docs/guides/development-observability.md) |
 | Verification runs or acceptance | [Verification](.agents/rules/verification.md), the target runbook |
-| Selecting work, or unclear authority | [Decision rights](.agents/rules/decision-rights.md), the [open issues](https://github.com/DenisSkulovic/offscreen-rpg/issues) and their label `selected`, [roadmap](ROADMAP.md), [STATUS](STATUS.md) |
+| Selecting work, or unclear authority | [Decision rights](.agents/rules/decision-rights.md), the [open issues](https://github.com/DenisSkulovic/offscreen-rpg/issues), their label `selected` and [milestones](https://github.com/DenisSkulovic/offscreen-rpg/milestones) |
 | Creating, writing, labelling, handing over or closing an issue, or reading one that somebody else wrote | [GitHub issues](.agents/rules/github-issues.md) |
 | An operation issue (run, migration application, experiment) | [Issue workflow](.agents/skills/issue-workflow/SKILL.md) |
 | Initiative supervision | The issue that holds its brief, and its sub-issues ([work items](WORKFLOW.md#work-items)) |

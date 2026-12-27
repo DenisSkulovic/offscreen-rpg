@@ -19,13 +19,13 @@
 | **What it is** | A story co-creation product: an LLM Storyteller that keeps a durable body of knowledge about its world, so the story stays true to itself instead of drifting like a chat window ([vision](docs/product/foundations/vision.md)). |
 | **What it shows** | A production-shaped system (web, API, durable workers, Postgres, object storage, observability, Kubernetes) and an engineering process in which **requirements are the authority, tests are their executable form and code is the artifact**. |
 | **How it was built** | By one engineer directing several AI coding agents (Claude Code, ChatGPT, Cursor) under shared, versioned rules: roles, independent review, evidence and Git discipline ([engineering tour](ENGINEERING.md)). |
-| **Where it stands** | Foundations built and green in CI. The first playable story, end to end, is the next increment. [STATUS](STATUS.md) separates what is demonstrated from what is not. |
+| **Where it stands** | The first continuing story is built and tested end to end with a scripted writer. One real passage with a real model is the next check ([status](#status)). |
 
 ## At a glance
 
 | Workspaces | Production TypeScript | Test code | Test files | Numbered requirements | Decision records |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **39** | **~69k lines** | **~98k lines** | **480+** | **~1,500** in 52 sets | **14** ADRs |
+| **39** | **~69k lines** | **~98k lines** | **480+** | **~1,500** in 52 sets | **16** ADRs |
 
 There is more test code than production code. Every package, app and tool has its own requirement set, and its specification tests name the statements they prove.
 
@@ -55,7 +55,7 @@ flowchart LR
 | **A story belongs to its owner only** | GitHub OAuth through Better Auth, server-side authorization on every read, operator grants and a written [threat model](docs/architecture/threat-model.md). |
 | **Seeing what the system does** | OpenTelemetry traces, logs and metrics, Grafana dashboards and Phoenix traces for agent runs ([telemetry](docs/architecture/concepts/telemetry.md)). |
 | **Architecture that stays clean** | Thin apps over 30+ domain, AI, commerce, platform and web packages. dependency-cruiser, Oxlint, Knip and a structure gate enforce the boundaries in CI ([building blocks](docs/architecture/building-blocks.md)). |
-| **Directing AI agents without losing control** | A versioned agent harness (21 skills, 20 rules), role separation, independent reviews and exact evidence: PASS, FAIL and NOT RUN are different claims ([AGENTS.md](AGENTS.md), [process model](WORKFLOW.md)). |
+| **Directing AI agents without losing control** | A versioned agent harness (21 skills, 35 rules), role separation, independent reviews and exact evidence: PASS, FAIL and NOT RUN are different claims ([AGENTS.md](AGENTS.md), [process model](WORKFLOW.md)). |
 
 ## Architecture
 
@@ -92,16 +92,16 @@ flowchart LR
 
 Why each was chosen: [decision records](docs/decisions/README.md). How the parts fit together: [architecture](docs/architecture/README.md).
 
-## Status, honestly
+## Status
 
 | Demonstrated | Not yet demonstrated |
 | --- | --- |
-| `main` green on every CI check | A full authenticated story across steps (the [first increment](ROADMAP.md)) |
-| A requirement set with specification tests for every unit | Kubernetes release runs and browser journeys on a deployed stack |
-| Platform, API, auth, durable execution, usage and observability foundations | Real GitHub sign-in and funded model calls (CI is provider-free) |
-| Passage illustrations in a browser: funded, durable, privately stored | |
+| `main` green on every CI check, browser journeys of the whole application included | One real passage by a real model, real GitHub sign-in and payments in Stripe's test mode ([issue](https://github.com/DenisSkulovic/offscreen-rpg/issues/161)). CI never calls a paid provider |
+| A signed-in participant begins a story, chooses, and returns to the same history, with the scripted writer | The whole system on Kubernetes: so far only parts of it ran there ([issue](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)) |
+| A requirement set with specification tests for every unit; what the code does not meet yet is marked `(not built)` there | Several participants in one story ([issue](https://github.com/DenisSkulovic/offscreen-rpg/issues/181)) |
+| Illustrations of a passage: funded, durable, privately stored, with the scripted image generator | Real illustrations ([issue](https://github.com/DenisSkulovic/offscreen-rpg/issues/172)) |
 
-Details in [STATUS](STATUS.md).
+**What comes next** is in the [milestones](https://github.com/DenisSkulovic/offscreen-rpg/milestones); what is put off has the label [`later`](https://github.com/DenisSkulovic/offscreen-rpg/issues?q=is%3Aopen+label%3Alater).
 
 ## Explore
 

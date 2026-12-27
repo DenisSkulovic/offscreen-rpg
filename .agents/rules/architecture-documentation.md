@@ -39,7 +39,7 @@ Current is the default and describes the source on `main`; a target needs the la
 
 ## Content that belongs elsewhere
 
-The [technical documentation table](technical-documentation.md#content-that-belongs-elsewhere) applies. In particular: requirements go to their requirement set, reasoning to the decision record, configuration and schemas to the source, commands to runbooks, standing and evidence to work records and STATUS, and planned increments to the epic plan or ROADMAP.
+The [technical documentation table](technical-documentation.md#content-that-belongs-elsewhere) applies. In particular: requirements go to their requirement set, reasoning to the decision record, configuration and schemas to the source, commands to runbooks, standing and evidence to issues and verification records, and planned increments to the epic or its milestone.
 
 ## Compliance audit
 

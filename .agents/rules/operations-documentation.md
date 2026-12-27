@@ -19,7 +19,7 @@ For any piece of operating content, answer these questions in order. The first "
 
 1. **Does it state what must hold** (a guarantee, an invariant, a limit, a rule about what the system or a unit must or must not do)? That is a requirement: system requirements or the unit's requirement set.
 2. **Does it explain structure or a technology choice?** That belongs to the architecture description or a decision record.
-3. **Does it record that something was run, passed, failed, was accepted or was retired?** That belongs to a verification record, an issue or STATUS.
+3. **Does it record that something was run, passed, failed, was accepted or was retired?** That belongs to a verification record or an issue.
 4. **Does it apply to one infrastructure unit only** (install it, configure it, smoke-test it)? Put it in the operating section of that unit's README.
 5. **Does it act on an environment that others rely on, or on state that is not disposable, or does it need authorization beyond working in your own checkout?** Write a runbook.
 6. **Otherwise** it is a guide.
@@ -93,9 +93,9 @@ The runbook router is [DOC-55](../../docs/REQUIREMENTS.md#required-behavior), th
 | An explanation of structure, data flow or a technology choice               | The architecture description or a decision record                                                           |
 | Installing, configuring or smoke-testing one infrastructure unit            | That unit's README, in its operating section                                                                |
 | A fault experiment and what it showed                                       | The [capability catalog](../../infra/verification/CAPABILITIES.md) and verification records                 |
-| PASS, NOT RUN, receipts, acceptance or qualification state                  | Verification records and STATUS; only the Exercised line stays                                              |
+| PASS, NOT RUN, receipts, acceptance or qualification state                  | Verification records and issues; only the Exercised line stays                                              |
 | "Retired", "historical", "do not run" and "previous version" content        | Nowhere: delete it; Git is the history                                                                      |
-| Change, epic or issue IDs, and what an increment delivered                  | Issues, the epic plan or ROADMAP                                                                            |
+| Change, epic or issue IDs, and what an increment delivered                  | Issues and their milestone                                                                                  |
 | An environment that is intended but has no roadmap item or owner            | A GitHub issue                                                                                              |
 | Configuration values and command-flag references                            | The source file or the command's own help                                                                   |
 
