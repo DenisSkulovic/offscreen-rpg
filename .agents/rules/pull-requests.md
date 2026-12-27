@@ -29,7 +29,7 @@ A refactoring that prepares a behavior goes first, as its own issue and pull req
 
 ## Size
 
-**The size is what `pnpm repo:footprint --base <base branch>` prints:** the lines added in the rows for code and config, docs and work records, and the files in every row but generated. Removed lines do not count: they are quick to read.
+**The size is what `pnpm repo:footprint --base <base branch>` prints:** the lines added in the rows for code and config and docs, and the files in every row but generated. Removed lines do not count: they are quick to read.
 
 |                            | Aim for   | Not without the owner's agreement |
 | -------------------------- | --------- | --------------------------------- |
@@ -41,7 +41,7 @@ A refactoring that prepares a behavior goes first, as its own issue and pull req
 - **A mechanical pull request may exceed both** when one sentence describes every edit in it. That sentence, and the command that made the edits when there is one, stand first in its description. An edit that does not fit the sentence does not belong in it.
 - **Tests are not counted in lines but are still read.** When they are more than about three times the code, say why.
 
-**Too small is also a defect.** Every pull request costs the owner a look and a merge. Fixes of one kind in one area that wait together go together, under one sentence that covers them all. A very small one stands alone when it is urgent, when it is risky, or when it belongs to nothing else. A closed issue record or a corrected link never gets its own pull request: it goes with the work it belongs to.
+**Too small is also a defect.** Every pull request costs the owner a look and a merge. Fixes of one kind in one area that wait together go together, under one sentence that covers them all. A very small one stands alone when it is urgent, when it is risky, or when it belongs to nothing else. A corrected link never gets its own pull request: it goes with the work it belongs to.
 
 ## Splitting larger work
 

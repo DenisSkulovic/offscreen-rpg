@@ -507,7 +507,7 @@ None: every outcome is given whole, and what a tool may lose is for its owner to
 - Traces and logs of a turn: the caller, which sees every step and call ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-223).
 - Instructions, input and the meaning of a tool: the caller.
 - What an earlier task said or found: knowledge that outlasts a task is read through tools.
-- Running tools at the same time, streaming, conversations, shortening a long context, handing work to research assistants, approvals, finding tools, MCP and code mode: deferred in the [backlog](https://github.com/DenisSkulovic/offscreen-rpg/issues/165), not withdrawn.
+- Running tools at the same time, streaming, conversations, shortening a long context, handing work to research assistants, approvals, finding tools, MCP and code mode: deferred to the [issue of the agent capabilities](https://github.com/DenisSkulovic/offscreen-rpg/issues/165), not withdrawn.
 
 ## Open questions
 

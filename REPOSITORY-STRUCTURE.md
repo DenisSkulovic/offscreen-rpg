@@ -51,7 +51,7 @@ Requirements live close to the boundary that owns them, as [requirement sets](.a
 | One unit's own requirements (package, app, infrastructure unit or `docs/`) | `REQUIREMENTS.md` in the unit root, in the [one format](.agents/rules/requirement-sets.md), linked from the README's first lines                          |
 | A local invariant of one algorithm                                         | A comment beside the governing code                                                                                                                       |
 | Design rationale and rejected alternatives                                 | `docs/decisions/` or the design proposal                                                                                                                  |
-| The route from the current implementation to the target                    | The issue record or epic plan                                                                                                                             |
+| The route from the current implementation to the target                    | The issue or epic plan                                                                                                                                    |
 | The executable form of one unit's requirements                             | Its specification tests, under the unit's `test/` or beside the source ([tests are specification](.agents/rules/verification.md#tests-are-specification)) |
 | Proof of a run                                                             | `evidence/` and verification records                                                                                                                      |
 
@@ -65,9 +65,9 @@ The coding-agent harness is `AGENTS.md`, `.agents/` and the client adapters. Wha
 
 ## 4. Work is temporary coordination, not product truth
 
-Work is planned and tracked in [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues), not in files. [How we work](WORKFLOW.md#work-items) owns the work items, their states and their labels. Work that is put off has the label `later` and says what would bring it back; do not hide a current blocker there. Placement, Ready, selection and permissions are separate. A closed issue is history: it is not rewritten to match a later procedure.
+Work is planned and tracked in [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues), not in files; the [GitHub issues rule](.agents/rules/github-issues.md) says how. A closed issue is history: it is not rewritten to match a later procedure.
 
-**Branches are not work folders.** See [branch procedure](.agents/references/coordination.md#before-dispatch) for ownership and safe retirement.
+**Branches** are no place to keep work. See [branch procedure](.agents/references/coordination.md#before-dispatch) for ownership and safe retirement.
 
 ## 5. Durable history, evidence, and concluded research
 
@@ -83,7 +83,7 @@ Run receipts and experiments are distinct from proposed design dossiers. Histori
 
 ## 6. Housekeeping procedure by zone
 
-**Read-only triage needs no issue.** Choose one zone and inspect current branch/HEAD, actual contents, owners and inbound references. A lasting new validator or script is an issue. A scheduled cleanup with no lasting diff is an operation issue. A small safe link edit needs no issue record.
+**Read-only triage needs no issue.** Choose one zone and inspect current branch/HEAD, actual contents, owners and inbound references. A lasting new validator or script is an issue. A scheduled cleanup with no lasting diff is an operation issue. A small safe link edit needs no issue.
 
 | Zone                                     | Typical stale signal                                                              | Action                                                                                                       |
 | ---------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -123,7 +123,7 @@ Before an issue closes:
 
 Do **not** place `AUDIT-*.md`, `HANDOFF-*.md`, `ROADMAP-*.md`, `PROGRAM-*.md`, `REVIEW-*.md` or `REMEDIATION-*.md` in the repository. They have no lifecycle there. A sequence across issues belongs in its epic or initiative; an unsettled architectural question in a design proposal; accepted implementation in specific issues; concluded unique evidence in its durable home. Otherwise rely on Git history and delete the loose file after checking backlinks.
 
-**Review clues:** a document claims to be “current” but cites an older branch/SHA; dated override notes or parallel drafts required to determine current meaning (consolidate affected current owners under the [binding root rule](.agents/rules/documentation.md#current-state-not-an-edit-log)); copied issue tables after the issues are Done; a free-floating Markdown in a catalog root; duplicate plans that conflict with an issue record. Inspect owner, current successor, inbound links, unique proof and deletion authorization.
+**Review clues:** a document claims to be “current” but cites an older branch/SHA; dated override notes or parallel drafts required to determine current meaning (consolidate affected current owners under the [binding root rule](.agents/rules/documentation.md#current-state-not-an-edit-log)); copied issue tables after the issues are Done; a free-floating Markdown in a catalog root; duplicate plans that conflict with an issue. Inspect owner, current successor, inbound links, unique proof and deletion authorization.
 
 ## 7. Anti-drift rules for an unfamiliar agent
 
@@ -132,7 +132,7 @@ Do **not** place `AUDIT-*.md`, `HANDOFF-*.md`, `ROADMAP-*.md`, `PROGRAM-*.md`, `
 3. **One canonical home per claim.** Cross-link instead of duplicating. New folders need owner, entrance link, bounded purpose and retirement condition.
 4. **Work items are not permanent encyclopedias.** Their decisions and evidence outlive them, in the proper durable owner.
 5. **No new uncontrolled queue or cemetery.** [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work, put-off work included, and the label `selected` is the only selection. No file or folder lists, plans or queues work beside them.
-6. **Preserve safely and honestly.** Do not mass-move or delete unknown files; don't mark Done just to clear the backlog; do not claim unrun checks passed.
+6. **Preserve safely and honestly.** Do not mass-move or delete unknown files; don't mark Done just to shorten the list; do not claim unrun checks passed.
 7. **A package's inside is specified by the package.** Its requirement set names every folder and file ([file list](.agents/rules/service-structure.md#the-file-list)); this guide does not repeat it, and code that differs from the list is wrong.
 
 ## 8. Inspected tree snapshot (dated evidence, not a second status index)

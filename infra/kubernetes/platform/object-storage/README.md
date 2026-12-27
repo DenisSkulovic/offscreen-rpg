@@ -13,4 +13,4 @@ The values and release of Object storage in the [release definition](../../READM
 
 ## Known gaps
 
-- Not built here yet: today's source is under [`infra/platform/object-storage/`](../../../platform/object-storage/README.md) until conformance replaces it ([INFRA-REQ-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- Not built here yet: today's source is under [`infra/platform/object-storage/`](../../../platform/object-storage/README.md) until conformance replaces it ([issue 176](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)).

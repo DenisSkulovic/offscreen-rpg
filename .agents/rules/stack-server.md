@@ -2,7 +2,7 @@
 
 **Owns:** the repository's conventions for server-side TypeScript: `apps/api`, `apps/worker`, Node packages, HTTP contracts, Temporal workflows and activities, external SDK integrations and process configuration; load it when writing, planning or reviewing any of those. **Does not own:** placement ([architecture boundaries](architecture-boundaries.md)), how a file is written ([TypeScript](typescript.md)), tests ([testing](testing.md)), persistence and Redis ([stack data](stack-data.md)), or the specific contracts in the [system requirements](../../docs/system/README.md), which win over the defaults here.
 
-**Tiers** ([definitions](code-quality.md#convention-tiers)): **B** binding invariant (violation is a finding at the severity its consequence earns), **D** selected project default (deviate only with a stated reason in the design proposal, issue record or PR), **A** advisory pattern.
+**Tiers** ([definitions](code-quality.md#convention-tiers)): **B** binding invariant (violation is a finding at the severity its consequence earns), **D** selected project default (deviate only with a stated reason in the design proposal, issue or PR), **A** advisory pattern.
 
 ## NestJS (`apps/api`)
 

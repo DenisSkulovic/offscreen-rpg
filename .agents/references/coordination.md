@@ -63,4 +63,4 @@ Next: exact acceptance, planning or permission condition
 Usage: measured cost and time, or unknown
 ```
 
-Leave a hand-off note as the [hand-off rule](../rules/session-minutes.md) requires.
+Leave a [hand-over comment](../rules/github-issues.md#handing-over-unfinished-work) when work stops unfinished.

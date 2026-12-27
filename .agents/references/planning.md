@@ -149,4 +149,4 @@ When the assigned designer, tech lead or reviewer cannot write to the repository
 
 The integrator verifies the target branch and affected paths. A moving tip, unrelated commits and nonoverlapping edits in the same file are not reasons to refuse; actual overlap, ambiguity, lost authority or semantic drift are. Preserve unrelated work, apply only authorized edits, run focused checks, commit under policy and report the resulting SHA. An artifact is not integration, approval or permission for live operations.
 
-At a meaningful interruption, leave a [hand-off note](../rules/session-minutes.md) on the issue.
+At a meaningful interruption, leave a [hand-over comment](../rules/github-issues.md#handing-over-unfinished-work) on the issue.

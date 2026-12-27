@@ -2,7 +2,7 @@
 
 Start with [AGENTS.md](AGENTS.md), then the process sections the task needs in [WORKFLOW.md](WORKFLOW.md) and its rules. This adapter covers only how ChatGPT reads and delivers. It does not make ChatGPT the designer, tech lead or reviewer by default: any capable client may hold those roles.
 
-Tech lead work follows [planning](.agents/references/planning.md), including [delivering the whole assignment](.agents/references/planning.md#deliver-the-whole-assignment) and [artifact handoff](.agents/references/planning.md#artifact-handoff). Delegated implementation uses [subtasks](.agents/references/planning.md#subtasks) and [coordination](.agents/references/coordination.md). Write client-neutral issue records and launch prompts unless the owner selects a client. When the owner selects one, adapt only invocation, model routing and native tool mechanics; the issue and its checks stay the same.
+Tech lead work follows [planning](.agents/references/planning.md), including [delivering the whole assignment](.agents/references/planning.md#deliver-the-whole-assignment) and [artifact handoff](.agents/references/planning.md#artifact-handoff). Delegated implementation uses [subtasks](.agents/references/planning.md#subtasks) and [coordination](.agents/references/coordination.md). Write client-neutral issues and launch prompts unless the owner selects a client. When the owner selects one, adapt only invocation, model routing and native tool mechanics; the issue and its checks stay the same.
 
 ## Read-only setup
 

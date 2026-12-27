@@ -1,6 +1,6 @@
 # Documentation and discovery maintenance
 
-**Owns:** authority, what a requirement set states, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. **Does not own:** the format of a unit's `REQUIREMENTS.md` ([requirement sets](requirement-sets.md)), placement and retirement ([repository structure](../../REPOSITORY-STRUCTURE.md)), issue record files and scale ([issue size](../references/planning.md#issue-size)), or what `docs/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md)).
+**Owns:** authority, what a requirement set states, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. **Does not own:** the format of a unit's `REQUIREMENTS.md` ([requirement sets](requirement-sets.md)), placement and retirement ([repository structure](../../REPOSITORY-STRUCTURE.md)), issue files and scale ([issue size](../references/planning.md#issue-size)), or what `docs/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md)).
 
 ## Documentation is the product bible
 
@@ -45,11 +45,11 @@ The headings say how strongly something must hold; each statement says what, fun
 
 **Where requirements come from:** product intent, consumer needs, owner decisions, external and persisted contracts, and required production safeguards (security, privacy, financial integrity, durability, recovery, operability, capacity). Existing code, tests and earlier designs are evidence for discovering requirements, not their source: do not promote a behavior into a requirement because it exists. A missing or incomplete set is not permission to delete undocumented behavior or an intended capability either. Keep the behavior, note the gap as Needs clarification, and settle it with the owner of that kind of requirement ([work authority](decision-rights.md)) before changing it.
 
-**Changing a set.** A proposed change lives in its design proposal or issue record until baselined. Acceptance replaces the affected statements in their canonical owners before production implementation of that change, and their specification tests change next, still before production code ([order of work](verification.md#tests-are-specification)). Construction does not start while an accepted requirement exists only in the design proposal. Changes to product behavior, intended capabilities, guarantees and external or persisted contracts need the owner. The tech lead may add a derived local requirement only when it is a necessary consequence of an accepted requirement, an applicable external constraint or a justified operational need; an implementation technique or precaution does not become a requirement because the current code relies on it. Never remove a requirement in order to justify removing its implementation.
+**Changing a set.** A proposed change lives in its design proposal or issue until baselined. Acceptance replaces the affected statements in their canonical owners before production implementation of that change, and their specification tests change next, still before production code ([order of work](verification.md#tests-are-specification)). Construction does not start while an accepted requirement exists only in the design proposal. Changes to product behavior, intended capabilities, guarantees and external or persisted contracts need the owner. The tech lead may add a derived local requirement only when it is a necessary consequence of an accepted requirement, an applicable external constraint or a justified operational need; an implementation technique or precaution does not become a requirement because the current code relies on it. Never remove a requirement in order to justify removing its implementation.
 
 ## Current state, not an edit log
 
-**Edit the owning statement in place, in every iteration.** This applies to everything maintained: `docs/`, rules, runbooks, READMEs, source comments, active design proposals, self-reviews, decision tables and every issue record, even between closely spaced review passes. When a fact or decision changes, find its current owner, replace the affected sentences, tables, examples, diagrams, commands and tests, reconcile dependents and delete what is now wrong.
+**Edit the owning statement in place, in every iteration.** This applies to everything maintained: `docs/`, rules, runbooks, READMEs, source comments, active design proposals, self-reviews, decision tables and every issue, even between closely spaced review passes. When a fact or decision changes, find its current owner, replace the affected sentences, tables, examples, diagrams, commands and tests, reconcile dependents and delete what is now wrong.
 
 - **Never** deliver an override appendix, supersession banner, "R2 overrides R1", "see the correction below", correction file or chain of amendments. A correction that only adds an overriding section or companion file is not a correction. A decision record's status line is not a banner: records are immutable and follow [decision records](decision-records.md#lifecycle).
 - **A reader must not reconstruct today's behavior** from a precedence chain of drafts, exceptions and supersessions. One coherent current candidate per selected increment; it may link other coherent current owners.
@@ -105,7 +105,7 @@ Knowledge-coverage review flags a new public route, exported contract, persisted
 
 [Diátaxis](https://diataxis.fr/), [Google heading guidance](https://developers.google.com/style/headings) and [cross-reference guidance](https://developers.google.com/style/cross-references) are useful references, not mandatory folder trees.
 
-**Navigation route.** README → [docs router](../../docs/README.md) → product or [system requirements](../../docs/system/README.md) → exact heading → named source or test. Selected implementation starts from its issue record, not from browsing. Do not open every router in sequence.
+**Navigation route.** README → [docs router](../../docs/README.md) → product or [system requirements](../../docs/system/README.md) → exact heading → named source or test. Selected implementation starts from its issue, not from browsing. Do not open every router in sequence.
 
 ## Contract dependencies
 
@@ -136,7 +136,7 @@ Find the existing owner before creating one.
 
 ## Keep the entry cheap
 
-The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; the label `selected` alone selects work ([work items](../../WORKFLOW.md#work-items)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Continuity between sessions follows [hand-off notes](session-minutes.md); history may record chronological corrections, unlike current instructions.
+The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; the label `selected` alone selects work ([work items](../../WORKFLOW.md#work-items)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Continuity between sessions follows [hand-over comments](github-issues.md#handing-over-unfinished-work); history may record chronological corrections, unlike current instructions.
 
 ## Fresh-context discovery
 

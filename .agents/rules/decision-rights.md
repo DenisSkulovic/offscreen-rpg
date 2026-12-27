@@ -32,7 +32,7 @@ The construction rules on simplification, abstractions and one owner per fact ar
 - **Baseline approval and selection are separate.** Approving an architecture does not select its implementation.
 - **Selection.** The label [`selected`](https://github.com/DenisSkulovic/offscreen-rpg/issues?q=is%3Aopen+label%3Aselected) names the selected work; an owner-named issue or batch may coexist with it. An operation issue also needs exact authority for the operation it performs.
 - **Scope of a selection.** Selecting an issue authorizes its routine lifecycle through merge, not unlisted successors or unassigned heavy or live verification.
-- **Routine route.** For level 1 work, an explicit owner instruction to implement a named, bounded outcome under settled requirements is the selection; no separate plan approval or plan review. Record baseline revision, target, scope and exclusions, prerequisites and the verification plan in the issue record before editing source.
+- **Routine route.** For level 1 work, an explicit owner instruction to implement a named, bounded outcome under settled requirements is the selection; no separate plan approval or plan review. Record baseline revision, target, scope and exclusions, prerequisites and the verification plan in the issue before editing source.
 - An unresolved material decision or a missing permission stops the affected scope.
 
 ## Informed owner decisions
@@ -53,7 +53,7 @@ A selection may name a batch; its eligible issues then proceed on the planned de
 
 ## Completion and stop conditions
 
-A selection authorizes the full routine lifecycle of that issue. Resolve the issue record, target, prerequisites and permissions; finish the work and its assigned checks, which always include `pnpm check:structure`; close it under [Git lifecycle](git-lifecycle.md#closing-an-issue); and return a factual verification record. Do not stop at an intermediate result while safe steps remain, and do not start an unselected successor. The tech lead likewise delivers the complete assignment they were given, continuing through internal checkpoints. Switching client never changes scope, verification or permissions; resume only from a verified handoff with exclusive worktree ownership. Do not claim progress the environment cannot perform.
+A selection authorizes the full routine lifecycle of that issue. Resolve the issue, target, prerequisites and permissions; finish the work and its assigned checks, which always include `pnpm check:structure`; close it under [Git lifecycle](git-lifecycle.md#closing-an-issue); and return a factual verification record. Do not stop at an intermediate result while safe steps remain, and do not start an unselected successor. The tech lead likewise delivers the complete assignment they were given, continuing through internal checkpoints. Switching client never changes scope, verification or permissions; resume only from a verified handoff with exclusive worktree ownership. Do not claim progress the environment cannot perform.
 
 **Not a reason to stop:** a finished subtask, a clean intermediate commit, a passing focused test, a finished source diff, an optional improvement, a different selector after an explicit selection, ordinary docs, Git or cheap-test work, or a wish for another opinion. Pending epic-level acceptance does not stop an issue whose own Definition of Done is met when the epic allows the merge.
 
@@ -82,4 +82,4 @@ Ask the owner only at a real exceptional boundary: paid or provider-facing opera
 
 ## Where status lives
 
-[Repository structure](../../REPOSITORY-STRUCTURE.md) owns placement and retention; [GitHub issues](../../WORKFLOW.md#work-items) hold the work. Exact status comes from the issue record, the epic plan, the actual branch and the evidence, never from a summary. Follow [shared-record custody](git-lifecycle.md#shared-records). The label `later` is for work that is genuinely put off, never for a current blocker. Medium and Low findings do not automatically create issues.
+[Repository structure](../../REPOSITORY-STRUCTURE.md) owns placement and retention; [GitHub issues](../../WORKFLOW.md#work-items) hold the work. Exact status comes from the issue, the epic plan, the actual branch and the evidence, never from a summary. Follow [shared-record custody](git-lifecycle.md#shared-records). The label `later` is for work that is genuinely put off, never for a current blocker. Medium and Low findings do not automatically create issues.

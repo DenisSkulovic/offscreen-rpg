@@ -20,4 +20,4 @@ When a passage is wrong, slow or costly, the people building Storyhand must be a
 ## Not required
 
 - Editing a story, its history or its Library from the investigation surface.
-- Re-running a passage in an isolated copy, or the wider investigation and live-operations tooling: the back-office backlog idea ([issue 175](https://github.com/DenisSkulovic/offscreen-rpg/issues/175)).
+- Re-running a passage in an isolated copy, or the wider investigation and live-operations tooling: the back-office idea ([issue 175](https://github.com/DenisSkulovic/offscreen-rpg/issues/175)).

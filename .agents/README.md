@@ -53,7 +53,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [architecture-documentation](rules/architecture-documentation.md) | Architecture description: authority, views, conventions and the compliance audit |
 | [operations-documentation](rules/operations-documentation.md) | Runbooks and guides: types, structure, content standards and the compliance audit |
 | [decision-records](rules/decision-records.md) | Decision records (ADRs): when required, format, lifecycle and the compliance audit |
-| [session-minutes](rules/session-minutes.md)                | How unfinished work is handed over, as a comment on its issue                      |
+| [github-issues](rules/github-issues.md) | How work is tracked: what gets an issue, how one is written, labelled, chosen, handed over and closed, and whose words count |
 | [domain-design](rules/domain-design.md)                    | Shared domain invariants and the benchmark corpus                                 |
 | [spending](rules/spending.md)                              | Live model calls during development                                               |
 
@@ -90,4 +90,4 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 - `pnpm check:structure`: the structure gate. Run it while building and before handoff; `--prune` after fixing inherited debt; merges run the target's copy ([Git lifecycle](rules/git-lifecycle.md#structure-gate-at-merge)).
 - `pnpm repo:footprint --base <ref>`: lines added and removed per package and kind of file.
 - `pnpm docs:check`: broken Markdown links and heading anchors, then the specification tests of the [documentation requirements](../docs/REQUIREMENTS.md) and of the [harness requirements](REQUIREMENTS.md), then `pnpm agents:lint` (agnix: agent-configuration errors fail, size and clarity warnings are reported). Passing it does not make a page true.
-- `pnpm repo:snapshot`: writes `out/offscreen-snapshot.zip` from committed HEAD, without closed work records and session notes.
+- `pnpm repo:snapshot`: writes `out/offscreen-snapshot.zip` from committed HEAD.

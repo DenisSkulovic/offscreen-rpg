@@ -141,7 +141,7 @@ Constrained by the [Agent Skills specification](https://agentskills.io/specifica
 
 - **AH-24** A change to the harness is made in the file that owns the fact, and every adapter, index and router it affects changes in the same commit.
   The row of a file in an index agrees with the opening line of that file. (inspection) (for AH-P3, AH-P7)
-- **AH-25** After a change to `AGENTS.md`, an adapter or a skill description, a fresh session in each client that can be run, and one delegated Claude subagent, state the requirements law, the file to load for a sample task and `pnpm check:structure` as the check before handoff; the issue record holds the result. (demonstration) (for AH-P1)
+- **AH-25** After a change to `AGENTS.md`, an adapter or a skill description, a fresh session in each client that can be run, and one delegated Claude subagent, state the requirements law, the file to load for a sample task and `pnpm check:structure` as the check before handoff; the issue holds the result. (demonstration) (for AH-P1)
 
 ## Services
 

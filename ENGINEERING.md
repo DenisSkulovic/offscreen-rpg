@@ -56,7 +56,7 @@ pnpm docs:check
 
 `docs:check` runs `remark-validate-links` for broken paths and anchors across the repository, then the specification tests of the [documentation requirements](docs/REQUIREMENTS.md).
 
-Read the [wiki operating design](https://github.com/DenisSkulovic/offscreen-rpg/blob/34e2b4fd8d9d9967e13311da3a938460b1a02244/work/designs/open/wiki-operating-model/README.md) and [agent navigation standard](.agents/rules/documentation.md). The objective is _correct source discovery with bounded context_, not keeping an agent busy reading.
+Read the [agent navigation standard](.agents/rules/documentation.md). The objective is _correct source discovery with bounded context_, not keeping an agent busy reading.
 
 ## 4. Separate responsibilities from models and tools
 
@@ -96,7 +96,7 @@ Affected selection is a local optimization, and an empty plan is never acceptanc
 
 ## 6. Benchmark fancy tools rather than assuming they help
 
-The repository does not mandate a vector database or graph service. The November 2026 HAR03 local study tested Grepai and QMD and reported **significant misses, stale-index/freshness concerns and no live agent Stage B test**. It did **not** adopt either vendor as a default. Those comparison runners are removed from HEAD. The [trial receipt](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/retrieval/2026-11-17--har03-semantic-retrieval-pilot/CHANGE.md) and the [experiment register](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) keep the result.
+The repository does not mandate a vector database or graph service. The November 2026 HAR03 local study tested Grepai and QMD and reported **significant misses, stale-index/freshness concerns and no live agent Stage B test**. It did **not** adopt either vendor as a default. Those comparison runners are removed from HEAD. The [experiment register](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) keeps the result.
 
 The same standard applies to the harness itself: measure retrieval correctness, false authority claims, unnecessary reads, actual elapsed time, user intervention and _reported_ tokens where available. Don't promise “1000× productivity” without evidence.
 

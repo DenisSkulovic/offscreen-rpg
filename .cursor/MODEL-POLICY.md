@@ -33,7 +33,7 @@ Follow the shared [dispatcher contract](../.agents/references/coordination.md#be
 - The first substantive PATCH goes to the Composer `developer`. A truly trivial, locally obvious edit may stay with the coordinator. Do not chain substantive direct implementations.
 - A noisy mechanical chore goes to the Auto utility worker. The coordinator consumes the compact report.
 - An evidence runner is optional. It is not a second mandatory agent for every patch.
-- On a material mismatch, stop with one concrete file, symbol and error. The tech lead refreshes the issue record. Do not pay Grok to rediscover a stale handoff.
+- On a material mismatch, stop with one concrete file, symbol and error. The tech lead refreshes the issue. Do not pay Grok to rediscover a stale handoff.
 
 Cursor dispatch metadata, kept beside the portable subtask and not inside it:
 

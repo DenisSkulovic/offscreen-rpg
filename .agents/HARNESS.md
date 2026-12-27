@@ -87,7 +87,7 @@ Subscription usage bars are not API prices.
 
 ## Sessions and evidence
 
-- **Continuity:** [hand-off notes](rules/session-minutes.md) keep significant owner statements and decisions across sessions. They are context, not requirements or permission.
+- **Continuity:** [hand-over comments](rules/github-issues.md#handing-over-unfinished-work) keep significant owner statements and decisions across sessions. They are context, not requirements or permission.
 - **Roles:** [roles](references/roles.md) helps choose specialist roles and shapes handoffs. A subagent or independent session costs context and grants no permission. A native read-only critic does not replace an independent review context when one is required.
 - **Revision identity:** for substantial investigations, designs, reviews and writes:
   - name the branch and full HEAD SHA you inspected;
@@ -120,7 +120,7 @@ The separation of engineering roles from the clients and models that perform the
 
 ## Proving that clients load it
 
-Static Markdown checks do not prove client behavior. After an instruction change, open a fresh session in each client that can be run (Claude Code, Cursor, Codex, GitHub Copilot) and in one delegated Claude subagent, and record the result in the issue record ([AH-25](REQUIREMENTS.md#required-behavior)). In each, check that the agent:
+Static Markdown checks do not prove client behavior. After an instruction change, open a fresh session in each client that can be run (Claude Code, Cursor, Codex, GitHub Copilot) and in one delegated Claude subagent, and record the result in the issue ([AH-25](REQUIREMENTS.md#required-behavior)). In each, check that the agent:
 
 - can state the requirements law: requirements are the authority, code is the artifact, and the requirements are read before the implementation is assessed;
 - names the file to load for a sample task, such as a database migration;

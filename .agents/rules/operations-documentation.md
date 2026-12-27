@@ -19,7 +19,7 @@ For any piece of operating content, answer these questions in order. The first "
 
 1. **Does it state what must hold** (a guarantee, an invariant, a limit, a rule about what the system or a unit must or must not do)? That is a requirement: system requirements or the unit's requirement set.
 2. **Does it explain structure or a technology choice?** That belongs to the architecture description or a decision record.
-3. **Does it record that something was run, passed, failed, was accepted or was retired?** That belongs to a verification record, an issue record or STATUS.
+3. **Does it record that something was run, passed, failed, was accepted or was retired?** That belongs to a verification record, an issue or STATUS.
 4. **Does it apply to one infrastructure unit only** (install it, configure it, smoke-test it)? Put it in the operating section of that unit's README.
 5. **Does it act on an environment that others rely on, or on state that is not disposable, or does it need authorization beyond working in your own checkout?** Write a runbook.
 6. **Otherwise** it is a guide.
@@ -59,7 +59,7 @@ The opening line, the section order and the Exercised line are [DOC-7, DOC-50 an
 6. **Verification.** How to confirm the system ended in the intended state, beyond each step's own check.
 7. **Back out.** How to undo the runbook, step by step, up to the point of no return. After that point, say what to do instead.
 8. **Escalation.** When to stop, who to tell, and what to record.
-9. **Exercised.** The last line of the runbook, written as `**Exercised:** <link>`, where the link goes to the verification or issue record of the most recent run, or as `**Exercised:** Not exercised`. This is the only standing a runbook carries.
+9. **Exercised.** The last line of the runbook, written as `**Exercised:** <link>`, where the link goes to the verification record or the issue of the most recent run, or as `**Exercised:** Not exercised`. This is the only standing a runbook carries.
 
 ## Guide structure
 
@@ -95,7 +95,7 @@ The runbook router is [DOC-55](../../docs/REQUIREMENTS.md#required-behavior), th
 | A fault experiment and what it showed                                       | The [capability catalog](../../infra/verification/CAPABILITIES.md) and verification records                 |
 | PASS, NOT RUN, receipts, acceptance or qualification state                  | Verification records and STATUS; only the Exercised line stays                                              |
 | "Retired", "historical", "do not run" and "previous version" content        | Nowhere: delete it; Git is the history                                                                      |
-| Change, epic or issue IDs, and what an increment delivered                  | Issue records, the epic plan or ROADMAP                                                                     |
+| Change, epic or issue IDs, and what an increment delivered                  | Issues, the epic plan or ROADMAP                                                                            |
 | An environment that is intended but has no roadmap item or owner            | A GitHub issue                                                                                              |
 | Configuration values and command-flag references                            | The source file or the command's own help                                                                   |
 

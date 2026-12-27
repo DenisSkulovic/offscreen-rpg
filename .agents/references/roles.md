@@ -61,7 +61,7 @@ Give the receiving role only what it does not already know.
 ```text
 ROLE: [role and stage, e.g. test strategist, before implementation]
 QUESTION: [one question and the expected deliverable]
-REQUIREMENTS: [product, system or component headings; the design proposal or issue record if needed]
+REQUIREMENTS: [product, system or component headings; the design proposal or issue if needed]
 BASELINE: [revision inspected, observed behavior, or "not inspected"]
 READ FIRST: [2-5 documents or symbols]
 KNOWLEDGE: [an engineering guide section, when a consequential decision needs it]
