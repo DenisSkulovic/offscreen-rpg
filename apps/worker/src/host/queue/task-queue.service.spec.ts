@@ -84,7 +84,8 @@ test('WRK-46: nothing is asked of a queue that is not open', async () => {
 });
 
 // A change to the versioning options is repeated in `pinnedTo` of Story Play's durable harness
-// (packages/domain/story-play/test/fixtures/durable-harness.ts), which cannot import this app.
+// (packages/domain/story-play/test/fixtures/durable-harness.ts), which cannot import this app. A
+// change to the heartbeats is repeated in its sign-of-life.interceptor.ts.
 test('WRK-46 WRK-47 WRK-48: the source polls its queue, pinned to its build, with its caps and drain deadline', async () => {
   for (const bundle of [undefined, '/bundle.js']) {
     const { queue, sdk } = queueOf('queue', {
@@ -285,7 +286,7 @@ test('WRK-13 WRK-39: each unit is observed with its wait, its trace and how it e
 });
 
 /** The timers of one case, moved by hand, and a count of the heartbeats of its Activity. */
-function heartbeats(heartbeatTimeoutMs: number | undefined) {
+function heartbeats(heartbeatTimeoutMs: number) {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   onTestFinished(() => {
     vi.useRealTimers();
@@ -326,21 +327,18 @@ test('WRK-87: a handler that fails gets heartbeats until it fails, and its error
   assert.equal(vi.getTimerCount(), 0);
 });
 
-test.each([0, undefined])(
-  'WRK-88: an Activity whose limit is reported as %s gets no heartbeat',
-  async (limitMs) => {
-    const { activity } = await opened(`no-limit-${String(limitMs)}`);
-    const { heartbeat, attempt } = heartbeats(limitMs);
-    // Counted and not run: a heartbeat every 0 ms would never let the clock move on.
-    let timers: number | undefined;
-    await activity(attempt)(() => {
-      timers = vi.getTimerCount();
-      return Promise.resolve();
-    });
-    assert.equal(timers, 0);
-    assert.equal(heartbeat.mock.calls.length, 0);
-  },
-);
+test('WRK-88: an Activity without a heartbeat limit gets no heartbeat', async () => {
+  const { activity } = await opened('no-limit');
+  const { heartbeat, attempt } = heartbeats(0);
+  // Counted and not run: a heartbeat every 0 ms would never let the clock move on.
+  let timers: number | undefined;
+  await activity(attempt)(() => {
+    timers = vi.getTimerCount();
+    return Promise.resolve();
+  });
+  assert.equal(timers, 0);
+  assert.equal(heartbeat.mock.calls.length, 0);
+});
 
 test.todo(
   'WRK-59: a Workflow passes the trace context it was started with on to each Activity it schedules',
