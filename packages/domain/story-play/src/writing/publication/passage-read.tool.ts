@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import {
   bindLocalTool,
+  cutPage,
+  maxPageBytes,
+  offsetArgument,
+  pagingNote,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
-import { offsetArgument, PAGED } from '../../tools/paged-text.schema.js';
-import { cutPage, MAX_PAGE_BYTES } from '../../tools/paged-text.rules.js';
+import { READ_PAGE_UNITS } from '../../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../../tools/story-tool.types.js';
 import { refuse } from '../../tools/tool-refusal.rules.js';
 import type { PublicationService } from './publication.service.js';
@@ -27,7 +30,7 @@ export class PassageReadTool implements StoryTool {
       bindLocalTool(
         {
           name: 'passage_read',
-          description: `Read a published passage of this story by its number. ${PAGED}`,
+          description: `Read a published passage of this story by its number. ${pagingNote(READ_PAGE_UNITS)}`,
           kind: 'read',
           inputSchema: z.strictObject({
             number: z
@@ -39,7 +42,7 @@ export class PassageReadTool implements StoryTool {
             offset: offsetArgument,
           }),
           outputSchema: passageOutput,
-          maxOutputBytes: MAX_PAGE_BYTES,
+          maxOutputBytes: maxPageBytes(READ_PAGE_UNITS),
         },
         async (input) => {
           const passage = await this.publication.readPublished(
@@ -52,7 +55,7 @@ export class PassageReadTool implements StoryTool {
           return {
             number: passage.number,
             ...(passage.title === '' ? {} : { title: passage.title }),
-            ...cutPage(passage.text, input.offset),
+            ...cutPage(passage.text, READ_PAGE_UNITS, input.offset),
           };
         },
       ),
