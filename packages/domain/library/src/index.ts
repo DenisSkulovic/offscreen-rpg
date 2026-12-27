@@ -1,10 +1,7 @@
-// The public surface: the services of Library, and the two rules a caller that reads Document
-// Collections itself shares with them.
+// The public surface of `.`: the services that read a Library. The tools are `./agent-tools`.
 export { createLibraryServices } from './library.module.js';
 export type { LibraryReadingService } from './reading/library-reading.service.js';
-export { allowRead, chooseVersion } from './reading/library-reading.rules.js';
 export type {
-  LibraryReading,
   LiveDocument,
   PublishedChanges,
 } from './reading/library-reading.types.js';

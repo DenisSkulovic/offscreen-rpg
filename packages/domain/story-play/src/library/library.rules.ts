@@ -1,18 +1,4 @@
-import type { EditionRef } from '@offscreen/document-collections';
-import type { LibraryScope, LibraryVersion } from './library.types.js';
-
-/** The Library a call names: the story's own, or a reference by collection id or alias; none is unknown. */
-export function chooseLibrary(
-  scope: LibraryScope,
-  library?: string,
-): EditionRef | undefined {
-  if (library === undefined || library === scope.own.collectionId) {
-    return scope.own;
-  }
-  return scope.references.find(
-    (r) => r.collectionId === library || r.alias === library,
-  );
-}
+import type { LibraryVersion } from './library.types.js';
 
 /** Each version at the first passage published with it, or at 0 before the first passage (SP-307). */
 export function placeVersions(

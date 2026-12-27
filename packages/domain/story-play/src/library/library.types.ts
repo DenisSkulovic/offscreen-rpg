@@ -1,5 +1,4 @@
 import type {
-  DocumentCollectionServices,
   EditionRef,
   pathViolation,
 } from '@offscreen/document-collections';
@@ -8,15 +7,6 @@ import type {
   LibraryHistory,
   LibraryPage,
 } from '../schemas/reads.schema.js';
-import type { BriefedToolContext } from '../tools/story-tool.types.js';
-
-export type LibrarySearch = Pick<
-  DocumentCollectionServices['search'],
-  'searchDocumentsAt'
->;
-
-/** The Libraries one turn reads: the story's own at the step's base, and the capture's references. */
-export type LibraryScope = Pick<BriefedToolContext, 'own' | 'references'>;
 
 export type LibraryEntry = LibraryPage['items'][number];
 
