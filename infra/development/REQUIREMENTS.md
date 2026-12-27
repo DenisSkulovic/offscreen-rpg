@@ -201,7 +201,6 @@ These commands use the login that may change the structure, which on a developer
 ### Starting, stopping and starting afresh
 
 - **DEV-26** `pnpm dev:up` starts the database and each of Redis, Temporal, object storage and the Grafana group that is set up.
-  Without the Grafana group, what a run did is known only as far as the database and Temporal tell it.
   A start leaves a service that runs by an unchanged definition as it is.
   One that does not start is named, with its reason, and the others start all the same. (for DEV-P1)
 - **DEV-59** Starting the Grafana group makes each of its stopped members anew, with the files that are now in the checkout; a member that runs stays as it is.
