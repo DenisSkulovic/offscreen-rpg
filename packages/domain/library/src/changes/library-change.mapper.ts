@@ -1,13 +1,7 @@
-import type { LiveDocument } from '@offscreen/library';
-import type { LibraryChanges } from './library.types.js';
+import type { LiveDocument } from '../reading/library-reading.types.js';
+import type { LibraryChanges } from './library-change.types.js';
 
-export const MEDIA_TYPE = 'text/plain; charset=utf-8';
-
-/** The manager the story's Library is edited as (Document Collections trusts it, DC-34). */
-export const toManager = (storyId: string, actorId: string) => ({
-  scopeId: `story:${storyId}`,
-  actorId,
-});
+const MEDIA_TYPE = 'text/plain; charset=utf-8';
 
 /** The edition changes these changes make against the live documents. */
 export function toEditionChanges(

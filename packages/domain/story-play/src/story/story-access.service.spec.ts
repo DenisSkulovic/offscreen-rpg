@@ -17,9 +17,11 @@ import {
 const { stories, members, captures, receipts } = createStoryServices();
 const actor = { userId: USER };
 
+const LIBRARY = '00000000-0000-4000-8000-0000000000a4';
+
 function accessOver(canPlay: boolean, exists = true) {
   const { db } = serverOf({
-    story: exists ? [storyRow()] : [],
+    story: exists ? [storyRow({ managed_collection_id: LIBRARY })] : [],
     story_member: [memberRow(canPlay)],
   });
   return new StoryAccessService(
@@ -194,4 +196,23 @@ it('SP-18 the receipt of a start is read from Stories for the actor and client k
   );
   assert.deepEqual(read, { kind: 'replayed', storyId: STORY });
   assert.deepEqual(asked, [[actor, 'key']]);
+});
+
+it('STY-72 a story’s Library is named by its id and changed in the story’s scope', async () => {
+  const access = accessOver(true);
+  const library = await access.inTransaction((tx) =>
+    access.readStoryLibrary(tx, STORY, USER),
+  );
+  assert.deepEqual(library, {
+    libraryId: LIBRARY,
+    manager: { scopeId: `story:${STORY}`, actorId: USER },
+  });
+});
+
+it('SP-62 the Library of a story that is not there is an error', async () => {
+  const access = accessOver(true, false);
+  await assert.rejects(
+    access.inTransaction((tx) => access.readStoryLibrary(tx, STORY, USER)),
+    { message: 'story not found' },
+  );
 });

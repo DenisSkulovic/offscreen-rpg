@@ -9,11 +9,12 @@ import { creation } from '../fixtures/scripted.js';
 
 // Post-build check of the public surface through the package's own export map.
 
-test('STY-1 the root exposes exactly the factory and the two markers', () => {
+test('STY-1 STY-72 the root exposes exactly the factory, the two markers and the name of a story’s scope', () => {
   assert.deepEqual(Object.keys(root).sort(), [
     'AuthorityDenied',
     'StoryCreationRefused',
     'createStoryServices',
+    'toStoryScope',
   ]);
 });
 

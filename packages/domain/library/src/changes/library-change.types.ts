@@ -1,0 +1,96 @@
+import type {
+  DocumentCollectionServices,
+  EditionRef,
+  ManagerContext,
+  pathViolation,
+} from '@offscreen/document-collections';
+import type { LiveDocument } from '../reading/library-reading.types.js';
+
+/** What Document Collections is asked to save a change of a Library. */
+export type LibraryManaged = Pick<
+  DocumentCollectionServices['managed'],
+  'readCurrentEdition' | 'commitEdition'
+>;
+
+/** A Library, and the manager its changes are made as, whom Document Collections checks. */
+export interface ManagedLibrary {
+  readonly libraryId: string;
+  readonly manager: ManagerContext;
+}
+
+/** What somebody asks of a Library: documents to publish, by path and text, and paths to remove. */
+export interface LibraryChanges {
+  readonly publish: readonly {
+    readonly path: string;
+    /** None when the caller has no text for the path; no edition is made of such changes. */
+    readonly text: string | undefined;
+  }[];
+  readonly remove: readonly string[];
+}
+
+/** Changes, and the operation that would save them. */
+export interface LibraryCommit {
+  readonly operationId: string;
+  readonly changes: LibraryChanges;
+}
+
+/** A commit to check, and the paths its caller expects the Library to hold afterwards. */
+export interface ProposedCommit extends LibraryCommit {
+  readonly expected: readonly string[];
+}
+
+/**
+ * One thing wrong with changes as they are named, by the caller's list and index; `expected` is
+ * the list of paths the caller expects the Library to hold afterwards.
+ */
+export type ChangeProblem =
+  | {
+      readonly code: 'invalid_path';
+      readonly field: 'publish' | 'remove' | 'expected';
+      readonly index: number;
+      readonly path: string;
+      readonly violation: NonNullable<ReturnType<typeof pathViolation>>;
+    }
+  | {
+      readonly code:
+        | 'published_twice'
+        | 'removed_twice'
+        | 'also_published'
+        | 'nothing_to_remove'
+        | 'expected_absent';
+      readonly index: number;
+      readonly path: string;
+    }
+  | {
+      readonly code: 'folder_collision';
+      readonly path: string;
+      readonly other: string;
+    }
+  | {
+      readonly code: 'copy';
+      readonly index: number;
+      readonly path: string;
+      /** The document that holds the same text and stays. */
+      readonly holder: string;
+    };
+
+/** One refusal of Document Collections' own rules on the edition the changes make. */
+export type EditionProblem =
+  | {
+      readonly code: 'refused_change';
+      /** The index of the published entry. */
+      readonly index: number;
+      readonly part: 'title' | 'body' | 'path';
+      readonly reason?: 'nul' | 'ill_formed' | 'too_large';
+      /** What Document Collections says beyond the reason. */
+      readonly detail: string;
+    }
+  | { readonly code: 'refused_edition'; readonly issue: string };
+
+/** What a check finds: the current edition, its documents and what is wrong with the changes. */
+export interface LibraryCheck {
+  readonly ref: EditionRef;
+  readonly live: ReadonlyMap<string, LiveDocument>;
+  readonly problems: readonly ChangeProblem[];
+  readonly editionProblems: readonly EditionProblem[];
+}

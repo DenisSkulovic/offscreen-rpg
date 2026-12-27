@@ -2,10 +2,7 @@
 // changes and in their edition, each naming the proposal's field (SP-62). Provider- and
 // database-free.
 import { expect, test } from 'vitest';
-import type {
-  ChangeProblem,
-  EditionProblem,
-} from '../../library/library.types.js';
+import type { ChangeProblem, EditionProblem } from '@offscreen/library';
 import { toChangeWords, toEditionWords } from './library-problem.rules.js';
 
 const SLASHES = 'must not start or end with "/" or contain an empty part';

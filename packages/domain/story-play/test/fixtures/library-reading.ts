@@ -75,7 +75,7 @@ const pageOf = (documents: readonly Version[], after: string | undefined) => {
   };
 };
 
-export const reading: Parameters<typeof createLibraryServices>[0] = {
+export const reading: Parameters<typeof createLibraryServices>[0]['reading'] = {
   listDocumentsAt: (_tx, { ref, afterPath }) =>
     settled(
       ref.collectionId in LIBRARIES

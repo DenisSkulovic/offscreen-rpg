@@ -21,7 +21,6 @@ import { ToolCallService } from './writing/turn/tool-calls/tool-call.service.js'
 import { FileTool } from './writing/turn/workspace/file.tool.js';
 import { WorkspaceRepository } from './writing/turn/workspace/workspace.repository.js';
 import { WorkspaceService } from './writing/turn/workspace/workspace.service.js';
-import { LibraryCommitService } from './writing/publication/library-commit.service.js';
 import { PublicationRepository } from './writing/publication/publication.repository.js';
 import { PublicationService } from './writing/publication/publication.service.js';
 import { SubmissionCheckService } from './writing/publication/submission-check.service.js';
@@ -97,7 +96,7 @@ export function createStoryPlayWorkerServices(
 /** A step's files, the check of a submission over them and its publication. */
 function createPublication(
   { db, clock }: StoryPlayConfig,
-  { texts, libraryReading, content, access }: SharedServices,
+  { texts, libraryReading, libraryChanges, access }: SharedServices,
   attempts: AttemptService,
 ) {
   const records = new PublicationRepository(db, clock);
@@ -110,7 +109,7 @@ function createPublication(
     texts,
     workspace,
     libraryReading,
-    content.managed,
+    libraryChanges,
     access,
   );
   const publication = new PublicationService(
@@ -118,7 +117,7 @@ function createPublication(
     records,
     texts,
     submission,
-    new LibraryCommitService(submission, content.managed),
+    libraryChanges,
     access,
   );
   return { workspace, submission, publication };

@@ -1,9 +1,9 @@
-// Specification: the edition changes plain Library changes make against the live documents (SP-81).
+// Specification: the edition changes plain Library changes make against the live documents (LIB-38).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { toEditionChanges } from './library-change.mapper.js';
 
-it('SP-81 a published file revises the document at its path or creates one, and a removal names the version it removes', () => {
+it('LIB-38 a published file revises the document at its path or creates one, and a removal names the version it removes', () => {
   const held = (documentId: string) => ({
     documentId,
     versionId: `${documentId}-v1`,

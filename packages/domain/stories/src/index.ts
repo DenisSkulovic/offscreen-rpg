@@ -23,6 +23,7 @@ export type {
   ListMemberStoriesResult,
   StoryReadingService,
 } from './story/story-reading.service.js';
+export { toStoryScope } from './story/story-scope.rules.js';
 export { StoryCreationRefused } from './story/story.errors.js';
 export type {
   CreateStoryResult,

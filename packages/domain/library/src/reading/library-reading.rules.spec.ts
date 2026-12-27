@@ -1,11 +1,12 @@
 // Specification: which version a read asks for, whether a version is live, a page of changes and
-// the pass of a read (LIB-3, LIB-6, LIB-9, LIB-13).
+// the pass of a read and the error of a missing edition (LIB-3, LIB-6, LIB-8, LIB-9, LIB-13).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import {
   allowRead,
   chooseVersion,
   isLiveAt,
+  missingEdition,
   toPublishedChanges,
 } from './library-reading.rules.js';
 
@@ -47,4 +48,11 @@ it('LIB-13 a page of changes names what was added, removed and replaced, and whe
 
 it('LIB-3 a read passes Document Collections’ authorization, which the caller has settled', async () => {
   await assert.doesNotReject(allowRead());
+});
+
+it('LIB-8 LIB-31 an edition that is not there is named as missing', () => {
+  assert.equal(
+    missingEdition().message,
+    'the story Library edition is missing',
+  );
 });

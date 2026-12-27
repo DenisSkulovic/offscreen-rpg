@@ -1,17 +1,20 @@
-// SP-293 to SP-296: what a Library refuses in plain changes, decided from facts already read.
+// What a check finds wrong in changes, as codes, decided from facts already read, and the edition
+// that a check judges and a commit saves.
 import {
   pathSetCollision,
   pathViolation,
   prepareManagedEdition,
+  type ManagerContext,
 } from '@offscreen/document-collections';
 import { calculateDigest } from '@offscreen/text-versioning';
-import type { LiveDocument } from '@offscreen/library';
+import type { LiveDocument } from '../reading/library-reading.types.js';
 import { toEditionChanges } from './library-change.mapper.js';
-import {
-  type ChangeProblem,
-  type EditionProblem,
-  type LibraryChanges,
-} from './library.types.js';
+import type {
+  ChangeProblem,
+  EditionProblem,
+  LibraryChanges,
+  ProposedCommit,
+} from './library-change.types.js';
 
 /** Changes, and the paths their caller expects the Library to hold afterwards. */
 type Asked = LibraryChanges & { readonly expected: readonly string[] };
@@ -110,7 +113,7 @@ function findHolder(
   return undefined;
 }
 
-/** SP-295: each entry that copies a document the Library keeps to another path. */
+/** LIB-35: each entry that copies a document the Library keeps to another path. */
 function copies(
   { publish, remove }: LibraryChanges,
   live: Library,
@@ -128,11 +131,8 @@ function copies(
   });
 }
 
-/** Everything the changes name wrongly, against the documents the Library holds (SP-293 to SP-295). */
-export function findChangeProblems(
-  changes: Asked,
-  live: Library,
-): ChangeProblem[] {
+/** Everything the changes name wrongly, against the documents the Library holds (LIB-33 to LIB-35). */
+function findChangeProblems(changes: Asked, live: Library): ChangeProblem[] {
   const invalid = [
     ...invalidPaths(
       'publish',
@@ -171,23 +171,57 @@ function toEditionProblem(issue: string): EditionProblem {
   };
 }
 
-/**
- * SP-294: what Document Collections' own rules refuse in the edition the changes make. For changes
- * in which `findChangeProblems` finds nothing and every entry has its text.
- */
-export function findEditionProblems(
-  manager: Parameters<typeof prepareManagedEdition>[0],
-  at: {
-    readonly collectionId: string;
-    readonly operationId: string;
-    readonly baseEdition: number;
-  },
+/** Where an edition is made: on which edition of which collection, by which operation. */
+interface EditionAt {
+  readonly collectionId: string;
+  readonly operationId: string;
+  readonly baseEdition: number;
+}
+
+/** The edition the changes make, checked by Document Collections' rules and not yet saved. */
+export function prepareEdition(
+  manager: ManagerContext,
+  at: EditionAt,
   changes: LibraryChanges,
   live: Library,
-): EditionProblem[] {
-  const prepared = prepareManagedEdition(manager, {
+): ReturnType<typeof prepareManagedEdition> {
+  return prepareManagedEdition(manager, {
     ...at,
     changes: toEditionChanges(changes, live),
   });
+}
+
+/**
+ * LIB-36: what Document Collections' own rules refuse in the edition the changes make. For changes
+ * in which `findChangeProblems` finds nothing and every entry has its text.
+ */
+function findEditionProblems(
+  manager: ManagerContext,
+  at: EditionAt,
+  changes: LibraryChanges,
+  live: Library,
+): EditionProblem[] {
+  const prepared = prepareEdition(manager, at, changes, live);
   return prepared.kind === 'ok' ? [] : prepared.issues.map(toEditionProblem);
+}
+
+/** Every problem of the changes; their edition is judged only when nothing keeps it from being made. */
+export function judgeChanges(
+  manager: ManagerContext,
+  at: EditionAt,
+  { changes, expected }: Pick<ProposedCommit, 'changes' | 'expected'>,
+  live: Library,
+): {
+  readonly problems: ChangeProblem[];
+  readonly editionProblems: EditionProblem[];
+} {
+  const problems = findChangeProblems({ ...changes, expected }, live);
+  const complete = changes.publish.every(({ text }) => text !== undefined);
+  return {
+    problems,
+    editionProblems:
+      problems.length === 0 && complete
+        ? findEditionProblems(manager, at, changes, live)
+        : [],
+  };
 }

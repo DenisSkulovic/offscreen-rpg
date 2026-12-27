@@ -1,4 +1,5 @@
 import type { Tx } from '@offscreen/db';
+import type { LibraryChangeService } from '@offscreen/library';
 import type {
   PreparedText,
   TextStoreService,
@@ -13,7 +14,6 @@ import type { StoryAccessService } from '../../story/story-access.service.js';
 import { storedTextId } from '../../story/stored-text.rules.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { captureSchema } from '../../story/stored.schema.js';
-import type { LibraryCommitService } from './library-commit.service.js';
 import { toLibraryChanges } from './proposal-change.mapper.js';
 import type { PublicationRepository } from './publication.repository.js';
 import type {
@@ -51,8 +51,11 @@ export class PublicationService {
       SubmissionCheckService,
       'readProposalTexts'
     >,
-    private readonly libraryCommit: Pick<LibraryCommitService, 'commit'>,
-    private readonly access: Pick<StoryAccessService, 'inTransaction'>,
+    private readonly changes: Pick<LibraryChangeService, 'commit'>,
+    private readonly access: Pick<
+      StoryAccessService,
+      'inTransaction' | 'readStoryLibrary'
+    >,
   ) {}
 
   /**
@@ -148,10 +151,13 @@ export class PublicationService {
       throw new Error('the sealed proposal does not parse');
     }
     const { proposal } = sealed;
-    const libraryEdition = await this.libraryCommit.commit(
+    const libraryEdition = await this.changes.commit(
       tx,
-      row,
-      toLibraryChanges(proposal, sealed.files),
+      await this.access.readStoryLibrary(tx, step.storyId, row.attempt.actorId),
+      {
+        operationId: row.attempt.id,
+        changes: toLibraryChanges(proposal, sealed.files),
+      },
     );
     const number = step.base + 1;
     const { profile } = captureSchema.parse(step.capture);

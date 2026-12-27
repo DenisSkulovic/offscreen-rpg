@@ -7,6 +7,7 @@ import {
   allowRead,
   chooseVersion,
   isLiveAt,
+  missingEdition,
   toPublishedChanges,
 } from './library-reading.rules.js';
 import type {
@@ -67,7 +68,7 @@ export class LibraryReadingService {
         authorize: allowRead,
       });
       if (page.kind !== 'ok') {
-        throw new Error('the story Library edition is missing');
+        throw missingEdition();
       }
       for (const d of page.documents) {
         const { documentId, versionId, digest } = d;

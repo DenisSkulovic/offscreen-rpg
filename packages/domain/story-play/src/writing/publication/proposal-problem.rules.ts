@@ -1,14 +1,8 @@
 // SP-61, SP-62: what a proposal names wrongly, decided from facts already read.
-import type { LiveDocument } from '@offscreen/library';
-import { toManager } from '../../library/library-change.mapper.js';
-import {
-  findChangeProblems,
-  findEditionProblems,
-} from '../../library/library-change.rules.js';
+import type { LibraryCheck, LiveDocument } from '@offscreen/library';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
 import { toChangeWords, toEditionWords } from './library-problem.rules.js';
-import { toLibraryChanges } from './proposal-change.mapper.js';
 
 /** SP-292: the fields whose text the story cannot store, the sealed proposal included. */
 export function unstorableText(value: unknown, at = ''): string[] {
@@ -58,57 +52,30 @@ function publishEntryProblems(
   });
 }
 
-/** The story's Library as it stands, and who would change it. */
-export interface LibraryState {
-  readonly storyId: string;
-  readonly actorId: string;
-  readonly attemptId: string;
-  readonly library: string;
-  readonly edition: number;
-  readonly live: ReadonlyMap<string, LiveDocument>;
-}
-
 /**
  * SP-293 to SP-298: what keeps the changes from being published: what is wrong with how they are
  * named or filled, else what Document Collections' own rules refuse in the edition they make.
  */
 export function editionProblems(
-  state: LibraryState,
+  check: Pick<LibraryCheck, 'live' | 'problems' | 'editionProblems'>,
   proposal: Proposal,
   texts: {
     readonly passage: string;
     readonly files: ReadonlyMap<string, string>;
   },
 ): string[] {
-  const { live } = state;
-  const changes = toLibraryChanges(proposal, texts.files);
-  const wrong = findChangeProblems(
-    { ...changes, expected: proposal.atHand },
-    live,
-  );
+  const { live, problems } = check;
   const copies = new Map(
-    wrong.flatMap((p) =>
+    problems.flatMap((p) =>
       p.code === 'copy' ? [[p.index, toChangeWords(p)] as const] : [],
     ),
   );
   const found = [
-    ...wrong.filter((p) => p.code !== 'copy').map(toChangeWords),
+    ...problems.filter((p) => p.code !== 'copy').map(toChangeWords),
     ...publishEntryProblems(live, proposal, texts, copies),
   ];
-  // The edition's own rules need changes that are otherwise sound.
-  if (found.length > 0) {
-    return found;
-  }
-  return findEditionProblems(
-    toManager(state.storyId, state.actorId),
-    {
-      collectionId: state.library,
-      operationId: state.attemptId,
-      baseEdition: state.edition,
-    },
-    changes,
-    live,
-  ).map(toEditionWords);
+  // The edition's own rules are told only for changes that are otherwise sound.
+  return found.length > 0 ? found : check.editionProblems.map(toEditionWords);
 }
 
 /**

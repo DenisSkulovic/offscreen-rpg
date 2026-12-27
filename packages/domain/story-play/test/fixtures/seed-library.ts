@@ -9,7 +9,6 @@ import {
 } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
-import { MEDIA_TYPE } from '../../src/library/library-change.mapper.js';
 
 const { captures } = createStoryServices();
 
@@ -48,7 +47,7 @@ export async function seedLibrary(
           kind: 'create',
           path: d.path,
           title: d.path.split('/').at(-1) ?? d.path,
-          mediaType: MEDIA_TYPE,
+          mediaType: 'text/plain; charset=utf-8',
           body: d.text,
         })),
       });

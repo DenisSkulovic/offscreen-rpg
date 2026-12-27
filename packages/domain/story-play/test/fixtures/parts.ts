@@ -12,7 +12,6 @@ import { SpendingService } from '../../src/spending/spending.service.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import { StoryAccessService } from '../../src/story/story-access.service.js';
 import { StoryHostClient } from '../../src/story/story-host.client.js';
-import { LibraryCommitService } from '../../src/writing/publication/library-commit.service.js';
 import { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import { PublicationService } from '../../src/writing/publication/publication.service.js';
 import { SubmissionCheckService } from '../../src/writing/publication/submission-check.service.js';
@@ -51,11 +50,12 @@ export function partsOf(config: StoryPlayConfig) {
     texts,
     access,
   );
+  const library = createLibraryServices(content);
   const submission = new SubmissionCheckService(
     texts,
     workspace,
-    createLibraryServices(content.reading).reading,
-    content.managed,
+    library.reading,
+    library.changes,
     access,
   );
   const publication = new PublicationService(
@@ -63,7 +63,7 @@ export function partsOf(config: StoryPlayConfig) {
     records,
     texts,
     submission,
-    new LibraryCommitService(submission, content.managed),
+    library.changes,
     access,
   );
   return {

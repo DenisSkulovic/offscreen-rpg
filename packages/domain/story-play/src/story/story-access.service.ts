@@ -1,10 +1,12 @@
 import type { Db, Tx } from '@offscreen/db';
 import {
   AuthorityDenied,
+  toStoryScope,
   type MembershipService,
   type StoryReadingService,
   type StoryServices,
 } from '@offscreen/stories';
+import type { ManagedLibrary } from '@offscreen/library';
 import { Refused } from './story-play.errors.js';
 import type { Actor, Mode } from './story-play.types.js';
 import type {
@@ -95,6 +97,19 @@ export class StoryAccessService {
     storyId: string,
   ): Promise<string | undefined> {
     return await this.stories.readLibraryId(tx, storyId);
+  }
+
+  /** The story's Library and whom it is changed as; a story that is not there is an error. */
+  async readStoryLibrary(
+    tx: Db | Tx,
+    storyId: string,
+    actorId: string,
+  ): Promise<ManagedLibrary> {
+    const libraryId = await this.readLibraryId(tx, storyId);
+    if (libraryId === undefined) {
+      throw new Error('story not found');
+    }
+    return { libraryId, manager: { scopeId: toStoryScope(storyId), actorId } };
   }
 
   async listForMember(

@@ -1,11 +1,10 @@
-import type {
-  DocumentCollectionServices,
-  EditionRef,
-} from '@offscreen/document-collections';
+import type { EditionRef } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
-import type { LibraryReadingService, LiveDocument } from '@offscreen/library';
-import { toManager } from '../../library/library-change.mapper.js';
+import type {
+  LibraryChangeService,
+  LibraryReadingService,
+} from '@offscreen/library';
 import { checkProposal } from '../../schemas/proposal.rules.js';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
@@ -21,6 +20,7 @@ import {
   omitMissingFiles,
   unstorableText,
 } from './proposal-problem.rules.js';
+import { toLibraryChanges } from './proposal-change.mapper.js';
 import { passageProblems } from './publication.rules.js';
 
 /** The attempt whose submission is checked. */
@@ -41,11 +41,6 @@ export interface ProposalTexts {
   readonly files: ReadonlyMap<string, string>;
 }
 
-export interface CurrentLibrary {
-  readonly ref: EditionRef;
-  readonly live: ReadonlyMap<string, LiveDocument>;
-}
-
 /** A proposal and the Library it is judged against. */
 interface Judged {
   readonly attempt: SubmittingAttempt;
@@ -59,17 +54,11 @@ export class SubmissionCheckService {
   constructor(
     private readonly texts: Pick<TextStoreService, 'readTexts'>,
     private readonly workspace: Pick<WorkspaceService, 'listLive'>,
-    private readonly library: Pick<
-      LibraryReadingService,
-      'listLive' | 'readText'
-    >,
-    private readonly managed: Pick<
-      DocumentCollectionServices['managed'],
-      'readCurrentEdition'
-    >,
+    private readonly library: Pick<LibraryReadingService, 'readText'>,
+    private readonly changes: Pick<LibraryChangeService, 'check'>,
     private readonly access: Pick<
       StoryAccessService,
-      'inTransaction' | 'readConfiguration' | 'readLibraryId'
+      'inTransaction' | 'readConfiguration' | 'readStoryLibrary'
     >,
   ) {}
 
@@ -117,28 +106,6 @@ export class SubmissionCheckService {
         ? await read(proposal.passage.file)
         : proposal.passage.text;
     return { passage, files };
-  }
-
-  /** The story's Library as it stands: its edition and the documents it holds. */
-  async readLibrary(
-    tx: Tx,
-    storyId: string,
-    actorId: string,
-  ): Promise<CurrentLibrary> {
-    const libraryId = await this.access.readLibraryId(tx, storyId);
-    if (libraryId === undefined) {
-      throw new Error('story not found');
-    }
-    const current = await this.managed.readCurrentEdition(
-      tx,
-      toManager(storyId, actorId),
-      libraryId,
-    );
-    if (current.kind !== 'ok') {
-      throw new Error('the story Library edition is missing');
-    }
-    const ref = { collectionId: libraryId, edition: current.edition };
-    return { ref, live: await this.library.listLive(tx, ref) };
   }
 
   private async readFile(
@@ -198,20 +165,17 @@ export class SubmissionCheckService {
   }: Judged): Promise<string[]> {
     return await this.access.inTransaction(async (tx) => {
       const { storyId, actorId, attemptId } = attempt;
-      const { ref, live } = await this.readLibrary(tx, storyId, actorId);
-      const found = editionProblems(
+      const check = await this.changes.check(
+        tx,
+        await this.access.readStoryLibrary(tx, storyId, actorId),
         {
-          storyId,
-          actorId,
-          attemptId,
-          library: ref.collectionId,
-          edition: ref.edition,
-          live,
+          operationId: attemptId,
+          changes: toLibraryChanges(proposal, texts.files),
+          expected: proposal.atHand,
         },
-        proposal,
-        texts,
       );
-      const next = await this.findNextInputProblems(tx, ref, {
+      const found = editionProblems(check, proposal, texts);
+      const next = await this.findNextInputProblems(tx, check.ref, {
         storyId,
         nextPolicy,
         proposal,

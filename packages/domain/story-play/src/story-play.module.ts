@@ -4,6 +4,7 @@ import {
 } from '@offscreen/document-collections';
 import {
   createLibraryServices,
+  type LibraryChangeService,
   type LibraryReadingService,
 } from '@offscreen/library';
 import {
@@ -47,6 +48,8 @@ export interface SharedServices {
   readonly spending: SpendingService;
   /** The reads of a Library edition, whoever asks. */
   readonly libraryReading: LibraryReadingService;
+  /** The check and the commit of a Library's changes. */
+  readonly libraryChanges: LibraryChangeService;
   /** A participant's reads of a story's Libraries, and the documents at hand. */
   readonly library: LibraryService;
   readonly illustrationRecords: IllustrationRepository;
@@ -76,7 +79,8 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     stories.receipts,
     new StorySettingRepository(),
   );
-  const libraryReading = createLibraryServices(content.reading).reading;
+  const libraries = createLibraryServices(content);
+  const libraryReading = libraries.reading;
   return {
     stories,
     profiles,
@@ -86,6 +90,7 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     access,
     spending: new SpendingService(db, usage, modelExecution, access),
     libraryReading,
+    libraryChanges: libraries.changes,
     library: new LibraryService(
       libraryReading,
       new LibraryRepository(),

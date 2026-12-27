@@ -25,8 +25,9 @@ const loadedBy = (entry: string) => {
   return loaded;
 };
 
-const ofAgents = (url: string) =>
-  /\/(ai\/agents|node_modules\/(@mastra\/[^/]+|ai|zod))\//.test(url);
+// Agents and its model SDK. Zod and Mastra are no sign of it: Document Collections, whose rules
+// `.` loads, brings both.
+const ofAgents = (url: string) => /\/(ai\/agents|node_modules\/ai)\//.test(url);
 
 test('LIB-29 loading `.` loads nothing of Agents, which `./agent-tools` does load', () => {
   const main = loadedBy('../../dist/src/index.js');

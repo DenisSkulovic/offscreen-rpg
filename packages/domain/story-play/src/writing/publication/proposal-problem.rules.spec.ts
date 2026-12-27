@@ -12,6 +12,10 @@ import {
   everyProblem,
   omitMissingFiles,
 } from './proposal-problem.rules.js';
+import { toLibraryChanges } from './proposal-change.mapper.js';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { createLibraryServices, type LiveDocument } from '@offscreen/library';
+import { libraryOver } from '../../../test/fixtures/library-documents.js';
 import { calculateDigest } from '@offscreen/text-versioning';
 import { checkProposal } from '../../schemas/proposal.rules.js';
 import { PASSAGE_UNITS, type Proposal } from '../../schemas/proposal.schema.js';
@@ -33,18 +37,45 @@ it('SP-292 names each text that holds a NUL character, however deep', () => {
   );
 });
 
-it('SP-294 names the file whose text the Library itself refuses, and why', () => {
-  const id = '00000000-0000-4000-8000-000000000001';
-  const refused = (text: string) =>
-    editionProblems(
+const ID = '00000000-0000-4000-8000-000000000001';
+
+/** The problems of a proposal, over what the Library's own check finds in its changes. */
+async function problemsOver(
+  live: ReadonlyMap<string, LiveDocument>,
+  proposal: Proposal,
+  texts: Parameters<typeof editionProblems>[2],
+) {
+  const { changes } = createLibraryServices({
+    reading: libraryOver(live),
+    managed: {
+      readCurrentEdition: () =>
+        Promise.resolve({
+          kind: 'ok',
+          edition: 1,
+          title: 'Library',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+      commitEdition: () => Promise.reject(new Error('a check commits nothing')),
+    },
+  });
+  const check = await scriptedDatabase().db.transaction((tx) =>
+    changes.check(
+      tx,
+      { libraryId: ID, manager: { scopeId: 'scope', actorId: ID } },
       {
-        storyId: id,
-        actorId: id,
-        attemptId: id,
-        library: id,
-        edition: 1,
-        live: new Map(),
+        operationId: ID,
+        changes: toLibraryChanges(proposal, texts.files),
+        expected: proposal.atHand,
       },
+    ),
+  );
+  return editionProblems(check, proposal, texts);
+}
+
+it('SP-294 names the file whose text the Library itself refuses, and why', async () => {
+  const refused = (text: string) =>
+    problemsOver(
+      new Map(),
       {
         passage: { text: 'The tide went out.' },
         options: [],
@@ -54,8 +85,8 @@ it('SP-294 names the file whose text the Library itself refuses, and why', () =>
       },
       { passage: 'The tide went out.', files: new Map([['a.md', text]]) },
     );
-  assert.deepEqual(refused('The keeper.'), []);
-  const [problem, ...rest] = refused('The keep\u0000er.');
+  assert.deepEqual(await refused('The keeper.'), []);
+  const [problem, ...rest] = await refused('The keep\u0000er.');
   assert.deepEqual(rest, []);
   assert.match(problem ?? '', /^publish\.0\.file: .*NUL/);
 });
@@ -76,7 +107,7 @@ const copiedInto = new Map([
 const overCopy = (
   proposal: Proposal,
   texts: Parameters<typeof editionProblems>[2],
-) => editionProblems({ ...state, live: copiedInto }, proposal, texts);
+) => problemsOver(copiedInto, proposal, texts);
 
 const check = (file: string, path: string) =>
   overCopy(
@@ -90,17 +121,17 @@ const check = (file: string, path: string) =>
     { passage: 'Fog.', files: new Map() },
   );
 
-it('SP-293 SP-297: a missing file is named, with the Library document that has its path', () => {
-  assert.deepEqual(check('n.md', 'world/new.md'), [
+it('SP-293 SP-297: a missing file is named, with the Library document that has its path', async () => {
+  assert.deepEqual(await check('n.md', 'world/new.md'), [
     'n.md: the workspace has no such file',
   ]);
-  assert.deepEqual(check('n.md', 'world/a.md'), [
+  assert.deepEqual(await check('n.md', 'world/a.md'), [
     'n.md: the workspace has no such file; the Library already holds world/a.md, which stays as it is. Publish it only if you changed it, from a workspace file with its new full text',
   ]);
 });
 
-it('SP-298: the passage is not published as a Library document', () => {
-  const problems = overCopy(
+it('SP-298: the passage is not published as a Library document', async () => {
+  const problems = await overCopy(
     {
       passage: { file: 'passage.md' },
       options: [],
@@ -132,17 +163,10 @@ const documentOf = (n: number, text: string) => ({
 
 const HARBOUR = 'The harbour.';
 
-const state = {
-  storyId: '00000000-0000-4000-8000-0000000000a1',
-  actorId: '00000000-0000-4000-8000-0000000000a2',
-  attemptId: '00000000-0000-4000-8000-0000000000a3',
-  library: '00000000-0000-4000-8000-0000000000a4',
-  edition: 1,
-  live: new Map([
-    ['world/a.md', documentOf(1, HARBOUR)],
-    ['world/secret.md', documentOf(2, 'The keeper drowned.')],
-  ]),
-};
+const held = new Map([
+  ['world/a.md', documentOf(1, HARBOUR)],
+  ['world/secret.md', documentOf(2, 'The keeper drowned.')],
+]);
 
 const files = new Map([
   ['n.md', 'A note.'],
@@ -165,7 +189,7 @@ const publishing = (path: string, file = 'n.md'): Partial<Proposal> => ({
 });
 
 const refused = (parts: Partial<Proposal>) =>
-  editionProblems(state, of(parts), { passage: 'Fog.', files });
+  problemsOver(held, of(parts), { passage: 'Fog.', files });
 
 describe('what the Library would refuse', () => {
   const cases: readonly [string, Partial<Proposal>, RegExp][] = [
@@ -216,14 +240,14 @@ describe('what the Library would refuse', () => {
     ],
   ];
   for (const [name, parts, words] of cases) {
-    it(`SP-62 ${name} is refused by one problem that names it`, () => {
-      const [problem, ...rest] = refused(parts);
+    it(`SP-62 ${name} is refused by one problem that names it`, async () => {
+      const [problem, ...rest] = await refused(parts);
       assert.deepEqual(rest, []);
       assert.match(problem ?? 'no problem', words);
     });
   }
 
-  it('SP-62 a new, an unchanged, a moved and a removed document are taken', () => {
+  it('SP-62 a new, an unchanged, a moved and a removed document are taken', async () => {
     for (const parts of [
       publishing('world/new.md'),
       publishing('world/a.md'),
@@ -231,7 +255,7 @@ describe('what the Library would refuse', () => {
       { ...publishing('other/a.md', 'same.md'), remove: ['world/a.md'] },
       { remove: ['world/secret.md'], atHand: ['world/a.md'] },
     ]) {
-      assert.deepEqual(refused(parts), []);
+      assert.deepEqual(await refused(parts), []);
     }
   });
 });
@@ -275,7 +299,7 @@ describe('the files a proposal names', () => {
   });
 });
 
-it('SP-62 every problem of form, workspace and Library is named in one refusal', () => {
+it('SP-62 every problem of form, workspace and Library is named in one refusal', async () => {
   const submitted = {
     passage: { text: 'Fog.' },
     options: [{ label: 'Wait.' }],
@@ -288,7 +312,7 @@ it('SP-62 every problem of form, workspace and Library is named in one refusal',
   assert.deepEqual(unstorableText(checked.draft), []);
   const problems = everyProblem(
     checked.problems,
-    editionProblems(state, checked.draft, { passage: 'Fog.', files }),
+    await problemsOver(held, checked.draft, { passage: 'Fog.', files }),
   );
   assert.equal(problems.length, 4, problems.join('\n'));
   assert.match(problems[0] ?? '', /^options: /);

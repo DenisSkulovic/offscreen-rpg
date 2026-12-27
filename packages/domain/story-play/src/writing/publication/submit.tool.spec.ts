@@ -61,12 +61,12 @@ const untouched = (name: string) => () => {
 const submissionCheck = new SubmissionCheckService(
   { readTexts: untouched('texts') },
   { listLive: untouched('workspace') },
-  { listLive: untouched('library'), readText: untouched('library') },
-  { readCurrentEdition: untouched('managed') },
+  { readText: untouched('library') },
+  { check: untouched('library') },
   {
     inTransaction: untouched('access'),
     readConfiguration: untouched('access'),
-    readLibraryId: untouched('access'),
+    readStoryLibrary: untouched('access'),
   },
 );
 

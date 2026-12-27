@@ -16,6 +16,7 @@ import type { RequestReceiptService } from '../receipts/request-receipt.service.
 import { issuesOf } from '../story/invalid-input.mapper.js';
 import { actorSchema, createStorySchema } from '../story/operation.schema.js';
 import { StoryCreationRefused } from '../story/story.errors.js';
+import { toStoryScope } from '../story/story-scope.rules.js';
 import type { StoryRepository } from '../story/story.repository.js';
 import {
   OPERATION_CONFLICT,
@@ -192,7 +193,7 @@ export class StoryCreationService {
   private createLibrary(tx: Tx, actor: Actor, { input, storyId }: Creation) {
     return this.collections.createCollection(
       tx,
-      { scopeId: `story:${storyId}`, actorId: actor.userId },
+      { scopeId: toStoryScope(storyId), actorId: actor.userId },
       {
         operationId: deriveManagedCollectionOperationId(
           actor,
