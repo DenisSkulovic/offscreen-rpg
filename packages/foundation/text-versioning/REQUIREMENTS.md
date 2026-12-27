@@ -38,25 +38,25 @@ An owner is here whatever a consumer names as the scope of its texts.
 
 The package has three entries: the root (the codec, storage-free), `./store` and `./db`.
 
-| Name                  | Kind              | Statements                   |
-| --------------------- | ----------------- | ---------------------------- |
-| `createTextEncoding`  | function (root)   | TV-25, TV-54                 |
-| `calculateDigest`     | function (root)   | TV-4, TV-5                   |
-| `deltaAllowed`        | function (root)   | TV-11                        |
-| `acceptDelta`         | function (root)   | TV-12                        |
-| `CHAIN_POLICY`        | constant (root)   | TV-11, TV-12                 |
-| `MAX_TEXT_BYTES`      | constant (root)   | TV-20                        |
-| `CorruptContentError` | error (root)      | TV-10, TV-23, TV-80          |
-| `CodecBusyError`      | error (root)      | TV-14                        |
-| `TextEncodingService` | type (root)       | TV-6 to TV-9, TV-25          |
-| `Frame`               | type (root)       | TV-1, TV-2, TV-25            |
-| `ContentEncoding`     | type (root)       | TV-1, TV-24, TV-25           |
-| `DeltaBase`           | type (root)       | TV-11, TV-25                 |
-| `createTextStore`     | function (/store) | TV-43                        |
-| `TextStoreService`    | type (/store)     | TV-27 to TV-35, TV-43, TV-82 |
-| `PreparedText`        | type (/store)     | TV-43, TV-58, TV-79          |
-| `storedText`          | table (/db)       | TV-36 to TV-38, TV-44, TV-53 |
-| `textScope`           | table (/db)       | TV-37, TV-38, TV-44          |
+| Name                  | Kind              | Statements                                   |
+| --------------------- | ----------------- | -------------------------------------------- |
+| `createTextEncoding`  | function (root)   | TV-25, TV-54                                 |
+| `calculateDigest`     | function (root)   | TV-4, TV-5                                   |
+| `deltaAllowed`        | function (root)   | TV-11                                        |
+| `acceptDelta`         | function (root)   | TV-12                                        |
+| `CHAIN_POLICY`        | constant (root)   | TV-11, TV-12                                 |
+| `MAX_TEXT_BYTES`      | constant (root)   | TV-20                                        |
+| `CorruptContentError` | error (root)      | TV-10, TV-23, TV-80                          |
+| `CodecBusyError`      | error (root)      | TV-14                                        |
+| `TextEncodingService` | type (root)       | TV-6 to TV-9, TV-25                          |
+| `Frame`               | type (root)       | TV-1, TV-2, TV-25                            |
+| `ContentEncoding`     | type (root)       | TV-1, TV-24, TV-25                           |
+| `DeltaBase`           | type (root)       | TV-11, TV-25                                 |
+| `createTextStore`     | function (/store) | TV-43                                        |
+| `TextStoreService`    | type (/store)     | TV-27 to TV-35, TV-43, TV-82, TV-88 to TV-90 |
+| `PreparedText`        | type (/store)     | TV-43, TV-58, TV-79                          |
+| `storedText`          | table (/db)       | TV-36 to TV-38, TV-44, TV-53                 |
+| `textScope`           | table (/db)       | TV-37, TV-38, TV-44                          |
 
 ### Errors
 
@@ -147,7 +147,7 @@ Today [Story Play](../../domain/story-play/REQUIREMENTS.md) and [Model Execution
 - **TV-78** Every store operation runs on the executor or transaction the caller gives it, and opens, commits or rolls back nothing itself. (for TV-P8)
 - **TV-81** If the database fails or refuses a statement, the operation rejects with the database's error.
   Without it, a text that was not stored would pass for a stored one. (for TV-P8)
-- **TV-27** A caller of `putTexts`, `eraseScope` or the erasure of chosen texts (TV-82) holds, in the same transaction, a lock that serializes every write and erasure of that scope. (inspection)
+- **TV-27** A caller of `putTexts`, `putText`, `eraseScope` or the erasure of chosen texts (TV-82) holds, in the same transaction, a lock that serializes every write and erasure of that scope. (inspection)
   Without it, a delta could be kept past the limits of a chain or on a text just erased (TV-61). (for TV-P1, TV-P7)
 - **TV-57** The store takes no lock that serializes the writers of a scope. (inspection)
   Without it, two packages could wait for each other for good, because the [order of locks](../../../docs/system/data-integrity.md#invariants) does not know that lock. (for TV-P8)
@@ -164,6 +164,10 @@ Today [Story Play](../../domain/story-play/REQUIREMENTS.md) and [Model Execution
 - **TV-30** When the scope is erased, `putTexts` stores every given text already erased, with no frame and no base. (for TV-P3)
 - **TV-63** When the scope is erased, `putTexts` reports the scope as erased.
   Without it, a caller would go on working with the text, and could send it to a supplier. (for TV-P3)
+- **TV-88** `putText` stores one prepared text as `putTexts` does and returns its new id.
+  Without it, each caller with one text would take it out of a list itself. (for TV-P8)
+- **TV-89** When the scope is erased, `putText` stores the text as TV-30 says and returns no id.
+  Without it, a caller would go on with the id of a text that holds nothing. (for TV-P3)
 - **TV-31** `readTexts` gives each requested id of the scope exactly one state, `present`, `erased`, `missing` or `corrupt`, and a text only with `present`. (for TV-P1)
 - **TV-64** A `present` text of `readTexts` comes with the exact text, which may be empty. (for TV-P1)
 - **TV-65** `readTexts` gives `missing` when the scope holds no text of that id, including an id of another scope. (for TV-P1, TV-P4)
@@ -172,6 +176,8 @@ Today [Story Play](../../domain/story-play/REQUIREMENTS.md) and [Model Execution
 - **TV-68** If codec capacity is exhausted, `prepareText` and `readTexts` reject with `CodecBusyError` and return nothing.
   Without it, a busy moment would look like a damaged text. (for TV-P1, TV-P7)
 - **TV-32** `readTexts` follows every chain the store has ever admitted: up to 32 deltas above a root, the deepest the chain policy allows now or allowed earlier. (for TV-P5)
+- **TV-90** `readText` returns the words of the one text `readTexts` gives as `present`, which may be empty, and none for a text it gives as `erased`, `missing` or `corrupt`.
+  Without it, each caller with one text could take another state, or an empty text, for words or for none. (for TV-P1, TV-P8)
 - **TV-33** `findLiveTextsByDigest` gives, for each digest, the live text of the scope with that digest that was stored first (by creation, then id), and nothing for a digest with no live text.
   Without it, a consumer that stores the same words again, such as a restored document, could not use the text that is there. (for TV-P6)
 - **TV-34** `isScopeErased` reports whether the scope is erased.
@@ -201,10 +207,10 @@ Constrained by [erasure](../../../docs/system/privacy-and-data-lifecycle.md#eras
 
 What this section is: [service list](../../../.agents/rules/service-structure.md#the-service-list). A statement no row names holds for the package as a whole.
 
-| Service               | Responsible for                                                                                              | Statements                                                                                                        | May call              | Not its job               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------- |
-| `TextEncodingService` | Compressing a text, making a delta against another, decoding and verifying a chain, within the memory permit | TV-1 to TV-3, TV-5 to TV-10, TV-13 to TV-15, TV-21, TV-23, TV-49, TV-51, TV-52, TV-80                             | none                  | Storing anything          |
-| `TextStoreService`    | Storing, reading and erasing the texts of one scope                                                          | TV-28 to TV-35, TV-42, TV-55, TV-58, TV-60 to TV-66, TV-68 to TV-71, TV-76 to TV-79, TV-81 to TV-83, TV-86, TV-87 | `TextEncodingService` | Locking the scope (TV-27) |
+| Service               | Responsible for                                                                                              | Statements                                                                                                          | May call              | Not its job               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------- |
+| `TextEncodingService` | Compressing a text, making a delta against another, decoding and verifying a chain, within the memory permit | TV-1 to TV-3, TV-5 to TV-10, TV-13 to TV-15, TV-21, TV-23, TV-49, TV-51, TV-52, TV-80                               | none                  | Storing anything          |
+| `TextStoreService`    | Storing, reading and erasing the texts of one scope                                                          | TV-28 to TV-35, TV-42, TV-55, TV-58, TV-60 to TV-66, TV-68 to TV-71, TV-76 to TV-79, TV-81 to TV-83, TV-86 to TV-90 | `TextEncodingService` | Locking the scope (TV-27) |
 
 ## Files
 

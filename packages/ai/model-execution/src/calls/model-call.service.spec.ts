@@ -188,18 +188,18 @@ describe('the call and its record', () => {
     const steps: string[] = [];
     const texts: Pick<
       TextStoreService,
-      'prepareText' | 'isScopeErased' | 'putTexts' | 'readTexts'
+      'prepareText' | 'isScopeErased' | 'putText' | 'readText'
     > = {
       prepareText: (text) => {
         steps.push('prepare');
         return Promise.resolve({ text, digest: DIGEST, byteLength: 1 });
       },
-      putTexts: () => {
+      putText: () => {
         steps.push('put');
-        return Promise.resolve({ erased: true, ids: [RESULT_TEXT] });
+        return Promise.resolve(undefined);
       },
       isScopeErased: () => Promise.resolve(true),
-      readTexts: () => Promise.resolve([]),
+      readText: () => Promise.resolve(undefined),
     };
     const { rows, budget } = callParts(s.deps);
     const calls = new ModelCallService(
@@ -460,16 +460,14 @@ describe('the answer from the record', () => {
     const asked: unknown[] = [];
     const texts: Pick<
       TextStoreService,
-      'prepareText' | 'isScopeErased' | 'putTexts' | 'readTexts'
+      'prepareText' | 'isScopeErased' | 'putText' | 'readText'
     > = {
       prepareText: () => assert.fail('a replay stores nothing'),
       isScopeErased: () => assert.fail('a replay stores nothing'),
-      putTexts: () => assert.fail('a replay stores nothing'),
-      readTexts: (_executor, scopeId, ids) => {
-        asked.push([scopeId, ids]);
-        return Promise.resolve([
-          { id: RESULT_TEXT, state: 'present', text: 'kept', digest: DIGEST },
-        ]);
+      putText: () => assert.fail('a replay stores nothing'),
+      readText: (_executor, scopeId, id) => {
+        asked.push([scopeId, id]);
+        return Promise.resolve('kept');
       },
     };
     const { rows, budget } = callParts(s.deps);
@@ -484,7 +482,7 @@ describe('the answer from the record', () => {
     const result = await calls.recover(s.input, new CallTraceState(s.input));
 
     assert.equal(result.kind === 'accepted' && result.resultText, 'kept');
-    assert.deepEqual(asked, [[SCOPE, [RESULT_TEXT]]]);
+    assert.deepEqual(asked, [[SCOPE, RESULT_TEXT]]);
   });
 
   it('MEX-77 an accepted call whose result is erased or missing is held', async () => {

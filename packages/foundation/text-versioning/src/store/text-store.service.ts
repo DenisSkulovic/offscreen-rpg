@@ -91,6 +91,25 @@ export class TextStoreService {
     return { erased, ids: stored.map((row) => row.id) };
   }
 
+  /** `putTexts` of one text: its new id, or none when the scope is erased. */
+  async putText(
+    tx: Tx,
+    scopeId: string,
+    prepared: PreparedText,
+  ): Promise<string | undefined> {
+    const {
+      erased,
+      ids: [id],
+    } = await this.putTexts(tx, scopeId, [prepared]);
+    if (erased) {
+      return undefined;
+    }
+    if (id === undefined) {
+      throw new Error('the text store returned no id');
+    }
+    return id;
+  }
+
   /** Whether the scope is erased; a scope never written is not. */
   async isScopeErased(executor: Executor, scopeId: string): Promise<boolean> {
     return await this.texts.isScopeErased(executor, scopeId);
@@ -132,6 +151,16 @@ export class TextStoreService {
     });
     const read = await this.decodeChains(wanted, toChainsByTarget(rows));
     return ids.map((id) => read.get(id) ?? { id, state: 'missing' });
+  }
+
+  /** The words of one text, which may be empty; none for any state but `present`. */
+  async readText(
+    executor: Executor,
+    scopeId: string,
+    id: string,
+  ): Promise<string | undefined> {
+    const [read] = await this.readTexts(executor, scopeId, [id]);
+    return read?.state === 'present' ? read.text : undefined;
   }
 
   /**

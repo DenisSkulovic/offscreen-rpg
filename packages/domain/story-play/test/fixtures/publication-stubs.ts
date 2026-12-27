@@ -1,6 +1,7 @@
 // Stubs of what judging and publishing a proposal read and write, shared by their specifications.
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { StepRow } from '../../src/attempts/attempt.types.js';
 import type { LibraryService } from '../../src/library/library.service.js';
 import type { LiveDocument } from '../../src/library/library.types.js';
@@ -119,20 +120,14 @@ export function stubbed(given: Case = {}) {
     saveDocumentClasses: (_tx, classes) =>
       Promise.resolve(void classed.push(...classes)),
   };
-  const store: ConstructorParameters<typeof PublicationService>[2] = {
+  const store: ConstructorParameters<typeof PublicationService>[2] &
+    Pick<TextStoreService, 'readTexts'> = {
     prepareText: (content: string) => texts.prepareText(content),
     isScopeErased: () => Promise.resolve(given.erased ?? false),
-    putTexts: () => Promise.resolve({ erased: false, ids: ['passage-text'] }),
+    putText: () => Promise.resolve('passage-text'),
+    // Of a published passage; `readTexts` is the submission check's read of a sealed file.
+    readText: () => Promise.resolve(given.publishedGone ? undefined : 'Fog.'),
     readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) => {
-      if (ids[0] === 'published') {
-        return Promise.resolve(
-          ids.map((id) =>
-            given.publishedGone
-              ? { id, state: 'erased' }
-              : { id, state: 'present', text: 'Fog.' },
-          ),
-        );
-      }
       if (given.files !== undefined) {
         return Promise.reject(given.files);
       }

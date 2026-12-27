@@ -66,18 +66,12 @@ function workspaceOver(given: Case = {}) {
       return texts.prepareText(content, base);
     },
     isScopeErased: () => Promise.resolve(given.erased ?? false),
-    putTexts: () => {
+    putText: () => {
       done.push('text');
-      return Promise.resolve({ erased: false, ids: ['stored'] });
+      return Promise.resolve('stored');
     },
-    readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) =>
-      Promise.resolve(
-        ids.map((id) =>
-          id === 'text of lost'
-            ? { id, state: 'missing' }
-            : { id, state: 'present', text: 'before' },
-        ),
-      ),
+    readText: (_tx: unknown, _storyId: string, id: string) =>
+      Promise.resolve(id === 'text of lost' ? undefined : 'before'),
   };
   const workspace = new WorkspaceService(records, store, {
     inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),

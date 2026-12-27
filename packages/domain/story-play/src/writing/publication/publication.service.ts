@@ -15,7 +15,7 @@ import { checkProposal } from '../../schemas/proposal.rules.js';
 import { PASSAGE_UNITS, type Proposal } from '../../schemas/proposal.schema.js';
 import type { CallTally } from '../../story/attempt-end.types.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
-import { readText, storedTextId } from '../../story/stored-text.rules.js';
+import { storedTextId } from '../../story/stored-text.rules.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { captureSchema } from '../../story/stored.schema.js';
 import { toLibraryChanges, toManager } from './library-change.mapper.js';
@@ -50,7 +50,7 @@ export class PublicationService {
     >,
     private readonly texts: Pick<
       TextStoreService,
-      'prepareText' | 'putTexts' | 'readTexts' | 'isScopeErased'
+      'prepareText' | 'putText' | 'readText' | 'isScopeErased'
     >,
     private readonly submission: Pick<
       SubmissionCheckService,
@@ -100,8 +100,7 @@ export class PublicationService {
       if (row === undefined) {
         return undefined;
       }
-      const [stored] = await this.texts.readTexts(tx, storyId, [row.textId]);
-      const text = readText(stored);
+      const text = await this.texts.readText(tx, storyId, row.textId);
       return text === undefined
         ? undefined
         : { number: row.number, title: row.title, text };
@@ -171,7 +170,7 @@ export class PublicationService {
       title: proposal.title ?? '',
       textId: storedTextId(
         step.storyId,
-        await this.texts.putTexts(tx, step.storyId, [sealed.passage]),
+        await this.texts.putText(tx, step.storyId, sealed.passage),
       ),
       options: proposal.options,
       profileRevision: profile.revision,

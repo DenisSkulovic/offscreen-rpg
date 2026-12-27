@@ -53,7 +53,7 @@ export class ModelCallService {
     private readonly clock: () => Date,
     private readonly texts: Pick<
       TextStoreService,
-      'prepareText' | 'isScopeErased' | 'putTexts' | 'readTexts'
+      'prepareText' | 'isScopeErased' | 'putText' | 'readText'
     >,
   ) {}
 
@@ -164,11 +164,12 @@ export class ModelCallService {
       await input.scope.lock(tx);
       await this.rows.lockOperation(tx, input.operationId);
       await this.requireScope(tx, input);
-      const {
-        erased,
-        ids: [inputTextId],
-      } = await this.texts.putTexts(tx, input.scope.id, [prepared]);
-      if (erased || inputTextId === undefined) {
+      const inputTextId = await this.texts.putText(
+        tx,
+        input.scope.id,
+        prepared,
+      );
+      if (inputTextId === undefined) {
         throw new ScopeErased(input.scope.id);
       }
       const id = randomUUID();
@@ -407,11 +408,10 @@ export class ModelCallService {
       });
       return { kind: stopped ? 'stopped' : 'settled' };
     }
-    const {
-      ids: [resultTextId],
-    } = await this.texts.putTexts(tx, input.scope.id, [prepared]);
+    const resultTextId = await this.texts.putText(tx, input.scope.id, prepared);
     if (resultTextId === undefined) {
-      throw new Error('the text store returned no id');
+      // Not expected: `stopped` read the scope under the same lock.
+      throw new ScopeErased(input.scope.id);
     }
     const moved = await this.rows.moveState(tx, row, 'authorized', {
       state: 'accepted',
@@ -434,7 +434,7 @@ export class ModelCallService {
     const resultText =
       resultTextId === null
         ? undefined
-        : await this.readText(input.scope.id, resultTextId);
+        : await this.texts.readText(this.db, input.scope.id, resultTextId);
     if (resultDigest === null || resultText === undefined) {
       trace.noteUnresolved('result-unavailable');
       return { kind: 'held' };
@@ -445,15 +445,6 @@ export class ModelCallService {
       digest: resultDigest,
       resultText,
     };
-  }
-
-  /** A stored text of the call's scope; none when it is missing or erased. */
-  private async readText(
-    scopeId: string,
-    textId: string,
-  ): Promise<string | undefined> {
-    const [found] = await this.texts.readTexts(this.db, scopeId, [textId]);
-    return found?.state === 'present' ? found.text : undefined;
   }
 
   private warnOfSeveralIds({ evidence }: StepOutcome): void {

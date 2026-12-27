@@ -189,18 +189,11 @@ function serviceOver(given: Case = {}) {
         done.push('erased?');
         return Promise.resolve(given.erased ?? false);
       },
-      putTexts: () => {
+      putText: () => {
         done.push('text');
-        return Promise.resolve({ erased: false, ids: ['result-text'] });
+        return Promise.resolve('result-text');
       },
-      readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) =>
-        Promise.resolve(
-          ids.map((id) =>
-            given.stored === undefined
-              ? { id, state: 'missing' }
-              : { id, state: 'present', text: given.stored },
-          ),
-        ),
+      readText: () => Promise.resolve(given.stored),
     },
     {
       inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),

@@ -1,6 +1,6 @@
 import { FileNotFoundError } from '@offscreen/agents/composition';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
-import { readText, storedTextId } from '../../../story/stored-text.rules.js';
+import { storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
 import { StoryErased } from '../../../story/story-play.errors.js';
 import { WorkspaceRefusal } from './workspace.errors.js';
@@ -23,7 +23,7 @@ export class WorkspaceService {
     >,
     private readonly texts: Pick<
       TextStoreService,
-      'prepareText' | 'putTexts' | 'readTexts' | 'isScopeErased'
+      'prepareText' | 'putText' | 'readText' | 'isScopeErased'
     >,
     private readonly access: Pick<
       StoryAccessService,
@@ -48,10 +48,9 @@ export class WorkspaceService {
   }
 
   async readText(storyId: string, file: CurrentFile): Promise<string> {
-    const [stored] = await this.access.inTransaction((tx) =>
-      this.texts.readTexts(tx, storyId, [file.textId]),
+    const text = await this.access.inTransaction((tx) =>
+      this.texts.readText(tx, storyId, file.textId),
     );
-    const text = readText(stored);
     if (text === undefined) {
       throw new FileNotFoundError(file.path);
     }
@@ -100,7 +99,7 @@ export class WorkspaceService {
             ? null
             : storedTextId(
                 storyId,
-                await this.texts.putTexts(tx, storyId, [change.text]),
+                await this.texts.putText(tx, storyId, change.text),
               );
         await this.records.saveRevision(tx, call, change.path, textId);
       }
