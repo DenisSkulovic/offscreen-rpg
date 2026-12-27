@@ -207,7 +207,7 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.state_root.stat().st_mode), 0o700)
 
     def test_repeat_apply_preserves_installation_id(self) -> None:
-        """REC-47."""
+        """REC-47, in part: the identity stays."""
         first = self._run("--apply", "--confirm")
         self.assertEqual(first.returncode, 0, first.stderr)
         user_config = self.etc_prefix / "operator.json"
@@ -219,7 +219,7 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertEqual(first_id, second_id)
 
     def test_repeat_apply_idempotent(self) -> None:
-        """REC-46, REC-47."""
+        """REC-46: applying again starts nothing."""
         first = self._run("--apply", "--confirm")
         self.assertEqual(first.returncode, 0, first.stderr)
         second = self._run("--apply", "--confirm")

@@ -137,6 +137,7 @@ class WriterAndReaderTest(unittest.TestCase):
         first.flush_and_close()
 
     def test_partial_terminal_line_coverage(self) -> None:
+        """REC-73."""
         segment = self.root_dir / "fast-raw-2026112420.jsonl"
         segment.write_bytes(encode_record(_base_record(sequence=1)) + b'{"schemaVersion":1,"kind":"cov')
         lines, coverage, _ = SegmentReader.read_segment(

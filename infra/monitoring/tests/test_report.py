@@ -189,7 +189,6 @@ class ReportAggregationTest(unittest.TestCase):
         self.assertEqual(len(stale), 1)
 
     def test_nested_double_count_flag(self) -> None:
-        """REC-11."""
         value = 42_000
         records = [
             {"kind": "docker_snapshot", "container": {"memoryBytes": value}},
@@ -216,7 +215,6 @@ class ReportAggregationTest(unittest.TestCase):
         self.assertEqual(len(jumps), 1)
 
     def test_process_rss_and_pss_separate(self) -> None:
-        """REC-11."""
         records = [
             {
                 "kind": "process_snapshot",

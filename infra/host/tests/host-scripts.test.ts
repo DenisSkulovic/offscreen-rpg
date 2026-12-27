@@ -2,6 +2,7 @@
 // Only what is not built is named here; the built statements are verified by inspection.
 import { test } from 'vitest';
 
+test.todo('HST-2 a fault of Docker does not hide the others');
 test.todo('HST-7 a Helm of an unsupported version is named as the fault');
 test.todo(
   'HST-8 the absence of a tool that only the release needs is no failure',

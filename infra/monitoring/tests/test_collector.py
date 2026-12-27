@@ -153,7 +153,7 @@ class MonotonicWorkerTest(unittest.TestCase):
 
 class CollectorSchedulingTest(unittest.TestCase):
     def test_heartbeat_every_five_seconds(self) -> None:
-        """REC-21."""
+        """REC-21, in part: heartbeats are written; their cadence is not measured."""
         collector, _, _ = _collector(max_ticks=300)
         self.assertGreaterEqual(collector.state.heartbeats, 2)
 
