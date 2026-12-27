@@ -33,7 +33,7 @@ A participant's story is theirs alone, and an operator acts only within a grant 
 
 - Administer, read and choose are distinct capabilities of a story member. Membership never authorizes choosing or spending on behalf of another member.
 - Removing a member's capability ends it at once and fences that member's unfinished execution on the story, serialized with admission and publication. Restoring the capability later never revives the fenced execution.
-- Story read access covers the story's committed supporting documents at their exact publications `(not built)`. Spoiler marking is a reading preference, not an access boundary ([what participants see](../product/storyteller/library-and-workbench.md#what-participants-see)).
+- Story read access covers the story's committed supporting documents at their exact publications ([what participants see](../product/storyteller/library-and-workbench.md#what-participants-see)).
 - Durable work carries the admitted actor, scope and execution fence, never a cookie or a lasting session. Sign-out after admission need not cancel admitted work, but every later sensitive read, effect and publication rechecks current rights. Revocation does not recall what was already lawfully shown.
 
 ### Adopted sources

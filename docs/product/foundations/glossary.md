@@ -37,7 +37,7 @@
 | **Profile**            | The Storyteller's creative identity for a story: its voice, taste and habits as a writer, chosen by the participant and switchable during the story | A rules family, a permission, or a model                                                |
 | **Writing skill**      | Versioned craft guidance the Storyteller may load when useful                                                                                       | A permission or a tool                                                                  |
 | **Research assistant** | A bounded helper the Storyteller gives one separable question; it returns evidence or a draft                                                       | A publisher, or a mind for a character                                                  |
-| **Story archive**      | Where a story's participants can explore its committed supporting documents, with spoilers hidden until revealed                                    | The workspace or its drafts                                                             |
+| **Story archive**      | Where a story's participants can explore its committed supporting documents                                    | The workspace or its drafts                                                             |
 
 ## People and roles
 

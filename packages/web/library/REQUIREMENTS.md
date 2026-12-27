@@ -12,9 +12,9 @@ Consumers: `@offscreen/web` (the archive page of a story).
 
 ## Promises
 
-- **LW-P1** **The Library as it then was.** At every passage of their story, the reader finds the documents that the story had then, in the folders the Storyteller put them in, except those held back as spoilers (LW-P2), also what was changed or removed later, and the earlier versions of each. What is shown belongs to the passage and the document that the reader chose.
+- **LW-P1** **The Library as it then was.** At every passage of their story, the reader finds the documents that the story had then, in the folders the Storyteller put them in, also what was changed or removed later, and the earlier versions of each. What is shown belongs to the passage and the document that the reader chose.
   For: [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [the Storyteller decides how to organize them](../../../docs/product/storyteller/library-and-workbench.md#the-library), [a past passage is shown with what was true then](../../../docs/product/story/continuity-and-history.md#invariants).
-- **LW-P2** **Nothing is given away.** The archive shows no draft and nothing else from the Storyteller's private work. Where documents may be held back because they would spoil the story, it does not say that there are none. Revealing them on purpose is not built yet.
+- **LW-P2** **Nothing private is shown.** The archive shows no draft and nothing else from the Storyteller's private work.
   For: [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [the workspace is never the story](../../../docs/product/storyteller/library-and-workbench.md#invariants).
 - **LW-P3** **A place in the archive is found again.** A reload, the Back button and a kept address lead to the same passage, document and version, and the story itself is one step away.
   For: [getting around](../../../docs/product/experience/getting-around.md#purpose), [signing in leads back to the page that was asked for](../../../apps/web/REQUIREMENTS.md) (WEB-57).
@@ -59,9 +59,7 @@ None: the package reads no setting; the API's address arrives with the call of `
   Where there is only one, the list says that there are no earlier versions. (for LW-P1)
 - **LW-5** A document is rendered as Markdown or as plain text according to its media type. (not built)
   Without it, a document written in Markdown could be shown without the headings that a screen reader moves by. (for LW-P7)
-- **LW-6** A spoiler-sensitive document version stays hidden until the reader deliberately chooses to reveal it for that story. (not built) (for LW-P2)
-- **LW-13** A passage with no documents to show says that, never that there are none, and points to the way back to the story.
-  Documents that would spoil the story are withheld without a count ([SP-96](../../domain/story-play/REQUIREMENTS.md)), so the archive cannot know that there are none. (for LW-P2)
+- **LW-13** A passage with no documents to show says that, and points to the way back to the story. (for LW-P4)
 - **LW-27** If the text of a version was erased or cannot be read, the open document says which of the two it is.
   Without it, the document would look empty. (for LW-P4)
 - **LW-35** If the text of a version is empty, the open document says so. (not built)
@@ -202,7 +200,5 @@ None: whatever the screen could not read or show, it says so.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** when can the reader reveal documents that would spoil the story? The [product](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see) lets them choose to. [Story Play](../../domain/story-play/REQUIREMENTS.md) holds that back on purpose until it is built, and until then tells the archive nothing of these documents (SP-96). Decides: the tech lead, when. Waits: LW-P2, LW-6.
 - **Needs clarification:** what tells Markdown from plain text? Story Play stores every document of a story as `text/plain`, also one named `characters/keeper.md`, so following the media type as LW-5 says would show them all as plain text. Today a name that ends in `.md` decides, and any other document is shown as plain text. Recommended: Story Play stores the true type and returns it with the document. Decides: the tech lead. Waits: LW-5.
 - **Needs clarification:** what goes wrong if a document is read again? Not reading it again saves requests, and no page asks for that. But a text can be erased later ([DC-66](../../platform/document-collections/REQUIREMENTS.md), not built), and a page that is open then goes on showing it. Recommended: decide it together with erasure. Decides: the tech lead. Waits: LW-31.
-- **Needs clarification:** is the archive built? It is, except for LW-5, LW-6, LW-35 and LW-36, but the pages about the [Library](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), the [story context](../../../docs/product/experience/story-context.md#required-behavior) and [story membership](../../../docs/system/identity-and-access.md#story-membership) still mark all of it `(not built)`. Recommended: move the mark to revealing spoilers alone. Decides: the tech lead. Waits: nothing here.
