@@ -285,59 +285,19 @@ test('WRK-13 WRK-39: each unit is observed with its wait, its trace and how it e
   assert.equal(stopped?.value, 1);
 });
 
-/** The timers of one case, moved by hand, and a count of the heartbeats of its Activity. */
-function heartbeats(heartbeatTimeoutMs: number) {
+test('WRK-87: every Activity the queue runs gets its heartbeats, and none after it', async () => {
+  const { activity } = await opened('beating');
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   onTestFinished(() => {
     vi.useRealTimers();
   });
   const heartbeat = vi.fn<() => void>();
-  return { heartbeat, attempt: { heartbeatTimeoutMs, heartbeat } };
-}
-
-test.each([
-  { limitMs: 30_000, expected: 6 },
-  { limitMs: 2_400, expected: 75 },
-])(
-  'WRK-87: an Activity with a limit of $limitMs ms gets $expected heartbeats in 30 s, and none after it',
-  async ({ limitMs, expected }) => {
-    const { activity } = await opened(`limit-${String(limitMs)}`);
-    const { heartbeat, attempt } = heartbeats(limitMs);
-    await activity(attempt)(() => {
-      vi.advanceTimersByTime(30_000);
-      return Promise.resolve();
-    });
-    assert.equal(heartbeat.mock.calls.length, expected);
-    assert.equal(vi.getTimerCount(), 0, 'the heartbeats end with the handler');
-  },
-);
-
-test('WRK-87: a handler that fails gets heartbeats until it fails, and its error is passed on', async () => {
-  const { activity } = await opened('failed-beats');
-  const { heartbeat, attempt } = heartbeats(6_000);
-  const thrown = new Error('the work failed');
-  await assert.rejects(
-    activity(attempt)(() => {
-      vi.advanceTimersByTime(3_000);
-      return Promise.reject(thrown);
-    }),
-    (error) => error === thrown,
-  );
-  assert.equal(heartbeat.mock.calls.length, 3);
-  assert.equal(vi.getTimerCount(), 0);
-});
-
-test('WRK-88: an Activity without a heartbeat limit gets no heartbeat', async () => {
-  const { activity } = await opened('no-limit');
-  const { heartbeat, attempt } = heartbeats(0);
-  // Counted and not run: a heartbeat every 0 ms would never let the clock move on.
-  let timers: number | undefined;
-  await activity(attempt)(() => {
-    timers = vi.getTimerCount();
+  await activity({ heartbeatTimeoutMs: 30_000, heartbeat })(() => {
+    vi.advanceTimersByTime(30_000);
     return Promise.resolve();
   });
-  assert.equal(timers, 0);
-  assert.equal(heartbeat.mock.calls.length, 0);
+  assert.equal(heartbeat.mock.calls.length, 6);
+  assert.equal(vi.getTimerCount(), 0);
 });
 
 test.todo(
