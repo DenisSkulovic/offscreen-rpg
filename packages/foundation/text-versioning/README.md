@@ -25,7 +25,8 @@ tool: `zstd -d --long=27 frame.zst` for `zstd`, and `zstd -d --long=27 --patch-f
 for `zstd-delta`.
 
 `createTextStore()` from `@offscreen/text-versioning/store` gives a `TextStoreService` with
-`prepareText`, `putTexts`, `isScopeErased`, `findLiveTextsByDigest`, `readTexts` and `eraseScope`.
+`prepareText`, `putTexts`, `putText`, `isScopeErased`, `findLiveTextsByDigest`, `readTexts`, `readText`
+and `eraseScope`.
 Call `prepareText` before taking the scope's lock. A consumer that learns the delta base only under
 its lock (Document Collections, after its version check) calls it there.
 `@offscreen/text-versioning/db` exports the two tables, `textScope` and `storedText`.
