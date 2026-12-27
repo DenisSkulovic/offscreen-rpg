@@ -13,7 +13,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 
 ## Promises
 
-- **DEV-P1** **One command starts the services.** After a restart of the computer it starts the database and what else the applications need, if that was set up. One more starts the applications, one says what runs, and one stops everything; Grafana and Phoenix have start commands of their own. What does not start is named with the reason. One gap is left: after a pull has replaced a file that a service reads, the commands can refuse that service.
+- **DEV-P1** **One command starts the services.** After a restart of the computer it starts the database, what else the applications need, and Grafana with the logs, traces and measurements, each if it was set up. One more starts the applications, one says what runs, and one stops everything; only Phoenix has a start command of its own. What does not start is named with the reason. One gap is left: after a pull has replaced a file that a service reads, the commands can refuse that service.
   For: [local environments](../../docs/system/engineering-environment.md#local-environments), [operable by a person](../../docs/system/observability-and-operability.md#operator-control), [run Storyhand locally](../../docs/guides/fresh-clone-bootstrap.md#day-to-day).
 - **DEV-P2** **Nothing is lost by itself.** Data, accounts and settings survive a stop, a restart and a repeated setup, and only an explicit command changes the structure of the data. A command that empties a checkout on purpose, and a look at what a start would change, are not built yet.
   For: [explicit, preserving lifecycle](../../docs/system/engineering-environment.md#local-environments), [data survives everything but teardown](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
@@ -45,7 +45,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | Name                                                                                                                                   | Kind      | Statements                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------- |
 | `pnpm dev:setup`                                                                                                                       | command   | DEV-5, DEV-7, DEV-13, DEV-34                                                          |
-| `pnpm dev:up`, `pnpm dev:up:grafana`, `pnpm dev:stop`, `pnpm dev:status`                                                               | command   | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49                                 |
+| `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status`                                                                                      | command   | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59                         |
 | `pnpm dev:db`, `pnpm dev:migrate`                                                                                                      | command   | DEV-3, DEV-9, DEV-10                                                                  |
 | `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `temporal`, `objects`, `observability` and `phoenix` | command   | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55                                           |
 | `pnpm dev`                                                                                                                             | command   | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45                                                |
@@ -200,9 +200,12 @@ These commands use the login that may change the structure, which on a developer
 
 ### Starting, stopping and starting afresh
 
-- **DEV-26** `pnpm dev:up` starts the database and each of Redis, Temporal and object storage that is set up; `pnpm dev:up:grafana` starts the Grafana group as well.
+- **DEV-26** `pnpm dev:up` starts the database and each of Redis, Temporal, object storage and the Grafana group that is set up.
+  Without the Grafana group, what a run did is known only as far as the database and Temporal tell it.
   A start leaves a service that runs by an unchanged definition as it is.
   One that does not start is named, with its reason, and the others start all the same. (for DEV-P1)
+- **DEV-59** Starting the Grafana group makes each of its stopped members anew, with the files that are now in the checkout; a member that runs stays as it is.
+  Without it, Docker refuses to start a member whose folder a pull has replaced, until somebody removes the member by hand. (for DEV-P1)
 - **DEV-27** `pnpm dev:stop` stops every service of this checkout; one that does not stop is named, and the others stop all the same. (for DEV-P1, DEV-P4)
 - **DEV-49** `pnpm dev:status` prints one line for each service: up, not healthy, stopped, not set up or unknown.
   This, `ps` and `logs` only read. (for DEV-P1)
