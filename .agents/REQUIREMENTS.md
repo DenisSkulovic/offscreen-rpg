@@ -136,6 +136,8 @@ Constrained by the [Agent Skills specification](https://agentskills.io/specifica
   `AGENTS.md` links it, and `.github/pull_request_template.md` has the headings the rule names, in the rule's order. (for AH-P8)
 - **AH-44** The [GitHub issues rule](rules/github-issues.md) owns how work is tracked: what gets an issue, how one is written, labelled, ordered, chosen, handed over and closed, and whose words in it count.
   `AGENTS.md` links it, and `.github/ISSUE_TEMPLATE/work-item.md` has the headings the rule names, in the rule's order. (for AH-P8)
+- **AH-45** Where an issue stands, put off or chosen or in progress, is kept only in the columns of the board, whose names and meanings are in the GitHub issues rule. No page names a label for it.
+  Without it, a label and a column contradict each other. (for AH-P8)
 
 ### Changing the harness
 
