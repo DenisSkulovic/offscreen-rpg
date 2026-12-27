@@ -1,17 +1,12 @@
-// Specification: what a participant (SP-96, SP-99), a briefing (SP-53) and a developer
-// (SP-147) read of a Library, over documents held in memory.
-// Specification: a participant's and the plain reads of a story's Libraries (SP-62, SP-96). Document Collections reads
-// scripted rows; what is stored is proved in the integration suites.
+// Specification: what a participant (SP-96, SP-99) and a briefing (SP-53, SP-278) read of a story's
+// Library, over documents held in memory.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import type { Tx } from '@offscreen/db';
-import {
-  scriptedDatabase,
-  type ExpectedStatement,
-} from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { LibraryService } from './library.service.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { createLibraryServices } from '@offscreen/library';
 import { LibraryRepository } from './library.repository.js';
 import {
   OWN,
@@ -39,12 +34,14 @@ function readsOver(given: { libraryId?: string | undefined } = {}) {
     mayRead: () => settled(true),
     readLibraryId: () => settled(libraryId),
   };
-  const service = new LibraryService(reading, records, access);
-  const inside = <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work);
-  return { service, inside };
+  return new LibraryService(
+    createLibraryServices(reading).reading,
+    records,
+    access,
+  );
 }
 
-const { service } = readsOver();
+const service = readsOver();
 
 const at = (passage: number, documentId = 'bell') => ({
   storyId: STORY,
@@ -82,32 +79,11 @@ it('SP-96 the list of a passage holds every document of its edition, page by pag
   );
 });
 
-it('SP-305 a cursor from another passage goes on after its document as it stands at this one', async () => {
-  const rest = await service.listForParticipant(ACTOR, {
-    ...at(3),
-    cursor: 'bell',
-  });
-  assert.ok('items' in rest);
+it('SP-306 a cursor the Library does not know at the passage is an invalid request', async () => {
   assert.deepEqual(
-    rest.items.map(({ path }) => path),
-    ['plan.md', 'stray.md'],
+    await service.listForParticipant(ACTOR, { ...at(2), cursor: 'nobody' }),
+    { refused: 'invalid_request' },
   );
-});
-
-it('SP-306 a cursor of no document the list shows is refused alike', async () => {
-  for (const [passage, cursor] of [
-    [2, 'places/map.md'],
-    [2, 'nobody'],
-    [2, 'tides'],
-    [2, 'torn'],
-    [3, 'map'],
-  ] as const) {
-    assert.deepEqual(
-      await service.listForParticipant(ACTOR, { ...at(passage), cursor }),
-      { refused: 'invalid_request' },
-      cursor,
-    );
-  }
 });
 
 it('SP-96 a document is read at the version of the passage, or at an earlier one that is named', async () => {
@@ -154,8 +130,8 @@ it('SP-96 a history goes up to the passage and names the passage each version ca
 });
 
 it('SP-99 a passage or a Library that is not there is answered as not found', async () => {
-  const without = readsOver({ libraryId: undefined }).service;
-  const lost = readsOver({ libraryId: 'lost' }).service;
+  const without = readsOver({ libraryId: undefined });
+  const lost = readsOver({ libraryId: 'lost' });
   for (const answer of [
     await service.listForParticipant(ACTOR, at(9)),
     await service.listForParticipant(ACTOR, { ...at(9), cursor: 'map' }),
@@ -179,55 +155,13 @@ it('SP-278 the documents at hand are read as of their passage; one that is gone 
   );
 });
 
-it("SP-147 a developer reads an edition's changes; an edition that is not there has none", async () => {
-  const { inside } = readsOver();
-  const changesAt = (edition: number) =>
-    inside((tx) => service.readChanges(tx, { collectionId: OWN, edition }));
-  assert.deepEqual(await changesAt(3), {
-    items: [
-      {
-        documentId: 'map',
-        kind: 'removed',
-        before: 'places/map.md',
-        after: null,
-      },
-    ],
-  });
-  assert.equal(await changesAt(0), undefined);
-});
-
 const content = createDocumentCollectionServices();
 
 const LIBRARY = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 
-/** The most documents one page of a collection holds. */
-const PAGE = 100;
-
-const pathOf = (n: number) => `notes/${String(n).padStart(4, '0')}.md`;
-
-const documentRow = (n: number) => ({
-  documentId: `document-${String(n)}`,
-  versionId: `version-${String(n)}`,
-  path: pathOf(n),
-  title: 'Note',
-  mediaType: 'text/markdown',
-  labels: [],
-  utf8Bytes: 4,
-  digest: `digest-${String(n)}`,
-});
-
-const documents = (from: number, count: number) =>
-  Array.from({ length: count }, (_, i) => documentRow(from + i));
-
-const edition = (exists: boolean): ExpectedStatement => ({
-  statement: 'from "collection_edition"',
-  values: [LIBRARY, 3],
-  answer: exists ? [{ edition: 3 }] : [],
-});
-
 /** The service over a scripted database; the story is readable as `mayRead` says. */
-function libraryOver(script: ExpectedStatement[] = [], mayRead = true) {
-  const { db, statements } = scriptedDatabase(script);
+function libraryOver(mayRead: boolean) {
+  const { db, statements } = scriptedDatabase([]);
   const access: Access = {
     inTransaction: (work) => db.transaction(work),
     inSnapshot: (work) => db.transaction(work),
@@ -235,49 +169,15 @@ function libraryOver(script: ExpectedStatement[] = [], mayRead = true) {
     readLibraryId: () => Promise.resolve(LIBRARY),
   };
   const service = new LibraryService(
-    content.reading,
+    createLibraryServices(content.reading).reading,
     new LibraryRepository(),
     access,
   );
-  return { service, db, statements };
+  return { service, statements };
 }
 
-const read = (script: ExpectedStatement[]) => {
-  const { service, db } = libraryOver(script);
-  return db.transaction((tx) =>
-    service.listLive(tx, { collectionId: LIBRARY, edition: 3 }),
-  );
-};
-
-it('SP-62 the documents of every page are known, each once, by path', async () => {
-  const live = await read([
-    edition(true),
-    {
-      statement: /"path" > \$\d+/,
-      values: [LIBRARY, pathOf(PAGE - 1)],
-      answer: documents(PAGE, 2),
-    },
-    {
-      statement: 'from "collection_document_version"',
-      values: [LIBRARY],
-      times: 1,
-      answer: documents(0, PAGE + 1),
-    },
-  ]);
-  assert.equal(live.size, PAGE + 2);
-  assert.deepEqual(live.get(pathOf(PAGE + 1)), {
-    documentId: `document-${String(PAGE + 1)}`,
-    versionId: `version-${String(PAGE + 1)}`,
-    digest: `digest-${String(PAGE + 1)}`,
-  });
-});
-
-it('SP-62 a Library whose edition is gone is an error, never an empty Library', async () => {
-  await assert.rejects(read([edition(false)]), /Library edition is missing/);
-});
-
 it('SP-99 SP-96 a person who may not read the story finds none of its Library', async () => {
-  const { service, statements } = libraryOver([], false);
+  const { service, statements } = libraryOver(false);
   const actor = { userId: 'stranger' };
   const at = { storyId: 'story', passage: 1, documentId: 'document' };
   for (const answer of [

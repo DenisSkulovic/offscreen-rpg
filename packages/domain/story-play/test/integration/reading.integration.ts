@@ -355,7 +355,7 @@ describe('reading the Library as of a passage', () => {
     );
   });
 
-  it('SP-306 SP-305 reads on past a long path, and refuses every cursor of no listed document alike', async () => {
+  it('SP-306 reads on past a long path, and refuses every cursor of no listed document alike', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     // The longest path a document may have ends the first page.

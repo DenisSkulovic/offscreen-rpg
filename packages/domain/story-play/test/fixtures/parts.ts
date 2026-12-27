@@ -2,13 +2,12 @@
 // execution, a publication or a workspace write raced against an erasure. Wired as the module does.
 import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { createLibraryServices } from '@offscreen/library';
 import { createModelExecutionServices } from '@offscreen/model-execution';
 import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from '../../src/attempts/attempt.repository.js';
 import { AttemptService } from '../../src/attempts/attempt.service.js';
-import { LibraryRepository } from '../../src/library/library.repository.js';
-import { LibraryService } from '../../src/library/library.service.js';
 import { SpendingService } from '../../src/spending/spending.service.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import { StoryAccessService } from '../../src/story/story-access.service.js';
@@ -55,7 +54,7 @@ export function partsOf(config: StoryPlayConfig) {
   const submission = new SubmissionCheckService(
     texts,
     workspace,
-    new LibraryService(content.reading, new LibraryRepository(), access),
+    createLibraryServices(content.reading).reading,
     content.managed,
     access,
   );

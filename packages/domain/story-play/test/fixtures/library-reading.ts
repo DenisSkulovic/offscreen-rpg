@@ -1,6 +1,6 @@
 // Fakes of the Library's documents and passages, for the specs of both Library services.
+import type { LibraryReading } from '@offscreen/library';
 import type { LibraryService } from '../../src/library/library.service.js';
-import type { LibraryReading } from '../../src/library/library.types.js';
 
 /** A version of a document: what the edition it began at wrote. */
 interface Version {

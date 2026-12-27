@@ -4,15 +4,13 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { createLibraryServices } from '@offscreen/library';
 import {
   LORE,
   OWN,
   reading,
-  records,
   settled,
 } from '../../test/fixtures/library-reading.js';
-import { LibraryRepository } from './library.repository.js';
-import { LibraryService } from './library.service.js';
 import { StorytellerLibraryService } from './storyteller-library.service.js';
 
 type Search = ConstructorParameters<typeof StorytellerLibraryService>[1];
@@ -31,7 +29,7 @@ function storytellerOver(found: Found = { kind: 'ok', items: [] }) {
   return new StorytellerLibraryService(
     reading,
     { searchDocumentsAt: () => settled(found) },
-    new LibraryService(reading, records, access),
+    createLibraryServices(reading).reading,
     access,
   );
 }
@@ -156,7 +154,7 @@ it('SP-55 a call naming a Library the step does not have is refused before anyth
   const scripted = new StorytellerLibraryService(
     content.reading,
     content.search,
-    new LibraryService(content.reading, new LibraryRepository(), access),
+    createLibraryServices(content.reading).reading,
     access,
   );
   const scope = {
