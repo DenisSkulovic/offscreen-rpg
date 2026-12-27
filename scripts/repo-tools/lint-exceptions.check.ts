@@ -39,7 +39,7 @@ function list(...options: readonly string[]): string[] {
     maxBuffer: 64 * 1024 * 1024,
   })
     .split('\0')
-    .filter((file) => file !== '' && !file.startsWith('work/'));
+    .filter((file) => file !== '');
 }
 
 const FILES = list('--cached', '--others', '--exclude-standard');

@@ -465,7 +465,6 @@ const DEVELOPMENT_CODE = [
   ...[
     'scripts/**',
     'infra/**',
-    'work/**',
     '.cursor/**',
     '.agents/**',
     '.dependency-cruiser.cjs',
@@ -617,11 +616,6 @@ const IGNORED = [
   // The generated report of `pnpm test:e2e:coverage`.
   'coverage/**',
   '**/next-env.d.ts',
-  // Throwaway design prototypes.
-  'work/**/prototypes/**',
-  // Archived work is a record of what happened, not code the product still runs.
-  // MONO-06 decides whether work records get a check-only project.
-  'work/archive/**',
 ];
 
 const NODE_RULES: Rules = {
