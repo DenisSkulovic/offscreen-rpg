@@ -17,9 +17,7 @@ export {
   storyStep,
 } from './progression.table.js';
 export {
-  DOCUMENT_CLASSES,
   TOOL_CALL_STATES,
-  storyDocumentClass,
   storyInspectionAudit,
   storyToolCall,
   storyWorkspaceRevision,

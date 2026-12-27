@@ -337,6 +337,13 @@
       "when": 1798220341453,
       "tag": "0047_drop_auth_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798406209669,
+      "tag": "0048_drop_story_document_class",
+      "breakpoints": true
     }
   ]
 }
