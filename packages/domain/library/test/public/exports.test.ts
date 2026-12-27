@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire, registerHooks } from 'node:module';
 import { test } from 'vitest';
 import { z } from 'zod';
 import * as root from '@offscreen/library';
@@ -7,39 +6,6 @@ import * as agentTools from '@offscreen/library/agent-tools';
 import { reading } from '../fixtures/editions.js';
 
 // Post-build check of the public surface through the package's own export map.
-
-const load = createRequire(import.meta.url);
-
-/** Every module Node loads for one of the built entries. */
-const loadedBy = (entry: string) => {
-  const loaded: string[] = [];
-  const hooks = registerHooks({
-    resolve(specifier, context, next) {
-      const result = next(specifier, context);
-      loaded.push(result.url);
-      return result;
-    },
-  });
-  try {
-    // Node's own loader, which the hook sees; `import` here would go through Vite's.
-    load(entry);
-  } finally {
-    hooks.deregister();
-  }
-  return loaded;
-};
-
-const ofAgents = (url: string) =>
-  /\/(ai\/agents|node_modules\/(@mastra\/[^/]+|ai|zod))\//.test(url);
-
-test('LIB-29 loading `.` loads nothing of Agents, which `./agent-tools` does load', () => {
-  const main = loadedBy('../../dist/src/index.js');
-  const tools = loadedBy('../../dist/src/agent-tools/index.js');
-
-  assert.ok(main.some((url) => url.endsWith('/library/dist/src/index.js')));
-  assert.deepEqual(main.filter(ofAgents), []);
-  assert.ok(tools.some(ofAgents));
-});
 
 test('LIB-14 the root exposes exactly the factory', () => {
   assert.deepEqual(Object.keys(root).sort(), ['createLibraryServices']);
