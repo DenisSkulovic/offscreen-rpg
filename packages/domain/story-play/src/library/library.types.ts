@@ -43,16 +43,12 @@ export interface LiveDocument {
   readonly digest: string;
 }
 
-/** SP-330: the spoiler-sensitive documents a Library may ever have held (DC-100's mask bound). */
-export const SPOILER_DOCUMENT_LIMIT = 5000;
-
 /** What somebody asks of a Library: documents to publish, by path and text, and paths to remove. */
 export interface LibraryChanges {
   readonly publish: readonly {
     readonly path: string;
     /** None when the caller has no text for the path; no edition is made of such changes. */
     readonly text: string | undefined;
-    readonly spoiler: boolean;
   }[];
   readonly remove: readonly string[];
 }

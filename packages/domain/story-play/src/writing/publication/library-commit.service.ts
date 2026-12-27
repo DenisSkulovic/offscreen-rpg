@@ -4,26 +4,17 @@ import {
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import type { StepRow } from '../../attempts/attempt.types.js';
-import type { DocumentClassRepository } from '../../library/document-class.repository.js';
 import {
   toEditionChanges,
   toManager,
 } from '../../library/library-change.mapper.js';
-import { pastSpoilerLimit } from '../../library/library-change.rules.js';
-import type {
-  LibraryChanges,
-  LiveDocument,
-} from '../../library/library.types.js';
+import type { LibraryChanges } from '../../library/library.types.js';
 import type { SubmissionCheckService } from './submission-check.service.js';
 
-/** The Library edition a publication commits, and the classes of what it created (SP-63). */
+/** The Library edition a publication commits (SP-81). */
 export class LibraryCommitService {
   constructor(
     private readonly submission: Pick<SubmissionCheckService, 'readLibrary'>,
-    private readonly classes: Pick<
-      DocumentClassRepository,
-      'countSpoilers' | 'saveDocumentClasses'
-    >,
     private readonly managed: Pick<
       DocumentCollectionServices['managed'],
       'commitEdition'
@@ -31,8 +22,8 @@ export class LibraryCommitService {
   ) {}
 
   /**
-   * Commits the edition the changes make and classes the documents it created; returns the
-   * edition the passage is published with. A Library past its spoiler bound is refused (SP-330).
+   * Commits the edition the changes make; returns the edition the passage is published with,
+   * which is the Library's own when nothing changes (SP-296).
    */
   async commit(
     tx: Tx,
@@ -44,10 +35,6 @@ export class LibraryCommitService {
       step.storyId,
       attempt.actorId,
     );
-    const held = await this.classes.countSpoilers(tx, ref.collectionId);
-    if (pastSpoilerLimit(held, changes.publish, live)) {
-      throw new Error('invalid proposal: spoiler-limit');
-    }
     const manager = toManager(step.storyId, attempt.actorId);
     const prepared = prepareManagedEdition(manager, {
       collectionId: ref.collectionId,
@@ -68,43 +55,6 @@ export class LibraryCommitService {
     if (committed.kind !== 'committed' && committed.kind !== 'no_op') {
       throw new Error(`Library edition not committed: ${committed.kind}`);
     }
-    if (committed.kind === 'no_op') {
-      return ref.edition;
-    }
-    await this.saveCreatedClasses(tx, ref.collectionId, {
-      publish: changes.publish,
-      live,
-      changed: committed.changed,
-    });
-    return committed.edition;
-  }
-
-  private async saveCreatedClasses(
-    tx: Tx,
-    libraryId: string,
-    {
-      publish,
-      live,
-      changed,
-    }: {
-      readonly publish: LibraryChanges['publish'];
-      readonly live: ReadonlyMap<string, LiveDocument>;
-      readonly changed: readonly { documentId: string; path: string }[];
-    },
-  ): Promise<void> {
-    const spoiler = new Map(publish.map((p) => [p.path, p.spoiler]));
-    const known = new Set([...live.values()].map((l) => l.documentId));
-    const created = changed.filter((c) => !known.has(c.documentId));
-    if (created.length > 0) {
-      await this.classes.saveDocumentClasses(
-        tx,
-        created.map((c) => ({
-          libraryId,
-          documentId: c.documentId,
-          class:
-            spoiler.get(c.path) === false ? 'ordinary' : 'spoiler_sensitive',
-        })),
-      );
-    }
+    return committed.kind === 'no_op' ? ref.edition : committed.edition;
   }
 }

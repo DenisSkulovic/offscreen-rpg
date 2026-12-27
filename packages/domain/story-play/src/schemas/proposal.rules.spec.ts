@@ -109,20 +109,14 @@ describe('proposal bounds', () => {
     assert.equal(result.proposal.title, 'Night');
   });
 
-  it('SP-63 publishes a new document as spoiler-sensitive unless classified ordinary', async () => {
+  it('SP-61 SP-62 refuses a document to publish with any field beyond its file and path', async () => {
     const { checkProposal } = await loadProposalRules();
-    const result = checkProposal({
+    const marked = checkProposal({
       ...base,
-      publish: [
-        { file: 'a.md', path: 'secrets/a.md' },
-        { file: 'b.md', path: 'world/b.md', spoiler: false },
-      ],
+      publish: [{ file: 'a.md', path: 'world/a.md', spoiler: false }],
     });
-    assert.ok(result.ok);
-    assert.deepEqual(
-      result.proposal.publish.map((p) => p.spoiler),
-      [true, false],
-    );
+    assert.ok(!marked.ok, 'an unknown field of a document is refused');
+    assert.match(marked.problems.join(), /publish\.0.*spoiler/);
   });
 });
 

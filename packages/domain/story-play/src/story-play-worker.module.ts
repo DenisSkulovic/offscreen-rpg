@@ -13,7 +13,6 @@ import type { StoryPlayConfig } from './story-play-config.types.js';
 import type { StoryHostClient } from './story/story-host.client.js';
 import { BriefingRepository } from './writing/briefing/briefing.repository.js';
 import { BriefingService } from './writing/briefing/briefing.service.js';
-import { DocumentClassRepository } from './library/document-class.repository.js';
 import { LibraryHistoryTool } from './library/library-history.tool.js';
 import { LibraryListTool } from './library/library-list.tool.js';
 import { StorytellerLibraryService } from './library/storyteller-library.service.js';
@@ -111,9 +110,7 @@ function createPublication(
     texts,
     access,
   );
-  const classes = new DocumentClassRepository();
   const submission = new SubmissionCheckService(
-    classes,
     texts,
     workspace,
     library,
@@ -125,7 +122,7 @@ function createPublication(
     records,
     texts,
     submission,
-    new LibraryCommitService(submission, classes, content.managed),
+    new LibraryCommitService(submission, content.managed),
     access,
   );
   return { workspace, submission, publication };

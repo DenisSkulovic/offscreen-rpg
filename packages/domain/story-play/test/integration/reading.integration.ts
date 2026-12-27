@@ -87,10 +87,10 @@ async function advance(
   assert.deepEqual(end, { state: 'published', passage: passage + 1 });
 }
 
-/** A step that publishes documents with its passage. `spoiler` unset leaves the default class. */
+/** A step that publishes documents with its passage. */
 function publishing(
   text: string,
-  documents: readonly { path: string; text: string; spoiler?: boolean }[],
+  documents: readonly { path: string; text: string }[],
   remove: readonly string[] = [],
 ): ScriptedStep[] {
   return [
@@ -110,7 +110,6 @@ function publishing(
         publish: documents.map((d, i) => ({
           file: `draft/${String(i)}.md`,
           path: d.path,
-          ...(d.spoiler === undefined ? {} : { spoiler: d.spoiler }),
         })),
         remove,
         atHand: [],
@@ -219,23 +218,18 @@ describe('reading passages', () => {
 });
 
 describe('reading the Library as of a passage', () => {
-  it('SP-96 SP-162 lists only the ordinary documents live at that passage and reads exact versions', async () => {
+  it('SP-96 SP-162 lists the documents live at that passage and reads exact versions', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
-    const ordinary = {
-      path: 'notes/ordinary.md',
-      text: 'Version one.',
-      spoiler: false,
-    };
-    const secret = { path: 'notes/secret.md', text: 'The keeper is the heir.' };
-    await advance(owner, storyId, 1, publishing('Two.', [ordinary, secret]));
+    const ledger = { path: 'notes/ledger.md', text: 'Version one.' };
+    await advance(owner, storyId, 1, publishing('Two.', [ledger]));
     await advance(
       owner,
       storyId,
       2,
       publishing('Three.', [
-        { path: ordinary.path, text: 'Version two.', spoiler: false },
-        { path: 'notes/later.md', text: 'Later.', spoiler: false },
+        { path: ledger.path, text: 'Version two.' },
+        { path: 'notes/later.md', text: 'Later.' },
       ]),
     );
 
@@ -245,11 +239,9 @@ describe('reading the Library as of a passage', () => {
     const paths = (entries: readonly LibraryEntry[]) =>
       entries.map((e) => e.path).sort();
 
-    assert.ok(!paths(at1).includes(ordinary.path));
-    assert.ok(paths(at2).includes(ordinary.path));
-    assert.ok(!paths(at2).includes(secret.path));
+    assert.ok(!paths(at1).includes(ledger.path));
+    assert.ok(paths(at2).includes(ledger.path));
     assert.ok(!paths(at2).includes('notes/later.md'));
-    // The spoiler-sensitive document is neither listed nor counted at any passage.
     assert.deepEqual(paths(at3), [...paths(at2), 'notes/later.md'].sort());
     for (const entry of [...at1, ...at2, ...at3]) {
       assert.ok(
@@ -258,12 +250,12 @@ describe('reading the Library as of a passage', () => {
       );
     }
 
-    const ordinary2 = entryAt(at2, ordinary.path);
-    const ordinary3 = entryAt(at3, ordinary.path);
-    assert.notEqual(ordinary3.versionId, ordinary2.versionId);
-    assert.equal(ordinary3.documentId, ordinary2.documentId);
+    const ledger2 = entryAt(at2, ledger.path);
+    const ledger3 = entryAt(at3, ledger.path);
+    assert.notEqual(ledger3.versionId, ledger2.versionId);
+    assert.equal(ledger3.documentId, ledger2.documentId);
 
-    const id = ordinary2.documentId;
+    const id = ledger2.documentId;
     assert.equal(
       granted(
         await h.play.readLibraryDocument(owner, {
@@ -290,7 +282,7 @@ describe('reading the Library as of a passage', () => {
           storyId,
           passage: 3,
           documentId: id,
-          versionId: ordinary2.versionId,
+          versionId: ledger2.versionId,
         }),
       ).text,
       'Version one.',
@@ -301,7 +293,7 @@ describe('reading the Library as of a passage', () => {
         storyId,
         passage: 2,
         documentId: id,
-        versionId: ordinary3.versionId,
+        versionId: ledger3.versionId,
       }),
       {
         refused: 'not_found',
@@ -319,85 +311,58 @@ describe('reading the Library as of a passage', () => {
       },
     );
   });
-  it('SP-96 a spoiler-sensitive document version cannot be read by its id', async () => {
+  it('SP-96 the Storyteller’s note of what may happen later is listed, opened and followed like any document', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
+    const path = 'notes/plan.md';
     await advance(
       owner,
       storyId,
       1,
-      publishing('Two.', [
-        { path: 'notes/secret.md', text: 'The keeper is the heir.' },
-      ]),
+      publishing('Two.', [{ path, text: 'The keeper may be the heir.' }]),
     );
-    const id = await h.documentId(storyId, 'notes/secret.md');
-    for (const passage of [1, 2]) {
-      assert.deepEqual(
+    const listed = entryAt(await libraryAt(owner, storyId, 2), path);
+    const at = { storyId, passage: 2, documentId: listed.documentId };
+    assert.equal(
+      granted(await h.play.readLibraryDocument(owner, at)).text,
+      'The keeper may be the heir.',
+    );
+    assert.deepEqual(granted(await h.play.readLibraryHistory(owner, at)), [
+      { versionId: listed.versionId, passage: 2 },
+    ]);
+  });
+
+  it('SP-96 a document removed at a later edition is still listed and read at an earlier passage', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const plan = { path: 'notes/plan.md', text: 'The keeper may be the heir.' };
+    await advance(owner, storyId, 1, publishing('Two.', [plan]));
+    await advance(owner, storyId, 2, publishing('Three.', [], [plan.path]));
+
+    const earlier = entryAt(await libraryAt(owner, storyId, 2), plan.path);
+    assert.ok(
+      !(await libraryAt(owner, storyId, 3)).some((e) => e.path === plan.path),
+    );
+    assert.equal(
+      granted(
         await h.play.readLibraryDocument(owner, {
           storyId,
-          passage,
-          documentId: id,
+          passage: 2,
+          documentId: earlier.documentId,
         }),
-        {
-          refused: 'not_found',
-        },
-      );
-      assert.deepEqual(
-        await h.play.readLibraryHistory(owner, {
-          storyId,
-          passage,
-          documentId: id,
-        }),
-        {
-          refused: 'not_found',
-        },
-      );
-    }
-  });
-
-  it('SP-303 a document removed at a later edition is still withheld at an earlier passage', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const secret = { path: 'notes/secret.md', text: 'The keeper is the heir.' };
-    await advance(owner, storyId, 1, publishing('Two.', [secret]));
-    await advance(owner, storyId, 2, publishing('Three.', [], [secret.path]));
-
-    const at2 = await libraryAt(owner, storyId, 2);
-    assert.ok(!at2.some((e) => e.path === secret.path));
-  });
-
-  it('SP-96 a listing page never ends at, or counts, a withheld document', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const documents = Array.from({ length: 52 }, (_, i) => ({
-      path: `shelf/d${String(i).padStart(2, '0')}.md`,
-      text: `Document ${String(i)}.`,
-      spoiler: i === 49,
-    }));
-    await h.seedLibrary(owner, storyId, documents);
-    await advance(owner, storyId, 1, publishing('Two.', []));
-
-    const first = granted(
-      await h.play.readLibrary(owner, { storyId, passage: 2 }),
-    );
-    assert.equal(first.items.length, 50);
-    assert.equal(first.next, first.items.at(-1)?.documentId);
-    const all = await libraryAt(owner, storyId, 2);
-    assert.deepEqual(
-      all.map((e) => e.path),
-      documents.filter((d) => !d.spoiler).map((d) => d.path),
+      ).text,
+      plan.text,
     );
   });
 
   it('SP-306 SP-305 reads on past a long path, and refuses every cursor of no listed document alike', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
-    // The longest path a document may have ends the first page; a withheld document follows it.
+    // The longest path a document may have ends the first page.
     const long = `shelf/d049-${'夜'.repeat(304)}/a.md`;
     const documents = Array.from({ length: 103 }, (_, i) => ({
       path: i === 49 ? long : `shelf/d${String(i).padStart(3, '0')}.md`,
       text: `Document ${String(i)}.`,
-      spoiler: i === 50,
     }));
     await h.seedLibrary(owner, storyId, documents);
     await advance(owner, storyId, 1, publishing('Two.', []));
@@ -417,19 +382,16 @@ describe('reading the Library as of a passage', () => {
     const all = await libraryAt(owner, storyId, 2);
     assert.deepEqual(
       all.map((e) => e.path),
-      documents.filter((d) => !d.spoiler).map((d) => d.path),
+      documents.map((d) => d.path),
     );
 
-    const withheld = documents[50]?.path;
-    assert.ok(withheld !== undefined);
     const other = await h.startedStory(owner, 1);
     await h.seedLibrary(owner, other.storyId, [
-      { path: 'theirs.md', text: 'Another story.', spoiler: false },
+      { path: 'theirs.md', text: 'Another story.' },
     ]);
     for (const [passage, cursor] of [
       [2, last.path],
       [2, randomUUID()],
-      [2, await h.documentId(storyId, withheld)],
       [2, await h.documentId(other.storyId, 'theirs.md')],
       // Seeded after the first passage, so not there yet.
       [1, first.next],
@@ -450,13 +412,13 @@ describe('reading the Library as of a passage', () => {
       owner,
       storyId,
       1,
-      publishing('Two.', [{ path, text: 'One.', spoiler: false }]),
+      publishing('Two.', [{ path, text: 'One.' }]),
     );
     await advance(
       owner,
       storyId,
       2,
-      publishing('Three.', [{ path, text: 'Two.', spoiler: false }]),
+      publishing('Three.', [{ path, text: 'Two.' }]),
     );
     const id = entryAt(await libraryAt(owner, storyId, 2), path).documentId;
 

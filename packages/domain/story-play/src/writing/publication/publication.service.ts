@@ -6,7 +6,7 @@ import type {
 import { PublicationCancelled } from '../../attempts/attempt.errors.js';
 import type { StepRow, PublishOutcome } from '../../attempts/attempt.types.js';
 import type { AttemptService } from '../../attempts/attempt.service.js';
-import { checkProposal } from '../../schemas/proposal.rules.js';
+import { readSealedProposal } from '../../schemas/proposal.rules.js';
 import { PASSAGE_UNITS, type Proposal } from '../../schemas/proposal.schema.js';
 import type { CallTally } from '../../story/attempt-end.types.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
@@ -35,7 +35,7 @@ interface Sealed {
   readonly files: ProposalTexts['files'];
 }
 
-/** The publication of what was sealed (SP-63, SP-80 to SP-85). */
+/** The publication of what was sealed (SP-80 to SP-85). */
 export class PublicationService {
   constructor(
     private readonly attempts: Pick<AttemptService, 'publishSealed'>,
@@ -107,10 +107,8 @@ export class PublicationService {
     if (row?.attempt.state !== 'sealed') {
       return undefined;
     }
-    const checked = checkProposal(row.attempt.proposal);
-    return checked.ok
-      ? await this.encodeSealed(row.step, checked.proposal)
-      : undefined;
+    const proposal = readSealedProposal(row.attempt.proposal);
+    return proposal && (await this.encodeSealed(row.step, proposal));
   }
 
   private async encodeSealed(

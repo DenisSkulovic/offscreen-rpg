@@ -1,6 +1,6 @@
-import type { z } from 'zod';
 import {
   proposalSchema,
+  sealedProposalSchema,
   submitInputSchema,
   type Proposal,
 } from './proposal.schema.js';
@@ -23,20 +23,15 @@ export function checkProposal(input: unknown):
       problems: parsed.error.issues.map(
         (issue) => `${issue.path.join('.') || 'proposal'}: ${issue.message}`,
       ),
-      ...(shaped.success ? { draft: asProposal(shaped.data) } : {}),
+      ...(shaped.success ? { draft: shaped.data } : {}),
     };
   }
-  return { ok: true, proposal: asProposal(parsed.data) };
+  return { ok: true, proposal: parsed.data };
 }
 
-function asProposal({
-  publish,
-  ...rest
-}: z.infer<typeof submitInputSchema>): Proposal {
-  return {
-    ...rest,
-    publish: publish.map((p) => ({ ...p, spoiler: p.spoiler !== false })),
-  };
+/** The proposal of a sealed attempt; none when what is stored is no proposal. */
+export function readSealedProposal(stored: unknown): Proposal | undefined {
+  return sealedProposalSchema.safeParse(stored).data;
 }
 
 const WORKSPACE_CHANGES = new Set([

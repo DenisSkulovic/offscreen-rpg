@@ -140,32 +140,30 @@ describe('publication', () => {
     await h.cleanup();
   });
 
-  it('SP-63 a new document is spoiler-sensitive unless classified ordinary, and a revised one keeps its class', async () => {
+  it('SP-96 SP-296 a participant is shown every document published, new and revised', async () => {
     const owner = await h.participant();
     const { storyId } = await openStory(
       h,
       owner,
       proposalSteps(
-        { 'a.md': 'Secret.', 'b.md': 'Ordinary.' },
+        { 'a.md': 'What may happen.', 'b.md': 'What is.' },
         {
           publish: [
             { file: 'a.md', path: 'world/a.md' },
-            { file: 'b.md', path: 'world/b.md', spoiler: false },
+            { file: 'b.md', path: 'world/b.md' },
           ],
         },
       ),
     );
-    assert.deepEqual(await libraryPaths(h, owner, storyId, 1), ['world/b.md']);
+    assert.deepEqual(await libraryPaths(h, owner, storyId, 1), [
+      'world/a.md',
+      'world/b.md',
+    ]);
     const attemptId = await choose(h, owner, storyId, 1);
     const revising = h.storyteller(
       proposalSteps(
-        { 'a.md': 'Secret, revised.', 'b.md': 'Ordinary, revised.' },
-        {
-          publish: [
-            { file: 'a.md', path: 'world/a.md', spoiler: false },
-            { file: 'b.md', path: 'world/b.md' },
-          ],
-        },
+        { 'a.md': 'What may happen, revised.' },
+        { publish: [{ file: 'a.md', path: 'world/a.md' }] },
         'Second.',
       ),
     );
@@ -175,51 +173,13 @@ describe('publication', () => {
     );
     assert.deepEqual(
       library.items.map((entry) => entry.path),
-      ['world/b.md'],
+      ['world/a.md', 'world/b.md'],
     );
     const first = admitted(
       await h.play.readLibrary(owner, { storyId, passage: 1 }),
     );
     assert.notEqual(library.items[0]?.versionId, first.items[0]?.versionId);
-  });
-
-  it('SP-330 a Library that has had 4,999 spoiler-sensitive documents takes one more and not two, whatever else it or another Library holds', async () => {
-    const owner = await h.participant();
-    const { storyId } = await openStory(h, owner);
-    const other = await openStory(h, owner);
-    // Documents of the past: classed, and in no edition any more.
-    const classed = (story: string, amount: number, kind: string) =>
-      h.exec(
-        `with library as (select managed_collection_id as id from story where id = $1),
-              had as (insert into collection_document (id, collection_id)
-                      select gen_random_uuid(), library.id from library, generate_series(1, $2)
-                      returning id, collection_id)
-         insert into story_document_class (library_id, document_id, class)
-         select collection_id, id, $3 from had`,
-        [story, amount, kind],
-      );
-    await classed(storyId, 4_999, 'spoiler_sensitive');
-    await classed(storyId, 1, 'ordinary');
-    await classed(other.storyId, 1, 'spoiler_sensitive');
-    const two = proposalSteps(
-      { 'a.md': 'The first secret.', 'b.md': 'The second secret.' },
-      {
-        publish: [
-          { file: 'a.md', path: 'world/a.md' },
-          { file: 'b.md', path: 'world/b.md' },
-        ],
-      },
-    );
-    const storyteller = h.storyteller([
-      ...two,
-      submission({ publish: [{ file: 'a.md', path: 'world/a.md' }] }),
-    ]);
-    const end = await h.runAttempt(
-      await choose(h, owner, storyId, 1),
-      storyteller,
-    );
-    assert.match(textOf(storyteller, 2), /spoiler-limit/);
-    assert.deepEqual(end, { state: 'published', passage: 2 });
+    assert.equal(library.items[1]?.versionId, first.items[1]?.versionId);
   });
 
   it('SP-80 SP-82 a sealed attempt whose operation is not clear is an error that publishes nothing, and publishes once it is, without being regenerated', async () => {
@@ -276,7 +236,7 @@ describe('publication', () => {
       proposalSteps(
         { 'key.md': 'The brass key.' },
         {
-          publish: [{ file: 'key.md', path: 'world/key.md', spoiler: false }],
+          publish: [{ file: 'key.md', path: 'world/key.md' }],
           atHand: ['world/key.md'],
         },
       ),
@@ -399,22 +359,21 @@ function textOf(storyteller: ScriptedStoryteller, index: number): string {
   return [request.system, ...request.messages.map((m) => m.content)].join('\n');
 }
 
-const SECRET = 'SPOILER-MARKER the keeper drowned the bell.';
+const NOTE = 'NOTE-MARKER the keeper may have drowned the bell.';
 
-/** A published story whose Library holds `world/a.md` and `world/secret.md`, both at hand. */
+/** A published story whose Library holds `world/a.md` and `world/note.md`, both at hand. */
 async function storyWithLibrary(h: Harness, owner: Participant) {
   const { storyId } = await openStory(
     h,
     owner,
     proposalSteps(
-      { 'a.md': 'ORDINARY-MARKER the harbour.', 'secret.md': SECRET },
+      { 'a.md': 'HARBOUR-MARKER the harbour.', 'note.md': NOTE },
       {
         publish: [
-          { file: 'a.md', path: 'world/a.md', spoiler: false },
-          // The default classification: spoiler-sensitive (SP-63).
-          { file: 'secret.md', path: 'world/secret.md' },
+          { file: 'a.md', path: 'world/a.md' },
+          { file: 'note.md', path: 'world/note.md' },
         ],
-        atHand: ['world/a.md', 'world/secret.md'],
+        atHand: ['world/a.md', 'world/note.md'],
       },
     ),
   );
@@ -430,41 +389,35 @@ describe("the Storyteller's own Library", () => {
     await h.cleanup();
   });
 
-  it('SP-53 SP-96 a spoiler-sensitive document at hand reaches the next step with its text and stays hidden from the participant', async () => {
+  it('SP-53 SP-96 a document at hand reaches the next step with its text and is read by the participant', async () => {
     const owner = await h.participant();
     const storyId = await storyWithLibrary(h, owner);
     const next = h.storyteller(submitting({}));
     await h.runAttempt(await choose(h, owner, storyId, 1), next);
     const first = textOf(next, 0);
-    assert.ok(first.includes('ORDINARY-MARKER'));
-    assert.ok(first.includes(SECRET), 'the spoiler-sensitive document at hand');
-    assert.deepEqual(await libraryPaths(h, owner, storyId, 1), ['world/a.md']);
-    const [hidden] = await h.rows<{ document_id: string }>(
-      `select c.document_id from story_document_class c
-         join collection_document_version v
-           on v.document_id = c.document_id and v.collection_id = c.library_id
-          join story s on s.managed_collection_id = c.library_id
-        where s.id = $1 and v.path = 'world/secret.md' and c.class = 'spoiler_sensitive'`,
-      [storyId],
-    );
-    assert.ok(hidden);
-    assert.deepEqual(
+    assert.ok(first.includes('HARBOUR-MARKER'));
+    assert.ok(first.includes(NOTE), 'the note at hand');
+    assert.deepEqual(await libraryPaths(h, owner, storyId, 1), [
+      'world/a.md',
+      'world/note.md',
+    ]);
+    const note = admitted(
       await h.play.readLibraryDocument(owner, {
         storyId,
         passage: 1,
-        documentId: hidden.document_id,
+        documentId: await h.documentId(storyId, 'world/note.md'),
       }),
-      { refused: 'not_found' },
     );
+    assert.equal(note.text, NOTE);
   });
 
-  it('SP-54 SP-55 library_list, library_search and library_read give the Storyteller its spoiler-sensitive documents, and passage_read a published passage', async () => {
+  it('SP-54 SP-55 library_list, library_search and library_read give the Storyteller its documents, and passage_read a published passage', async () => {
     const owner = await h.participant();
     const storyId = await storyWithLibrary(h, owner);
     const next = h.storyteller([
       tools(call('library_list', {})),
       tools(call('library_search', { query: 'drowned' })),
-      tools(call('library_read', { path: 'world/secret.md' })),
+      tools(call('library_read', { path: 'world/note.md' })),
       tools(call('passage_read', { number: 1 })),
       ...submitting({}),
     ]);
@@ -472,9 +425,9 @@ describe("the Storyteller's own Library", () => {
     // Each request ends with the result of the call before it.
     const result = (index: number) =>
       next.requests[index]?.messages.at(-1)?.content ?? '';
-    assert.match(result(1), /world\/secret\.md/);
-    assert.match(result(2), /world\/secret\.md/);
-    assert.ok(result(3).includes(SECRET));
+    assert.match(result(1), /world\/note\.md/);
+    assert.match(result(2), /world\/note\.md/);
+    assert.ok(result(3).includes(NOTE));
     const first = admitted(await h.play.readPassage(owner, storyId, 1));
     assert.ok(first.text && result(4).includes(first.text));
   });
@@ -502,13 +455,13 @@ describe('documents already in the Library are not published again', () => {
   const copy = (file: string, path: string) =>
     submission({
       passage: { text: 'Fog.' },
-      publish: [{ file, path, spoiler: false }],
+      publish: [{ file, path }],
     });
 
   const unchanged = () =>
     call('write_file', {
       path: 'c.md',
-      content: 'ORDINARY-MARKER the harbour.',
+      content: 'HARBOUR-MARKER the harbour.',
     });
 
   it('SP-295 an identical copy is refused at another path, naming the document', async () => {

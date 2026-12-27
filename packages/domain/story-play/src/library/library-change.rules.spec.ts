@@ -1,13 +1,11 @@
 // Specification: what a Library refuses in plain changes, as codes with the facts a sentence needs,
-// and its lifetime spoiler bound (SP-293 to SP-296, SP-330). Provider- and database-free.
+// (SP-293 to SP-296). Provider- and database-free.
 import { calculateDigest } from '@offscreen/text-versioning';
 import { expect, test } from 'vitest';
 import {
   findChangeProblems,
   findEditionProblems,
-  pastSpoilerLimit,
 } from './library-change.rules.js';
-import { SPOILER_DOCUMENT_LIMIT } from './library.types.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 
@@ -22,11 +20,10 @@ const live = new Map([
   ['places', makeDocument('The places.')],
 ]);
 
-const makeEntry = (
-  path: string,
-  text = `The text of ${path}.`,
-  spoiler = true,
-) => ({ path, text, spoiler });
+const makeEntry = (path: string, text = `The text of ${path}.`) => ({
+  path,
+  text,
+});
 
 const makeChanges = (
   publish: readonly string[],
@@ -181,7 +178,7 @@ test.each([
 test('SP-293 SP-295 an entry without a text is no copy, and its path keeps its document', () => {
   const changes = {
     publish: [
-      { path: 'characters/keeper.md', text: undefined, spoiler: true },
+      { path: 'characters/keeper.md', text: undefined },
       makeEntry('other/copy.md', 'The keeper.'),
     ],
     remove: [],
@@ -240,42 +237,3 @@ test('SP-294 a title the edition refuses is named by its entry, with what is wro
     },
   ]);
 });
-
-test.each([
-  { held: SPOILER_DOCUMENT_LIMIT - 1, past: false },
-  { held: SPOILER_DOCUMENT_LIMIT, past: true },
-])(
-  'SP-330 a Library that held $held spoilers is past its bound with one more: $past',
-  ({ held, past }) => {
-    const publish = [makeEntry('a.md')];
-
-    const answer = pastSpoilerLimit(held, publish, new Map());
-
-    expect(answer).toBe(past);
-  },
-);
-
-test('SP-330 only new spoiler-sensitive documents count against the bound', () => {
-  const publish = [
-    makeEntry('new-ordinary.md', 'A note.', false),
-    makeEntry('characters/keeper.md'),
-  ];
-
-  const answer = pastSpoilerLimit(SPOILER_DOCUMENT_LIMIT, publish, live);
-
-  expect(answer).toBe(false);
-});
-
-test.each([
-  { held: SPOILER_DOCUMENT_LIMIT - 2, past: false },
-  { held: SPOILER_DOCUMENT_LIMIT - 1, past: true },
-])(
-  'SP-330 two new spoilers over $held held are past the bound: $past',
-  ({ held, past }) => {
-    const publish = [makeEntry('a.md'), makeEntry('b.md')];
-
-    const answer = pastSpoilerLimit(held, publish, new Map());
-
-    expect(answer).toBe(past);
-  },
-);

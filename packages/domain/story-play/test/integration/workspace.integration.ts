@@ -383,9 +383,7 @@ describe('the workspace', () => {
       proposalSteps(
         { 'notes.md': 'LOG-MARKER-WORKSPACE' },
         {
-          publish: [
-            { file: 'notes.md', path: 'world/notes.md', spoiler: false },
-          ],
+          publish: [{ file: 'notes.md', path: 'world/notes.md' }],
         },
       ),
     );

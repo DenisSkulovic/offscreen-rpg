@@ -71,7 +71,6 @@ const proposal = (call: number, opening: boolean) => ({
   publish: (opening ? DOCUMENTS : [AT_HAND]).map((file) => ({
     file,
     path: file,
-    spoiler: false,
   })),
   remove: [],
   atHand: [AT_HAND],

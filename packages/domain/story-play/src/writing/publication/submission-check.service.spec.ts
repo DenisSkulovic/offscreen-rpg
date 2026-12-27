@@ -1,5 +1,5 @@
 // Specification: what a submission is judged against, and every problem of it that is found before
-// the seal (SP-61, SP-62, SP-96, SP-231). Every dependency is a stub.
+// the seal (SP-61, SP-62, SP-231). Every dependency is a stub.
 import assert from 'node:assert/strict';
 import { calculateDigest } from '@offscreen/text-versioning';
 import { expect, it, test } from 'vitest';
@@ -30,7 +30,6 @@ const checkOver = (given: Case) => checkOfParts(stubbed(given));
 
 const checkOfParts = (parts: ReturnType<typeof stubbed>) =>
   new SubmissionCheckService(
-    parts.classes,
     parts.store,
     parts.workspace,
     parts.library,
@@ -89,26 +88,10 @@ it('SP-231 a document at hand counts with the text the Library will hold after t
     { live, libraryText: 'short', held: ['f.md'] },
     {
       ...atHand,
-      publish: [{ file: 'f.md', path: 'a.md', spoiler: false }],
+      publish: [{ file: 'f.md', path: 'a.md' }],
     },
   );
   assert.match(published.join(), tooLong);
-});
-
-it('SP-330 the spoiler bound is told at the check, once the Library would take the changes', async () => {
-  const secret = {
-    ...proposal,
-    publish: [{ file: 'f.md', path: 'a.md', spoiler: true }],
-  };
-  const held = ['f.md'];
-  const past = await problemsOf({ spoilers: 5000, held }, secret);
-  assert.match(past.join(), /^spoiler-limit:/);
-  const refused = await problemsOf(
-    { spoilers: 5000, held },
-    { ...secret, remove: ['none.md'] },
-  );
-  assert.ok(refused.length > 0);
-  assert.doesNotMatch(refused.join(), /spoiler-limit/);
 });
 
 it('SP-61 SP-62 a submission is checked against the workspace’s paths and the Library', async () => {
@@ -141,10 +124,9 @@ it('SP-61 SP-193 a file named with a leading slash or "./" is read at its worksp
 });
 
 // The whole refusal of several kinds of problem at once: what is named, in which order, and which
-// problems keep the edition and the spoiler bound from being judged.
+// problems keep the edition from being judged.
 
 const LONG = `${'t'.repeat(198)}.md`;
-const AT_BOUND = 5000;
 
 const document = (text: string) => ({
   documentId: HELD,
@@ -167,9 +149,9 @@ const workspaceTexts = new Map([
   ['long.md', 'y'.repeat(100_001)],
 ]);
 
-const entry = (file: string, path: string) => ({ file, path, spoiler: true });
+const entry = (file: string, path: string) => ({ file, path });
 
-/** The refusal of a proposal, with the Library full of spoilers and its documents long. */
+/** The refusal of a proposal, over a Library whose documents are long. */
 const refusalOf = (input: object) =>
   problemsOf(
     {
@@ -177,7 +159,6 @@ const refusalOf = (input: object) =>
       texts: workspaceTexts,
       live: library,
       libraryText: 'z'.repeat(99_000),
-      spoilers: AT_BOUND,
     },
     { ...proposal, ...input },
   );
@@ -186,11 +167,9 @@ const PASSAGE_ENTRY =
   'this is the passage; the passage is kept by itself and is not published. Remove this entry';
 const COPY_OF_KEPT =
   'this text is identical to the Library document kept.md, which stays as it is; publish only new or changed documents';
-const SPOILER =
-  'spoiler-limit: the Library holds too many spoiler documents; publish new ones with spoiler: false, or remove some that are no longer needed';
 const TITLE = 'the title, the last part of the path';
 
-test('SP-62 SP-293 SP-295 SP-297 SP-298 changes wrong in every way are named together, and neither the edition nor the spoiler bound is judged', async () => {
+test('SP-62 SP-293 SP-295 SP-297 SP-298 changes wrong in every way are named together, and the edition is not judged', async () => {
   const problems = await refusalOf({
     options: [{ label: 'Wait' }],
     publish: [
@@ -245,7 +224,7 @@ test('SP-62 SP-294 a path that is no path is named, and no folder collision with
   ]);
 });
 
-test('SP-62 SP-294 a missing passage file and a full Library leave the edition to be judged, and only a sound one is counted', async () => {
+test('SP-62 SP-294 a missing passage file leaves the edition to be judged', async () => {
   const problems = await refusalOf({
     passage: { file: 'gone.md' },
     publish: [entry('nul.md', 'new.md'), entry('note.md', LONG)],
@@ -257,16 +236,13 @@ test('SP-62 SP-294 a missing passage file and a full Library leave the edition t
   ]);
 });
 
-test('SP-62 SP-330 a missing passage file and a sound edition are named with the spoiler bound', async () => {
+test('SP-62 a missing passage file beside a sound edition is named alone', async () => {
   const problems = await refusalOf({
     passage: { file: 'gone.md' },
     publish: [entry('note.md', 'new.md')],
   });
 
-  expect(problems).toStrictEqual([
-    'gone.md: the workspace has no such file',
-    SPOILER,
-  ]);
+  expect(problems).toStrictEqual(['gone.md: the workspace has no such file']);
 });
 
 test('SP-62 SP-294 a text the edition refuses is named for each file that holds it', async () => {
@@ -284,11 +260,11 @@ test.each([
   {
     edition: 'refused',
     path: LONG,
-    after: `publish.0.path: ${TITLE}: 1..200 characters without NUL`,
+    after: [`publish.0.path: ${TITLE}: 1..200 characters without NUL`],
   },
-  { edition: 'sound', path: 'new.md', after: SPOILER },
+  { edition: 'sound', path: 'new.md', after: [] },
 ])(
-  'SP-62 SP-231 SP-330 a passage over the bound and an input too large for the next step are named with an edition that is $edition',
+  'SP-62 SP-231 a passage over the bound and an input too large for the next step are named with an edition that is $edition',
   async ({ path, after }) => {
     const problems = await refusalOf({
       passage: { file: 'long.md' },
@@ -298,7 +274,7 @@ test.each([
 
     expect(problems).toStrictEqual([
       'passage: a passage is at most 100000 characters, and this one is longer',
-      after,
+      ...after,
       'atHand: the next step would be given 199776 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
     ]);
   },

@@ -7,10 +7,9 @@ export function toLibraryChanges(
   files: ReadonlyMap<string, string>,
 ): LibraryChanges {
   return {
-    publish: publish.map(({ file, path, spoiler }) => ({
+    publish: publish.map(({ file, path }) => ({
       path,
       text: files.get(file),
-      spoiler,
     })),
     remove,
   };

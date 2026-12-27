@@ -28,10 +28,9 @@ const TALLY = { toolCalls: 2, refusedCalls: 1 };
 async function publish(given: Case = {}, ended?: PublishOutcome) {
   const tallies: unknown[] = [];
   const parts = stubbed(given);
-  const { saved, classed, committed, captured, row, db } = parts;
+  const { saved, committed, captured, row, db } = parts;
   let delivered: unknown;
   const submission = new SubmissionCheckService(
-    parts.classes,
     parts.store,
     parts.workspace,
     parts.library,
@@ -59,7 +58,7 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     parts.records,
     parts.store,
     submission,
-    new LibraryCommitService(submission, parts.classes, parts.managed),
+    new LibraryCommitService(submission, parts.managed),
     parts.access,
   );
   const outcome = await service
@@ -68,7 +67,6 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
   return {
     outcome,
     saved,
-    classed,
     committed,
     captured,
     tallies,
@@ -98,6 +96,21 @@ it('SP-80 SP-81 SP-83 a sealed proposal becomes the next passage of its story, w
       stepId: 'step',
     },
   ]);
+});
+
+it('SP-82 SP-291 a proposal sealed with a mark on a document, which a proposal no longer has, still publishes', async () => {
+  const { delivered, saved, committed } = await publish({
+    row: sealedRow({
+      proposal: {
+        ...proposal,
+        publish: [{ file: 'p.md', path: 'a.md', spoiler: true }],
+      },
+    }),
+    texts: new Map([['p.md', 'A note.']]),
+  });
+  assert.equal(delivered(), 1);
+  assert.equal(saved.length, 1);
+  assert.equal(committed.length, 1);
 });
 
 it('SP-234 publishing does not read the captured configuration', async () => {
@@ -199,11 +212,11 @@ it('SP-81 a passage is published with the Library edition that was committed', a
 });
 
 it('SP-81 a Library edition that was not committed saves no passage', async () => {
-  const { outcome, saved, classed } = await publish({
+  const { outcome, saved } = await publish({
     commit: { kind: 'conflict', reason: 'base_edition' },
   });
   assert.match(failure(outcome), /Library edition not committed: conflict/);
-  assert.deepEqual([...saved, ...classed], []);
+  assert.deepEqual(saved, []);
 });
 
 it('SP-80 SP-81 an attempt that may not be delivered writes nothing', async () => {

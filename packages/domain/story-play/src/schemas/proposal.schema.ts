@@ -32,8 +32,6 @@ const ABOUT = {
     "Workspace files to put into the story's Library with this passage, as new or revised documents. Only what is listed here is kept for later passages. Documents already in the Library stay as they are: publish only new or changed ones. The passage is kept by itself and is not published. Empty to publish none.",
   publishFile: `The path of the workspace file you wrote, at most ${String(MAX_PATH)} characters.`,
   publishPath: `The Library path to publish the file to, ${LIBRARY_PATH_FORM}, for example "characters/keeper.md"; its last part becomes the document's title. No document may also be the folder of another. A new path creates a document; the path of an existing one revises it with the file's full text.`,
-  spoiler:
-    'For a new document only: false marks it ordinary, which the participant may see; true or omitted marks it spoiler-sensitive, which stays hidden from them. A revised document keeps its classification.',
   remove:
     "Library paths of existing documents to remove from the story's Library, each once and none of them also published. Empty to remove none.",
   atHand: `Library paths of the documents whose full text you are given with the next passage, at most ${String(MAX_AT_HAND)}. It replaces the whole list each time, so name again every document that should stay. Each must be in the Library once this submission is published. ${NEXT_INPUT}`,
@@ -66,7 +64,6 @@ export const submitInputSchema = z.strictObject({
       z.strictObject({
         file: pathSchema.describe(ABOUT.publishFile),
         path: libraryPathSchema.describe(ABOUT.publishPath),
-        spoiler: z.boolean().describe(ABOUT.spoiler).optional(),
       }),
     )
     .describe(ABOUT.publish),
@@ -93,15 +90,21 @@ export const proposalSchema = submitInputSchema.extend({
   atHand: atHand.max(MAX_AT_HAND).describe(ABOUT.atHand),
 });
 
+/**
+ * A proposal as it was sealed. A sealed attempt is published as it was sealed (SP-82), so a field
+ * of a document to publish that a proposal no longer has is dropped, not refused.
+ */
+export const sealedProposalSchema = proposalSchema.extend({
+  publish: z.array(z.object({ file: pathSchema, path: libraryPathSchema })),
+});
+
 export interface Proposal {
   readonly passage: { readonly file: string } | { readonly text: string };
   readonly title?: string | undefined;
   readonly options: readonly Option[];
-  /** A new document is spoiler-sensitive unless classified ordinary (SP-63). */
   readonly publish: readonly {
     readonly file: string;
     readonly path: string;
-    readonly spoiler: boolean;
   }[];
   readonly remove: readonly string[];
   readonly atHand: readonly string[];

@@ -42,10 +42,9 @@ The manuscript tells the story; the Library holds the world from which the story
 ### What participants see
 
 - Participants see the published passages and what the Storyteller is doing while it works ([reading and choosing](../experience/reading-and-choosing.md)). They never see the workspace.
-- A participant can explore the story's committed supporting documents in a story archive. `(not built)`
-  - Each document version is either ordinary or spoiler-sensitive. A new document is spoiler-sensitive unless the Storyteller decides otherwise, and a revised document keeps its classification.
-  - Spoiler-sensitive documents stay hidden until the participant deliberately chooses to reveal them for that story.
-  - The archive shows committed documents and their history, never drafts.
+- A participant can explore the story's committed supporting documents in a story archive, as they were at any passage, with their history.
+  - Every committed document is there, also the Storyteller's own notes on what may happen later.
+  - The archive never shows drafts.
 
 ## Invariants
 

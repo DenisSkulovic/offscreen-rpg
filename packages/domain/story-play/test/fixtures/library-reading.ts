@@ -21,15 +21,15 @@ const gone = { kind: 'not_available' } as const;
 
 export const settled = <T>(value: T) => Promise.resolve(value);
 
-/** Two documents edited over three editions, a secret one, and one with no class. */
+/** Documents over three editions: two that change, two that do not, and one whose text is lost. */
 const LIBRARIES: Readonly<Record<string, readonly Version[]>> = {
   [OWN]: [
     { id: 'bell', path: 'notes/bell.md', from: 0, text: 'A bell.' },
     { id: 'bell', path: 'notes/bell.md', from: 2, text: '\nIt rings.\nTwice.' },
     { id: 'map', path: 'places/map.md', from: 1, text: 'The harbor.' },
     { id: 'map', path: 'places/map.md', from: 3, text: null },
-    { id: 'secret', path: 'plan.md', from: 1, text: 'The twist.' },
-    { id: 'unclassed', path: 'stray.md', from: 1, text: 'Unclassed.' },
+    { id: 'plan', path: 'plan.md', from: 1, text: 'The twist.' },
+    { id: 'stray', path: 'stray.md', from: 1, text: 'A stray note.' },
     { id: 'torn', path: 'torn.md', from: 3 },
   ],
   [LORE]: [{ id: 'tides', path: 'tides.md', from: 0, text: 'Low at noon.' }],
@@ -76,15 +76,10 @@ const pageOf = (documents: readonly Version[], after: string | undefined) => {
 };
 
 export const reading: LibraryReading = {
-  listDocumentsAt: (_tx, { ref, afterPath, maskedDocumentIds }) =>
+  listDocumentsAt: (_tx, { ref, afterPath }) =>
     settled(
       ref.collectionId in LIBRARIES
-        ? pageOf(
-            liveAt(ref.collectionId, ref.edition).filter(
-              ({ id }) => !new Set(maskedDocumentIds).has(id),
-            ),
-            afterPath,
-          )
+        ? pageOf(liveAt(ref.collectionId, ref.edition), afterPath)
         : gone,
     ),
   listDocumentsByPathAt: (_tx, { ref, path, pathPrefix = '', afterPath }) =>
@@ -117,9 +112,9 @@ export const reading: LibraryReading = {
   },
   // Newest first, one version a page.
   readDocumentHistory: (_tx, ref, documentId, options) => {
-    const { beforeEdition, maskedDocumentIds } = options;
+    const { beforeEdition } = options;
     const all = (LIBRARIES[ref.collectionId] ?? []).filter(
-      ({ id }) => id === documentId && !new Set(maskedDocumentIds).has(id),
+      ({ id }) => id === documentId,
     );
     const versions = all.filter(
       ({ from, text }) =>
@@ -196,10 +191,4 @@ export const records: ConstructorParameters<typeof LibraryService>[1] = {
         edition,
       })),
     ),
-};
-
-export const classes: ConstructorParameters<typeof LibraryService>[2] = {
-  listOrdinary: (_tx, _library, ids) =>
-    settled(new Set(ids.filter((id) => id === 'bell' || id === 'map'))),
-  listSpoilers: () => settled(['secret']),
 };

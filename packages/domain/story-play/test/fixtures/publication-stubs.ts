@@ -1,15 +1,15 @@
 // Stubs of what judging and publishing a proposal read and write, shared by their specifications.
 import { scriptedDatabase } from '@offscreen/db/testing';
+import type { DocumentCollectionServices } from '@offscreen/document-collections';
+import type { StoryAccessService } from '../../src/story/story-access.service.js';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { StepRow } from '../../src/attempts/attempt.types.js';
 import type { LibraryService } from '../../src/library/library.service.js';
 import type { LiveDocument } from '../../src/library/library.types.js';
 import { PASSAGE_UNITS } from '../../src/schemas/proposal.schema.js';
-import type { LibraryCommitService } from '../../src/writing/publication/library-commit.service.js';
 import type { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import type { PublicationService } from '../../src/writing/publication/publication.service.js';
-import type { SubmissionCheckService } from '../../src/writing/publication/submission-check.service.js';
 import {
   ATTEMPT,
   NOW,
@@ -74,9 +74,14 @@ export const sealedRow = (over: Partial<StepRow['attempt']> = {}): StepRow => ({
   },
 });
 
-export type Managed = ConstructorParameters<typeof SubmissionCheckService>[4] &
-  ConstructorParameters<typeof LibraryCommitService>[2];
-type Access = ConstructorParameters<typeof SubmissionCheckService>[5];
+export type Managed = Pick<
+  DocumentCollectionServices['managed'],
+  'readCurrentEdition' | 'commitEdition'
+>;
+type Access = Pick<
+  StoryAccessService,
+  'inTransaction' | 'readConfiguration' | 'readLibraryId'
+>;
 
 export interface Case {
   /** The paths the step's workspace holds. */
@@ -86,7 +91,6 @@ export interface Case {
   readonly row?: StepRow;
   readonly locked?: StepRow;
   readonly erased?: boolean;
-  readonly spoilers?: number;
   readonly files?: Error;
   readonly fileState?: 'erased' | 'missing' | 'corrupt' | 'present';
   readonly noRevision?: boolean;
@@ -101,7 +105,6 @@ export interface Case {
 /** What the check and the publication are given. */
 export function stubbed(given: Case = {}) {
   const saved: unknown[] = [];
-  const classed: unknown[] = [];
   const committed: unknown[] = [];
   /** How often the story's captured configuration was read (SP-234). */
   const captured = { count: 0 };
@@ -119,12 +122,6 @@ export function stubbed(given: Case = {}) {
           ? { number: 1, title: 'Night', textId: 'published' }
           : undefined,
       ),
-  };
-  const classes: ConstructorParameters<typeof SubmissionCheckService>[0] &
-    ConstructorParameters<typeof LibraryCommitService>[1] = {
-    countSpoilers: () => Promise.resolve(given.spoilers ?? 0),
-    saveDocumentClasses: (_tx, created) =>
-      Promise.resolve(void classed.push(...created)),
   };
   const store: ConstructorParameters<typeof PublicationService>[2] &
     Pick<TextStoreService, 'readTexts'> = {
@@ -208,13 +205,11 @@ export function stubbed(given: Case = {}) {
   };
   return {
     saved,
-    classed,
     committed,
     captured,
     row,
     db,
     records,
-    classes,
     store,
     managed,
     access,

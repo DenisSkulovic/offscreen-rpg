@@ -9,11 +9,11 @@ import {
   publishedChangesSchema,
 } from './reads.schema.js';
 
-it('SP-96 a Library answer carries no field beyond its shape, such as a spoiler class', () => {
+it('SP-96 a Library answer carries no field beyond its shape', () => {
   const item = { documentId: 'd', path: 'a', versionId: 'v', atHand: true };
   assert.ok(libraryPageSchema.safeParse({ items: [item] }).success);
   assert.ok(
-    !libraryPageSchema.safeParse({ items: [{ ...item, spoiler: true }] })
+    !libraryPageSchema.safeParse({ items: [{ ...item, hidden: true }] })
       .success,
   );
   const document = { documentId: 'd', path: 'a', versionId: 'v', text: 't' };

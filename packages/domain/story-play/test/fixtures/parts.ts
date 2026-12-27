@@ -7,7 +7,6 @@ import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from '../../src/attempts/attempt.repository.js';
 import { AttemptService } from '../../src/attempts/attempt.service.js';
-import { DocumentClassRepository } from '../../src/library/document-class.repository.js';
 import { LibraryRepository } from '../../src/library/library.repository.js';
 import { LibraryService } from '../../src/library/library.service.js';
 import { SpendingService } from '../../src/spending/spending.service.js';
@@ -53,17 +52,10 @@ export function partsOf(config: StoryPlayConfig) {
     texts,
     access,
   );
-  const classes = new DocumentClassRepository();
   const submission = new SubmissionCheckService(
-    classes,
     texts,
     workspace,
-    new LibraryService(
-      content.reading,
-      new LibraryRepository(),
-      classes,
-      access,
-    ),
+    new LibraryService(content.reading, new LibraryRepository(), access),
     content.managed,
     access,
   );
@@ -72,7 +64,7 @@ export function partsOf(config: StoryPlayConfig) {
     records,
     texts,
     submission,
-    new LibraryCommitService(submission, classes, content.managed),
+    new LibraryCommitService(submission, content.managed),
     access,
   );
   return {

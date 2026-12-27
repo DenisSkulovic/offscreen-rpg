@@ -151,6 +151,4 @@ describe('open document region', () => {
     );
     expect(await screen.findByText('read at last')).toBeVisible();
   });
-
-  it.todo('LW-6 a spoiler-sensitive version stays hidden until revealed');
 });
