@@ -210,7 +210,7 @@ it('SP-81 a passage is published with the Library edition that was committed', a
   assert.equal(Reflect.get(Object(saved[0]), 'libraryEdition'), 4);
 });
 
-it('SP-296 a proposal that changes nothing is published with the edition the Library stands at', async () => {
+it('SP-296 a passage whose entries change nothing keeps the edition the Library stands at', async () => {
   const { saved, outcome } = await publish({
     commit: { kind: 'no_op', replayed: false },
   });

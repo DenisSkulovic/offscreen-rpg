@@ -1,5 +1,5 @@
 // Specification: what a check and a commit ask of the current edition of a Library, what they
-// answer and what they refuse (LIB-30 to LIB-32, LIB-37, LIB-39, LIB-40). Every dependency is a
+// answer and what they refuse (LIB-30 to LIB-32, LIB-37, LIB-39 to LIB-41). Every dependency is a
 // stub.
 import { expect, test } from 'vitest';
 import type { Tx } from '@offscreen/db';
@@ -29,7 +29,7 @@ interface Case {
 function setup(given: Case = {}) {
   const asked: unknown[] = [];
   const committed: unknown[] = [];
-  const { db, statements } = scriptedDatabase();
+  const { db } = scriptedDatabase();
   const service = new LibraryChangeService(
     {
       listLive: (_tx: Tx, ref: EditionRef) => {
@@ -52,7 +52,11 @@ function setup(given: Case = {}) {
         );
       },
       commitEdition: (_tx, manager, prepared) => {
-        committed.push([manager, prepared.baseEdition]);
+        committed.push([
+          manager,
+          prepared.baseEdition,
+          prepared.batch.changes.length,
+        ]);
         return Promise.resolve(
           given.commit ?? { kind: 'no_op', replayed: false },
         );
@@ -74,7 +78,14 @@ function setup(given: Case = {}) {
         changes: { publish: [{ path, text: 'Fog.' }], remove: [] },
       }),
     );
-  return { check, commit, asked, committed, statements };
+  const commitNothing = () =>
+    db.transaction((tx) =>
+      service.commit(tx, library, {
+        operationId: ID,
+        changes: { publish: [], remove: [] },
+      }),
+    );
+  return { check, commit, commitNothing, asked, committed };
 }
 
 test('LIB-30 LIB-32 a check answers the current edition, its documents and the problems', async () => {
@@ -117,7 +128,7 @@ test('LIB-37 the changes are committed as one edition on the current one, which 
   const edition = await commit('open.md');
 
   expect(edition).toBe(4);
-  expect(committed).toStrictEqual([[library.manager, 3]]);
+  expect(committed).toStrictEqual([[library.manager, 3, 1]]);
 });
 
 test('LIB-39 changes that leave every document as it was answer the current edition', async () => {
@@ -126,6 +137,23 @@ test('LIB-39 changes that leave every document as it was answer the current edit
   const edition = await commit('open.md');
 
   expect(edition).toBe(3);
+});
+
+test('LIB-41 a commit with nothing to publish or remove still asks for an edition', async () => {
+  const { commitNothing, committed } = setup({
+    commit: {
+      kind: 'committed',
+      edition: 4,
+      changed: [],
+      removed: [],
+      replayed: false,
+    },
+  });
+
+  const edition = await commitNothing();
+
+  expect(edition).toBe(4);
+  expect(committed).toStrictEqual([[library.manager, 3, 0]]);
 });
 
 test('LIB-31 a check and a commit of a Library without an edition for the manager fail', async () => {
