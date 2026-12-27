@@ -3,7 +3,6 @@ import type { SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { storedText } from '@offscreen/text-versioning/db';
 import { collectionDocumentVersion, collectionEdition } from '../db/index.js';
-import { maskedOut } from '../masks/mask.mapper.js';
 import { liveAt } from './edition-scope.mapper.js';
 import type {
   ChangedDocument,
@@ -31,8 +30,6 @@ export interface DocumentFilter {
   readonly path?: string | undefined;
   readonly pathPrefix?: string | undefined;
   readonly afterPath?: string | undefined;
-  /** Documents left out before paging, already normalized. */
-  readonly excluded?: ReadonlySet<string> | undefined;
 }
 
 const summaryColumns = {
@@ -250,11 +247,8 @@ export class DocumentVersionRepository {
   }
 
   private narrowedBy(filter: DocumentFilter): SQL | undefined {
-    const { path, pathPrefix, afterPath, excluded } = filter;
+    const { path, pathPrefix, afterPath } = filter;
     return and(
-      excluded === undefined
-        ? undefined
-        : maskedOut(collectionDocumentVersion.documentId, excluded),
       path === undefined ? undefined : eq(collectionDocumentVersion.path, path),
       pathPrefix === undefined ? undefined : this.underPrefix(pathPrefix),
       afterPath === undefined

@@ -1,29 +1,25 @@
 import { and, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import { collectionDocumentVersion } from '../../db/index.js';
-import { maskedOut } from '../../masks/mask.mapper.js';
 import { likeContains } from '../../operations/like-pattern.rules.js';
 import { liveAt } from '../../versions/edition-scope.mapper.js';
 import type { EditionRef } from '../../versions/edition.types.js';
 import type { CursorKey, WorkingChunkRow } from './search.types.js';
 
-/** What a keyset page of hits takes: the mask, the position and how many rows to fetch. */
+/** What a keyset page of hits takes: the position and how many rows to fetch. */
 export interface HitPage {
-  readonly masked: ReadonlySet<string>;
   readonly after: CursorKey | undefined;
   readonly fetch: number;
 }
 
 /**
- * Indexed editions only: the live versions joined to their search chunks, excluded documents
- * left out before ranking, the best chunk of each document, and the next page in the order
+ * Indexed editions only: the live versions joined to their search chunks, the best chunk of each document, and the next page in the order
  * (score descending, path, document id). The chunk's text and the newlines before it are read
  * for the returned page alone.
  */
 export function buildContentStatement(
   ref: EditionRef,
   query: string,
-  { masked, after, fetch }: HitPage,
+  { after, fetch }: HitPage,
 ): SQL {
   return sql`
     WITH
@@ -31,7 +27,7 @@ export function buildContentStatement(
         SELECT
           websearch_to_tsquery('simple', ${query}) AS terms
       ),
-      best_chunk AS (${selectBestChunks(ref, masked)}),
+      best_chunk AS (${selectBestChunks(ref)}),
       page AS (
         SELECT
           *
@@ -82,11 +78,7 @@ export function buildContentStatement(
  * The first step of a ranking on demand: the live versions in path order with the stored size
  * of their bodies. The search text is never read.
  */
-export function buildOnDemandSelection(
-  ref: EditionRef,
-  masked: ReadonlySet<string>,
-  fetch: number,
-): SQL {
+export function buildOnDemandSelection(ref: EditionRef, fetch: number): SQL {
   return sql`
     SELECT
       collection_document_version.document_id,
@@ -99,7 +91,7 @@ export function buildOnDemandSelection(
       INNER JOIN stored_text ON stored_text.scope_id = collection_document_version.collection_id
       AND stored_text.id = collection_document_version.body_text_id
     WHERE
-      ${allOf([liveAt(ref), isNotMasked(masked)])}
+      ${liveAt(ref)}
     ORDER BY
       collection_document_version.path COLLATE "C",
       collection_document_version.document_id
@@ -112,7 +104,7 @@ export function buildOnDemandSelection(
 export function buildMetadataStatement(
   ref: EditionRef,
   query: string,
-  { masked, after, fetch }: HitPage,
+  { after, fetch }: HitPage,
 ): SQL {
   return sql`
     SELECT
@@ -122,12 +114,7 @@ export function buildMetadataStatement(
     FROM
       collection_document_version
     WHERE
-      ${allOf([
-        liveAt(ref),
-        isNotMasked(masked),
-        namesQuery(query),
-        followsPath(after),
-      ])}
+      ${allOf([liveAt(ref), namesQuery(query), followsPath(after)])}
     ORDER BY
       collection_document_version.path COLLATE "C",
       collection_document_version.document_id
@@ -172,7 +159,7 @@ export function buildWorkingStatement(
 }
 
 /** The chunk that ranks best of each live document, from the statement's `search_query`. */
-function selectBestChunks(ref: EditionRef, masked: ReadonlySet<string>): SQL {
+function selectBestChunks(ref: EditionRef): SQL {
   return sql`
     SELECT DISTINCT
       ON (collection_document_version.document_id) collection_document_version.document_id,
@@ -188,7 +175,7 @@ function selectBestChunks(ref: EditionRef, masked: ReadonlySet<string>): SQL {
       AND collection_search_chunk.text_id = collection_document_version.body_text_id
       CROSS JOIN search_query
     WHERE
-      ${allOf([liveAt(ref), isNotMasked(masked)])}
+      ${liveAt(ref)}
       AND collection_search_chunk.tsv @@ search_query.terms
     ORDER BY
       collection_document_version.document_id,
@@ -199,10 +186,6 @@ function selectBestChunks(ref: EditionRef, masked: ReadonlySet<string>): SQL {
 
 function allOf(conditions: readonly (SQL | undefined)[]): SQL {
   return and(...conditions) ?? sql`true`;
-}
-
-function isNotMasked(masked: ReadonlySet<string>): SQL | undefined {
-  return maskedOut(collectionDocumentVersion.documentId, masked);
 }
 
 /** A ranked hit after the last one of the page before; the first page has none. */

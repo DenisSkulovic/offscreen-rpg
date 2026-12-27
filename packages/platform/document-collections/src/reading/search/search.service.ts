@@ -209,12 +209,11 @@ export class SearchService {
     tx: Tx,
     scope: EditionRef,
     query: string,
-    { masked, after, limit }: SearchPlan,
+    { after, limit }: SearchPlan,
   ): Promise<FoundHits> {
     const rows = await this.search.listContent(
       tx,
       buildContentStatement(scope, query, {
-        masked,
         after,
         fetch: limit + 1,
       }),
@@ -229,12 +228,11 @@ export class SearchService {
     tx: Tx,
     scope: EditionRef,
     query: string,
-    { masked, after, limit }: SearchPlan,
+    { after, limit }: SearchPlan,
   ): Promise<FoundHits> {
     const rows = await this.search.listMetadata(
       tx,
       buildMetadataStatement(scope, query, {
-        masked,
         after,
         fetch: limit + 1,
       }),
@@ -264,11 +262,11 @@ export class SearchService {
 
   private async selectCandidates(
     tx: Tx,
-    { scope, plan }: OnDemandSearch,
+    { scope }: OnDemandSearch,
   ): Promise<RankingPrefix<Candidate>> {
     const rows = await this.search.listOnDemand(
       tx,
-      buildOnDemandSelection(scope, plan.masked, MAX_WORKING_BODIES + 1),
+      buildOnDemandSelection(scope, MAX_WORKING_BODIES + 1),
     );
     return rankingPrefix(
       rows.map((row) => ({ ...row, byteLength: Number(row.byte_length) })),

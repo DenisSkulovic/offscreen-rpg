@@ -1,7 +1,6 @@
 import type { EditionRef } from '../../versions/edition.types.js';
 import { clampLimit } from '../../versions/page.rules.js';
 import { cursorBinding, decodeCursor, encodeCursor } from './cursor.rules.js';
-import { normalizeMaskedIds } from '../../masks/mask.rules.js';
 import { validateQuery } from './query.rules.js';
 import type {
   CursorKey,
@@ -14,7 +13,6 @@ import type {
 
 /** A validated search, before any SQL. */
 export interface SearchPlan {
-  readonly masked: ReadonlySet<string>;
   readonly limit: number;
   readonly binding: string;
   readonly after: CursorKey | undefined;
@@ -34,10 +32,6 @@ export function planSearch(
   if (invalid !== undefined) {
     return { refused: invalid };
   }
-  const normalized = normalizeMaskedIds(input.maskedDocumentIds);
-  if (!normalized.ok) {
-    return { refused: { kind: 'invalid_query', reason: normalized.reason } };
-  }
   const limit = clampLimit(input.limit);
   const binding = cursorBinding(scope, input.mode, input.query);
   let after: CursorKey | undefined;
@@ -51,7 +45,7 @@ export function planSearch(
     1,
     Math.floor(input.statementTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS),
   );
-  return { plan: { masked: normalized.ids, limit, binding, after, timeoutMs } };
+  return { plan: { limit, binding, after, timeoutMs } };
 }
 
 /** The page of the hits fetched with one beyond the limit, with the cursor when more follow. */
