@@ -1,3 +1,4 @@
+import type { PublishedChanges } from '@offscreen/library';
 import type {
   storyAttempt,
   storyStep,
@@ -27,10 +28,9 @@ export interface Records {
   readonly expenses: ReadonlyMap<string, bigint | string | number>;
 }
 
-export type {
-  PublishedChange,
-  PublishedChanges,
-} from '../../library/library.types.js';
+export type { PublishedChanges };
+
+export type PublishedChange = PublishedChanges['items'][number];
 
 /** Whether a section of an attempt was recorded; an attempt that has not run has nothing yet. */
 export type Coverage = 'recorded' | 'not applicable';

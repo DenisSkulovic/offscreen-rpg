@@ -1,4 +1,5 @@
-import type { LibraryChanges, LiveDocument } from './library.types.js';
+import type { LiveDocument } from '@offscreen/library';
+import type { LibraryChanges } from './library.types.js';
 
 export const MEDIA_TYPE = 'text/plain; charset=utf-8';
 

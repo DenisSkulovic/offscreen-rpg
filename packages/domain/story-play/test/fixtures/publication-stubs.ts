@@ -1,12 +1,11 @@
 // Stubs of what judging and publishing a proposal read and write, shared by their specifications.
+import type { LibraryReadingService, LiveDocument } from '@offscreen/library';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { DocumentCollectionServices } from '@offscreen/document-collections';
 import type { StoryAccessService } from '../../src/story/story-access.service.js';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { StepRow } from '../../src/attempts/attempt.types.js';
-import type { LibraryService } from '../../src/library/library.service.js';
-import type { LiveDocument } from '../../src/library/library.types.js';
 import { PASSAGE_UNITS } from '../../src/schemas/proposal.schema.js';
 import type { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import type { PublicationService } from '../../src/writing/publication/publication.service.js';
@@ -199,7 +198,7 @@ export function stubbed(given: Case = {}) {
       });
     },
   };
-  const library: Pick<LibraryService, 'listLive' | 'readText'> = {
+  const library: Pick<LibraryReadingService, 'listLive' | 'readText'> = {
     listLive: () => Promise.resolve(given.live ?? new Map()),
     readText: () => Promise.resolve(given.libraryText ?? ''),
   };

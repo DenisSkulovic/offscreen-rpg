@@ -67,6 +67,7 @@ flowchart TB
         Stories[stories]
         Storyteller[storyteller]
         Content[content-packages]
+        Library[library]
         Admin[admin]
     end
     subgraph platform
@@ -80,7 +81,8 @@ flowchart TB
     subgraph commerce
         Usage[usage]
     end
-    StoryPlay --> Stories & Storyteller & Content & Collections & Agents & Models & Usage
+    StoryPlay --> Stories & Storyteller & Content & Library & Collections & Agents & Models & Usage
+    Library --> Collections
     Stories --> Storyteller & Collections
     Content --> Stories
     Admin --> Authn & Usage
@@ -93,6 +95,7 @@ Arrows point from a package to the packages it depends on. Dependencies on `foun
 | [story-play](../../packages/domain/story-play/README.md)                       | Domain package     | TypeScript, Drizzle, Temporal workflows, Mastra | Starting and continuing a story: commands and consent, the Storyteller's writing execution, private working changes, publication of passages and story history. Depends on db, text-versioning. |
 | [stories](../../packages/domain/stories/README.md)                             | Domain package     | TypeScript, Drizzle                             | A story's identity, ownership and configuration, and its Library collection. Depends on db.                                                                                                     |
 | [storyteller](../../packages/domain/storyteller/README.md)                     | Domain package     | TypeScript, Drizzle, Mastra                     | Storyteller profiles and the writing skills they pin: revisions, sharing, built-in publication. Depends on db.                                                                                  |
+| [library](../../packages/domain/library/README.md)                             | Domain package     | TypeScript                                      | Reads a Library as it stood at an edition. Stores nothing. Depends on db.                                                                                                                       |
 | [content-packages](../../packages/domain/content-packages/README.md)           | Domain package     | TypeScript                                      | Turns the reviewed starter release (prompt templates) into validated values. Stores nothing.                                                                                                    |
 | [admin](../../packages/domain/admin/README.md)                                 | Domain package     | TypeScript, Drizzle                             | Operator administration: which operator may see or change which account, with its audit. Depends on db.                                                                                         |
 | [document-collections](../../packages/platform/document-collections/README.md) | Platform package   | TypeScript, Drizzle                             | Versioned document collections: stable identities, immutable versions and editions, collaboration, search and exact reads. Knows nothing of stories. Depends on db, text-versioning.            |

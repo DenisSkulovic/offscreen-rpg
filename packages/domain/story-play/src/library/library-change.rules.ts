@@ -5,12 +5,12 @@ import {
   prepareManagedEdition,
 } from '@offscreen/document-collections';
 import { calculateDigest } from '@offscreen/text-versioning';
+import type { LiveDocument } from '@offscreen/library';
 import { toEditionChanges } from './library-change.mapper.js';
 import {
   type ChangeProblem,
   type EditionProblem,
   type LibraryChanges,
-  type LiveDocument,
 } from './library.types.js';
 
 /** Changes, and the paths their caller expects the Library to hold afterwards. */
