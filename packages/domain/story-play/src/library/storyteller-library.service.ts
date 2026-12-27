@@ -25,7 +25,7 @@ export class StorytellerLibraryService {
     private readonly access: Pick<StoryAccessService, 'inSnapshot'>,
   ) {}
 
-  /** The Storyteller's listing by path, spoiler documents included (SP-55). */
+  /** The Storyteller's listing by path (SP-55). */
   async listDocuments(
     scope: LibraryScope,
     input: {

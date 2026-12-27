@@ -12,7 +12,6 @@ import {
   type Page,
   type Refusal,
 } from '../story/story-play.types.js';
-import type { DocumentClassRepository } from './document-class.repository.js';
 import type { LibraryRepository } from './library.repository.js';
 import {
   allowRead,
@@ -41,17 +40,13 @@ export class LibraryService {
   constructor(
     private readonly reading: LibraryReading,
     private readonly records: Pick<LibraryRepository, keyof LibraryRepository>,
-    private readonly classes: Pick<
-      DocumentClassRepository,
-      'listOrdinary' | 'listSpoilers'
-    >,
     private readonly access: Pick<
       StoryAccessService,
       'inTransaction' | 'inSnapshot' | 'mayRead' | 'readLibraryId'
     >,
   ) {}
 
-  /** The documents as of the passage; spoiler-sensitive ones are neither listed nor counted (SP-96). */
+  /** Every document as of the passage (SP-96). */
   async listForParticipant(
     actor: Actor,
     at: PassageAt & { readonly cursor?: string },
@@ -60,7 +55,7 @@ export class LibraryService {
       const library = await this.findPassageLibrary(tx, actor, at);
       return library === undefined
         ? NOT_FOUND
-        : await this.listUnmasked(tx, library, at.cursor);
+        : await this.listPage(tx, library, at.cursor);
     });
   }
 
@@ -72,7 +67,7 @@ export class LibraryService {
     },
   ): Promise<LibraryDocument | Refusal> {
     return await this.access.inTransaction(async (tx) => {
-      const library = await this.findOrdinary(tx, actor, at);
+      const library = await this.findPassageLibrary(tx, actor, at);
       if (library === undefined) {
         return NOT_FOUND;
       }
@@ -93,7 +88,7 @@ export class LibraryService {
     at: PassageAt & { readonly documentId: string },
   ): Promise<readonly LibraryVersion[] | Refusal> {
     return await this.access.inTransaction(async (tx) => {
-      const library = await this.findOrdinary(tx, actor, at);
+      const library = await this.findPassageLibrary(tx, actor, at);
       if (library === undefined) {
         return NOT_FOUND;
       }
@@ -110,11 +105,7 @@ export class LibraryService {
     });
   }
 
-  /**
-   * SP-53: every document at hand for the passage, with its text at that passage's Library edition.
-   * This is the Storyteller's read, so spoiler classes, which limit what a participant sees, do not
-   * apply.
-   */
+  /** SP-53: every document at hand for the passage, with its text at that passage's Library edition. */
   async readAtHand(storyId: string, passage: number): Promise<AtHand[]> {
     return await this.access.inSnapshot(async (tx) => {
       const row = await this.records.findPassage(tx, storyId, passage);
@@ -252,19 +243,16 @@ export class LibraryService {
     };
   }
 
-  private async listUnmasked(
+  private async listPage(
     tx: Tx,
     { libraryId, edition, atHand }: PassageLibrary,
     cursor: string | undefined,
   ): Promise<Page<LibraryEntry> | Refusal> {
     const ref = { collectionId: libraryId, edition };
-    // Every spoiler-sensitive document the Library has had is masked, at every edition (SP-96,
-    // DC-100); a publication keeps their count within the bound DC-100 accepts.
-    const masked = new Set(await this.classes.listSpoilers(tx, libraryId));
     const afterPath =
       cursor === undefined
         ? undefined
-        : await this.findUnmaskedPath(tx, ref, cursor, masked);
+        : await this.findListedPath(tx, ref, cursor);
     if (cursor !== undefined && afterPath === undefined) {
       return { refused: 'invalid_request' };
     }
@@ -272,7 +260,6 @@ export class LibraryService {
       ref,
       ...(afterPath === undefined ? {} : { afterPath }),
       limit: PAGE,
-      maskedDocumentIds: masked,
       authorize: allowRead,
     });
     if (page.kind !== 'ok') {
@@ -291,40 +278,19 @@ export class LibraryService {
   }
 
   /** Where the document stands in the list; none for any id the list does not show (SP-306). */
-  private async findUnmaskedPath(
+  private async findListedPath(
     tx: Tx,
     ref: EditionRef,
     documentId: string,
-    masked: ReadonlySet<string>,
   ): Promise<string | undefined> {
     const read = await this.reading.readDocumentHistory(tx, ref, documentId, {
       authorize: allowRead,
       limit: 1,
-      maskedDocumentIds: masked,
     });
     const newest = read.kind === 'ok' ? read.versions[0] : undefined;
     return newest !== undefined && isLiveAt(newest, ref.edition)
       ? newest.path
       : undefined;
-  }
-
-  /**
-   * The one rule for what a participant may read: a document classed ordinary. A spoiler-sensitive
-   * document, and one with no class, is withheld from the listing and from a read by id (SP-96).
-   */
-  private async findOrdinary(
-    tx: Tx,
-    actor: Actor,
-    at: PassageAt & { readonly documentId: string },
-  ): Promise<PassageLibrary | undefined> {
-    const library = await this.findPassageLibrary(tx, actor, at);
-    if (library === undefined) {
-      return undefined;
-    }
-    const ordinary = await this.classes.listOrdinary(tx, library.libraryId, [
-      at.documentId,
-    ]);
-    return ordinary.has(at.documentId) ? library : undefined;
   }
 
   /** The versions at or before the passage's edition; none when there is no such history. */

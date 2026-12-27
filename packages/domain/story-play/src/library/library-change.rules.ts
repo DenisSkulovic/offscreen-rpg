@@ -1,4 +1,4 @@
-// SP-293 to SP-296, SP-330: what a Library refuses in plain changes, decided from facts already read.
+// SP-293 to SP-296: what a Library refuses in plain changes, decided from facts already read.
 import {
   pathSetCollision,
   pathViolation,
@@ -7,7 +7,6 @@ import {
 import { calculateDigest } from '@offscreen/text-versioning';
 import { toEditionChanges } from './library-change.mapper.js';
 import {
-  SPOILER_DOCUMENT_LIMIT,
   type ChangeProblem,
   type EditionProblem,
   type LibraryChanges,
@@ -191,14 +190,4 @@ export function findEditionProblems(
     changes: toEditionChanges(changes, live),
   });
   return prepared.kind === 'ok' ? [] : prepared.issues.map(toEditionProblem);
-}
-
-/** SP-330: whether publishing these would take the Library past its lifetime spoiler bound. */
-export function pastSpoilerLimit(
-  held: number,
-  publish: readonly { readonly path: string; readonly spoiler: boolean }[],
-  live: Library,
-): boolean {
-  const added = publish.filter((p) => p.spoiler && !live.has(p.path)).length;
-  return held + added > SPOILER_DOCUMENT_LIMIT;
 }

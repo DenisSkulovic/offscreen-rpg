@@ -14,7 +14,6 @@ import { AttemptService } from './attempts/attempt.service.js';
 import { StoryErasureService } from './erasure/story-erasure.service.js';
 import { IllustrationRepository } from './illustrations/illustration.repository.js';
 import { IllustrationService } from './illustrations/illustration.service.js';
-import { DocumentClassRepository } from './library/document-class.repository.js';
 import { LibraryRepository } from './library/library.repository.js';
 import { LibraryService } from './library/library.service.js';
 import { StoryReadingRepository } from './reading/story-reading.repository.js';
@@ -81,7 +80,6 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     library: new LibraryService(
       content.reading,
       new LibraryRepository(),
-      new DocumentClassRepository(),
       access,
     ),
     illustrationRecords: new IllustrationRepository(db, clock),

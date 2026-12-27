@@ -112,7 +112,7 @@ export const storyWorkspaceRevision = pgTable(
   ],
 );
 
-/** The spoiler class of a Library document (SP-63, SP-160). */
+/** Unused: nothing writes or reads it. A migration is to drop it. */
 export const storyDocumentClass = pgTable(
   'story_document_class',
   {
