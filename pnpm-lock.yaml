@@ -864,12 +864,18 @@ importers:
 
   packages/domain/library:
     dependencies:
+      '@offscreen/agents':
+        specifier: workspace:*
+        version: link:../../ai/agents
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../foundation/db
       '@offscreen/document-collections':
         specifier: workspace:*
         version: link:../../platform/document-collections
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*

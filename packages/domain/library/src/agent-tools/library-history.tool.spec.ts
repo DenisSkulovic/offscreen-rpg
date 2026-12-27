@@ -1,10 +1,10 @@
-// Specification: `library_history` (SP-54, SP-55).
+// Specification: `library_history` (LIB-22, LIB-28).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { LibraryHistoryTool } from './library-history.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 
-it('SP-54 SP-55 SP-232 reads the versions of the named document for this turn’s scope, and refuses a path or a Library name past its bound', async () => {
+it('LIB-22 LIB-28 reads the versions of the named document for this turn’s scope, and refuses a path or a Library name past its bound', async () => {
   const asked: unknown[] = [];
   const versions = [{ version: 'v1', fromEdition: 1, path: 'a', title: 'a' }];
   const { binding, call } = await bound(
@@ -17,7 +17,7 @@ it('SP-54 SP-55 SP-232 reads the versions of the named document for this turn’
   );
   assert.equal(binding.name, 'library_history');
   assert.equal(binding.kind, 'read');
-  // SP-232: every argument at its own bound, in the characters that take the most bytes in JSON.
+  // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
   const inputs = [
     { path: '\u0001'.repeat(1000), library: '\u0001'.repeat(200) },
     { path: 'a' },

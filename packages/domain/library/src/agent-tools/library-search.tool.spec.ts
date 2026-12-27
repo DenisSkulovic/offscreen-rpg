@@ -1,10 +1,10 @@
-// Specification: `library_search` (SP-54, SP-56).
+// Specification: `library_search` (LIB-24, LIB-28).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { LibrarySearchTool } from './library-search.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 
-it('SP-54 SP-56 SP-232 searches for this turn’s scope, finding nothing is an empty list, and a blank or over-long query is refused', async () => {
+it('LIB-24 LIB-28 searches for this turn’s scope, finding nothing is an empty list, and a blank or over-long query is refused', async () => {
   const asked: unknown[] = [];
   const { binding, call } = await bound(
     new LibrarySearchTool({
@@ -16,7 +16,7 @@ it('SP-54 SP-56 SP-232 searches for this turn’s scope, finding nothing is an e
   );
   assert.equal(binding.name, 'library_search');
   assert.equal(binding.kind, 'read');
-  // SP-232: every argument at its own bound, in the characters that take the most bytes in JSON.
+  // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
   const input = { query: '\u0001'.repeat(1000), library: '\u0001'.repeat(200) };
   assert.deepEqual(await call(input), {
     kind: 'ok',

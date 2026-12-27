@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
+    },
+    "./agent-tools": {
+      "types": "./dist/src/agent-tools/index.d.ts",
+      "default": "./dist/src/agent-tools/index.js"
     }
   },
   "scripts": {
@@ -17,8 +21,10 @@
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "dependencies": {
+    "@offscreen/agents": "workspace:*",
     "@offscreen/db": "workspace:*",
-    "@offscreen/document-collections": "workspace:*"
+    "@offscreen/document-collections": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

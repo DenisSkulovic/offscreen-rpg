@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import { composeAgent } from '@offscreen/agents/composition';
 import { scriptedDatabase } from '@offscreen/db/testing';
+import { createLibraryTools } from '@offscreen/library/agent-tools';
 import { createModelServices } from '@offscreen/models/execution';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { z } from 'zod';
 import type { StoryTool } from '../../src/tools/story-tool.types.js';
-import { LibraryHistoryTool } from '../../src/library/library-history.tool.js';
-import { LibraryListTool } from '../../src/library/library-list.tool.js';
-import { LibraryReadTool } from '../../src/library/library-read.tool.js';
-import { LibrarySearchTool } from '../../src/library/library-search.tool.js';
 import { PassageReadTool } from '../../src/writing/publication/passage-read.tool.js';
 import { SubmitTool } from '../../src/writing/publication/submit.tool.js';
 import { FileTool } from '../../src/writing/turn/workspace/file.tool.js';
@@ -50,13 +47,6 @@ export const unasked = () => {
   throw new Error('building a definition asked a dependency');
 };
 
-export const reading = {
-  listDocuments: unasked,
-  searchDocuments: unasked,
-  readDocument: unasked,
-  readVersions: unasked,
-};
-
 /** The Storyteller's tools in the order a turn binds them, with the skills asked for. */
 export async function bindTools(
   skillVersionIds: string[],
@@ -83,10 +73,12 @@ export async function bindTools(
     scripted.db,
   );
   const tools: StoryTool[] = [
-    new LibraryListTool(reading),
-    new LibrarySearchTool(reading),
-    new LibraryReadTool(reading),
-    new LibraryHistoryTool(reading),
+    ...createLibraryTools(
+      { listDocumentsByPathAt: unasked, readDocumentAt: unasked },
+      { searchDocumentsAt: unasked },
+      { findDocument: unasked, findEditionVersions: unasked },
+      { inSnapshot: unasked },
+    ),
     new PassageReadTool({ readPublished: unasked }),
     files,
     new SubmitTool({ check: unasked }, { seal: unasked }),

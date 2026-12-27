@@ -1,10 +1,10 @@
-// Specification: `library_list` (SP-54, SP-55, SP-229).
+// Specification: `library_list` (LIB-17, LIB-20, LIB-28).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { LibraryListTool } from './library-list.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 
-it('SP-54 SP-55 SP-232 lists for this turn’s scope with what was asked, and refuses an argument past its bound', async () => {
+it('LIB-17 LIB-20 LIB-28 lists for this turn’s scope with what was asked, and refuses an argument past its bound', async () => {
   const asked: unknown[] = [];
   const page = { entries: [{ path: 'a', version: 'v' }], next: 'a' };
   const { binding, call } = await bound(
@@ -17,7 +17,7 @@ it('SP-54 SP-55 SP-232 lists for this turn’s scope with what was asked, and re
   );
   assert.equal(binding.name, 'library_list');
   assert.equal(binding.kind, 'read');
-  // SP-232: every argument at its own bound, in the characters that take the most bytes in JSON.
+  // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
   const inputs = [
     {
       library: '\u0001'.repeat(200),

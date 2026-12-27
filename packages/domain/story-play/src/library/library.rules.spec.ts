@@ -1,20 +1,7 @@
-// Specification: which Library a call reads and where a version is placed (SP-55, SP-307).
+// Specification: where a version of a document is placed (SP-307).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { chooseLibrary, placeVersions } from './library.rules.js';
-
-const scope = {
-  own: { collectionId: 'own', edition: 3 },
-  references: [{ collectionId: 'ref', edition: 1, alias: 'Lore' }],
-};
-
-it('SP-55 a call reads the story’s own Library unless it names a reference by id or alias', () => {
-  assert.equal(chooseLibrary(scope), scope.own);
-  assert.equal(chooseLibrary(scope, 'own'), scope.own);
-  assert.equal(chooseLibrary(scope, 'Lore'), scope.references[0]);
-  assert.equal(chooseLibrary(scope, 'ref'), scope.references[0]);
-  assert.equal(chooseLibrary(scope, 'nowhere'), undefined);
-});
+import { placeVersions } from './library.rules.js';
 
 it('SP-307 a version is placed at the first passage published with it, or at 0', () => {
   assert.deepEqual(
