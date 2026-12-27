@@ -39,6 +39,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36 |
 | `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13    |
 | `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29   |
+| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42, LIB-43   |
 
 ### Errors
 
@@ -114,6 +115,14 @@ None: the package reads no setting; what it reads arrives with each call.
 - **LIB-29** `@offscreen/library/agent-tools` exports at runtime exactly `createLibraryTools`, and loading `@offscreen/library` loads nothing of Agents.
   Without it, the API, which runs no agent, would load what runs an agent. (for LIB-P4)
 
+### The reads in memory
+
+- **LIB-42** `@offscreen/library/testing` exports at runtime exactly `MemoryLibraryReading`, and neither `@offscreen/library` nor `./agent-tools` loads it.
+  Without it, each package that tests over a Library would write its own reads, and they would drift apart. (for LIB-P1)
+- **LIB-43** `MemoryLibraryReading` answers the reads of an edition over the documents a test names, as Document Collections would: an edition holds what was saved by it and nothing removed by then, a list is by path in pages of at most what the caller asks, and what is not there, or has no readable text, is answered `not_available`.
+  A page holds two documents where the caller asks no number, and never more than the test allows, so that a read of all has to follow pages.
+  Without it, a test could pass over reads that the real ones would not give. (for LIB-P1, LIB-P3)
+
 ### The Storyteller's tools
 
 The **scope** of a tool is the Libraries it is bound to: one of its own, and references, each with an alias. Each is named at one edition.
@@ -145,39 +154,42 @@ Library is three services ([what this section is](../../../.agents/rules/service
 
 `LibraryToolsService` has four constructor dependencies: `documents` lists and reads for a model, `search` compares words, `reading` finds a document and its history, and `snapshot` gives each call one state.
 
-These statements hold for the package as a whole: LIB-2 (the transaction of every call), LIB-16 (what every read does), LIB-3 (who decides a right), LIB-14 and LIB-29 (the public surface), and LIB-17, LIB-25, LIB-27 and LIB-28 (what the tools are, which `agent-tools/` declares).
+These statements hold for the package as a whole: LIB-2 (the transaction of every call), LIB-16 (what every read does), LIB-3 (who decides a right), LIB-14, LIB-29 and LIB-42 (the public surfaces), LIB-43 (the reads in memory), and LIB-17, LIB-25, LIB-27 and LIB-28 (what the tools are, which `agent-tools/` declares).
 
 ## Files
 
 Library is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
 
-| Folder         | Holds                                 | May import from        |
-| -------------- | ------------------------------------- | ---------------------- |
-| `reading/`     | The reads of one edition              | none                   |
-| `changes/`     | Checking and saving changes           | `reading/`             |
-| `agent-tools/` | The Storyteller's tools and its entry | `reading/`             |
-| `./`           | The main entry and wiring             | `reading/`, `changes/` |
+| Folder         | Holds                                       | May import from        |
+| -------------- | ------------------------------------------- | ---------------------- |
+| `reading/`     | The reads of one edition                    | none                   |
+| `changes/`     | Checking and saving changes                 | `reading/`             |
+| `agent-tools/` | The Storyteller's tools and its entry       | `reading/`             |
+| `testing/`     | The reads in memory, the `./testing` export | `reading/`             |
+| `./`           | The main entry and wiring                   | `reading/`, `changes/` |
 
-| File                                   | Its job                                                                                                                                         | Must not hold                                                     |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `index.ts`                             | The public surface of `.` (LIB-14).                                                                                                             | Any logic, and anything of `agent-tools/`                         |
-| `library.module.ts`                    | Creates the reading and change services over the Document Collections operations it is given.                                                   | The tools (`agent-tools/library-tools.module.ts`)                 |
-| `reading/library-reading.service.ts`   | `LibraryReadingService`: the pages, documents, versions, texts and changes of an edition.                                                       | Which edition a reader is at (Story Play)                         |
-| `reading/library-reading.rules.ts`     | The version a read asks for, whether a version is live at an edition, a page of changes, the pass of a read and the error of a missing edition. | Reading anything (`reading/library-reading.service.ts`)           |
-| `reading/library-reading.types.ts`     | Declares what is read of Document Collections and what the reads answer.                                                                        | Shapes a browser parses (Story Play's `schemas/reads.schema.ts`)  |
-| `changes/library-change.service.ts`    | `LibraryChangeService`: the current edition of a Library, the check of changes against it and their commit.                                     | Words about a proposal (Story Play)                               |
-| `changes/library-change.rules.ts`      | What a check finds wrong, as codes, and the prepared edition a check judges and a commit saves.                                                 | Reading or writing anything (`changes/library-change.service.ts`) |
-| `changes/library-change.mapper.ts`     | Changes as the edition changes of Document Collections, against the live documents.                                                             | Committing them (`changes/library-change.service.ts`)             |
-| `changes/library-change.types.ts`      | Declares a managed Library, its changes, a check and the problems of one, and what is asked of Document Collections to save.                    | What the reads answer (`reading/library-reading.types.ts`)        |
-| `agent-tools/index.ts`                 | The public surface of `./agent-tools` (LIB-29).                                                                                                 | Any logic                                                         |
-| `agent-tools/library-tools.module.ts`  | Creates the tools service and the four tools over it, in their order (LIB-17).                                                                  | What a tool says (the `*.tool.ts` files)                          |
-| `agent-tools/library-tools.service.ts` | `LibraryToolsService`: the list, read, history and search the tools ask for, refused in words the model can act on.                             | A second walk of a history (`reading/library-reading.service.ts`) |
-| `agent-tools/library-tools.rules.ts`   | The Library a call names, and what each refusal tells the model to do (LIB-18, LIB-26).                                                         | Reading anything (`agent-tools/library-tools.service.ts`)         |
-| `agent-tools/library-tools.types.ts`   | Declares a tool, its scope, the snapshot it is given, what it reads of Document Collections and the bounds of a call.                           | Argument and result shapes of one tool (that `*.tool.ts`)         |
-| `agent-tools/library-list.tool.ts`     | The `library_list` tool: its description, input and output, and the call of `LibraryToolsService`; the `library` argument of all.               | The read itself (`agent-tools/library-tools.service.ts`)          |
-| `agent-tools/library-search.tool.ts`   | The `library_search` tool: its description, input and output, and the call of `LibraryToolsService`.                                            | The read itself (`agent-tools/library-tools.service.ts`)          |
-| `agent-tools/library-read.tool.ts`     | The `library_read` tool: its description, input, output and pages, and the call of `LibraryToolsService`; the `path` argument.                  | The read itself (`agent-tools/library-tools.service.ts`)          |
-| `agent-tools/library-history.tool.ts`  | The `library_history` tool: its description, input and output, and the call of `LibraryToolsService`.                                           | The read itself (`agent-tools/library-tools.service.ts`)          |
+| File                                       | Its job                                                                                                                                         | Must not hold                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `index.ts`                                 | The public surface of `.` (LIB-14).                                                                                                             | Any logic, and anything of `agent-tools/`                         |
+| `library.module.ts`                        | Creates the reading and change services over the Document Collections operations it is given.                                                   | The tools (`agent-tools/library-tools.module.ts`)                 |
+| `reading/library-reading.service.ts`       | `LibraryReadingService`: the pages, documents, versions, texts and changes of an edition.                                                       | Which edition a reader is at (Story Play)                         |
+| `reading/library-reading.rules.ts`         | The version a read asks for, whether a version is live at an edition, a page of changes, the pass of a read and the error of a missing edition. | Reading anything (`reading/library-reading.service.ts`)           |
+| `reading/library-reading.types.ts`         | Declares what is read of Document Collections and what the reads answer.                                                                        | Shapes a browser parses (Story Play's `schemas/reads.schema.ts`)  |
+| `changes/library-change.service.ts`        | `LibraryChangeService`: the current edition of a Library, the check of changes against it and their commit.                                     | Words about a proposal (Story Play)                               |
+| `changes/library-change.rules.ts`          | What a check finds wrong, as codes, and the prepared edition a check judges and a commit saves.                                                 | Reading or writing anything (`changes/library-change.service.ts`) |
+| `changes/library-change.mapper.ts`         | Changes as the edition changes of Document Collections, against the live documents.                                                             | Committing them (`changes/library-change.service.ts`)             |
+| `changes/library-change.types.ts`          | Declares a managed Library, its changes, a check and the problems of one, and what is asked of Document Collections to save.                    | What the reads answer (`reading/library-reading.types.ts`)        |
+| `agent-tools/index.ts`                     | The public surface of `./agent-tools` (LIB-29).                                                                                                 | Any logic                                                         |
+| `agent-tools/library-tools.module.ts`      | Creates the tools service and the four tools over it, in their order (LIB-17).                                                                  | What a tool says (the `*.tool.ts` files)                          |
+| `agent-tools/library-tools.service.ts`     | `LibraryToolsService`: the list, read, history and search the tools ask for, refused in words the model can act on.                             | A second walk of a history (`reading/library-reading.service.ts`) |
+| `agent-tools/library-tools.rules.ts`       | The Library a call names, and what each refusal tells the model to do (LIB-18, LIB-26).                                                         | Reading anything (`agent-tools/library-tools.service.ts`)         |
+| `agent-tools/library-tools.types.ts`       | Declares a tool, its scope, the snapshot it is given, what it reads of Document Collections and the bounds of a call.                           | Argument and result shapes of one tool (that `*.tool.ts`)         |
+| `agent-tools/library-list.tool.ts`         | The `library_list` tool: its description, input and output, and the call of `LibraryToolsService`; the `library` argument of all.               | The read itself (`agent-tools/library-tools.service.ts`)          |
+| `agent-tools/library-search.tool.ts`       | The `library_search` tool: its description, input and output, and the call of `LibraryToolsService`.                                            | The read itself (`agent-tools/library-tools.service.ts`)          |
+| `agent-tools/library-read.tool.ts`         | The `library_read` tool: its description, input, output and pages, and the call of `LibraryToolsService`; the `path` argument.                  | The read itself (`agent-tools/library-tools.service.ts`)          |
+| `agent-tools/library-history.tool.ts`      | The `library_history` tool: its description, input and output, and the call of `LibraryToolsService`.                                           | The read itself (`agent-tools/library-tools.service.ts`)          |
+| `testing/index.ts`                         | The `./testing` export (LIB-42).                                                                                                                | Behavior: the file beside it                                      |
+| `testing/memory-library-reading.client.ts` | `MemoryLibraryReading`: the reads Library asks of Document Collections, over documents a test names (LIB-43).                                   | Documents of any test, and anything a host that runs needs        |
 
 ## Owned data
 
