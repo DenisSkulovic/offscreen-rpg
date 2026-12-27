@@ -48,6 +48,7 @@ Consumers: `@offscreen/story-play` (everything but the member changes and the ad
 | `members`: `requireCurrentLocked`, `requireCurrent`                              | methods  | STY-25, STY-61                                 |
 | `members`: `setCapabilities`, `remove`                                           | methods  | STY-26, STY-60                                 |
 | `stories`: `readTitle`, `readLibraryId`, `readConfigurationRevision`, `lockRoot` | methods  | STY-6, STY-7, STY-41                           |
+| `toStoryScope`                                                                   | function | STY-72                                         |
 | `stories.listForMember`                                                          | method   | STY-28, STY-63                                 |
 | `./schemas`: the limits, the title of an unnamed story, the shapes of the list   | schemas  | STY-3, STY-28, STY-68                          |
 | `./db`: the five tables, their value lists and two limits                        | tables   | STY-2, STY-57                                  |
@@ -90,6 +91,8 @@ None: the package reads no setting; its database arrives with each call, and a h
   Nothing takes its place ([default](../../../docs/product/storyteller/profiles-and-settings.md#profiles)). (for STY-P5, STY-P11)
 - **STY-12** A story keeps the text it was begun with, and not which preset or template offered it: no origin is stored or compared.
   Without it, a hidden origin would stand beside the texts that shape the story. (for STY-P4)
+- **STY-72** A story's Library is a managed collection of the scope `story:<story id>`, and `toStoryScope` names that scope for whoever acts on the Library.
+  Without it, a change of the Library would be refused as another's. (for STY-P11)
 
 ### A request sent again
 
@@ -233,6 +236,7 @@ Stories is exactly these files ([what this section is](../../../.agents/rules/se
 | `story/story.repository.ts`                     | The story root rows with their current revision, the owner row written with a new root, and the member's story list query | Changes to members, which are `members/member.repository.ts`                            |
 | `story/story-reading.service.ts`                | `StoryReadingService`: title, Library id, current configuration revision, root lock and story list                        | Deciding who may read, which is `members/membership.service.ts`                         |
 | `story/list-cursor.rules.ts`                    | The opaque list position bound to its actor                                                                               | The page query, which is `story/story.repository.ts`                                    |
+| `story/story-scope.rules.ts`                    | The name of the scope a story manages its Library in                                                                      | Creating the Library, which is `creating-a-story/story-creation.service.ts`             |
 | `story/story-title.rules.ts`                    | What title a blank one reads as                                                                                           | Title limits, which are `story/operation.schema.ts`                                     |
 | `story/well-formed.rules.ts`                    | Whether text is well-formed Unicode, and without NUL                                                                      | Length bounds, which are `story/operation.schema.ts`                                    |
 | `story/story.types.ts`                          | The result values of creation and save, and the refusals they share                                                       | Errors that are thrown, which are `story/story.errors.ts`                               |
