@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@offscreen/design-system';
+import { Badge, Button } from '@offscreen/design-system';
 import type { StoryView } from '@offscreen/story-play/schemas';
 import type { Command } from '../hooks/use-command';
 
@@ -49,6 +49,11 @@ export function ChoiceList({ view, command }: ChoiceListProps) {
           >
             {option.label}
           </Button>
+          {passage.chosen === index && (
+            <Badge variant="secondary" className="ms-2">
+              Your choice was received
+            </Badge>
+          )}
           {option.risk && (
             <span dir="auto" className="block text-xs text-muted-foreground">
               {option.risk}

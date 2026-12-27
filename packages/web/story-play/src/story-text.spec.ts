@@ -155,6 +155,24 @@ describe('story text', () => {
     },
   );
 
+  it('SPW-34 SPW-80 does not call a passage ready while the step after it has failed', () => {
+    const failed = view(passage(2, 'y'), {
+      continuation: {
+        state: 'failed',
+        reason: 'deadline',
+        retry: { attemptId: 'a', maximum: '1' },
+      },
+    });
+
+    const text = announcement(
+      { kind: 'story', view: failed },
+      commandState(),
+      true,
+    );
+
+    expect(text).toBe('');
+  });
+
   it('SPW-34 announces a refused story, and nothing before the first read', () => {
     expect(announcement({ kind: 'refused' }, commandState(), false)).toMatch(
       /not available/,

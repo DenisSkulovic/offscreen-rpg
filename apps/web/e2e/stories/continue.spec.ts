@@ -24,7 +24,8 @@ test('a passage published elsewhere appears without a reload', async ({
 test('a step that failed is written when tried again', async ({ page, go }) => {
   const now = await go.toStory({ prompt: failingPrompt('continuation') });
   await now.options.first().click();
-  await expect(page.getByText('the story is unchanged')).toBeVisible();
+  const next = page.getByRole('region', { name: 'The next passage' });
+  await expect(next.getByText('the story is unchanged')).toBeVisible();
   await now.tryAgain.click();
   await expect(now.heading(/^Dolor sit amet/)).toBeVisible();
 });

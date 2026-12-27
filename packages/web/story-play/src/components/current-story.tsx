@@ -24,7 +24,10 @@ interface CurrentStoryProps {
   reading: NewPassage;
 }
 
-/** The story as it stands. Whatever arrives stands below the options, so it moves neither them nor the text. */
+/**
+ * The story as it stands. Whatever arrives stands below the options, so it moves neither them nor
+ * the text; only the words at a chosen option may move those below it (SPW-54).
+ */
 export function CurrentStory({
   ownerTag,
   view,

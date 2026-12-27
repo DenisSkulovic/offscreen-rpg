@@ -3,7 +3,7 @@
 import { Alert, AlertTitle, Button } from '@offscreen/design-system';
 import type { Command } from '../hooks/use-command';
 import type { StreamConnection } from '../hooks/use-story-events';
-import { noticeText } from '../story-text';
+import { againAfter, noticeText, OFFLINE_TEXT } from '../story-text';
 
 interface StoryProgressProps {
   command: Command;
@@ -12,12 +12,12 @@ interface StoryProgressProps {
 
 /** The connection, and what became of the participant's own request. */
 export function StoryProgress({ command, connection }: StoryProgressProps) {
-  const { status, notice, checkStatus, sendAgain } = command;
+  const { status, notice, pressed, checkStatus, sendAgain } = command;
   return (
     <>
       {notice && (
         <Alert role="alert">
-          <AlertTitle>{noticeText(notice)}</AlertTitle>
+          <AlertTitle>{noticeText(notice, againAfter(pressed))}</AlertTitle>
         </Alert>
       )}
       {status === 'unreadable' && (
@@ -57,12 +57,7 @@ export function StoryProgress({ command, connection }: StoryProgressProps) {
           </div>
         </section>
       )}
-      {connection === 'offline' && (
-        <p>
-          You are offline. Nothing in the story changed because of this; the
-          page updates when you reconnect.
-        </p>
-      )}
+      {connection === 'offline' && <p>{OFFLINE_TEXT}</p>}
       {connection === 'unavailable' && (
         <p>Live updates are unavailable. Progress may be out of date.</p>
       )}

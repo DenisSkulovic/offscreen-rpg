@@ -112,8 +112,7 @@ describe('StoryProgress', () => {
     },
   );
 
-  // Not built: the words of a refused choice are used for a retry too.
-  it.fails('SPW-61 a refused retry asks to try again, not to choose', () => {
+  it('SPW-61 a refused retry asks to try again, not to choose', () => {
     render(
       <StoryProgress
         command={commandState({
@@ -123,6 +122,8 @@ describe('StoryProgress', () => {
         connection="live"
       />,
     );
-    expect(screen.getByRole('alert')).not.toHaveTextContent(/choose/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Something changed, so nothing was started. Try again.',
+    );
   });
 });

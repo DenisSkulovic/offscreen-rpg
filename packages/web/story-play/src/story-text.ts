@@ -52,6 +52,10 @@ export function noticeText(code: NoticeCode, again = 'Choose again'): string {
   return NOTICE_TEXT[code];
 }
 
+/** What a notice asks for next after this command; a retry is tried, not chosen (SPW-61). */
+export const againAfter = (command: CommandBody | null) =>
+  command?.kind === 'retry' ? 'Try again' : undefined;
+
 /** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-75). */
 export function illustrationFailureText(error: unknown): string {
   // web-http refuses a malformed request before it sends one.
@@ -64,6 +68,9 @@ export function illustrationFailureText(error: unknown): string {
   return noticeText(refusalNotice(error), 'Ask again');
 }
 
+export const OFFLINE_TEXT =
+  'You are offline. Nothing in the story changed because of this; the page updates when you reconnect.';
+
 /** What is announced of the participant's own request while it is not settled. */
 const REQUEST_TEXT: Partial<Record<CommandStatus, string>> = {
   sending: 'Sending your request.',
@@ -73,8 +80,8 @@ const REQUEST_TEXT: Partial<Record<CommandStatus, string>> = {
 };
 
 /**
- * What the screen's live region says: a refused story; received, pending and settled, each in its
- * own words. It changes only on a transition.
+ * What is announced of the story and the participant's request: a refused story; received, pending
+ * and settled, each in its own words. A failed step is none of them.
  */
 export function announcement(
   story: StorySnapshot | undefined,
@@ -93,6 +100,9 @@ export function announcement(
   }
   if (story.view.continuation?.state === 'writing') {
     return `${isOwnChoice(story.view, pressed) ? 'Your choice was received. ' : ''}The next passage is being written.`;
+  }
+  if (story.view.continuation?.state === 'failed') {
+    return '';
   }
   return isSettled ? 'A new passage is ready.' : '';
 }
