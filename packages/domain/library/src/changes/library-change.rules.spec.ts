@@ -2,13 +2,13 @@
 // (LIB-32 to LIB-36). Provider- and database-free.
 import { calculateDigest } from '@offscreen/text-versioning';
 import { expect, test } from 'vitest';
-import {
-  findChangeProblems,
-  findEditionProblems,
-  judgeChanges,
-} from './library-change.rules.js';
+import { judgeChanges } from './library-change.rules.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
+
+const manager = { scopeId: `story:${ID}`, actorId: ID };
+
+const at = { collectionId: ID, operationId: ID, baseEdition: 1 };
 
 const makeDocument = (text = 'Kept.') => ({
   documentId: '00000000-0000-4000-8000-0000000000d1',
@@ -36,6 +36,24 @@ const makeChanges = (
   expected,
 });
 
+/** The problems of changes and of the paths their caller expects afterwards. */
+const findProblems = (
+  {
+    publish,
+    remove,
+    expected,
+  }: Parameters<typeof judgeChanges>[2]['changes'] & {
+    readonly expected: readonly string[];
+  },
+  documents: typeof live,
+) =>
+  judgeChanges(
+    manager,
+    at,
+    { changes: { publish, remove }, expected },
+    documents,
+  ).problems;
+
 test('LIB-33 accepts a new document, a revision, a removal and documents that will be there', () => {
   const changes = makeChanges(
     ['characters/keeper.md', 'history/flood.md'],
@@ -43,7 +61,7 @@ test('LIB-33 accepts a new document, a revision, a removal and documents that wi
     ['history/flood.md', 'characters/keeper.md'],
   );
 
-  const problems = findChangeProblems(changes, live);
+  const problems = findProblems(changes, live);
 
   expect(problems).toStrictEqual([]);
 });
@@ -59,7 +77,7 @@ test.each([
 ])(
   'LIB-34 a path the Library refuses is named by its field and as $violation',
   ({ path, violation }) => {
-    const problems = findChangeProblems(makeChanges([path]), live);
+    const problems = findProblems(makeChanges([path]), live);
 
     expect(problems).toStrictEqual([
       { code: 'invalid_path', field: 'publish', index: 0, path, violation },
@@ -70,7 +88,7 @@ test.each([
 test('LIB-34 an invalid path is named among the removed and the expected ones too', () => {
   const changes = makeChanges([], ['/x.md'], ['a\\b']);
 
-  const problems = findChangeProblems(changes, live);
+  const problems = findProblems(changes, live);
 
   expect(problems).toStrictEqual([
     {
@@ -97,7 +115,7 @@ test('LIB-32 LIB-33 names every contradiction and absent document at once', () =
     ['places', 'nowhere.md'],
   );
 
-  const problems = findChangeProblems(changes, live);
+  const problems = findProblems(changes, live);
 
   expect(problems).toStrictEqual([
     { code: 'published_twice', index: 1, path: 'new.md' },
@@ -112,7 +130,7 @@ test('LIB-32 LIB-33 names every contradiction and absent document at once', () =
 test('LIB-34 refuses a document that would also be a folder', () => {
   const changes = makeChanges(['places/quay.md']);
 
-  const problems = findChangeProblems(changes, live);
+  const problems = findProblems(changes, live);
 
   expect(problems).toStrictEqual([
     { code: 'folder_collision', path: 'places/quay.md', other: 'places' },
@@ -122,7 +140,7 @@ test('LIB-34 refuses a document that would also be a folder', () => {
 test('LIB-34 takes a document inside one that goes', () => {
   const changes = makeChanges(['places/quay.md'], ['places']);
 
-  const problems = findChangeProblems(changes, live);
+  const problems = findProblems(changes, live);
 
   expect(problems).toStrictEqual([]);
 });
@@ -134,7 +152,7 @@ test('LIB-35 a copy at another path is named with the document that holds its te
     expected: [],
   };
 
-  const problems = findChangeProblems(changes, live);
+  const problems = findProblems(changes, live);
 
   expect(problems).toStrictEqual([
     {
@@ -171,7 +189,7 @@ test.each([
     remove: [],
   },
 ])('LIB-35 a document $change is no copy', ({ publish, remove }) => {
-  const problems = findChangeProblems({ publish, remove, expected: [] }, live);
+  const problems = findProblems({ publish, remove, expected: [] }, live);
 
   expect(problems).toStrictEqual([]);
 });
@@ -186,7 +204,7 @@ test('LIB-35 an entry without a text is no copy, and its path keeps its document
     expected: ['characters/keeper.md'],
   };
 
-  const problems = findChangeProblems(changes, live);
+  const problems = findProblems(changes, live);
 
   expect(problems).toStrictEqual([
     {
@@ -199,12 +217,15 @@ test('LIB-35 an entry without a text is no copy, and its path keeps its document
 });
 
 const makeEditionProblems = (path: string, text: string) =>
-  findEditionProblems(
-    { scopeId: `story:${ID}`, actorId: ID },
-    { collectionId: ID, operationId: ID, baseEdition: 1 },
-    { publish: [makeEntry(path, text)], remove: [] },
+  judgeChanges(
+    manager,
+    at,
+    {
+      changes: { publish: [makeEntry(path, text)], remove: [] },
+      expected: [],
+    },
     new Map(),
-  );
+  ).editionProblems;
 
 test('LIB-36 a sound edition has no problem', () => {
   const problems = makeEditionProblems('a.md', 'The keeper.');
@@ -265,8 +286,8 @@ test.each([
   'LIB-36 the edition of changes that are $changes is judged only when sound and complete',
   ({ publish, remove, problems, editionProblems }) => {
     const judged = judgeChanges(
-      { scopeId: `story:${ID}`, actorId: ID },
-      { collectionId: ID, operationId: ID, baseEdition: 1 },
+      manager,
+      at,
       { changes: { publish, remove }, expected: [] },
       new Map(),
     );
