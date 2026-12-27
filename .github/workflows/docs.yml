@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Full history: ledger locators (work/REQUIREMENTS.md WK-6) name past commits.
+          # Full history: check:trace compares with origin/main.
           fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@v4

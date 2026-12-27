@@ -50,7 +50,7 @@ An audit of `docs/architecture/` checks statements DOC-7 to DOC-10, DOC-25 to DO
 ```bash
 rg -n -i '\b(must|shall|never)\b' docs/architecture
 rg -n -i '\b(target|planned|future|retired|historical|former|previous)\b' docs/architecture
-rg -n '(work/|evidence/|research/|/blob/[0-9a-f]{40}/)' docs/architecture
+rg -n '(evidence/|research/|/blob/[0-9a-f]{40}/)' docs/architecture
 ```
 
 **Result.** The architecture description is compliant when it has no open finding.

@@ -119,6 +119,6 @@ Deployment is a live operation on the environment and applies schema migrations.
 
 ## Escalation
 
-Escalate to the owner, and for a migration to the [`@offscreen/db`](../../../packages/foundation/db/README.md) maintainer, when the migration fails or ends in an unknown state, a Pod runs an unexpected digest, or health does not return `200`. Record the digests, the `diff`, the observed state and the commands run in the issue record that authorized the deployment. Never record a credential value.
+Escalate to the owner, and for a migration to the [`@offscreen/db`](../../../packages/foundation/db/README.md) maintainer, when the migration fails or ends in an unknown state, a Pod runs an unexpected digest, or health does not return `200`. Record the digests, the `diff`, the observed state and the commands run in the issue that authorized the deployment. Never record a credential value.
 
 **Exercised:** [INFRA-01 conformance on Kind, 2026-12-11](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md#progress)

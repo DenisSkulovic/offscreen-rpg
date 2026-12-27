@@ -112,26 +112,22 @@ Artifacts fall into three classes with different lifetimes. Confusing them is th
 
 [Documentation](.agents/rules/documentation.md#requirement-sets) owns the requirement-set format and quality criteria; [product documentation](.agents/rules/product-documentation.md) owns the product document types and [technical documentation](.agents/rules/technical-documentation.md) the technical ones, and [operations documentation](.agents/rules/operations-documentation.md) runbooks and guides, each with its compliance audit; [repository structure](REPOSITORY-STRUCTURE.md#where-requirements-live) owns placement.
 
-**Work artifacts** exist to get one piece of work done. They are retired when it is done; their lasting results move into maintained specifications and records.
+**Work artifacts** exist to get one piece of work done. They are [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues), closed when the work is done; their lasting results move into maintained specifications and records. No file in the repository plans or tracks work.
 
-| Artifact         | Holds                                                                            | Location                                |
-| ---------------- | -------------------------------------------------------------------------------- | --------------------------------------- |
-| Initiative brief | The outcome, scope, constituent design proposals and epics, and progress         | `INITIATIVE.md`                         |
-| Design proposal  | Problem, target requirements, alternatives, selected design, prototypes, reviews | `PROPOSAL.md` and its revisions         |
-| Epic plan        | The epic's issues, their order and dependencies, and the increment's acceptance  | `EPIC.md`                               |
-| Issue record     | One issue's outcome, scope, plan, subtasks, verification plan and closure        | `ISSUE.md`, with optional `SUBTASKS.md` |
-| Review record    | A review verdict bound to the exact revision reviewed                            | `reviews/` beside the reviewed artifact |
-
-Each work item has its own folder inside its parent's folder; top-level items sit under `work/open/`, `work/backlog/` or `work/archive/`. [Work](work/README.md) owns the layout.
+| Artifact        | Where it is                                                                                                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Work item       | One issue, in the form of the [template](.github/ISSUE_TEMPLATE/work-item.md)                                                                                         |
+| Epic plan       | The text of an issue with the label `epic`: its parts in order, as sub-issues or a checklist                                                                          |
+| Design proposal | The text of an issue: problem, target requirements, alternatives, selected design. Rewritten in place. A prototype stays on a branch `spike/<slug>`, linked by commit |
+| Review record   | A review of the pull request, or for a design or plan a comment on its issue, bound to the revision reviewed                                                          |
 
 **Records** say what happened. They are not edited to look current.
 
-| Record               | Holds                                                        | Location                                                       |
-| -------------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
-| Verification records | What ran, at which revision, with which result and limits    | The issue record or design proposal that owns the verification |
-| Closure ledger       | The disposition of each closed work item and its Git locator | `work/ledger/`                                                 |
-| Hand-off note        | What a fresh session needs to resume work                    | A comment on the issue                                         |
-| Source history       | Every version of every artifact                              | Git                                                            |
+| Record               | Holds                                                     | Location                                          |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------------- |
+| Verification records | What ran, at which revision, with which result and limits | The pull request, or the issue when there is none |
+| Hand-off note        | What a fresh session needs to resume work                 | A comment on the issue                            |
+| Source history       | Every version of every artifact                           | Git                                               |
 
 ## Work items
 
@@ -158,7 +154,7 @@ Work management organizes effort; it is not the engineering method. We use the o
 
 Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a maintained test), an operation (run an existing suite as a tracked action) or a spike (find a cause). An operation that reveals a needed repair produces a new issue; it does not quietly become one.
 
-**Issue states**
+**States**
 
 | State           | Meaning                                                       |
 | --------------- | ------------------------------------------------------------- |
@@ -169,19 +165,19 @@ Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a
 | In verification | Built; required review or verification remains                |
 | Done            | Meets the Definition of Done                                  |
 | Cancelled       | Stopped with a recorded reason; unique findings preserved     |
-| Superseded      | Replaced by other work, named in the record                   |
+| Superseded      | Replaced by other work, which it names                        |
 
-**Initiatives and epics** use the issue states. **Design proposals** are Exploring, Baselined (the baseline is approved), Done, Cancelled or Superseded. Done, Cancelled and Superseded are terminal. A record holds its state alone on its first `**State:**` line, with any qualifier on the line after it; `pnpm check:work` refuses a state outside the enum, and a top-level item in a terminal state still under `work/open/` ([work requirements](work/REQUIREMENTS.md)).
+A design proposal is Exploring while open, and Baselined once its baseline is approved and written into the specifications; then it closes. **Put off** and **Blocked** are flags on any state. How GitHub shows each of these is in the [GitHub issues rule](.agents/rules/github-issues.md#state).
 
-**Blocked** is a flag on any state. It names the missing decision, prerequisite or permission and who owns it.
+A blocked item names the missing decision, prerequisite or permission and who owns it. One that is put off says why, and what would bring it back.
 
 **Definition of Ready.** The outcome is stated and falsifiable. The requirements it builds to are baselined and linked; for maintenance, the unchanged requirements are named. The affected source has been investigated at the current revision. Consequential semantics are decided, not left to the developer. Predecessors and shared resources are named. The verification plan says what must be proved and where. Ready is not authorization to start.
 
-**Definition of Done.** The outcome exists on its target branch, and on `main` the owner merged its pull request with green checks; a red CI run on `main` afterwards reopens the work that caused it. The structure gate passed. The assigned verification passed, and anything NOT RUN is named with an owner. The independent review left no open Critical or High finding. Affected specifications, status and links are current. The issue record is Done; a top-level item is also archived, and a nested one stays inside its open epic until the epic closes. A passing subtask, a green test run or a merged commit is not Done by itself. An epic is Done when its increment passes acceptance; an initiative when its outcome is validated.
+**Definition of Done.** The outcome exists on its target branch, and on `main` the owner merged its pull request with green checks; a red CI run on `main` afterwards reopens the work that caused it. The structure gate passed. The assigned verification passed, and anything NOT RUN is named with an owner. The independent review left no open Critical or High finding. Affected specifications, status and links are current. The issue is closed, and its line in the epic is checked. A passing subtask, a green test run or a merged commit is not Done by itself. An epic is Done when its increment passes acceptance; an initiative when its outcome is validated.
 
-**Selection.** [work/QUEUE.md](work/QUEUE.md) names the currently selected work; the owner may also select a named issue or batch directly. Catalogs, Ready status and roadmap position never select anything, and selection never grants a permission that needs separate authority: spending, live systems, destructive operations.
+**Selection.** Only the owner chooses work, with the label `selected` or by naming an issue or a batch directly. An open issue, Ready status and roadmap position never select anything, and selection never grants a permission that needs separate authority: spending, live systems, destructive operations.
 
-**Retiring work artifacts.** A top-level item lives under `work/open/` while current and under `work/backlog/` while deferred, with a reason and a trigger to revisit. Nested items stay inside their parent and record their own state. When a top-level item closes, its folder moves to `work/archive/`. Anything it still owns moves to a maintained home before it closes; `pnpm work:prune` deletes it two days later with a ledger row ([work records requirements](work/REQUIREMENTS.md) own retention).
+**Tracking.** The [GitHub issues rule](.agents/rules/github-issues.md) says how an issue is written, labelled, ordered, worked on, handed over and closed, and whose words in it count.
 
 ## Roles and decision rights
 
@@ -230,6 +226,7 @@ Roles are responsibilities, not people, clients or models. One agent may hold se
 | Review types, severity, what every review checks                         | [Review policy](.agents/rules/review-policy.md)                          |
 | Test levels, verification planning, evidence                             | [Verification](.agents/rules/verification.md)                            |
 | Branches, merges, the structure gate at merge                            | [Git lifecycle](.agents/rules/git-lifecycle.md)                          |
+| Tracking work: issues, labels, hand-over, closing                        | [GitHub issues](.agents/rules/github-issues.md)                          |
 | Work breakdown, subtasks and their format                                | [Planning](.agents/references/planning.md)                               |
 | Running a selected issue or epic with delegated subtasks                 | [Coordination](.agents/references/coordination.md)                       |
 | Presenting a decision to the owner                                       | [Decision briefing](.agents/references/decision-briefing.md)             |
@@ -257,7 +254,6 @@ Roles are responsibilities, not people, clients or models. One agent may hold se
 | Integrator                  | The role that serializes merges to shared branches and edits to shared records              |
 | Issue                       | One independently mergeable, verifiable outcome; the basic unit of work                     |
 | Issue branch                | The short-lived branch of one issue, named `change/<id>-<slug>`                             |
-| Issue record                | The document describing an issue's outcome, plan and closure                                |
 | Main checkpoint             | A coherent merge of an epic branch into `main` before the epic is Done                      |
 | Merge                       | Integrating a branch into its target                                                        |
 | Plan review                 | An independent check that a plan meets the Definition of Ready                              |

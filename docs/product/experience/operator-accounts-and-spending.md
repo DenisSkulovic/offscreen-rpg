@@ -47,4 +47,4 @@ An operator must be able to answer "why can't this participant continue?" and co
 
 ## Not required
 
-- Refunds, goodwill grants, offers or subscriptions: the back-office backlog idea (`work/backlog/operator-back-office/`).
+- Refunds, goodwill grants, offers or subscriptions: the back-office idea ([issue 175](https://github.com/DenisSkulovic/offscreen-rpg/issues/175)).

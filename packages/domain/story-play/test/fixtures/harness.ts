@@ -1,5 +1,4 @@
-// Integration and durable harness for the Story Play specification tests
-// (work/open/story-play-renewal/VERIFICATION.md#harness-testspecharnessts).
+// Integration and durable harness for the Story Play specification tests.
 // Its signatures are the contract the tests use; construction writes the bodies.
 // Until then every helper fails its test with the same not-built reason.
 import { createHash, randomUUID } from 'node:crypto';

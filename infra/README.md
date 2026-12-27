@@ -9,11 +9,11 @@ Map of the infrastructure source: the two environments and the unit that owns ea
 | **Development** | The host API, Web and Worker with hot reload, beside per-checkout Docker Compose services (PostgreSQL always; Redis, Temporal, object storage, telemetry backends and Phoenix on request). No Kubernetes. | [Run Storyhand locally](../docs/guides/fresh-clone-bootstrap.md); [local environments](../docs/system/engineering-environment.md#local-environments) |
 | **Release**     | The built Web and API images, the migration Job, PostgreSQL and the Gateway on Kubernetes. The chart targets any conforming cluster; locally it runs on the Kind cluster `kind-offscreen-test`. | [Release runbooks](../docs/runbooks/README.md); [environment parity](../docs/system/compatibility-and-delivery.md#environment-parity) |
 
-The installers in [`platform/`](#infrastructure-toolkit) form an infrastructure toolkit that is used in subsets. Today they target a separate local Kind cluster, `kind-offscreen-release`, not the release cluster. Bringing them into one release composition is the [release environment](../work/backlog/release-environment/PROPOSAL.md) backlog item.
+The installers in [`platform/`](#infrastructure-toolkit) form an infrastructure toolkit that is used in subsets. Today they target a separate local Kind cluster, `kind-offscreen-release`, not the release cluster. Bringing them into one release composition is the [release environment](https://github.com/DenisSkulovic/offscreen-rpg/issues/176) backlog item.
 
 ## Target
 
-The release is being rebuilt as a cluster-agnostic definition ([INFRA-REQ-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)). Its requirement sets are written; the source below moves into them unit by unit, and the custom installers, `environments/`, `platform/common/` and `verification/` are retired as each is replaced.
+The release is being rebuilt as a cluster-agnostic definition ([issue 176](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)). Its requirement sets are written; the source below moves into them unit by unit, and the custom installers, `environments/`, `platform/common/` and `verification/` are retired as each is replaced.
 
 | Path | Requirements |
 | --- | --- |

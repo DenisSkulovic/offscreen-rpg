@@ -4,20 +4,19 @@
 
 > **Core rule:** Make the current tree truthful and small. Put each accepted rule in one maintained home, each observed result in evidence, and each temporary working artifact on a lifecycle with an exit. Do not create a new folder because an agent wants somewhere to dump prose.
 
-## 1. Four kinds of material, four retention behaviors
+## 1. Three kinds of material, three retention behaviors
 
 | Class                                | Examples                                                                                       | Correct treatment                                                                                                                                                                                                     |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Living permanent authority**       | `docs/product/`, `docs/system/`, root agent entrypoints, `.agents/` rules, maintained runbooks | Keep one canonical owner and revise it in place. Check current meaning and dependencies, **not age-based deletion**. Replace obsolete meaning at its owner; Git retains prior versions, not a chain of override notes |
-| **Durable historical records**       | `evidence/`, curated `research/`, decision rationale, work ledgers, immutable Git history      | Preserve provenance, conclusions, limitations and recovery routes. Old does **not** mean obsolete. Review rights, sensitivity, duplicates and discoverability                                                         |
-| **High-turnover workspaces**         | `work/open/`, `work/backlog/`, `work/archive/`                                                 | Every folder needs a current owner/outcome, a next decision/check, and terminal disposition. Promote **results** to durable homes; retire the temporary scaffolding                                                   |
+| **Durable historical records**       | `evidence/`, curated `research/`, decision rationale, immutable Git history                    | Preserve provenance, conclusions, limitations and recovery routes. Old does **not** mean obsolete. Review rights, sensitivity, duplicates and discoverability                                                         |
 | **Source-owned or generated output** | `apps/`, `packages/`, `tools/`, `infra/`, `scripts/`, ignored `out/` and caches                | Each package's requirement set specifies its internal structure. Local/generated data should normally remain ignored; deliberately preserved, safe results go into evidence                                           |
 
 **Aging is a prompt to inspect, not proof of worthlessness.** A year-old selected invariant can be more current than yesterday's unratified proposal. Deleting a directory is never a substitute for resolving its authority, references and unique evidence.
 
 ## 2. Where should a new document go?
 
-Choose the existing owner using the permanent, temporary and evidence tables below. Accepted requirements belong to their home under [where requirements live](#where-requirements-live); rationale to decisions; operations to runbooks; unresolved choices to a design proposal; a lasting diff to an issue; an action with no lasting diff to an operation issue; actual proof to evidence; concluded study to research; handoff to sessions. Code belongs to its owning package; local generated scratch is ignored unless curated as evidence.
+Choose the existing owner using the permanent, temporary and evidence tables below. Accepted requirements belong to their home under [where requirements live](#where-requirements-live); rationale to decisions; operations to runbooks; unresolved choices to a design proposal; a lasting diff to an issue; an action with no lasting diff to an operation issue; actual proof to evidence; concluded study to research; a hand-off to a comment on its issue. Code belongs to its owning package; local generated scratch is ignored unless curated as evidence.
 
 **Before creating a new directory:** (1) inspect this map and the nearest existing README; (2) search for an existing owner or sibling artifact; (3) decide _selected vs proposed vs observed_; (4) prefer a file or section in an established home; (5) specify maintainer, entry link and terminal condition if a new folder is truly needed. A new root-level folder needs a genuinely distinct responsibility and a discovery link. Avoid `misc/`, `old/`, `new-docs/`, duplicate `plans/` and per-agent work silos.
 
@@ -52,33 +51,23 @@ Requirements live close to the boundary that owns them, as [requirement sets](.a
 | One unit's own requirements (package, app, infrastructure unit or `docs/`) | `REQUIREMENTS.md` in the unit root, in the [one format](.agents/rules/requirement-sets.md), linked from the README's first lines                          |
 | A local invariant of one algorithm                                         | A comment beside the governing code                                                                                                                       |
 | Design rationale and rejected alternatives                                 | `docs/decisions/` or the design proposal                                                                                                                  |
-| The route from the current implementation to the target                    | The issue record or epic plan                                                                                                                             |
+| The route from the current implementation to the target                    | The issue or epic plan                                                                                                                                    |
 | The executable form of one unit's requirements                             | Its specification tests, under the unit's `test/` or beside the source ([tests are specification](.agents/rules/verification.md#tests-are-specification)) |
 | Proof of a run                                                             | `evidence/` and verification records                                                                                                                      |
 
 - A unit states its requirements in one document, always named `REQUIREMENTS.md`.
 - The rest of the README is build and test notes, known gaps and a link to the package's [file list](.agents/rules/service-structure.md#the-file-list), which is its source map. Folders and files inside a package are specified in that list, in the package's one requirement set, and get no requirement files of their own.
-- A design proposal under `work/` is never the only place an accepted requirement is written. Writing it into its home is part of baseline approval and a condition of Ready. A missed one is an engineering failure to repair before implementation, not a deferred activity.
+- An issue is never the only place an accepted requirement is written. Writing it into its home is part of baseline approval and a condition of Ready. A missed one is an engineering failure to repair before implementation, not a deferred activity.
 
 ### Agent rules live in layers
 
 The coding-agent harness is `AGENTS.md`, `.agents/` and the client adapters. What each of its layers (`rules/`, `references/`, `skills/`, `knowledge/`) and each adapter may hold is stated by the [coding-agent harness requirements](.agents/REQUIREMENTS.md#required-behavior).
 
-## 4. `work/` is temporary coordination, not product truth
+## 4. Work is temporary coordination, not product truth
 
-[Work](work/README.md) owns the layout: top-level items under `open/`, `backlog/` and `archive/`, each nested item inside its parent, one typed record per item. [How we work](WORKFLOW.md#work-items) owns the work items and their states. This section owns admission and retention.
+Work is planned and tracked in [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues), not in files; the [GitHub issues rule](.agents/rules/github-issues.md) says how. A closed issue is history: it is not rewritten to match a later procedure.
 
-| Folder                                    | Admission                                                                                                        | Exit                                                                                                                                                                                                         |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`work/QUEUE.md`](work/QUEUE.md)          | The owner's current selection, or `none`                                                                         | Changed only by the owner's selection                                                                                                                                                                        |
-| [`work/open/`](work/README.md#open)       | Every current work item the owner intends, in any state from Proposed to In verification, including blocked ones | The top-level item closes as Done or Cancelled and its folder moves to `archive/`. A design proposal can close once its baseline is in the specifications, even while its epic continues as a top-level item |
-| [`work/backlog/`](work/backlog/README.md) | Worthwhile deferred work, with the reason and the trigger to revisit                                             | Moves to `open/` when the owner makes it current; a rejected item is closed with a ledger entry                                                                                                              |
-| [`work/archive/`](work/archive/README.md) | Closed items, for two days                                                                                       | Deleted by `pnpm work:prune` with a [ledger](work/ledger/) row ([retention](work/REQUIREMENTS.md))                                                                                                           |
-| [`work/ledger/`](work/ledger/)            | One line per closed item: disposition, full Git SHA and original path                                            | Kept; compact, never a reprinted archive                                                                                                                                                                     |
-
-**Every open item needs an exit:** an owner, an outcome and the next decision or check. Backlog is for work deferred by weeks or months; do not hide a current blocker there. Placement, Ready, selection and permissions are separate. Planning file roles and scale signals belong to [planning](.agents/references/planning.md#issue-record-files-and-scale); what blocks belongs to [finding severity](.agents/rules/review-policy.md#finding-severity-and-blocking). Archived records are history: they are not rewritten to match a later procedure.
-
-**Branches are not work folders.** See [branch procedure](.agents/references/coordination.md#before-dispatch) for ownership and safe retirement.
+**Branches** are no place to keep work. See [branch procedure](.agents/references/coordination.md#before-dispatch) for ownership and safe retirement.
 
 ## 5. Durable history, evidence, and concluded research
 
@@ -88,21 +77,20 @@ The coding-agent harness is `AGENTS.md`, `.agents/` and the client adapters. Wha
 | `evidence/inspections/`                       | Source/UX/system inspections, dated review snapshots and immutable observations        | Preserve causal provenance; detect duplicate retained copies and sensitivity before any consolidation                      |
 | `research/`                                   | Concluded studies, alternatives tested, negative results and reopening conditions      | Non-normative. Promote accepted decisions to product/technical wiki, never turn research into silent code authority        |
 | [`docs/decisions/`](docs/decisions/README.md) | Accepted rationale and alternatives                                                    | Supersede or deprecate per [decision records](.agents/rules/decision-records.md#lifecycle); the norm keeps its own owner   |
-| `Git commits / full-SHA ledger links`         | Recoverable original work item and its disposition                                     | Source history complements curated evidence; don't assume Git is sufficient for all external/required proof retention      |
+| `Git commits`                                 | Every version of every file                                                            | Source history complements curated evidence; don't assume Git is sufficient for all external/required proof retention      |
 
 Run receipts and experiments are distinct from proposed design dossiers. Historical or archived does not mean safe to erase. Preserve security, privacy and financial evidence where applicable.
 
 ## 6. Housekeeping procedure by zone
 
-**Read-only triage needs no issue.** Choose one zone and inspect current branch/HEAD, actual contents, owners and inbound references. A lasting new validator or script is an issue. A scheduled cleanup with no lasting diff is an operation issue. A small safe link edit needs no issue record.
+**Read-only triage needs no issue.** Choose one zone and inspect current branch/HEAD, actual contents, owners and inbound references. A lasting new validator or script is an issue. A scheduled cleanup with no lasting diff is an operation issue. A small safe link edit needs no issue.
 
 | Zone                                     | Typical stale signal                                                              | Action                                                                                                       |
 | ---------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Root, `.agents/`, Cursor/Claude adapters | Contradictory branching/cost rule; obsolete skill; duplicated owner               | Trace to canonical rule, reconcile adapter and remove duplicate _after_ dependency check                     |
 | Product/technical wiki                   | Selected target mislabeled implemented, stale guarantee, contradictory claim      | Semantic review against actual current owners, code, and STATUS; do not rewrite canon merely to flatter code |
 | Architecture/runbooks                    | Diagram shows retired route; command no longer works                              | Verify actual path/command and distinguish target from source                                                |
-| `work/open/`                             | Done or Cancelled but still open; stale blocked reason; no owner or next decision | Verify the actual state, reconcile results and archive; never mark Done without the evidence                 |
-| `work/archive/`                          | An item closed more than two days ago                                             | `pnpm work:prune` ([retention](work/REQUIREMENTS.md)); `pnpm docs:check` fails until it runs                 |
+| Open issues                              | Done but still open; stale blocked reason; no next decision                       | Verify the actual state, reconcile results and close; never close as completed without the evidence          |
 | Evidence/research                        | Duplicate snapshots, missing SHA/context, unlinked result, sensitive old artifact | Curate or preserve, not bulk age deletion                                                                    |
 
 ### Safe read-only scan
@@ -119,34 +107,32 @@ For each candidate record briefly: **path, current owner/lane, exact observed pr
 
 ### Durable engineering knowledge
 
-Work item folders (including backlog and archive) are temporary coordination and provenance, never the sole location of current engineering knowledge. When a design, review, investigation or implementation identifies a known limitation, unresolved decision, intentionally low-resolution area, deferred capability, substantive Medium/Low finding, risk or remaining proof, the responsible designer/planner or implementation coordinator must record its actionable meaning outside `work/`. Prefer an existing README adjacent to the affected package, app, subsystem or tooling for local constraints, under its known-gaps heading and apart from its requirement statements; use the existing `docs/system/` concern for cross-boundary guarantees, and the risks and technical debt view of the [architecture description](docs/architecture/README.md) for architectural limitations. If the code owner does not yet exist, use the durable technical owner now and link it from the future package README. Do not create a new findings ledger, separate file per finding or shadow backlog.
+Issues are temporary coordination and provenance, never the sole location of current engineering knowledge. When a design, review, investigation or implementation identifies a known limitation, unresolved decision, intentionally low-resolution area, deferred capability, substantive Medium/Low finding, risk or remaining proof, the responsible designer/planner or implementation coordinator must record its actionable meaning in the repository. Prefer an existing README adjacent to the affected package, app, subsystem or tooling for local constraints, under its known-gaps heading and apart from its requirement statements; use the existing `docs/system/` concern for cross-boundary guarantees, and the risks and technical debt view of the [architecture description](docs/architecture/README.md) for architectural limitations. If the code owner does not yet exist, use the durable technical owner now and link it from the future package README. Do not create a new findings ledger, separate file per finding or shadow backlog.
 
 Keep entries compact: stable finding ID when available, affected source/contract, observed fact or explicitly unverified risk, consequence, current disposition/limitation, next trigger or proof owner, and immutable source/review provenance. Distinguish a planned capability from realized behavior and a missing proof from a defect. Security findings follow their real severity and applicable exposure boundary; do not demote them to documentation tasks. Preserve unique evidence in `evidence/` or curated `research/`; those historical records support, not replace, the current owner entry. An obsolete, corrected or purely dossier-local finding can close with a brief disposition and immutable provenance rather than pollute current code documentation. Reviewers name destinations in their verdicts; custodians reconcile them without modifying the independently reviewed candidate or inventing owner acceptance. No unapproved implementation follows from an entry. Maintain the same durable entry in later evolutions, removing or updating it only when resolved or superseded with evidence.
 
 ### Closing gate
 
-Before a top-level work item closes and moves to the archive ([WK-1](work/REQUIREMENTS.md)):
+Before an issue closes:
 
 1. Confirm its actual terminal meaning and where its approved output now lives. Reconcile every still-relevant finding, low-resolution area, limitation and deferred proof with its durable owner above, and verify the entry and link, or record why it was resolved or is obsolete.
 2. Preserve unique proof in `evidence/` and distinct concluded findings in `research/`; do not duplicate text wholesale.
 3. Check privacy, rights and operational requirements of what it holds.
 
-Deletion two days later needs no further decision: `pnpm work:prune` records the ledger row and rewrites inbound links to permanent links ([retention](work/REQUIREMENTS.md)).
-
 ### Smell: loose planning documents outside an owner
 
-Do **not** place `AUDIT-*.md`, `HANDOFF-*.md`, `ROADMAP-*.md`, `PROGRAM-*.md`, `REVIEW-*.md` or `REMEDIATION-*.md` loose in `work/`, `work/open/` or `work/backlog/`. They have no lifecycle there. A sequence across issues belongs in its epic or initiative; an unsettled architectural question in a design proposal; accepted implementation in specific issues; concluded unique evidence in its durable home. Otherwise rely on Git history and delete the loose file after checking backlinks.
+Do **not** place `AUDIT-*.md`, `HANDOFF-*.md`, `ROADMAP-*.md`, `PROGRAM-*.md`, `REVIEW-*.md` or `REMEDIATION-*.md` in the repository. They have no lifecycle there. A sequence across issues belongs in its epic or initiative; an unsettled architectural question in a design proposal; accepted implementation in specific issues; concluded unique evidence in its durable home. Otherwise rely on Git history and delete the loose file after checking backlinks.
 
-**Review clues:** a document claims to be “current” but cites an older branch/SHA; dated override notes or parallel drafts required to determine current meaning (consolidate affected current owners under the [binding root rule](.agents/rules/documentation.md#current-state-not-an-edit-log)); copied issue tables after the issues are Done; a free-floating Markdown in a catalog root; duplicate plans that conflict with an issue record. Inspect owner, current successor, inbound links, unique proof and deletion authorization. The strict maintenance checker now rejects unowned top-level work docs, but cannot prove semantic freshness.
+**Review clues:** a document claims to be “current” but cites an older branch/SHA; dated override notes or parallel drafts required to determine current meaning (consolidate affected current owners under the [binding root rule](.agents/rules/documentation.md#current-state-not-an-edit-log)); copied issue tables after the issues are Done; a free-floating Markdown in a catalog root; duplicate plans that conflict with an issue. Inspect owner, current successor, inbound links, unique proof and deletion authorization.
 
 ## 7. Anti-drift rules for an unfamiliar agent
 
 1. **Find the owner first.** Start with `AGENTS.md` → [WORKFLOW](WORKFLOW.md) and this map → nearest README/topic. Do not search the entire tree unless the actual owner is unknown.
 2. **Classify the assertion and artifact:** selected, proposed, implemented, observed, active work, concluded historical. Directory placement alone does not grant authority.
 3. **One canonical home per claim.** Cross-link instead of duplicating. New folders need owner, entrance link, bounded purpose and retirement condition.
-4. **Work items are not permanent encyclopedias.** Their decisions and evidence outlive their folders, in the proper durable owner.
-5. **No new uncontrolled queue or cemetery.** The [backlog](work/backlog/README.md) is the one catalog of deferred work; [`work/QUEUE.md`](work/QUEUE.md) is the only selection. Avoid other shadow work queues. In particular, avoid `work/features/`, `work/audits/`, `work/plans/`, permanent per-agent work dumps without showing why existing types fail.
-6. **Preserve safely and honestly.** Do not mass-move or delete unknown files; don't mark Done just to clear the backlog; do not claim unrun checks passed.
+4. **Work items are not permanent encyclopedias.** Their decisions and evidence outlive them, in the proper durable owner.
+5. **No new uncontrolled queue or cemetery.** [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work, put-off work included, and the label `selected` is the only selection. No file or folder lists, plans or queues work beside them.
+6. **Preserve safely and honestly.** Do not mass-move or delete unknown files; don't mark Done just to shorten the list; do not claim unrun checks passed.
 7. **A package's inside is specified by the package.** Its requirement set names every folder and file ([file list](.agents/rules/service-structure.md#the-file-list)); this guide does not repeat it, and code that differs from the list is wrong.
 
 ## 8. Inspected tree snapshot (dated evidence, not a second status index)
@@ -155,10 +141,10 @@ The [21 November structural audit](https://github.com/DenisSkulovic/offscreen-rp
 
 ## 9. Specialized references
 
-| Need                                          | Detailed owner                                                                                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Development lifecycle and branch choreography | [WORKFLOW.md](WORKFLOW.md) · [Implementation coordination](.agents/references/coordination.md)                                 |
-| Work items, states and selection              | [Work items](WORKFLOW.md#work-items) · [work layout](work/README.md) · [QUEUE](work/QUEUE.md)                                  |
-| Design proposals                              | [Design practice](.agents/rules/design.md)                                                                                     |
-| Issues: planning, execution and closure       | [Issue workflow](.agents/skills/issue-workflow/SKILL.md) · [planning](.agents/references/planning.md) · [ledger](work/ledger/) |
-| Documentation integrity, staleness and guards | [documentation rule](.agents/rules/documentation.md) · [repository maintenance](.agents/references/repository-maintenance.md)  |
+| Need                                          | Detailed owner                                                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Development lifecycle and branch choreography | [WORKFLOW.md](WORKFLOW.md) · [Implementation coordination](.agents/references/coordination.md)                                |
+| Work items, states and selection              | [Work items](WORKFLOW.md#work-items) · [issues](https://github.com/DenisSkulovic/offscreen-rpg/issues)                        |
+| Design proposals                              | [Design practice](.agents/rules/design.md)                                                                                    |
+| Issues: planning, execution and closure       | [Issue workflow](.agents/skills/issue-workflow/SKILL.md) · [planning](.agents/references/planning.md)                         |
+| Documentation integrity, staleness and guards | [documentation rule](.agents/rules/documentation.md) · [repository maintenance](.agents/references/repository-maintenance.md) |

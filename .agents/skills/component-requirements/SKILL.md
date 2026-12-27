@@ -19,14 +19,14 @@ This skill is the procedure and the writing practice; [its industry basis](refer
 
 The set describes the **target**: what a sound unit of this kind must provide, not what the current code happens to do. Existing code may be far from it. Writing the set and its tests does not change production code; bringing the code into conformance is separate work against the new baseline.
 
-| A statement whose source is…                                                                                 | You may…                                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| A product requirement, a system requirement, an accepted decision, an external standard or provider contract | Write it and link the source.                                                                                                |
-| What a real consumer relies on (it imports the export, parses the format, depends on the error)              | Write it under a promise whose `For:` links that consumer. A consumer-relied contract is a requirement.                      |
-| A necessary consequence of one of the above (a derived local requirement)                                    | Write it and link what it derives from.                                                                                      |
-| **Only** the current code or tests                                                                           | **Do not promote it.** Write it with `(no reason found)` and list it under Open questions. Never delete the behavior.        |
-| What a conventional unit of this kind provides (industry practice for its kind), with no source here yet     | Propose it in the issue record with its reason. It enters the set only after the owner approves it.                          |
-| A new capability, a narrower guarantee or a changed contract                                                 | The same: a requirements change, proposed in the issue record for the owner ([who decides](../../../AGENTS.md#who-decides)). |
+| A statement whose source is…                                                                                 | You may…                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| A product requirement, a system requirement, an accepted decision, an external standard or provider contract | Write it and link the source.                                                                                         |
+| What a real consumer relies on (it imports the export, parses the format, depends on the error)              | Write it under a promise whose `For:` links that consumer. A consumer-relied contract is a requirement.               |
+| A necessary consequence of one of the above (a derived local requirement)                                    | Write it and link what it derives from.                                                                               |
+| **Only** the current code or tests                                                                           | **Do not promote it.** Write it with `(no reason found)` and list it under Open questions. Never delete the behavior. |
+| What a conventional unit of this kind provides (industry practice for its kind), with no source here yet     | Propose it in the issue with its reason. It enters the set only after the owner approves it.                          |
+| A new capability, a narrower guarantee or a changed contract                                                 | The same: a requirements change, proposed in the issue for the owner ([who decides](../../../AGENTS.md#who-decides)). |
 
 Every statement in the set must be traceable to the first three rows or to an owner approval. A statement you cannot trace is a question, not a requirement.
 
@@ -47,7 +47,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
    Then, for every package and app, write its [file list](../../rules/service-structure.md#the-file-list) from the services and the [kinds of file](../../rules/service-structure.md#the-kinds-of-file) (a web package's kinds are in [stack web](../../rules/stack-web.md#web-package-shape)): the folders and what each may import, then every file with its job and what it must not hold. Design it; do not transcribe the files that exist. An existing file you cannot give a distinct job is merged or removed, and the set says so by not listing it.
 
-6. **Write** the set from the [template](assets/REQUIREMENTS.md), in its [format](../../rules/requirement-sets.md) and following [statement practice](#statement-practice). Fill Interface from the export map, the errors consumers handle and the settings the source reads. Answer every row of Concerns: a question no source answers goes under Open questions, never an invented answer. Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue record.
+6. **Write** the set from the [template](assets/REQUIREMENTS.md), in its [format](../../rules/requirement-sets.md) and following [statement practice](#statement-practice). Fill Interface from the export map, the errors consumers handle and the settings the source reads. Answer every row of Concerns: a question no source answers goes under Open questions, never an invented answer. Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue.
 7. **Specify in tests.** Map every existing test to the IDs it proves:
    - a test that proves statements becomes a specification test: retitle it with the IDs, and rewrite it against the public contract when it asserts internals;
    - a test of a hard internal algorithm names the statement whose promise the algorithm keeps;
@@ -78,7 +78,7 @@ One unit per change. Work from providers to consumers (foundation, platform, the
 | Says how to build or test                                                                           | The README's development notes                                                                                                              |
 | Says what is not built or not proven                                                                | `(not built)` on the statement when an accepted baseline exists; otherwise the README's known gaps                                          |
 | Is observable product behavior                                                                      | The product page; the set links it                                                                                                          |
-| Is standing, evidence or history (accepted, pass N, PASS, a commit pinned as baseline)              | Issue records and evidence. Not in the set                                                                                                  |
+| Is standing, evidence or history (accepted, pass N, PASS, a commit pinned as baseline)              | Issues and evidence. Not in the set                                                                                                         |
 
 ## Statement practice
 

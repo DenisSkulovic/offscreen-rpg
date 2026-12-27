@@ -76,6 +76,6 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 
 - Per-story budgets, allowances or spending limits.
 - Tiers, top-ups, credit purchases or refunds ([membership and payments](../product/policies/membership-and-payments.md#not-required)).
-- Continuing automatically once an allowance is replenished: backlog.
+- Continuing automatically once an allowance is replenished: put off ([issue 173](https://github.com/DenisSkulovic/offscreen-rpg/issues/173)).
 - The mechanism of admission, dispatch authorization and settlement (locks, transaction composition, roles, tables): Usage's design and [cost control](../architecture/concepts/cost-control.md).
 - Usage's windows, arithmetic and administration: [Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md).

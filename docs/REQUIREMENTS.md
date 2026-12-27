@@ -86,8 +86,10 @@ Who reads the pages against the statements marked `(inspection)`: the [reviewer]
 
 - **DOC-8** What an opening line states is true: the page holds what its Owns, Concern or Task names, and the pages it names under Does not own hold those things. (inspection) (for DOC-P1)
 - **DOC-13** Story, experience, Storyteller, policy and system pages use only the [requirement-set headings](../.agents/rules/documentation.md#requirement-sets), in their order. (for DOC-P1)
-- **DOC-10** Only these link `work/`, `evidence/`, `research/` or a version pinned by its commit: the Context of a decision record, a risk, a target in a view (DOC-31), and the last line of a runbook (DOC-51).
+- **DOC-10** Only these link `evidence/`, `research/` or a version pinned by its commit: the Context of a decision record, a risk, a target in a view (DOC-31), and the last line of a runbook (DOC-51).
   Without it, a reader would be sent to a record of the past to learn what holds today. (for DOC-P3)
+- **DOC-70** The [status page](../STATUS.md) has a line `**As of:** <yyyy-mm-dd>` with a day at most 30 days before today.
+  The failure is deliberate: whoever runs the checks next reads the page again, corrects it and renews the day. (for DOC-P3)
 
 ### Product pages
 
@@ -274,7 +276,7 @@ None: every statement here holds for every page it names.
 - **A rendered site.** The documentation is read as Markdown in Git; there is no site generator.
 - **Prose style checks** such as spelling and tone. They belong to [editorial craft](../.agents/rules/documentation.md#editorial-craft) and review.
 - **Semantic correctness from link checks.** DOC-2 and DOC-5 show that a way to a page exists, not that the page is right.
-- **Documentation outside `docs/`.** Root pages and `work/` belong to [repository structure](../REPOSITORY-STRUCTURE.md) and the [process model](../WORKFLOW.md); requirement sets, interface specifications and READMEs of units to the [technical documentation rule](../.agents/rules/technical-documentation.md).
+- **Documentation outside `docs/`.** Root pages, but for DOC-70, belong to [repository structure](../REPOSITORY-STRUCTURE.md) and the [process model](../WORKFLOW.md); requirement sets, interface specifications and READMEs of units to the [technical documentation rule](../.agents/rules/technical-documentation.md).
 
 ## Open questions
 

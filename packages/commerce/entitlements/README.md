@@ -38,6 +38,6 @@ The integration tests need PostgreSQL ([check and test a change](../../../docs/g
 
 ## Known gaps
 
-- **No consumer.** No operator can show or change features, and no product step asks for one. Admin is the intended first consumer ([proposal](../../../work/open/entitlements/PROPOSAL.md)).
+- **No consumer.** No operator can show or change features, and no product step asks for one. Admin is the intended first consumer ([proposal](https://github.com/DenisSkulovic/offscreen-rpg/issues/160)).
 - **Database roles.** The runtime login can write both tables, as it can every application table. Which login may change features is decided with Admin.
 - **A database that still holds daily-step records cannot be upgraded.** Migration `0024_entitlements_retire_daily_steps` then refuses and changes nothing. Stop and bring the owner the records and the retention options; reset no database.

@@ -12,7 +12,7 @@ Before changing shared domain contracts or progression logic, use the [vision](.
   - an illustrative fixture;
   - an explicit implementation limit.
 - **Trace the proposed boundary** through the immediate example and a contrasting existing benchmark. When you introduce assumptions about characters, worlds or resources, include the small or abstract benchmark.
-- **Record the reasoning** briefly in the issue record or design proposal. This is design reasoning, not a requirement to run tests or to implement every example.
+- **Record the reasoning** briefly in the issue or design proposal. This is design reasoning, not a requirement to run tests or to implement every example.
 - **Exercise the same contract as generated play.** A fixture must use the same application contract as generated play. Moving constants into a fixture file is not enough if shared handlers still interpret scenario names.
 - **Do not lower the bar to finish.** Never weaken acceptance, or relabel an unfinished integration as future work, in order to declare completion.
 

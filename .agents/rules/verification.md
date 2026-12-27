@@ -112,7 +112,7 @@ Developers fix obvious local mistakes. They do not turn a construction subtask i
 
 ## Issue closure and epic verification
 
-A construction issue may close on a minimal merge gate: correct branch and worktree ownership, the specified outcome, focused diff inspection, the expected source postconditions, a passing structure gate, its specification tests passing or their named point, any other assigned inexpensive check, and an accurate record of limitations and downstream verification owners. It does not have to demonstrate the whole functionality it contributes to. Then archive the issue record, commit the closure, merge into the recorded target and retire the clean worktree. Do not claim tests that were not assigned or not run.
+A construction issue may close on a minimal merge gate: correct branch and worktree ownership, the specified outcome, focused diff inspection, the expected source postconditions, a passing structure gate, its specification tests passing or their named point, any other assigned inexpensive check, and an accurate record of limitations and downstream verification owners. It does not have to demonstrate the whole functionality it contributes to. Then archive the issue, commit the closure, merge into the recorded target and retire the clean worktree. Do not claim tests that were not assigned or not run.
 
 The tech lead owns the verification strategy for the increment: which source postconditions unlock downstream construction, which interfaces need early checks, which maintained tests are built early, which checks belong to integration or qualification, and which final claims need heavy, live, owner-run or environment-specific verification. Reuse the design's [verification matrix](design.md#verification-design).
 

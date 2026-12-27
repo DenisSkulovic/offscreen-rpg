@@ -83,7 +83,7 @@ Recommend the smallest coherent increment that delivers useful functionality, a 
 
 **Record deferred work where it will be found:** deferred capabilities, open future decisions, known limitations and Medium or Low findings go into the owning technical specification or package README under [durable engineering knowledge](../../REPOSITORY-STRUCTURE.md#durable-engineering-knowledge), each with why it matters, rough priority and what would reactivate it. The design proposal may point there but is never the only record. Do not open issues for every idea.
 
-**Close the increment.** After baseline approval: plan the epic, build in parallel, merge each issue, pass the increment's acceptance, reconcile documentation, status and evidence, and archive the proposal. Record compactly which assumptions were confirmed or disproved, which limitations became material and what the next useful increment could be. A later increment starts a new proposal that links this one.
+**Close the increment.** After baseline approval: plan the epic, build in parallel, merge each issue, pass the increment's acceptance, reconcile documentation, status and evidence, and close the proposal. Record compactly which assumptions were confirmed or disproved, which limitations became material and what the next useful increment could be. A later increment starts a new proposal that links this one.
 
 ## Architecturally significant design
 
@@ -118,7 +118,7 @@ Choose the approach at kickoff and revise it with evidence.
 
 ### The design proposal and prototypes
 
-A significant design has one design proposal folder ([layout](../../work/README.md#layout)): a short current entry document, `PROPOSAL.md`, plus research, decisions, prototypes, experiments and reviews, kept current-state under [documentation](documentation.md). Consolidate or split genuinely distinct problems instead of accumulating amendments.
+A significant design has one design proposal: a GitHub issue whose text is the short current design, kept current-state under [documentation](documentation.md). Reviews are its comments; prototypes and long research stay on a branch `spike/<slug>` that it links by commit ([artifacts](../../WORKFLOW.md#artifacts)). Consolidate or split genuinely distinct problems instead of accumulating amendments.
 
 When a consequential decision depends on uncertain behavior of an SDK, database, infrastructure or runtime, build a **prototype** of the actual pinned mechanism, including representative adverse behavior, before elaborating the design. Fixtures do not prove vendor behavior. A prototype answers a named question and is labelled illustrative, executable or observed; it lives in the proposal or an isolated sandbox, never as a shadow production subsystem. Keep a compact decision log: question, alternatives, discriminating observation, decision, remaining uncertainty, with revision, command and actual result. Prefer tests that could disprove the favored approach. Distinguish a failed experiment from an unavailable one. For experiments only the owner can run, batch them with expected results, bounds and stop conditions.
 

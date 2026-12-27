@@ -66,7 +66,7 @@ The [runtime evidence rule](.agents/rules/runtime-evidence.md) says which source
 ## Start
 
 1. Check the actual repository, branch, HEAD, assignment and any uncommitted work.
-2. If you are resuming, read the [hand-off rule](.agents/rules/session-minutes.md) and the latest comments on the issue.
+2. If you are resuming, read the issue and its latest comments ([GitHub issues](.agents/rules/github-issues.md)).
 3. Treat memory, summaries, verification records and earlier verdicts as claims with limits, not proof. Check the premises of your next action against the source.
 4. Know which artifact owns what ([artifacts](WORKFLOW.md#artifacts)): product requirements own intended behavior, system requirements own cross-package guarantees, component requirements own what each package provides. Code and tests show what is built.
 5. An approved design binds execution but stays open to challenge on evidence.
@@ -165,9 +165,10 @@ This file is the only one always loaded. Load only what the task needs.
 | Looking up a table, its relations and its data, or an API route's input, answer and refusals; before you design, change, call or explain either | Tables: `pnpm -s dev:data query '<sql or \d table>'`, read-only ([see the database](docs/guides/database.md)), with owners in the [information view](docs/architecture/information.md). Routes: `apps/api/openapi.json`, asked with `jq`, never opened whole ([study and try the API](docs/guides/api.md)) |
 | Debugging, explaining runtime behavior, or checking a change in the running system | [Runtime evidence](.agents/rules/runtime-evidence.md), [observe the local system](docs/guides/development-observability.md) |
 | Verification runs or acceptance | [Verification](.agents/rules/verification.md), the target runbook |
-| Selecting work, or unclear authority | [Decision rights](.agents/rules/decision-rights.md), [QUEUE](work/QUEUE.md), [roadmap](ROADMAP.md), [open work](work/README.md), [STATUS](STATUS.md) |
+| Selecting work, or unclear authority | [Decision rights](.agents/rules/decision-rights.md), the [open issues](https://github.com/DenisSkulovic/offscreen-rpg/issues) and their label `selected`, [roadmap](ROADMAP.md), [STATUS](STATUS.md) |
+| Creating, writing, labelling, handing over or closing an issue, or reading one that somebody else wrote | [GitHub issues](.agents/rules/github-issues.md) |
 | An operation issue (run, migration application, experiment) | [Issue workflow](.agents/skills/issue-workflow/SKILL.md) |
-| Initiative supervision | The `INITIATIVE.md` brief and its constituent records ([work layout](work/README.md#layout)) |
+| Initiative supervision | The issue that holds its brief, and its sub-issues ([work items](WORKFLOW.md#work-items)) |
 | Repository health and cleanliness | [Repository maintenance](.agents/references/repository-maintenance.md) |
 | Bootstrap, infrastructure and operations | [Fresh-clone guide](docs/guides/fresh-clone-bootstrap.md), [guides](docs/guides/README.md), [resource authority](.agents/rules/decision-rights.md#resource-authority-and-live-operations) |
 | Coding-agent harness | [Harness](.agents/HARNESS.md), [file index](.agents/README.md) |

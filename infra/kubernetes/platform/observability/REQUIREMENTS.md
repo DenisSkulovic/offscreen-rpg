@@ -15,7 +15,7 @@ Consumers: Web, the API and the Worker, which send to it, and the operator, who 
 ## Promises
 
 - **OBR-P1** **When the cluster is lost, what happened in it can still be read.** Reports are sent out of it at once and none is kept only inside; what was still waiting to be sent is lost. This is not built yet.
-  For: [release telemetry leaves the cluster](../../../../docs/decisions/0013-opentelemetry.md#consequences), [release environment](../../../../work/backlog/release-environment/PROPOSAL.md), [the telemetry of Kind](../../../kind/REQUIREMENTS.md) (KND-9).
+  For: [release telemetry leaves the cluster](../../../../docs/decisions/0013-opentelemetry.md#consequences), [release environment](https://github.com/DenisSkulovic/offscreen-rpg/issues/176), [the telemetry of Kind](../../../kind/REQUIREMENTS.md) (KND-9).
 - **OBR-P2** **An operator sees all parts in one place.** The programs, the services under them and the machines all report there, each under the name of its environment. This is not built yet.
   For: [useful diagnostic coverage](../../../../docs/system/observability-and-operability.md#telemetry), [navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry), [the application chart](../../charts/storyhand/REQUIREMENTS.md) (WL-12).
 - **OBR-P3** **Nothing private leaves the cluster this way.** Only what was declared beforehand is sent on, and only the one part that has to read files of a machine may do so. This is not built yet.

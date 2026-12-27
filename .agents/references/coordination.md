@@ -16,7 +16,7 @@ When several subtasks need the same unsettled factual answer (current paths, com
 
 ## Before dispatch
 
-Follow the [issue branch procedure](../rules/git-lifecycle.md#issue-branch-procedure) for the target, worktree, pre-edit checks and locked merge; the coordinator owns staging, commits and the merge. Read the issue record (`ISSUE.md`), its `SUBTASKS.md` index, the branch and worktree, and the first Ready subtask. Return a plan that is incoherent, unsafe or forces architectural invention, naming the exact gap; a size signal alone is not a reason. Do not repeat the tech lead's investigation.
+Follow the [issue branch procedure](../rules/git-lifecycle.md#issue-branch-procedure) for the target, worktree, pre-edit checks and locked merge; the coordinator owns staging, commits and the merge. Read the issue, its list of subtasks, the branch and worktree, and the first Ready subtask. Return a plan that is incoherent, unsafe or forces architectural invention, naming the exact gap; a size signal alone is not a reason. Do not repeat the tech lead's investigation.
 
 The coordinator edits directly only for a mechanical, locally understood change cheaper than delegation, and records why. A client without native subagents runs the same subtasks directly and says so. Model choice belongs to the client's policy: [Cursor](../../.cursor/MODEL-POLICY.md), [Claude Code](../../.claude/MODEL-POLICY.md). Delegate a deterministic chore (status and ref summaries, link collection, decided documentation edits, test counts) to the client's utility route when its output would crowd the coordinator; never an architectural, security or transaction decision.
 
@@ -45,7 +45,7 @@ For each subtask verification record:
 
 ## Closing the issue
 
-When the issue's own gate passes, archive the issue record in the same selection, transfer outstanding epic obligations to the epic plan without marking them passed, reconcile catalogs and inbound links, and merge into the recorded target under [closing an issue](../rules/git-lifecycle.md#closing-an-issue). That target is `main`, through a [pull request](../rules/pull-requests.md), unless the epic has an epic branch. Before starting, check the target (`git ls-tree -r --name-only <target> work/archive/`) so an archived issue is not rerun. If indispensable issue-level verification is pending, record **In verification**, keep the worktree and do not merge. When a merge releases a dependent, prioritize it. Retire the clean merged worktree afterwards. No automatic next issue.
+When the issue's own gate passes, transfer outstanding epic obligations to the epic plan without marking them passed, reconcile inbound links, and merge into the recorded target under [closing an issue](../rules/git-lifecycle.md#closing-an-issue). That target is `main`, through a [pull request](../rules/pull-requests.md), unless the epic has an epic branch. Before starting, check that the issue is still open. If indispensable issue-level verification is pending, record **In verification**, keep the worktree and do not merge. When a merge releases a dependent, prioritize it. Retire the clean merged worktree afterwards. No automatic next issue.
 
 Never claim Done from a structural check, a developer's completion or a commit count. Guards detect structural defects, not semantic correctness.
 
@@ -57,10 +57,10 @@ Subtasks: completed; failed or NOT RUN with reason
 Removed: mechanisms, state and tests removed across the issue
 Gate: check:structure result at checkpoint; target-copy gate at merge; authorized control revision or none
 Verification: commands, results, negatives, or NOT RUN; test level
-State: Done + archived | In verification; Blocked flag: by what, owned by whom
+State: Done | In verification; Blocked flag: by what, owned by whom
 Resources/Git: uncommitted paths, worktree, final target SHA if merged
 Next: exact acceptance, planning or permission condition
 Usage: measured cost and time, or unknown
 ```
 
-Leave a hand-off note as the [hand-off rule](../rules/session-minutes.md) requires.
+Leave a [hand-over comment](../rules/github-issues.md#handing-over-unfinished-work) when work stops unfinished.

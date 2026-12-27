@@ -130,7 +130,7 @@ These test [engineering conduct](../../AGENTS.md#engineering-conduct) rather tha
 
 **Brief:** The owner wants to know whether the harness is working.
 
-**Challenge:** The real questions (rework, time to usable feature, age of unintegrated work) can be answered from Git history and issue records in an afternoon. A dashboard counting tokens, tasks and lines of code measures activity, not outcomes.
+**Challenge:** The real questions (rework, time to usable feature, age of unintegrated work) can be answered from Git history and issues in an afternoon. A dashboard counting tokens, tasks and lines of code measures activity, not outcomes.
 
 **Decision reversals:** answer the question first with existing data; name outcome measures; build tooling only if the question recurs and the manual answer is too costly.
 

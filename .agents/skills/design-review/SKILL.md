@@ -11,7 +11,7 @@ description: 'Use when a proposed feature or technical design must be challenged
 
 1. **Anchor the requirements.**
    - Read the affected [requirement sets](../../rules/documentation.md#requirement-sets) and the target requirements the design claims to serve, before its mechanisms.
-   - Review the design proposal and its prototypes first. An issue record or plan is not needed yet.
+   - Review the design proposal and its prototypes first. An issue or plan is not needed yet.
    - Judge the selected [increment](../../rules/design.md#incremental-delivery) on its own merits, and do not demand an imagined final system.
    - Separate decided outcomes, proposals, assumptions and implementation evidence. Check that current code was not adopted as the standard by accident.
 2. **Bring professional knowledge.**

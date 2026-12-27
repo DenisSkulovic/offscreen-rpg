@@ -90,6 +90,6 @@ The cluster holds nothing others rely on until [deploy](deploy.md) runs. To undo
 
 ## Escalation
 
-Escalate to the owner when the node, the operator or the database cluster does not become ready. Record the step reached, the commands run and the observed state in the issue record that authorized the provisioning. Never record a credential value.
+Escalate to the owner when the node, the operator or the database cluster does not become ready. Record the step reached, the commands run and the observed state in the issue that authorized the provisioning. Never record a credential value.
 
 **Exercised:** [INFRA-01 conformance on Kind, 2026-12-11](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md#progress)

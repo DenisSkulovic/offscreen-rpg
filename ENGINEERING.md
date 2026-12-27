@@ -14,7 +14,7 @@ This page is the public _tour_, not another rules authority. The [2026 retrieval
 
 You can give a fresh Claude Code, Cursor or other code-aware assistant this task:
 
-> Explain what makes the engineering process in this repository different from an ordinary AI-generated side project. Inspect the root README, `AGENTS.md`, `.agents/HARNESS.md`, `docs/README.md`, `work/README.md`, and one real product-to-technical-to-source/test path. Distinguish selected design from current implementation, and say which safeguards are executable versus merely written down. Read-only investigation only; don't implement, install optional vendors, or launch paid models. Cite exact file paths and headings.
+> Explain what makes the engineering process in this repository different from an ordinary AI-generated side project. Inspect the root README, `AGENTS.md`, `.agents/HARNESS.md`, `docs/README.md`, the repository's open GitHub issues, and one real product-to-technical-to-source/test path. Distinguish selected design from current implementation, and say which safeguards are executable versus merely written down. Read-only investigation only; don't implement, install optional vendors, or launch paid models. Cite exact file paths and headings.
 
 A useful **answer** should identify the architecture, trace one meaningful source path, find at least one counterexample/limitation, and explicitly separate observed behavior from aspirations. If the agent just reads every Markdown file or declares everything “enterprise-grade,” it missed the assignment.
 
@@ -22,12 +22,12 @@ A useful **answer** should identify the architecture, trace one meaningful sourc
 
 Think of the desired software state as an explicit contract that code is expected to converge toward:
 
-| Layer                                 | Authority                                                                                                                                    | Concrete entry                                          |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| **Product**                           | What the product should mean and do. Accepted user-facing behavior, time, permissions, experience                                            | [`docs/product/README.md`](docs/product/README.md)      |
-| **Technical**                         | The implementation-independent invariants: who owns a state transition, transaction boundaries, errors, permissions, retry/failure semantics | [`docs/system/README.md`](docs/system/README.md)        |
-| **Realization**                       | What source, migrations, running systems and passing tests **actually** demonstrate                                                          | [`STATUS.md`](STATUS.md), [source maps](docs/README.md) |
-| **Unselected or historical material** | Options, proposals, closed issues and past observations; useful context, **not permission**                                                  | [`work/`](work/README.md)                               |
+| Layer                                 | Authority                                                                                                                                    | Concrete entry                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Product**                           | What the product should mean and do. Accepted user-facing behavior, time, permissions, experience                                            | [`docs/product/README.md`](docs/product/README.md)                     |
+| **Technical**                         | The implementation-independent invariants: who owns a state transition, transaction boundaries, errors, permissions, retry/failure semantics | [`docs/system/README.md`](docs/system/README.md)                       |
+| **Realization**                       | What source, migrations, running systems and passing tests **actually** demonstrate                                                          | [`STATUS.md`](STATUS.md), [source maps](docs/README.md)                |
+| **Unselected or historical material** | Options, proposals, closed issues and past observations; useful context, **not permission**                                                  | [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues) |
 
 A technical target may describe a system that doesn't exist yet. That's not automatically documentation drift; it's an intentional design target **provided the repository is honest about realization**. A proposed draft, however elaborate, must not silently become a binding product requirement.
 
@@ -39,7 +39,7 @@ The Temporal infrastructure renewal demonstrated this distinction in practice: i
 
 A **Change** is a planned lasting implementation **or substantive authoritative-document** diff, not synonymous with a product feature or a broad initiative. Its smallest useful dossier identifies the desired behavior, source/technical authority, baseline, intended files, exclusions, a normal case, a meaningful negative case and cheap verification. Significant work can add a short PLAN/checkpoint.
 
-**Only [work/QUEUE.md](work/QUEUE.md) selects independently tracked executable work.** `Current work: none` is a legitimate state, not a reason to pick a random old ticket. Upon landing code, reconcile the affected permanent docs, implementation evidence and a closeout ledger. Retire completed packets to archive so the live queue stays narrow.
+**Only the label [`selected`](https://github.com/DenisSkulovic/offscreen-rpg/issues?q=is%3Aopen+label%3Aselected) selects tracked work.** No selected issue is a legitimate state, not a reason to pick a random old one. Upon landing code, reconcile the affected permanent docs, and the implementation evidence, and close the issue.
 
 See the [Change work-unit standard](.agents/references/planning.md#issue-shape), [workflow skill](.agents/skills/issue-workflow/SKILL.md) and [change reconciliation guard](.agents/rules/documentation.md). Avoid inventing implementation Changes for research-only work or trivial text fixes; a substantive canonical documentation revision may legitimately be a documentation Change.
 
@@ -56,7 +56,7 @@ pnpm docs:check
 
 `docs:check` runs `remark-validate-links` for broken paths and anchors across the repository, then the specification tests of the [documentation requirements](docs/REQUIREMENTS.md).
 
-Read the [wiki operating design](https://github.com/DenisSkulovic/offscreen-rpg/blob/34e2b4fd8d9d9967e13311da3a938460b1a02244/work/designs/open/wiki-operating-model/README.md) and [agent navigation standard](.agents/rules/documentation.md). The objective is _correct source discovery with bounded context_, not keeping an agent busy reading.
+Read the [agent navigation standard](.agents/rules/documentation.md). The objective is _correct source discovery with bounded context_, not keeping an agent busy reading.
 
 ## 4. Separate responsibilities from models and tools
 
@@ -96,7 +96,7 @@ Affected selection is a local optimization, and an empty plan is never acceptanc
 
 ## 6. Benchmark fancy tools rather than assuming they help
 
-The repository does not mandate a vector database or graph service. The November 2026 HAR03 local study tested Grepai and QMD and reported **significant misses, stale-index/freshness concerns and no live agent Stage B test**. It did **not** adopt either vendor as a default. Those comparison runners are removed from HEAD. The [trial receipt](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/retrieval/2026-11-17--har03-semantic-retrieval-pilot/CHANGE.md) and the [experiment register](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) keep the result.
+The repository does not mandate a vector database or graph service. The November 2026 HAR03 local study tested Grepai and QMD and reported **significant misses, stale-index/freshness concerns and no live agent Stage B test**. It did **not** adopt either vendor as a default. Those comparison runners are removed from HEAD. The [experiment register](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) keeps the result.
 
 The same standard applies to the harness itself: measure retrieval correctness, false authority claims, unnecessary reads, actual elapsed time, user intervention and _reported_ tokens where available. Don't promise “1000× productivity” without evidence.
 
@@ -106,4 +106,4 @@ This is a **pre-POC engineering project**. The documentation graph, targeted wik
 
 The point is a sustainable method: explain _why_ a change exists; find the rule it implements; trace the executing source; test a counterexample; and preserve the knowledge after the chat ends.
 
-**Next:** [Agent operating model](.agents/README.md) · [Product docs](docs/product/README.md) · [System requirements](docs/system/README.md) · [Current status](STATUS.md) · [Current work selector](work/QUEUE.md) · [Open work](work/README.md).
+**Next:** [Agent operating model](.agents/README.md) · [Product docs](docs/product/README.md) · [System requirements](docs/system/README.md) · [Current status](STATUS.md) · [Open work](https://github.com/DenisSkulovic/offscreen-rpg/issues).

@@ -7,7 +7,6 @@
     "scripts",
     "infra",
     "docs/test",
-    "work/test",
     ".agents/test",
     ".cursor/hooks"
   ],

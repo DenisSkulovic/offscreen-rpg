@@ -4,7 +4,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 The Kubernetes desired state of the release environment, for any conforming cluster: upstream Helm charts and the application chart, composed by one Helmfile with one values file per environment. The local Kind cluster that runs it is a separate unit, [infra/kind](../kind/README.md).
 
-**Not proven live.** The definition is maintained and checked by offline rendering only. Expect problems at the next run on a cluster, above all in what changed since the last one: the billing repair CronJob and the API's Stripe settings (WL-21 to WL-23), the database's network policy for the repair (PG-7), and the API's start without story settings (WL-20). By the owner's decision of 2026-12-24 no cluster is run for now: local development comes first ([release environment](../../work/backlog/release-environment/PROPOSAL.md)).
+**Not proven live.** The definition is maintained and checked by offline rendering only. Expect problems at the next run on a cluster, above all in what changed since the last one: the billing repair CronJob and the API's Stripe settings (WL-21 to WL-23), the database's network policy for the repair (PG-7), and the API's start without story settings (WL-20). By the owner's decision of 2026-12-24 no cluster is run for now: local development comes first ([release environment](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)).
 
 ## Source map
 
@@ -41,7 +41,7 @@ helmfile --environment <env> --selector name=postgres test
 - No runner collects the KUB-29 acceptance journey yet. Its judge exists: `assessBrowserProof` in [`scripts/repo-tools/stack-browser-proof.mjs`](../../scripts/repo-tools/stack-browser-proof.mjs) refuses health-only evidence and names each missing step; the runner would drive the journeys in `apps/web/e2e` against the environment's route and hand it the result.
 - Switching `gatewayApi.provided` to true removes the CRDs that the definition installed, and every route with them (KUB-8).
 - Temporal, Redis, RabbitMQ, object storage and the telemetry collector are not part of the definition yet (`TMP`, `RDS`, `MQ`, `OS`, `OBR` are expected failures); setting one of them to `in-cluster` renders without it and without a word (KUB-5). So the Worker runs only against external Temporal and object storage, and PostgreSQL backups have no destination in the Kind environment.
-- The superseded release source under [`infra/platform/`](../platform/), [`infra/clusters/`](../clusters/README.md), [`infra/environments/`](../environments/README.md) and [`infra/verification/`](../verification/README.md) is not retired yet ([INFRA-REQ-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- The superseded release source under [`infra/platform/`](../platform/), [`infra/clusters/`](../clusters/README.md), [`infra/environments/`](../environments/README.md) and [`infra/verification/`](../verification/README.md) is not retired yet ([issue 176](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)).
 
 ## Development
 

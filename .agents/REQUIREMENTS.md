@@ -134,12 +134,14 @@ Constrained by the [Agent Skills specification](https://agentskills.io/specifica
   For each kind of artifact, that rule names the file that owns its format and the check that refuses a departure, or says that review judges it. (for AH-P8)
 - **AH-37** The [pull request rule](rules/pull-requests.md) owns what one pull request to `main` holds: its one kind, its size limits, how larger work is split, and its description.
   `AGENTS.md` links it, and `.github/pull_request_template.md` has the headings the rule names, in the rule's order. (for AH-P8)
+- **AH-44** The [GitHub issues rule](rules/github-issues.md) owns how work is tracked: what gets an issue, how one is written, labelled, ordered, chosen, handed over and closed, and whose words in it count.
+  `AGENTS.md` links it, and `.github/ISSUE_TEMPLATE/work-item.md` has the headings the rule names, in the rule's order. (for AH-P8)
 
 ### Changing the harness
 
 - **AH-24** A change to the harness is made in the file that owns the fact, and every adapter, index and router it affects changes in the same commit.
   The row of a file in an index agrees with the opening line of that file. (inspection) (for AH-P3, AH-P7)
-- **AH-25** After a change to `AGENTS.md`, an adapter or a skill description, a fresh session in each client that can be run, and one delegated Claude subagent, state the requirements law, the file to load for a sample task and `pnpm check:structure` as the check before handoff; the issue record holds the result. (demonstration) (for AH-P1)
+- **AH-25** After a change to `AGENTS.md`, an adapter or a skill description, a fresh session in each client that can be run, and one delegated Claude subagent, state the requirements law, the file to load for a sample task and `pnpm check:structure` as the check before handoff; the issue holds the result. (demonstration) (for AH-P1)
 
 ## Services
 

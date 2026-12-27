@@ -49,6 +49,6 @@ Deploy the rolled-back version again through [deploy](deploy.md) from step 2, wi
 
 ## Escalation
 
-Escalate to the owner when the rollback fails, a Pod runs an unexpected digest, or the previous version shows schema errors. Record the digests and the observed state in the issue record that authorized the rollback.
+Escalate to the owner when the rollback fails, a Pod runs an unexpected digest, or the previous version shows schema errors. Record the digests and the observed state in the issue that authorized the rollback.
 
 **Exercised:** Not exercised

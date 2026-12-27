@@ -1,6 +1,6 @@
 # Documentation and discovery maintenance
 
-**Owns:** authority, what a requirement set states, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. **Does not own:** the format of a unit's `REQUIREMENTS.md` ([requirement sets](requirement-sets.md)), placement and retirement ([repository structure](../../REPOSITORY-STRUCTURE.md)), issue record files and scale ([planning](../references/planning.md#issue-record-files-and-scale)), or what `docs/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md)).
+**Owns:** authority, what a requirement set states, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. **Does not own:** the format of a unit's `REQUIREMENTS.md` ([requirement sets](requirement-sets.md)), placement and retirement ([repository structure](../../REPOSITORY-STRUCTURE.md)), issue files and scale ([issue size](../references/planning.md#issue-size)), or what `docs/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md)).
 
 ## Documentation is the product bible
 
@@ -45,11 +45,11 @@ The headings say how strongly something must hold; each statement says what, fun
 
 **Where requirements come from:** product intent, consumer needs, owner decisions, external and persisted contracts, and required production safeguards (security, privacy, financial integrity, durability, recovery, operability, capacity). Existing code, tests and earlier designs are evidence for discovering requirements, not their source: do not promote a behavior into a requirement because it exists. A missing or incomplete set is not permission to delete undocumented behavior or an intended capability either. Keep the behavior, note the gap as Needs clarification, and settle it with the owner of that kind of requirement ([work authority](decision-rights.md)) before changing it.
 
-**Changing a set.** A proposed change lives in its design proposal or issue record until baselined. Acceptance replaces the affected statements in their canonical owners before production implementation of that change, and their specification tests change next, still before production code ([order of work](verification.md#tests-are-specification)). Construction does not start while an accepted requirement exists only in the design proposal. Changes to product behavior, intended capabilities, guarantees and external or persisted contracts need the owner. The tech lead may add a derived local requirement only when it is a necessary consequence of an accepted requirement, an applicable external constraint or a justified operational need; an implementation technique or precaution does not become a requirement because the current code relies on it. Never remove a requirement in order to justify removing its implementation.
+**Changing a set.** A proposed change lives in its design proposal or issue until baselined. Acceptance replaces the affected statements in their canonical owners before production implementation of that change, and their specification tests change next, still before production code ([order of work](verification.md#tests-are-specification)). Construction does not start while an accepted requirement exists only in the design proposal. Changes to product behavior, intended capabilities, guarantees and external or persisted contracts need the owner. The tech lead may add a derived local requirement only when it is a necessary consequence of an accepted requirement, an applicable external constraint or a justified operational need; an implementation technique or precaution does not become a requirement because the current code relies on it. Never remove a requirement in order to justify removing its implementation.
 
 ## Current state, not an edit log
 
-**Edit the owning statement in place, in every iteration.** This applies to everything maintained: `docs/`, rules, runbooks, READMEs, source comments, active design proposals, self-reviews, decision tables and every issue record, even between closely spaced review passes. When a fact or decision changes, find its current owner, replace the affected sentences, tables, examples, diagrams, commands and tests, reconcile dependents and delete what is now wrong.
+**Edit the owning statement in place, in every iteration.** This applies to everything maintained: `docs/`, rules, runbooks, READMEs, source comments, active design proposals, self-reviews, decision tables and every issue, even between closely spaced review passes. When a fact or decision changes, find its current owner, replace the affected sentences, tables, examples, diagrams, commands and tests, reconcile dependents and delete what is now wrong.
 
 - **Never** deliver an override appendix, supersession banner, "R2 overrides R1", "see the correction below", correction file or chain of amendments. A correction that only adds an overriding section or companion file is not a correction. A decision record's status line is not a banner: records are immutable and follow [decision records](decision-records.md#lifecycle).
 - **A reader must not reconstruct today's behavior** from a precedence chain of drafts, exceptions and supersessions. One coherent current candidate per selected increment; it may link other coherent current owners.
@@ -84,9 +84,9 @@ Reject stale or contradictory permanent authority, silent policy changes to matc
 
 A documentation issue has one bounded outcome in maintained text, the exact affected headings, a before/after claim map, the known dependents and a falsifying counterexample. Brainstorming, a benchmark run, a typo or a policy choice not yet approved is not an issue; a newly found requirement stays Proposed until its owner approves it. If documentation work reveals a needed executable change, return it to the tech lead as separate scope.
 
-Every material issue fills the **specification impact** table of the [issue record](../skills/issue-workflow/assets/issue-record.md#specification-impact) before Ready: product, system, component and related rows, each changed with its owner or unchanged with a concrete reason. A documentation issue also lists each file operation (create, split, merge, move, retire) with the old and new heading and the meaning the moved text must keep. Proof is link and heading health, before/after counterexamples of meaning, and independent review of the normative meaning; do not invent code tests.
+Every material issue states its **specification impact** under Requirements before Ready: product, system, component and related rows, each changed with its owner or unchanged with a concrete reason. A documentation issue also lists each file operation (create, split, merge, move, retire) with the old and new heading and the meaning the moved text must keep. Proof is link and heading health, before/after counterexamples of meaning, and independent review of the normative meaning; do not invent code tests.
 
-At closure compare the actual diff with the planned dispositions and complete the closure reconciliation for every affected heading and known dependent: changed with owner and delta, or unchanged with a concrete reason, with the inspected revision, evidence, negative case and map update. "Docs unaffected" alone is insufficient. Run [documentation reconciliation](../skills/documentation-reconciliation/SKILL.md) on changed or drifted owners only. New behavior is baselined before the implementing issue is selected; settled fixes and implementation improvements under unchanged requirements need no manufactured rewrite. The specification impact table names the [kind of change](../../WORKFLOW.md#two-kinds-of-change) (requirements change or maintenance), the requirement owners actually read, and either the target delta or a concrete unchanged disposition. A missing or dishonest disposition is not Ready. Do not add a second specification form, and do not require a documentation diff for every code diff: maintenance changes code while the requirements stay valid.
+At closure compare the actual diff with the planned dispositions and complete the closure reconciliation for every affected heading and known dependent: changed with owner and delta, or unchanged with a concrete reason, with the inspected revision, evidence, negative case and map update. "Docs unaffected" alone is insufficient. Run [documentation reconciliation](../skills/documentation-reconciliation/SKILL.md) on changed or drifted owners only. New behavior is baselined before the implementing issue is selected; settled fixes and implementation improvements under unchanged requirements need no manufactured rewrite. The specification impact names the [kind of change](../../WORKFLOW.md#two-kinds-of-change) (requirements change or maintenance), the requirement owners actually read, and either the target delta or a concrete unchanged disposition. A missing or dishonest disposition is not Ready. Do not add a second specification form, and do not require a documentation diff for every code diff: maintenance changes code while the requirements stay valid.
 
 ## Source-adjacent retrieval maps: required when ownership is complex
 
@@ -105,7 +105,7 @@ Knowledge-coverage review flags a new public route, exported contract, persisted
 
 [Diátaxis](https://diataxis.fr/), [Google heading guidance](https://developers.google.com/style/headings) and [cross-reference guidance](https://developers.google.com/style/cross-references) are useful references, not mandatory folder trees.
 
-**Navigation route.** README → [docs router](../../docs/README.md) → product or [system requirements](../../docs/system/README.md) → exact heading → named source or test. Selected implementation starts from its issue record, not from browsing. Do not open every router in sequence.
+**Navigation route.** README → [docs router](../../docs/README.md) → product or [system requirements](../../docs/system/README.md) → exact heading → named source or test. Selected implementation starts from its issue, not from browsing. Do not open every router in sequence.
 
 ## Contract dependencies
 
@@ -125,18 +125,18 @@ Product prose explains the participant or operator promise, agency, consequences
 | Technical contract, state authority      | Existing technical heading, constrained by product                |
 | A package's own requirements             | That package's requirement set                                    |
 | Actual capability or test outcome        | STATUS and dated evidence with revision, environment and limits   |
-| Current work                             | QUEUE, the selected issue record, optional checkpoint             |
+| Current work                             | The issue; the label `selected` for what is chosen                |
 | A file's job, limits and dependencies    | The unit's `## Files` section                                     |
 | A cross-package route                    | Nearest source map, linking the contract                          |
 | Non-obvious local invariant              | Comment beside the governing code                                 |
 | Repeated operating mistake               | The existing agent rule or skill; one policy owner                |
 | Human decision, alternatives and handoff | Hand-off note on the issue; promote lasting meaning separately    |
 
-Find the existing owner before creating one. An initiative needs its brief (`INITIATIVE.md`); the [process model](../../WORKFLOW.md#work-items) defines it.
+Find the existing owner before creating one.
 
 ## Keep the entry cheap
 
-The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; QUEUE alone selects global work ([work items](../../WORKFLOW.md#work-items)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Continuity between sessions follows [hand-off notes](session-minutes.md); history may record chronological corrections, unlike current instructions.
+The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; the label `selected` alone selects work ([work items](../../WORKFLOW.md#work-items)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Continuity between sessions follows [hand-over comments](github-issues.md#handing-over-unfinished-work); history may record chronological corrections, unlike current instructions.
 
 ## Fresh-context discovery
 

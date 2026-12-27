@@ -60,6 +60,6 @@ A participant's story is theirs alone, and an operator acts only within a grant 
 
 ## Not required
 
-- Invitations, shared stories with several participants, public reading and collaboration on collections or profiles: not built; [participation](../product/story/participation.md) and the product backlog own them.
+- Invitations, shared stories with several participants, public reading and collaboration on collections or profiles: not built; [participation](../product/story/participation.md) and the open issues own them.
 - A production operator role, a recent-authentication step-up for operators, and paired secondary devices: not built.
 - A central authorization service or access-control table: each owning package decides its own resources.

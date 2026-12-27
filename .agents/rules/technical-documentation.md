@@ -33,7 +33,7 @@ System requirements use the [requirement-set headings](documentation.md#requirem
 | 5   | **Decision record**          | Why was one option chosen over the alternatives?                  | One consequential choice in the format, lifecycle and statuses of the [decision records rule](decision-records.md)                                                                                                                                                                                              | The normative contract that results (it lives in types 1–3), later edits to the reasoning    | `docs/decisions/NNNN-slug.md`                                                                                       |
 | 6   | **Component README**         | Where is what in this unit, and how is it built and tested?       | A link to the unit's file list (a source map only while it has none), build and test notes, known gaps ([source-adjacent maps](documentation.md#source-adjacent-retrieval-maps-required-when-ownership-is-complex))                                                                                             | Requirements (they live in type 2), history                                                  | The unit root `README.md`                                                                                           |
 
-Runbooks and contributor guides are governed by [operations documentation](operations-documentation.md), including the operating section of an infrastructure unit's README; design proposals and issue records by [WORKFLOW](../../WORKFLOW.md#artifacts).
+Runbooks and contributor guides are governed by [operations documentation](operations-documentation.md), including the operating section of an infrastructure unit's README; design proposals and issues by [WORKFLOW](../../WORKFLOW.md#artifacts).
 
 ### System requirement concerns
 
@@ -41,18 +41,18 @@ Runbooks and contributor guides are governed by [operations documentation](opera
 
 ## Content that belongs elsewhere
 
-| Content found in a technical document                                                             | Its home                                                                                                                       |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Technology choice and its reasoning                                                               | A decision record; the architecture description links it                                                                       |
-| Configuration values, resource names, chart contents, schema columns, route lists                 | The source file, or generated reference                                                                                        |
-| Commands, procedures, preconditions for operating                                                 | A runbook, a guide or the unit README's operating section, per [operations documentation](operations-documentation.md)         |
-| Standing: accepted, ratified, defended, pass N, owner closure, pending reconciliation, historical | Review records and issue records under `work/`; demonstrated capability in [STATUS](../../STATUS.md); only `(not built)` stays |
-| Evidence: PASS, NOT RUN, receipts, qualification state, source baselines pinned to a revision     | Verification records and evidence; STATUS links them; a source map may name its inspected revision                             |
-| Amendment chains: "later text overrides", "supersedes earlier claims", dated closure paragraphs   | Nowhere: rewrite the owning statement in place ([current state](documentation.md#current-state-not-an-edit-log))               |
-| Increment scope, construction commissions, what an epic delivers                                  | The epic plan or [ROADMAP](../../ROADMAP.md)                                                                                   |
-| Product behavior the user can observe                                                             | [Product specification](product-documentation.md)                                                                              |
-| Binding laws for where code lives                                                                 | [Architecture boundaries](architecture-boundaries.md)                                                                          |
-| Guarantees of a single unit, or of one infrastructure service                                     | That unit's component requirements                                                                                             |
+| Content found in a technical document                                                             | Its home                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Technology choice and its reasoning                                                               | A decision record; the architecture description links it                                                               |
+| Configuration values, resource names, chart contents, schema columns, route lists                 | The source file, or generated reference                                                                                |
+| Commands, procedures, preconditions for operating                                                 | A runbook, a guide or the unit README's operating section, per [operations documentation](operations-documentation.md) |
+| Standing: accepted, ratified, defended, pass N, owner closure, pending reconciliation, historical | Reviews and issues on GitHub; demonstrated capability in [STATUS](../../STATUS.md); only `(not built)` stays           |
+| Evidence: PASS, NOT RUN, receipts, qualification state, source baselines pinned to a revision     | Verification records and evidence; STATUS links them; a source map may name its inspected revision                     |
+| Amendment chains: "later text overrides", "supersedes earlier claims", dated closure paragraphs   | Nowhere: rewrite the owning statement in place ([current state](documentation.md#current-state-not-an-edit-log))       |
+| Increment scope, construction commissions, what an epic delivers                                  | The epic plan or [ROADMAP](../../ROADMAP.md)                                                                           |
+| Product behavior the user can observe                                                             | [Product specification](product-documentation.md)                                                                      |
+| Binding laws for where code lives                                                                 | [Architecture boundaries](architecture-boundaries.md)                                                                  |
+| Guarantees of a single unit, or of one infrastructure service                                     | That unit's component requirements                                                                                     |
 
 ## Compliance audit
 
@@ -72,7 +72,7 @@ An audit of `docs/system/` checks statements DOC-13, DOC-21 to DOC-24 and DOC-68
 ```bash
 rg -n -i '\b(ratified|accepted|defended|pass [0-9]+|owner closure|pending reconciliation|historical|supersed|overrides?|amendment)\b' docs/system docs/architecture
 rg -n '\b(PASS|NOT RUN|FAIL)\b|receipt|baseline: `?[0-9a-f]{7,40}' docs/system docs/architecture
-rg -n '(work/|evidence/|research/|/blob/[0-9a-f]{40}/)' docs/system docs/architecture
+rg -n '(evidence/|research/|/blob/[0-9a-f]{40}/)' docs/system docs/architecture
 rg -n -i '\b(Temporal|Postgres(QL)?|Redis|RabbitMQ|Helm|Kubernetes|namespace|NestJS|Next\.js|Drizzle|S3)\b' docs/system
 ```
 
