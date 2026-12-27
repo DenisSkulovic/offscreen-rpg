@@ -1,11 +1,16 @@
 import {
   bindLocalTool,
+  cutPage,
+  maxPageBytes,
+  offsetArgument,
+  pagingNote,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import { z } from 'zod';
-import { cutPage, MAX_PAGE_BYTES } from '../tools/paged-text.rules.js';
-import { offsetArgument, PAGED } from '../tools/paged-text.schema.js';
-import { PATHS_INPUT_BYTES } from '../story/story-limits.types.js';
+import {
+  PATHS_INPUT_BYTES,
+  READ_PAGE_UNITS,
+} from '../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
 import { libraryArgument } from './library-list.tool.js';
 import type { StorytellerLibraryService } from './storyteller-library.service.js';
@@ -36,7 +41,7 @@ export class LibraryReadTool implements StoryTool {
       bindLocalTool(
         {
           name: 'library_read',
-          description: `Read a Library document exactly: its text and version. A version reads an earlier version of it. ${PAGED}`,
+          description: `Read a Library document exactly: its text and version. A version reads an earlier version of it. ${pagingNote(READ_PAGE_UNITS)}`,
           kind: 'read',
           inputSchema: z.strictObject({
             path: documentPathArgument,
@@ -52,14 +57,18 @@ export class LibraryReadTool implements StoryTool {
           }),
           outputSchema: readOutput,
           maxInputBytes: PATHS_INPUT_BYTES,
-          maxOutputBytes: MAX_PAGE_BYTES,
+          maxOutputBytes: maxPageBytes(READ_PAGE_UNITS),
         },
         async (input) => {
           const { path, version, text } = await this.library.readDocument(
             scope,
             input,
           );
-          return { path, version, ...cutPage(text, input.offset) };
+          return {
+            path,
+            version,
+            ...cutPage(text, READ_PAGE_UNITS, input.offset),
+          };
         },
       ),
     ]);

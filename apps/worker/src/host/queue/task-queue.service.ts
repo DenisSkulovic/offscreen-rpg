@@ -1,4 +1,5 @@
-// The role's Temporal task queue: its connection and Worker, with each Activity observed as a unit.
+// The role's Temporal task queue: its connection and Worker, with each Activity heartbeating and
+// observed as a unit.
 // Not a shared transport interface.
 import type {
   ActivityInterceptorsFactory,
@@ -8,6 +9,7 @@ import type {
   WorkerOptions,
 } from '@temporalio/worker';
 import type { WorkerConfig } from '../../config/env.schema.js';
+import { ActivityHeartbeat } from './activity-heartbeat.state.js';
 import { decideActivityEnd } from './activity-outcome.rules.js';
 import {
   readParentContext,
@@ -107,7 +109,7 @@ export class TaskQueueService {
     };
   }
 
-  /** Runs every Activity of this source as an observed unit of the role. */
+  /** Runs every Activity of this source as an observed unit of the role, with its heartbeats. */
   private activityInterceptor(): ActivityInterceptorsFactory {
     const { role, source } = this.source();
     return (activity) => ({
@@ -117,7 +119,8 @@ export class TaskQueueService {
             identity: toActivityUnitIdentity(role, source, activity.info),
             parent: readParentContext(input.headers),
             waitedMs: waitedMs(activity.info, Date.now()),
-            run: () => next(input),
+            run: () =>
+              new ActivityHeartbeat(activity).keepDuring(() => next(input)),
             classify: (error) => decideActivityEnd(error, activity, Date.now()),
           }),
       },
