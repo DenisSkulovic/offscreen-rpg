@@ -91,6 +91,7 @@ def _write_host_segment(root: Path, wall: float, mem_kib: int) -> None:
 
 class ExportPathValidationTest(unittest.TestCase):
     def test_refuse_existing_output(self) -> None:
+        """REC-56."""
         base = _private_dir()
         out = base / "incident"
         out.mkdir()
@@ -98,6 +99,7 @@ class ExportPathValidationTest(unittest.TestCase):
             validate_export_output_dir(out, repo_root=None)
 
     def test_refuse_tracked_tree_without_ignore(self) -> None:
+        """REC-56."""
         repo_root = find_repo_root(MONITORING_ROOT)
         if repo_root is None:
             self.skipTest("git root not found")
@@ -106,6 +108,7 @@ class ExportPathValidationTest(unittest.TestCase):
             validate_export_output_dir(blocked, repo_root=repo_root)
 
     def test_allow_absolute_outside_repo(self) -> None:
+        """REC-56."""
         parent = Path(tempfile.mkdtemp(prefix="offscreen-export-parent-"))
         out = parent / "incident-ok"
         validated = validate_export_output_dir(out, repo_root=MONITORING_ROOT)
@@ -114,6 +117,7 @@ class ExportPathValidationTest(unittest.TestCase):
 
 class ExportSanitizationTest(unittest.TestCase):
     def test_secret_redacted_not_raw(self) -> None:
+        """REC-55."""
         record = {
             "schemaVersion": SCHEMA_VERSION,
             "kind": "health",
@@ -130,6 +134,7 @@ class ExportSanitizationTest(unittest.TestCase):
         self.assertEqual(cleaned["note"], "[redacted]")
 
     def test_refuse_kubeconfig_blob(self) -> None:
+        """REC-55."""
         with self.assertRaises(ExportError):
             sanitize_record_for_export(
                 {
@@ -141,6 +146,7 @@ class ExportSanitizationTest(unittest.TestCase):
             )
 
     def test_refuse_raw_atop_source(self) -> None:
+        """REC-54."""
         with self.assertRaises(ExportError):
             sanitize_record_for_export({"kind": "coverage", "source": "atop.raw", "payload": "x"})
 
@@ -250,6 +256,7 @@ class ExportIntegrationTest(unittest.TestCase):
         self.assertEqual(lines_a, lines_b)
 
     def test_secret_fixture_in_state_redacted(self) -> None:
+        """REC-55."""
         leaky = {
             "schemaVersion": SCHEMA_VERSION,
             "kind": "health",
@@ -277,6 +284,7 @@ class ExportIntegrationTest(unittest.TestCase):
         self.assertNotIn(SECRET_TOKEN.encode(), bundle)
 
     def test_atomic_rollback_leaves_no_output(self) -> None:
+        """REC-56."""
         out = self._out_dir("incident-rollback")
         with mock.patch("export.os.rename", side_effect=OSError("simulated rename failure")):
             with self.assertRaises(OSError):
@@ -292,6 +300,7 @@ class ExportIntegrationTest(unittest.TestCase):
         self.assertEqual(leftovers, [])
 
     def test_size_cap_refused(self) -> None:
+        """REC-60."""
         out = self._out_dir("incident-huge")
         with mock.patch("export.MAX_EXPORT_BYTES", 64):
             with self.assertRaises(ExportError):
@@ -316,6 +325,7 @@ class ExportIntegrationTest(unittest.TestCase):
             )
 
     def test_query_range_negative(self) -> None:
+        """REC-61."""
         with self.assertRaises(ReportError):
             resolve_query_window(
                 last=None,

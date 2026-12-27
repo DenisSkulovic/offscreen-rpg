@@ -7,7 +7,7 @@ import { onTestFinished, test } from 'vitest';
 
 import { OperationEventWriter } from '../operation-event.ts';
 
-test('each record is a private file of its own in the folder of the monitor', () => {
+test('REC-57 each record is a private file of its own in the folder of the monitor', () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'offscreen-monitor-'));
   onTestFinished(() => {
     rmSync(stateRoot, { recursive: true });

@@ -12,7 +12,7 @@ beforeEach(() => {
   vi.stubEnv('OFFSCREEN_CHANGE_ID', undefined);
 });
 
-test('injected clock and identity emit schema v1 operation records', () => {
+test('REC-8 REC-28 injected clock and identity emit schema v1 operation records', () => {
   const { options, records } = recordingOptions();
   const operation = new OperationEventWriter(options).begin('dev.startup');
   assert.ok(operation);
@@ -41,7 +41,7 @@ test('injected clock and identity emit schema v1 operation records', () => {
   });
 });
 
-test('a phase is a span of its own inside the operation', () => {
+test('REC-30 a phase is a span of its own inside the operation', () => {
   const { options, records } = recordingOptions();
   const operation = new OperationEventWriter(options).begin('dev.startup');
   const phaseId = operation?.startPhase('compile', 'outer-phase');
@@ -62,7 +62,7 @@ test('a phase is a span of its own inside the operation', () => {
   ]);
 });
 
-test('an operation ends once', () => {
+test('REC-29 an operation ends once', () => {
   const { options, records } = recordingOptions();
   const operation = new OperationEventWriter(options).begin('safe.op');
   operation?.rollback('rollback');
@@ -78,7 +78,7 @@ test.each([
   'Bearer super-secret-token-value',
   'aws_secret_access_key',
   'password=abc',
-])('secret input is rejected and not written: %s', (secret) => {
+])('REC-32 secret input is rejected and not written: %s', (secret) => {
   const { options, records } = recordingOptions();
   const refusing = new OperationEventWriter(options);
   assert.equal(refusing.begin(secret), undefined);
@@ -91,7 +91,7 @@ test.each([
   assert.equal(records().length, 1);
 });
 
-test('a name that is no short label is not written', () => {
+test('REC-32 a name that is no short label is not written', () => {
   const { options, records } = recordingOptions();
   const writer = new OperationEventWriter(options);
   assert.equal(writer.begin('rm -rf /home/operator'), undefined);
@@ -99,7 +99,7 @@ test('a name that is no short label is not written', () => {
   assert.deepEqual(records(), []);
 });
 
-test('write failure does not fail the caller', () => {
+test('REC-31 write failure does not fail the caller', () => {
   const writer = new OperationEventWriter({
     ...recordingOptions().options,
     append: () => {
@@ -111,7 +111,7 @@ test('write failure does not fail the caller', () => {
 });
 
 test.each([{ disabled: true }, { stateExists: () => false }])(
-  'nothing is written without a monitor: %o',
+  'REC-31 nothing is written without a monitor: %o',
   (absent) => {
     const { options, records } = recordingOptions();
     const writer = new OperationEventWriter({ ...options, ...absent });

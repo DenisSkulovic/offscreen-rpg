@@ -236,6 +236,7 @@ class ParseKubeletTest(unittest.TestCase):
         self.assertTrue(all("unknownField" not in json.dumps(e) for e in entities))
 
     def test_parent_child_not_additive(self) -> None:
+        """REC-11."""
         body = json.loads(_summary_payload(cpu_time="2026-01-01T00:00:05Z"))
         entities = parse_kubelet_summary(body)
         pod = next(e for e in entities if e["metricsScope"] == "pod")
@@ -255,6 +256,7 @@ class StaleSourceTimeTest(unittest.TestCase):
             self.tmp.unlink()
 
     def test_repeated_kubelet_timestamp_marked_stale(self) -> None:
+        """REC-19."""
         kube_path = str(self.tmp.resolve())
         summary_time = "2026-01-01T00:00:05Z"
         summary_args = (
@@ -368,6 +370,7 @@ class PodIdentityTest(unittest.TestCase):
         self.assertEqual(pods[0]["joinKey"]["podUid"], POD_UID_A)
 
     def test_new_uid_after_restart(self) -> None:
+        """REC-10."""
         first = parse_pod_list(json.loads(_pod_list_payload(POD_UID_A)))[0]
         second = parse_pod_list(json.loads(_pod_list_payload(POD_UID_B, restart=0)))[0]
         self.assertNotEqual(first["podUid"], second["podUid"])
@@ -376,6 +379,7 @@ class PodIdentityTest(unittest.TestCase):
 
 class EventTest(unittest.TestCase):
     def test_allowlisted_fields_only(self) -> None:
+        """REC-54."""
         item = json.loads(_events_payload())["items"][0]
         parsed = parse_allowlisted_event(item)
         assert parsed is not None
@@ -455,6 +459,7 @@ class FailurePathTest(unittest.TestCase):
             self.tmp.unlink()
 
     def test_kubelet_403_coverage(self) -> None:
+        """REC-17."""
         kube_path = str(self.tmp.resolve())
         key = (
             "kubectl",
@@ -563,6 +568,7 @@ class FailurePathTest(unittest.TestCase):
         self.assertTrue(any("expired" in g.lower() or "relist" in g.lower() for g in gaps))
 
     def test_timeout_on_summary(self) -> None:
+        """REC-17."""
         config = _release_config(self.tmp)
 
         def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
@@ -603,6 +609,7 @@ class FailurePathTest(unittest.TestCase):
 
 class UnavailableFieldsTest(unittest.TestCase):
     def test_missing_psi_and_network(self) -> None:
+        """REC-16."""
         body = {
             "pods": [
                 {
@@ -653,6 +660,7 @@ class CrossTargetRefusalTest(unittest.TestCase):
 
 class ReadOnlyGuardTest(unittest.TestCase):
     def test_secret_and_logs_refused(self) -> None:
+        """REC-44."""
         with self.assertRaises(ValueError):
             assert_kubectl_read_only(["get", "secret", "x"])
         with self.assertRaises(ValueError):

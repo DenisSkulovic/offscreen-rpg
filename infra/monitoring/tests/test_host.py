@@ -78,6 +78,7 @@ class ParseMeminfoTest(unittest.TestCase):
         self.assertIsNone(parsed["Dirty"])
 
     def test_zero_distinct_from_null(self) -> None:
+        """REC-16."""
         text = build_meminfo_text({"MemFree": 0, "MemAvailable": 1})
         parsed = parse_meminfo(text)
         self.assertEqual(parsed["MemFree"], 0)
@@ -86,6 +87,7 @@ class ParseMeminfoTest(unittest.TestCase):
 
 class FastWindowTest(unittest.TestCase):
     def test_five_hundred_ms_pulse_captured_by_two_hundred_ms_samples(self) -> None:
+        """REC-1."""
         baseline = 4_000_000
         pulse = 1_000_000
         # Slots at 0,200,400,600,800ms: a pulse present at 500-700ms affects the 600ms sample.
@@ -97,6 +99,7 @@ class FastWindowTest(unittest.TestCase):
         self.assertFalse(window["window"]["partial"])
 
     def test_short_intersample_pulse_missed_between_samples(self) -> None:
+        """REC-71."""
         # Spike only between 220ms and 280ms: the 200ms and 400ms samples see baseline only.
         window = _base_window(0, [{"MemAvailable": 4_000_000}] * 5)
         stats = window["metrics"]["MemAvailable"]
@@ -104,6 +107,7 @@ class FastWindowTest(unittest.TestCase):
         self.assertEqual(stats["max"], 4_000_000 * 1024)
 
     def test_unobserved_slots_are_missed_and_later_slots_keep_their_values(self) -> None:
+        """REC-2."""
         start = 7 * FAST_WINDOW_NS
         observations = observed_slots(start, {0: {"MemAvailable": 100}, 2: {"MemAvailable": 300}, 4: {"MemAvailable": 500}}, offset_ns=5)
         window = _window(start, observations)
@@ -121,10 +125,12 @@ class FastWindowTest(unittest.TestCase):
         self.assertEqual(window["window"]["endMonotonicNs"], str(start + 4 * FAST_TICK_NS + 5))
 
     def test_max_intersample_gap_recorded(self) -> None:
+        """REC-71."""
         window = _window(0, uniform_slots(0, 100, slots=(0, 1, 3, 4)))
         self.assertEqual(int(window["window"]["maxIntersampleGapNs"]), 2 * FAST_TICK_NS)
 
     def test_window_without_observations_is_fully_missed(self) -> None:
+        """REC-3."""
         window = _window(0, [])
         self.assertEqual(window["window"]["observedCount"], 0)
         self.assertTrue(all(sample["missed"] for sample in window["samples"]))
@@ -132,6 +138,7 @@ class FastWindowTest(unittest.TestCase):
         encode_record(window)
 
     def test_wall_clock_jump_metadata_on_window(self) -> None:
+        """REC-9."""
         wall = 1_000.0
         clock = InjectableClock(wall_seconds=lambda: wall, monotonic_ns=lambda: 0)
         detector = ClockJumpDetector()
@@ -152,6 +159,7 @@ class RollupTest(unittest.TestCase):
         ]
 
     def test_minute_rollup_uses_sum_count_not_mean_of_means(self) -> None:
+        """REC-12."""
         # One window with only 2 samples and one with 5: an unweighted mean of means must differ.
         sparse = _window(0, uniform_slots(0, 1000, slots=(0, 1)))
         dense = _base_window(FAST_WINDOW_NS, [{"MemAvailable": 2000}] * 5)
@@ -177,6 +185,7 @@ class RollupTest(unittest.TestCase):
         encode_record(rollup)
 
     def test_hour_rollup_preserves_extrema_and_reports_observed_peaks(self) -> None:
+        """REC-12, REC-14."""
         windows = self._make_windows(0, 120, [100, 500, 100, 50])
         clock = _clock_at_mono_ns(3600 * FAST_WINDOW_NS)
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
@@ -193,6 +202,7 @@ class RollupTest(unittest.TestCase):
         self.assertEqual(hour["peaks"]["lifetime"], {})
 
     def test_unequal_sample_counts_preserve_partial_and_coverage(self) -> None:
+        """REC-12."""
         full = _base_window(0, [{"MemAvailable": 100}] * 5)
         partial = _window(FAST_WINDOW_NS, uniform_slots(FAST_WINDOW_NS, 100, slots=(0, 3, 4)))
         clock = _clock_at_mono_ns(60 * FAST_WINDOW_NS)
@@ -211,6 +221,7 @@ class RollupTest(unittest.TestCase):
 
 class SlowCountersTest(unittest.TestCase):
     def test_counter_reset_detected_on_reboot_smaller_value(self) -> None:
+        """REC-15."""
         previous = {"vmstat.oom_kill": 3, "cpu.jiffies": 1_000_000}
         clock = _clock_at_mono_ns(5_000_000_000)
         scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
@@ -240,6 +251,7 @@ class SlowCountersTest(unittest.TestCase):
 
 class MetricStatsMergeTest(unittest.TestCase):
     def test_merge_never_averages_means(self) -> None:
+        """REC-12."""
         a = MetricStats(min=10, max=20, sum=60, count=4)
         b = MetricStats(min=100, max=200, sum=600, count=2)
         merged = MetricStats.merge(a, b)

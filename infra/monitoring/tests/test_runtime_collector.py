@@ -465,6 +465,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertEqual(health["runtimeProfiles"], 1)
 
     def test_release_runtime_records_real_samples(self) -> None:
+        """REC-6."""
         self._run(max_ticks=800)
         records = _records(self.state_root, "runtime")
 
@@ -503,6 +504,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             self.assertEqual(stdin_text.split(), [POD_CONTAINER_ID])
 
     def test_invalid_kube_identity_refuses_kube_and_cgroup_probes(self) -> None:
+        """REC-42."""
         # Release context pointing at a non-release loopback port.
         self.kube.responses[
             (
@@ -540,6 +542,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_missing_commands_keep_host_collection(self) -> None:
+        """REC-62."""
         runner = MissingCommandRunner()
         collector = self._run(runner=runner, max_ticks=400)
         self.assertFalse(collector._runtime.kube_probes_permitted)
@@ -555,7 +558,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_refused_daemon_identity_keeps_host_collection(self) -> None:
-        """Proof 10: an unverifiable daemon refuses Docker, Kind and cgroup evidence only."""
+        """REC-62: Proof 10: an unverifiable daemon refuses Docker, Kind and cgroup evidence only."""
         self.docker.overrides[("--host", self.host, "info")] = CommandOutcome(
             ok=True, status=0, stdout='""\n', stderr=""
         )
@@ -574,7 +577,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_endpoint_path_with_embedded_nul_is_unreadable_coverage(self) -> None:
-        """H01: an unrepresentable socket path is refused before any filesystem or daemon call."""
+        """REC-38: H01: an unrepresentable socket path is refused before any filesystem or daemon call."""
         nul_path = json.dumps(self.host + "\0.sock")
         self.docker.overrides[("context", "inspect")] = CommandOutcome(
             ok=True, status=0, stdout=nul_path + "\n", stderr=""
@@ -600,6 +603,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_unconfirmed_command_cleanup_is_disclosed_and_host_continues(self) -> None:
+        """REC-62."""
         collector = self._run(runner=UnconfirmedCleanupRunner(), max_ticks=400)
         self.assertFalse(collector._runtime.kube_probes_permitted)
         self.assertEqual(self.docker.exec_calls, [])
@@ -616,7 +620,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_contained_command_setup_failure_keeps_host_collection(self) -> None:
-        """Local commands whose runner setup fails after spawn: failed evidence, no crash."""
+        """REC-62: Local commands whose runner setup fails after spawn: failed evidence, no crash."""
         spawned: list[int] = []
 
         def local_runner(
@@ -647,6 +651,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_low_memory_suspends_runtime_cgroup(self) -> None:
+        """REC-35."""
         self._run(mem_kib=500_000, max_ticks=1200)
         suspended = [
             record

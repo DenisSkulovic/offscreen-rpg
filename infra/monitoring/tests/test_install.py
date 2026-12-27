@@ -155,6 +155,7 @@ class InstallFixtureTest(unittest.TestCase):
         )
 
     def test_plan_default_read_only(self) -> None:
+        """REC-45."""
         result = self._run("--plan")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("mode: plan", result.stdout)
@@ -163,6 +164,7 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertFalse(log_path.exists())
 
     def test_refuse_foreign_netdata_config(self) -> None:
+        """REC-48."""
         self.netdata_conf.parent.mkdir(parents=True, exist_ok=True)
         self.netdata_conf.write_text("[global]\n", encoding="utf-8")
         result = self._run("--plan")
@@ -171,11 +173,13 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertIn("existing Netdata config", result.stderr)
 
     def test_refuse_port_collision_without_owned_listener(self) -> None:
+        """REC-48."""
         result = self._run("--plan", extra_env={"PORT_COLLISION": "1"})
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("port 19999", result.stderr)
 
     def test_apply_uses_stable_absolute_paths(self) -> None:
+        """REC-57."""
         result = self._run("--apply", "--confirm")
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         unit = self.unit_dir / "offscreen-monitor@.service"
@@ -203,6 +207,7 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.state_root.stat().st_mode), 0o700)
 
     def test_repeat_apply_preserves_installation_id(self) -> None:
+        """REC-47, in part: the identity stays."""
         first = self._run("--apply", "--confirm")
         self.assertEqual(first.returncode, 0, first.stderr)
         user_config = self.etc_prefix / "operator.json"
@@ -214,6 +219,7 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertEqual(first_id, second_id)
 
     def test_repeat_apply_idempotent(self) -> None:
+        """REC-46: applying again starts nothing."""
         first = self._run("--apply", "--confirm")
         self.assertEqual(first.returncode, 0, first.stderr)
         second = self._run("--apply", "--confirm")
@@ -224,11 +230,13 @@ class InstallFixtureTest(unittest.TestCase):
             self.assertNotIn("start", log_path.read_text(encoding="utf-8").lower())
 
     def test_apply_without_confirm_refused(self) -> None:
+        """REC-46."""
         result = self._run("--apply")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--confirm", result.stderr)
 
     def test_refuse_hostile_lib_symlink(self) -> None:
+        """REC-48."""
         evil = self.root / "evil-lib"
         evil.mkdir(parents=True, exist_ok=True)
         self.lib_prefix.parent.mkdir(parents=True, exist_ok=True)
@@ -238,6 +246,7 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertIn("symlink", result.stderr)
 
     def test_refuse_foreign_file_in_lib_tree(self) -> None:
+        """REC-48."""
         self.lib_prefix.mkdir(parents=True)
         (self.lib_prefix / "collector.py").write_text("foreign", encoding="utf-8")
         result = self._run("--apply", "--confirm")
@@ -302,6 +311,7 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertFalse(list(self.state_root.glob("*.jsonl")))
 
     def test_staged_installed_service_composition(self) -> None:
+        """REC-7."""
         self._run("--apply", "--confirm")
         user_config = self.etc_prefix / "operator.json"
         payload = json.loads(user_config.read_text(encoding="utf-8"))
@@ -400,6 +410,7 @@ class InstallFixtureTest(unittest.TestCase):
         collector.run_until(max_ticks=2)
 
     def test_plan_does_not_invoke_sudo_or_daemon_start(self) -> None:
+        """REC-45."""
         sudo_path = self.bin / "sudo"
         _write_executable(
             sudo_path,
