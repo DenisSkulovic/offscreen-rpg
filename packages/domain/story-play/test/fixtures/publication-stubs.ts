@@ -1,5 +1,9 @@
 // Stubs of what judging and publishing a proposal read and write, shared by their specifications.
-import type { LibraryReadingService, LiveDocument } from '@offscreen/library';
+import {
+  createLibraryServices,
+  type LibraryReadingService,
+  type LiveDocument,
+} from '@offscreen/library';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { DocumentCollectionServices } from '@offscreen/document-collections';
 import type { StoryAccessService } from '../../src/story/story-access.service.js';
@@ -7,6 +11,7 @@ import { createTextStore } from '@offscreen/text-versioning/store';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { StepRow } from '../../src/attempts/attempt.types.js';
 import { PASSAGE_UNITS } from '../../src/schemas/proposal.schema.js';
+import { libraryOver } from './library-documents.js';
 import type { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import type { PublicationService } from '../../src/writing/publication/publication.service.js';
 import {
@@ -79,7 +84,7 @@ export type Managed = Pick<
 >;
 type Access = Pick<
   StoryAccessService,
-  'inTransaction' | 'readConfiguration' | 'readLibraryId'
+  'inTransaction' | 'readConfiguration' | 'readStoryLibrary'
 >;
 
 export interface Case {
@@ -178,7 +183,13 @@ export function stubbed(given: Case = {}) {
   };
   const access: Access = {
     inTransaction: (work) => db.transaction(work),
-    readLibraryId: () => Promise.resolve(given.noStory ? undefined : LIBRARY),
+    readStoryLibrary: (_tx, storyId, actorId) =>
+      given.noStory
+        ? Promise.reject(new Error('story not found'))
+        : Promise.resolve({
+            libraryId: LIBRARY,
+            manager: { scopeId: `story:${storyId}`, actorId },
+          }),
     readConfiguration: () => {
       captured.count += 1;
       return Promise.resolve({
@@ -198,10 +209,14 @@ export function stubbed(given: Case = {}) {
       });
     },
   };
-  const library: Pick<LibraryReadingService, 'listLive' | 'readText'> = {
-    listLive: () => Promise.resolve(given.live ?? new Map()),
+  const library: Pick<LibraryReadingService, 'readText'> = {
     readText: () => Promise.resolve(given.libraryText ?? ''),
   };
+  // The Library's own check and commit, over the documents and editions given here.
+  const { changes } = createLibraryServices({
+    reading: libraryOver(given.live ?? new Map()),
+    managed,
+  });
   return {
     saved,
     committed,
@@ -214,5 +229,6 @@ export function stubbed(given: Case = {}) {
     access,
     workspace,
     library,
+    changes,
   };
 }

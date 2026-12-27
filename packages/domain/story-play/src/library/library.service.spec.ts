@@ -20,6 +20,12 @@ const ACTOR = { userId: 'participant' };
 
 const NOTHING = { refused: 'not_found' };
 
+const unasked = () => {
+  throw new Error('a read asked to change the Library');
+};
+
+const managed = { readCurrentEdition: unasked, commitEdition: unasked };
+
 type Access = Pick<
   StoryAccessService,
   'inTransaction' | 'inSnapshot' | 'mayRead' | 'readLibraryId'
@@ -35,7 +41,7 @@ function readsOver(given: { libraryId?: string | undefined } = {}) {
     readLibraryId: () => settled(libraryId),
   };
   return new LibraryService(
-    createLibraryServices(reading).reading,
+    createLibraryServices({ reading, managed }).reading,
     records,
     access,
   );
@@ -169,7 +175,7 @@ function libraryOver(mayRead: boolean) {
     readLibraryId: () => Promise.resolve(LIBRARY),
   };
   const service = new LibraryService(
-    createLibraryServices(content.reading).reading,
+    createLibraryServices(content).reading,
     new LibraryRepository(),
     access,
   );

@@ -873,6 +873,9 @@ importers:
       '@offscreen/document-collections':
         specifier: workspace:*
         version: link:../../platform/document-collections
+      '@offscreen/text-versioning':
+        specifier: workspace:*
+        version: link:../../foundation/text-versioning
       zod:
         specifier: 4.6.7
         version: 4.6.7

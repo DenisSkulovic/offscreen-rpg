@@ -33,7 +33,7 @@ const checkOfParts = (parts: ReturnType<typeof stubbed>) =>
     parts.store,
     parts.workspace,
     parts.library,
-    parts.managed,
+    parts.changes,
     parts.access,
   );
 

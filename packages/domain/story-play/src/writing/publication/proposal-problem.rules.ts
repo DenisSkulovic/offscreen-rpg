@@ -1,14 +1,7 @@
 // SP-61, SP-62: what a proposal names wrongly, decided from facts already read.
-import type { LiveDocument } from '@offscreen/library';
-import { toManager } from '../../library/library-change.mapper.js';
-import {
-  findChangeProblems,
-  findEditionProblems,
-} from '../../library/library-change.rules.js';
+import type { LibraryCheck } from '@offscreen/library';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
-import { toChangeWords, toEditionWords } from './library-problem.rules.js';
-import { toLibraryChanges } from './proposal-change.mapper.js';
 
 /** SP-292: the fields whose text the story cannot store, the sealed proposal included. */
 export function unstorableText(value: unknown, at = ''): string[] {
@@ -24,91 +17,18 @@ export function unstorableText(value: unknown, at = ''): string[] {
 }
 
 /**
- * What only a proposal gets wrong in each publish entry, a missing workspace file or the passage,
- * else what the Library found the entry to copy.
- */
-function publishEntryProblems(
-  live: ReadonlyMap<string, LiveDocument>,
-  proposal: Proposal,
-  texts: {
-    readonly passage: string;
-    readonly files: ReadonlyMap<string, string>;
-  },
-  copies: ReadonlyMap<number, string>,
-): string[] {
-  const passageFile =
-    'file' in proposal.passage ? proposal.passage.file : undefined;
-  return proposal.publish.flatMap(({ file, path }, i) => {
-    const text = texts.files.get(file);
-    if (text === undefined) {
-      const held = [file, path].find((p) => live.has(p));
-      return [
-        held === undefined
-          ? `${file}: the workspace has no such file`
-          : `${file}: the workspace has no such file; the Library already holds ${held}, which stays as it is. Publish it only if you changed it, from a workspace file with its new full text`,
-      ];
-    }
-    if (file === passageFile || text === texts.passage) {
-      return [
-        `publish.${String(i)}.file "${file}": this is the passage; the passage is kept by itself and is not published. Remove this entry`,
-      ];
-    }
-    const copy = copies.get(i);
-    return copy === undefined ? [] : [copy];
-  });
-}
-
-/** The story's Library as it stands, and who would change it. */
-export interface LibraryState {
-  readonly storyId: string;
-  readonly actorId: string;
-  readonly attemptId: string;
-  readonly library: string;
-  readonly edition: number;
-  readonly live: ReadonlyMap<string, LiveDocument>;
-}
-
-/**
  * SP-293 to SP-298: what keeps the changes from being published: what is wrong with how they are
  * named or filled, else what Document Collections' own rules refuse in the edition they make.
  */
 export function editionProblems(
-  state: LibraryState,
-  proposal: Proposal,
-  texts: {
+  _check: Pick<LibraryCheck, 'live' | 'problems' | 'editionProblems'>,
+  _proposal: Proposal,
+  _texts: {
     readonly passage: string;
     readonly files: ReadonlyMap<string, string>;
   },
 ): string[] {
-  const { live } = state;
-  const changes = toLibraryChanges(proposal, texts.files);
-  const wrong = findChangeProblems(
-    { ...changes, expected: proposal.atHand },
-    live,
-  );
-  const copies = new Map(
-    wrong.flatMap((p) =>
-      p.code === 'copy' ? [[p.index, toChangeWords(p)] as const] : [],
-    ),
-  );
-  const found = [
-    ...wrong.filter((p) => p.code !== 'copy').map(toChangeWords),
-    ...publishEntryProblems(live, proposal, texts, copies),
-  ];
-  // The edition's own rules need changes that are otherwise sound.
-  if (found.length > 0) {
-    return found;
-  }
-  return findEditionProblems(
-    toManager(state.storyId, state.actorId),
-    {
-      collectionId: state.library,
-      operationId: state.attemptId,
-      baseEdition: state.edition,
-    },
-    changes,
-    live,
-  ).map(toEditionWords);
+  throw new Error('not built');
 }
 
 /**

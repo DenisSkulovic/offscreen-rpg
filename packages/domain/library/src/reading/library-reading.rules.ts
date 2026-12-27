@@ -49,3 +49,8 @@ export function toPublishedChanges(
 
 /** Document Collections' authorization of a read the caller has already authorized. */
 export const allowRead = (): Promise<void> => Promise.resolve();
+
+/** The error of an edition that has to be there and is not (LIB-8, LIB-31). */
+export function missingEdition(): Error {
+  return new Error('not built');
+}

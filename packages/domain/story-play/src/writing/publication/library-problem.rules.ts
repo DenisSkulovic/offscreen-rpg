@@ -1,9 +1,6 @@
 // SP-62: what the Library finds wrong in a proposal's changes, in words the Storyteller can act on.
 import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
-import type {
-  ChangeProblem,
-  EditionProblem,
-} from '../../library/library.types.js';
+import type { ChangeProblem, EditionProblem } from '@offscreen/library';
 
 const SLASHES = 'must not start or end with "/" or contain an empty part';
 

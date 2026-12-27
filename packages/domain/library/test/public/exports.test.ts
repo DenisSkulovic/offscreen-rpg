@@ -11,10 +11,17 @@ test('LIB-14 the root exposes exactly the factory', () => {
   assert.deepEqual(Object.keys(root).sort(), ['createLibraryServices']);
 });
 
-test('LIB-14 the factory gives the service `reading`', () => {
-  assert.deepEqual(Object.keys(root.createLibraryServices(reading)), [
-    'reading',
-  ]);
+const unasked = () => {
+  throw new Error('building a definition asked a dependency');
+};
+
+test('LIB-14 the factory gives the services `reading` and `changes`', () => {
+  const services = root.createLibraryServices({
+    reading,
+    managed: { readCurrentEdition: unasked, commitEdition: unasked },
+  });
+
+  assert.deepEqual(Object.keys(services), ['reading', 'changes']);
 });
 
 test('LIB-29 `./agent-tools` exposes exactly the factory of the tools', () => {
@@ -27,10 +34,6 @@ const argumentsOf = z.object({
     z.object({ description: z.string().optional() }),
   ),
 });
-
-const unasked = () => {
-  throw new Error('building a definition asked a dependency');
-};
 
 /** The bindings of the four tools; building them reads nothing. */
 const bindTools = async () => {

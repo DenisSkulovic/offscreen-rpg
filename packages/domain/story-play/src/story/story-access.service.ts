@@ -5,6 +5,7 @@ import {
   type StoryReadingService,
   type StoryServices,
 } from '@offscreen/stories';
+import type { ManagedLibrary } from '@offscreen/library';
 import { Refused } from './story-play.errors.js';
 import type { Actor, Mode } from './story-play.types.js';
 import type {
@@ -95,6 +96,15 @@ export class StoryAccessService {
     storyId: string,
   ): Promise<string | undefined> {
     return await this.stories.readLibraryId(tx, storyId);
+  }
+
+  /** The story's Library and whom it is changed as; a story that is not there is an error. */
+  readStoryLibrary(
+    _tx: Db | Tx,
+    _storyId: string,
+    _actorId: string,
+  ): Promise<ManagedLibrary> {
+    return Promise.reject(new Error('not built'));
   }
 
   async listForMember(

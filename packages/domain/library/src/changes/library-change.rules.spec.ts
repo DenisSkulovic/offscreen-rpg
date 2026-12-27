@@ -1,10 +1,11 @@
-// Specification: what a Library refuses in plain changes, as codes with the facts a sentence needs,
-// (SP-293 to SP-296). Provider- and database-free.
+// Specification: what a check finds wrong in changes, as codes with the facts a sentence needs
+// (LIB-32 to LIB-36). Provider- and database-free.
 import { calculateDigest } from '@offscreen/text-versioning';
 import { expect, test } from 'vitest';
 import {
   findChangeProblems,
   findEditionProblems,
+  judgeChanges,
 } from './library-change.rules.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
@@ -35,7 +36,7 @@ const makeChanges = (
   expected,
 });
 
-test('SP-293 accepts a new document, a revision, a removal and documents that will be there', () => {
+test('LIB-33 accepts a new document, a revision, a removal and documents that will be there', () => {
   const changes = makeChanges(
     ['characters/keeper.md', 'history/flood.md'],
     ['places'],
@@ -56,7 +57,7 @@ test.each([
   { path: 'x'.repeat(400), violation: 'too_long' },
   { path: Array(17).fill('p').join('/'), violation: 'too_many_segments' },
 ])(
-  'SP-294 a path the Library refuses is named by its field and as $violation',
+  'LIB-34 a path the Library refuses is named by its field and as $violation',
   ({ path, violation }) => {
     const problems = findChangeProblems(makeChanges([path]), live);
 
@@ -66,7 +67,7 @@ test.each([
   },
 );
 
-test('SP-293 SP-294 an invalid path is named among the removed and the expected ones too', () => {
+test('LIB-34 an invalid path is named among the removed and the expected ones too', () => {
   const changes = makeChanges([], ['/x.md'], ['a\\b']);
 
   const problems = findChangeProblems(changes, live);
@@ -89,7 +90,7 @@ test('SP-293 SP-294 an invalid path is named among the removed and the expected 
   ]);
 });
 
-test('SP-293 names every contradiction and absent document at once', () => {
+test('LIB-32 LIB-33 names every contradiction and absent document at once', () => {
   const changes = makeChanges(
     ['new.md', 'new.md', 'characters/keeper.md'],
     ['places', 'places', 'characters/keeper.md', 'gone.md'],
@@ -108,7 +109,7 @@ test('SP-293 names every contradiction and absent document at once', () => {
   ]);
 });
 
-test('SP-294 refuses a document that would also be a folder', () => {
+test('LIB-34 refuses a document that would also be a folder', () => {
   const changes = makeChanges(['places/quay.md']);
 
   const problems = findChangeProblems(changes, live);
@@ -118,7 +119,7 @@ test('SP-294 refuses a document that would also be a folder', () => {
   ]);
 });
 
-test('SP-294 takes a document inside one that goes', () => {
+test('LIB-34 takes a document inside one that goes', () => {
   const changes = makeChanges(['places/quay.md'], ['places']);
 
   const problems = findChangeProblems(changes, live);
@@ -126,7 +127,7 @@ test('SP-294 takes a document inside one that goes', () => {
   expect(problems).toStrictEqual([]);
 });
 
-test('SP-295 a copy at another path is named with the document that holds its text', () => {
+test('LIB-35 a copy at another path is named with the document that holds its text', () => {
   const changes = {
     publish: [makeEntry('other/copy.md', 'The keeper.')],
     remove: [],
@@ -169,13 +170,13 @@ test.each([
     ],
     remove: [],
   },
-])('SP-295 SP-296 a document $change is no copy', ({ publish, remove }) => {
+])('LIB-35 a document $change is no copy', ({ publish, remove }) => {
   const problems = findChangeProblems({ publish, remove, expected: [] }, live);
 
   expect(problems).toStrictEqual([]);
 });
 
-test('SP-293 SP-295 an entry without a text is no copy, and its path keeps its document', () => {
+test('LIB-35 an entry without a text is no copy, and its path keeps its document', () => {
   const changes = {
     publish: [
       { path: 'characters/keeper.md', text: undefined },
@@ -205,13 +206,13 @@ const makeEditionProblems = (path: string, text: string) =>
     new Map(),
   );
 
-test('SP-294 a sound edition has no problem', () => {
+test('LIB-36 a sound edition has no problem', () => {
   const problems = makeEditionProblems('a.md', 'The keeper.');
 
   expect(problems).toStrictEqual([]);
 });
 
-test('SP-294 a text the edition refuses is named by its entry and reason', () => {
+test('LIB-36 a text the edition refuses is named by its entry and reason', () => {
   const problems = makeEditionProblems('a.md', 'The keep\u0000er.');
 
   expect(problems).toStrictEqual([
@@ -225,7 +226,7 @@ test('SP-294 a text the edition refuses is named by its entry and reason', () =>
   ]);
 });
 
-test('SP-294 a title the edition refuses is named by its entry, with what is wrong', () => {
+test('LIB-36 a title the edition refuses is named by its entry, with what is wrong', () => {
   const problems = makeEditionProblems(`${'t'.repeat(198)}.md`, 'A note.');
 
   expect(problems).toStrictEqual([
@@ -237,3 +238,42 @@ test('SP-294 a title the edition refuses is named by its entry, with what is wro
     },
   ]);
 });
+
+test.each([
+  {
+    changes: 'named wrongly',
+    publish: [makeEntry('a.md', 'A\u0000.')],
+    remove: ['gone.md'],
+    problems: ['nothing_to_remove'],
+    editionProblems: [],
+  },
+  {
+    changes: 'short of a text',
+    publish: [{ path: 'a.md', text: undefined }, makeEntry('b.md', 'B\u0000.')],
+    remove: [],
+    problems: [],
+    editionProblems: [],
+  },
+  {
+    changes: 'sound and complete',
+    publish: [makeEntry('a.md', 'A\u0000.')],
+    remove: [],
+    problems: [],
+    editionProblems: ['refused_change'],
+  },
+])(
+  'LIB-36 the edition of changes that are $changes is judged only when sound and complete',
+  ({ publish, remove, problems, editionProblems }) => {
+    const judged = judgeChanges(
+      { scopeId: `story:${ID}`, actorId: ID },
+      { collectionId: ID, operationId: ID, baseEdition: 1 },
+      { changes: { publish, remove }, expected: [] },
+      new Map(),
+    );
+
+    expect(judged.problems.map((p) => p.code)).toStrictEqual(problems);
+    expect(judged.editionProblems.map((p) => p.code)).toStrictEqual(
+      editionProblems,
+    );
+  },
+);

@@ -1,4 +1,4 @@
-import type { LibraryChanges } from '../../library/library.types.js';
+import type { LibraryChanges } from '@offscreen/library';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 
 /** The changes a proposal asks of the Library, with the text of each file it publishes. */

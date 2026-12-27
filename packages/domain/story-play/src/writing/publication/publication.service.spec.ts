@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { PublishOutcome } from '../../attempts/attempt.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
-import { LibraryCommitService } from './library-commit.service.js';
 import { PublicationService } from './publication.service.js';
 import { SubmissionCheckService } from './submission-check.service.js';
 import {
@@ -34,7 +33,7 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     parts.store,
     parts.workspace,
     parts.library,
-    parts.managed,
+    parts.changes,
     parts.access,
   );
   const service = new PublicationService(
@@ -58,7 +57,7 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     parts.records,
     parts.store,
     submission,
-    new LibraryCommitService(submission, parts.managed),
+    parts.changes,
     parts.access,
   );
   const outcome = await service
@@ -209,6 +208,14 @@ it('SP-81 a passage is published with the Library edition that was committed', a
   });
   assert.deepEqual(outcome, { state: 'published', passage: 1 });
   assert.equal(Reflect.get(Object(saved[0]), 'libraryEdition'), 4);
+});
+
+it('SP-296 a proposal that changes nothing is published with the edition the Library stands at', async () => {
+  const { saved, outcome } = await publish({
+    commit: { kind: 'no_op', replayed: false },
+  });
+  assert.deepEqual(outcome, { state: 'published', passage: 1 });
+  assert.equal(Reflect.get(Object(saved[0]), 'libraryEdition'), 3);
 });
 
 it('SP-81 a Library edition that was not committed saves no passage', async () => {
