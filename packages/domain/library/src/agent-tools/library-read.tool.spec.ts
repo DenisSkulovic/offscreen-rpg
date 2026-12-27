@@ -1,4 +1,4 @@
-// Specification: `library_read` (SP-54, SP-55, SP-232).
+// Specification: `library_read` (LIB-21, LIB-27, LIB-28).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { LibraryReadTool } from './library-read.tool.js';
@@ -21,7 +21,7 @@ function reading(text: string) {
   return { asked, tool };
 }
 
-it('SP-232 SP-55 answers one page of the version asked for, with where the rest starts, and the offset reads on', async () => {
+it('LIB-21 LIB-27 answers one page of the version asked for, with where the rest starts, and the offset reads on', async () => {
   const { asked, tool } = reading(`${'a'.repeat(10_000)}rest`);
   const { binding, call } = await bound(tool);
   assert.equal(binding.name, 'library_read');
@@ -48,7 +48,7 @@ it('SP-232 SP-55 answers one page of the version asked for, with where the rest 
   assert.deepEqual(asked[0], [toolScope, input]);
 });
 
-it('SP-232 a page never ends inside a character', async () => {
+it('LIB-27 a page never ends inside a character', async () => {
   const text = `a${'\u{1F600}'.repeat(5000)}`;
   const { call } = await bound(reading(text).tool);
   assert.deepEqual(await call({ path: 'a.md' }), {
@@ -62,7 +62,7 @@ it('SP-232 a page never ends inside a character', async () => {
   });
 });
 
-it('SP-54 refuses a blank or over-long path, an over-long version and a negative offset before anything is read', async () => {
+it('LIB-28 refuses a blank or over-long path, an over-long version and a negative offset before anything is read', async () => {
   const { asked, tool } = reading('text');
   const { call } = await bound(tool);
   for (const refused of [

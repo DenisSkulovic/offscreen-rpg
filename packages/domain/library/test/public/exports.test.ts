@@ -1,20 +1,81 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import * as root from '@offscreen/library';
+import * as agentTools from '@offscreen/library/agent-tools';
 import { reading } from '../fixtures/editions.js';
 
 // Post-build check of the public surface through the package's own export map.
 
-test('LIB-14 the root exposes exactly the factory and the two rules', () => {
-  assert.deepEqual(Object.keys(root).sort(), [
-    'allowRead',
-    'chooseVersion',
-    'createLibraryServices',
-  ]);
+test('LIB-14 the root exposes exactly the factory', () => {
+  assert.deepEqual(Object.keys(root).sort(), ['createLibraryServices']);
 });
 
 test('LIB-14 the factory gives the service `reading`', () => {
   assert.deepEqual(Object.keys(root.createLibraryServices(reading)), [
     'reading',
   ]);
+});
+
+test('LIB-29 `./agent-tools` exposes exactly the factory of the tools', () => {
+  assert.deepEqual(Object.keys(agentTools), ['createLibraryTools']);
+});
+
+const argumentsOf = z.object({
+  properties: z.record(
+    z.string(),
+    z.object({ description: z.string().optional() }),
+  ),
+});
+
+const unasked = () => {
+  throw new Error('building a definition asked a dependency');
+};
+
+/** The bindings of the four tools; building them reads nothing. */
+const bindTools = async () => {
+  const tools = agentTools.createLibraryTools(
+    {
+      listDocumentsByPathAt: unasked,
+      readDocumentAt: unasked,
+    },
+    { searchDocumentsAt: unasked },
+    { findDocument: unasked, findEditionVersions: unasked },
+    { inSnapshot: unasked },
+  );
+  const scope = {
+    own: { collectionId: 'library', edition: 0 },
+    references: [],
+  };
+  const bindings = await Promise.all(tools.map((tool) => tool.bind(scope)));
+  return bindings.flat();
+};
+
+test('LIB-17 the tools are the list, the search, the read and the history, each a read', async () => {
+  const bindings = await bindTools();
+
+  assert.deepEqual(
+    bindings.map(({ name, kind }) => [name, kind]),
+    [
+      ['library_list', 'read'],
+      ['library_search', 'read'],
+      ['library_read', 'read'],
+      ['library_history', 'read'],
+    ],
+  );
+});
+
+test('LIB-25 every field of every tool is described', async () => {
+  const bindings = await bindTools();
+
+  const fields = bindings.flatMap(({ name, definition }) =>
+    Object.entries(
+      argumentsOf.parse(z.toJSONSchema(definition.inputSchema)).properties,
+    ).map(([field, { description }]) => [`${name}.${field}`, description]),
+  );
+  assert.equal(fields.length, 11);
+  assert.deepEqual(
+    fields.filter(([, description]) => !description),
+    [],
+  );
 });

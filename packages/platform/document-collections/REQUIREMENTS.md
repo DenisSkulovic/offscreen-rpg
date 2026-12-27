@@ -10,7 +10,7 @@
 A generic store of versioned document collections, independent of any transport.
 It holds ordinary collections, which people create, share, publish and copy, and managed ones, which a package keeps for something of its own.
 Today each story has a managed one, its [Library](../../../docs/product/storyteller/library-and-workbench.md#the-library), and adopts editions of ordinary ones as reference material.
-Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-play` (publication, exact reads, search, grep, the filesystem view), `@offscreen/library` (the reads of an edition), the API (catalogue and member reads), `@offscreen/stories-web` (`./schemas`), `tools/db-migrations` (`./db`).
+Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-play` (publication, exact reads, search, grep, the filesystem view), `@offscreen/library` (the reads of an edition and the Storyteller's search), the API (catalogue and member reads), `@offscreen/stories-web` (`./schemas`), `tools/db-migrations` (`./db`).
 
 ## Promises
 

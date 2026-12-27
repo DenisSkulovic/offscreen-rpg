@@ -114,15 +114,20 @@ export const reading: LibraryReading = {
         ? pageOf(liveAt(ref.collectionId, ref.edition), afterPath, limit)
         : gone,
     ),
-  listDocumentsByPathAt: (_tx, { ref, path }) =>
+  listDocumentsByPathAt: (
+    _tx,
+    { ref, path, pathPrefix = '', afterPath, limit = 2 },
+  ) =>
     settled(
       ref.collectionId in LIBRARIES
         ? pageOf(
             liveAt(ref.collectionId, ref.edition).filter(
-              (d) => d.path === path,
+              (d) =>
+                d.path.startsWith(pathPrefix) &&
+                (path === undefined || d.path === path),
             ),
-            undefined,
-            1,
+            afterPath,
+            limit,
           )
         : gone,
     ),

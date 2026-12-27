@@ -3,10 +3,13 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import { z } from 'zod';
-import { PATHS_INPUT_BYTES } from '../story/story-limits.types.js';
-import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
 import { libraryArgument } from './library-list.tool.js';
-import type { StorytellerLibraryService } from './storyteller-library.service.js';
+import type { LibraryToolsService } from './library-tools.service.js';
+import {
+  CALL_INPUT_BYTES,
+  type LibraryTool,
+  type LibraryToolScope,
+} from './library-tools.types.js';
 
 const searchOutput = z.object({
   matches: z.array(
@@ -20,16 +23,13 @@ const searchOutput = z.object({
   incomplete: z.literal(true).optional(),
 });
 
-/** `library_search` (SP-56). */
-export class LibrarySearchTool implements StoryTool {
+/** `library_search` (LIB-24). */
+export class LibrarySearchTool implements LibraryTool {
   constructor(
-    private readonly library: Pick<
-      StorytellerLibraryService,
-      'searchDocuments'
-    >,
+    private readonly library: Pick<LibraryToolsService, 'searchDocuments'>,
   ) {}
 
-  bind(scope: ToolScope): Promise<LocalToolBinding[]> {
+  bind(scope: LibraryToolScope): Promise<LocalToolBinding[]> {
     return Promise.resolve([
       bindLocalTool(
         {
@@ -46,7 +46,7 @@ export class LibrarySearchTool implements StoryTool {
             library: libraryArgument,
           }),
           outputSchema: searchOutput,
-          maxInputBytes: PATHS_INPUT_BYTES,
+          maxInputBytes: CALL_INPUT_BYTES,
           maxOutputBytes: 32 * 1024,
         },
         (input) => this.library.searchDocuments(scope, input),

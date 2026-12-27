@@ -6,6 +6,7 @@ import {
   RECONCILIATION_BUDGET_MS,
   type ModelExecutionServices,
 } from '@offscreen/model-execution';
+import { createLibraryTools } from '@offscreen/library/agent-tools';
 import type { AttemptService } from './attempts/attempt.service.js';
 import { IllustrationAnswerService } from './illustrations/illustration-answer.service.js';
 import type { IllustrationService } from './illustrations/illustration.service.js';
@@ -13,11 +14,6 @@ import type { StoryPlayConfig } from './story-play-config.types.js';
 import type { StoryHostClient } from './story/story-host.client.js';
 import { BriefingRepository } from './writing/briefing/briefing.repository.js';
 import { BriefingService } from './writing/briefing/briefing.service.js';
-import { LibraryHistoryTool } from './library/library-history.tool.js';
-import { LibraryListTool } from './library/library-list.tool.js';
-import { StorytellerLibraryService } from './library/storyteller-library.service.js';
-import { LibraryReadTool } from './library/library-read.tool.js';
-import { LibrarySearchTool } from './library/library-search.tool.js';
 import { PassageReadTool } from './writing/publication/passage-read.tool.js';
 import { SubmitTool } from './writing/publication/submit.tool.js';
 import { ToolCallRepository } from './writing/turn/tool-calls/tool-call.repository.js';
@@ -176,18 +172,14 @@ function createToolCalls(
   db: StoryPlayConfig['db'],
   { attempts, publication, submission, workspace, host }: WritingParts,
 ) {
-  const storytellerLibrary = new StorytellerLibraryService(
-    content.reading,
-    content.search,
-    libraryReading,
-    access,
-  );
   return new ToolCallService(
     [
-      new LibraryListTool(storytellerLibrary),
-      new LibrarySearchTool(storytellerLibrary),
-      new LibraryReadTool(storytellerLibrary),
-      new LibraryHistoryTool(storytellerLibrary),
+      ...createLibraryTools(
+        content.reading,
+        content.search,
+        libraryReading,
+        access,
+      ),
       new PassageReadTool(publication),
       new FileTool(workspace, profiles, db),
       new SubmitTool(submission, attempts),

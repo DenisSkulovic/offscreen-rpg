@@ -3,11 +3,14 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import { z } from 'zod';
-import { PATHS_INPUT_BYTES } from '../story/story-limits.types.js';
-import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
-import type { StorytellerLibraryService } from './storyteller-library.service.js';
+import type { LibraryToolsService } from './library-tools.service.js';
+import {
+  CALL_INPUT_BYTES,
+  type LibraryTool,
+  type LibraryToolScope,
+} from './library-tools.types.js';
 
-/** SP-229: the arguments the Library tools share. */
+/** LIB-25: the argument the Library tools share. */
 export const libraryArgument = z
   .string()
   .max(200)
@@ -21,13 +24,13 @@ const listOutput = z.object({
   next: z.string().optional(),
 });
 
-/** `library_list` (SP-54, SP-55). */
-export class LibraryListTool implements StoryTool {
+/** `library_list` (LIB-20). */
+export class LibraryListTool implements LibraryTool {
   constructor(
-    private readonly library: Pick<StorytellerLibraryService, 'listDocuments'>,
+    private readonly library: Pick<LibraryToolsService, 'listDocuments'>,
   ) {}
 
-  bind(scope: ToolScope): Promise<LocalToolBinding[]> {
+  bind(scope: LibraryToolScope): Promise<LocalToolBinding[]> {
     return Promise.resolve([
       bindLocalTool(
         {
@@ -51,7 +54,7 @@ export class LibraryListTool implements StoryTool {
               .optional(),
           }),
           outputSchema: listOutput,
-          maxInputBytes: PATHS_INPUT_BYTES,
+          maxInputBytes: CALL_INPUT_BYTES,
           maxOutputBytes: 32 * 1024,
         },
         (input) => this.library.listDocuments(scope, input),

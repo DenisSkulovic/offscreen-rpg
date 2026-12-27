@@ -1,5 +1,5 @@
 // Fakes of the Library's documents and passages, for the specs of both Library services.
-import type { LibraryReading } from '@offscreen/library';
+import type { createLibraryServices } from '@offscreen/library';
 import type { LibraryService } from '../../src/library/library.service.js';
 
 /** A version of a document: what the edition it began at wrote. */
@@ -75,7 +75,7 @@ const pageOf = (documents: readonly Version[], after: string | undefined) => {
   };
 };
 
-export const reading: LibraryReading = {
+export const reading: Parameters<typeof createLibraryServices>[0] = {
   listDocumentsAt: (_tx, { ref, afterPath }) =>
     settled(
       ref.collectionId in LIBRARIES

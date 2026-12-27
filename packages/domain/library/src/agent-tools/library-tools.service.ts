@@ -1,42 +1,41 @@
 import type { Tx } from '@offscreen/db';
 import type { EditionRef } from '@offscreen/document-collections';
-import {
-  allowRead,
-  chooseVersion,
-  type LibraryReading,
-  type LibraryReadingService,
-} from '@offscreen/library';
-import type { StoryAccessService } from '../story/story-access.service.js';
-import { refuse } from '../tools/tool-refusal.rules.js';
-import { chooseLibrary } from './library.rules.js';
-import type { LibraryScope, LibrarySearch } from './library.types.js';
+import { allowRead, chooseVersion } from '../reading/library-reading.rules.js';
+import type { LibraryReadingService } from '../reading/library-reading.service.js';
+import { chooseLibrary, refuse } from './library-tools.rules.js';
+import type {
+  LibraryDocumentReading,
+  LibrarySearch,
+  LibrarySnapshot,
+  LibraryToolScope,
+} from './library-tools.types.js';
 
 const PAGE = 50;
 const SEARCH_LIMIT = 20;
 
-/** The reads of a story's Libraries the Storyteller's tools ask for, as of the step's base. */
-export class StorytellerLibraryService {
+/** Answers the four tools of a Library, each call over one state of the Libraries of its scope. */
+export class LibraryToolsService {
   constructor(
-    private readonly reading: LibraryReading,
+    private readonly documents: LibraryDocumentReading,
     private readonly search: LibrarySearch,
-    private readonly library: Pick<
+    private readonly reading: Pick<
       LibraryReadingService,
       'findDocument' | 'findEditionVersions'
     >,
-    private readonly access: Pick<StoryAccessService, 'inSnapshot'>,
+    private readonly snapshot: LibrarySnapshot,
   ) {}
 
-  /** The Storyteller's listing by path (SP-55). */
+  /** The listing by path (LIB-20). */
   async listDocuments(
-    scope: LibraryScope,
+    scope: LibraryToolScope,
     input: {
       readonly library?: string | undefined;
       readonly prefix?: string | undefined;
       readonly cursor?: string | undefined;
     },
   ) {
-    return await this.access.inSnapshot(async (tx) => {
-      const page = await this.reading.listDocumentsByPathAt(tx, {
+    return await this.snapshot.inSnapshot(async (tx) => {
+      const page = await this.documents.listDocumentsByPathAt(tx, {
         ref: this.requireLibrary(scope, input.library),
         limit: PAGE,
         authorize: allowRead,
@@ -58,30 +57,26 @@ export class StorytellerLibraryService {
     });
   }
 
-  /** A document's text at the step's base, or at an earlier version of it. */
+  /** A document's text at the edition of the scope, or at an earlier version of it. */
   async readDocument(
-    scope: LibraryScope,
+    scope: LibraryToolScope,
     input: {
       readonly path: string;
       readonly library?: string | undefined;
       readonly version?: string | undefined;
     },
   ) {
-    return await this.access.inSnapshot(async (tx) => {
+    return await this.snapshot.inSnapshot(async (tx) => {
       const ref = this.requireLibrary(scope, input.library);
       const current = await this.requireDocument(tx, ref, input.path);
       const chosen =
         input.version === undefined
           ? undefined
           : (chooseVersion(
-              await this.requireStorytellerVersions(
-                tx,
-                ref,
-                current.documentId,
-              ),
+              await this.requireVersions(tx, ref, current.documentId),
               input.version,
             ) ?? refuse('not-found'));
-      const read = await this.reading.readDocumentAt(tx, {
+      const read = await this.documents.readDocumentAt(tx, {
         ref:
           chosen === undefined
             ? ref
@@ -97,10 +92,10 @@ export class StorytellerLibraryService {
   }
 
   async searchDocuments(
-    scope: LibraryScope,
+    scope: LibraryToolScope,
     input: { readonly query: string; readonly library?: string | undefined },
   ) {
-    return await this.access.inSnapshot(async (tx) => {
+    return await this.snapshot.inSnapshot(async (tx) => {
       const ref = this.requireLibrary(scope, input.library);
       const result = await this.search.searchDocumentsAt(tx, ref, {
         query: input.query,
@@ -122,19 +117,15 @@ export class StorytellerLibraryService {
     });
   }
 
-  /** The versions of a document up to the step's base, oldest first. */
+  /** The versions of a document up to the edition of the scope, oldest first. */
   async readVersions(
-    scope: LibraryScope,
+    scope: LibraryToolScope,
     input: { readonly path: string; readonly library?: string | undefined },
   ) {
-    return await this.access.inSnapshot(async (tx) => {
+    return await this.snapshot.inSnapshot(async (tx) => {
       const ref = this.requireLibrary(scope, input.library);
       const current = await this.requireDocument(tx, ref, input.path);
-      const versions = await this.requireStorytellerVersions(
-        tx,
-        ref,
-        current.documentId,
-      );
+      const versions = await this.requireVersions(tx, ref, current.documentId);
       return {
         versions: versions.map((v) => ({
           version: v.versionId,
@@ -146,24 +137,23 @@ export class StorytellerLibraryService {
     });
   }
 
-  private requireLibrary(scope: LibraryScope, library?: string): EditionRef {
+  private requireLibrary(
+    scope: LibraryToolScope,
+    library?: string,
+  ): EditionRef {
     return chooseLibrary(scope, library) ?? refuse('unknown-library');
   }
 
   /** The document at an exact path as of the edition, or a refusal. */
   private async requireDocument(tx: Tx, ref: EditionRef, path: string) {
     return (
-      (await this.library.findDocument(tx, ref, path)) ?? refuse('not-found')
+      (await this.reading.findDocument(tx, ref, path)) ?? refuse('not-found')
     );
   }
 
-  private async requireStorytellerVersions(
-    tx: Tx,
-    ref: EditionRef,
-    documentId: string,
-  ) {
+  private async requireVersions(tx: Tx, ref: EditionRef, documentId: string) {
     return (
-      (await this.library.findEditionVersions(tx, ref, documentId)) ??
+      (await this.reading.findEditionVersions(tx, ref, documentId)) ??
       refuse('not-found')
     );
   }

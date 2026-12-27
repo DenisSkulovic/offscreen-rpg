@@ -8,7 +8,7 @@
 ## Purpose
 
 Agents lets a package give a model a bounded task: steps of the model take turns with calls of the tools that the package allows, within limits that it sets, until the work is finished or stopped, and the package gets a truthful outcome.
-Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools and the size of its next input) and `@offscreen/model-execution` (the form of a step's request and answer).
+Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools and the size of its next input), `@offscreen/library` (the Library's tools) and `@offscreen/model-execution` (the form of a step's request and answer).
 
 ## Promises
 
