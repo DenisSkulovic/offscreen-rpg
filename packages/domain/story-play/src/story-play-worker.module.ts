@@ -13,6 +13,7 @@ import type { StoryPlayConfig } from './story-play-config.types.js';
 import type { StoryHostClient } from './story/story-host.client.js';
 import { BriefingRepository } from './writing/briefing/briefing.repository.js';
 import { BriefingService } from './writing/briefing/briefing.service.js';
+import { DocumentClassRepository } from './library/document-class.repository.js';
 import { LibraryHistoryTool } from './library/library-history.tool.js';
 import { LibraryListTool } from './library/library-list.tool.js';
 import { StorytellerLibraryService } from './library/storyteller-library.service.js';
@@ -25,6 +26,7 @@ import { ToolCallService } from './writing/turn/tool-calls/tool-call.service.js'
 import { FileTool } from './writing/turn/workspace/file.tool.js';
 import { WorkspaceRepository } from './writing/turn/workspace/workspace.repository.js';
 import { WorkspaceService } from './writing/turn/workspace/workspace.service.js';
+import { LibraryCommitService } from './writing/publication/library-commit.service.js';
 import { PublicationRepository } from './writing/publication/publication.repository.js';
 import { PublicationService } from './writing/publication/publication.service.js';
 import { SubmissionCheckService } from './writing/publication/submission-check.service.js';
@@ -109,8 +111,9 @@ function createPublication(
     texts,
     access,
   );
+  const classes = new DocumentClassRepository();
   const submission = new SubmissionCheckService(
-    records,
+    classes,
     texts,
     workspace,
     library,
@@ -122,7 +125,7 @@ function createPublication(
     records,
     texts,
     submission,
-    content.managed,
+    new LibraryCommitService(submission, classes, content.managed),
     access,
   );
   return { workspace, submission, publication };
