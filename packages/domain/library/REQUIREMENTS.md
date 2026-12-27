@@ -32,10 +32,8 @@ Consumers: `@offscreen/story-play` (participants' reads, the check of a proposal
 | `reading.readVersion`, `findEditionVersions`              | methods  | LIB-9, LIB-10  |
 | `reading.findDocument`, `reading.readText`                | methods  | LIB-11, LIB-12 |
 | `reading.readChanges`                                     | method   | LIB-13         |
-| `LibraryReading`: what is read of an edition              | type     | LIB-14         |
 | `LiveDocument`, `PublishedChanges`: what the reads answer | types    | LIB-7, LIB-13  |
 | `./agent-tools`: `createLibraryTools`, the four tools     | function | LIB-17, LIB-29 |
-| `LibraryTool`, `LibraryToolScope`, `LibrarySnapshot`      | types    | LIB-18, LIB-19 |
 
 ### Errors
 
@@ -98,7 +96,7 @@ The **scope** of a tool is the Libraries it is bound to: one of its own, and ref
 - **LIB-17** `createLibraryTools` gives the tools `library_list`, `library_search`, `library_read` and `library_history`, in this order, each a read.
   The order is what a model is told of them. (for LIB-P4)
 - **LIB-18** A call reads the own Library of its scope, unless it names a reference by collection id or alias; any other name is refused `unknown-library` before anything is read. (for LIB-P2, LIB-P4)
-- **LIB-19** Each call answers of the edition its scope names for that Library, in one snapshot that the caller's `LibrarySnapshot` gives it: nothing published later, and nothing of a Library outside the scope. (for LIB-P1, LIB-P2)
+- **LIB-19** Each call answers of the edition its scope names for that Library, in one snapshot that the caller gives it: nothing published later, and nothing of a Library outside the scope. (for LIB-P1, LIB-P2)
 - **LIB-20** `library_list` lists the documents by path, at most 50 a page, each with its path and version; a prefix narrows the listing, and while more remain the answer names the last path, which the next call gives as its cursor.
   That list is not the one of LIB-4: the model reads paths anyway. (for LIB-P3, LIB-P4)
 - **LIB-21** `library_read` gives the document at an exact path, its text and version; a version from its history reads that earlier one. (for LIB-P4)
