@@ -12,9 +12,9 @@ export interface HitPage {
 }
 
 /**
- * Indexed editions only: the live versions joined to their search chunks, the best chunk of each document, and the next page in the order
- * (score descending, path, document id). The chunk's text and the newlines before it are read
- * for the returned page alone.
+ * Indexed editions only: the live versions joined to their search chunks, the best chunk of each
+ * document, and the next page in the order (score descending, path, document id). The chunk's
+ * text and the newlines before it are read for the returned page alone.
  */
 export function buildContentStatement(
   ref: EditionRef,

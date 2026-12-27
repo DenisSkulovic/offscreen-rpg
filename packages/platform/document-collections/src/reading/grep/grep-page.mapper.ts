@@ -19,7 +19,7 @@ type PageBuilder = Pick<Tx, 'select'>;
 type Counted = ReturnType<typeof pageWindow>;
 
 /**
- * Where-clause of the candidate query: edition scope, optional path scope
+ * Where-clause of the candidate query: edition scope, optional path scope,
  * and (only when narrowable) the PostgreSQL regex over the whole body. Narrowing reads
  * `collection_search_text`, so it exists only for an indexed edition.
  */
