@@ -19,13 +19,18 @@ const foreign = ({ observability, phoenix }: DockerState) => {
   phoenix.directory = '/elsewhere';
 };
 
-test.each(['observability', 'phoenix'] as const)(
-  'DEV-8 a group created from another directory is refused before Compose: %s',
-  async (service) => {
+test.each([
+  ['observability', 'up'],
+  ['observability', 'stop'],
+  ['phoenix', 'up'],
+  ['phoenix', 'stop'],
+] as const)(
+  'DEV-8 a group created from another directory is refused before Compose: %s %s',
+  async (service, action) => {
     const launcher = await createLauncher();
     launcher.setup(service);
     await launcher.refuses(
-      ['service', service, 'stop'],
+      ['service', service, action],
       /not confirmed as this checkout's/,
       { docker: foreign },
     );
