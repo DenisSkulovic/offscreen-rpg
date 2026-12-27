@@ -101,7 +101,7 @@ export function createStoryPlayWorkerServices(
 /** A step's files, the check of a submission over them and its publication. */
 function createPublication(
   { db, clock }: StoryPlayConfig,
-  { texts, library, content, access }: SharedServices,
+  { texts, libraryReading, content, access }: SharedServices,
   attempts: AttemptService,
 ) {
   const records = new PublicationRepository(db, clock);
@@ -113,7 +113,7 @@ function createPublication(
   const submission = new SubmissionCheckService(
     texts,
     workspace,
-    library,
+    libraryReading,
     content.managed,
     access,
   );
@@ -172,14 +172,14 @@ function createWriting(
 
 /** The Storyteller's tools, in the order it is told of them. */
 function createToolCalls(
-  { access, content, library, profiles, texts }: SharedServices,
+  { access, content, libraryReading, profiles, texts }: SharedServices,
   db: StoryPlayConfig['db'],
   { attempts, publication, submission, workspace, host }: WritingParts,
 ) {
   const storytellerLibrary = new StorytellerLibraryService(
     content.reading,
     content.search,
-    library,
+    libraryReading,
     access,
   );
   return new ToolCallService(

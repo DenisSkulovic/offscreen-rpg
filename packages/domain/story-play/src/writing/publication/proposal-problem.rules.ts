@@ -1,10 +1,10 @@
 // SP-61, SP-62: what a proposal names wrongly, decided from facts already read.
+import type { LiveDocument } from '@offscreen/library';
 import { toManager } from '../../library/library-change.mapper.js';
 import {
   findChangeProblems,
   findEditionProblems,
 } from '../../library/library-change.rules.js';
-import type { LiveDocument } from '../../library/library.types.js';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
 import { toChangeWords, toEditionWords } from './library-problem.rules.js';

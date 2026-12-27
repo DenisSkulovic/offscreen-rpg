@@ -1,14 +1,15 @@
 import type { Tx } from '@offscreen/db';
 import type { EditionRef } from '@offscreen/document-collections';
+import {
+  allowRead,
+  chooseVersion,
+  type LibraryReading,
+  type LibraryReadingService,
+} from '@offscreen/library';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import { refuse } from '../tools/tool-refusal.rules.js';
-import { allowRead, chooseLibrary, chooseVersion } from './library.rules.js';
-import type { LibraryService } from './library.service.js';
-import type {
-  LibraryReading,
-  LibraryScope,
-  LibrarySearch,
-} from './library.types.js';
+import { chooseLibrary } from './library.rules.js';
+import type { LibraryScope, LibrarySearch } from './library.types.js';
 
 const PAGE = 50;
 const SEARCH_LIMIT = 20;
@@ -19,7 +20,7 @@ export class StorytellerLibraryService {
     private readonly reading: LibraryReading,
     private readonly search: LibrarySearch,
     private readonly library: Pick<
-      LibraryService,
+      LibraryReadingService,
       'findDocument' | 'findEditionVersions'
     >,
     private readonly access: Pick<StoryAccessService, 'inSnapshot'>,

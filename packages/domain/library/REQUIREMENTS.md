@@ -88,9 +88,9 @@ None: the package reads no setting; what it reads arrives with each call.
 
 Library is one service ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
-| Service                             | Responsible for                           | Statements                     | May call | Not its job                                    |
-| ----------------------------------- | ----------------------------------------- | ------------------------------ | -------- | ---------------------------------------------- |
-| `LibraryReadingService` (not built) | Reads a Library as it stood at an edition | LIB-1, LIB-4 to LIB-13, LIB-15 | none     | Who may read, and which edition a reader is at |
+| Service                 | Responsible for                           | Statements                     | May call | Not its job                                    |
+| ----------------------- | ----------------------------------------- | ------------------------------ | -------- | ---------------------------------------------- |
+| `LibraryReadingService` | Reads a Library as it stood at an edition | LIB-1, LIB-4 to LIB-13, LIB-15 | none     | Who may read, and which edition a reader is at |
 
 These statements hold for the package as a whole: LIB-2 and LIB-16 (what every read does), LIB-3 (the rules it exports) and LIB-14 (the public surface).
 
@@ -103,13 +103,13 @@ Library is exactly these files ([what this section is](../../../.agents/rules/se
 | `reading/` | The reads of one edition    | none            |
 | `./`       | The public entry and wiring | every folder    |
 
-| File                                             | Its job                                                                                                         | Must not hold                                                    |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `index.ts` (not built)                           | The public surface of the package (LIB-14).                                                                     | Any logic                                                        |
-| `library.module.ts` (not built)                  | Creates the package's services over the Document Collections reads it is given.                                 | Creating Document Collections (the application that wires it)    |
-| `reading/library-reading.service.ts` (not built) | `LibraryReadingService`: the pages, documents, versions, texts and changes of an edition.                       | Which edition a reader is at (Story Play)                        |
-| `reading/library-reading.rules.ts` (not built)   | The version a read asks for, whether a version is live at an edition, a page of changes and the pass of a read. | Reading anything (`reading/library-reading.service.ts`)          |
-| `reading/library-reading.types.ts` (not built)   | Declares what is read of Document Collections and what the reads answer.                                        | Shapes a browser parses (Story Play's `schemas/reads.schema.ts`) |
+| File                                 | Its job                                                                                                         | Must not hold                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `index.ts`                           | The public surface of the package (LIB-14).                                                                     | Any logic                                                        |
+| `library.module.ts`                  | Creates the package's services over the Document Collections reads it is given.                                 | Creating Document Collections (the application that wires it)    |
+| `reading/library-reading.service.ts` | `LibraryReadingService`: the pages, documents, versions, texts and changes of an edition.                       | Which edition a reader is at (Story Play)                        |
+| `reading/library-reading.rules.ts`   | The version a read asks for, whether a version is live at an edition, a page of changes and the pass of a read. | Reading anything (`reading/library-reading.service.ts`)          |
+| `reading/library-reading.types.ts`   | Declares what is read of Document Collections and what the reads answer.                                        | Shapes a browser parses (Story Play's `schemas/reads.schema.ts`) |
 
 ## Owned data
 

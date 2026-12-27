@@ -1,6 +1,6 @@
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
-import type { LibraryService } from '../../library/library.service.js';
+import type { LibraryReadingService } from '@offscreen/library';
 import type { SpendingService } from '../../spending/spending.service.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
@@ -54,7 +54,7 @@ export class InspectionService implements StoryListener {
       'readTexts' | 'isScopeErased'
     >,
     private readonly spending: Pick<SpendingService, 'readOperation'>,
-    private readonly library: Pick<LibraryService, 'readChanges'>,
+    private readonly library: Pick<LibraryReadingService, 'readChanges'>,
     /** The developers (user ids) who may inspect. */
     private readonly allowlist: readonly string[],
   ) {}

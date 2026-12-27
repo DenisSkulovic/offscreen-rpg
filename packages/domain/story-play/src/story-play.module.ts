@@ -3,6 +3,10 @@ import {
   type DocumentCollectionServices,
 } from '@offscreen/document-collections';
 import {
+  createLibraryServices,
+  type LibraryReadingService,
+} from '@offscreen/library';
+import {
   createModelExecutionServices,
   type ModelExecutionServices,
 } from '@offscreen/model-execution';
@@ -41,6 +45,9 @@ export interface SharedServices {
   readonly texts: ReturnType<typeof createTextStore>;
   readonly access: StoryAccessService;
   readonly spending: SpendingService;
+  /** The reads of a Library edition, whoever asks. */
+  readonly libraryReading: LibraryReadingService;
+  /** A participant's reads of a story's Libraries, and the documents at hand. */
   readonly library: LibraryService;
   readonly illustrationRecords: IllustrationRepository;
 }
@@ -69,6 +76,7 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     stories.receipts,
     new StorySettingRepository(),
   );
+  const libraryReading = createLibraryServices(content.reading).reading;
   return {
     stories,
     profiles,
@@ -77,8 +85,9 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     texts,
     access,
     spending: new SpendingService(db, usage, modelExecution, access),
+    libraryReading,
     library: new LibraryService(
-      content.reading,
+      libraryReading,
       new LibraryRepository(),
       access,
     ),
@@ -139,6 +148,7 @@ export type StoryPlay = ReturnType<typeof createStoryPlay>;
 export function createStoryPlay(config: StoryPlayConfig) {
   const shared = createSharedServices(config);
   const { access, spending, library, stories, profiles, texts } = shared;
+  const { libraryReading } = shared;
   const progress = new ProgressService(access);
   const inspection =
     config.deployment === 'development'
@@ -147,7 +157,7 @@ export function createStoryPlay(config: StoryPlayConfig) {
           new InspectionRepository(config.db),
           texts,
           spending,
-          library,
+          libraryReading,
           config.inspectors ?? [],
         )
       : null;

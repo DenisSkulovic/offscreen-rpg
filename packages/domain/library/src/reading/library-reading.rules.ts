@@ -1,29 +1,51 @@
 import type { EditionChange } from '@offscreen/document-collections';
-import type { PublishedChanges } from './library-reading.types.js';
+import type {
+  PublishedChange,
+  PublishedChanges,
+} from './library-reading.types.js';
 
-const notBuilt = (): never => {
-  throw new Error('not built');
-};
-
+/** The version a read asks for in a history, oldest first: the latest when it names none. */
 export function chooseVersion<V extends { readonly versionId: string }>(
-  _versions: readonly V[],
-  _versionId?: string,
+  versions: readonly V[],
+  versionId?: string,
 ): V | undefined {
-  return notBuilt();
+  return versionId === undefined
+    ? versions.at(-1)
+    : versions.find((v) => v.versionId === versionId);
 }
 
+/** Whether a version that began at or before the edition had not ended by it. */
 export function isLiveAt(
-  _version: { readonly toEdition: number | null },
-  _edition: number,
+  version: { readonly toEdition: number | null },
+  edition: number,
 ): boolean {
-  return notBuilt();
+  return version.toEdition === null || version.toEdition > edition;
 }
 
+function toChangeKind(change: EditionChange): PublishedChange['kind'] {
+  if (change.before === null) {
+    return 'added';
+  }
+  return change.after === null ? 'removed' : 'replaced';
+}
+
+/** A page of an edition's changes, given one change past the page where more remain (LIB-13). */
 export function toPublishedChanges(
-  _changes: readonly EditionChange[],
-  _size: number,
+  changes: readonly EditionChange[],
+  size: number,
 ): PublishedChanges {
-  return notBuilt();
+  const page = changes.slice(0, size);
+  const items = page.map((c) => ({
+    documentId: c.documentId,
+    kind: toChangeKind(c),
+    before: c.before?.path ?? null,
+    after: c.after?.path ?? null,
+  }));
+  const last = page.at(-1);
+  return changes.length > size && last !== undefined
+    ? { items, next: last.documentId }
+    : { items };
 }
 
-export const allowRead = (): Promise<void> => notBuilt();
+/** Document Collections' authorization of a read the caller has already authorized. */
+export const allowRead = (): Promise<void> => Promise.resolve();

@@ -4,9 +4,8 @@ import type {
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
+import type { LibraryReadingService, LiveDocument } from '@offscreen/library';
 import { toManager } from '../../library/library-change.mapper.js';
-import type { LibraryService } from '../../library/library.service.js';
-import type { LiveDocument } from '../../library/library.types.js';
 import { checkProposal } from '../../schemas/proposal.rules.js';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
@@ -60,7 +59,10 @@ export class SubmissionCheckService {
   constructor(
     private readonly texts: Pick<TextStoreService, 'readTexts'>,
     private readonly workspace: Pick<WorkspaceService, 'listLive'>,
-    private readonly library: Pick<LibraryService, 'listLive' | 'readText'>,
+    private readonly library: Pick<
+      LibraryReadingService,
+      'listLive' | 'readText'
+    >,
     private readonly managed: Pick<
       DocumentCollectionServices['managed'],
       'readCurrentEdition'

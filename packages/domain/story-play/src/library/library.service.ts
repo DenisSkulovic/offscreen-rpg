@@ -1,8 +1,6 @@
 import type { Tx } from '@offscreen/db';
-import type {
-  DocumentHistoryVersion,
-  EditionRef,
-} from '@offscreen/document-collections';
+import type { EditionRef } from '@offscreen/document-collections';
+import type { LibraryReadingService } from '@offscreen/library';
 import type { StepContext } from '@offscreen/storyteller';
 import { pathsSchema } from '../story/stored.schema.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
@@ -13,32 +11,24 @@ import {
   type Refusal,
 } from '../story/story-play.types.js';
 import type { LibraryRepository } from './library.repository.js';
-import {
-  allowRead,
-  chooseVersion,
-  isLiveAt,
-  placeVersions,
-  toPublishedChanges,
-} from './library.rules.js';
+import { placeVersions } from './library.rules.js';
 import type {
   LibraryDocument,
   LibraryEntry,
-  LibraryReading,
   LibraryVersion,
-  LiveDocument,
   PassageAt,
   PassageLibrary,
-  PublishedChanges,
 } from './library.types.js';
-
-const PAGE = 50;
 
 type AtHand = StepContext['atHand'][number];
 
-/** A participant's reads of a story's Libraries, and the plain reads of an edition. */
+/** A participant's reads of a story's Libraries as of a passage, and a passage's documents at hand. */
 export class LibraryService {
   constructor(
-    private readonly reading: LibraryReading,
+    private readonly library: Pick<
+      LibraryReadingService,
+      'listPage' | 'findEditionVersions' | 'readVersion' | 'readText'
+    >,
     private readonly records: Pick<LibraryRepository, keyof LibraryRepository>,
     private readonly access: Pick<
       StoryAccessService,
@@ -71,15 +61,13 @@ export class LibraryService {
       if (library === undefined) {
         return NOT_FOUND;
       }
-      const versions = await this.listParticipantVersions(
+      const read = await this.library.readVersion(
         tx,
-        library,
+        library.ref,
         at.documentId,
+        at.versionId,
       );
-      const chosen = chooseVersion(versions, at.versionId);
-      return chosen === undefined
-        ? NOT_FOUND
-        : await this.readVersion(tx, library.libraryId, at.documentId, chosen);
+      return read === undefined ? NOT_FOUND : { ...read, content: 'present' };
     });
   }
 
@@ -92,12 +80,12 @@ export class LibraryService {
       if (library === undefined) {
         return NOT_FOUND;
       }
-      const versions = await this.listParticipantVersions(
+      const versions = await this.library.findEditionVersions(
         tx,
-        library,
+        library.ref,
         at.documentId,
       );
-      if (versions.length === 0) {
+      if (versions === undefined || versions.length === 0) {
         return NOT_FOUND;
       }
       const passages = await this.records.listPassageEditions(tx, at.storyId);
@@ -126,99 +114,6 @@ export class LibraryService {
     });
   }
 
-  /** The live documents of an edition of a story's Library, by path. */
-  async listLive(tx: Tx, ref: EditionRef): Promise<Map<string, LiveDocument>> {
-    const live = new Map<string, LiveDocument>();
-    let afterPath: string | undefined;
-    do {
-      const page = await this.reading.listDocumentsAt(tx, {
-        ref,
-        ...(afterPath === undefined ? {} : { afterPath }),
-        authorize: allowRead,
-      });
-      if (page.kind !== 'ok') {
-        throw new Error('the story Library edition is missing');
-      }
-      for (const d of page.documents) {
-        const { documentId, versionId, digest } = d;
-        live.set(d.path, { documentId, versionId, digest });
-      }
-      afterPath = page.nextAfterPath;
-    } while (afterPath !== undefined);
-    return live;
-  }
-
-  /** The document at an exact path as of the edition, if there is one. */
-  async findDocument(tx: Tx, ref: EditionRef, path: string) {
-    const page = await this.reading.listDocumentsByPathAt(tx, {
-      ref,
-      path,
-      limit: 1,
-      authorize: allowRead,
-    });
-    return page.kind === 'ok' ? page.documents[0] : undefined;
-  }
-
-  /** The versions of a document up to the edition, oldest first: one history query per page. */
-  async findEditionVersions(
-    tx: Tx,
-    ref: EditionRef,
-    documentId: string,
-  ): Promise<DocumentHistoryVersion[] | undefined> {
-    const newestFirst: DocumentHistoryVersion[] = [];
-    let beforeEdition: number | undefined;
-    do {
-      const page = await this.reading.readDocumentHistory(tx, ref, documentId, {
-        authorize: allowRead,
-        beforeEdition,
-      });
-      if (page.kind !== 'ok') {
-        return undefined;
-      }
-      newestFirst.push(...page.versions);
-      beforeEdition = page.nextBeforeEdition;
-    } while (beforeEdition !== undefined);
-    return newestFirst.reverse();
-  }
-
-  /** The text at a path as of the edition: undefined without a document there, null when unreadable. */
-  async readText(
-    tx: Tx,
-    ref: EditionRef,
-    path: string,
-  ): Promise<string | null | undefined> {
-    const found = await this.findDocument(tx, ref, path);
-    if (found === undefined) {
-      return undefined;
-    }
-    const read = await this.reading.readDocumentAt(tx, {
-      ref,
-      documentId: found.documentId,
-      versionId: found.versionId,
-      authorize: allowRead,
-    });
-    return read.kind === 'ok' ? read.text : null;
-  }
-
-  /**
-   * The documents one edition changed (SP-147). Paths and ids only: bodies are never part of this
-   * read. Undefined when the edition does not exist.
-   */
-  async readChanges(
-    tx: Tx,
-    ref: EditionRef,
-    cursor?: string,
-  ): Promise<PublishedChanges | undefined> {
-    const read = await this.reading.readEditionChanges(tx, ref, {
-      afterDocumentId: cursor,
-      limit: PAGE + 1,
-    });
-    if (read.kind !== 'ok') {
-      return undefined;
-    }
-    return toPublishedChanges(read.changes, PAGE);
-  }
-
   /** None for a person who may not read the story, or a passage that is not there. */
   private async findPassageLibrary(
     tx: Tx,
@@ -237,94 +132,27 @@ export class LibraryService {
       return undefined;
     }
     return {
-      libraryId,
-      edition: row.libraryEdition ?? 0,
+      ref: { collectionId: libraryId, edition: row.libraryEdition ?? 0 },
       atHand: pathsSchema.parse(row.atHand),
     };
   }
 
   private async listPage(
     tx: Tx,
-    { libraryId, edition, atHand }: PassageLibrary,
+    library: PassageLibrary,
     cursor: string | undefined,
   ): Promise<Page<LibraryEntry> | Refusal> {
-    const ref = { collectionId: libraryId, edition };
-    const afterPath =
-      cursor === undefined
-        ? undefined
-        : await this.findListedPath(tx, ref, cursor);
-    if (cursor !== undefined && afterPath === undefined) {
-      return { refused: 'invalid_request' };
-    }
-    const page = await this.reading.listDocumentsAt(tx, {
-      ref,
-      ...(afterPath === undefined ? {} : { afterPath }),
-      limit: PAGE,
-      authorize: allowRead,
-    });
+    const page = await this.library.listPage(tx, library.ref, cursor);
     if (page.kind !== 'ok') {
-      return NOT_FOUND;
+      return page.kind === 'invalid_cursor'
+        ? { refused: 'invalid_request' }
+        : NOT_FOUND;
     }
     const items = page.documents.map((d) => ({
-      documentId: d.documentId,
-      path: d.path,
-      versionId: d.versionId,
-      atHand: atHand.includes(d.path),
+      ...d,
+      atHand: library.atHand.includes(d.path),
     }));
-    const last = items.at(-1);
-    return page.nextAfterPath === undefined || last === undefined
-      ? { items }
-      : { items, next: last.documentId };
-  }
-
-  /** Where the document stands in the list; none for any id the list does not show (SP-306). */
-  private async findListedPath(
-    tx: Tx,
-    ref: EditionRef,
-    documentId: string,
-  ): Promise<string | undefined> {
-    const read = await this.reading.readDocumentHistory(tx, ref, documentId, {
-      authorize: allowRead,
-      limit: 1,
-    });
-    const newest = read.kind === 'ok' ? read.versions[0] : undefined;
-    return newest !== undefined && isLiveAt(newest, ref.edition)
-      ? newest.path
-      : undefined;
-  }
-
-  /** The versions at or before the passage's edition; none when there is no such history. */
-  private async listParticipantVersions(
-    tx: Tx,
-    { libraryId, edition }: PassageLibrary,
-    documentId: string,
-  ): Promise<DocumentHistoryVersion[]> {
-    const ref = { collectionId: libraryId, edition };
-    return (await this.findEditionVersions(tx, ref, documentId)) ?? [];
-  }
-
-  private async readVersion(
-    tx: Tx,
-    libraryId: string,
-    documentId: string,
-    chosen: DocumentHistoryVersion,
-  ): Promise<LibraryDocument | Refusal> {
-    const read = await this.reading.readDocumentAt(tx, {
-      ref: { collectionId: libraryId, edition: chosen.fromEdition },
-      documentId,
-      versionId: chosen.versionId,
-      authorize: allowRead,
-    });
-    if (read.kind !== 'ok') {
-      return NOT_FOUND;
-    }
-    return {
-      documentId,
-      path: read.path,
-      versionId: chosen.versionId,
-      text: read.text,
-      content: 'present',
-    };
+    return page.next === undefined ? { items } : { items, next: page.next };
   }
 
   private async readAtHandEntry(
@@ -332,7 +160,7 @@ export class LibraryService {
     ref: EditionRef,
     path: string,
   ): Promise<AtHand[]> {
-    const text = await this.readText(tx, ref, path);
+    const text = await this.library.readText(tx, ref, path);
     if (text === null) {
       throw new Error(`the document at hand ${path} cannot be read`);
     }
