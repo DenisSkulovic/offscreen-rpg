@@ -161,32 +161,28 @@ test('DC-40 DC-135 a listing holds its limit, gives the digest of each text and 
   });
 });
 
-test('DC-40 DC-58 DC-100 DC-151 a listing leaves the excluded ids out before it takes at most 100 after the path', async () => {
-  const masked = 'AAAAAAAA-5B7D-4E8A-9C3B-1D2E3F4A5B6C';
+test('DC-40 DC-151 a listing takes at most 100 after the path', async () => {
   const { listDocuments, queries } = setup([
     editionCheck(ref),
-    liveDocuments(ref, [], masked.toLowerCase(), 'b', 101),
+    liveDocuments(ref, [], 'b', 101),
   ]);
 
-  await listDocuments({
-    afterPath: 'b',
-    limit: 101,
-    maskedDocumentIds: new Set([masked]),
-  });
+  await listDocuments({ afterPath: 'b', limit: 101 });
 
-  expect(queries()[1]?.text).toMatch(/<> ALL \(ARRAY\[.* limit /);
+  expect(queries()).toHaveLength(2);
 });
 
-test('DC-136 a listing with an excluded id that is no UUID is refused before anything is read', async () => {
-  const { listDocuments, queries } = setup();
+test('DC-40 a listing leaves no document out because a caller names it', async () => {
+  const { listDocuments, queries } = setup([
+    editionCheck(ref),
+    liveDocuments(ref, [makeRow('a')], 101),
+  ]);
+  const named = { maskedDocumentIds: new Set([DOCUMENT]) };
 
-  const result = await listDocuments({ maskedDocumentIds: new Set(['one']) });
+  const page = await listDocuments({ limit: 100, ...named });
 
-  expect(result).toStrictEqual({
-    kind: 'invalid_query',
-    reason: 'invalid_masked_id',
-  });
-  expect(queries()).toStrictEqual([]);
+  expect(page).toStrictEqual({ kind: 'ok', documents: [makeRow('a')] });
+  expect(queries()[1]?.text).not.toMatch(/<> all/i);
 });
 
 test('DC-102 a listing by path asks for the exact path and the literal prefix, and leaves digests out', async () => {
@@ -230,49 +226,41 @@ test('DC-42 a history before an edition with no version is an empty page', async
   expect(page).toStrictEqual({ kind: 'ok', versions: [] });
 });
 
-test.each([
-  {
-    fault: 'an unreadable cursor',
-    options: { beforeEdition: 0 },
-    expected: { kind: 'invalid_cursor' },
-  },
-  {
-    fault: 'an excluded id that is no UUID',
-    options: { maskedDocumentIds: new Set(['one']) },
-    expected: { kind: 'invalid_query', reason: 'invalid_masked_id' },
-  },
-])(
-  'DC-42 DC-136 a history with $fault is refused before a transaction opens',
-  async ({ options, expected }) => {
-    const { editionReadingService, database } = setup();
+test('DC-42 a history with an unreadable cursor is refused before a transaction opens', async () => {
+  const { editionReadingService, database } = setup();
 
-    const result = await editionReadingService.readDocumentHistory(
-      database.db,
-      ref,
-      DOCUMENT,
-      { authorize: () => Promise.resolve(), ...options },
-    );
+  const result = await editionReadingService.readDocumentHistory(
+    database.db,
+    ref,
+    DOCUMENT,
+    { authorize: () => Promise.resolve(), beforeEdition: 0 },
+  );
 
-    expect(result).toStrictEqual(expected);
-    expect(database.statements).toStrictEqual([]);
-  },
-);
+  expect(result).toStrictEqual({ kind: 'invalid_cursor' });
+  expect(database.statements).toStrictEqual([]);
+});
+
+test('DC-42 a history leaves no document out because a caller names it', async () => {
+  const { readHistory } = setup([
+    editionCheck(ref),
+    historyRows([makeVersion(1)]),
+  ]);
+  const named = { maskedDocumentIds: new Set([DOCUMENT]) };
+
+  const page = await readHistory({ limit: 100, ...named });
+
+  expect(page).toStrictEqual({ kind: 'ok', versions: [makeVersion(1)] });
+});
 
 test.each([
   { document: 'without a version', id: DOCUMENT, reads: [historyRows([])] },
   { document: 'whose id is no UUID', id: 'one', reads: [] },
-  {
-    document: 'that is excluded',
-    id: DOCUMENT,
-    masked: new Set([DOCUMENT]),
-    reads: [],
-  },
 ])(
-  'DC-42 DC-58 the history of a document $document is not available',
-  async ({ id, masked, reads }) => {
+  'DC-42 the history of a document $document is not available',
+  async ({ id, reads }) => {
     const { readHistory } = setup([editionCheck(ref), ...reads]);
 
-    const result = await readHistory({ maskedDocumentIds: masked }, id);
+    const result = await readHistory({}, id);
 
     expect(result).toStrictEqual({ kind: 'not_available' });
   },

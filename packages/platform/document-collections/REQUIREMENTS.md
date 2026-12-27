@@ -30,8 +30,6 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
   For: [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources), [what a story is stays fixed](../../../docs/product/story/configuration.md#changing-the-configuration), [Stories](../../domain/stories/REQUIREMENTS.md) (STY-16, STY-45).
 - **DC-P8** **What is there can be found.** A person finds the collections that they may use. Documents are found by name or by their words, and the answer says which document it is and where the words stand. A search that could not look everywhere says so.
   For: [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources), [beginning](../../../docs/product/experience/story-creation.md#beginning), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-54, SP-56), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-44).
-- **DC-P9** **What is held back leaves no trace.** Documents that the asking package holds back, such as those that a person is not to see yet, are neither shown nor counted, and no page and no ranking gives them away.
-  For: [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-96).
 - **DC-P10** **Large things are refused, not cut.** A text, a set of changes, a page and a search each have a limit on their size or their time. What is over it is refused before anything happens, comes in further pages, or is said to be incomplete.
   For: [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-62).
 - **DC-P11** **What must go is gone.** An erased text is gone from every version and every search and does not come back, and what was not erased stays whole. Erasing is not built yet.
@@ -51,11 +49,11 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 | `writing`: `applyBatch`, `editDocument`                                                                      | methods   | DC-16 to DC-28, DC-128 to DC-131, DC-165             |
 | `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition`                | methods   | DC-30, DC-32 to DC-38, DC-98, DC-132                 |
 | `adoption`: `requireAdoptableEdition`, `adoptCurrentEdition`                                                 | methods   | DC-63 to DC-65, DC-101, DC-121                       |
-| `reading`: `readDocumentAt`, `listDocumentsAt`, `listDocumentsByPathAt`                                      | methods   | DC-39 to DC-41, DC-47, DC-100, DC-102, DC-135        |
+| `reading`: `readDocumentAt`, `listDocumentsAt`, `listDocumentsByPathAt`                                      | methods   | DC-39 to DC-41, DC-47, DC-102, DC-135                |
 | `reading`: `readDocumentHistory`, `readEditionChanges`, `readVersionMetadata`                                | methods   | DC-42 to DC-45, DC-47, DC-99                         |
 | `members`: `readCurrentEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, the two previews    | methods   | DC-29, DC-40 to DC-42, DC-46, DC-92, DC-159, DC-164  |
-| `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES` | methods   | DC-50 to DC-53, DC-58, DC-59, DC-114, DC-115         |
-| `grep`: `grepEdition`, `boundedMatch`                                                                        | methods   | DC-39, DC-54 to DC-58, DC-118, DC-137                |
+| `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES` | methods   | DC-50 to DC-53, DC-59, DC-114, DC-115                |
+| `grep`: `grepEdition`, `boundedMatch`                                                                        | methods   | DC-39, DC-54 to DC-56, DC-137                        |
 | `mountEdition`: a read-only filesystem over one edition                                                      | function  | DC-60 to DC-62, DC-120                               |
 | `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES`                                  | functions | DC-85, DC-103                                        |
 | `windowUtf16`, `encodePathCursor`, `decodePathCursor`                                                        | functions | DC-40, DC-92                                         |
@@ -66,25 +64,25 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 
 Every refusal changes nothing (DC-122).
 
-| Error                                              | Means                                                              | What changed                              | Statements                  |
-| -------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------- | --------------------------- |
-| `not_available`                                    | It is missing, or the caller may not know that it exists           | Nothing                                   | DC-31, DC-35, DC-39, DC-46  |
-| `forbidden`                                        | The member's role does not allow it                                | Nothing                                   | DC-6, DC-8                  |
-| `retired`                                          | The collection is retired                                          | Nothing                                   | DC-9                        |
-| `last_owner`                                       | The collection would lose its last Owner                           | Nothing                                   | DC-7                        |
-| `invalid_input` with issues                        | A field is outside its bounds                                      | Nothing                                   | DC-2, DC-17, DC-19, DC-83   |
-| `conflict` with its reason                         | A base, a version or a removal is no longer as the caller believed | Nothing                                   | DC-21, DC-22, DC-26, DC-34  |
-| `path_conflict` with the collision                 | Two live paths would collide                                       | Nothing                                   | DC-18                       |
-| `operation_conflict`                               | The operation id belongs to another input                          | Nothing                                   | DC-105                      |
-| `too_large`                                        | The edition to copy is larger than a copy may be                   | Nothing                                   | DC-93                       |
-| `invalid_query`, `invalid_cursor`, `invalid_range` | A read cannot be understood                                        | Nothing                                   | DC-41, DC-53, DC-58, DC-113 |
-| `invalid_bodies`                                   | The working texts to rank are outside their bounds                 | Nothing                                   | DC-89                       |
-| `incomplete` beside a result                       | A bound ended the search or grep before its whole scope            | Nothing: a read                           | DC-78                       |
-| `GrepMaskError`, or a grep pattern's error         | Grep refuses the pattern or the set of excluded documents          | Nothing                                   | DC-55, DC-118               |
-| `BoundedMatchStopped`                              | A matcher the caller holds reached its bound                       | Nothing                                   | DC-56                       |
-| Text Versioning's integrity error                  | A stored body is missing or corrupt                                | Nothing                                   | DC-76                       |
-| Text Versioning's busy error                       | Decoding capacity is exhausted                                     | Nothing                                   | DC-81                       |
-| The database's own error                           | A statement or the connection failed                               | Unknown when the commit's answer was lost | DC-80                       |
+| Error                                              | Means                                                              | What changed                              | Statements                 |
+| -------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------- | -------------------------- |
+| `not_available`                                    | It is missing, or the caller may not know that it exists           | Nothing                                   | DC-31, DC-35, DC-39, DC-46 |
+| `forbidden`                                        | The member's role does not allow it                                | Nothing                                   | DC-6, DC-8                 |
+| `retired`                                          | The collection is retired                                          | Nothing                                   | DC-9                       |
+| `last_owner`                                       | The collection would lose its last Owner                           | Nothing                                   | DC-7                       |
+| `invalid_input` with issues                        | A field is outside its bounds                                      | Nothing                                   | DC-2, DC-17, DC-19, DC-83  |
+| `conflict` with its reason                         | A base, a version or a removal is no longer as the caller believed | Nothing                                   | DC-21, DC-22, DC-26, DC-34 |
+| `path_conflict` with the collision                 | Two live paths would collide                                       | Nothing                                   | DC-18                      |
+| `operation_conflict`                               | The operation id belongs to another input                          | Nothing                                   | DC-105                     |
+| `too_large`                                        | The edition to copy is larger than a copy may be                   | Nothing                                   | DC-93                      |
+| `invalid_query`, `invalid_cursor`, `invalid_range` | A read cannot be understood                                        | Nothing                                   | DC-41, DC-53, DC-113       |
+| `invalid_bodies`                                   | The working texts to rank are outside their bounds                 | Nothing                                   | DC-89                      |
+| `incomplete` beside a result                       | A bound ended the search or grep before its whole scope            | Nothing: a read                           | DC-78                      |
+| A grep pattern's error                             | Grep refuses the pattern                                           | Nothing                                   | DC-55                      |
+| `BoundedMatchStopped`                              | A matcher the caller holds reached its bound                       | Nothing                                   | DC-56                      |
+| Text Versioning's integrity error                  | A stored body is missing or corrupt                                | Nothing                                   | DC-76                      |
+| Text Versioning's busy error                       | Decoding capacity is exhausted                                     | Nothing                                   | DC-81                      |
+| The database's own error                           | A statement or the connection failed                               | Unknown when the commit's answer was lost | DC-80                      |
 
 ### Configuration
 
@@ -232,13 +230,6 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-99** A document's history runs inside the caller's transaction when it is given one.
   Without it, a caller could show a history that does not fit what it read beside it, because of a change in between. (for DC-P12)
 
-### Excluding documents
-
-- **DC-58** Search, grep, history and a consumer's listing leave out a given set of document ids before ranking, limits, counting and paging ([the Storyteller's step](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)). (for DC-P9)
-- **DC-136** If the set is over its limit or holds an id that is not a UUID, the read is refused before reading: with `invalid_query`, or by grep with `GrepMaskError`.
-  Without it, a document could be shown because the list that holds it back was wrong. (for DC-P9)
-- **DC-100** An excluded document is never the last path of a continuation. (for DC-P9)
-
 ### Catalogue
 
 - **DC-48** The catalogue lists the active ordinary collections the actor can adopt now, `mine` for an Owner and `shared` for the other roles, each with its current edition and title, filtered by a part of the title, by title then id, a page at a time. (for DC-P8)
@@ -322,7 +313,7 @@ A statement no row names holds for the package as a whole.
 | `EditionWritingService`    | Turns one batch of changes into the next edition, for every writer                    | DC-16 to DC-28, DC-128 to DC-131, DC-165                                           | `DocumentTextService`                        | Deciding who a managed writer is       |
 | `ManagedCollectionService` | The collections a trusted consumer publishes to                                       | DC-32 to DC-38, DC-98, DC-132                                                      | `CollectionService`, `EditionWritingService` | Membership of ordinary collections     |
 | `AdoptionService`          | Pins an edition for a consumer                                                        | DC-63 to DC-65, DC-101, DC-121                                                     | `DocumentTextService`                        | Reading the adopted edition            |
-| `EditionReadingService`    | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-100, DC-102, DC-134, DC-135                       | `DocumentTextService`                        | Admitting a member                     |
+| `EditionReadingService`    | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-102, DC-134, DC-135                               | `DocumentTextService`                        | Admitting a member                     |
 | `EditionFileService`       | A fixed edition as files and directories                                              | DC-60 to DC-62, DC-120                                                             | `DocumentTextService`                        | Opening a transaction or authorizing   |
 | `MemberReadingService`     | What a member may see now: the current edition, documents, history and previews       | DC-11, DC-29, DC-46, DC-92, DC-164                                                 | `DocumentTextService`                        | A consumer's reads of a pinned edition |
 | `SearchService`            | Ranked search, in a transaction it opens or the caller's                              | DC-50 to DC-53, DC-59, DC-114, DC-115                                              | `SnapshotService`, `DocumentTextService`     | Exact text search                      |
@@ -332,27 +323,26 @@ A statement no row names holds for the package as a whole.
 
 ## Files
 
-| Folder                        | Holds                                                                             | May import from                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `./`                          | The public surface and the wiring                                                 | every folder                                                                |
-| `db/`                         | The table declarations                                                            | none                                                                        |
-| `schemas/`                    | The browser-safe request shapes and limits                                        | none                                                                        |
-| `masks/`                      | The set of documents a caller excludes                                            | `operations/`                                                               |
-| `cursors/`                    | The payload of an opaque cursor                                                   | none                                                                        |
-| `lines/`                      | The matching lines of one body                                                    | none                                                                        |
-| `operations/`                 | What every operation shares: actor, refusals, digests, receipts and the root lock | `db/`                                                                       |
-| `versions/`                   | Editions and document versions as stored, and the shapes of reading them          | `db/`, `operations/`, `masks/`                                              |
-| `texts/`                      | Document texts: stored, read back verified and indexed                            | `db/`, `versions/`, `operations/`                                           |
-| `collections/`                | Collections, their memberships and lifecycle, and the catalogue                   | `db/`, `operations/`, `schemas/`, `cursors/`, `versions/`                   |
-| `collections/adoption/`       | Pinning an edition for a consumer                                                 | `db/`, `operations/`, `versions/`, `texts/`, `reading/search/`              |
-| `writing/editions/`           | Changes to documents and the next edition they make                               | `db/`, `operations/`, `texts/`, `schemas/`                                  |
-| `writing/managed/`            | Collections a trusted consumer publishes to                                       | `db/`, `operations/`, `collections/`, `writing/editions/`                   |
-| `reading/editions/`           | Reading a fixed edition in the caller's transaction                               | `operations/`, `versions/`, `texts/`, `masks/`                              |
-| `reading/files/`              | A fixed edition read as files and directories                                     | `versions/`, `texts/`, `writing/editions/`                                  |
-| `reading/members/`            | Reading as a current member                                                       | `db/`, `operations/`, `versions/`, `texts/`, `cursors/`                     |
-| `reading/search/`             | Ranked search                                                                     | `db/`, `operations/`, `versions/`, `texts/`, `masks/`, `lines/`, `cursors/` |
-| `reading/grep/`               | Exact text search                                                                 | `db/`, `operations/`, `versions/`, `texts/`, `masks/`, `lines/`             |
-| `adapters/mastra-filesystem/` | The read-only agent filesystem over one edition                                   | `reading/files/`, `versions/`, `operations/`                                |
+| Folder                        | Holds                                                                             | May import from                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `./`                          | The public surface and the wiring                                                 | every folder                                                      |
+| `db/`                         | The table declarations                                                            | none                                                              |
+| `schemas/`                    | The browser-safe request shapes and limits                                        | none                                                              |
+| `cursors/`                    | The payload of an opaque cursor                                                   | none                                                              |
+| `lines/`                      | The matching lines of one body                                                    | none                                                              |
+| `operations/`                 | What every operation shares: actor, refusals, digests, receipts and the root lock | `db/`                                                             |
+| `versions/`                   | Editions and document versions as stored, and the shapes of reading them          | `db/`, `operations/`                                              |
+| `texts/`                      | Document texts: stored, read back verified and indexed                            | `db/`, `versions/`, `operations/`                                 |
+| `collections/`                | Collections, their memberships and lifecycle, and the catalogue                   | `db/`, `operations/`, `schemas/`, `cursors/`, `versions/`         |
+| `collections/adoption/`       | Pinning an edition for a consumer                                                 | `db/`, `operations/`, `versions/`, `texts/`, `reading/search/`    |
+| `writing/editions/`           | Changes to documents and the next edition they make                               | `db/`, `operations/`, `texts/`, `schemas/`                        |
+| `writing/managed/`            | Collections a trusted consumer publishes to                                       | `db/`, `operations/`, `collections/`, `writing/editions/`         |
+| `reading/editions/`           | Reading a fixed edition in the caller's transaction                               | `operations/`, `versions/`, `texts/`                              |
+| `reading/files/`              | A fixed edition read as files and directories                                     | `versions/`, `texts/`, `writing/editions/`                        |
+| `reading/members/`            | Reading as a current member                                                       | `db/`, `operations/`, `versions/`, `texts/`, `cursors/`           |
+| `reading/search/`             | Ranked search                                                                     | `db/`, `operations/`, `versions/`, `texts/`, `lines/`, `cursors/` |
+| `reading/grep/`               | Exact text search                                                                 | `db/`, `operations/`, `versions/`, `texts/`, `lines/`             |
+| `adapters/mastra-filesystem/` | The read-only agent filesystem over one edition                                   | `reading/files/`, `versions/`, `operations/`                      |
 
 | File                                                    | Its job                                                                                                                            | Must not hold                                                                                         |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -422,7 +412,7 @@ A statement no row names holds for the package as a whole.
 | `writing/managed/managed.types.ts`                      | The manager context, prepared edition and results                                                                                  | Validation (`writing/managed/managed-preparation.rules.ts`)                                           |
 | `writing/managed/managed-preparation.rules.ts`          | A managed candidate validated and hashed without a database                                                                        | Committing it (`writing/managed/managed-collection.service.ts`)                                       |
 | `reading/editions/edition-reading.service.ts`           | `EditionReadingService`: documents, paths, history, changes and metadata of one edition                                            | Member admission (`reading/members/member-reading.service.ts`)                                        |
-| `reading/editions/history.rules.ts`                     | The history cursor, limit and which document is readable                                                                           | The query (`versions/document-version.repository.ts`)                                                 |
+| `reading/editions/history.rules.ts`                     | The history cursor                                                                                                                 | The query (`versions/document-version.repository.ts`)                                                 |
 | `reading/files/edition-file.service.ts`                 | `EditionFileService`: reads, tests, stats and lists files and directories of one edition                                           | Transactions and authorization (`adapters/mastra-filesystem/edition-filesystem.tool.ts`)              |
 | `reading/files/file-entries.mapper.ts`                  | Mount paths as logical paths and rows as directory entries                                                                         | Reading rows (`reading/files/edition-file.service.ts`)                                                |
 | `reading/members/member-reading.service.ts`             | `MemberReadingService`: a member's current edition, documents, history and previews, each in a transaction holding the member row  | Consumer reads (`reading/editions/edition-reading.service.ts`)                                        |
@@ -452,8 +442,6 @@ A statement no row names holds for the package as a whole.
 | `lines/lines.rules.ts`                                  | The matching lines of one body within bounds                                                                                       | Time bounds (`reading/grep/bounded-matcher.state.ts`)                                                 |
 | `reading/grep/grep.types.ts`                            | The shapes of pages, scans and results                                                                                             | Errors (`reading/grep/grep.errors.ts`)                                                                |
 | `reading/grep/grep.errors.ts`                           | The refusals and stops grep throws                                                                                                 | Result shapes (`reading/grep/grep.types.ts`)                                                          |
-| `masks/mask.rules.ts`                                   | Which excluded ids are accepted                                                                                                    | The SQL condition (`masks/mask.mapper.ts`)                                                            |
-| `masks/mask.mapper.ts`                                  | The accepted ids as an SQL condition                                                                                               | Validation (`masks/mask.rules.ts`)                                                                    |
 | `adapters/mastra-filesystem/edition-filesystem.tool.ts` | Mastra's read-only `WorkspaceFilesystem` over one edition: every read authorized in its own snapshot, every write refused          | The reads themselves (`reading/files/edition-file.service.ts`)                                        |
 
 ## Owned data
@@ -524,7 +512,6 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 - **DC-155** A page limit is rounded down and is at least 1; a page without one holds 50 collections of the catalogue, and `MAX_PAGE` items of anything else. (no reason found)
 - **DC-156** **Limit:** one read of metadata names at most 5,000 documents. (for DC-P10)
 - **DC-88** **Limit:** a search query and a grep pattern have at most 1,000 UTF-16 units and a title filter 200. (for DC-P10)
-- **DC-118** **Limit:** a set of excluded documents holds at most `MAX_MASKED_DOCUMENTS` ids. (for DC-P10)
 - **DC-89** **Limit:** one ranked search ends within its time budget and ranks at most `MAX_WORKING_BODIES` and `MAX_WORKING_TOTAL_BYTES` of unindexed or working text. (for DC-P10)
 - **DC-90** **Limit:** one grep examines at most `MAX_SCAN_BYTES` of bodies and ends by the caller's deadline. (for DC-P10)
 - **DC-93** **Limit:** a copy holds at most `MAX_COPY_DOCUMENTS` documents; copying a larger edition returns `too_large`. (not built) (for DC-P10)
@@ -538,7 +525,6 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 | Title, media type, labels   | 200 characters, 255 characters, 32 labels of 64 characters | DC-86          |
 | `MAX_WINDOW_UNITS`          | 32,768 UTF-16 units                                        | DC-87          |
 | `MAX_PAGE`                  | 100                                                        | DC-151, DC-155 |
-| `MAX_MASKED_DOCUMENTS`      | 5,000                                                      | DC-118         |
 | `DEFAULT_SEARCH_TIMEOUT_MS` | 10 s                                                       | DC-89          |
 | `MAX_WORKING_BODIES`        | 500                                                        | DC-89, DC-121  |
 | `MAX_WORKING_TOTAL_BYTES`   | 64 MiB                                                     | DC-89, DC-121  |
@@ -555,7 +541,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 | Concern                   | Answer                                                                                                           |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Authorization             | DC-5, DC-46, DC-47, DC-73, DC-74, DC-143, DC-144                                                                 |
-| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-136, DC-149, DC-165                         |
+| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-149, DC-165                                 |
 | Secrets and personal data | DC-72, DC-83, DC-159                                                                                             |
 | Concurrent calls          | DC-23, DC-75, DC-77, DC-101, DC-148                                                                              |
 | Repetition and retry      | DC-30, DC-31, DC-80, DC-105, DC-161                                                                              |

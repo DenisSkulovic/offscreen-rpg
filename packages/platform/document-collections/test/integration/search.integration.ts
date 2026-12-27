@@ -99,21 +99,6 @@ describe('content search', () => {
     ]);
   });
 
-  test('DC-58 an excluded document takes no place in the ranking', async () => {
-    const { ref, made } = await editionOf({
-      'a.md': 'beacon beacon beacon',
-      'b.md': 'beacon light',
-      'c.md': 'beacon light',
-    });
-    assert.deepEqual(
-      await found(ref, 'beacon', {
-        limit: 2,
-        maskedDocumentIds: new Set([made.at('a.md').documentId]),
-      }),
-      ['b.md', 'c.md'],
-    );
-  });
-
   /** One passage exactly as long as a ranked unit, from its first word to its last. */
   const passage = (first: string, last: string) =>
     `${first} ${'filler '

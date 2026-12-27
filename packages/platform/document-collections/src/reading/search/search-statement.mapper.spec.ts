@@ -11,11 +11,10 @@ import type { HitPage } from './search-statement.mapper.js';
 
 const COLLECTION = '00000000-0000-4000-8000-000000000001';
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const EXCLUDED = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ref = { collectionId: COLLECTION, edition: 3 };
 
 function makePage(changes: Partial<HitPage> = {}): HitPage {
-  return { masked: new Set(), after: undefined, fetch: 6, ...changes };
+  return { after: undefined, fetch: 6, ...changes };
 }
 
 /** The statement on one line, and its parameters. */
@@ -24,21 +23,20 @@ function render(statement: SQL): { text: string; params: unknown[] } {
   return { text: sql.replaceAll(/\s+/g, ' ').trim(), params };
 }
 
-test('DC-50 DC-58 a content search leaves excluded documents out before it ranks the best chunk of each', () => {
-  const page = makePage({ masked: new Set([EXCLUDED]), fetch: 11 });
+test('DC-50 a content search ranks the best chunk of each live document', () => {
+  const page = makePage({ fetch: 11 });
 
   const { text, params } = render(buildContentStatement(ref, 'dragon', page));
 
   expect(text).toMatch(/websearch_to_tsquery\('simple', \$1\) AS terms/);
   expect(text).toMatch(
-    /best_chunk AS \( SELECT DISTINCT ON \(collection_document_version\.document_id\) .*<> ALL \(ARRAY\[\$\d+\]::uuid\[\]\).* AND collection_search_chunk\.tsv @@ search_query\.terms ORDER BY collection_document_version\.document_id, score DESC, collection_search_chunk\.chunk_ordinal \), page AS/,
+    /best_chunk AS \( SELECT DISTINCT ON \(collection_document_version\.document_id\) .* AND collection_search_chunk\.tsv @@ search_query\.terms ORDER BY collection_document_version\.document_id, score DESC, collection_search_chunk\.chunk_ordinal \), page AS/,
   );
   expect(params).toStrictEqual([
     'dragon',
     COLLECTION,
     4,
     3,
-    EXCLUDED,
     11,
     COLLECTION,
     COLLECTION,
@@ -56,7 +54,7 @@ test('DC-50 a content search reads body text for the hits of its page alone, and
   );
 });
 
-test('DC-50 a first content page has neither a position nor excluded documents', () => {
+test('DC-50 a first content page has no position and leaves no document out', () => {
   const { text } = render(buildContentStatement(ref, 'dragon', makePage()));
 
   expect(text).toContain('FROM best_chunk WHERE true ORDER BY');
@@ -100,31 +98,26 @@ test('DC-51 a metadata search takes the query literally in path, title and label
   ]);
 });
 
-test('DC-51 DC-58 a metadata page resumes after a path and id, without the excluded documents', () => {
+test('DC-51 a metadata page resumes after a path and id', () => {
   const page = makePage({
-    masked: new Set([EXCLUDED]),
     after: { path: 'a', documentId: ID },
   });
 
   const { text, params } = render(buildMetadataStatement(ref, 'x', page));
 
-  expect(text).toMatch(
-    /<> ALL \(ARRAY\[.*\) > \(\$\d+ COLLATE "C", \$\d+::uuid\)/,
-  );
-  expect(params).toStrictEqual(expect.arrayContaining([EXCLUDED, 'a', ID]));
+  expect(text).toMatch(/\) > \(\$\d+ COLLATE "C", \$\d+::uuid\)/);
+  expect(params).toStrictEqual(expect.arrayContaining(['a', ID]));
 });
 
 test('DC-52 DC-89 a selection on demand reads stored sizes in path order and nothing of the search index', () => {
-  const { text, params } = render(
-    buildOnDemandSelection(ref, new Set([EXCLUDED]), 501),
-  );
+  const { text, params } = render(buildOnDemandSelection(ref, 501));
 
   expect(text).toContain('stored_text.byte_length');
   expect(text).not.toContain('collection_search_');
   expect(text).toMatch(
     /ORDER BY collection_document_version\.path COLLATE "C", collection_document_version\.document_id LIMIT \$\d+$/,
   );
-  expect(params).toStrictEqual([COLLECTION, 4, 3, EXCLUDED, 501]);
+  expect(params).toStrictEqual([COLLECTION, 4, 3, 501]);
 });
 
 test('DC-59 working texts are ranked by the expression of the indexed search, their chunks bound as one value', () => {

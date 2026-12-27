@@ -1,6 +1,6 @@
 {
-  "id": "435063e9-9d28-4276-aec0-68b21da2ee26",
-  "prevId": "a842f0bb-4239-4d3d-970d-57f67f53d304",
+  "id": "a9b91af7-9eae-4969-87a1-e32632d10f3c",
+  "prevId": "435063e9-9d28-4276-aec0-68b21da2ee26",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3224,57 +3224,6 @@
         "story_configuration_reference_edition_check": {
           "name": "story_configuration_reference_edition_check",
           "value": "edition >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.story_document_class": {
-      "name": "story_document_class",
-      "schema": "",
-      "columns": {
-        "library_id": {
-          "name": "library_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "class": {
-          "name": "class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "story_document_class_document_id_fkey": {
-          "name": "story_document_class_document_id_fkey",
-          "tableFrom": "story_document_class",
-          "tableTo": "collection_document",
-          "columnsFrom": ["document_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "story_document_class_pkey": {
-          "name": "story_document_class_pkey",
-          "columns": ["library_id", "document_id"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "story_document_class_class_check": {
-          "name": "story_document_class_class_check",
-          "value": "class in ('spoiler_sensitive', 'ordinary')"
         }
       },
       "isRLSEnabled": false
