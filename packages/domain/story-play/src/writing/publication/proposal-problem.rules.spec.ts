@@ -46,7 +46,7 @@ async function problemsOver(
   texts: Parameters<typeof editionProblems>[2],
 ) {
   const { changes } = createLibraryServices({
-    reading: libraryOver(live),
+    reading: libraryOver(ID, live),
     managed: {
       readCurrentEdition: () =>
         Promise.resolve({

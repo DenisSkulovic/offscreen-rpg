@@ -1,4 +1,4 @@
-// Specification: what the reads in memory answer of the documents a test names (LIB-43), as the
+// Specification: what the reads in memory answer of the documents a test names (LIB-43, LIB-44), as the
 // reads of Document Collections would.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -59,7 +59,7 @@ it('LIB-43 an edition holds what was saved by it and nothing removed by then, by
   ]);
 });
 
-it('LIB-43 a page holds what the caller asks, two where it asks none, never more than the test allows', async () => {
+it('LIB-44 a page holds what the caller asks, two where it asks none, never more than the test allows', async () => {
   assert.deepEqual(await list(1), [['a.md', 'b.md'], 'b.md']);
   assert.deepEqual(await list(1, { afterPath: 'b.md' }), [['c.md'], undefined]);
   assert.deepEqual(await list(1, { limit: 1 }), [['a.md'], 'a.md']);

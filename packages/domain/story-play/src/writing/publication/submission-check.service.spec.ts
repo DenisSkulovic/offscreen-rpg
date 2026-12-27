@@ -128,16 +128,16 @@ it('SP-61 SP-193 a file named with a leading slash or "./" is read at its worksp
 
 const LONG = `${'t'.repeat(198)}.md`;
 
-const document = (text: string) => ({
-  documentId: HELD,
+const document = (documentId: string, text: string) => ({
+  documentId,
   versionId: VERSION,
   digest: calculateDigest(text),
 });
 
 const library = new Map([
-  ['kept.md', document('Kept.')],
-  ['other.md', document('Other.')],
-  ['quay', document('Quay.')],
+  ['kept.md', document(HELD, 'Kept.')],
+  ['other.md', document('00000000-0000-4000-8000-0000000000b3', 'Other.')],
+  ['quay', document('00000000-0000-4000-8000-0000000000b4', 'Quay.')],
 ]);
 
 const workspaceTexts = new Map([
