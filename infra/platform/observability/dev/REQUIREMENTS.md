@@ -34,13 +34,13 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
 
 ### Offers
 
-| Name                                                                                 | Kind      | Statements                                                                                  |
-| ------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------- |
-| `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs`        | command   | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54](../../../development/REQUIREMENTS.md) |
-| `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>` | command   | OBG-38, OBG-46, OBG-49                                                                      |
-| Grafana, on `127.0.0.1`                                                              | interface | OBG-11 to OBG-17, OBG-32                                                                    |
-| OTLP over gRPC, on `127.0.0.1`                                                       | interface | OBG-1, OBG-3 to OBG-5, OBG-37                                                               |
-| What each application may send, in [`collector.yaml`](collector.yaml)                | contract  | OBG-3, OBG-4, OBG-37, OBG-41                                                                |
+| Name                                                                                 | Kind      | Statements                                                                                          |
+| ------------------------------------------------------------------------------------ | --------- | --------------------------------------------------------------------------------------------------- |
+| `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs`        | command   | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-59](../../../development/REQUIREMENTS.md) |
+| `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>` | command   | OBG-38, OBG-46, OBG-49                                                                              |
+| Grafana, on `127.0.0.1`                                                              | interface | OBG-11 to OBG-17, OBG-32                                                                            |
+| OTLP over gRPC, on `127.0.0.1`                                                       | interface | OBG-1, OBG-3 to OBG-5, OBG-37                                                                       |
+| What each application may send, in [`collector.yaml`](collector.yaml)                | contract  | OBG-3, OBG-4, OBG-37, OBG-41                                                                        |
 
 ### Errors
 
