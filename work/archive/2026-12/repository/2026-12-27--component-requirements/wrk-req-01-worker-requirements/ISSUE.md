@@ -10,12 +10,12 @@
 
 ## Outcome
 
-[`apps/worker/REQUIREMENTS.md`](../../../../apps/worker/REQUIREMENTS.md) (ID prefix `WRK`) states what a generic background worker host must guarantee for every transport and every role. It then states how the Temporal source meets those guarantees, and what the Story Play role constrains. Every Worker test is a specification test titled with its IDs. Unbuilt statements have todo tests.
+[`apps/worker/REQUIREMENTS.md`](../../../../../../apps/worker/REQUIREMENTS.md) (ID prefix `WRK`) states what a generic background worker host must guarantee for every transport and every role. It then states how the Temporal source meets those guarantees, and what the Story Play role constrains. Every Worker test is a specification test titled with its IDs. Unbuilt statements have todo tests.
 
 ## Requirements
 
 - **Kind of change:** requirements change (specification only). Production code does not change. Conformance is the next issue.
-- **Sources:** the [`apps/worker` law](../../../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod), the system concerns linked from the set, and the owner decisions below.
+- **Sources:** the [`apps/worker` law](../../../../../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod), the system concerns linked from the set, and the owner decisions below.
 
 ## Owner decisions (2026-12-11)
 
@@ -40,9 +40,9 @@ The owner accepted every recommendation and asked that each follow industry conv
 - **Tests:** `temporal-source.test.mjs` is new; it replaces the SDK with a fake and proves the host's startup, readiness, shutdown order, failure exits and source options offline. `start.test.mjs` gained refusal tests for an unknown role, caps out of range, a missing build identity and a missing bundle. Every existing test was retitled with its IDs.
 - **Removed:** `story-play-dual-invokers.test.mjs`. It tested Story Play's own `createActivities` and two identity checks between objects the test itself created, so it proved no Worker statement. Story Play's own tests own that function.
 - **Moved:** the README's Requirements section was replaced by the set; its "not done yet" paragraph moved to the README's Known gaps. `STATUS.md` now links the set.
-- **Written into other owners' sets:** [OBG-32](../../../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior) (not built, todo test): the Overview dashboard shows each Worker source. New Worker log fields and metrics are admitted under OBG-4 by declaring them in `collector.yaml` during conformance. [API-69 to API-71](../../../../apps/api/REQUIREMENTS.md#required-behavior) (not built, todo tests): a request that starts a durable execution carries its trace context into it (WRK-42), and provider webhooks are checked by signature and then recorded durably and idempotently by event identity before success is answered (D8).
+- **Written into other owners' sets:** [OBG-32](../../../../../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior) (not built, todo test): the Overview dashboard shows each Worker source. New Worker log fields and metrics are admitted under OBG-4 by declaring them in `collector.yaml` during conformance. [API-69 to API-71](../../../../../../apps/api/REQUIREMENTS.md#required-behavior) (not built, todo tests): a request that starts a durable execution carries its trace context into it (WRK-42), and provider webhooks are checked by signature and then recorded durably and idempotently by event identity before success is answered (D8).
 - **Owed to the application workloads set** (INFRA-REQ-01's `infra/kubernetes/charts/storyhand`, committed locally but not yet on `origin/main`): the Worker's termination grace period exceeds its drain deadline plus its cancellation and cleanup time (WRK-58), and its probes call `/startupz`, `/livez` and `/readyz`. They are drafted as WL-14 and WL-15 with tests, and land once that set is on `main`.
-- Story Play already requires that duplicate deliveries and retried Activities converge to one outcome ([concurrency and durability](../../../../packages/domain/story-play/REQUIREMENTS.md#invariants)), which is what WRK-8 asks of a handler owner.
+- Story Play already requires that duplicate deliveries and retried Activities converge to one outcome ([concurrency and durability](../../../../../../packages/domain/story-play/REQUIREMENTS.md#invariants)), which is what WRK-8 asks of a handler owner.
 
 ## Verification
 

@@ -10,7 +10,7 @@
 
 ## Outcome
 
-Every Workflow whose tasks cannot run is now bounded by a run timeout, and a Workflow task whose codec cannot decode it is counted. Story Play's recovery pass gains the run timeout it lacked, written into its [requirements](../../../../packages/domain/story-play/REQUIREMENTS.md#recovery) and built. WRK-13 of the [Worker requirements](../../../../apps/worker/REQUIREMENTS.md) stays not built: a Workflow task whose input the payload converter cannot decode is still not counted.
+Every Workflow whose tasks cannot run is now bounded by a run timeout, and a Workflow task whose codec cannot decode it is counted. Story Play's recovery pass gains the run timeout it lacked, written into its [requirements](../../../../../../packages/domain/story-play/REQUIREMENTS.md#recovery) and built. WRK-13 of the [Worker requirements](../../../../../../apps/worker/REQUIREMENTS.md) stays not built: a Workflow task whose input the payload converter cannot decode is still not counted.
 
 ## Requirements
 

@@ -10,7 +10,7 @@
 
 ## Outcome
 
-WRK-13 of the [Worker requirements](../../../../apps/worker/REQUIREMENTS.md) is built: a Workflow task the SDK cannot run, including one whose input it cannot decode, is counted by source, role and Workflow type, and the Workflow's run timeout bounds it.
+WRK-13 of the [Worker requirements](../../../../../../apps/worker/REQUIREMENTS.md) is built: a Workflow task the SDK cannot run, including one whose input it cannot decode, is counted by source, role and Workflow type, and the Workflow's run timeout bounds it.
 
 ## Requirements
 

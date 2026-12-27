@@ -10,7 +10,7 @@
 
 ## Outcome
 
-WRK-14, WRK-21, WRK-24, WRK-26 and WRK-30 of the [Worker requirements](../../../../apps/worker/REQUIREMENTS.md) are built, and their specification tests pass.
+WRK-14, WRK-21, WRK-24, WRK-26 and WRK-30 of the [Worker requirements](../../../../../../apps/worker/REQUIREMENTS.md) are built, and their specification tests pass.
 
 ## Requirements
 

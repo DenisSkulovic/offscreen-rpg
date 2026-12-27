@@ -216,9 +216,9 @@ agnix warns at these values (AH-35), which never block:
 
 ### Defects to fix
 
-The owner decides about rules, adapters and native agents; the [harness issue](../work/open/component-requirements/ah-req-01-harness-requirements/ISSUE.md) carries the corrections.
+The owner decides about rules, adapters and native agents.
 
-- **Defect:** no check in a fresh session is recorded for the present `AGENTS.md`, in any client. Waits: AH-25, and closing the harness issue.
+- **Defect:** no check in a fresh session is recorded for the present `AGENTS.md`, in any client. Waits: AH-25.
 - **Defect:** the native agents utility-worker, evidence-runner, failure-localizer, economical-researcher, documentation-integrator, careful-engineer and boundary-reviewer carry names of roles that neither the [process model](../WORKFLOW.md#roles-and-decision-rights) nor [roles](references/roles.md) defines. Waits: AH-13.
 - **Defect:** Claude's [evidence runner](../.claude/agents/evidence-runner.md) waits for `DEPTH=VERIFY`, a word that only [Cursor's policy](../.cursor/MODEL-POLICY.md#execution-depth-is-not-model-price) explains. Waits: AH-13.
 - **Defect:** the Cursor rule [local-infra-unblock](../.cursor/rules/local-infra-unblock.mdc) forbids stopping a process by its number alone and using the ambient `kubectl` context. [Decision rights](rules/decision-rights.md#resource-authority-and-live-operations) forbids killing foreign processes but not the first, and the canonical rules say the second only of written procedures. Waits: AH-19.
