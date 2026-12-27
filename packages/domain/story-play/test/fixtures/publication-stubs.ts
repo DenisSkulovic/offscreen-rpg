@@ -81,6 +81,8 @@ type Access = ConstructorParameters<typeof SubmissionCheckService>[5];
 export interface Case {
   /** The paths the step's workspace holds. */
   readonly held?: readonly string[];
+  /** The text of a workspace file, by its path; any other is over the passage bound. */
+  readonly texts?: ReadonlyMap<string, string>;
   readonly row?: StepRow;
   readonly locked?: StepRow;
   readonly erased?: boolean;
@@ -141,7 +143,9 @@ export function stubbed(given: Case = {}) {
           id,
           state,
           ...(state === 'present' && {
-            text: 'x'.repeat(PASSAGE_UNITS + 1),
+            text:
+              given.texts?.get(id.slice('file '.length)) ??
+              'x'.repeat(PASSAGE_UNITS + 1),
           }),
         })),
       );

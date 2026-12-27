@@ -1,19 +1,8 @@
-// Specification: the passage length and the lifetime spoiler bound of a publication (SP-96, SP-193).
+// Specification: the passage length and the refusal past the spoiler bound, in words, (SP-96, SP-193).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import type { LiveDocument } from '../../library/library.types.js';
 import type { Proposal } from '../../schemas/proposal.schema.js';
-import {
-  passageProblems,
-  pastSpoilerLimit,
-  spoilerProblems,
-} from './publication.rules.js';
-
-const document: LiveDocument = {
-  documentId: 'document',
-  versionId: 'version',
-  digest: 'digest',
-};
+import { passageProblems, spoilerProblems } from './publication.rules.js';
 
 const publishing = (
   ...publish: readonly (readonly [path: string, spoiler: boolean])[]
@@ -35,22 +24,11 @@ it('SP-193 a passage is not empty and at most 100,000 UTF-16 code units', () => 
   }
 });
 
-it('SP-330 a Library takes its 5,000th spoiler-sensitive document and not the next', () => {
-  const one = publishing(['a.md', true]);
-  assert.equal(pastSpoilerLimit(4999, one, new Map()), false);
-  assert.equal(pastSpoilerLimit(5000, one, new Map()), true);
+it('SP-330 the publication past the spoiler bound is told to publish no more spoilers', () => {
+  const one = publishing(['a.md', true]).publish;
   assert.deepEqual(spoilerProblems(4999, one, new Map()), []);
   assert.match(
     spoilerProblems(5000, one, new Map()).join(),
     /^spoiler-limit: .*spoiler: false/,
   );
-});
-
-it('SP-330 only new spoiler-sensitive documents count against the bound', () => {
-  const proposal = publishing(['new-ordinary.md', false], ['revised.md', true]);
-  const live = new Map([['revised.md', document]]);
-  assert.equal(pastSpoilerLimit(5000, proposal, live), false);
-  const two = publishing(['a.md', true], ['b.md', true]);
-  assert.equal(pastSpoilerLimit(4998, two, live), false);
-  assert.equal(pastSpoilerLimit(4999, two, live), true);
 });

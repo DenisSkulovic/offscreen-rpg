@@ -5,8 +5,6 @@ import { optionSchema, type Option } from './shapes.schema.js';
 
 /** SP-193: what one passage and one step may make the system store. */
 export const PASSAGE_UNITS = 100_000;
-/** SP-330: the spoiler-sensitive documents a Library may ever have held (DC-100's mask bound). */
-export const SPOILER_DOCUMENT_LIMIT = 5000;
 const MAX_AT_HAND = 20;
 const MAX_PATH = 512;
 /** SP-192. */

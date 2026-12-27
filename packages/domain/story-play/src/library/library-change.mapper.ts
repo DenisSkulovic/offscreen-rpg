@@ -1,5 +1,4 @@
-import type { LiveDocument } from '../../library/library.types.js';
-import type { Proposal } from '../../schemas/proposal.schema.js';
+import type { LibraryChanges, LiveDocument } from './library.types.js';
 
 export const MEDIA_TYPE = 'text/plain; charset=utf-8';
 
@@ -9,15 +8,14 @@ export const toManager = (storyId: string, actorId: string) => ({
   actorId,
 });
 
-/** The edition changes the proposal asks for, against the live documents. */
-export function toLibraryChanges(
-  proposal: Proposal,
+/** The edition changes these changes make against the live documents. */
+export function toEditionChanges(
+  { publish, remove }: LibraryChanges,
   live: ReadonlyMap<string, LiveDocument>,
-  files: ReadonlyMap<string, string>,
 ): unknown[] {
   const changes: unknown[] = [];
-  for (const p of proposal.publish) {
-    const body = files.get(p.file) ?? '';
+  for (const p of publish) {
+    const body = p.text ?? '';
     const existing = live.get(p.path);
     changes.push(
       existing === undefined
@@ -37,7 +35,7 @@ export function toLibraryChanges(
           },
     );
   }
-  for (const path of proposal.remove) {
+  for (const path of remove) {
     const existing = live.get(path);
     if (existing !== undefined) {
       changes.push({

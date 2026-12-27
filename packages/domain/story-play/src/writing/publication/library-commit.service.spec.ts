@@ -3,6 +3,7 @@
 import { assert, expect, test } from 'vitest';
 import { checkProposal } from '../../schemas/proposal.rules.js';
 import { LibraryCommitService } from './library-commit.service.js';
+import { toLibraryChanges } from './proposal-change.mapper.js';
 import { SubmissionCheckService } from './submission-check.service.js';
 import {
   LIBRARY,
@@ -54,10 +55,14 @@ function setup(given: Case = {}) {
   );
   const commit = (published: ReturnType<typeof publishing>) =>
     parts.db.transaction((tx) =>
-      service.commit(tx, sealedRow(), {
-        proposal: published,
-        files: new Map(published.publish.map(({ file }) => [file, 'Fog.'])),
-      }),
+      service.commit(
+        tx,
+        sealedRow(),
+        toLibraryChanges(
+          published,
+          new Map(published.publish.map(({ file }) => [file, 'Fog.'])),
+        ),
+      ),
     );
   return { commit, classed: parts.classed, committed: parts.committed };
 }

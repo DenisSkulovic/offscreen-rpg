@@ -4,6 +4,7 @@ import type {
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
+import { toManager } from '../../library/library-change.mapper.js';
 import type { DocumentClassRepository } from '../../library/document-class.repository.js';
 import type { LibraryService } from '../../library/library.service.js';
 import type { LiveDocument } from '../../library/library.types.js';
@@ -15,7 +16,6 @@ import { StoryErased } from '../../story/story-play.errors.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
 import type { WorkspaceService } from '../turn/workspace/workspace.service.js';
 import type { CurrentFile } from '../turn/workspace/workspace.types.js';
-import { toManager } from './library-change.mapper.js';
 import { nextStepProblems, type NextPolicy } from './next-input.rules.js';
 import {
   editionProblems,
@@ -222,7 +222,7 @@ export class SubmissionCheckService {
         found.length === 0
           ? spoilerProblems(
               await this.classes.countSpoilers(tx, ref.collectionId),
-              proposal,
+              proposal.publish,
               live,
             )
           : [];
