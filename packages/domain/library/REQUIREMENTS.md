@@ -23,17 +23,17 @@ Consumers: `@offscreen/story-play` (participants' reads, the Storyteller's reads
 
 ### Offers
 
-| Name                                                                         | Kind     | Statements     |
-| ---------------------------------------------------------------------------- | -------- | -------------- |
-| `createLibraryServices`, `LibraryServices`                                   | function | LIB-14         |
-| `reading.listPage`, `reading.listLive`                                       | methods  | LIB-4 to LIB-8 |
-| `reading.readVersion`, `findEditionVersions`                                 | methods  | LIB-9, LIB-10  |
-| `reading.findDocument`, `reading.readText`                                   | methods  | LIB-11, LIB-12 |
-| `reading.readChanges`                                                        | method   | LIB-13         |
-| `chooseVersion`: the version a read asks for                                 | function | LIB-9          |
-| `allowRead`: passes Document Collections' check                              | function | LIB-3          |
-| `LibraryReading`: what is read of an edition                                 | type     | LIB-14         |
-| `LiveDocument`, `PublishedChange`, `PublishedChanges`: what the reads answer | types    | LIB-7, LIB-13  |
+| Name                                                      | Kind     | Statements     |
+| --------------------------------------------------------- | -------- | -------------- |
+| `createLibraryServices`                                   | function | LIB-14         |
+| `reading.listPage`, `reading.listLive`                    | methods  | LIB-4 to LIB-8 |
+| `reading.readVersion`, `findEditionVersions`              | methods  | LIB-9, LIB-10  |
+| `reading.findDocument`, `reading.readText`                | methods  | LIB-11, LIB-12 |
+| `reading.readChanges`                                     | method   | LIB-13         |
+| `chooseVersion`: the version a read asks for              | function | LIB-9          |
+| `allowRead`: passes Document Collections' check           | function | LIB-3          |
+| `LibraryReading`: what is read of an edition              | type     | LIB-14         |
+| `LiveDocument`, `PublishedChanges`: what the reads answer | types    | LIB-7, LIB-13  |
 
 ### Errors
 
