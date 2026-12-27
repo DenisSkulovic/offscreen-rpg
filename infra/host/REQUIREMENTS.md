@@ -12,9 +12,9 @@ Consumers: a new contributor, by the [guide to run Storyhand locally](../../docs
 
 ## Promises
 
-- **HST-P1** **A person learns what their computer lacks before anything fails.** One command says what is missing or wrong, and calls the computer ready only when it found nothing. Two gaps are left: one fault is not named, and tools are demanded that daily work does not need.
+- **HST-P1** **A person learns what their computer lacks before anything fails.** One command says what is missing or wrong and where the official instructions are, and calls the computer ready only when it found nothing. Three gaps are left: one fault is not named, a fault of Docker hides others, and tools are demanded that daily work does not need.
   For: [run Storyhand locally](../../docs/guides/fresh-clone-bootstrap.md#first-run), [pinned tools](../../docs/system/engineering-environment.md#engineering-system), [truthful results](../../docs/system/engineering-environment.md#verification), [room on the computer](../../docs/system/performance-and-capacity.md#admission-and-bounds).
-- **HST-P2** **Nothing is installed that nobody asked for.** Looking changes nothing. Only an explicit option installs, and only a few packages of the operating system; everything else the person installs. One gap is left: the look can make pnpm download another version of itself.
+- **HST-P2** **Nothing is installed that nobody asked for.** Looking changes nothing. Only an explicit option installs, and only a few packages of the operating system; everything else the person installs. One gap is left: the look can make pnpm, the program that fetches the libraries of the repository, download another version of itself.
   For: [run Storyhand locally](../../docs/guides/fresh-clone-bootstrap.md#first-run), [explicit lifecycle](../../docs/system/engineering-environment.md#local-environments), [third-party code](../../docs/system/security-boundaries.md#third-party-code).
 - **HST-P3** **An unsupported computer is named as such.** Its user is told at once, instead of following instructions that were never tried there.
   For: [the supported computer](../../docs/guides/fresh-clone-bootstrap.md#prerequisites), [truthful results](../../docs/system/engineering-environment.md#verification).
@@ -59,12 +59,13 @@ Both commands end with status 1 when the computer is not ready, and with status 
 
 - **HST-1** The check needs nothing but Bash and the basic commands of Ubuntu to list the missing tools: neither Node nor pnpm, nor the installed dependencies of the repository. (inspection)
   Without it, a person who lacks them would see an error instead of the list. (for HST-P1)
-- **HST-2** When tools are missing, the check names all of them in one run and fails. (inspection)
-  Without it, a person would install one, run it again and learn of the next. (for HST-P1)
+- **HST-2** One run of the check names all missing tools, or, when none is missing, everything else that is wrong. (not built: a fault of Docker hides the others)
+  Without it, a person would repair one, run it again and learn of the next. (for HST-P1)
 - **HST-3** When Node or pnpm answers in this checkout with another version than the pinned one, the check names the expected version and fails. (inspection) (for HST-P1)
 - **HST-4** The check fails unless Docker Desktop answers, by a local connection that no environment variable redirects. (inspection)
   Without it, the services of a checkout could be started on another computer. (for HST-P1)
 - **HST-5** The check prints the free memory and the free disk, and fails when less memory is free than the [policy value](#bounds), or when the memory cannot be read. (inspection)
+  Whether the free disk is enough is left to the person.
   Without it, the services would start on a computer that they bring to a halt. (for HST-P1)
 - **HST-6** The check says `READY` and ends with status 0 only when it found nothing wrong, and says beside it that no cluster or platform was tried. (inspection) (for HST-P1)
 - **HST-7** Whatever makes the check fail is named in a line of its own. (not built: a Helm of another version than 3 or 4)
@@ -77,13 +78,13 @@ Both commands end with status 1 when the computer is not ready, and with status 
 - **HST-9** The check, and setup without an option, install, download and change nothing. (not built: pnpm) (for HST-P2)
 - **HST-10** Only `--install-system-packages` installs, and only packages that `setup.sh` names, with what they depend on, from the package sources that Ubuntu is set up with. (inspection) (for HST-P2)
 - **HST-11** An unknown or surplus argument is refused, with a line that says so, before anything is looked at or changed. (not built: the line from setup)
-  Without it, a mistyped option would look like an answer about the computer. (for HST-P1, HST-P2)
+  Without it, a mistyped option would look like an answer about the computer. (for HST-P1)
 - **HST-12** When the check fails, setup names the page that holds the official instructions for each tool it does not install, and fails too. (inspection)
-  Without it, a person is left to fetch programs from wherever a search leads. (for HST-P1, HST-P2)
+  Without it, a person is left to fetch programs from wherever a search leads. (for HST-P1)
 
 ### Which computers
 
-- **HST-13** On any computer but Windows with WSL2 and Ubuntu 24.04 on x86-64, both commands say `NOT_IMPLEMENTED` with what they found unsupported, and stop before they look for a tool or install one. (inspection) (for HST-P3)
+- **HST-13** On any computer but Windows with WSL2 and Ubuntu 24.04 on x86-64, both commands say `NOT_IMPLEMENTED` and stop before they look for a tool or install one. (inspection) (for HST-P3)
 
 ## Services
 
@@ -143,6 +144,7 @@ None: the check finds a fault or it does not; what it does not look for is under
 
 The target is settled; only the way there is open. All were read in the scripts, not run.
 
+- **HST-2:** a fault of Docker ends the check at once, so faults of Kind, `kubectl`, Helm, PyYAML and memory come to light only in the next run.
 - **HST-7:** a Helm of another version than 3 or 4 makes the check fail, and only its version is printed, with no word that it is the fault.
 - **HST-8:** the check fails without Kind, `kubectl` and Helm, which only the release needs, and without PyYAML, which no program of the repository uses. The guide names none of them as a prerequisite, and a newcomer cannot get past its first step without them.
 - **HST-9:** the check asks `pnpm --version` inside the checkout. A pnpm of another version then downloads the pinned one and answers in its place, so the check changes the computer.
@@ -156,4 +158,4 @@ No question about a person, money or the product was found.
 
 - **Needs clarification:** is Linux without Windows to be supported? The [system page](../../docs/system/engineering-environment.md#not-required) excludes only other computers, and `pnpm dev` accepts Docker on such a Linux; both commands here refuse it. Recommended: support it when a contributor has one. Decides: the tech lead. Waits: HST-13.
 - **Needs clarification:** should the check refuse a checkout on a Windows drive? The [guide](../../docs/guides/fresh-clone-bootstrap.md#prerequisites) demands the Linux file system, and nothing looks at it. Recommended: yes. Decides: the tech lead. Waits: HST-P1.
-- **Needs clarification:** how much memory must be free for daily work? The value here is that of the older release cluster, and the start of services has none yet. Recommended: settle it together with [DEV-32](../development/REQUIREMENTS.md#defects-to-fix). Decides: the tech lead. Waits: HST-5.
+- **Needs clarification:** how much memory and disk must be free for daily work? The memory here is that of the older release cluster, a full disk does not keep the check from saying `READY`, and the start of services has no value yet. Recommended: settle it together with [DEV-32](../development/REQUIREMENTS.md#defects-to-fix). Decides: the tech lead. Waits: HST-5.

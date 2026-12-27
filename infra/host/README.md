@@ -24,4 +24,4 @@ Supported setup: [Windows + WSL2 Ubuntu 24.04 x86-64](windows-wsl/README.md). [N
 
 ## Known gaps
 
-HST-7, HST-8, HST-9 and HST-11 are not fully met ([defects to fix](REQUIREMENTS.md#defects-to-fix)).
+HST-2, HST-7, HST-8, HST-9 and HST-11 are not fully met ([defects to fix](REQUIREMENTS.md#defects-to-fix)).

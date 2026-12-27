@@ -18,13 +18,13 @@ What the monitor records, and how it measures, is in its [requirements](../../in
    pnpm infra:monitor:status
    ```
 
-   Expected: the heartbeat age, any disabled streams, and the oldest and newest stored records. Note any gap before you read a report.
+   Expected: the heartbeat age and any empty streams. `companion: gap` means that the recorder has been silent.
 
 2. **Report a time range.**
 
    ```sh
    pnpm infra:monitor:report --last 30m
-   pnpm infra:monitor:report --from <start> --to <end> --json
+   python3 infra/monitoring/report.py --json report --from <start> --to <end>
    ```
 
    Expected: a summary of the window. In JSON, read `partialRange`, the segment `gaps`, the source timestamps and `correlationNote`. Use the layers as follows:
@@ -32,8 +32,8 @@ What the monitor records, and how it measures, is in its [requirements](../../in
    | Layer | Field | Meaning |
    | --- | --- | --- |
    | Host memory | `host.MemAvailable` | Observed mean and retained minimum; peaks shorter than the sample interval can be missing |
-   | Top processes | `process.rssTop`, `cpuTop`, `pssTop` | Per-process peaks; they do not add up, and PSS is separate |
-   | Nested runtime | `runtime.docker`, `pods`, `cgroups` | Containers, Pods and the host are separate layers; check `doubleCountRisk` |
+   | Top processes | `process.pssTop` | Proportional memory (PSS) of single processes. `rssTop` and `cpuTop` are empty today |
+   | Nested runtime | `runtime.docker`, `pods`, `cgroups` | Containers, Pods and control groups. These lists are empty today |
 
    The native Netdata dashboard is at `http://127.0.0.1:19999`.
 
@@ -43,7 +43,7 @@ What the monitor records, and how it measures, is in its [requirements](../../in
    pnpm infra:monitor:export --from <start> --to <end> --out <export-dir>
    ```
 
-   Expected: a sanitized bundle with a manifest, the events, the supplemental records and a small CSV summary, capped at 100 MiB. Missing optional streams are listed under `partialSources`. The export refuses secrets, kubeconfig contents, raw atop data, and process arguments or environment.
+   Expected: a sanitized bundle with a manifest, the events, the supplemental records and a small CSV summary, capped at 100 MiB. Missing optional streams are listed under `partialSources`. The export redacts what looks like a secret, and refuses kubeconfig contents, raw atop data, and process arguments or environment.
 
 ## Result
 
@@ -53,7 +53,8 @@ You have a report for the window with its coverage stated. Overlapping timestamp
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| A gap in the window | WSL was shut down. Collection stops with it, and the gap is recorded as coverage, not as zero | None; the data does not exist |
+| A gap in the window | WSL was shut down. Collection stops with it | None; the data does not exist. The report does not name this gap yet; compare the times of the records |
+| `companion: gap` stays with a growing `heartbeatAge`, and the log of the service (`journalctl -u offscreen-monitor@$USER`) repeats `writer already active for stream` | The recorder ended in a crash, and what it left behind refuses every new start | None yet ([REC-7](../../infra/monitoring/REQUIREMENTS.md#defects-to-fix)); nothing is recorded until it is repaired |
 | Every runtime cycle reports a `collector.worker` gap with `errorCode` `runtime` | A runtime command was left unconfirmed, and its child processes may still be running | Before restarting the collector, find and end leftover Docker, kind, kubectl or cgroup-probe processes that it started (`ps -eo pid,pgid,etimes,args`) |
 | Linux `MemTotal` is smaller than the machine's RAM | WSL has its own memory limit | Read Linux, Docker and Windows host memory as separate figures |
-| Retention is shorter than expected | Actual retention depends on disk and settings | Read the oldest record from `pnpm infra:monitor:status` |
+| Retention is shorter than expected | Actual retention depends on disk and settings | Read `oldest` under `storage` from `python3 infra/monitoring/report.py --json status` |

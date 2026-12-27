@@ -13,19 +13,19 @@ Consumers: the developer, coding agents, and the commands [`stack`](../../script
 
 ## Promises
 
-- **REC-P1** **What happened on this computer can be looked up later.** Its memory several times a second, its programs and its containers are kept for days, whether or not a development environment still exists. Three gaps are left: after a crash the recorder does not start again by itself, a report does not list the biggest users of memory, and nothing is seen inside the containers of the cluster.
+- **REC-P1** **What happened on this computer can be looked up later.** Its memory several times a second, its programs and its containers are recorded, whether or not Storyhand runs. The records stay until they reach a fixed age or size. Four gaps are left: while Docker is slow to answer, nothing else is recorded; after a crash the recorder does not start again by itself; a report does not list the biggest users of memory; and nothing is seen inside the containers of a local Kubernetes cluster.
   For: [find what used your workstation's resources](../../docs/guides/workstation-monitoring.md), [runtime evidence](../../.agents/rules/runtime-evidence.md).
 - **REC-P2** **What was not seen is never made up.** A gap, a refusal or a stale value is kept as what it is, never as zero and never as a guess. That a report also names the time when the recorder was off is not built yet.
   For: [honest observations](../../docs/system/observability-and-operability.md#invariants), [status tells the truth](../../docs/system/observability-and-operability.md#operator-control).
 - **REC-P3** **A figure means what its name says.** It belongs to one program, container or computer, has a unit and a time, and is never added to another that already contains it.
   For: [measured usage, limits and estimates are distinguished](../../docs/system/observability-and-operability.md#operator-control), [reading a report](../../docs/guides/workstation-monitoring.md#steps).
-- **REC-P4** **Nothing private is kept or given away.** The records hold no command line, no setting, no password and no content of an application. An export goes only where the developer says. That it leaves out everything it does not know is not built yet.
+- **REC-P4** **Nothing private is kept or given away.** The records hold no command line, no setting, no password and no content of an application. There is one exception: a raw log of processes, which holds command lines, may be kept once the developer has agreed to it explicitly; it is never exported. An export goes only where the developer says. That a field which the export does not know is left out of it is not built yet.
   For: [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
 - **REC-P5** **It only watches, and only this computer.** It changes no container, cluster or setting of the computer, looks at the local Docker and the local cluster alone, and installs or starts nothing unless told to.
   For: [an explicit target, and only what it owns](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
-- **REC-P6** **It is never in the way.** It uses little of the computer, a command that hangs does not stop it, and no other command fails because of it. How much it uses is not measured yet, and with a full disk it stops instead of keeping the most important.
+- **REC-P6** **It is never in the way.** It uses little of the computer, a program that does not answer does not stop it, and no other command fails because of it. How much it uses is not measured yet, such a program still holds it up for seconds, and with a full disk it stops instead of keeping the most important.
   For: [telemetry cannot exhaust resources](../../docs/system/performance-and-capacity.md#invariants), [telemetry never changes an outcome](../../docs/system/observability-and-operability.md#invariants).
-- **REC-P7** **What a command did stands beside what the computer did.** Commands that take part leave their name, their times and how they ended. They do so today, but no report shows them yet.
+- **REC-P7** **What a command did stands beside what the computer did.** The two commands that record themselves, `stack` and `verify`, leave their name, their times and how they ended. They do so today, but no report shows it yet.
   For: [branch names of issues](../../.agents/rules/git-lifecycle.md), [`verify`](../verification/verify.mjs), [`stack`](../../scripts/repo-tools/stack.mjs).
 
 ## Interface
@@ -58,18 +58,22 @@ Consumers: the developer, coding agents, and the commands [`stack`](../../script
 | ------------------------------------------------------------------------------------- | -------- | ------------------------------------------------ | -------------- |
 | `installationId`, `stateRoot` in the installed file of the user                       | Yes      | The recorder, at its start                       | REC-8, REC-49  |
 | `dockerContext`, `kubeconfigPath` there; `install.sh` takes them from its environment | No       | The recorder, before each use                    | REC-6, REC-38  |
+| `enableRuntimeExtension` there: whether Docker and the cluster are looked at          | No       | Nothing                                          | REC-6          |
+| `enableOptionalPss` there: whether proportional memory is measured                    | No       | Nothing                                          | REC-24, REC-35 |
 | `memAvailableSuspendBytes` there                                                      | No       | Nothing                                          | REC-35         |
-| `atopSensitiveArgvConsent` there                                                      | No       | Nothing                                          | REC-54         |
+| `atopSensitiveArgvConsent`, `atopInstalled` there                                     | No       | Nothing                                          | REC-54         |
 | `OFFSCREEN_MONITOR_STATE_ROOT`                                                        | No       | The reading commands, by looking there           | REC-23, REC-31 |
 | `OFFSCREEN_MONITOR_DISABLED`                                                          | No       | Nothing                                          | REC-31         |
+| `OFFSCREEN_MONITOR_OPERATION_ID`, which a command sets for those it starts            | No       | [`operation-event.ts`](operation-event.ts)       | REC-28         |
+| `OFFSCREEN_MONITOR_INSTALLATION_ID`, for the records of commands                      | No       | Nothing                                          | REC-8          |
 | `OFFSCREEN_MONITOR_CHANGE_ID`, `OFFSCREEN_CHANGE_ID`                                  | No       | [`operation-identity.ts`](operation-identity.ts) | REC-28         |
 
 ## Required behavior
 
 ### What is recorded
 
-- **REC-1** While the recorder runs, it samples the memory of the computer on a fixed grid of moments within windows of one second.
-  It records of each window the lowest, the highest, the sum and the number of its samples. (for REC-P1)
+- **REC-1** While the recorder runs, it samples the memory of the computer several times in each second, on a fixed grid of moments.
+  It records of each second, called a window, the lowest, the highest, the sum and the number of its samples. (for REC-P1)
 - **REC-2** Each moment of the grid is decided once.
   One that is visited late or cannot be read is recorded as missed; no sample is made up, caught up or moved to another moment. (for REC-P2)
 - **REC-3** An incomplete window, the open one at a stop included, is recorded with the reason.
@@ -85,9 +89,9 @@ Consumers: the developer, coding agents, and the commands [`stack`](../../script
 - **REC-8** Every record, stored or exported, has the versioned format: its kind, the session of its writer, its source, its scope (installation, boot and runtime), wall time and monotonic time taken together, and its number in its stream.
   Its figures name their units. (for REC-P3)
 - **REC-9** Intervals are measured in monotonic time; wall time is the common line between programs, and a jump of it is recorded.
-  A reboot or a break of the clock separates what was recorded before it from what came after. (for REC-P3)
+  A reboot or a break of the clock separates what was recorded before it from what came after. (not built: a break of the clock is only marked) (for REC-P3)
 - **REC-10** A program is identified by scope, PID and start time, a container by its daemon and full ID, a Pod by cluster, namespace and UID, and a restart by the container's full ID and start time.
-  Each observation also names its parent scope; none is joined on a name or reused PID alone. (for REC-P3)
+  Each observation also names what it is part of; none is joined on a name or reused PID alone. (for REC-P3)
 - **REC-11** Figures of which one contains the other are never added: a control group and its children, a node and its Pods, resident memory and cache, Linux under WSL and Windows.
   Usage, working set, resident and proportional memory stay separate measures, and Linux's `MemTotal` is not called the computer's memory. (for REC-P3)
 - **REC-12** Minutes and hours keep the lowest, the highest, the sum, the number, the expected number and the coverage.
@@ -96,9 +100,9 @@ Consumers: the developer, coding agents, and the commands [`stack`](../../script
 - **REC-13** A figure over a time range counts each sample once and takes the finest records that do not overlap.
   Records that contradict each other are reported as incomplete coverage, never counted twice or dropped in silence. (for REC-P2, REC-P3)
 - **REC-14** The highest sample is called an observed maximum.
-  A high-water mark of the kernel is named as such, with its scope, and is never reset. (not built: where the kernel gives no mark, the highest sample takes its name) (for REC-P3)
+  A high-water mark of the kernel is named as such, with its scope, and is never reset. (not built: where the kernel gives no such mark, the highest sample is recorded as if it were one) (for REC-P3)
 - **REC-15** Growing counters, single events and current values are separate evidence.
-  When a counter falls or its owner is new, that is reported as a reset, never as a negative rate. (not built: the falling share of time spent waiting is reported as a reset too) (for REC-P3)
+  When a counter falls or its owner is new, that is reported as a reset, never as a negative rate. (not built: a current value that falls, such as the pressure on the processor, is reported as a reset too) (for REC-P3)
 
 ### What was not seen
 
@@ -109,28 +113,30 @@ Consumers: the developer, coding agents, and the commands [`stack`](../../script
   Where Netdata does not state the number of samples or the coverage, they are reported as not available. (inspection) (for REC-P2, REC-P3)
 - **REC-19** Figures of the cluster keep the time that their source gave them, and one that is old or was repeated is reported as such. (not built: in a report) (for REC-P2)
 - **REC-20** When the control groups cannot be matched to containers, the summary figures are kept and the gap is recorded. (inspection) (for REC-P2)
-- **REC-21** While the recorder runs, it writes its heartbeat and its state at their cadence, whatever its samplers do. (not built: the state, after some thousand gaps)
+- **REC-21** While the recorder runs, it writes its heartbeat and its state at their cadence, whatever its samplers do. (not built: both wait for a sampler that is slow, and the state ends after some thousand gaps)
   Without it, silence would not show that the recorder itself is in trouble. (for REC-P2)
 
 ### Reading it back
 
 - **REC-22** A report names, for each source, the parts of its time range without evidence, among them the time when the recorder was off, and an unfinished last line. (not built) (for REC-P2)
+- **REC-73** An unfinished last line, as a crash leaves it, does not hinder the reading of the lines before it.
+  Without it, the records of the hour of the crash would be lost. (for REC-P1)
 - **REC-23** The three reading commands read the installed records of the user, whichever checkout they start from. (inspection)
   Without it, a new checkout would seem to have no history. (for REC-P1)
 - **REC-24** A report names the peaks of memory with their exact scope and the biggest users of each layer: programs, containers, Pods and control groups. (not built: the users, except by proportional memory) (for REC-P1)
 - **REC-25** A report lists the operations of its time range, also those that overlap or never ended, with their times and results. (not built) (for REC-P7)
-- **REC-26** A report says that things which happened together did not therefore cause each other, and names no cause. (for REC-P2)
-- **REC-27** The status tells how old the last heartbeat is, whether Netdata answers, which streams are empty, and the oldest and newest records.
+- **REC-26** A report says that things which happened together did not therefore cause each other, and names no cause. (not built: in its plain form, which people read) (for REC-P2)
+- **REC-27** The status tells how old the last heartbeat is, whether Netdata answers, which streams are empty, and the oldest and newest records. (not built: the last, in its plain form)
   Without it, a reader would trust a report about a time that nobody recorded. (for REC-P2)
 
 ### Commands that record themselves
 
 - **REC-28** A command that takes part records its start: its name, process and checkout, the operation it runs in, and the commit and the issue where they are known. (not built: the commit, and the issue from the branch) (for REC-P7)
 - **REC-29** An operation ends once, with its result: success, failure, refused or cancelled.
-  One that throws has failed, and its error reaches the caller unchanged. (for REC-P7)
+  One that throws has failed, and its error reaches the caller unchanged. (for REC-P6, REC-P7)
 - **REC-30** An operation can hold phases, each a span of its own with its own result. (no reason found)
 - **REC-31** When the recorder is absent, switched off or cannot be written to, the command runs and ends exactly as it would without it. (for REC-P6)
-- **REC-32** A name that looks like a secret or is no short label is not written, and neither is what it stands for. (for REC-P4)
+- **REC-32** A name that looks like a secret or is no short label is not written, and nothing is recorded of the operation or phase that bears it. (for REC-P4)
 
 ### Storing it
 
@@ -154,7 +160,7 @@ Consumers: the developer, coding agents, and the commands [`stack`](../../script
   Its evidence is kept under the context and that identity, so that two daemons never share a scope. (for REC-P3)
 - **REC-41** Before the evidence of a round counts, the daemon's identity and the socket are checked again.
   When either changed, the whole round is dropped, a gap is recorded and nothing is tried again. (for REC-P3)
-- **REC-42** The nodes of the cluster are accepted only as exactly the expected ones: each running, with its own full ID, the cluster's label, the role that its name states, and the control plane's API on the expected loopback address.
+- **REC-42** The nodes of the cluster are accepted only as exactly the expected ones, one control plane and one worker: each running, with its own full ID, the cluster's label, the role that is part of its name, and the control plane's API on the expected loopback address.
   Otherwise neither the cluster nor its control groups are asked. (for REC-P5)
 - **REC-43** A command runs inside a node only while the daemon and every node have the identities that were verified at the start.
   It addresses the node by its full ID, never by name. (for REC-P5)
@@ -168,17 +174,18 @@ Consumers: the developer, coding agents, and the commands [`stack`](../../script
 - **REC-46** Installing needs an explicit confirmation, and starting the service is asked for separately. (for REC-P5)
 - **REC-47** Installing the same again changes nothing and keeps the identity of the installation.
   With another identity, the records before and after would belong to two computers. (for REC-P1, REC-P5)
-- **REC-48** The installer refuses when something that is not its own is in the way: a file, a link, a unit, a configuration of Netdata or a listener on its port. (for REC-P5)
+- **REC-48** The installer refuses when something that is not its own is in the way: a file, a link, a unit, a configuration or a listener on Netdata's port. (not built: the configuration of the recorder)
+  Only an explicit option replaces a foreign configuration of Netdata, after a copy of it was made. (for REC-P5)
 - **REC-49** The installed configuration holds paths and identities, never the content of a credential. (inspection) (for REC-P4)
 
 ### Asking other programs
 
 These hold for every command that asks Docker, the cluster or its control groups.
 
-- **REC-50** It runs from its list of arguments without a shell, in a session of its own, with empty input unless the caller gives some. (for REC-P5, REC-P6)
-- **REC-51** It succeeds only when exit status 0, the end of both outputs and the size of the output were all observed before its deadline.
+- **REC-50** Such a command runs from its list of arguments without a shell, in a session of its own, with empty input unless the caller gives some. (for REC-P5, REC-P6)
+- **REC-51** Such a command succeeds only when exit status 0, the end of both outputs and the size of the output were all observed before its deadline.
   The output of any other command is neither read nor kept; the record says only which kind of failure it was. (for REC-P2)
-- **REC-52** However it ends, its process group is killed, its pipes are closed and it is collected within a short time.
+- **REC-52** However such a command ends, its process group is killed, its pipes are closed and it is collected within a short time.
   The group is signalled only while the command is not collected yet, so that no stranger is hit. (for REC-P5, REC-P6)
 - **REC-53** While a killed command is not collected, no other starts.
   If its group could not be signalled, the result is dropped, the group is never signalled again, and Docker and the cluster are not asked again in this session. (for REC-P6)
@@ -206,17 +213,17 @@ None: the unit has no `src/`; the [README](README.md) says what each file is for
 ## Invariants
 
 - **REC-54** No record holds a command line, arguments, environment, working directory, request log, credential or application data.
-  The raw log of processes is kept only after the developer agreed explicitly, and is never exported. (for REC-P4)
+  The one exception is a raw log of processes: it is kept only after the developer agreed explicitly, and is never exported. (for REC-P4)
 - **REC-63** No record holds a Docker endpoint, or what a command answered in raw form: its errors, its output, or a full description of a context, daemon or container. (for REC-P4)
 - **REC-55** An export holds only known fields of known records, with no secret and no arguments. (not built: a field that it does not know is copied) (for REC-P4)
-- **REC-56** An export is written whole or not at all, and only to a new folder that the caller names, which Git does not track. (for REC-P4)
+- **REC-56** An export is written whole or not at all, and only to a new folder that the caller names, which Git does not track. (not built: in another repository than that of the command) (for REC-P2, REC-P4)
 - **REC-57** Only the developer can read the folder of the records and the files in it. (for REC-P4)
 - **REC-64** The recorder runs as the developer and gets no further right: not root, not the Docker socket, no privileged container and nothing installed in the cluster. (inspection) (for REC-P5)
 - **REC-58** Netdata's page answers on this computer alone, and Netdata sends nothing out: no cloud, no streaming and no statistics to its maker. (inspection) (for REC-P4)
 - **REC-65** Recording needs no application, cluster, Node or pnpm build and no store of metrics elsewhere, and the monitor brings no Grafana, Prometheus or OpenTelemetry of its own. (inspection)
   Without it, the evidence would end with the environment that caused the trouble. (for REC-P1)
-- **REC-62** When Docker, the cluster or a command fails, the recording of the computer goes on.
-  Each round that is refused gives a gap, and none is tried again faster than its cadence. (for REC-P2, REC-P6)
+- **REC-62** When Docker, the cluster or a command fails, the recording of the computer goes on meanwhile.
+  Each round that is refused gives a gap, and none is tried again faster than its cadence. (not built: while an answer is awaited, nothing is recorded) (for REC-P2, REC-P6)
 
 ## Bounds
 
@@ -262,7 +269,8 @@ None: the unit has no `src/`; the [README](README.md) says what each file is for
 
 ## Not required
 
-- Measurements of Windows itself, programs inside the kernel, another database for measurements or a page of our own: Netdata has both.
+- Measurements of Windows itself, or programs of our own inside the kernel.
+- Another database for measurements, or a page of our own to show them: Netdata has both.
 - Saying what caused a problem, or ranking causes.
 - A run on a real computer before a change of the source is accepted.
 - An exact length of history: Netdata treats its limits as soft.
@@ -276,7 +284,7 @@ None: the unit has no `src/`; the [README](README.md) says what each file is for
 
 The target is settled; only the way there is open, and the tech lead decides it.
 
-- **REC-7:** a recorder that ends without a stop leaves the locks of its streams behind, and every later start is refused because of them. After a crash or a power cut nothing is recorded until somebody deletes `.writer-*.lock` by hand.
+- **REC-7:** a recorder that ends without a stop leaves the locks of its streams behind, and every later start is refused because of them. After a crash or a power cut nothing is recorded as long as the files `.writer-*.lock` are there, and nothing removes them.
 - **REC-17, REC-36:** nothing watches the free disk, and no sampler is suspended for lack of it. When the stream of events cannot be written, the attempt to record this gap fails in the same way and repeats itself until the recorder crashes. The defect above then keeps it from starting again.
 - **REC-22:** a report over two stretches of recording with fifty minutes of nothing between them says that its range is complete. It passes over an unfinished last line and names no gap of Docker or the cluster.
 - **REC-24:** the report looks for fields that no record has (`rssBytes`, `container.memoryBytes`, `pod.memoryBytes`), so its lists of programs, containers, Pods and control groups are always empty.
@@ -286,6 +294,11 @@ The target is settled; only the way there is open, and the tech lead decides it.
 - **REC-59:** nothing counts or removes the files of operations. Old health records also stay as long as there is one younger event.
 - **REC-34:** `status`, `report` and `export` clean up too, and treat no file as being written. After a long pause of the computer they can delete the file that the recorder has open.
 - **REC-6:** nothing puts `offscreen-cgroup-probe.sh` into the nodes of the cluster, so every question about control groups fails and is recorded as a gap.
+- **REC-21, REC-62:** the recorder does one thing after the other. While it waits for Docker or the cluster, up to 2.5 seconds for each command and several commands for each container, it takes no sample and writes no heartbeat. With a simulated sampler of 20 seconds, 36 of 1,501 samples and 15 of 60 heartbeats were left of five minutes.
+- **REC-26, REC-27:** the note about causes, and the oldest and newest records, stand only in the JSON form. The commands of `package.json` cannot give it: they refuse `--json`, which the program takes only before the word `status` or `report`.
+- **REC-48:** the installer writes over a file `/etc/offscreen-monitor/<user>.json` without looking whose it is.
+- **REC-56:** the export asks only the repository that its own program lies in. A folder inside another repository is accepted, tracked or not.
+- **REC-9:** a jump of the clock is written into a record, and nothing that reads the records treats what follows as separate.
 - **REC-21:** the state repeats every gap since the start. After some thousand it exceeds the largest record and is no longer written.
 - **REC-15:** the pressure values of the computer go up and down by nature, and each fall is recorded as the reset of a counter.
 - **REC-14:** without `memory.peak` of the kernel, the highest sample is stored under `lifetimePeakBytes`.
