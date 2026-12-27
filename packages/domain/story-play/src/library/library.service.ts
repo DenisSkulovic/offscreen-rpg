@@ -12,6 +12,7 @@ import {
   type Page,
   type Refusal,
 } from '../story/story-play.types.js';
+import type { DocumentClassRepository } from './document-class.repository.js';
 import type { LibraryRepository } from './library.repository.js';
 import {
   allowRead,
@@ -40,6 +41,10 @@ export class LibraryService {
   constructor(
     private readonly reading: LibraryReading,
     private readonly records: Pick<LibraryRepository, keyof LibraryRepository>,
+    private readonly classes: Pick<
+      DocumentClassRepository,
+      'listOrdinary' | 'listSpoilers'
+    >,
     private readonly access: Pick<
       StoryAccessService,
       'inTransaction' | 'inSnapshot' | 'mayRead' | 'readLibraryId'
@@ -255,7 +260,7 @@ export class LibraryService {
     const ref = { collectionId: libraryId, edition };
     // Every spoiler-sensitive document the Library has had is masked, at every edition (SP-96,
     // DC-100); a publication keeps their count within the bound DC-100 accepts.
-    const masked = new Set(await this.records.listSpoilers(tx, libraryId));
+    const masked = new Set(await this.classes.listSpoilers(tx, libraryId));
     const afterPath =
       cursor === undefined
         ? undefined
@@ -316,7 +321,7 @@ export class LibraryService {
     if (library === undefined) {
       return undefined;
     }
-    const ordinary = await this.records.listOrdinary(tx, library.libraryId, [
+    const ordinary = await this.classes.listOrdinary(tx, library.libraryId, [
       at.documentId,
     ]);
     return ordinary.has(at.documentId) ? library : undefined;

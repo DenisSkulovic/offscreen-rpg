@@ -6,6 +6,7 @@ import type { StepRow } from '../../src/attempts/attempt.types.js';
 import type { LibraryService } from '../../src/library/library.service.js';
 import type { LiveDocument } from '../../src/library/library.types.js';
 import { PASSAGE_UNITS } from '../../src/schemas/proposal.schema.js';
+import type { LibraryCommitService } from '../../src/writing/publication/library-commit.service.js';
 import type { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import type { PublicationService } from '../../src/writing/publication/publication.service.js';
 import type { SubmissionCheckService } from '../../src/writing/publication/submission-check.service.js';
@@ -74,7 +75,7 @@ export const sealedRow = (over: Partial<StepRow['attempt']> = {}): StepRow => ({
 });
 
 export type Managed = ConstructorParameters<typeof SubmissionCheckService>[4] &
-  ConstructorParameters<typeof PublicationService>[4];
+  ConstructorParameters<typeof LibraryCommitService>[2];
 type Access = ConstructorParameters<typeof SubmissionCheckService>[5];
 
 export interface Case {
@@ -116,9 +117,12 @@ export function stubbed(given: Case = {}) {
           ? { number: 1, title: 'Night', textId: 'published' }
           : undefined,
       ),
+  };
+  const classes: ConstructorParameters<typeof SubmissionCheckService>[0] &
+    ConstructorParameters<typeof LibraryCommitService>[1] = {
     countSpoilers: () => Promise.resolve(given.spoilers ?? 0),
-    saveDocumentClasses: (_tx, classes) =>
-      Promise.resolve(void classed.push(...classes)),
+    saveDocumentClasses: (_tx, created) =>
+      Promise.resolve(void classed.push(...created)),
   };
   const store: ConstructorParameters<typeof PublicationService>[2] &
     Pick<TextStoreService, 'readTexts'> = {
@@ -206,6 +210,7 @@ export function stubbed(given: Case = {}) {
     row,
     db,
     records,
+    classes,
     store,
     managed,
     access,

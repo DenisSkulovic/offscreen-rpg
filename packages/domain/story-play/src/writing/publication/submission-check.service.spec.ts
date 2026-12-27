@@ -29,7 +29,7 @@ const checkOver = (given: Case) => checkOfParts(stubbed(given));
 
 const checkOfParts = (parts: ReturnType<typeof stubbed>) =>
   new SubmissionCheckService(
-    parts.records,
+    parts.classes,
     parts.store,
     parts.workspace,
     parts.library,

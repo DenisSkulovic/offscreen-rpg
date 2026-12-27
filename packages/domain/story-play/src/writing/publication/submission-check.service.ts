@@ -4,6 +4,7 @@ import type {
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
+import type { DocumentClassRepository } from '../../library/document-class.repository.js';
 import type { LibraryService } from '../../library/library.service.js';
 import type { LiveDocument } from '../../library/library.types.js';
 import { checkProposal } from '../../schemas/proposal.rules.js';
@@ -22,7 +23,6 @@ import {
   omitMissingFiles,
   unstorableText,
 } from './proposal-problem.rules.js';
-import type { PublicationRepository } from './publication.repository.js';
 import { passageProblems, spoilerProblems } from './publication.rules.js';
 
 /** The attempt whose submission is checked. */
@@ -59,7 +59,7 @@ interface Judged {
 /** Whether a submission could publish (SP-61, SP-62, SP-192, SP-193, SP-231). */
 export class SubmissionCheckService {
   constructor(
-    private readonly records: Pick<PublicationRepository, 'countSpoilers'>,
+    private readonly classes: Pick<DocumentClassRepository, 'countSpoilers'>,
     private readonly texts: Pick<TextStoreService, 'readTexts'>,
     private readonly workspace: Pick<WorkspaceService, 'listLive'>,
     private readonly library: Pick<LibraryService, 'listLive' | 'readText'>,
@@ -221,7 +221,7 @@ export class SubmissionCheckService {
       const past =
         found.length === 0
           ? spoilerProblems(
-              await this.records.countSpoilers(tx, ref.collectionId),
+              await this.classes.countSpoilers(tx, ref.collectionId),
               proposal,
               live,
             )

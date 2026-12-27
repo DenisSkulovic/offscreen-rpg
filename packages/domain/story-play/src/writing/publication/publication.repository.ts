@@ -1,11 +1,10 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import {
   storyAttempt,
   storyPassage,
   storyStep,
 } from '../../db/tables/progression.table.js';
-import { storyDocumentClass } from '../../db/tables/record.table.js';
 
 /** A published passage's row: the id of its text, not the words. */
 export interface PassageRecord {
@@ -14,7 +13,7 @@ export interface PassageRecord {
   readonly textId: string;
 }
 
-/** What publishing reads and writes: the sealed attempt, passages and document classes. */
+/** What publishing reads and writes: the sealed attempt, and passages. */
 export class PublicationRepository {
   constructor(
     private readonly db: Db,
@@ -57,26 +56,5 @@ export class PublicationRepository {
         and(eq(storyPassage.storyId, storyId), eq(storyPassage.number, number)),
       );
     return row;
-  }
-
-  /** How many spoiler-sensitive documents the Library has had over its lifetime. */
-  async countSpoilers(tx: Tx, libraryId: string): Promise<number> {
-    const [held] = await tx
-      .select({ n: count() })
-      .from(storyDocumentClass)
-      .where(
-        and(
-          eq(storyDocumentClass.libraryId, libraryId),
-          eq(storyDocumentClass.class, 'spoiler_sensitive'),
-        ),
-      );
-    return held?.n ?? 0;
-  }
-
-  async saveDocumentClasses(
-    tx: Tx,
-    classes: (typeof storyDocumentClass.$inferInsert)[],
-  ): Promise<void> {
-    await tx.insert(storyDocumentClass).values(classes);
   }
 }

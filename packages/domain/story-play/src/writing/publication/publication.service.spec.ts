@@ -1,10 +1,11 @@
 // Specification: what publishing a sealed attempt reads, writes and refuses (SP-80, SP-81, SP-85,
-// SP-96, SP-164, SP-193, SP-204). Every dependency is a stub; the ending of the attempt itself is
+// SP-164, SP-193, SP-204). Every dependency is a stub; the ending of the attempt itself is
 // AttemptService's and the SQL is proved in publication.integration.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { PublishOutcome } from '../../attempts/attempt.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
+import { LibraryCommitService } from './library-commit.service.js';
 import { PublicationService } from './publication.service.js';
 import { SubmissionCheckService } from './submission-check.service.js';
 import {
@@ -12,7 +13,6 @@ import {
   STORY,
 } from '../../../test/fixtures/illustration-fixtures.js';
 import {
-  LIBRARY,
   proposal,
   sealedRow,
   stubbed,
@@ -30,6 +30,14 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
   const parts = stubbed(given);
   const { saved, classed, committed, captured, row, db } = parts;
   let delivered: unknown;
+  const submission = new SubmissionCheckService(
+    parts.classes,
+    parts.store,
+    parts.workspace,
+    parts.library,
+    parts.managed,
+    parts.access,
+  );
   const service = new PublicationService(
     {
       publishSealed: async (_id, _execution, deliver, tally) => {
@@ -50,15 +58,8 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     },
     parts.records,
     parts.store,
-    new SubmissionCheckService(
-      parts.records,
-      parts.store,
-      parts.workspace,
-      parts.library,
-      parts.managed,
-      parts.access,
-    ),
-    parts.managed,
+    submission,
+    new LibraryCommitService(submission, parts.classes, parts.managed),
     parts.access,
   );
   const outcome = await service
@@ -183,72 +184,18 @@ it('SP-164 a sealed file with no revision or an unreadable text is an error', as
   }
 });
 
-const publishing = (...paths: string[]) =>
-  sealedRow({
-    proposal: {
-      ...proposal,
-      publish: paths.map((path) => ({
-        file: path,
-        path,
-        // SP-63: one the Storyteller does not mark is spoiler-sensitive.
-        ...(path !== 'unmarked.md' && { spoiler: path !== 'open.md' }),
-      })),
-    },
-  });
-
-const HELD = '00000000-0000-4000-8000-0000000000b1';
-const VERSION = '00000000-0000-4000-8000-0000000000b2';
-
-const changedDocument = (documentId: string, path: string) => ({
-  documentId,
-  path,
-  kind: 'create' as const,
-  versionId: `version of ${documentId}`,
-  contentChanged: true,
-});
-
-it('SP-63 SP-96 SP-81 the documents a publication created are classed, one it revised is not', async () => {
-  const { classed, saved, outcome } = await publish({
-    row: publishing('open.md', 'secret.md', 'unmarked.md', 'held.md'),
-    held: ['open.md', 'secret.md', 'unmarked.md', 'held.md'],
-    fileState: 'present',
-    live: new Map([
-      ['held.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
-    ]),
+it('SP-81 a passage is published with the Library edition that was committed', async () => {
+  const { saved, outcome } = await publish({
     commit: {
       kind: 'committed',
       edition: 4,
-      changed: [
-        changedDocument('open', 'open.md'),
-        changedDocument('secret', 'secret.md'),
-        changedDocument('unmarked', 'unmarked.md'),
-        changedDocument(HELD, 'held.md'),
-      ],
+      changed: [],
       removed: [],
       replayed: false,
     },
   });
   assert.deepEqual(outcome, { state: 'published', passage: 1 });
-  assert.deepEqual(classed, [
-    { libraryId: LIBRARY, documentId: 'open', class: 'ordinary' },
-    { libraryId: LIBRARY, documentId: 'secret', class: 'spoiler_sensitive' },
-    {
-      libraryId: LIBRARY,
-      documentId: 'unmarked',
-      class: 'spoiler_sensitive',
-    },
-  ]);
   assert.equal(Reflect.get(Object(saved[0]), 'libraryEdition'), 4);
-});
-
-it('SP-330 a publication past the spoiler bound, found under the lock, commits nothing', async () => {
-  const { outcome, committed, saved } = await publish({
-    row: publishing('secret.md'),
-    held: ['secret.md'],
-    spoilers: 5000,
-  });
-  assert.match(failure(outcome), /spoiler-limit/);
-  assert.deepEqual([...committed, ...saved], []);
 });
 
 it('SP-81 a Library edition that was not committed saves no passage', async () => {
@@ -257,15 +204,6 @@ it('SP-81 a Library edition that was not committed saves no passage', async () =
   });
   assert.match(failure(outcome), /Library edition not committed: conflict/);
   assert.deepEqual([...saved, ...classed], []);
-});
-
-it('SP-81 a sealed change the Library refuses commits no edition and saves no passage', async () => {
-  const { outcome, committed, saved, classed } = await publish({
-    row: publishing('../outside.md'),
-    held: ['../outside.md'],
-  });
-  assert.match(failure(outcome), /proposal edition refused/);
-  assert.deepEqual([...committed, ...saved, ...classed], []);
 });
 
 it('SP-80 SP-81 an attempt that may not be delivered writes nothing', async () => {
