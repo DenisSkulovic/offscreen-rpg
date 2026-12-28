@@ -299,28 +299,26 @@ describe('with story settings and a Redis that never answers', () => {
     temporal.close();
   });
 
+  const listeningApi = withProcess(() => startProcess(env));
+  const taken = createServer();
+  const failingApi = withProcess(async () =>
+    startProcess(
+      { ...env, API_PORT: String(await listening(taken)) },
+      { reported: 'api startup failed' },
+    ),
+  );
+  afterAll(() => {
+    taken.close();
+  });
+
   test('API-96 a stop ends with the admitted work and exits zero', async () => {
-    const { child, ended, output } = await startProcess(env);
-
+    const { child, ended, output } = listeningApi();
     child.kill('SIGTERM');
-    const result = await endedInTime(ended);
-    child.kill('SIGKILL');
-
-    assert.deepEqual(result, [0, null], output());
+    assert.deepEqual(await endedInTime(ended), [0, null], output());
   });
 
   test('API-96 a start that fails still exits', async () => {
-    const taken = createServer();
-    const port = String(await listening(taken));
-    const { child, ended, output } = await startProcess(
-      { ...env, API_PORT: port },
-      { reported: 'api startup failed' },
-    );
-
-    const result = await endedInTime(ended);
-    child.kill('SIGKILL');
-    taken.close();
-
-    assert.deepEqual(result, [1, null], output());
+    const { ended, output } = failingApi();
+    assert.deepEqual(await endedInTime(ended), [1, null], output());
   });
 });
