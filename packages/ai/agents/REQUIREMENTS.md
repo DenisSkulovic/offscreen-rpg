@@ -475,7 +475,7 @@ Agents is exactly these files ([what this section is](../../../.agents/rules/ser
 | `tools/`       | Bound tools and the invocation contract          | `./`, `ports/`                            |
 | `composition/` | A composed agent, and the Node-side entry        | `definition/`, `tools/`                   |
 | `db/tables/`   | The tables of turns and calls; the `./db` entry  | none                                      |
-| `tool-calls/`  | The record of tool calls                         | `db/tables/`                              |
+| `tool-calls/`  | The record of tool calls                         | `db/tables/`, `ports/`, `tools/`          |
 | `public/`      | Re-exporting entries with no folder of their own | `tool-calls/`                             |
 
 | File                                              | Its job                                                                                                                                                     | Must not hold                                                                         |
