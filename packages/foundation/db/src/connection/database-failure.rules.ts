@@ -13,6 +13,8 @@ export interface DatabaseFailure {
     | 'unanswered';
   /** The server's code, where the server answered. */
   readonly sqlstate?: string;
+  /** Which of two ways left the outcome unanswered, where the server said nothing (DB-71). */
+  readonly code?: 'NO_ANSWER' | 'CONNECTION_LOST';
 }
 
 /** How deep an error is searched; a chain of causes may be a circle. */
@@ -73,7 +75,7 @@ function readLayer(layer: unknown): DatabaseFailure | undefined {
     return { kind: 'no_connection' };
   }
   if (code === 'NO_ANSWER' || code === 'CONNECTION_LOST') {
-    return { kind: 'unanswered' };
+    return { kind: 'unanswered', code };
   }
   const sqlstate = readSqlstate(layer);
   return sqlstate === undefined
