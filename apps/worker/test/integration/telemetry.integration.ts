@@ -1,14 +1,15 @@
 // What the built Worker sends to a collector. Needs TEMPORAL_CLI (absolute path) and
 // DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { otlpReceiver } from '../fixtures/otlp-receiver.js';
+import { grpcReceiver } from '@offscreen/observability/testing';
+import { onTestFinished, test } from 'vitest';
 import { startTemporal, startWorker } from '../fixtures/running-worker.js';
 
 test('OBS-8 OBS-15 the started Worker exports its Pino records and measures its pg statements', async () => {
   const databaseUrl = process.env.DB_TEST_ADMIN_URL ?? '';
   assert.ok(databaseUrl, 'start the services: scripts/test-services.sh start');
-  const collector = await otlpReceiver();
+  const collector = await grpcReceiver();
+  onTestFinished(() => collector.close());
   const temporal = await startTemporal();
   const worker = await startWorker({
     TEMPORAL_ADDRESS: temporal.address,
@@ -23,6 +24,6 @@ test('OBS-8 OBS-15 the started Worker exports its Pino records and measures its 
   worker.signal('SIGTERM');
   assert.equal(await worker.exited, 0);
 
-  assert.match(collector.bodies(), /worker starting/);
-  assert.match(collector.bodies(), /db\.client\.operation\.duration/);
+  assert.match(collector.bodies('logs'), /worker starting/);
+  assert.match(collector.bodies('metrics'), /db\.client\.operation\.duration/);
 });

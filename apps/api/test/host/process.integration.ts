@@ -11,7 +11,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@offscreen/db/test-database';
-import { otlpReceiver } from '../fixtures/otlp-receiver.js';
+import { grpcReceiver } from '@offscreen/observability/testing';
 
 const MAIN = fileURLToPath(new URL('../../dist/src/main.js', import.meta.url));
 
@@ -196,7 +196,8 @@ describe('with telemetry on', () => {
   afterAll(() => fx.close());
 
   test('OBS-8 OBS-15 the started API exports its Pino records and measures its pg statements', async () => {
-    const collector = await otlpReceiver();
+    const collector = await grpcReceiver();
+    onTestFinished(() => collector.close());
     const { url, child, ended, output } = await startProcess({
       DATABASE_URL: fx.urls.runtime,
       OTEL_SDK_DISABLED: 'false',
@@ -210,8 +211,11 @@ describe('with telemetry on', () => {
     child.kill('SIGTERM');
     assert.deepEqual(await ended, [0, null], output());
 
-    assert.match(collector.bodies(), /api listening/);
-    assert.match(collector.bodies(), /db\.client\.operation\.duration/);
+    assert.match(collector.bodies('logs'), /api listening/);
+    assert.match(
+      collector.bodies('metrics'),
+      /db\.client\.operation\.duration/,
+    );
   });
 });
 

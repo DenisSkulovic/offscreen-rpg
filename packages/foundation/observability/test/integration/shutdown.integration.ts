@@ -3,7 +3,7 @@ import net from 'node:net';
 import { trace } from '@opentelemetry/api';
 import { onTestFinished, test } from 'vitest';
 import { startTelemetry } from '../../src/telemetry/telemetry.module.js';
-import { close, listen } from '../otlp-receivers.js';
+import { close, listen } from '../../src/testing/otlp-receiver.module.js';
 import { passTheBound } from '../shutdown-bound.js';
 
 test('OBS-14 OBS-29 shutdown resolves at its bound though the collector accepts the export and never answers', async () => {
