@@ -340,10 +340,12 @@ Constrained by [durability and recovery](../../docs/system/durability-and-recove
 - **API-59** A failed start writes one record under a fixed text, closes whatever it had opened, sends its telemetry and exits nonzero. (for API-P9)
 - **API-95** That record also names the cause: every invalid setting by its name, or what could not be opened or read.
   It holds no value of a setting, nothing that a file holds and no text of a foreign error. (not built) (for API-P9)
-- **API-96** While Redis has not answered yet, or has fallen silent, a failed start still exits, and a stop still ends with the admitted work. (not built)
+- **API-96** While Redis has not answered yet, or has fallen silent, no failed start and no stop waits for it: a failed start still exits, and a stop still ends with the admitted work. (not built)
   Without it, a start that failed looks as if it were still going on. (for API-P9, API-P12)
 - **API-60** An unhandled rejection or an uncaught exception writes one fixed record and ends the process with a nonzero exit; nothing is restarted inside the process.
   Without it, a process that is damaged would go on answering. (for API-P12)
+- **API-105** Each report of a Redis connection ([CA-9, CA-60](../../packages/foundation/cache/REQUIREMENTS.md#outage-report)) writes one record, under a fixed text that names the connection, with the reported word and nothing else of the trouble.
+  Without it, an operator could not tell what failed, or that it is over. (for API-P10)
 
 ### Compatibility and description
 
@@ -546,7 +548,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | A dependency fails        | API-4, API-18, API-29, API-33, API-39, API-55, API-71, API-87, API-94, API-96, API-97, API-102                    |
 | Atomicity                 | None: it opens no transaction; `202` and `200` say what their owner has committed (API-32, API-71).               |
 | Retention and erasure     | API-29: only counts, for one minute. What a person owns is kept and erased by its package.                        |
-| Telemetry                 | API-47 to API-53, API-62, API-63, API-69, API-91, API-95                                                          |
+| Telemetry                 | API-47 to API-53, API-62, API-63, API-69, API-91, API-95, API-105                                                 |
 | Paid or external calls    | API-1, API-31 to API-33, API-92: the API calls no provider itself, and starts stored work under its one identity. |
 
 ## Not required

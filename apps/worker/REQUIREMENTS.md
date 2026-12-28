@@ -218,6 +218,8 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
   No record carries an error's name, message, stack or cause, or any content of the work.
   This includes what the SDK of a transport logs. (for WRK-P7)
 - **WRK-36** When a role reports trouble of its own, such as a lost connection, the message is written only when it is one that the role declared; any other is written as `worker diagnostic`. (for WRK-P7)
+- **WRK-89** Each report of a Redis connection of a role ([CA-9, CA-60](../../packages/foundation/cache/REQUIREMENTS.md#outage-report)) writes one record, whose fixed message names the connection and the reported word.
+  Without it, an operator could not tell what failed, or that it is over. (for WRK-P6)
 - **WRK-37** Each unit writes one record when it starts and one when it ends, as completed, cancelled or failed, both with its role, source, unit kind, unit identity and attempt number.
   A failed unit is recorded at error level and every other record at info, whatever outcome fields the handler adds. (for WRK-P6)
 - **WRK-39** For each source, metrics report the units in flight and the cap, the units ended by outcome (completed, cancelled, or failed and then either retried or dead-lettered), their execution duration and, where the transport exposes it, their wait before starting.
