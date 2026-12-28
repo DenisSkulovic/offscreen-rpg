@@ -1,3 +1,4 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -7,13 +8,16 @@ import {
   change,
   missingAccount,
   OWNER_TAG,
+  summary,
   usage,
 } from '../../test/fixtures/usage';
+import { accountOptions } from '../queries';
 import { AccountFreeze } from './account-freeze';
 
 const show = (
   read: ReturnType<typeof usage> | ReturnType<typeof missingAccount>,
   changeable = true,
+  client = scopedQueryClient(),
 ) =>
   renderWithClient(
     <AccountFreeze
@@ -23,6 +27,7 @@ const show = (
       changeable={changeable}
       current
     />,
+    client,
   );
 
 const button = () => screen.queryByRole('button', { name: /spending/ });
@@ -33,6 +38,16 @@ describe('AccountFreeze', () => {
     expect(screen.getByText(/The whole platform is/)).toBeInTheDocument();
     expect(screen.getByText(/This account is/)).toBeInTheDocument();
     expect(button()).toBeEnabled();
+  });
+
+  it('ADW-77 the dialog names the account as the page read it', async () => {
+    const client = scopedQueryClient();
+    client.setQueryData(accountOptions(OWNER_TAG, 'u1').queryKey, summary);
+    show(usage(), true, client);
+    await userEvent.setup().click(freezeButton('Freeze'));
+    expect(await findDialog('Freeze')).toHaveTextContent(
+      `This account: ${summary.name}`,
+    );
   });
 
   it('ADW-63 offers no change without the grant', () => {

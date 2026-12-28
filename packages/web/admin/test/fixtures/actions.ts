@@ -52,5 +52,6 @@ export async function changeFreeze(
   await user.click(await findFreezeButton(action));
   const dialog = within(await findDialog(action));
   await paste(user, dialog.getByRole('textbox', { name: 'Reason' }), reason);
-  await user.click(dialog.getByRole('button', { name: action }));
+  const confirm = new RegExp(`^${action} (this account|the whole platform)$`);
+  await user.click(dialog.getByRole('button', { name: confirm }));
 }

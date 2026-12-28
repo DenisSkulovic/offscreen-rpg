@@ -20,7 +20,7 @@ export function accountScreen(page: Page) {
     freeze: {
       open: page.getByRole('button', { name: 'Freeze spending' }),
       reason: freeze.getByLabel('Reason'),
-      confirm: freeze.getByRole('button', { name: 'Freeze' }),
+      confirm: freeze.getByRole('button', { name: 'Freeze this account' }),
     },
     saved: page.getByText(/^Saved to/),
   };

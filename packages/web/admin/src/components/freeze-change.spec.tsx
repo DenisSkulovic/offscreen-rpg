@@ -63,7 +63,7 @@ describe('FreezeChange', () => {
     const { user, state } = show();
     await user.click(freezeButton('Freeze'));
     const dialog = within(await findDialog('Freeze'));
-    const confirm = dialog.getByRole('button', { name: 'Freeze' });
+    const confirm = dialog.getByRole('button', { name: 'Freeze this account' });
     await user.click(confirm);
     const reason = dialog.getByRole('textbox', { name: 'Reason' });
     expect(reason).toHaveFocus();
@@ -86,19 +86,37 @@ describe('FreezeChange', () => {
     });
   });
 
-  it.fails.each([
-    ['this account', {}, /this account/i],
+  it.each([
+    [
+      'the account by its name and reference',
+      { accountName: 'Ada Marsh' },
+      ['This account: Ada Marsh', 'Reference: u1'],
+      'Freeze this account',
+    ],
+    [
+      'an account whose name the page does not have by its reference',
+      {},
+      ['This account', 'Reference: u1'],
+      'Freeze this account',
+    ],
     [
       'the whole platform',
       { userId: null, accountId: null },
-      /whole platform/i,
+      ['The whole platform'],
+      'Freeze the whole platform',
     ],
   ])(
-    'ADW-77 the dialog names %s as its target',
-    async (name, props, target) => {
+    'ADW-77 the dialog names %s, also on its button',
+    async (name, props, words, button) => {
       const { user } = show(props);
       await user.click(freezeButton('Freeze'));
-      expect(await findDialog('Freeze')).toHaveTextContent(target);
+      const dialog = await findDialog('Freeze');
+      for (const word of words) {
+        expect(dialog).toHaveTextContent(word);
+      }
+      expect(
+        within(dialog).getByRole('button', { name: button }),
+      ).toBeInTheDocument();
     },
   );
 
@@ -190,7 +208,9 @@ describe('FreezeChange', () => {
     const dialog = within(await findDialog('Unfreeze'));
     await paste(user, dialog.getByRole('textbox', { name: 'Reason' }), 'Fixed');
     reread({ unfreezeEffect: 'The platform stays frozen.' });
-    await user.click(dialog.getByRole('button', { name: 'Unfreeze' }));
+    await user.click(
+      dialog.getByRole('button', { name: 'Unfreeze this account' }),
+    );
     expect(writes).toHaveLength(0);
     expect(dialog.getByText('Calls are allowed again.')).toBeVisible();
     expect(dialog.getByRole('status')).toHaveTextContent(/has changed since/);
@@ -222,7 +242,9 @@ describe('FreezeChange', () => {
       reread(next);
       expect(dialog.getByText('Freeze spending')).toBeInTheDocument();
       expect(dialog.getByRole('status')).toHaveTextContent(why);
-      await user.click(dialog.getByRole('button', { name: 'Freeze' }));
+      await user.click(
+        dialog.getByRole('button', { name: 'Freeze this account' }),
+      );
       expect(await findDialog('Freeze')).toBeInTheDocument();
       expect(writes).toHaveLength(0);
     },
