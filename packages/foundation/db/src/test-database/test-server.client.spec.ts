@@ -75,7 +75,8 @@ async function setup(
   const migrations = {
     applyMigrations: vi.fn((_target: object, _folder: string) => {
       log.push('the history applied');
-      return migrate();
+      // A database made from a template is never ahead of its history.
+      return migrate().then(() => 0);
     }),
   };
   const server = new TestServerClient(
