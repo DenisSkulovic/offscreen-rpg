@@ -92,7 +92,9 @@ export async function inMemory(app: NestApp | Express): Promise<Client> {
           );
         }
         const status = incoming.statusCode ?? 0;
-        const empty = asked.method === 'HEAD' || status === 204;
+        // The statuses that the Fetch standard allows no body (`new Response` throws with one).
+        const empty =
+          asked.method === 'HEAD' || [204, 205, 304].includes(status);
         if (empty) {
           incoming.resume();
         }

@@ -36,6 +36,8 @@ export class StoryIllustrationController {
   @Header('X-Content-Type-Options', 'nosniff')
   @DescribeMedia({
     summary: 'Reads the image of a passage',
+    details:
+      'Answers 304 without a body when If-None-Match names the ETag of the image.',
     media: 'image/*',
     refuses: ['not_found'],
   })
