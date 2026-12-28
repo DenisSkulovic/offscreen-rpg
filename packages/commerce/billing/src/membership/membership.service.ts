@@ -10,7 +10,6 @@ import type { BillingView } from '../schemas/billing-view.schema.js';
 import { accountView, isRecentlySynced } from './membership-view.rules.js';
 import {
   countFailure,
-  EVENTS_PER_REPORT,
   failureCode,
   hasTime,
   LISTING_TIME_MS,
@@ -77,6 +76,7 @@ export class MembershipService {
   ): Promise<SweepReport> {
     const startedAt = this.clock();
     const listed = await this.storeUndelivered(startedAt, report);
+    report(listed);
     return await this.processStored(startedAt, listed, report);
   }
 
@@ -126,7 +126,9 @@ export class MembershipService {
         const failures = countFailure(soFar.failures, errorCode(error));
         return { ...soFar, listing: 'failed', failures };
       }
-      report(soFar);
+      if (after !== undefined) {
+        report(soFar);
+      }
     } while (after !== undefined);
     return soFar;
   }
@@ -144,9 +146,7 @@ export class MembershipService {
         break;
       }
       soFar = await this.processCounted(id, soFar);
-      if (soFar.taken % EVENTS_PER_REPORT === 0) {
-        report(soFar);
-      }
+      report(soFar);
     }
     const sweep = soFar.taken < due.length ? 'cut_off' : 'complete';
     const last: SweepReport = { ...soFar, sweep };

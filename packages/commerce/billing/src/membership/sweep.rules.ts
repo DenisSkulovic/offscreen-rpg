@@ -20,7 +20,6 @@ type Progress = 'running' | 'complete' | 'cut_off';
 export const LISTING_TIME_MS = 2 * 60_000;
 /** A sweep starts no further event after this, before the release stops it (BIL-163). */
 export const WORK_TIME_MS = 3 * 60_000;
-export const EVENTS_PER_REPORT = 25;
 /** The most stored events one sweep takes (BIL-167). */
 export const MAX_EVENTS = 10_000;
 
