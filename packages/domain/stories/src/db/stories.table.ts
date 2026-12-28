@@ -102,7 +102,14 @@ export const storyMember = pgTable(
     })
       .onDelete('restrict')
       .onUpdate('restrict'),
-    index('story_member_user_id_story_id_idx').on(t.userId, t.storyId),
+    // The order of a member's story list, behind the two values it is filtered on, so that a page
+    // reads only its own rows.
+    index('story_member_user_id_can_read_created_at_story_id_idx').on(
+      t.userId,
+      t.canRead,
+      t.createdAt,
+      t.storyId,
+    ),
     check(
       'story_member_user_id_check',
       sql`char_length(user_id) between 1 and 256`,

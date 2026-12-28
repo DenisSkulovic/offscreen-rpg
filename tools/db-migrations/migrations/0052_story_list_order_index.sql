@@ -1,0 +1,2 @@
+DROP INDEX "story_member_user_id_story_id_idx";--> statement-breakpoint
+CREATE INDEX "story_member_user_id_can_read_created_at_story_id_idx" ON "story_member" USING btree ("user_id","can_read","created_at","story_id");
