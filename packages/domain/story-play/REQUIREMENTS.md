@@ -154,7 +154,7 @@ Documents **at hand** are those that the next step is given in full.
   How fast commands may come is limited by the API ([API-27](../../../apps/api/REQUIREMENTS.md)). (inspection) (for SP-P3)
 - **SP-202** A step's cap is set aside for one route alone, the one Models names for the model of the step's mode ([MOD-182](../../ai/models/REQUIREMENTS.md#settings-of-a-model)), and each model call reserves under it.
   Without it, one step's money could be booked under two suppliers. (for SP-P3)
-- **SP-341** If no mode has a writer route, or a route lacks the cap of an opening or of a continuation, `writerRoutesSchema` refuses the routes.
+- **SP-341** If no mode has a writer route, or a route's cap of an opening or of a continuation is missing or not a whole number of at most 19 digits, `writerRoutesSchema` refuses the routes.
   Without it, a host would start that can write nothing, or a step would have no limit. (for SP-P3, SP-P12)
 - **SP-241** The output limit handed over with the quote of a model call is that of the mode's model, the one the quote is priced at ([MEX-194](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
   Without it, the writer could be allowed a far longer answer than the money held for it covers. (for SP-P3)

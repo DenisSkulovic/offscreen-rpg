@@ -679,7 +679,7 @@ None: every outcome is given whole, and what a tool may lose is for its owner to
 ## Not required
 
 - Calling a provider, retries, routing and the form of the message: [Models](../models/REQUIREMENTS.md).
-- The most that one answer may hold, and the money held for it: the route of the consumer ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-202), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-5) and [Models](../models/REQUIREMENTS.md). Agents says only what the whole task has left.
+- The most that one answer may hold, and the money held for it: the route of the consumer ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-241), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-5) and [Models](../models/REQUIREMENTS.md) (MOD-39). Agents says only what the whole task has left.
 - Opening, funding and settling spending: [Usage](../../commerce/usage/REQUIREMENTS.md).
 - Deciding what a person may do, keeping steps and files, finding out what a call of unknown effect did, and publishing: [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - Recognizing an effect that comes twice: the owner of the effect, by the effect key.

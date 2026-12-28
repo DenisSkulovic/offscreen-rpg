@@ -127,14 +127,14 @@ The package reads no environment (MOD-28). These are the members of `ModelServic
 The interface specification is [`model-settings.schema.ts`](src/schemas/model-settings.schema.ts).
 A package that needs more beside them, such as a limit of its own on spending, adds it to this shape.
 
-- **MOD-179** If a model's settings lack the supplier, the host, the model, the endpoint, the price of input, the price of output or the output limit, `modelSettingsSchema` refuses them.
-  Without it, a call could be booked under no name or priced at nothing. (for MOD-P4, MOD-P11)
+- **MOD-179** If a model's settings lack or leave empty the supplier, the host, the model, the endpoint, the price of input, the price of output or the output limit, or name a supplier of more than 256 characters, `modelSettingsSchema` refuses them.
+  Without it, a call could be booked under no name, sent to any host, or priced at nothing. (for MOD-P4, MOD-P11)
 - **MOD-180** If a price in a model's settings is not a whole number of at most 19 digits, or a limit is not a whole number above zero, `modelSettingsSchema` refuses them.
   Without it, no amount to hold could be worked out. (for MOD-P4, MOD-P11)
 - **MOD-142** If the endpoint in a model's settings is not an HTTP or HTTPS URL, `modelSettingsSchema` refuses them. (for MOD-P11)
 - **MOD-143** If the endpoint in a model's settings does not end with `/chat/completions`, `modelSettingsSchema` refuses them. (for MOD-P11)
-- **MOD-183** The input limit in a model's settings is the most input tokens that its host accepts, so the host refuses a longer message, which then costs nothing (MOD-66). (inspection)
-  Without it, a message could cost more than was held for it. (for MOD-P4)
+- **MOD-183** The input limit in a model's settings is the most input tokens that its host accepts, as the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) says. (inspection)
+  Without it, a message could cost more than was held for it. A host refuses a longer message, which then costs nothing (MOD-66); the exception is a defect under [Open questions](#open-questions). (for MOD-P4)
 - **MOD-182** `toModelRoute(settings)` names the source `llm`, the supplier and the model that the cost of the model's calls is booked under, and the host that carries them out.
   Without it, each caller would make up the name, and one call's money could be held under one and booked under another. (for MOD-P11)
 - **MOD-181** If a model's settings name another supplier than the one its transport bills through (MOD-38), `createModelServices` throws a `TypeError`.
@@ -285,7 +285,7 @@ A step is possibly sent when its outcome does not state that it is proven unsent
 - **MOD-20** The step reports the provider effect id to the caller's effect-id port once. (for MOD-P5)
 - **MOD-119** The step reports the effect id as soon as it is seen.
   Without it, a crash during the answer would lose the number under which its cost can be found. (for MOD-P5)
-- **MOD-60** The effect id is the one in the first configured response header that carries one, or else the first response id in the stream. (for MOD-P5)
+- **MOD-60** The effect id is the one in the provider's `x-generation-id` response header, or else the first response id in the stream. (for MOD-P5)
 - **MOD-120** When the stream names a second, different effect id, the outcome's evidence lists it too.
   Without it, a cost could be booked under the wrong one of two numbers. (for MOD-P5)
 - **MOD-62** A failing or slow effect-id port never delays or changes the step.
@@ -544,7 +544,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### For the tech lead to find out
 
-- **Needs clarification:** which price do the settings hold where a host asks more for a long message or at busy hours? [OpenRouter's page on models](https://openrouter.ai/docs/guides/overview/models) describes both, and does not say whether the highest price of a request (MOD-65) guards against them. With the ordinary price, too little would be held. Recommended: the settings hold the highest price that the host asks, and the setup guide says so. Decides: the tech lead. Waits: MOD-P4, MOD-39, MOD-65.
+- **Needs clarification:** which price do the settings hold where a host asks more for a long message or at busy hours? [OpenRouter's page on models](https://openrouter.ai/docs/guides/overview/models) describes both, and does not say whether the highest price of a request (MOD-65) guards against them. With the ordinary price, too little would be held. Recommended: the settings hold the highest price that the host asks, and the setup guide says so. That also raises every estimated cost (MOD-69) and the highest price a request allows (MOD-65), for ordinary messages too. Decides: the tech lead. Waits: MOD-P4, MOD-39, MOD-65.
 - **Needs clarification:** why does a scripted request carry no highest price? It is the one way in which its message differs from a live one, and nobody was found who needs that. Recommended: send it in both, so that a test sees what is really sent. Decides: the tech lead. Waits: MOD-P9, MOD-184.
 - **Needs clarification:** may one word stand for two endings? `refused` stands both for a call that never left and for one that was sent and answered with a tool call where none was offered. Whoever reads only that word takes a call that was paid for as one that never left; the outcome does say beside it which of the two it was. Nobody was found who is hurt today. Recommended: `refused` only for a call that was not sent. Decides: the tech lead. Waits: MOD-55, MOD-114.
 - **Needs clarification:** why is a known failure called unknown? A supplier that answers with an HTTP 401 or 500 has plainly failed, and yet the call ends as `unknown`, because the reply gave no count of tokens. Model Execution sends neither kind again and charges both alike, so nobody was found who is hurt, except whoever reads the trace of a call. [Service structure](https://github.com/DenisSkulovic/offscreen-rpg/issues/164) has noted the same. Recommended: call it failed when the supplier's answer says so. Decides: the tech lead. Waits: MOD-P7, MOD-116.
