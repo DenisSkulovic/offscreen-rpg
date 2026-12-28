@@ -3,7 +3,7 @@
 - **ID prefix:** `PUB`
 - **Kind:** tool
 - **Owns:** the operator's command that checks the built-in Storytellers in a content folder, publishes them, and takes one out of use or brings it back.
-- **Does not own:** what a release is, its digest and how it is stored ([Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md)), the texts themselves ([`content/storyteller`](../../content/storyteller)), who may reach the database ([db](../../packages/foundation/db/REQUIREMENTS.md)).
+- **Does not own:** what a release is, its digest and how it is stored ([Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md)), what a valid skill is ([Agents](../../packages/ai/agents/REQUIREMENTS.md#skills)), the texts themselves ([`content/storyteller`](../../content/storyteller)), who may reach the database ([db](../../packages/foundation/db/REQUIREMENTS.md)).
 
 ## Purpose
 
@@ -93,10 +93,10 @@ What an operator does after each line is in the [README](README.md). Every row e
 
 Two services ([what this section is](../../.agents/rules/service-structure.md#the-service-list)). PUB-1, PUB-8 to PUB-11 and PUB-15 hold for the command as a whole.
 
-| Service              | Responsible for                                                                                                     | Statements                       | May call             | Not its job                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------- | ------------------------------------------------ |
-| `ReleaseTreeService` | Reads the content folder and proves that every profile and skill matches its manifest                               | PUB-2 to PUB-4, PUB-12 to PUB-14 | none                 | A database                                       |
-| `PublicationService` | Publishes, archives or restores a built-in, and reads a release back when the outcome of its publication is unknown | PUB-5 to PUB-7                   | `ReleaseTreeService` | What a release contains (Storyteller's services) |
+| Service              | Responsible for                                                                                                     | Statements                       | May call                   | Not its job                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------- | ------------------------------------------------ |
+| `ReleaseTreeService` | Reads the content folder and proves that every profile and skill matches its manifest                               | PUB-2 to PUB-4, PUB-12 to PUB-14 | `SkillService` (of Agents) | A database                                       |
+| `PublicationService` | Publishes, archives or restores a built-in, and reads a release back when the outcome of its publication is unknown | PUB-5 to PUB-7                   | `ReleaseTreeService`       | What a release contains (Storyteller's services) |
 
 ## Files
 
