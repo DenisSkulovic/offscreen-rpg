@@ -3,7 +3,10 @@ import type { Db } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
 import { CheckoutRepository } from './checkout/checkout.repository.js';
 import { CheckoutService } from './checkout/checkout.service.js';
-import type { BillingConfig } from './configuration/billing-config.rules.js';
+import type {
+  BillingConfig,
+  RepairConfig,
+} from './configuration/billing-config.rules.js';
 import { EventRepository } from './events/event.repository.js';
 import { StripeEventService } from './events/stripe-event.service.js';
 import { MembershipService } from './membership/membership.service.js';
@@ -32,6 +35,11 @@ interface BillingSupplies {
   readonly logger: Pick<Logger, 'warn'> | undefined;
 }
 
+/** The webhook secret is absent where nothing is received: in the `reconcile` command (BIL-166). */
+type PartsSupplies = Omit<BillingSupplies, 'config'> & {
+  readonly config: RepairConfig & Partial<BillingConfig>;
+};
+
 /** Every service, with the sweep that only the `reconcile` command runs (BIL-126). */
 interface BillingParts {
   readonly checkout: CheckoutService;
@@ -45,7 +53,9 @@ const MAX_NETWORK_RETRIES = 2;
 const TIMEOUT_MS = 20_000;
 
 /** The official SDK client; its retries reuse each request's idempotency key (BIL-41, BIL-42). */
-export function createStripeClient(config: BillingConfig): Stripe {
+export function createStripeClient(
+  config: Pick<BillingConfig, 'secretKey'>,
+): Stripe {
   return new Stripe(config.secretKey, {
     apiVersion: STRIPE_API_VERSION,
     maxNetworkRetries: MAX_NETWORK_RETRIES,
@@ -60,8 +70,9 @@ export function createBillingParts({
   stripe,
   config,
   logger,
-}: BillingSupplies): BillingParts {
-  const client = new BillingStripeClient(stripe, config.webhookSecret);
+}: PartsSupplies): BillingParts {
+  // Without a secret the SDK refuses every signature.
+  const client = new BillingStripeClient(stripe, config.webhookSecret ?? '');
   const records = new CheckoutRepository();
   const clock = (): Date => new Date();
   const projection = new ProjectionService(

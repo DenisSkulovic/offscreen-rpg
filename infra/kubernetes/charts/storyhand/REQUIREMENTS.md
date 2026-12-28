@@ -15,7 +15,7 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 
 - **WL-P1** **A new version cuts nobody off.** A copy that serves people is taken away only when its replacement is ready. It gets no new requests before it is told to stop, and then has the time to finish what it began, also a passage that is being written. Two things are not built yet: that new work goes to the new version, and that a turn that takes longer is still finished by the old one.
   For: [rollout](../../../../docs/system/compatibility-and-delivery.md#rollout), [durable execution](../../../../docs/system/compatibility-and-delivery.md#durable-execution), [the API](../../../../apps/api/REQUIREMENTS.md) (API-57), [Web](../../../../apps/web/REQUIREMENTS.md) (WEB-37), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-21).
-- **WL-P2** **Each program holds only its own keys.** Only the step that changes the structure of the data may change it. The program that talks to browsers holds no password at all, and the payment service's keys go only where payments are handled. One key too many is left: the repair of payments still gets one that it never uses.
+- **WL-P2** **Each program holds only its own keys.** Only the step that changes the structure of the data may change it. The program that talks to browsers holds no password at all, and the payment service's keys go only where payments are handled, each program there getting only those it uses.
   For: [least secret per process](../../../../docs/system/security-boundaries.md#invariants), [secrets and credentials](../../../../docs/system/security-boundaries.md#secrets-and-credentials), [db](../../../../packages/foundation/db/REQUIREMENTS.md) (DB-P4).
 - **WL-P3** **One address, and behind it only what is meant for people.** People find the pages and what these ask for at one address. Nothing else of the applications can be reached from outside, and what a browser says about itself on the way is not believed.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [expensive work is limited per network origin](../../../../docs/system/performance-and-capacity.md#admission-and-bounds), [Web](../../../../apps/web/REQUIREMENTS.md) (WEB-6), [the API](../../../../apps/api/REQUIREMENTS.md) (API-30, API-51).
@@ -124,11 +124,11 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
 
 Off unless the environment turns it on with one value, `billing.enabled`. Constrained by [customer payments](../../../../docs/system/financial-integrity.md#required-behavior).
 
-- **WL-21** Where billing is on, the API receives Stripe's settings from one Secret named in values, the billing repair only those it uses, and no other workload any. (not built: the repair without the webhook secret)
+- **WL-21** Where billing is on, the API receives Stripe's settings from one Secret named in values, the billing repair only those it uses ([BIL-166](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)), and no other workload any.
   Where billing is off, nobody receives them and no repair exists.
   Without it, a break-in at the repair could forge Stripe's messages. (for WL-P2, WL-P6)
 - **WL-22** The billing repair runs periodically the `reconcile` command of the API image named for the release ([BIL-25](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)).
-  A run that fails is not retried, because the next takes the same items again, and the last three failed runs stay visible as failed Jobs. (for WL-P6)
+  A run that fails is not retried, because the next reads the same list and stored events again, and the last three failed runs stay visible as failed Jobs. (for WL-P6)
 - **WL-23** A scheduled run of the billing repair is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going.
   A CronJob can rarely start two all the same; that nothing is then done twice is Billing's (BIL-14). (for WL-P6)
 
@@ -207,7 +207,6 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 - **WL-35:** the API never gets `REDIS_URL`, also where Redis is attached from outside, so each of its copies counts the limits by itself. This was rendered.
 - **WL-28, WL-29:** the API gets no story setting but the directory, and no step publishes the Storytellers; no image carries either content ([IMG-12](../../../images/REQUIREMENTS.md)).
 - **WL-8:** the cluster deletes the migration Job, failed or not, 7 days after it ended. In an environment where no migration ever succeeded, the next image's apply deletes the failed one at once; later, Helm removes only the Job of the last migration that succeeded. This was read in Helm's source.
-- **WL-21:** Billing [refuses to run](../../../../packages/commerce/billing/REQUIREMENTS.md#defects-to-fix) with only a part of the three settings (BIL-36), so it is changed first.
 - The chart tells every Worker that its environment is called `staging`, also one where people tell stories. Nothing behaves differently today, because both names count as a release. Target: the environment's own name, as its telemetry carries it.
 
 ### Questions for the owner

@@ -4,7 +4,6 @@ import { idOf } from '../stripe/stripe-object.rules.js';
 import type { BillingStripeClient } from '../stripe/stripe.client.js';
 import { toInvoiceRow, toSubscriptionRow } from './projection.mapper.js';
 import type {
-  CustomerReference,
   InvoiceKey,
   InvoiceRow,
   ProjectionRepository,
@@ -71,12 +70,6 @@ export class ProjectionService {
   /** When the account's Customer was last synced (BIL-108). */
   async findSyncedAt(userId: string): Promise<Date | undefined> {
     return await this.projections.findSyncedAt(this.db, userId);
-  }
-
-  async listLeastRecentlySynced(
-    limit: number,
-  ): Promise<readonly CustomerReference[]> {
-    return await this.projections.listLeastRecentlySynced(this.db, limit);
   }
 
   /** Read in the caller's transaction when it decides under a lock (BIL-6). */

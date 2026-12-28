@@ -45,7 +45,7 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.authn }}, key: {{ . }}}}
             {{- end }}
             {{- if .Values.billing.enabled }}
-            {{- include "storyhand.billing" . | nindent 12 }}
+            {{- include "storyhand.billing" (dict "root" . "keys" (list "STRIPE_SECRET_KEY" "STRIPE_WEBHOOK_SECRET" "STRIPE_MEMBERSHIP_PRICE_ID")) | nindent 12 }}
             {{- end }}
             {{- include "storyhand.telemetry" . | nindent 12 }}
           resources:

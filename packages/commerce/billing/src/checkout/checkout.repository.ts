@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import {
   billingCustomer,
@@ -147,34 +147,5 @@ export class CheckoutRepository {
         ),
       );
     return operation?.id;
-  }
-
-  async listPending(
-    db: Executor,
-    limit: number,
-  ): Promise<readonly Operation[]> {
-    return await db
-      .select()
-      .from(billingOperation)
-      .where(eq(billingOperation.state, 'pending'))
-      .orderBy(asc(billingOperation.updatedAt))
-      .limit(limit);
-  }
-
-  async listExpiredCheckouts(
-    db: Executor,
-    limit: number,
-  ): Promise<readonly Operation[]> {
-    return await db
-      .select()
-      .from(billingOperation)
-      .where(
-        and(
-          eq(billingOperation.kind, 'checkout'),
-          eq(billingOperation.state, 'open'),
-          lt(billingOperation.expiresAt, sql`now()`),
-        ),
-      )
-      .limit(limit);
   }
 }

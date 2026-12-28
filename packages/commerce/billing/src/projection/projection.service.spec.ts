@@ -282,7 +282,7 @@ test('BIL-23 BIL-57 a Customer with more subscriptions than one answer of Stripe
   ).toHaveLength(45);
 });
 
-test('BIL-116 a Customer whose projection could not be written is not marked synced', async () => {
+test('BIL-108 a Customer whose projection could not be written is not marked synced', async () => {
   const lost = new Error('connection lost');
   const { projectionService } = setup(
     [ticket, owner(), { ...projected('sub_1'), answer: lost }],
