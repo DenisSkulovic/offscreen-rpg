@@ -112,11 +112,22 @@ export function announcement(
   if (story.view.continuation?.state === 'failed') {
     return '';
   }
-  // A choice refused on this passage is told by its alert; the passage is old news by then.
+  return settledText(story.view, { pressed, notice }, isSettled);
+}
+
+/** A choice refused on this passage is told by its alert; the passage is old news by then. */
+function settledText(
+  view: StoryView,
+  {
+    pressed,
+    notice,
+  }: { pressed: CommandBody | null; notice: NoticeCode | null },
+  isSettled: boolean,
+): string {
   const isRefusedHere =
     notice !== null &&
     pressed?.kind === 'choose' &&
-    pressed.passage === story.view.passage?.number;
+    pressed.passage === view.passage?.number;
   return isSettled && !isRefusedHere ? 'A new passage is ready.' : '';
 }
 
