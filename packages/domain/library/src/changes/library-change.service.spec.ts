@@ -1,13 +1,16 @@
 // Specification: what a check and a commit ask of the current edition of a Library, what they
-// answer and what they refuse (LIB-30 to LIB-32, LIB-37, LIB-39 to LIB-41, LIB-52 to
-// LIB-54). Every dependency is a stub.
+// answer and what they refuse (LIB-30 to LIB-32, LIB-37, LIB-39 to LIB-41, LIB-52,
+// LIB-53). Every dependency is a stub.
 import { expect, test } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { EditionRef } from '@offscreen/document-collections';
 import { calculateDigest } from '@offscreen/text-versioning';
 import { LibraryChangeService } from './library-change.service.js';
-import type { LibraryChanges, LibraryManaged } from './library-change.types.js';
+import type {
+  LibraryManaged,
+  LibraryReplacement,
+} from './library-change.types.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 
@@ -94,28 +97,22 @@ function setup(given: Case = {}) {
         changes: { publish: [], remove: [] },
       }),
     );
-  const replacing = (changes: Partial<LibraryChanges>) => ({
-    publish: [],
-    remove: [],
-    ...changes,
-    replaceAll: true,
-  });
   const checkReplacement = (
-    changes: Partial<LibraryChanges>,
+    replaceWith: LibraryReplacement['replaceWith'],
     expected: readonly string[] = [],
   ) =>
     db.transaction((tx) =>
       service.check(tx, library, {
         operationId: ID,
-        changes: replacing(changes),
+        changes: { replaceWith },
         expected,
       }),
     );
-  const replace = (changes: Partial<LibraryChanges>) =>
+  const replace = (replaceWith: LibraryReplacement['replaceWith']) =>
     db.transaction((tx) =>
       service.commit(tx, library, {
         operationId: ID,
-        changes: replacing(changes),
+        changes: { replaceWith },
       }),
     );
   return {
@@ -243,8 +240,8 @@ const PUBLISHED = [{ path: 'open.md', text: 'Fog.' }];
 test('LIB-52 a replacement leaves only the documents it publishes', async () => {
   const { checkReplacement, replace, saved } = setup({ commit: fourthEdition });
 
-  const judged = await checkReplacement({ publish: PUBLISHED }, ['kept.md']);
-  const edition = await replace({ publish: PUBLISHED });
+  const judged = await checkReplacement(PUBLISHED, ['kept.md']);
+  const edition = await replace(PUBLISHED);
 
   expect(judged.problems).toStrictEqual([
     { code: 'expected_absent', index: 0, path: 'kept.md' },
@@ -259,7 +256,7 @@ test('LIB-52 a replacement leaves only the documents it publishes', async () => 
 test('LIB-53 a replacement revises the document at a published path', async () => {
   const { replace, saved } = setup({ commit: fourthEdition });
 
-  await replace({ publish: [{ path: 'kept.md', text: 'Fog.' }] });
+  await replace([{ path: 'kept.md', text: 'Fog.' }]);
 
   expect(saved).toStrictEqual([['update', kept.documentId]]);
 });
@@ -270,9 +267,9 @@ test('LIB-53 the text of a removed document and its path as a folder are no prob
     live: new Map([['harbour', document]]),
   });
 
-  const judged = await checkReplacement({
-    publish: [{ path: 'harbour/quay.md', text: 'Fog.' }],
-  });
+  const judged = await checkReplacement([
+    { path: 'harbour/quay.md', text: 'Fog.' },
+  ]);
 
   expect(judged.problems).toStrictEqual([]);
   expect(judged.editionProblems).toStrictEqual([]);
@@ -287,44 +284,9 @@ test('LIB-53 a check of a replacement counts its removals against the limit of a
   );
   const { checkReplacement } = setup({ live });
 
-  const judged = await checkReplacement({ publish: PUBLISHED });
+  const judged = await checkReplacement(PUBLISHED);
 
   expect(judged.editionProblems).toStrictEqual([
     { code: 'refused_edition', reason: 'too_many_changes' },
   ]);
-});
-
-test('LIB-54 a replacement with an earlier path, a path to remove or no document is a problem', async () => {
-  const { checkReplacement } = setup();
-
-  const moved = await checkReplacement({
-    publish: [{ path: 'open.md', from: 'kept.md', text: 'Fog.' }],
-    remove: ['kept.md'],
-  });
-  const empty = await checkReplacement({});
-
-  expect(moved.replacementProblems).toStrictEqual([
-    { code: 'earlier_path', index: 0, path: 'kept.md' },
-    { code: 'removal_given', index: 0, path: 'kept.md' },
-  ]);
-  expect(moved.problems).toStrictEqual([]);
-  expect(empty.replacementProblems).toStrictEqual([
-    { code: 'nothing_published' },
-  ]);
-});
-
-test('LIB-54 a commit of such a replacement fails', async () => {
-  const { replace, committed } = setup({ commit: fourthEdition });
-  const moved = [{ path: 'open.md', from: 'kept.md', text: 'Fog.' }];
-
-  for (const changes of [
-    { publish: moved },
-    { publish: PUBLISHED, remove: ['kept.md'] },
-    {},
-  ]) {
-    await expect(replace(changes)).rejects.toThrow(
-      /^Library edition refused: /,
-    );
-  }
-  expect(committed).toStrictEqual([]);
 });
