@@ -46,7 +46,7 @@ export class EncryptionCodec implements PayloadCodec {
     return await Promise.resolve(payloads).then((items) =>
       items.map((payload) => {
         if (metadataString(payload, encodingKey) !== encryptedEncoding) {
-          return payload;
+          throw new PayloadDecodeError('payload is not encrypted');
         }
         const keyId = metadataString(payload, keyIdKey);
         const entry =
