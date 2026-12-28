@@ -164,14 +164,18 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 - **DB-24** If the role holds, directly or through membership, superuser, role creation, database creation, replication or row-security bypass, the run is refused.
   Without it, a mistake in a migration could reach other databases and logins of the server. (for DB-P4)
 - **DB-25** If another run holds the migration lock of the same database, the run is refused at once; it never waits for the lock. (for DB-P4)
-- **DB-26** If the ledger is not an exact prefix of the history (the same order, content hashes and timestamps, and no entry beyond it), the run is refused. (for DB-P4)
+- **DB-26** Wherever the history and the ledger both have an entry, the two must be the same one (order, content hash and timestamp), or the run is refused.
+  A ledger with entries and a history with none is refused too: nothing shows that they belong together. (for DB-P4)
 - **DB-27** If the database has no ledger and its application schema already holds relations, the run is refused.
   Without it, the run could build on tables that nobody reviewed. (for DB-P4)
-- **DB-29** The run succeeds only when, after applying, the ledger records exactly the full history. (for DB-P4)
+- **DB-29** A run that applies succeeds only when the ledger then records exactly the full history.
+  When the ledger records the full history and then further entries, the database is ahead: the run applies nothing, changes nothing, succeeds and returns how many further entries there are.
+  `applyMigrations` returns 0 otherwise.
+  Without it, the version before could not be brought back once a migration was applied. (for DB-P4)
 - **DB-30** If anything fails after applying began, the run rejects with `MigrationUnconfirmedError`: the database state must be read from the ledger before another run. (for DB-P4, DB-P5)
 - **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies the history in the folder given as its argument, and exits 0 on success and 1 on failure.
   A missing variable or argument is a failure before connecting, and the output names everything that is missing. (for DB-P4, DB-P5)
-- **DB-32** The `migrate` command's output says whether the history was applied, the run was refused (with its reason), failed before applying or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message. (for DB-P2, DB-P5)
+- **DB-32** The `migrate` command's output says whether the history was applied, the database is ahead of it (in a line of its own, with the number of further entries), the run was refused (with its reason), failed before applying or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message. (for DB-P2, DB-P5)
 
 ### The database stub
 
@@ -354,13 +358,8 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 - **Defect:** the error of a failed statement can hold the private text that a caller stores, for every package that runs SQL. Drizzle writes all parameters into its message, its stack and a list of its own, also when nothing could be sent. The server's error below it can quote a value in its message, a whole row in its detail and a piece of the text in its context. An unconfirmed migration run wraps the same error. The API and the Worker write no such error to their logs. Decides: the tech lead, how. Waits: DB-P2, DB-67.
 - **Defect:** the server writes the same texts to its own log ([PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#open-questions)).
-- **Defect:** the version before cannot be brought back once a migration was applied. Its run finds more migrations in the database than it knows and refuses (DB-26), a failed migration step [stops the rollout](../../../infra/kubernetes/REQUIREMENTS.md#required-behavior) (KUB-17), and so the faulty version keeps running. The [runbook](../../../docs/runbooks/release/roll-back.md#impact) expects the opposite. Recommended, as Flyway does: where both know a migration, it must be the same; the run then changes nothing, succeeds, and says in a line of its own that the database is ahead. The runbook goes on asking a person to confirm that the later migrations only add, because the old version cannot tell. This changes the system's guarantee of an [exact history](../../../docs/system/compatibility-and-delivery.md#schema-changes) first, and KUB-19, which expects the build's own last migration. Decides: the owner approves the changed guarantee. Waits: DB-26, DB-29, DB-32.
 - **Defect:** a migration run waits for good when the server disappears without closing the connection, because only the server watches the time of a statement. In the release the Job is ended after 5 minutes; elsewhere nothing ends it. Target: a limit of its own, 60 seconds plus the margin. Decides: the tech lead, how. Waits: DB-P3, DB-70.
 - **Defect:** the address of the database can switch the limits off. Its parameters win over the settings of this package, so `statement_timeout=0` or `query_timeout=0` in it leaves a query without a limit, and another `host` or `application_name` is taken as well. Target: like a migration run (DB-22), `readDatabaseConfig` accepts the TLS settings; the name is not among them, because the program gives it (DB-42). Decides: the tech lead, how. Waits: DB-P3, DB-4, DB-10, DB-42, DB-72.
-
-### Questions for the owner
-
-One approval is needed: the changed guarantee of an exact history, which is the defect above on bringing the version before back.
 
 ### For the tech lead to find out
 
