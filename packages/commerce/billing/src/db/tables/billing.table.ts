@@ -86,7 +86,7 @@ export const billingSubscription = pgTable(
     userId: text('user_id').notNull(),
     stripeCustomerId: text('stripe_customer_id').notNull(),
     stripePriceId: text('stripe_price_id'),
-    /** The membership offer when the Price is the offer's; otherwise null (BIL-93). */
+    /** The membership offer when the Price belongs to the offer's product; otherwise null (BIL-93). */
     offerId: text('offer_id'),
     status: text('status').notNull(),
     currentPeriodEnd: ts('current_period_end'),

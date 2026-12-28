@@ -38,10 +38,10 @@ The integration suite needs PostgreSQL ([check and test a change](../../../docs/
 
 Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com/stripe-cli). Nothing here moves real money; use only test keys and [test cards](https://docs.stripe.com/testing).
 
-1. **Product and Price.** In the Dashboard (test mode), create a product "Storyhand membership" with a recurring monthly Price. Copy its `price_…` ID.
+1. **Product and Price.** In the Dashboard (test mode), create a product "Storyhand membership" with a recurring monthly Price. Copy its `price_…` ID. A membership is recognized by this product: to change what it costs, add a new Price **to the same product** and put its ID in the settings, and whoever pays an earlier one stays a member. A Price on another product would end every existing member's membership in Storyhand while Stripe goes on charging them.
 2. **Dashboard settings.**
    - Checkout and Payment Links: enable **limit customers to one subscription** (defence in depth behind BIL-6 and BIL-7).
-   - Customer Portal: allow **cancel subscriptions** and **update payment methods**; turn **off** switching plans and quantities (not in scope; another Price would project as no offer) and **pausing** (it was on in a new sandbox): the product has no paused membership, and the page would not say that one pauses.
+   - Customer Portal: allow **cancel subscriptions** and **update payment methods**; turn **off** switching plans and quantities (not in scope) and **pausing** (it was on in a new sandbox): the product has no paused membership, and the page would not say that one pauses.
 3. **Webhook secret.** `read -rs STRIPE_API_KEY && export STRIPE_API_KEY`, paste the test key and press Enter (this keeps it out of the shell history), then `stripe listen --print-secret` prints the `whsec_…` secret; it stays the same for one key. Forwarding itself needs no command: `pnpm dev` does it once the settings below are filled, and says in one line when it cannot.
 4. **Settings** for the API, as three lines of the checkout's `.env.api`, never committed. All three may stay empty (billing is off):
 
@@ -51,7 +51,7 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
    STRIPE_MEMBERSHIP_PRICE_ID=price_…
    ```
 
-   A restricted `rk_test_…` key works too. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
+   A restricted `rk_test_…` key works too; it needs to read Prices, or members at an earlier Price are not brought up to date. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
 
 5. **Subscribe.** Open `/account/billing`, choose **Subscribe**, pay with `4242 4242 4242 4242`. Back on the page it shows "Confirming…", then active. The output of `pnpm dev` shows `checkout.session.completed`, `customer.subscription.created` and `invoice.paid` answered `200`.
 6. **Failure cases.**
