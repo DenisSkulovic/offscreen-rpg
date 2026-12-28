@@ -101,6 +101,23 @@ describe('Start status', () => {
     expect(openStreams()).toHaveLength(0);
   });
 
+  it('STW-92 closes the stream when a read is refused', async () => {
+    answer(writing);
+    const { client } = show();
+    await waitFor(() => {
+      expect(openStreams()).toHaveLength(1);
+    });
+    server.use(
+      http.get('*/api/stories/starts/:clientKey', () =>
+        HttpResponse.json({ code: 'unauthenticated' }, { status: 401 }),
+      ),
+    );
+    await act(() => client.invalidateQueries());
+    await waitFor(() => {
+      expect(openStreams()).toHaveLength(0);
+    });
+  });
+
   it('STW-93 names a failed opening in the title, and not while the latest read failed', async () => {
     answer(failedStart);
     const { client } = show();
