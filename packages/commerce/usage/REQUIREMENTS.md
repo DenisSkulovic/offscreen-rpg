@@ -10,7 +10,7 @@
 Usage is the one authority over money spent on external providers: it answers whether a task may spend and how much, holds that answer against every limit before anything is sent, and records what each provider call cost, as the provider's own figure or as an estimate marked as one until that figure corrects it.
 An operator may freeze spending for one account or for the platform.
 It is source-agnostic: language-model generation, image generation and any other paid provider call use the same contract unchanged.
-Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execution` (each model call and image job, and the reconciling of estimates), `@offscreen/admin` (the operator's account reads, limits and freezes), the provisioning scripts in `infra/development/` and the end-to-end support of `apps/web` (`./administration`, as a built file), `tools/db-migrations` (`./db`). The root entry has no consumer yet.
+Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execution` (each model call, and the reconciling of estimates), `@offscreen/image-jobs` (each image job), `@offscreen/admin` (the operator's account reads, limits and freezes), the provisioning scripts in `infra/development/` and the end-to-end support of `apps/web` (`./administration`, as a built file), `tools/db-migrations` (`./db`). The root entry has no consumer yet.
 
 ## Promises
 
@@ -29,7 +29,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 - **USG-P7** **A freeze stops new spending and nothing else.** From the moment an operator freezes an account or the platform no further call is permitted, while what already runs is still counted and closed.
   For: [freezing spending](../../../docs/product/experience/operator-accounts-and-spending.md#freezing-spending).
 - **USG-P8** **A result waits for its money.** Whoever publishes a result can learn first whether every call behind it is accounted for.
-  For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md), [Model Execution](../../ai/model-execution/REQUIREMENTS.md).
+  For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md), [Model Execution](../../ai/model-execution/REQUIREMENTS.md), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md).
 - **USG-P9** **Spending can be explained.** An operator sees what an account may spend, has spent and still holds, by kind, supplier and model, how much of it may still change, and whether spending is frozen; the packages that spend see what each of their calls cost and used.
   For: [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending), [finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account), [Admin](../../domain/admin/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - **USG-P10** **The record lasts and holds nothing private.** What was spent, limited or frozen is never lost or rewritten, also when what it was spent on is erased, and the record of a cost never contains what was sent or answered.
@@ -37,7 +37,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 - **USG-P11** **A caller always learns what happened.** Every change ends as done, refused for a stated reason with nothing changed, or unknown and safe to ask again, and it never waits long for others or slows down as history grows.
   For: [refusals and recovery](../../../docs/system/financial-integrity.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
 - **USG-P12** **One ledger for every kind of paid work.** Any package can pay for any provider's calls through the same small interface, and test itself against Usage without a database.
-  For: [Usage is the sole authority over provider expense](../../../docs/system/financial-integrity.md#purpose), [Model Execution](../../ai/model-execution/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md).
+  For: [Usage is the sole authority over provider expense](../../../docs/system/financial-integrity.md#purpose), [Model Execution](../../ai/model-execution/REQUIREMENTS.md), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md).
 
 ## Interface
 

@@ -6,7 +6,8 @@ The **ai** family has three workspaces under `packages/ai/`. Family directories 
 | --- | --- | --- |
 | [agents](agents/README.md) | `@offscreen/agents` | Runs one admitted agent task (`./turn`, `./composition`). Domain consumers compose native SDK primitives. |
 | [models](models/README.md) | `@offscreen/models` | Entry `./execution` only: guarded step, stream guard and step invoker over the native OpenRouter adapter. |
-| [model-execution](model-execution/README.md) | `@offscreen/model-execution` | One funded model call and its recovery over Models, Usage and Text Versioning; `generateStep` adapts an Agents step to it. One funded image job, with the Temporal Workflow and Activities that run it to its end. |
+| [model-execution](model-execution/README.md) | `@offscreen/model-execution` | One funded model call and its recovery over Models, Usage and Text Versioning; `generateStep` adapts an Agents step to it. |
+| [image-jobs](image-jobs/README.md) | `@offscreen/image-jobs` | One funded image job over Images, Usage and Object Storage, with the Temporal Workflow and Activities that run it to its end. |
 
 ## Adjacent owners
 
@@ -15,4 +16,4 @@ The **ai** family has three workspaces under `packages/ai/`. Family directories 
 
 ## Composition boundary
 
-Agents must **not** import Node-side Models. Domain consumers compose native SDK primitives; durable Workflows use the native Temporal integration and type-only Activity imports. Funded calls go through `@offscreen/model-execution`; any server-side consumer composes it, today Story Play, and the Worker reaches Models only through such a consumer. A funded composition must meet the obligations in the [Models requirements](models/REQUIREMENTS.md).
+Agents must **not** import Node-side Models. Domain consumers compose native SDK primitives; durable Workflows use the native Temporal integration and type-only Activity imports. Funded model calls go through `@offscreen/model-execution` and funded image jobs through `@offscreen/image-jobs`; any server-side consumer composes it, today Story Play, and the Worker reaches Models only through such a consumer. A funded composition must meet the obligations in the [Models requirements](models/REQUIREMENTS.md).

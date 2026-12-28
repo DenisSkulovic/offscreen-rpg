@@ -3,7 +3,7 @@
 - **ID prefix:** `OS`
 - **Kind:** infrastructure unit
 - **Owns:** the S3-compatible store of a released environment, its buckets, who may use which, and the rules by which objects expire.
-- **Does not own:** how objects are named, written and read ([Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md)), what is in them ([Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md#image-jobs)), the backups and their retention ([PostgreSQL platform](../postgres/REQUIREMENTS.md)), or that its volume outlives a release ([release definition](../../REQUIREMENTS.md): KUB-20, KUB-21).
+- **Does not own:** how objects are named, written and read ([Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md)), what is in them ([Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md), [Image Jobs](../../../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)), the backups and their retention ([PostgreSQL platform](../postgres/REQUIREMENTS.md)), or that its volume outlives a release ([release definition](../../REQUIREMENTS.md): KUB-20, KUB-21).
 
 ## Purpose
 
@@ -15,7 +15,7 @@ Consumers: the API, the Worker and the [PostgreSQL platform](../postgres/REQUIRE
 ## Promises
 
 - **OS-P1** **What was stored stays until its owner lets it go.** No installation and no upgrade empties the store, a program that asks for a free name never overwrites, and a stored image does not expire. This is not built yet.
-  For: [routine operations delete no data](../../../../docs/system/durability-and-recovery.md#required-behavior), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-P1), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md#image-jobs) (MEX-157).
+  For: [routine operations delete no data](../../../../docs/system/durability-and-recovery.md#required-behavior), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-P1), [Image Jobs](../../../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior) (IMJ-42).
 - **OS-P2** **What was erased is really gone.** A deleted object leaves no older copy behind. The texts kept for Temporal expire by themselves, so that nothing erased is left among them after a week, and a check shows that this rule is in force; the backups of the database that lie here follow later (PG-20). This is not built yet.
   For: [erasure](../../../../docs/system/privacy-and-data-lifecycle.md#erasure), [the bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-P3).
 - **OS-P3** **Each program reaches only its own part of the store.** Nobody outside the cluster reaches any of it, and no program holds the key to all. This is not built yet.
@@ -66,7 +66,7 @@ None: the store answers with the errors of S3, which [Object Storage](../../../.
   Its period leaves nothing of what was erased [after 7 days](../../../../docs/system/privacy-and-data-lifecycle.md#bounds) and outlasts every history that needs the objects; the Worker checks both (WRK-68, WRK-69). (for OS-P2)
 - **OS-10** The `helm test` of the release reads the rules of that bucket from the store, and fails unless its Temporal prefix expires after the declared period. (not built)
   Without it, a rule that was never applied would show only when erased text is still there. (for OS-P2)
-- **OS-9** No expiry rule covers the images, under `image-jobs/` or under that name behind the prefix that a consumer sets for all its objects: they stay until [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md#image-jobs) deletes them (MEX-157, MEX-160). (not built) (for OS-P1)
+- **OS-9** No expiry rule covers the images, under `image-jobs/` or under that name behind the prefix that a consumer sets for all its objects: they stay until [Image Jobs](../../../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior) deletes them (IMJ-42, IMJ-61). (not built) (for OS-P1)
 
 ### Who gets in, and to what
 
