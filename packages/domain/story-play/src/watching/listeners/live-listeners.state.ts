@@ -2,21 +2,41 @@ import { LiveListener, type ListenerInput } from './live-listener.state.js';
 
 /** The open listeners of one service in this process. */
 export class LiveListeners<T> {
-  readonly size: number = 0;
+  private readonly all = new Set<LiveListener<T>>();
 
+  get size(): number {
+    return this.all.size;
+  }
+
+  /** Listens from this call on; one whose caller has already left is never listed. */
   open(input: ListenerInput<T>): LiveListener<T> {
-    return new LiveListener(input, () => undefined);
+    const opened = new LiveListener(input, (left) => this.all.delete(left));
+    if (!input.signal.aborted) {
+      this.all.add(opened);
+    }
+    return opened;
   }
 
-  count(_holder: string, _topic: string): number {
-    return 0;
+  /** How many one holder has open on one topic. */
+  count(holder: string, topic: string): number {
+    return [...this.all].filter(
+      (one) => one.holder === holder && one.topic === topic,
+    ).length;
   }
 
-  announce(_topic: string): void {
-    throw new Error('not built');
+  /** Offers a notice to the listeners of the topic; never throws. */
+  announce(topic: string): void {
+    for (const listener of this.all) {
+      if (listener.topic === topic) {
+        listener.deliver();
+      }
+    }
   }
 
+  /** After a possible gap in notices: every open listener asks again and is told. */
   announceAll(): void {
-    throw new Error('not built');
+    for (const listener of this.all) {
+      listener.deliver();
+    }
   }
 }

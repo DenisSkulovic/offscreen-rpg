@@ -1,13 +1,14 @@
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Result } from '../../story/story-play.types.js';
+import { LiveListeners } from '../listeners/live-listeners.state.js';
 import {
   NOTICE_PATTERN,
   readNoticeStory,
+  type ChangeNotice,
   type NoticeSource,
 } from './notice.rules.js';
 import { SubscriptionLimitReached } from './progress.errors.js';
-import { Subscription, type ChangeNotice } from './subscription.state.js';
 
 /** SP-198: the limits of progress subscriptions (policy, not caller input). */
 const SUBSCRIPTION_LIMITS = {
@@ -19,7 +20,7 @@ const SUBSCRIPTION_LIMITS = {
 
 /** This process's open subscriptions and the notices that reach them. */
 export class ProgressService implements StoryListener {
-  private readonly open = new Set<Subscription>();
+  private readonly listeners = new LiveListeners<ChangeNotice>();
 
   constructor(
     private readonly access: Pick<
@@ -42,18 +43,12 @@ export class ProgressService implements StoryListener {
 
   /** Offers a notice to this process's subscribers of the story; never throws. */
   announce(storyId: string): void {
-    for (const subscription of this.open) {
-      if (subscription.storyId === storyId) {
-        subscription.deliver();
-      }
-    }
+    this.listeners.announce(storyId);
   }
 
   /** After a possible gap in notices: every open subscription rechecks and is told. */
   announceAll(): void {
-    for (const subscription of this.open) {
-      subscription.deliver();
-    }
+    this.listeners.announceAll();
   }
 
   /**
@@ -89,12 +84,10 @@ export class ProgressService implements StoryListener {
   }
 
   private requireRoom(actor: Actor, storyId: string): void {
-    const mine = [...this.open].filter(
-      (s) => s.actor.userId === actor.userId && s.storyId === storyId,
-    );
     if (
-      this.open.size >= SUBSCRIPTION_LIMITS.perProcess ||
-      mine.length >= SUBSCRIPTION_LIMITS.perUserStory
+      this.listeners.size >= SUBSCRIPTION_LIMITS.perProcess ||
+      this.listeners.count(actor.userId, storyId) >=
+        SUBSCRIPTION_LIMITS.perUserStory
     ) {
       throw new SubscriptionLimitReached();
     }
@@ -104,19 +97,15 @@ export class ProgressService implements StoryListener {
     actor: Actor,
     storyId: string,
     signal: AbortSignal,
-  ): Subscription {
-    const opened = new Subscription({
-      actor,
-      storyId,
+  ): AsyncIterable<ChangeNotice> {
+    return this.listeners.open({
+      topic: storyId,
+      holder: actor.userId,
+      notice: { storyId },
       signal,
       recheckMs: SUBSCRIPTION_LIMITS.recheckMs,
-      queuedNotices: SUBSCRIPTION_LIMITS.queuedNotices,
-      readAllowed: () => this.readAllowed(actor, storyId),
-      onClose: (s) => this.open.delete(s),
+      queued: SUBSCRIPTION_LIMITS.queuedNotices,
+      permit: () => this.readAllowed(actor, storyId),
     });
-    if (!signal.aborted) {
-      this.open.add(opened);
-    }
-    return opened;
   }
 }

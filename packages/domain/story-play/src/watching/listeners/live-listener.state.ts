@@ -19,33 +19,103 @@ export interface ListenerInput<T> {
 export class LiveListener<T> implements AsyncIterableIterator<T> {
   readonly topic: string;
   readonly holder: string;
+  private closed = false;
+  private checking = false;
+  /** A notice that arrived while permission was being asked; delivered when it is answered (SP-180). */
+  private noticeWaiting = false;
+  private queued = 0;
+  private wake: (() => void) | undefined;
+  private readonly timer: NodeJS.Timeout | undefined;
+  private readonly abort = (): void => {
+    this.close();
+  };
 
   constructor(
-    input: ListenerInput<T>,
+    private readonly input: ListenerInput<T>,
     private readonly onClose: (listener: LiveListener<T>) => void,
   ) {
     this.topic = input.topic;
     this.holder = input.holder;
+    if (input.recheckMs !== undefined) {
+      this.timer = setInterval(() => {
+        this.recheck(false).catch(this.abort);
+      }, input.recheckMs);
+      this.timer.unref();
+    }
+    if (input.signal.aborted) {
+      this.close();
+    } else {
+      input.signal.addEventListener('abort', this.abort, { once: true });
+    }
   }
 
   /** A change was committed: ask for permission, then queue a notice. */
   deliver(): void {
-    throw new Error('not built');
+    this.recheck(true).catch(this.abort);
   }
 
   close(): void {
+    if (this.closed) {
+      return;
+    }
+    this.closed = true;
     this.onClose(this);
+    clearInterval(this.timer);
+    this.input.signal.removeEventListener('abort', this.abort);
+    this.wake?.();
   }
 
-  next(): Promise<IteratorResult<T>> {
-    return Promise.reject(new Error('not built'));
+  /** The next notice, waiting for one; none once closed and none left, or once the caller left. */
+  async next(): Promise<IteratorResult<T>> {
+    while (this.queued === 0 && !this.closed) {
+      await new Promise<void>((resolve) => {
+        this.wake = resolve;
+      });
+    }
+    this.wake = undefined;
+    if (this.queued === 0 || this.input.signal.aborted) {
+      return { done: true, value: undefined };
+    }
+    this.queued -= 1;
+    return { done: false, value: this.input.notice };
   }
 
   return(): Promise<IteratorResult<T>> {
-    return Promise.reject(new Error('not built'));
+    this.close();
+    return Promise.resolve({ done: true, value: undefined });
   }
 
   [Symbol.asyncIterator](): this {
     return this;
+  }
+
+  private async recheck(queue: boolean): Promise<void> {
+    if (this.closed) {
+      return;
+    }
+    if (this.checking) {
+      this.noticeWaiting ||= queue;
+      return;
+    }
+    this.checking = true;
+    try {
+      const allowed = await this.input.permit();
+      if (!allowed) {
+        this.close();
+      } else if ((queue || this.noticeWaiting) && this.isOpen()) {
+        // Notices coalesce: a reader that has not caught up still reads the latest state.
+        this.queued = Math.min(this.queued + 1, this.input.queued);
+        this.wake?.();
+      }
+    } catch {
+      this.close();
+    } finally {
+      this.noticeWaiting = false;
+      this.checking = false;
+    }
+  }
+
+  private isOpen(): boolean {
+    return !this.closed;
   }
 }

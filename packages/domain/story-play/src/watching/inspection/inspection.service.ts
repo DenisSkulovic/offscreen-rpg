@@ -6,7 +6,7 @@ import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Refusal, Result } from '../../story/story-play.types.js';
 import { readsById } from '../../story/stored-text.rules.js';
-import { ChangeSubscription } from './change-subscription.state.js';
+import { LiveListeners } from '../listeners/live-listeners.state.js';
 import { listTextIds, toInspectionSteps } from './inspection-step.mapper.js';
 import type { InspectionRepository } from './inspection.repository.js';
 import type {
@@ -34,7 +34,7 @@ const DENIED: Refusal = { refused: 'not_found' };
  * is audited before anything is returned; any denial or audit failure is the same `not_found`.
  */
 export class InspectionService implements StoryListener {
-  private readonly changeSubscriptions = new Set<ChangeSubscription>();
+  private readonly changeListeners = new LiveListeners<InspectionEvent>();
   private readonly previewSubscriptions = new Map<
     string,
     Set<PreviewSubscription>
@@ -157,18 +157,12 @@ export class InspectionService implements StoryListener {
   }
 
   announce(storyId: string): void {
-    for (const open of this.changeSubscriptions) {
-      if (open.storyId === storyId) {
-        open.hint();
-      }
-    }
+    this.changeListeners.announce(storyId);
   }
 
   /** Notices may have been missed: every open stream is told. */
   announceAll(): void {
-    for (const open of this.changeSubscriptions) {
-      open.hint();
-    }
+    this.changeListeners.announceAll();
   }
 
   /** Decides whether the developer may see the story now and audits the decision; a failure refuses. */
@@ -245,25 +239,20 @@ export class InspectionService implements StoryListener {
     storyId: string,
     signal: AbortSignal,
   ): AsyncGenerator<InspectionEvent> {
-    const open = new ChangeSubscription(storyId);
-    this.changeSubscriptions.add(open);
-    const leave = (): void => {
-      this.changeSubscriptions.delete(open);
-      open.end();
-    };
-    signal.addEventListener('abort', leave, { once: true });
+    const changes = this.changeListeners.open({
+      topic: storyId,
+      holder: developer.userId,
+      notice: { type: 'changed' },
+      signal,
+      queued: 1,
+      permit: () => this.disclose(developer, storyId, 'events'),
+    });
     try {
-      // Registered before `ready`, so a commit right after it is not missed.
+      // Listening before `ready`, so a commit right after it is not missed.
       yield { type: 'ready', storyId, developerId: developer.userId };
-      while (await open.take(signal)) {
-        if (!(await this.disclose(developer, storyId, 'events'))) {
-          return;
-        }
-        yield { type: 'changed' };
-      }
+      yield* changes;
     } finally {
-      signal.removeEventListener('abort', leave);
-      leave();
+      changes.close();
     }
   }
 
