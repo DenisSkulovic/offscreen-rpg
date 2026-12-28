@@ -18,6 +18,7 @@
   "capMicrousd": {
     "initialization": "1000000",
     "opening": "1000000",
-    "continuation": "1000000"
+    "continuation": "1000000",
+    "illustration": "100000"
   }
 }

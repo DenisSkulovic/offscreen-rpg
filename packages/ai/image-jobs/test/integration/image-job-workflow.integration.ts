@@ -146,7 +146,7 @@ describe('IMJ-68 the Workflow of an image job', () => {
     assert.deepEqual(run.timers, [20, 30]);
     assert.deepEqual(run.limits, [
       ['imageJobAuthorize', 120_000, 5, 2000],
-      ['imageJobSubmit', 120_000, 1, 1000],
+      ['imageJobSubmit', 180_000, 3, 5000],
       ['imageJobStatus', 60_000, 3, 1000],
       ['imageJobStatus', 60_000, 3, 1000],
       ['imageJobFinish', 300_000, 3, 2000],

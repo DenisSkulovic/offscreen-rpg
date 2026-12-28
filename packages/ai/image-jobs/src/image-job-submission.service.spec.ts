@@ -12,7 +12,9 @@ import {
   NOW,
   OPERATION,
   RECORDED,
+  SUBJECT,
   attemptState,
+  consumerOf,
   delegatingTo,
   depsOf,
   failedWrite,
@@ -557,4 +559,93 @@ it('IMJ-15, IMJ-24: the send gets a permit and the caller’s signal, and a stat
     [true, abort],
     ['req-1', abort],
   ]);
+});
+
+/** A submission step with this `prompt` hook, noting whether a transaction is open when it is asked. */
+function asked(
+  prompt: () => Promise<string | undefined>,
+  options: { now?: Date } = {},
+) {
+  const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
+  const usage = jobUsage();
+  let open = 0;
+  const seen: { args: unknown[]; open: number }[] = [];
+  const sent: string[] = [];
+  const base = generatorWith();
+  const deps = depsOf(
+    db,
+    delegatingTo(base, {
+      prepare: (request) => {
+        sent.push(request.prompt);
+        return base.prepare(request);
+      },
+    }),
+    {
+      usage,
+      consumer: {
+        ...consumerOf().consumer,
+        prompt: (...args: unknown[]) => {
+          seen.push({ args, open });
+          return prompt();
+        },
+      },
+    },
+  );
+  const real = deps.usage.finance;
+  const finance: typeof real = {
+    financeTransaction: async (...args) => {
+      open += 1;
+      try {
+        return await real.financeTransaction(...args);
+      } finally {
+        open -= 1;
+      }
+    },
+  };
+  const submission = submissionOf({
+    ...deps,
+    clock: () => options.now ?? NOW,
+    usage: { ...deps.usage, finance },
+  });
+  const abort = signal();
+  const run = () => submission.submit(JOB, abort);
+  return { run, abort, seen, sent, statements, usage };
+}
+
+it('IMJ-21, IMJ-94: the prompt is asked outside any transaction, with the operation, the execution and the latest send time, and its words are sent', async () => {
+  const gate = asked(() => Promise.resolve('the words'));
+  assert.equal((await gate.run()).next, 'poll');
+  assert.deepEqual(gate.seen, [
+    {
+      args: [
+        SUBJECT,
+        {
+          operationId: OPERATION,
+          execution: `image-job/${JOB}`,
+          deadline: new Date(NOW.getTime() + 8 * 60_000),
+        },
+        gate.abort,
+      ],
+      open: 0,
+    },
+  ]);
+  assert.deepEqual(gate.sent, ['the words']);
+});
+
+it('IMJ-96: a prompt that throws fails the submission: nothing is sent, the job stays pending and its attempts are as they were', async () => {
+  const gate = asked(() => Promise.reject(new Error('held')));
+  await assert.rejects(gate.run(), /held/u);
+  assert.deepEqual(gate.sent, []);
+  assert.deepEqual(writes(gate.statements, 'update', 'model_image_job'), []);
+  assert.equal(attemptState(gate.usage), 'authorized');
+});
+
+it('IMJ-95: after the latest send time the prompt is not asked and the job ends as deadline', async () => {
+  const late = asked(() => Promise.reject(new Error('asked')), {
+    now: new Date(NOW.getTime() + 8 * 60_000 + 1),
+  });
+  assert.equal((await late.run()).next, 'end');
+  assert.deepEqual(late.seen, []);
+  assert.equal(setOf(failedWrite(late.statements)).failure, 'deadline');
+  assert.equal(attemptState(late.usage), 'released');
 });

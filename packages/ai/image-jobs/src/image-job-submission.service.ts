@@ -6,6 +6,7 @@ import {
   decidePollMs,
   IMAGE_JOB_SIZE,
   readDeadlineMs,
+  toJobExecution,
 } from './image-job-policy.rules.js';
 import {
   decideNextStep,
@@ -14,6 +15,7 @@ import {
   END,
   SUBMIT,
   toJobStatus,
+  toLatestSendMs,
 } from './image-job-step.rules.js';
 import type { ImageJobRepository } from './image-job.repository.js';
 import type { ImageJobTransactionService } from './image-job-transaction.service.js';
@@ -22,7 +24,6 @@ import type {
   ImageJobRow,
   ImageJobStatus,
   ImageJobStep,
-  JobScope,
 } from './image-job.types.js';
 
 interface Sending {
@@ -30,6 +31,10 @@ interface Sending {
   readonly wire: PreparedImageJob;
   readonly signal: AbortSignal;
 }
+
+type Words = Pick<Sending, 'generator'> & {
+  readonly prompt: string | undefined;
+};
 
 /** A job until its provider answers (IMJ-5): authorized, sent at most once and then read. */
 export class ImageJobSubmissionService {
@@ -145,7 +150,8 @@ export class ImageJobSubmissionService {
     if (generator === undefined) {
       return this.releaseUnsent(row, attempt, 'no_generator');
     }
-    const wire = await this.commitGate(row, attempt, generator);
+    const prompt = await this.askPrompt(row, signal);
+    const wire = await this.commitGate(row, attempt, { generator, prompt });
     if (wire === 'refused') {
       return END;
     }
@@ -156,16 +162,16 @@ export class ImageJobSubmissionService {
 
   /**
    * The transition to `sending` is committed before anything is sent, together with a fresh check
-   * of the consumer, the prompt, the quote and the deadline under the consumer's lock (IMJ-16); a
-   * rerun finds the transition and sends nothing. A refused job is released unsent and fails.
+   * of the consumer, the quote and the deadline under the consumer's lock (IMJ-16); a rerun finds
+   * the transition and sends nothing. A refused job is released unsent and fails.
    */
   private commitGate(
     row: ImageJobRow,
     attempt: AttemptView,
-    generator: ImageGenerator,
+    { generator, prompt }: Words,
   ): Promise<PreparedImageJob | 'taken' | 'refused'> {
     return this.transactions.inJob(row, 'the send gate', async (scope) => {
-      const wire = await this.prepare(scope, row, generator);
+      const wire = this.prepare(generator, prompt);
       const refusal = decideSendRefusal({
         admission: await this.transactions.admit(scope, row),
         now: this.clock(),
@@ -185,13 +191,31 @@ export class ImageJobSubmissionService {
     });
   }
 
-  /** The wire for the consumer's prompt; none when it gives no text or the generator refuses it (IMJ-23). */
-  private async prepare(
-    scope: JobScope,
+  /** The consumer's words for this submission; after the latest send time it is not asked (IMJ-95). */
+  private async askPrompt(
     row: ImageJobRow,
+    signal: AbortSignal,
+  ): Promise<string | undefined> {
+    const latest = toLatestSendMs(row);
+    if (this.clock().getTime() > latest) {
+      return undefined;
+    }
+    return this.transactions.readPrompt(
+      row,
+      {
+        operationId: row.operationId,
+        execution: toJobExecution(row.id),
+        deadline: new Date(latest),
+      },
+      signal,
+    );
+  }
+
+  /** The wire for the consumer's prompt; none when it gives no text or the generator refuses it (IMJ-23). */
+  private prepare(
     generator: ImageGenerator,
-  ): Promise<PreparedImageJob | undefined> {
-    const prompt = await this.transactions.readPrompt(scope, row);
+    prompt: string | undefined,
+  ): PreparedImageJob | undefined {
     if (prompt === undefined) {
       return undefined;
     }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import {
   ATTEMPT,
+  AT_QUOTE,
   JOB,
   NOW,
   RECORDED,
@@ -141,5 +142,42 @@ it('IMJ-47: a job whose attempt Usage does not release, or whose operation it do
     );
     assert.deepEqual(deps.calls.outcomes, []);
     assert.deepEqual(deps.calls.notified, []);
+  }
+});
+
+/** The job's attempt beside one other attempt of its operation in each state. */
+const withOthers = () =>
+  jobUsage({}, [
+    { attemptId: 'sent', attemptKey: 'call:1', state: 'authorized' },
+    { attemptId: 'held', attemptKey: 'call:2', state: 'reserved' },
+    { attemptId: 'done', attemptKey: 'call:3', state: 'settled' },
+  ]);
+
+it('IMJ-93: a job that fails, also with its subject gone, settles every other authorized attempt at its reservation, and no other', async () => {
+  for (const admission of ['continue', 'gone'] as const) {
+    const usage = withOthers();
+    const deps = depsOf(serverOf(RECORDED).db, generatorWith(), {
+      usage,
+      admit: [admission],
+    });
+    const attempt = await hooked(deps).findAttempt(jobOf());
+    assert.ok(attempt);
+    await hooked(deps).end(jobOf(), {
+      failure: 'provider_failed',
+      attempt: { of: attempt, as: 'settle' },
+    });
+    assert.deepEqual(
+      usage
+        .inputsOf('settleAttempt')
+        .map(({ attemptId, outcome }) => [attemptId, outcome]),
+      [
+        [ATTEMPT, AT_QUOTE],
+        [
+          'sent',
+          { costUsd: '0.001000000000', basis: 'estimated', effectId: null },
+        ],
+      ],
+    );
+    assert.deepEqual(usage.inputsOf('releaseAttempt'), []);
   }
 });

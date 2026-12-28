@@ -3,15 +3,15 @@
 import { proxyActivities, sleep } from '@temporalio/workflow';
 import type { ImageJobActivities } from './image-job.activities.js';
 
-// Each Activity is one transaction or one provider call. A submit is never retried: a rerun
-// finds its recorded transition and sends nothing (IMJ-15).
+// Each Activity is one step of a job. A submit that is tried again asks for the prompt again and,
+// once its transition to `sending` is recorded, sends nothing (IMJ-15).
 const authorizing = proxyActivities<ImageJobActivities>({
   startToCloseTimeout: '2 minutes',
   retry: { maximumAttempts: 5, initialInterval: '2 seconds' },
 });
 const submitting = proxyActivities<ImageJobActivities>({
-  startToCloseTimeout: '2 minutes',
-  retry: { maximumAttempts: 1 },
+  startToCloseTimeout: '3 minutes',
+  retry: { maximumAttempts: 3, initialInterval: '5 seconds' },
 });
 const polling = proxyActivities<ImageJobActivities>({
   startToCloseTimeout: '1 minute',

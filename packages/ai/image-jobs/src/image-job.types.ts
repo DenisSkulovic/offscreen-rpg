@@ -12,14 +12,26 @@ export type ImageJobOutcome =
   | { readonly kind: 'delivered' }
   | { readonly kind: 'failed'; readonly reason: ImageJobFailure };
 
+/** What the consumer's words are made under (IMJ-94). */
+export interface PromptCall {
+  readonly operationId: string;
+  readonly execution: string;
+  /** The latest time the job can be sent. */
+  readonly deadline: Date;
+}
+
 /** What the job needs from its consumer (IMJ-5 to IMJ-8, IMJ-44, IMJ-49). */
 export interface ImageJobConsumer {
   /** Takes the consumer's lock for the subject; every job transaction takes it after the finance lock. */
   readonly lock: (tx: Tx, subject: string) => Promise<void>;
   /** Read-only: no Usage call. */
   readonly admit: (tx: Tx, subject: string) => Promise<Admission>;
-  /** The text to send, or none. Never stored by the job. */
-  readonly prompt: (tx: Tx, subject: string) => Promise<string | undefined>;
+  /** The text to send, or none (IMJ-21); outside any transaction, and never stored by the job. */
+  readonly prompt: (
+    subject: string,
+    call: PromptCall,
+    signal: AbortSignal,
+  ) => Promise<string | undefined>;
   /** Writes what the end means for the subject. It cannot refuse. */
   readonly finish: (
     tx: Tx,

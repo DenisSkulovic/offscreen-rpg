@@ -119,7 +119,11 @@ export const RECORDED: Tables = {
  * Usage holding the job's operation with its one attempt, authorized unless `over` says otherwise;
  * `none` when nothing is reserved yet.
  */
-export function jobUsage(over: Partial<SeededAttempt> | 'none' = {}) {
+export function jobUsage(
+  over: Partial<SeededAttempt> | 'none' = {},
+  others: readonly (Pick<SeededAttempt, 'attemptKey' | 'state'> &
+    Pick<SeededAttempt, 'attemptId'>)[] = [],
+) {
   const item = 'fal-ai/scripted-image';
   const route = { source: 'image', provider: 'scripted', item };
   return fakeUsage({
@@ -127,8 +131,10 @@ export function jobUsage(over: Partial<SeededAttempt> | 'none' = {}) {
       {
         operationId: OPERATION,
         execution: `image-job/${JOB}`,
-        maxAttempts: 1,
-        allocations: [{ ...route, capMicrousd: 40_000n }],
+        maxAttempts: 1 + others.length,
+        allocations: [
+          { ...route, capMicrousd: 40_000n + 1_000n * BigInt(others.length) },
+        ],
         attempts:
           over === 'none'
             ? []
@@ -141,6 +147,11 @@ export function jobUsage(over: Partial<SeededAttempt> | 'none' = {}) {
                   amountMicrousd: 40_000n,
                   ...over,
                 },
+                ...others.map((other) => ({
+                  ...route,
+                  amountMicrousd: 1_000n,
+                  ...other,
+                })),
               ],
       },
     ],
