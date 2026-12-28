@@ -8,7 +8,7 @@
 ## Purpose
 
 The Worker is the program that does background work for any role, from any work source, so that work is taken only as fast as it can be done, is not lost when a process fails, and is finished before a process stops. It knows how to perform work and nothing about what the work is ([its law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod)).
-Consumers: the transports that hand it work (today Temporal), the packages whose handlers it runs (today `@offscreen/story-play`), the platform that starts, probes and stops it, and operators.
+Consumers: the transports that hand it work (today Temporal), the packages whose handlers it runs (today `@offscreen/story-play`, with the image job of `@offscreen/model-execution`), the platform that starts, probes and stops it, and operators.
 
 ## Promises
 
@@ -264,14 +264,14 @@ How the one source of today meets the statements above. A further source is writ
 
 ### Roles
 
-Story Play is the one role. It runs the Workflows and Activities of [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) on Temporal, and the rest of this section and the four after it are its own.
+Story Play is the one role. It runs the Workflows and Activities of [Story Play](../../packages/domain/story-play/REQUIREMENTS.md), and the image job's Activities of [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md#image-jobs), on Temporal, and the rest of this section and the four after it are its own.
 An **attempt** is one try at writing a passage. **Recovery** is the regular pass over the attempts that were left behind.
 
 - **WRK-60** The role registers the attempt Workflow and Activities and the recovery Workflow and Activity.
   At start it ensures Story Play's recovery schedule on its task queue ([SP-110](../../packages/domain/story-play/REQUIREMENTS.md)); the Workers of a deployment may all do so.
   A schedule that cannot be ensured fails startup.
   Without the schedule, a story whose start was lost would never go on. (for WRK-P12)
-- **WRK-62** Where illustrations are offered, the role also registers Story Play's illustration Activities, and they tell a story's readers when an illustration is shown or failed, as the writing of a passage does.
+- **WRK-62** Where illustrations are offered, the role also registers the image job's Activities ([MEX-200](../../packages/ai/model-execution/REQUIREMENTS.md#image-jobs)) with Story Play's answers; they tell a story's readers when an illustration is shown or failed.
   The illustration Workflow is always registered; it never runs against a Worker without its Activities, because the API starts it only where illustrations are offered. (for WRK-P12)
 - **WRK-65** For each of its writer routes, the role gives Story Play's recovery the way to read that supplier's records, so that estimated costs are corrected from them ([MEX-55](../../packages/ai/model-execution/REQUIREMENTS.md)). (inspection) (for WRK-P12)
 - **WRK-66** `STORYTELLER_REVISION_CACHE`, `on` unless it says `off`, decides whether the process keeps built-in storytellers in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md)). (no reason found)

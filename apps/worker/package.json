@@ -27,6 +27,7 @@
     "@offscreen/cache": "workspace:*",
     "@offscreen/content-packages": "workspace:*",
     "@offscreen/db": "workspace:*",
+    "@offscreen/model-execution": "workspace:*",
     "@offscreen/models": "workspace:*",
     "@offscreen/object-storage": "workspace:*",
     "@offscreen/observability": "workspace:*",

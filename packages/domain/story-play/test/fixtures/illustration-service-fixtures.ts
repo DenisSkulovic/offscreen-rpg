@@ -50,12 +50,12 @@ export interface JobsOptions {
 export function fakeJobs(options: JobsOptions = {}) {
   const opened: unknown[] = [];
   const queued: (readonly string[])[] = [];
-  const listed: unknown[][] = [];
+  const restarts: unknown[][] = [];
   const read: string[] = [];
   return {
     opened,
     queued,
-    listed,
+    restarts,
     read: (jobId: string) => {
       read.push(jobId);
       return Promise.resolve(options.image ?? 'not_found');
@@ -77,9 +77,15 @@ export function fakeJobs(options: JobsOptions = {}) {
       opened.push(job);
       return Promise.resolve(JOB);
     },
-    listPending: (consumer: string, limit: number) => {
-      listed.push([consumer, limit]);
-      return Promise.resolve(options.pending ?? []);
+    startPending: async (
+      consumer: string,
+      pass: { readonly rows: number; readonly signal: AbortSignal },
+      start: (job: { jobId: string; subject: string }) => Promise<void>,
+    ) => {
+      restarts.push([consumer, pass.rows, pass.signal]);
+      for (const job of options.pending ?? []) {
+        await start(job);
+      }
     },
     queueDisposals: (_tx: Tx, jobIds: readonly string[]) => {
       queued.push(jobIds);

@@ -394,54 +394,12 @@ const PENDING = [
   { jobId: 'job-two', subject: 'two' },
 ];
 
-async function restartOver(
-  options: ServiceOptions = {},
-  signal = new AbortController().signal,
-) {
-  const over = serviceOver(serverOf({}).db, {
-    jobs: { pending: PENDING },
-    ...options,
-  });
-  const outcome = await over.service.recover({ rows: 7 }, signal).then(
-    () => 'done',
-    (error: unknown) => error,
-  );
-  return { ...over, outcome };
-}
-
-it('SP-221: each pending illustration is started again, listed for Story Play up to the row limit', async () => {
-  const run = await restartOver();
-  assert.equal(run.outcome, 'done');
-  assert.deepEqual(run.jobs.listed, [['story-illustration', 7]]);
-  assert.deepEqual(run.host.started, ['one job-one', 'two job-two']);
-});
-
-it('SP-221: an illustration that cannot be started fails the pass and does not hold back the next one', async () => {
-  const run = await restartOver({
-    host: {
-      start: (id) =>
-        id === 'one' ? Promise.reject(new Error('down')) : Promise.resolve(),
-    },
-  });
-  assert.ok(run.outcome instanceof AggregateError);
-  assert.equal(run.outcome.message, 'recovery of some illustrations failed');
-  assert.deepEqual(run.host.started, ['one job-one', 'two job-two']);
-});
-
-it('SP-221: a pass that is cancelled starts no further illustration', async () => {
-  const controller = new AbortController();
-  const run = await restartOver(
-    {
-      host: {
-        start: () => {
-          controller.abort();
-          return Promise.resolve();
-        },
-      },
-    },
-    controller.signal,
-  );
-  assert.deepEqual(run.host.started, ['one job-one']);
+it('SP-221: Model Execution is asked to start the pending jobs of Story Play up to the row limit, each under its illustration', async () => {
+  const over = serviceOver(serverOf({}).db, { jobs: { pending: PENDING } });
+  const { signal } = new AbortController();
+  await over.service.recover({ rows: 7 }, signal);
+  assert.deepEqual(over.jobs.restarts, [['story-illustration', 7, signal]]);
+  assert.deepEqual(over.host.started, ['one job-one', 'two job-two']);
 });
 
 async function eraseOver(rows: readonly Record<string, unknown>[]) {

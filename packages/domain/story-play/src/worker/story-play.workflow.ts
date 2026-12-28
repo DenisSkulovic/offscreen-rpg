@@ -8,7 +8,6 @@ import {
   ActivityCancellationType,
   CancellationScope,
   proxyActivities,
-  sleep,
 } from '@temporalio/workflow';
 import {
   DEFAULT_RECOVERY_LIMITS,
@@ -16,7 +15,6 @@ import {
 } from '../writing/recovery/recovery.rules.js';
 import { StorytellerTurnService } from '../writing/turn/storyteller-turn.service.js';
 import type { AttemptActivities } from './attempt.activities.js';
-import type { IllustrationActivities } from './illustration.activities.js';
 import type { RecoveryActivities } from './recovery.activities.js';
 
 const HEARTBEAT_TIMEOUT = '30 seconds';
@@ -103,51 +101,8 @@ export async function storyRecoveryWorkflow(): Promise<void> {
   await recovery.recoveryPass();
 }
 
-// Each Activity is one transaction or one provider call. A submit is never retried: a rerun
-// finds its recorded transition and sends nothing (SP-215).
-const authorizing = proxyActivities<IllustrationActivities>({
-  startToCloseTimeout: '2 minutes',
-  retry: { maximumAttempts: 5, initialInterval: '2 seconds' },
-});
-const submitting = proxyActivities<IllustrationActivities>({
-  startToCloseTimeout: '2 minutes',
-  retry: { maximumAttempts: 1 },
-});
-const polling = proxyActivities<IllustrationActivities>({
-  startToCloseTimeout: '1 minute',
-  retry: { maximumAttempts: 3, initialInterval: '1 second' },
-});
-const cancelling = proxyActivities<IllustrationActivities>({
-  startToCloseTimeout: '1 minute',
-  retry: { maximumAttempts: 1 },
-});
-const finishing = proxyActivities<IllustrationActivities>({
-  startToCloseTimeout: '5 minutes',
-  retry: { maximumAttempts: 3, initialInterval: '2 seconds' },
-});
-
 /**
- * SP-214: the image job's Activities in the order their answers name: authorize, submit once,
- * poll on durable timers, cancel past the deadline, then finish. Every answer says what comes
- * next; the rules are the job's (MEX-38) and this holds none.
+ * SP-338: the image job's Workflow is model execution's, exported under the name that pending
+ * jobs were started with, because a Worker role loads one file.
  */
-export async function storyIllustrationWorkflow({
-  jobId,
-}: {
-  readonly jobId: string;
-}): Promise<void> {
-  let step = await authorizing.imageJobAuthorize({ jobId });
-  if (step.next === 'submit') {
-    step = await submitting.imageJobSubmit({ jobId });
-  }
-  while (step.next === 'poll') {
-    await sleep(step.pollMs);
-    step = await polling.imageJobStatus({ jobId });
-  }
-  if (step.next === 'cancel') {
-    step = await cancelling.imageJobCancel({ jobId });
-  }
-  if (step.next === 'finish') {
-    await finishing.imageJobFinish({ jobId, end: step.end });
-  }
-}
+export { imageJobWorkflow as storyIllustrationWorkflow } from '@offscreen/model-execution/workflows';

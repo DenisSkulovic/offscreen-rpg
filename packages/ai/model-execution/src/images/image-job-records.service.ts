@@ -68,6 +68,35 @@ export class ImageJobRecordsService {
     return this.jobs.listPending(consumer, limit);
   }
 
+  /**
+   * MEX-195 to MEX-197: the consumer's pending jobs are started again, oldest first up to `rows`.
+   * A start that fails holds back no other; together they fail the pass.
+   */
+  async startPending(
+    consumer: string,
+    pass: { readonly rows: number; readonly signal: AbortSignal },
+    start: (job: {
+      readonly jobId: string;
+      readonly subject: string;
+    }) => Promise<void>,
+  ): Promise<void> {
+    const pending = await this.listPending(consumer, pass.rows);
+    const errors: unknown[] = [];
+    for (const job of pending) {
+      if (pass.signal.aborted) {
+        break;
+      }
+      try {
+        await start(job);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) {
+      throw new AggregateError(errors, 'some image jobs could not be started');
+    }
+  }
+
   /** MEX-47: queues the listed jobs that reached the provider, in the consumer's own transaction. */
   async queueDisposals(tx: Tx, jobIds: readonly string[]): Promise<void> {
     if (jobIds.length === 0) {
