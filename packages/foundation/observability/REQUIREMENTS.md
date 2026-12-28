@@ -30,27 +30,27 @@ Give every Node application process one way to write local structured logs and, 
 
 ### Offers
 
-| Name                          | Kind     | Statements                                                   |
-| ----------------------------- | -------- | ------------------------------------------------------------ |
-| `createLogger`                | function | OBS-1, OBS-2, OBS-36, OBS-41, OBS-56, OBS-61, OBS-65, OBS-66 |
-| `createStdoutDestination`     | function | OBS-2, OBS-36                                                |
-| `Logger`, `LoggerOptions`     | types    | OBS-1                                                        |
-| `readTelemetryConfig`         | function | OBS-3, OBS-4, OBS-36, OBS-42                                 |
-| `InvalidTelemetryConfigError` | class    | OBS-4, OBS-36, OBS-43                                        |
-| `TelemetryConfig`             | type     | OBS-3                                                        |
-| `startTelemetry`              | function | OBS-6 to OBS-15, OBS-36, OBS-57, OBS-60, OBS-62              |
-| `Telemetry`                   | type     | OBS-14                                                       |
-| `TelemetryOptions`            | type     | OBS-6 to OBS-12, OBS-34, OBS-35                              |
-| `ReadableSpan`                | type     | OBS-11                                                       |
-| `withPoolMetrics`             | function | OBS-18 to OBS-21, OBS-36, OBS-47, OBS-58                     |
-| `PoolCounts`, `PoolName`      | types    | OBS-18                                                       |
-| `startAgentTracing`           | function | OBS-22 to OBS-24, OBS-36                                     |
-| `AgentTracing`                | type     | OBS-25 to OBS-28, OBS-50                                     |
-| `StartAgentTracingOptions`    | type     | OBS-22, OBS-49                                               |
-| `createPlannedSpans`          | function | OBS-51 to OBS-55                                             |
-| `PlannedSpanClient`           | type     | OBS-51 to OBS-54                                             |
-| `PlannedSpan`                 | type     | OBS-51                                                       |
-| `grpcReceiver`                | function | OBS-36, OBS-63, OBS-64                                       |
+| Name                          | Kind     | Statements                                                     |
+| ----------------------------- | -------- | -------------------------------------------------------------- |
+| `createLogger`                | function | OBS-1, OBS-2, OBS-36, OBS-41, OBS-56, OBS-61, OBS-65 to OBS-67 |
+| `createStdoutDestination`     | function | OBS-2, OBS-36                                                  |
+| `Logger`, `LoggerOptions`     | types    | OBS-1                                                          |
+| `readTelemetryConfig`         | function | OBS-3, OBS-4, OBS-36, OBS-42                                   |
+| `InvalidTelemetryConfigError` | class    | OBS-4, OBS-36, OBS-43                                          |
+| `TelemetryConfig`             | type     | OBS-3                                                          |
+| `startTelemetry`              | function | OBS-6 to OBS-15, OBS-36, OBS-57, OBS-60, OBS-62                |
+| `Telemetry`                   | type     | OBS-14                                                         |
+| `TelemetryOptions`            | type     | OBS-6 to OBS-12, OBS-34, OBS-35                                |
+| `ReadableSpan`                | type     | OBS-11                                                         |
+| `withPoolMetrics`             | function | OBS-18 to OBS-21, OBS-36, OBS-47, OBS-58                       |
+| `PoolCounts`, `PoolName`      | types    | OBS-18                                                         |
+| `startAgentTracing`           | function | OBS-22 to OBS-24, OBS-36                                       |
+| `AgentTracing`                | type     | OBS-25 to OBS-28, OBS-50                                       |
+| `StartAgentTracingOptions`    | type     | OBS-22, OBS-49                                                 |
+| `createPlannedSpans`          | function | OBS-51 to OBS-55                                               |
+| `PlannedSpanClient`           | type     | OBS-51 to OBS-54                                               |
+| `PlannedSpan`                 | type     | OBS-51                                                         |
+| `grpcReceiver`                | function | OBS-36, OBS-63, OBS-64                                         |
 
 ### Errors
 
@@ -87,7 +87,8 @@ Constrained by [no private content in ordinary telemetry](../../../docs/system/p
   Without it, a mistake in a log line could end the request that it only describes. (for OBS-P2)
 - **OBS-65** When something given to a log call cannot be written, the record is still written and holds a mark in its place.
   Without it, one bad field would take the whole line, and nobody would learn what was missing. (for OBS-P1, OBS-P2)
-- **OBS-61** Of an error, a log record holds only the class and the code, wherever in a log call the error stands, and where it is a field of a child logger.
+- **OBS-61** Of an error, a log record holds only the class and the code, wherever in a log call or in a child logger's fields the error stands.
+  A child logger's `req` and `res` are left to their serializers.
   Neither its message, its causes, its stack nor its other fields are written. (for OBS-P4)
 
 ### Configuration reading
@@ -219,7 +220,7 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `index.ts`                                  | The `.` export (OBS-36)                                                                                                                                                                   | Behavior: `logging/`                                                                                |
 | `logging/logger.module.ts`                  | `createLogger` and `createStdoutDestination` (OBS-1, OBS-56)                                                                                                                              | Dropping lines, or what of a value is written                                                       |
-| `logging/record.rules.ts`                   | What of a log call's arguments is written: marks, the summary of an error and the cuts (OBS-56, OBS-61, OBS-65, OBS-66)                                                                   | Pino and the destination: `logging/logger.module.ts`                                                |
+| `logging/record.rules.ts`                   | What of a log call's arguments is written: marks, the summary of an error and the cuts (OBS-56, OBS-61, OBS-65 to OBS-67)                                                                 | Pino and the destination: `logging/logger.module.ts`                                                |
 | `logging/stdout-destination.client.ts`      | `StdoutDestination`: writing to stdout or dropping the line (OBS-2, OBS-32, OBS-41)                                                                                                       | The record's shape: `logging/logger.module.ts`                                                      |
 | `telemetry/telemetry.module.ts`             | `startTelemetry`: starts the SDK client for accepted options, or a telemetry that does nothing; registered before what it patches loads (OBS-6)                                           | Deciding (the options rules); importing Pino, `pg` or a framework                                   |
 | `telemetry/telemetry-config.schema.ts`      | The variables `readTelemetryConfig` accepts                                                                                                                                               | Reading them: `telemetry/telemetry-config.rules.ts`                                                 |
@@ -259,8 +260,10 @@ None: nothing is stored; telemetry waits only in bounded queues in the process.
 
 - **OBS-31** **Limit:** every queue that holds telemetry in the process has a fixed capacity and every export attempt a timeout; at capacity, new items are dropped. (for OBS-P2)
 - **OBS-32** **Limit:** at most the stdout bound (`MAX_PENDING_BYTES`) of unsent log data is held; a line that would pass it is dropped. (for OBS-P2)
-- **OBS-66** **Limit:** of one log call, a record holds at most `MAX_RECORD_CHARS` characters of text, `MAX_TEXT_CHARS` in one value or message, and `MAX_VALUES` values nested `MAX_DEPTH` deep; what is cut is marked.
+- **OBS-66** **Limit:** of one log call, and of the fields of one child logger, a record holds at most `MAX_RECORD_CHARS` characters of text, `MAX_TEXT_CHARS` in one value or message, and `MAX_VALUES` values nested `MAX_DEPTH` deep; what is cut is marked.
   Without it, a long value would take the whole line from the output and still be exported. (for OBS-P1, OBS-P2)
+- **OBS-67** **Limit:** `SHORT_ROOM_CHARS` of those characters are kept for texts of at most `SHORT_TEXT_CHARS`, which long ones never take.
+  Without it, two long values would cost the fields by which a line is found, such as a status or an identifier. (for OBS-P1)
 - **Policy:** process SDK queue, batch and export timeout, and metric interval: `BATCH` in [`src/telemetry/telemetry.types.ts`](src/telemetry/telemetry.types.ts) and `METRIC_INTERVAL_MS` in [`src/telemetry/node-sdk.client.ts`](src/telemetry/node-sdk.client.ts); metadata tracer batching: `BATCH` in [`src/agent-tracing/agent-tracing.module.ts`](src/agent-tracing/agent-tracing.module.ts); the stdout bound: `MAX_PENDING_BYTES` in [`src/logging/stdout-destination.client.ts`](src/logging/stdout-destination.client.ts); the bounds of one record: [`src/logging/record.rules.ts`](src/logging/record.rules.ts); the shutdown bound: `SHUTDOWN_TIMEOUT_MS` in [`src/shutdown/bounded-shutdown.state.ts`](src/shutdown/bounded-shutdown.state.ts).
 
 ## Best effort
@@ -273,7 +276,7 @@ None: nothing is stored; telemetry waits only in bounded queues in the process.
 | Concern                   | Answer                                                                                                |
 | ------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Authorization             | None: the package serves its own process; the tracer's key authenticates it to the endpoint (OBS-25). |
-| Untrusted input           | OBS-4, OBS-7, OBS-23, OBS-26, OBS-56, OBS-60, OBS-65, OBS-66                                          |
+| Untrusted input           | OBS-4, OBS-7, OBS-23, OBS-26, OBS-56, OBS-60, OBS-65, OBS-66, OBS-67                                  |
 | Secrets and personal data | OBS-7, OBS-9, OBS-11, OBS-34, OBS-43, OBS-45, OBS-46, OBS-48, OBS-49, OBS-54, OBS-61                  |
 | Concurrent calls          | OBS-14, OBS-28                                                                                        |
 | Repetition and retry      | OBS-14, OBS-28, OBS-33                                                                                |
