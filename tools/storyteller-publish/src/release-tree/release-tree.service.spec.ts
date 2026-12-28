@@ -1,20 +1,17 @@
+import { createSkillService } from '@offscreen/agents/skills';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test, vi } from 'vitest';
-import {
-  builtinReleaseDigest,
-  createStorytellerServices,
-  PROFILE_LIMITS,
-} from '@offscreen/storyteller';
+import { builtinReleaseDigest, PROFILE_LIMITS } from '@offscreen/storyteller';
 import { contentRoot, readManifest } from '../../test/fixtures/content.js';
 import { ReleaseValidationError } from './release-tree.errors.js';
 import { ReleaseTreeService } from './release-tree.service.js';
 import { SourceFileClient } from './source-file.client.js';
 
 const files = new SourceFileClient();
-const tree = new ReleaseTreeService(files, createStorytellerServices().skills);
+const tree = new ReleaseTreeService(files, createSkillService());
 
 test('PUB-1 STL-8 check over committed content/storyteller succeeds without a database', async () => {
   const validated = await tree.read(contentRoot);

@@ -79,7 +79,7 @@ test.todo(
 
 // (not built)
 test.todo(
-  'STL-83 what has to go by law or for safety is erased from every revision, copy, skill, portrait and the memory of every process',
+  'STL-83 what has to go by law or for safety is erased from every revision, copy, portrait and the memory of every process',
 );
 
 // (not built)

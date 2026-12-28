@@ -82,7 +82,7 @@ test.each([
   },
 );
 
-test('BIL-99 BIL-143 BIL-144 an account that never subscribed is shown without a subscription or an invoice', () => {
+test('BIL-99 BIL-143 BIL-144 BIL-169 an account that never subscribed is shown without a subscription or an invoice', () => {
   const view = accountView(makeFacts(), NOW);
 
   expect(view).toStrictEqual({
@@ -93,6 +93,7 @@ test('BIL-99 BIL-143 BIL-144 an account that never subscribed is shown without a
     checkoutInProgress: false,
     canSubscribe: true,
     canManage: false,
+    unconfirmed: false,
   });
 });
 
@@ -140,6 +141,7 @@ test('BIL-99 BIL-105 BIL-143 BIL-144 the current subscription and its invoice ar
     checkoutInProgress: false,
     canSubscribe: false,
     canManage: true,
+    unconfirmed: false,
   });
   expect(billingViewSchema.parse(view)).toStrictEqual(view);
 });

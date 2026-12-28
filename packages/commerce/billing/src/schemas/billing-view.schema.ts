@@ -26,4 +26,6 @@ export const billingViewSchema = z.strictObject({
   checkoutInProgress: z.boolean(),
   canSubscribe: z.boolean(),
   canManage: z.boolean(),
+  /** A refresh asked Stripe for the subscriptions and did not get them (BIL-112, BIL-169). */
+  unconfirmed: z.boolean(),
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SKILL_NAME_PATTERN } from '../skills/skill-profile.rules.js';
+import { SKILL_NAME_PATTERN } from '@offscreen/agents/skills';
 import {
   profileDescriptionSchema,
   profileNameSchema,

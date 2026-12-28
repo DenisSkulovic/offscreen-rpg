@@ -1,3 +1,4 @@
+import type { PreparedSkill, SkillService } from '@offscreen/agents/skills';
 import type { Db, Tx } from '@offscreen/db';
 import {
   decideSkillSetRefusal,
@@ -6,8 +7,6 @@ import {
 import type { ProfileContent } from '../profiles/profile.schema.js';
 import type { ProfileRepository } from '../profiles/profile.repository.js';
 import type { RevisionRepository } from '../profiles/revision.repository.js';
-import type { SkillPublishingService } from '../skills/skill-publishing.service.js';
-import type { PreparedSkill } from '../skills/skill.types.js';
 import {
   builtinReleaseDigest,
   builtinRootId,
@@ -36,14 +35,14 @@ import {
 /** The built-in profiles: publishing a release, reading releases, archive and restore. */
 export class BuiltinPublishingService {
   constructor(
-    private readonly skills: Pick<SkillPublishingService, 'persist'>,
+    private readonly skills: Pick<SkillService, 'persist' | 'listNames'>,
     private readonly profiles: Pick<
       ProfileRepository,
       'insertBuiltinRoot' | 'lock' | 'setBuiltinArchived'
     >,
     private readonly revisions: Pick<
       RevisionRepository,
-      'findHead' | 'append' | 'listSkillIds' | 'listSkillNames'
+      'findHead' | 'append' | 'listSkillIds'
     >,
     private readonly releases: BuiltinReleaseRepository,
   ) {}
@@ -186,7 +185,7 @@ export class BuiltinPublishingService {
     // never commits a new root without its first revision.
     const skillRefusal = decideSkillSetRefusal(
       content.skillVersionIds,
-      await this.revisions.listSkillNames(tx, content.skillVersionIds),
+      await this.skills.listNames(tx, content.skillVersionIds),
     );
     if (skillRefusal) {
       return { status: 'refused', code: skillRefusal };

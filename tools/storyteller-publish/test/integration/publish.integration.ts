@@ -1,4 +1,5 @@
 // The release tree on real files, the skills folder and the command as a process.
+import { createSkillService } from '@offscreen/agents/skills';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
@@ -13,14 +14,13 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { describe, test } from 'vitest';
 import { LocalSkillSource } from '@mastra/core/workspace';
-import { createStorytellerServices } from '@offscreen/storyteller';
 import { ReleaseValidationError } from '../../src/release-tree/release-tree.errors.js';
 import { ReleaseTreeService } from '../../src/release-tree/release-tree.service.js';
 import { SourceFileClient } from '../../src/release-tree/source-file.client.js';
 import { contentRoot, packageRoot, readManifest } from '../fixtures/content.js';
 
 const files = new SourceFileClient();
-const tree = new ReleaseTreeService(files, createStorytellerServices().skills);
+const tree = new ReleaseTreeService(files, createSkillService());
 const cliPath = join(packageRoot, 'dist/src/cli.js');
 
 function runCli(args: string[], env?: NodeJS.ProcessEnv) {
@@ -84,7 +84,7 @@ async function treeWithSkill(): Promise<string> {
     join(dir, 'SKILL.md'),
     '---\nname: fixture-craft\ndescription: Craft guidance for a test.\n---\n# Craft\nWrite plainly.\n',
   );
-  const prepared = await createStorytellerServices().skills.prepare(
+  const prepared = await createSkillService().prepare(
     new LocalSkillSource({ basePath: join(base, 'skills') }),
     'fixture-craft',
   );

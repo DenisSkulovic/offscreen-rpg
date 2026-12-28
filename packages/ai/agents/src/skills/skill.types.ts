@@ -15,7 +15,7 @@ export type SkillRefusal =
 
 export interface PreparedSkill {
   name: string;
-  /** SHA-256 of the canonical tree JSON: the version identity a mission captures. */
+  /** SHA-256 of the canonical tree JSON: the identity of the version. */
   digest: string;
   tree: SkillVersionTree;
   blobs: StorageBlobEntry[];
