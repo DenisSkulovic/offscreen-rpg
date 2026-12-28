@@ -7,7 +7,7 @@ import { connect, createServer, type Socket } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { Connection } from '@temporalio/client';
-import { onTestFinished } from 'vitest';
+import { onTestFailed, onTestFinished } from 'vitest';
 import { env } from './env.js';
 
 const main = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
@@ -35,14 +35,17 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-/** What a process has printed so far. */
-function printedBy(child: ChildProcess) {
+/** What a process has printed so far, which a case that fails shows, however it fails. */
+function printedBy(name: string, child: ChildProcess) {
   const printed = { stdout: '', stderr: '' };
   child.stdout?.on('data', (chunk: Buffer) => {
     printed.stdout += chunk.toString();
   });
   child.stderr?.on('data', (chunk: Buffer) => {
     printed.stderr += chunk.toString();
+  });
+  onTestFailed(() => {
+    console.log(`${name} printed:\n${printed.stdout}${printed.stderr}`);
   });
   return printed;
 }
@@ -83,15 +86,14 @@ export async function startTemporal() {
     ['server', 'start-dev', '--headless', '--ip', '127.0.0.1', '--port', port],
     { stdio: ['ignore', 'pipe', 'pipe'] },
   );
-  const printed = printedBy(server);
+  printedBy('Temporal', server);
   const kill = () => server.kill('SIGKILL');
   onTestFinished(() => void kill());
   const address = `127.0.0.1:${port}`;
   await serving(server, address).catch((error: unknown) => {
-    throw new Error(
-      `Temporal did not serve on ${address}: ${String(error)}\n${printed.stdout}${printed.stderr}`,
-      { cause: error },
-    );
+    throw new Error(`Temporal did not serve on ${address}: ${String(error)}`, {
+      cause: error,
+    });
   });
   return { address, kill };
 }
@@ -120,17 +122,15 @@ export async function startWorker(settings: Readonly<Record<string, string>>) {
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const printed = printedBy(worker);
+  const printed = printedBy('the Worker', worker);
   onTestFinished(() => void worker.kill('SIGKILL'));
   const exited = once(worker, 'close').then(([code]) => code as unknown);
-  /** The status of `/readyz`, unless the Worker ends first: then what it printed. */
+  /** The status of `/readyz`, unless the Worker ends first. */
   const ready = () =>
     Promise.race([
       fetch(`http://127.0.0.1:${port}/readyz`).then(({ status }) => status),
       exited.then((code) => {
-        throw new ProcessEnded(
-          `the Worker exited ${String(code)}:\n${printed.stdout}${printed.stderr}`,
-        );
+        throw new ProcessEnded(`the Worker exited ${String(code)}`);
       }),
     ]);
   return {
@@ -139,11 +139,11 @@ export async function startWorker(settings: Readonly<Record<string, string>>) {
     signal: (name: 'SIGTERM' | 'SIGINT') => worker.kill(name),
     isRunning: () => worker.exitCode === null && worker.signalCode === null,
     ready,
-    /** Waits until `/readyz` says 200; a failure tells what the Worker printed until then. */
+    /** Waits until `/readyz` says 200. */
     serves: (seconds: number) =>
       becomes(ready, 200, seconds).catch((error: unknown) => {
         throw new Error(
-          `the Worker did not serve on port ${port} within ${String(seconds)} s: ${String(error)}\n${printed.stdout}${printed.stderr}`,
+          `the Worker did not serve on port ${port} within ${String(seconds)} s: ${String(error)}`,
           { cause: error },
         );
       }),

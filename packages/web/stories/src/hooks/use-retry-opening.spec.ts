@@ -3,7 +3,7 @@ import { waitFor } from '@testing-library/react';
 import { act } from 'react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { id, OWNER_TAG } from '../../test/fixtures/api';
+import { accepted, id, OWNER_TAG } from '../../test/fixtures/api';
 import { renderScopedHook } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { startStateOptions } from '../queries';
@@ -17,7 +17,7 @@ describe('the retry of the opening', () => {
     server.use(
       http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () => {
         count.sent += 1;
-        return HttpResponse.json({});
+        return accepted({});
       }),
     );
     return count;
@@ -37,6 +37,25 @@ describe('the retry of the opening', () => {
       expect(client.isMutating()).toBe(0);
     });
     expect(count.sent).toBe(1);
+  });
+
+  it('STW-88 an accepted retry is not said to have failed', async () => {
+    const count = countRetries();
+    const { client, result } = renderScopedHook(() =>
+      useRetryOpening(OWNER_TAG, id(9), id(3)),
+    );
+    act(() => {
+      result.current.retry(offered);
+    });
+    await waitFor(() => {
+      expect(count.sent).toBe(1);
+      expect(client.isMutating()).toBe(0);
+    });
+    await waitFor(() => {
+      expect(result.current.status).not.toBe('pending');
+    });
+    expect(result.current.status).toBe('idle');
+    expect(result.current.error).toBeNull();
   });
 
   it('STW-24 another retry may be sent once one is answered', async () => {

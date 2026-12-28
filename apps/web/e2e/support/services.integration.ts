@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { expect, onTestFinished, test } from 'vitest';
+import { expect, onTestFailed, onTestFinished, test } from 'vitest';
 import { z } from 'zod';
 
 const url = (file: string) =>
@@ -51,8 +51,14 @@ function startRun(dir: string) {
   const run = spawn(process.execPath, ['--input-type=module', '-e', script], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  let printed = '';
   let errors = '';
+  run.stdout.on('data', (chunk) => (printed += String(chunk)));
   run.stderr.on('data', (chunk) => (errors += String(chunk)));
+  // However a case fails: the application prints nothing unless it dies, which the run then says.
+  onTestFailed(() => {
+    console.log(`the run printed:\n${printed}${errors}`);
+  });
   const exited = once(run, 'exit');
   onTestFinished(async () => {
     run.kill('SIGTERM');

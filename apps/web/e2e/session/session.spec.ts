@@ -45,3 +45,32 @@ test('a soft navigation under another session reloads the whole document', async
   await expect(newStoryScreen(page).premise).toBeVisible();
   expect(await page.evaluate(() => 'sameDocument' in window)).toBe(false);
 });
+
+test('signing out in a tab of the account before leaves the newer session, and asks for a reload', async ({
+  page,
+  go,
+  people,
+}) => {
+  await go.toAccountSettings();
+  const newer = await people.signIn(page.context(), { name: 'Second account' });
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('main')).toContainText(
+    'Your session needs refreshing. Reload to continue securely.',
+  );
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByRole('main')).toContainText(newer.name);
+});
+
+test('signing out in one tab hides what another tab shows, without it being touched', async ({
+  page,
+  go,
+}) => {
+  await go.toAccountSettings();
+  const other = await page.context().newPage();
+  await other.goto('/account');
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await expect(other).toHaveURL(/\/sign-in/);
+  await expect(page.getByRole('main')).toContainText(
+    'Your session needs refreshing. Reload to continue securely.',
+  );
+});

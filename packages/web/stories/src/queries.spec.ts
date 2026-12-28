@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { ApiError } from '@offscreen/web-http';
 import type { StartState } from '@offscreen/story-play/schemas';
 import { describe, expect, it } from 'vitest';
-import { id, OWNER_TAG, recordRequests } from '../test/fixtures/api';
+import { accepted, id, OWNER_TAG, recordRequests } from '../test/fixtures/api';
 import { server } from '../test/server';
 import {
   postRetry,
@@ -132,7 +132,7 @@ describe('the commands', () => {
           request.headers.get('x-offscreen-owner'),
           await request.json(),
         );
-        return HttpResponse.json({ state: 'playable', storyId: id(3) });
+        return accepted();
       }),
     );
     const input = {
@@ -152,7 +152,7 @@ describe('the commands', () => {
     server.use(
       http.post('*/api/stories/:s/attempts/:a/retry', async (info) => {
         seen.push(info.params, await info.request.json());
-        return HttpResponse.json({});
+        return accepted({});
       }),
     );
     await postRetry(OWNER_TAG, id(3), { attemptId: id(4), maximum: '1000' });
