@@ -116,3 +116,30 @@ test('DB-67 a running program gets none of the text that was raised, with its de
   expect(failure).toHaveProperty('message', 'database error P0001');
   expect(allOf(failure)).not.toContain(PRIVATE);
 });
+
+test.each([
+  new Error('Connection terminated unexpectedly'),
+  Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+])(
+  'DB-71 a connection that ends by itself says so to who listens: $message',
+  (lost) => {
+    const client = new CleaningClient();
+    const heard: unknown[] = [];
+    client.on('error', (error) => heard.push(error));
+
+    client.emit('error', lost);
+
+    expect(heard).toStrictEqual([lost]);
+    expect(lost).toHaveProperty('code', 'CONNECTION_LOST');
+  },
+);
+
+test('DB-68 DB-71 a server that ends a connection keeps its own code', () => {
+  const client = new CleaningClient();
+  client.on('error', () => undefined);
+  const ended = serverRefusal(PRIVATE, '25P04');
+
+  client.emit('error', ended);
+
+  expect(ended.code).toBe('25P04');
+});

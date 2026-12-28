@@ -1,3 +1,4 @@
+import { readDatabaseFailure } from '@offscreen/db';
 import { TransactionRollbackError } from 'drizzle-orm';
 
 /**
@@ -12,24 +13,11 @@ export interface TransactionFailure {
   sqlstate?: string;
 }
 
-/** The SQLSTATE of a database error, possibly wrapped by Drizzle, or undefined. */
-export function sqlstateOf(error: unknown): string | undefined {
-  let current = error;
-  for (let depth = 0; depth < 3 && current instanceof Error; depth += 1) {
-    const code: unknown = Reflect.get(current, 'code');
-    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) {
-      return code;
-    }
-    current = current.cause;
-  }
-  return undefined;
-}
-
 export const withSqlstate = <T extends object>(
   failure: T,
   error: unknown,
 ): T & { sqlstate?: string } => {
-  const sqlstate = sqlstateOf(error);
+  const sqlstate = readDatabaseFailure(error)?.sqlstate;
   return sqlstate === undefined ? failure : { ...failure, sqlstate };
 };
 

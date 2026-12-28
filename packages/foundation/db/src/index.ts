@@ -1,4 +1,6 @@
 export { createDatabase } from './connection/database.module.js';
+export { readDatabaseFailure } from './connection/database-failure.rules.js';
+export type { DatabaseFailure } from './connection/database-failure.rules.js';
 export type {
   Database,
   Db,

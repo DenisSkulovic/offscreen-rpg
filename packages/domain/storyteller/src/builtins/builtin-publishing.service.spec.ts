@@ -138,7 +138,9 @@ test('STL-26 STL-71 a new release of unchanged content records the head revision
   assert.ok(published.status === 'published');
   assert.equal(published.revisionId, headId);
   assert.deepEqual(
-    await publish(Object.assign(new Error('lost'), { code: '08006' })),
+    await publish(
+      Object.assign(new Error('lost'), { code: '08006', severity: 'FATAL' }),
+    ),
     {
       status: 'unknown',
       failure: { operation: 'profile', phase: 'commit', sqlstate: '08006' },
@@ -151,7 +153,10 @@ test('STL-24 STL-26 a skill that cannot be stored ends the publication before th
   const { db } = scriptedDatabase([
     {
       statement: 'pg_advisory_xact_lock',
-      answer: Object.assign(new Error('lock timeout'), { code: '55P03' }),
+      answer: Object.assign(new Error('lock timeout'), {
+        code: '55P03',
+        severity: 'ERROR',
+      }),
     },
   ]);
   assert.deepEqual(await builtins.publish(db, operator, withSkill), {
@@ -282,7 +287,10 @@ test('STL-28 archiving a built-in changes only a root that is its own and not al
 });
 
 test('STL-26 STL-28 a lost COMMIT answer leaves availability unknown; a failure before COMMIT leaves it unchanged', async () => {
-  const lost = Object.assign(new Error('lost'), { code: '08006' });
+  const lost = Object.assign(new Error('lost'), {
+    code: '08006',
+    severity: 'FATAL',
+  });
   assert.deepEqual(
     await builtins.setArchived(
       scriptedDatabase([

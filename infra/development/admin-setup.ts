@@ -103,11 +103,22 @@ export function disableAdmin(root: string): void {
  */
 export function safeMessage(error: unknown): string {
   const cause = error instanceof Error ? error.cause : undefined;
-  const code = codeOf(error) ?? codeOf(cause);
+  const code = readCode(error);
   if (code === undefined && cause === undefined) {
     return messageOf(error);
   }
   return `a database, file or process step failed (${typeof code === 'string' && /^\w{1,32}$/.test(code) ? code : 'no code'})`;
+}
+
+/** The error's code, or its cause's. Where db says `NO_CONNECTION`, the reason's own code says why. */
+function readCode(error: unknown): unknown {
+  const cause = error instanceof Error ? error.cause : undefined;
+  const code = codeOf(error) ?? codeOf(cause);
+  if (code !== 'NO_CONNECTION') {
+    return code;
+  }
+  const none = codeOf(error) === code ? error : cause;
+  return codeOf(none instanceof Error ? none.cause : undefined) ?? code;
 }
 
 const invoked =

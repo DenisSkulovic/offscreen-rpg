@@ -187,6 +187,8 @@ Constrained by [every action is attributed](../../../docs/product/policies/opera
   No weaker check takes its place, nothing is cut to fit, and no outage is answered with `not_available`. (for AD-P1, AD-P5)
 - **AD-31** When an operation fails unexpectedly, the host is told the step that failed, and `errorCode` makes of the error a short code that may be logged, and never its message, its SQL or a value.
   A refusal holds its code and nothing about the cause. (for AD-P11)
+- **AD-72** For a connection that could not be had ([DB-71](../../foundation/db/REQUIREMENTS.md#errors)), `errorCode` gives the code of the reason, where there is one.
+  Without it, a wrong password and a server that is down would look alike. (for AD-P11)
 - **AD-54** When Admin is told to stop, it admits no further request, and `settled` resolves once the admitted ones have ended.
   Without it, the databases could close under an admitted request, and nobody would know whether the change was saved. (for AD-P7, AD-P9)
 

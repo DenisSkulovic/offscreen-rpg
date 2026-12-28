@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Database, Db } from '../../src/connection/database.client.js';
 import { createDatabase } from '../../src/connection/database.module.js';
+import { readDatabaseFailure } from '../../src/index.js';
 import { readDatabaseConfig } from '../../src/connection/database-config.rules.js';
 import { must } from '../fixtures/must.js';
 import { readJournal } from '../fixtures/journal.js';
@@ -195,10 +196,26 @@ async function assertUntouched(url: string) {
   await assert.rejects(() => ledgerCount(url));
 }
 
-/** A TCP proxy to the server whose traffic can be silently stopped. */
-async function stallableProxy(upstreamUrl: string, stallAt?: string | Buffer) {
+/** After the client has sent `muteAfter`, the server still gets it, but its answer is withheld. */
+interface Muting {
+  readonly muteAfter: string;
+  /** Whether the connection to the client is then ended instead of left silent. */
+  readonly end: boolean;
+}
+
+function isStallPoint(data: Buffer, at: unknown): boolean {
+  return (typeof at === 'string' || Buffer.isBuffer(at)) && data.includes(at);
+}
+
+/** A TCP proxy to the server whose traffic can be silently stopped, one way or both. */
+async function stallableProxy(
+  upstreamUrl: string,
+  stallAt?: string | Buffer | Muting,
+) {
   const upstream = new URL(upstreamUrl);
-  const state = { stalled: false };
+  const state = { stalled: false, muted: false };
+  const muting =
+    typeof stallAt === 'object' && 'muteAfter' in stallAt ? stallAt : undefined;
   const sockets = new Set<Socket>();
   // Half open, so that a silent server does not answer the end of a connection either.
   const proxy: Server = createServer({ allowHalfOpen: true }, (client) => {
@@ -211,7 +228,9 @@ async function stallableProxy(upstreamUrl: string, stallAt?: string | Buffer) {
     sockets.add(client);
     sockets.add(server);
     client.on('data', (d) => {
-      if (stallAt !== undefined && d.includes(stallAt)) {
+      if (muting !== undefined) {
+        state.muted ||= d.includes(muting.muteAfter);
+      } else if (isStallPoint(d, stallAt)) {
         state.stalled = true;
       }
       if (!state.stalled) {
@@ -219,7 +238,11 @@ async function stallableProxy(upstreamUrl: string, stallAt?: string | Buffer) {
       }
     });
     server.on('data', (d) => {
-      if (!state.stalled) {
+      if (state.muted) {
+        if (muting?.end === true) {
+          client.destroy();
+        }
+      } else if (!state.stalled) {
         client.write(d);
       }
     });
@@ -1067,6 +1090,258 @@ test('DB-77 a shorter limit of a transaction holds only after the limit was set 
   }
 });
 
+/** What `asked` is refused with, as db reads it. */
+async function failureOf(asked: Promise<unknown>) {
+  const error: unknown = await asked.then(
+    () => assert.fail('it succeeded'),
+    (failure: unknown) => failure,
+  );
+  return readDatabaseFailure(error);
+}
+
+/** A table whose deferred rule refuses a second `n` at the commit, not before. */
+async function noteTable(url: string) {
+  await withClient(url, (c) =>
+    c.query(`
+  CREATE TABLE note (
+    n integer CONSTRAINT note_once UNIQUE DEFERRABLE INITIALLY DEFERRED
+  )
+`),
+  );
+}
+
+function addNote(executor: { execute: Db['execute'] }, n: number) {
+  return executor.execute(sql`
+  INSERT INTO
+    note (n)
+  VALUES
+    (${n})
+`);
+}
+
+async function countNotes(executor: { execute: Db['execute'] }) {
+  const { rows } = await executor.execute(sql`
+  SELECT
+    n
+  FROM
+    note
+`);
+  return rows.length;
+}
+
+test('DB-71 DB-81 a commit that the server refuses or rolls back is refused, and nothing is stored', async () => {
+  const f = await provision();
+  await noteTable(f.target.connectionString);
+  const database = limitedDatabase(f.target.connectionString, 8000);
+  try {
+    await addNote(database.db, 1);
+    assert.deepEqual(
+      await failureOf(database.db.transaction((tx) => addNote(tx, 1))),
+      { kind: 'refused', sqlstate: '23505' },
+    );
+    assert.deepEqual(
+      await failureOf(
+        database.db.transaction(async (tx) => {
+          await addNote(tx, 2);
+          await addNote(tx, 3);
+          // A refused statement that the caller swallows: the commit is answered ROLLBACK.
+          await tx
+            .execute(
+              sql`
+  SELECT
+    1 / 0
+`,
+            )
+            .catch(quiet);
+        }),
+      ),
+      { kind: 'refused' },
+    );
+    assert.equal(await countNotes(database.db), 1);
+  } finally {
+    await database.close();
+  }
+});
+
+test.each([
+  { name: 'gets no answer', end: false },
+  { name: 'ends the connection', end: true },
+])(
+  'DB-71 DB-83 a commit that the server stored and that $name is unanswered',
+  async ({ end }) => {
+    const f = await provision();
+    await noteTable(f.target.connectionString);
+    const proxy = await stallableProxy(f.target.connectionString, {
+      muteAfter: 'commit',
+      end,
+    });
+    const database = createDatabase(
+      readDatabaseConfig({
+        DATABASE_URL: proxy.url,
+        DB_STATEMENT_TIMEOUT_MS: '300',
+      }),
+      quiet,
+    );
+    try {
+      assert.deepEqual(
+        await failureOf(database.db.transaction((tx) => addNote(tx, 1))),
+        { kind: 'unanswered' },
+      );
+      await withClient(f.target.connectionString, async (c) => {
+        const { rows } = await c.query(`
+  SELECT
+    n
+  FROM
+    note
+`);
+        assert.equal(rows.length, 1);
+      });
+    } finally {
+      await proxy.close();
+      await database.close();
+    }
+  },
+);
+
+test('DB-71 DB-83 a connection that the server or the network ends is unanswered, in a transaction too', async () => {
+  const f = await provision();
+  const database = limitedDatabase(f.target.connectionString, 8000);
+  const end = (pid: number) =>
+    admin.query(
+      `
+  SELECT
+    pg_terminate_backend($1)
+`,
+      [pid],
+    );
+  try {
+    // Ended while a statement runs: the server says why.
+    const pid = await backend(database.db);
+    const running = failureOf(
+      database.db.execute(sql`
+  SELECT
+    pg_sleep(5)
+`),
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    await end(pid);
+    assert.deepEqual(await running, { kind: 'unanswered', sqlstate: '57P01' });
+    // Ended between two statements: the transaction rejects with the connection's own error.
+    assert.equal(
+      (
+        await failureOf(
+          database.db.transaction(async (tx) => {
+            await end(await backend(tx));
+            await new Promise((r) => setTimeout(r, 300));
+          }),
+        )
+      )?.kind,
+      'unanswered',
+    );
+  } finally {
+    await database.close();
+  }
+  const proxy = await stallableProxy(f.target.connectionString);
+  const cut = createDatabase(
+    readDatabaseConfig({ DATABASE_URL: proxy.url }),
+    quiet,
+  );
+  try {
+    assert.deepEqual(
+      await failureOf(
+        cut.db.transaction(async () => {
+          await proxy.close();
+          await new Promise((r) => setTimeout(r, 300));
+        }),
+      ),
+      { kind: 'unanswered' },
+    );
+  } finally {
+    await cut.close();
+  }
+});
+
+test('DB-71 DB-81 no free connection in time is no_connection, and the server’s waits have their own kinds', async () => {
+  const f = await provision();
+  await noteTable(f.target.connectionString);
+  const one = createDatabase(
+    readDatabaseConfig({
+      DATABASE_URL: f.target.connectionString,
+      DB_POOL_MAX: '1',
+      DB_CONNECT_TIMEOUT_MS: '500',
+    }),
+    quiet,
+  );
+  const many = limitedDatabase(f.target.connectionString, 8000);
+  const lock = sql`
+  LOCK TABLE note IN ACCESS EXCLUSIVE MODE
+`;
+  try {
+    const held = await one.db.$client.connect();
+    assert.deepEqual(await failureOf(addNote(one.db, 1)), {
+      kind: 'no_connection',
+    });
+    held.release();
+    await withClient(f.target.connectionString, async (holder) => {
+      await holder.query('BEGIN');
+      await holder.query('LOCK TABLE note');
+      assert.deepEqual(
+        await failureOf(
+          one.db.transaction(async (tx) => {
+            await tx.execute(sql`
+  SET
+    LOCAL lock_timeout = 200
+`);
+            await tx.execute(lock);
+          }),
+        ),
+        { kind: 'lock_timeout', sqlstate: '55P03' },
+      );
+      await holder.query('ROLLBACK');
+    });
+    await addNote(one.db, 1);
+    assert.deepEqual(
+      await failureOf(
+        one.db.transaction(
+          async (tx) => {
+            await countNotes(tx);
+            await many.db.execute(sql`
+  UPDATE note
+  SET
+    n = 2
+`);
+            await tx.execute(sql`
+  UPDATE note
+  SET
+    n = 3
+`);
+          },
+          { isolationLevel: 'repeatable read' },
+        ),
+      ),
+      { kind: 'serialization', sqlstate: '40001' },
+    );
+    assert.deepEqual(
+      await failureOf(
+        one.db.transaction(async (tx) => {
+          await tx.execute(sql`
+  SET
+    LOCAL statement_timeout = 200
+`);
+          await tx.execute(sql`
+  SELECT
+    pg_sleep(3)
+`);
+        }),
+      ),
+      { kind: 'canceled', sqlstate: '57014' },
+    );
+  } finally {
+    await one.close();
+    await many.close();
+  }
+});
+
 test('DB-72 a real address connects with its TLS setting and is refused with any other parameter', async () => {
   const f = await provision();
   const url = f.target.connectionString;
@@ -1241,7 +1516,7 @@ test('DB-67 DB-68 no refused, cancelled or unsent statement leaves its values or
         ),
     ],
     [
-      undefined,
+      'NO_CONNECTION',
       () =>
         closed.db.execute(sql`
           SELECT
@@ -1261,7 +1536,7 @@ test('DB-67 DB-68 no refused, cancelled or unsent statement leaves its values or
     assert.equal(Reflect.get(cause, 'code'), code);
     assert.equal(
       Reflect.get(cause, 'severity'),
-      code === undefined ? undefined : 'ERROR',
+      code === 'NO_CONNECTION' ? undefined : 'ERROR',
     );
   }
   await close();

@@ -99,7 +99,7 @@ describe('open document region', () => {
     },
   );
 
-  it.fails.each(['notes/a.md', 'notes/a.txt'])(
+  it.each(['notes/a.md', 'notes/a.txt'])(
     'LW-35 says that %s is empty',
     async (path) => {
       answers(path, '');

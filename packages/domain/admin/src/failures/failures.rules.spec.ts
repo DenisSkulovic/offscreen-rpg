@@ -31,3 +31,12 @@ test('AD-31 only a short plain code is logged, never text in its place', () => {
     '42501',
   );
 });
+
+test('AD-72 a connection that could not be had is logged by the code of its reason', () => {
+  const none = (reason: unknown) => ({ code: 'NO_CONNECTION', cause: reason });
+
+  assert.equal(errorCode(wrapped(none({ code: '28P01' }), 1)), '28P01');
+  assert.equal(errorCode(none({ code: 'ECONNREFUSED' })), 'ECONNREFUSED');
+  // No free connection in time has no code of its own.
+  assert.equal(errorCode(none(new Error('timeout'))), 'NO_CONNECTION');
+});

@@ -1,5 +1,5 @@
+import { readDatabaseFailure } from '@offscreen/db';
 import {
-  sqlstateOf,
   type PublishBuiltinResult,
   type PublishFailure,
   type SetBuiltinAvailabilityResult,
@@ -39,7 +39,7 @@ const failureFields = (failure: PublishFailure): Fields =>
  * SQLSTATE is printed: a database error message can carry query parameters.
  */
 export const unexpected = (key: string, error: unknown): Outcome => ({
-  line: `${key} unexpected-error${fields({ sqlstate: sqlstateOf(error) })}`,
+  line: `${key} unexpected-error${fields({ sqlstate: readDatabaseFailure(error)?.sqlstate })}`,
   ok: false,
 });
 

@@ -1,8 +1,4 @@
-/** PostgreSQL `query_canceled`, raised by `statement_timeout`. */
-export const QUERY_CANCELED = '57014';
-
-/** How deep an error is searched; a chain of causes may be a circle. */
-const MAX_CAUSES = 5;
+import { readDatabaseFailure } from '@offscreen/db';
 
 /** One field of a thrown value of unknown shape; `undefined` when it is not an object. */
 export function errorField(error: unknown, key: string): unknown {
@@ -11,14 +7,7 @@ export function errorField(error: unknown, key: string): unknown {
     : undefined;
 }
 
-/** Whether the error, or a cause of it, is a canceled statement. */
+/** Whether the server canceled the statement, as `statement_timeout` does (DC-78). */
 export function isStatementTimeout(error: unknown): boolean {
-  let current = error;
-  for (let depth = 0; depth < MAX_CAUSES; depth += 1) {
-    if (errorField(current, 'code') === QUERY_CANCELED) {
-      return true;
-    }
-    current = errorField(current, 'cause');
-  }
-  return false;
+  return readDatabaseFailure(error)?.kind === 'canceled';
 }

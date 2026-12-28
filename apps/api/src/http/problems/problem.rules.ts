@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+import { readDatabaseFailure } from '@offscreen/db';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import {
@@ -63,6 +64,13 @@ function fromOwnCode(error: ThrownFields): Problem | undefined {
   return isRefusalCode(error.code) ? refusal(error.code) : undefined;
 }
 
+/** No connection could be had (API-102); an earlier step of the request may have been stored. */
+function fromDatabase(exception: object): Problem | undefined {
+  return readDatabaseFailure(exception)?.kind === 'no_connection'
+    ? refusal('unavailable')
+    : undefined;
+}
+
 /** body-parser's own client errors (size, encoding, charset, aborted read). */
 function fromBodyParser({
   expose,
@@ -88,6 +96,7 @@ export function classifyProblem(exception: unknown): Problem {
   return (
     fromErrorClass(exception) ??
     fromOwnCode(exception) ??
+    fromDatabase(exception) ??
     fromBodyParser(exception) ??
     refusal('internal_error')
   );
