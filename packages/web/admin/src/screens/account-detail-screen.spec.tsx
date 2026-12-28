@@ -390,7 +390,9 @@ describe('freezing an account', () => {
     failNextReads();
     answer.resolve(null);
     await screen.findByText(/may be out of date/);
-    await user.click(dialog.getByRole('button', { name: 'Freeze' }));
+    await user.click(
+      dialog.getByRole('button', { name: 'Freeze this account' }),
+    );
     expect(await findDialog('Freeze')).toBeInTheDocument();
     expect(dialog.getByRole('status')).toHaveTextContent(
       'The freeze can be changed once its state is read again.',
