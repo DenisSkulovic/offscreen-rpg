@@ -74,6 +74,20 @@ test('STL-30 same input gives the same digest and tree, independent of read orde
   assert.notEqual(changed.digest, a.digest);
 });
 
+// The identity of what is already stored: the digest holds the file types that Mastra detects.
+test('STL-30 a skill of several files keeps the digest it has always had', async () => {
+  const skill = await prepared(
+    bundle({
+      'pacing/assets/notes.txt': 'Plain notes: é 😀\n',
+      'pacing/assets/data/beats.json': '{"beats": 1}\n',
+    }),
+  );
+  assert.equal(
+    skill.digest,
+    '06f6e0a8d04e3a116ba3432786cf488778b17ba8f7a53ed3604214aa291a3a66',
+  );
+});
+
 test('STL-30 the pinned tree reads back exact bytes through a blob store, and nothing else', async () => {
   const skill = await prepared(bundle());
   const blobs = new InMemoryBlobStore();
