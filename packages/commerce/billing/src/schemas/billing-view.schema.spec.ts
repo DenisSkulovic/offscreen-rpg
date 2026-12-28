@@ -22,6 +22,7 @@ const VIEW = {
   checkoutInProgress: false,
   canSubscribe: false,
   canManage: true,
+  unconfirmed: false,
 };
 
 test.each([
@@ -57,6 +58,11 @@ test.each([
     fault: 'a missing field',
     path: 'canManage',
     wrong: { canManage: undefined },
+  },
+  {
+    fault: 'no word on whether it is unconfirmed',
+    path: 'unconfirmed',
+    wrong: { unconfirmed: undefined },
   },
   {
     fault: 'another offer',

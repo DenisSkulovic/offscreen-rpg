@@ -1,5 +1,6 @@
-// How PostgreSQL reads a page of a member's stories, for a member of very many. Requires
-// DB_TEST_ADMIN_URL.
+// How PostgreSQL reads a page of a member's stories, for a member of very many. It protects the
+// system invariant that no request is served by an unbounded read
+// (docs/system/performance-and-capacity.md). Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test, vi } from 'vitest';
 import type { PoolClient } from 'pg';
@@ -140,7 +141,35 @@ async function page(cursor?: string) {
   return { result, nodes, plan: JSON.stringify(row['QUERY PLAN'], null, 1) };
 }
 
-/** The memberships come off an index in the list's order, and no more of them than the page takes. */
+/** The ids of the member's newest readable stories, selected directly. */
+async function newestReadable(limit: number) {
+  const { rows } = await fx.admin.query(
+    `
+      SELECT
+        story_id,
+        created_at
+      FROM
+        story_member
+      WHERE
+        user_id = $1
+        AND can_read
+      ORDER BY
+        created_at DESC,
+        story_id DESC
+      LIMIT
+        $2
+    `,
+    [alice.userId, limit],
+  );
+  return z
+    .array(z.object({ story_id: z.string(), created_at: z.date() }))
+    .parse(rows);
+}
+
+/**
+ * The memberships come off an index in the list's order, no more of them than the page takes, and
+ * their stories are looked up one by one.
+ */
 function assertReadInOrder({ nodes, plan }: Awaited<ReturnType<typeof page>>) {
   assert.ok(
     !nodes.some((node) => node['Node Type'].includes('Sort')),
@@ -155,6 +184,9 @@ function assertReadInOrder({ nodes, plan }: Awaited<ReturnType<typeof page>>) {
   assert.equal(members['Rows Removed by Filter'] ?? 0, 0, plan);
   // One more than the page shows, which says that another page follows.
   assert.equal(members['Actual Rows'], PAGE + 1, plan);
+  const stories = nodes.find((node) => node['Relation Name'] === 'story');
+  assert.ok(stories, plan);
+  assert.match(stories['Node Type'], /^Index( Only)? Scan$/, plan);
   return members;
 }
 
@@ -172,6 +204,13 @@ test('STY-28 STY-63 a later page starts at its cursor in the same order, without
 
   const later = await page(cursor);
 
+  const newest = await newestReadable(2 * PAGE);
+  // The page boundary falls among memberships of one moment.
+  assert.deepEqual(newest[PAGE - 1]?.created_at, newest[PAGE]?.created_at);
+  assert.deepEqual(
+    [...first.result.items, ...later.result.items].map((item) => item.storyId),
+    newest.map((row) => row.story_id),
+  );
   const members = assertReadInOrder(later);
   assert.match(members['Index Cond'] ?? '', /ROW\(created_at, story_id\) </);
 });

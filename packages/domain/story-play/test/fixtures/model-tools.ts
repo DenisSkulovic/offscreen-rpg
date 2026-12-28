@@ -3,7 +3,7 @@ import { composeAgent } from '@offscreen/agents/composition';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createLibraryTools } from '@offscreen/library/agent-tools';
 import { createModelServices } from '@offscreen/models/execution';
-import { createStorytellerServices } from '@offscreen/storyteller';
+import { createSkillService } from '@offscreen/agents/skills';
 import { z } from 'zod';
 import type { StoryTool } from '../../src/tools/story-tool.types.js';
 import { PassageReadTool } from '../../src/writing/publication/passage-read.tool.js';
@@ -67,7 +67,7 @@ export async function bindTools(
     {
       openSkills: async (db, ids) => {
         opened.push(ids);
-        return await createStorytellerServices().pins.openSkills(db, []);
+        return await createSkillService().openSkills(db, []);
       },
     },
     scripted.db,

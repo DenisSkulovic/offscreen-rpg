@@ -56,7 +56,7 @@ test('AGT-179 neither `./turn` nor `./composition` loads any storage', () => {
     assert.deepEqual(specifiers.filter(ofStorage), [], entry);
     assert.deepEqual(
       files.filter((file) =>
-        /\/agents\/dist\/src\/(db|tool-calls)\//.test(file),
+        /\/agents\/dist\/src\/(db|skills|tool-calls)\//.test(file),
       ),
       [],
       entry,

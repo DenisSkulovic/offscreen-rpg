@@ -10,18 +10,12 @@ export type {
   SetBuiltinAvailabilityResult,
 } from './builtins/builtin.types.js';
 export { sqlstateOf } from './builtins/transaction-outcome.rules.js';
-export type {
-  PreparedSkill,
-  PublishResult,
-  SkillRefusal,
-} from './skills/skill.types.js';
 export { createStorytellerServices } from './storyteller.module.js';
 export type { StorytellerServices } from './storyteller.module.js';
 export type { ProfileReadingService } from './reading-a-profile/profile-reading.service.js';
 export type { ProfileCreationService } from './creating-a-profile/profile-creation.service.js';
 export type { ProfileChangeService } from './changing-a-profile/profile-change.service.js';
 export type { BuiltinPublishingService } from './builtins/builtin-publishing.service.js';
-export type { SkillPublishingService } from './skills/skill-publishing.service.js';
 export type {
   ProfilePinService,
   ProfileRevisionCapture,

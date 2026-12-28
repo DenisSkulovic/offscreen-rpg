@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@mastra/core": "catalog:",
+    "@offscreen/agents": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/storyteller": "workspace:*"
   },

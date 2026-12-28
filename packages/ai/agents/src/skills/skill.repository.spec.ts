@@ -7,7 +7,7 @@ import { SkillRepository } from './skill.repository.js';
 const skills = new SkillRepository();
 const at = '2026-12-09T10:00:00.000Z';
 
-test('STL-30 version numbering of one name is serialized by a lock on that name', async () => {
+test('AGT-190 version numbering of one name is serialized by a lock on that name', async () => {
   const { db } = scriptedDatabase([
     {
       statement: 'pg_advisory_xact_lock(hashtextextended($1, 0))',
@@ -17,7 +17,7 @@ test('STL-30 version numbering of one name is serialized by a lock on that name'
   await db.transaction((tx) => skills.lockName(tx, 'pacing'));
 });
 
-test('STL-30 the highest version of a name without one is zero', async () => {
+test('AGT-190 the highest version of a name without one is zero', async () => {
   const { db } = scriptedDatabase([
     { statement: 'coalesce(max(', values: ['pacing'] },
   ]);
@@ -27,7 +27,7 @@ test('STL-30 the highest version of a name without one is zero', async () => {
   );
 });
 
-test('STL-30 asking for no version and storing or reading no blob asks the database nothing', async () => {
+test('AGT-190 asking for no version and storing or reading no blob asks the database nothing', async () => {
   const { db, queries } = scriptedDatabase();
   assert.deepEqual(await skills.listByIds(db, []), []);
   await skills.insertBlobs(db, []);
@@ -35,7 +35,7 @@ test('STL-30 asking for no version and storing or reading no blob asks the datab
   assert.deepEqual(queries(), []);
 });
 
-test('STL-32 a stored blob is never rewritten, and reads back as it was given', async () => {
+test('AGT-192 a stored blob is never rewritten, and reads back as it was given', async () => {
   const entry = {
     hash: 'h',
     content: 'é',

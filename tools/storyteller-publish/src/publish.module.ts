@@ -1,3 +1,4 @@
+import { createSkillService } from '@offscreen/agents/skills';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import {
@@ -30,8 +31,11 @@ function openOperatorDatabase(): OpenedDatabase {
 export function createPublishServices(
   report: (line: string) => void,
 ): PublishServices {
-  const { builtins, skills } = createStorytellerServices();
-  const releaseTree = new ReleaseTreeService(new SourceFileClient(), skills);
+  const { builtins } = createStorytellerServices();
+  const releaseTree = new ReleaseTreeService(
+    new SourceFileClient(),
+    createSkillService(),
+  );
   return {
     releaseTree,
     publication: new PublicationService(

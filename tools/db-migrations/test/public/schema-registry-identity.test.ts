@@ -81,13 +81,9 @@ const STORYTELLER_TABLE_EXPORTS = [
   'storytellerProfileReceipt',
   'storytellerProfileRevisionSkill',
   'storytellerBuiltinRelease',
-  'skillVersion',
-  'skillBlob',
 ] as const;
 
 const STORYTELLER_TERMINAL_TABLES = [
-  'public.skill_blob',
-  'public.skill_version',
   'public.storyteller_builtin_release',
   'public.storyteller_profile',
   'public.storyteller_profile_member',
@@ -165,11 +161,18 @@ const STORIES_TERMINAL_TABLES = [
   'public.story_receipt',
 ] as const;
 
-const AGENTS_TABLE_EXPORTS = ['agentTurn', 'agentToolCall'] as const;
+const AGENTS_TABLE_EXPORTS = [
+  'agentTurn',
+  'agentToolCall',
+  'skillVersion',
+  'skillBlob',
+] as const;
 
 const AGENTS_TERMINAL_TABLES = [
   'public.agent_tool_call',
   'public.agent_turn',
+  'public.skill_blob',
+  'public.skill_version',
 ] as const;
 
 const STORY_PLAY_TABLE_EXPORTS = [
@@ -464,7 +467,7 @@ test('MIG-1 billing tables in the registry are exactly its five tables by object
   }
 });
 
-test('MIG-1 storyteller tables in the registry are exactly the eight profile and skill tables by object identity', () => {
+test('MIG-1 storyteller tables in the registry are exactly the six profile tables by object identity', () => {
   const partitionTables = collectTables(storyteller);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -553,7 +556,7 @@ test('MIG-1 story-play tables in the registry are exactly the eight story-play t
   );
 });
 
-test('MIG-1 agents tables in the registry are exactly the two turn and call tables by object identity', () => {
+test('MIG-1 agents tables in the registry are exactly the turn, call and skill tables by object identity', () => {
   const partitionTables = collectTables(agents);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),

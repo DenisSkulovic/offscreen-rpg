@@ -1,15 +1,15 @@
+import type { SkillService } from '@offscreen/agents/skills';
 import { createHash } from 'node:crypto';
 import {
   builtinManifestSchema,
   profileBodySchema,
   type BuiltinManifest,
   type PreparedBuiltinProfile,
-  type SkillPublishingService,
 } from '@offscreen/storyteller';
 import { ReleaseValidationError } from './release-tree.errors.js';
 
 type PreparedSkill = PreparedBuiltinProfile['skills'][number];
-type SkillPreparation = Awaited<ReturnType<SkillPublishingService['prepare']>>;
+type SkillPreparation = Awaited<ReturnType<SkillService['prepare']>>;
 
 const stripBom = new TextDecoder('utf-8', { fatal: true });
 const keepBom = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });

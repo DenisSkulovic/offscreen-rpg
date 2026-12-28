@@ -1,20 +1,18 @@
-// Publishing built-in Storytellers and skills, and who may change what is published, on PostgreSQL.
+// Publishing built-in Storytellers, and who may change what is published, on PostgreSQL.
 // Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test, vi } from 'vitest';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import {
   builtinReleaseDigest,
   createStorytellerServices,
 } from '../../src/index.js';
-import { skillVersion } from '../../src/db/tables/index.js';
 import { builtin } from '../fixtures/builtin-content.js';
 import {
   loseCommitAcknowledgement,
   rollBackAtCommit,
 } from '../fixtures/lost-commit-ack.js';
 import { must } from '../fixtures/must.js';
-import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 import { OPERATOR, StorytellerWorld } from '../fixtures/storyteller-world.js';
 
 // Every case counts what the whole database holds: each has one of its own.
@@ -120,78 +118,6 @@ test('STL-26 a COMMIT the server answers with ROLLBACK is reported as not publis
   assert.deepEqual(await published(), { roots: 0, revisions: 0, releases: 0 });
 });
 
-test('STL-30 STL-74 the same digest gives the same tree and bytes through PostgresBlobStore; only pinned versions are readable', async () => {
-  const files = {
-    'craft/SKILL.md': skillMd('craft'),
-    'craft/references/a.md': '# A\nExact bytes: é 😀\n',
-  };
-  const prepared = await world.services.skills.prepare(
-    memorySource(files),
-    'craft',
-  );
-  assert.equal(prepared.status, 'prepared');
-  const published = await world.services.skills.publish(
-    world.db,
-    memorySource(files),
-    'craft',
-  );
-  assert.ok(
-    published.status === 'published' &&
-      published.digest === prepared.skill.digest,
-  );
-  const [row] = await world.db
-    .select()
-    .from(skillVersion)
-    .where(eq(skillVersion.id, published.skillVersionId));
-  assert.deepEqual(row?.tree, JSON.parse(JSON.stringify(prepared.skill.tree)));
-
-  const other = await world.services.skills.publish(
-    world.db,
-    memorySource({ 'tone/SKILL.md': skillMd('tone') }),
-    'tone',
-  );
-  assert.equal(other.status, 'published');
-
-  const source = await world.services.pins.openSkills(world.db, [
-    published.skillVersionId,
-  ]);
-  assert.equal(
-    await source.readFile('/craft/references/a.md'),
-    files['craft/references/a.md'],
-  );
-  assert.equal(
-    await source.readFile('/craft/SKILL.md'),
-    files['craft/SKILL.md'],
-  );
-  assert.equal(await source.exists('/tone/SKILL.md'), false);
-  assert.deepEqual(
-    (await source.readdir('/')).map((e) => e.name),
-    ['craft'],
-  );
-  // A missing version is an integrity failure, never a silent subset.
-  await assert.rejects(
-    world.services.pins.openSkills(world.db, [
-      published.skillVersionId,
-      crypto.randomUUID(),
-    ]),
-    /missing/,
-  );
-  // The same bytes share one blob; the identical content republishes as the same version.
-  const republished = await world.services.skills.publish(
-    world.db,
-    memorySource(files),
-    'craft',
-  );
-  assert.ok(
-    republished.status === 'published' &&
-      republished.skillVersionId === published.skillVersionId,
-  );
-  const blobs = await world.db.execute<{ n: number }>(
-    sql`select count(*)::int as n from skill_blob where hash = ${must(Object.values(prepared.skill.tree.entries)[0]).blobHash}`,
-  );
-  assert.equal(blobs.rows[0]?.n, 1);
-});
-
 test('STL-48 STL-49 a published built-in is answered from memory as the database holds it, a custom profile never', async () => {
   const { pins } = createStorytellerServices({ cacheBuiltins: true });
   const release = await world.services.builtins.publish(
@@ -220,14 +146,12 @@ test('STL-48 STL-49 a published built-in is answered from memory as the database
   await assert.rejects(pins.readRevision(closed.db, custom));
 });
 
-test('STL-32 the runtime login can neither change nor delete a revision, a skill or a release', async () => {
+test('STL-32 the runtime login can neither change nor delete a revision, which skills it carries or a release', async () => {
   const runtime = await world.database.openClient('runtime');
   const allowed: string[] = [];
   for (const [table, column] of [
     ['storyteller_profile_revision', 'body'],
     ['storyteller_profile_revision_skill', 'skill_version_id'],
-    ['skill_version', 'name'],
-    ['skill_blob', 'content'],
     ['storyteller_builtin_release', 'operator'],
   ] as const) {
     for (const statement of [

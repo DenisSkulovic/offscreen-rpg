@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
+import { z } from 'zod';
 import type { BillingServices } from '@offscreen/billing';
 import { declared } from '../../../test/fixtures/controller-route.js';
 import { operations } from '../../../test/fixtures/controller-replies.js';
@@ -101,4 +103,34 @@ test('API-23 API-35 API-76 the account routes require the owner tag, answer 200 
   }
 });
 
-test.todo('API-97 a refresh that Stripe did not confirm says so');
+/** What the published description says a refresh answers. */
+const publishedRefresh = z.object({
+  paths: z.object({
+    '/api/billing/refresh': z.object({
+      post: z.object({
+        responses: z.object({
+          '200': z.object({
+            content: z.object({
+              'application/json': z.object({
+                schema: z.object({ required: z.array(z.string()) }),
+              }),
+            }),
+          }),
+        }),
+      }),
+    }),
+  }),
+});
+
+test('API-97 a refresh that Stripe did not confirm says so', async () => {
+  const { controller, request, reply } = billing();
+  reply.value = { unconfirmed: true };
+  assert.deepEqual(await controller.refresh(request), { unconfirmed: true });
+
+  const { paths } = publishedRefresh.parse(
+    JSON.parse(readFileSync('openapi.json', 'utf8')),
+  );
+  const answer = paths['/api/billing/refresh'].post.responses['200'];
+  const { required } = answer.content['application/json'].schema;
+  assert.ok(required.includes('unconfirmed'), required.join(', '));
+});
