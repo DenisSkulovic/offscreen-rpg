@@ -145,7 +145,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
   Without it, a store that takes no new users would show to the visitor alone. (for AN-P10)
 - **AN-15** If issuing the session fails after provisioning, the callback issues no session, the provisioned user remains, and that person's next sign-in reaches this same user.
   Without it, one failure would shut the person out, or give them a second account. (for AN-P2)
-- **AN-16** If the handler meets a failure it has no refusal for, such as an unreadable GitHub profile or a store error, also while it looks up the OAuth state or the user, it rejects with that failure.
+- **AN-16** If the handler meets a failure it has no refusal for, such as an unreadable GitHub profile or a store error, also while it looks up the OAuth state or the user, it rejects with an error.
   It has produced no response, cookie or redirect. (for AN-P10)
 
 ### Reading the session
@@ -374,6 +374,8 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** an email address shuts people out. Whoever comes first with an address keeps it, also when GitHub never verified it or they have given it up, and its real holder then cannot sign in at all. A stranger can do that on purpose. Keeping the two apart needs no refusal: a user of their own would do. Recommended: people are identified by the number of their GitHub account, never by an address, so two users may have the same one, and `findUserIdByEmail` says when an address is not unique. Decides: the tech lead, how. Waits: AN-33, AN-100.
 - **Defect:** the local command `pnpm dev:play provision-live` reads the table of users itself instead of asking `findUserIdByEmail`. Decides: the tech lead. Waits: AN-36.
 - **Defect:** each sign-in looks through all stored sessions and all stored states to delete those that have expired, without an index and without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Decides: the tech lead, how. Waits: AN-P9, AN-51, AN-52.
+
+- **Defect:** a sign-in that fails because of GitHub or of our credentials there, such as a refused code or a profile that GitHub does not give, comes back to the sign-in page and leaves no line for an operator. Which failures are recorded is [issue 321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321). Decides: the tech lead, how. Waits: AN-P10.
 
 ### Questions for the owner
 
