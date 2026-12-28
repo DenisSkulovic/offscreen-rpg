@@ -7,6 +7,7 @@ import {
   openWorld,
   sessionId,
 } from '../fixtures/billing-world.js';
+import type { World } from '../fixtures/billing-world.js';
 import { PRICE } from '../fixtures/facts.js';
 import { must } from '../fixtures/must.js';
 
@@ -161,33 +162,110 @@ test.each([
   },
 );
 
-test('BIL-106 BIL-108 a second refresh at once shows a payment whose subscription the first could not read', async () => {
+/** Makes `before` happen as Stripe is first asked for the session, before it is answered. */
+function atSessionRead(world: World, id: string, before: () => void): void {
+  const answer = world.fake.answer.bind(world.fake);
+  let done = false;
+  vi.spyOn(world.fake, 'answer').mockImplementation(async (request) => {
+    if (!done && request.url.endsWith(`${SESSIONS}/${id}`)) {
+      done = true;
+      before();
+    }
+    return await answer(request);
+  });
+}
+
+/** An account whose checkout is at its expiry, its subscriptions last listed as it was made. */
+async function atExpiry() {
   const world = await openWorld();
-  const { fake } = world;
   const userId = newUser();
   const id = sessionId(await world.redirect(userId));
   await world.ageOperations(userId, { expiresAt: ago('1 second') });
-  // The subscriptions were last listed as this checkout was made, an hour ago.
   await world.ageCustomer(userId, ago('1 hour'));
-  // The person pays just before Stripe is asked for the session, and then only the reading of
-  // the subscription fails.
-  const answer = fake.answer.bind(fake);
-  vi.spyOn(fake, 'answer').mockImplementation(async (request) => {
-    const isSession = request.url.endsWith(`${SESSIONS}/${id}`);
-    if (isSession && must(fake.sessions.get(id)).status === 'open') {
-      fake.completeCheckout(id, { priceId: PRICE });
-      fake.fail('/v1/subscriptions/', 'server_error');
+  const pay = () => world.fake.completeCheckout(id, { priceId: PRICE });
+  return { world, userId, id, pay };
+}
+
+const MEMBER = { membership: 'member', canSubscribe: false };
+const SUBSCRIPTION = '/v1/subscriptions/';
+const LISTING = '/v1/subscriptions';
+
+test.each(['before the refresh', 'between its two calls to Stripe'])(
+  'BIL-106 BIL-112 a payment made %s shows at the first refresh although its subscription cannot be read',
+  async (when) => {
+    const { world, userId, id, pay } = await atExpiry();
+    const payAndFail = () => {
+      pay();
+      world.fake.fail(SUBSCRIPTION, 'server_error');
+    };
+    if (when === 'before the refresh') {
+      payAndFail();
+    } else {
+      atSessionRead(world, id, payAndFail);
     }
-    return await answer(request);
+
+    const first = await world.membership.refreshAccount(userId);
+
+    expect(first).toMatchObject({ ...MEMBER, unconfirmed: false });
+  },
+);
+
+test('BIL-106 BIL-169 a session that can never be read does not keep a payment from showing', async () => {
+  const { world, userId, pay } = await atExpiry();
+  pay();
+  world.fake.fail(SESSIONS, 'server_error', 100);
+
+  const first = await world.membership.refreshAccount(userId);
+
+  expect(first).toMatchObject({ ...MEMBER, unconfirmed: false });
+  expect(await world.listOperations(userId)).toMatchObject([{ state: 'open' }]);
+});
+
+test('BIL-108 BIL-112 when only the listing fails, the view is unconfirmed and the next refresh asks again', async () => {
+  const { world, userId, pay } = await atExpiry();
+  pay();
+  const listing = world.fake.answer.bind(world.fake);
+  let failed = false;
+  vi.spyOn(world.fake, 'answer').mockImplementation(async (request) => {
+    if (!failed && new URL(request.url).pathname === LISTING) {
+      failed = true;
+      world.fake.fail(LISTING, 'server_error');
+    }
+    return await listing(request);
   });
 
   const first = await world.membership.refreshAccount(userId);
   const second = await world.membership.refreshAccount(userId);
 
-  expect(first.unconfirmed).toBe(true);
-  expect(second).toMatchObject({
-    membership: 'member',
-    canSubscribe: false,
-    unconfirmed: false,
+  expect(first).toMatchObject({ ...MEMBER, unconfirmed: true });
+  expect(second).toMatchObject({ ...MEMBER, unconfirmed: false });
+});
+
+test('BIL-106 two refreshes at once, one of whose reads of the subscription fails, both show the payment', async () => {
+  const { world, userId, pay } = await atExpiry();
+  pay();
+  world.fake.fail(SUBSCRIPTION, 'server_error');
+
+  const views = await Promise.all([
+    world.membership.refreshAccount(userId),
+    world.membership.refreshAccount(userId),
+  ]);
+
+  expect(views).toMatchObject([MEMBER, MEMBER]);
+});
+
+test('BIL-170 a failure of settling that is not Stripe’s is thrown, and nothing is listed', async () => {
+  const { world, userId, id } = await atExpiry();
+  world.fake.completeCheckout(id, { priceId: 'price_earlier' });
+  world.fake.prices.set(PRICE, null);
+  const listed = () =>
+    world.fake.requests.filter(({ path }) => path === LISTING).length;
+  const before = listed();
+
+  const refreshed = world.membership.refreshAccount(userId);
+
+  await expect(refreshed).rejects.toMatchObject({
+    name: 'membership_price_missing',
   });
+  expect(listed()).toBe(before);
 });
