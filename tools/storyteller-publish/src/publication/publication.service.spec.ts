@@ -160,7 +160,10 @@ test('PUB-5 PUB-11 an unexpected publication error prints no message, fails the 
       if (profile.manifest.key === must(first).manifest.key) {
         return Promise.reject(
           new Error(`Failed query: insert ... params: ${secret}`, {
-            cause: Object.assign(new Error(secret), { code: '23505' }),
+            cause: Object.assign(new Error(secret), {
+              code: '23505',
+              severity: 'ERROR',
+            }),
           }),
         );
       }
