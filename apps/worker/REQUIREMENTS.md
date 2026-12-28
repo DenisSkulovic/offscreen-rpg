@@ -453,6 +453,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** WRK-48 demands a prebuilt Workflow bundle for a release and nothing builds one ([IMG-7](../../infra/images/REQUIREMENTS.md)), so nothing ensures that such a bundle holds the failure converter ([TP-9](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#failures)). Decides: the tech lead, how. Waits: WRK-P10, WRK-48.
 - **Defect:** the generic part knows its one role. The host writes the record of WRK-64, holds the messages and the scopes that Story Play declares (WRK-36, WRK-78) and takes a type from its package, and every process is asked for Story Play's settings. A second role could not start without them. Decides: the tech lead, how. Waits: WRK-P9, WRK-86.
 - **Defect:** when a notice to a story's readers cannot be sent, the operator reads only `worker diagnostic`. The role reports `story notice not sent`, which is not among its declared messages. [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-180) wants that logged. Decides: the tech lead, how. Waits: WRK-P6, WRK-36.
+- **Defect:** when the text of a Workflow or an Activity cannot be read, the operator sees that units of a type fail, but not why. WRK-75 drops the error, and Temporal shows only `Encoded failure`. Target: the record names the fixed type of the error, such as `PayloadDecodeError`, and never its text. Decides: the tech lead. Waits: WRK-P6, WRK-75.
 
 ### Questions for the owner
 
