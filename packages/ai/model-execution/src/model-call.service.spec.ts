@@ -3,7 +3,7 @@
 // MEX-53). Its repository, its budget and its rules run for real. Provider-free.
 import assert from 'node:assert/strict';
 import { DrizzleQueryError } from 'drizzle-orm';
-import { beforeEach, describe, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { StepRequest } from '@offscreen/agents/turn';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
@@ -17,6 +17,7 @@ import {
   SCOPE,
   callRow,
   field,
+  inputOf,
   issued,
   refusal,
   reported,
@@ -26,6 +27,7 @@ import {
   throwingLogger,
   unsentOutcome,
   unstated,
+  type Options,
 } from '../test/fixtures/call-world.js';
 import { callParts } from '../test/fixtures/call-parts.js';
 import type { ModelCallDeps } from '../test/fixtures/services.js';
@@ -52,8 +54,8 @@ const generateStep = (deps: ModelCallDeps, source: StepSource) =>
 
 const DIGEST = 'a'.repeat(64);
 
-const settlingRow = () =>
-  callRow({ state: 'reserved', usageAttemptId: ATTEMPT });
+const settlingRow = (over: Partial<Row> = {}) =>
+  callRow({ state: 'reserved', usageAttemptId: ATTEMPT, ...over });
 
 beforeEach(() => {
   exporter.reset();
@@ -864,34 +866,323 @@ describe('which results are kept', () => {
     });
   });
 });
-describe('a settlement that meets a busy Usage', () => {
-  /** Makes Usage's lock time out `times` times once the call has been sent. */
-  async function busyAfterSend(times: number) {
-    const script = { outcome: sentOutcome(), during: (): void => undefined };
-    const s = await scenario({ world: { row: settlingRow() }, script });
-    script.during = () => {
-      s.usage.answer('financeTransaction', refusal('busy'), times);
-    };
-    return s;
+describe('a settlement that meets a short disturbance', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ['setTimeout', 'clearTimeout', 'Date'],
+    });
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** Moves the controlled clock only from one wait to the next, until the call has ended. */
+  async function ended<T>(running: Promise<T>): Promise<T> {
+    const state = { over: false };
+    const done = running.finally(() => {
+      state.over = true;
+    });
+    done.catch(() => undefined);
+    const isOver = () => state.over;
+    while (!isOver()) {
+      await new Promise(setImmediate);
+      if (vi.getTimerCount() > 0) {
+        await vi.advanceTimersToNextTimerAsync();
+      }
+    }
+    return done;
   }
 
-  it('MEX-109 a busy settlement is tried again: the reply is accepted after one send', async () => {
-    const s = await busyAfterSend(1);
-    assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
+  const fromServer = (code: string) =>
+    Object.assign(new Error('refused'), {
+      code,
+      severity: code.startsWith('57P') ? 'FATAL' : 'ERROR',
+    });
+  const noConnection = () =>
+    Object.assign(new Error('no connection'), { code: 'NO_CONNECTION' });
+
+  interface Disturbed {
+    /** Runs once the call has been sent. */
+    readonly after?: (s: Awaited<ReturnType<typeof scenario>>) => void;
+    /** Thrown inside the settlement's transaction, the first `times` times. */
+    readonly error?: () => Error;
+    readonly times?: number;
+    readonly options?: Options;
+    readonly signal?: AbortSignal;
+    /** `admit` refuses every settlement. */
+    readonly revoked?: boolean;
+  }
+
+  /** A sent call whose settlement is disturbed, with the time of each of its transactions. */
+  async function disturbed({
+    after,
+    error,
+    times = 1,
+    options = {},
+    signal = new AbortController().signal,
+    revoked = false,
+  }: Disturbed = {}) {
+    const script = { outcome: sentOutcome(), during: (): void => undefined };
+    const tries: number[] = [];
+    let left = 0;
+    const s = await scenario({
+      world: { row: settlingRow() },
+      script,
+      clock: () => new Date(),
+      input: {
+        request: { ...inputOf([]).request, abortSignal: signal },
+        admit: () => {
+          if (s.seen.invoked === 0) {
+            return Promise.resolve(true);
+          }
+          tries.push(Date.now() - NOW.getTime());
+          if (error !== undefined && left > 0) {
+            left -= 1;
+            return Promise.reject(error());
+          }
+          return Promise.resolve(!revoked);
+        },
+      },
+      ...options,
+    });
+    script.during = () => {
+      left = times;
+      after?.(s);
+    };
+    return { s, tries, run: () => ended(runModelCall(s.deps, s.input)) };
+  }
+
+  const transactions = (s: Awaited<ReturnType<typeof scenario>>) =>
+    s.usage.calls.filter(({ name }) => name === 'financeTransaction').length;
+
+  for (const [what, error] of [
+    ['no connection', noConnection],
+    [
+      'no answer',
+      () => Object.assign(new Error('silence'), { code: 'NO_ANSWER' }),
+    ],
+    ['a lock timeout', () => fromServer('55P03')],
+    ['a serialization failure', () => fromServer('40001')],
+    ['a cancelled statement', () => fromServer('57014')],
+    ['a server that ends', () => fromServer('57P01')],
+  ] as const) {
+    it(`MEX-109 a settlement that meets ${what} is tried again: the reply is accepted after one send`, async () => {
+      const { s, tries, run } = await disturbed({ error, times: 2 });
+      assert.equal((await run()).kind, 'accepted');
+      assert.equal(s.seen.invoked, 1);
+      assert.equal(tries.length, 3);
+      assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
+    });
+  }
+
+  it('MEX-109 a settlement refused as busy more than five times is still accepted', async () => {
+    const { s, run } = await disturbed({
+      after: ({ usage }) => {
+        usage.answer('financeTransaction', refusal('busy'), 8);
+      },
+    });
+    assert.equal((await run()).kind, 'accepted');
     assert.equal(s.seen.invoked, 1);
     assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
   });
 
-  it('MEX-20 MEX-109 a settlement busy every time is given up after five tries', async () => {
-    const s = await busyAfterSend(5);
-    await assert.rejects(
-      runModelCall(s.deps, s.input),
-      ModelCallUnacknowledged,
-    );
+  it('MEX-210 a settlement the server refuses for another cause is not tried again', async () => {
+    const { tries, run } = await disturbed({
+      error: () => fromServer('23505'),
+    });
+    await assert.rejects(run(), ModelCallUnacknowledged);
+    assert.equal(tries.length, 1);
+  });
+
+  it('MEX-210 a defect inside the settlement is thrown on at once', async () => {
+    const { tries, run } = await disturbed({
+      error: () => new Error('a defect'),
+    });
+    await assert.rejects(run(), /a defect/);
+    assert.equal(tries.length, 1);
+  });
+
+  it('MEX-20 MEX-211 MEX-212 the tries end after 60 s, with what the last of them threw as the cause', async () => {
+    const { s, tries, run } = await disturbed({
+      error: noConnection,
+      times: Infinity,
+      options: {
+        world: {
+          row: settlingRow({
+            deadline: new Date(NOW.getTime() + 600_000).toISOString(),
+          }),
+        },
+      },
+    });
+    await assert.rejects(run(), ModelCallUnacknowledged);
     assert.equal(s.seen.invoked, 1);
+    assert.deepEqual(
+      tries,
+      [
+        0, 500, 1_500, 3_500, 7_500, 12_500, 17_500, 22_500, 27_500, 32_500,
+        37_500, 42_500, 47_500, 52_500, 57_500, 60_000,
+      ],
+    );
+  });
+
+  it('MEX-211 they end at the deadline of the call where that is sooner', async () => {
+    const { tries, run } = await disturbed({
+      error: noConnection,
+      times: Infinity,
+      options: {
+        world: {
+          row: settlingRow({
+            deadline: new Date(NOW.getTime() + 10_000).toISOString(),
+          }),
+        },
+      },
+    });
+    await assert.rejects(run(), (error: unknown) => {
+      assert.ok(error instanceof ModelCallUnacknowledged);
+      assert.match(String(error.cause), /no connection/);
+      return true;
+    });
+    assert.equal(tries.at(-1), 10_000);
+  });
+
+  it('MEX-20 MEX-211 a settlement busy to the end fails the run, with nothing settled', async () => {
+    const { s, run } = await disturbed({
+      after: ({ usage }) => {
+        usage.answer('financeTransaction', refusal('busy'));
+      },
+    });
+    await assert.rejects(run(), ModelCallUnacknowledged);
+    assert.equal(s.seen.invoked, 1);
+    assert.ok(transactions(s) > 5);
     assert.deepEqual(s.usage.inputsOf('settleAttempt'), []);
   });
+
+  it('MEX-213 the transaction of a try has ended before the wait for the next begins', async () => {
+    const waits: string[] = [];
+    const { s, run } = await disturbed({
+      error: () => fromServer('55P03'),
+      times: 1,
+    });
+    const timer = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args) => {
+      // The first wait of the settlement; the scripted world sets timers of its own.
+      if (args[1] === 500) {
+        waits.push(s.statements.at(-1)?.text ?? '');
+      }
+      return timer(...args);
+    });
+    await run();
+    assert.deepEqual(waits, ['rollback']);
+  });
+
+  it('MEX-214 with the call aborted, five tries follow one another without a wait', async () => {
+    const abort = new AbortController();
+    const { tries, run } = await disturbed({
+      signal: abort.signal,
+      error: () => {
+        abort.abort();
+        return noConnection();
+      },
+      times: Infinity,
+    });
+    await assert.rejects(run(), ModelCallUnacknowledged);
+    assert.deepEqual(tries, [0, 0, 0, 0, 0]);
+  });
+
+  it('MEX-110 a result this settlement already stored is answered and not stored again', async () => {
+    const { s, run } = await disturbed({
+      after: ({ world }) => {
+        world.row = {
+          ...settlingRow(),
+          state: 'accepted',
+          resultTextId: RESULT_TEXT,
+        };
+      },
+    });
+    assert.equal((await run()).kind, 'accepted');
+    assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
+  });
+
+  const acceptedRow = (): Row => ({
+    ...settlingRow(),
+    state: 'accepted',
+    resultTextId: RESULT_TEXT,
+  });
+
+  it('MEX-110 a stored result is answered as accepted, though admit now refuses', async () => {
+    const { run } = await disturbed({
+      revoked: true,
+      after: ({ world }) => {
+        world.row = acceptedRow();
+      },
+    });
+    assert.equal((await run()).kind, 'accepted');
+  });
+
+  it('MEX-16 a call another run closed first gets no text stored', async () => {
+    const { s, run } = await disturbed({
+      after: ({ world }) => {
+        world.row = { ...settlingRow(), state: 'settled' };
+      },
+    });
+    assert.equal((await run()).kind, 'failed');
+    assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
+  });
+
+  it('MEX-215 a settlement stored only after a repeat writes one warning', async () => {
+    const { s, run } = await disturbed({ error: () => fromServer('55P03') });
+    await run();
+    assert.deepEqual(s.log.warn.mock.calls, [
+      [
+        { usageAttemptId: ATTEMPT, tries: 2, failure: 'lock_timeout' },
+        'model call settlement closed after repeats',
+      ],
+    ]);
+  });
+
+  it('MEX-215 a settlement given up writes one warning', async () => {
+    const { s, run } = await disturbed({ error: () => fromServer('23505') });
+    await assert.rejects(run(), ModelCallUnacknowledged);
+    assert.deepEqual(s.log.warn.mock.calls, [
+      [
+        { usageAttemptId: ATTEMPT, tries: 1, failure: 'refused' },
+        'model call settlement given up',
+      ],
+    ]);
+  });
+
+  it('MEX-169 a try that is rolled back does not repeat the warning of its settlement', async () => {
+    const { s, run } = await disturbed({
+      options: {
+        world: {
+          row: settlingRow(),
+          attempts: [
+            seededAttempt({ state: 'reserved' }),
+            seededAttempt({
+              attemptId: '00000000-0000-4000-8000-0000000000d2',
+              attemptKey: 'other',
+              state: 'settled',
+            }),
+          ],
+        },
+      },
+      // The first move of the row after the send fails, once Usage has warned.
+      after: ({ world }) => {
+        world.moveError = fromServer('40001');
+      },
+    });
+    assert.equal((await run()).kind, 'accepted');
+    assert.equal(s.usage.inputsOf('settleAttempt').length, 2);
+    const warned = s.log.warn.mock.calls.filter(
+      ([, message]) => message === 'usage warned of a model call settlement',
+    );
+    assert.equal(warned.length, 1);
+  });
 });
+
 const request: StepRequest = {
   stepId: 'turn-1:s3',
   instructions: 'Be brief',
@@ -1392,7 +1683,8 @@ describe('the one send and its money', () => {
     const script = { outcome: sentOutcome(), during: (): void => undefined };
     const s = await scenario({ world: { row: settlingRow() }, script });
     script.during = () => {
-      s.usage.answer('financeTransaction', refusal('busy'), 5);
+      // Refused in a way no further try cures (MEX-210).
+      s.usage.answer('financeTransaction', refusal('invalid_input'), 1);
     };
     await assert.rejects(
       runModelCall(s.deps, s.input),

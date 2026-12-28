@@ -54,6 +54,14 @@ async function setup(options: Options = {}) {
 
 const conflict = { kind: 'conflict' } as const;
 
+/** The tries of a settlement that allow `again` more, without a wait. */
+const tries = (again: number) => {
+  let left = again;
+  return {
+    waitForNextTry: () => Promise.resolve((left -= 1) >= 0),
+  };
+};
+
 /** What PostgreSQL answers when a lock is not granted in time. */
 const lockRefused = () =>
   Object.assign(new Error('lock timeout'), {
@@ -404,11 +412,18 @@ describe('the settlement', () => {
         ],
       },
     });
-    const settled = await s.budget.commitWhenFree('the settlement', (tx, fin) =>
-      s.budget.settle(tx, fin, {
-        attemptId: ATTEMPT,
-        outcome: { costUsd: '0.000123', basis: 'reported', effectId: 'gen-1' },
-      }),
+    const settled = await s.budget.commitRepeating(
+      'the settlement',
+      (tx, fin) =>
+        s.budget.settle(tx, fin, {
+          attemptId: ATTEMPT,
+          outcome: {
+            costUsd: '0.000123',
+            basis: 'reported',
+            effectId: 'gen-1',
+          },
+        }),
+      tries(0),
     );
     assert.equal(settled.kind, 'settled');
     assert.deepEqual(s.log.warn.mock.calls, [
@@ -439,11 +454,18 @@ describe('the settlement', () => {
         ],
       },
     });
-    const settled = await s.budget.commitWhenFree('the settlement', (tx, fin) =>
-      s.budget.settle(tx, fin, {
-        attemptId: ATTEMPT,
-        outcome: { costUsd: '0.000123', basis: 'reported', effectId: 'gen-1' },
-      }),
+    const settled = await s.budget.commitRepeating(
+      'the settlement',
+      (tx, fin) =>
+        s.budget.settle(tx, fin, {
+          attemptId: ATTEMPT,
+          outcome: {
+            costUsd: '0.000123',
+            basis: 'reported',
+            effectId: 'gen-1',
+          },
+        }),
+      tries(0),
     );
     assert.equal(settled.kind, 'settled');
     assert.equal(s.log.warn.mock.calls.length, 1);
@@ -464,10 +486,10 @@ describe('the settlement', () => {
     assert.equal(s.log.error.mock.calls.length, 1);
   });
 
-  it('MEX-109 a transaction refused as busy is tried five times in all, and only as busy', async () => {
+  it('MEX-109 a transaction refused as busy is tried for as long as another try is allowed', async () => {
     for (const [times, succeeds] of [
-      [4, true],
-      [5, false],
+      [6, true],
+      [7, false],
     ] as const) {
       const s = await setup({
         tell: (u) => {
@@ -475,8 +497,10 @@ describe('the settlement', () => {
         },
       });
       let ran = 0;
-      const done = s.budget.commitWhenFree('the settlement', () =>
-        Promise.resolve((ran += 1)),
+      const done = s.budget.commitRepeating(
+        'the settlement',
+        () => Promise.resolve((ran += 1)),
+        tries(6),
       );
       if (succeeds) {
         assert.equal(await done, 1);
@@ -487,32 +511,40 @@ describe('the settlement', () => {
         });
         assert.equal(ran, 0);
       }
-      assert.equal(names(s).length, 5);
+      assert.equal(names(s).length, 7);
     }
   });
 
-  it('MEX-109 a refusal other than busy is not tried again', async () => {
+  it('MEX-210 a refusal that another try cannot cure is not tried again', async () => {
     const s = await setup({
       tell: (u) => {
         u.answer('financeTransaction', refusal('invalid_input'));
       },
     });
     await assert.rejects(
-      s.budget.commitWhenFree('the settlement', () => Promise.resolve()),
+      s.budget.commitRepeating(
+        'the settlement',
+        () => Promise.resolve(),
+        tries(6),
+      ),
       ModelCallUnacknowledged,
     );
     assert.deepEqual(names(s), ['financeTransaction']);
   });
 
-  it('MEX-20 MEX-110 an unacknowledged commit is never tried again', async () => {
+  it('MEX-20 MEX-110 an unacknowledged commit is tried again, and the run fails when no try is left', async () => {
     const s = await setup({
       world: { failing: new Map([['commit', new Error('lost')]]) },
     });
     await assert.rejects(
-      s.budget.commitWhenFree('the settlement', () => Promise.resolve()),
+      s.budget.commitRepeating(
+        'the settlement',
+        () => Promise.resolve(),
+        tries(2),
+      ),
       ModelCallUnacknowledged,
     );
-    assert.deepEqual(names(s), ['financeTransaction']);
+    assert.equal(names(s).length, 3);
   });
 });
 

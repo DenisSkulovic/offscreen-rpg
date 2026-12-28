@@ -372,6 +372,8 @@ test.each(['game-api', 'game-worker'])(
     );
     assert.equal(record.costUsd, '0.5');
     assert.equal(record.operationId, marker);
+    assert.equal(record.tries, '2');
+    assert.equal(record.failure, 'lock_timeout');
     await eventually(async () => {
       const lines = await group.logs(
         `{service_name="${service}"} |~ "^(model call|usage warned|reconciled|supplier record)" | usageAttemptId="${marker}"`,
@@ -379,7 +381,7 @@ test.each(['game-api', 'game-worker'])(
       const found = lines.flatMap(({ values }) =>
         values.map(([, line]) => line),
       );
-      assert.equal(new Set(found).size, 11);
+      assert.equal(new Set(found).size, 13);
     });
   },
 );

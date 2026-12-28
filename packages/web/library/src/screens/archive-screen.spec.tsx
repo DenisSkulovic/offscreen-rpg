@@ -8,6 +8,7 @@ import {
   ARCHIVE,
   entry,
   gate,
+  GONE,
   KEPT,
   OWNER_TAG,
   recordRequests,
@@ -279,6 +280,67 @@ describe('archive screen', () => {
       await screen.findByRole('option', { name: 'Passage 1' }),
     ).toBeVisible();
     expect(sent).toEqual([]);
+  });
+
+  it('LW-39 a document that opens takes the focus to its heading, and not on arrival', async () => {
+    visit(`?passage=1&document=${KEPT}&version=${V2}`);
+    const { user } = show();
+    await screen.findByText(`body of ${KEPT} at ${V2}`);
+    expect(document.body).toHaveFocus();
+    await user.click(screen.getByRole('link', { name: 'deleted.txt' }));
+    await screen.findByText(`body of ${GONE} at ${V1}`);
+    // The fixture answers every document under one path.
+    const heading = screen.getByRole('heading', { name: 'notes/a.txt' });
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
+  });
+
+  it('LW-38 LW-39 the way back leads to the list, at the link of the document that was open', async () => {
+    visit('?passage=1');
+    const { user } = show();
+    await user.click(await screen.findByRole('link', { name: 'deleted.txt' }));
+    await user.click(
+      screen.getByRole('link', { name: 'Back to the documents' }),
+    );
+    expect(addressQuery().get('document')).toBeNull();
+    expect(screen.getByRole('link', { name: 'deleted.txt' })).toHaveFocus();
+  });
+
+  it('LW-39 the way back without a link for the document leads to the heading of the documents', async () => {
+    visit(`?passage=2&document=${GONE}&version=${V1}`);
+    const { user } = show();
+    await screen.findByText('a.txt');
+    await user.click(
+      screen.getByRole('link', { name: 'Back to the documents' }),
+    );
+    expect(screen.getByRole('heading', { name: 'Documents' })).toHaveFocus();
+  });
+
+  it('LW-40 a document that arrives after the reader moved on leaves the focus there', async () => {
+    visit('?passage=2');
+    const late = gate();
+    server.use(
+      http.get('*/passages/:number/library/:document', async () => {
+        await late.opened;
+        return HttpResponse.json({
+          documentId: KEPT,
+          path: 'notes/a.txt',
+          versionId: V2,
+          text: 'late text',
+          content: 'present',
+        });
+      }),
+    );
+    const { user } = show();
+    await user.click(await screen.findByRole('link', { name: 'a.txt' }));
+    const choice = screen.getByRole('combobox', { name: 'Passage' });
+    act(() => {
+      choice.focus();
+    });
+    late.open();
+    await screen.findByText('late text');
+    expect(choice).toHaveFocus();
   });
 
   it('LW-20 a read refused because the session changed removes the archive of the previous account', async () => {

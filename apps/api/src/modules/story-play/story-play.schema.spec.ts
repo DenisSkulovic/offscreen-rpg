@@ -55,3 +55,10 @@ test('API-14 API-31 a command body holds what its path does not, and nothing els
     }
   }
 });
+
+test('API-14 a passage number that the database cannot hold is not well formed', () => {
+  assert.equal(numberParam.parse('2147483647'), 2_147_483_647);
+  for (const value of ['2147483648', '99999999999999999999']) {
+    assert.equal(numberParam.safeParse(value).success, false, value);
+  }
+});

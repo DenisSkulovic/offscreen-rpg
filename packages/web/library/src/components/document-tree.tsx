@@ -37,7 +37,7 @@ function FolderList({
         </li>
       ))}
       {folder.files.map(({ name, document }) => (
-        <li key={document.documentId}>
+        <li key={document.documentId} data-document={document.documentId}>
           <SelectionLink
             href={archiveHref(storyId, { passage, open: document })}
             current={document.documentId === open?.documentId}

@@ -7,8 +7,11 @@ import type { ModelCallInput, Row } from './model-call.types.js';
 export class ModelCallRepository {
   constructor(private readonly db: Db) {}
 
-  async find(input: Pick<ModelCallInput, 'operationId' | 'ordinal'>) {
-    const [row] = await this.db
+  async find(
+    input: Pick<ModelCallInput, 'operationId' | 'ordinal'>,
+    executor: Executor = this.db,
+  ) {
+    const [row] = await executor
       .select()
       .from(modelCall)
       .where(

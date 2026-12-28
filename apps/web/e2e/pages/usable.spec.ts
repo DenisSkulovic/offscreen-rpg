@@ -73,6 +73,7 @@ const PAGES: Record<string, (go: Go, page: Page) => Promise<unknown>> = {
   'Archive document': async (go, page) => {
     const archive = await go.toArchive();
     await archive.documents.first().click();
+    await expect(archive.document).toBeVisible();
     await expect(
       page.getByRole('region', { name: 'Version history' }),
     ).toBeVisible();

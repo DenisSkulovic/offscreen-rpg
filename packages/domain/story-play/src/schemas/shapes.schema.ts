@@ -11,6 +11,8 @@ export const modeSchema = z.enum(MODES);
 const clientKeySchema = z.string().min(1).max(STORY_LIMITS.keyChars);
 
 const referenceSchema = z.uuid();
+/** The largest number that an integer column of the database holds. */
+const MAX_DATABASE_INTEGER = 2_147_483_647;
 
 export const startInputSchema = z
   .strictObject({
@@ -23,7 +25,10 @@ export const startInputSchema = z
       .max(STORY_LIMITS.directionUnits)
       .refine((prompt) => prompt.length <= STORY_LIMITS.directionUnits),
     profile: z
-      .strictObject({ id: z.uuid(), revision: z.int().min(1) })
+      .strictObject({
+        id: z.uuid(),
+        revision: z.int().min(1).max(MAX_DATABASE_INTEGER),
+      })
       .optional(),
     /** Replaces the named profile's instructions for this story (SP-11). */
     storytellerPrompt: profileBodySchema.optional(),

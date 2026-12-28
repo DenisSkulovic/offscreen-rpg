@@ -15,7 +15,9 @@ import { LatestPassage } from '../components/latest-passage';
 import { NotAvailable } from '../components/not-available';
 import { OpenDocument } from '../components/open-document';
 import { PassagePicker } from '../components/passage-picker';
+import { SelectionLink } from '../components/selection-link';
 import { VersionHistory } from '../components/version-history';
+import { useDocumentFocus } from '../hooks/use-document-focus';
 import {
   browserArchive,
   documentOptions,
@@ -70,6 +72,7 @@ function PassageArchive({
   const document = useQuery(documentOptions(archive, passage, open));
   const history = useQuery(historyOptions(archive, passage, open?.documentId));
   const { storyId } = archive;
+  const headingRef = useDocumentFocus(passage, open?.documentId);
 
   // Refused first, before what was read: the address names nothing to show, or no longer does (LW-14).
   // A further page that fails says so in its list (LW-29).
@@ -94,9 +97,18 @@ function PassageArchive({
         />
         {open && (
           <div className="min-w-0 space-y-6">
+            <p className="md:hidden">
+              <SelectionLink
+                href={archiveHref(storyId, { passage })}
+                current={false}
+              >
+                Back to the documents
+              </SelectionLink>
+            </p>
             <OpenDocument
               key={`${String(passage)}:${open.versionId}`}
               document={document}
+              headingRef={headingRef}
             />
             <VersionHistory
               storyId={storyId}
