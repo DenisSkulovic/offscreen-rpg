@@ -22,7 +22,7 @@ Admitting the task, opening the operation, choosing the route, the prompt's text
 ## Development
 
 ```sh
-pnpm --filter @offscreen/image-jobs build typecheck lint test
+pnpm --filter @offscreen/image-jobs build typecheck lint test:unit
 pnpm test:integration --filter=@offscreen/image-jobs
 ```
 

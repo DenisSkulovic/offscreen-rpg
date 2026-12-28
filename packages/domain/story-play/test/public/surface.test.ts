@@ -49,7 +49,7 @@ it('SP-150 the root entry exports the commands, their errors, the configuration 
   ]);
 });
 
-it('SP-338 the illustration Workflow is model execution’s image job Workflow, and Story Play has no Activities of its own for it', () => {
+it('SP-338 the illustration Workflow is the image job Workflow of Image Jobs, and Story Play has no Activities of its own for it', () => {
   assert.equal(storyIllustrationWorkflow, imageJobWorkflow);
   assert.ok(!('createIllustrationActivities' in worker));
 });

@@ -104,7 +104,7 @@ export class IllustrationRecordsService {
   }
 
   /**
-   * SP-221: image jobs starts the pending jobs again, oldest first up to the row limit, each
+   * SP-221: Image Jobs starts the pending jobs again, oldest first up to the row limit, each
    * under its illustration's id.
    */
   async startPending(

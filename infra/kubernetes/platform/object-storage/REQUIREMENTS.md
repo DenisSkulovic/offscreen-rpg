@@ -85,12 +85,12 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                        | Kept until                    | Erased by                                                                  | Statements     |
-| --------------------------- | ----------------------------- | -------------------------------------------------------------------------- | -------------- |
-| The texts kept for Temporal | The period of their rule      | The store                                                                  | OS-8           |
-| The images                  | What they belong to is erased | [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) | OS-9           |
-| The backups of the database | Their retention               | The [PostgreSQL platform](../postgres/REQUIREMENTS.md)                     | OS-2           |
-| The volume with all buckets | The environment is torn down  | The teardown, which is not built                                           | KUB-20, KUB-21 |
+| Data                        | Kept until                    | Erased by                                                        | Statements     |
+| --------------------------- | ----------------------------- | ---------------------------------------------------------------- | -------------- |
+| The texts kept for Temporal | The period of their rule      | The store                                                        | OS-8           |
+| The images                  | What they belong to is erased | [Image Jobs](../../../../packages/ai/image-jobs/REQUIREMENTS.md) | OS-9           |
+| The backups of the database | Their retention               | The [PostgreSQL platform](../postgres/REQUIREMENTS.md)           | OS-2           |
+| The volume with all buckets | The environment is torn down  | The teardown, which is not built                                 | KUB-20, KUB-21 |
 
 ## Invariants
 

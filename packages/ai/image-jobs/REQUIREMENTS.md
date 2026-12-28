@@ -15,7 +15,7 @@ Consumers: `@offscreen/story-play` (the illustration of a passage, SP-208), `app
 - **IMJ-P1** **Never sent twice.** However often a job is repeated, restarted or left without an answer, its image is ordered from the supplier at most once.
   For: [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [dispatch](../../../docs/system/financial-integrity.md#required-behavior), [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior).
 - **IMJ-P2** **Nothing is sent without leave.** Before a job is sent the money for its image is held, the consumer has just said that the work may go on, and there is time left for it. What is stopped before its send costs nothing and gives its money back.
-  For: [admission and dispatch](../../../docs/system/financial-integrity.md#required-behavior), [who pays and how much](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-207, SP-214).
+  For: [admission and dispatch](../../../docs/system/financial-integrity.md#required-behavior), [who pays and how much](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-214).
 - **IMJ-P3** **Every cost is recorded at once, and set right later.** What an image cost is recorded when its job ends, also when the image is of no use. A cost that nobody stated is an estimate, never nothing, and the estimate is replaced by the supplier's own figure once that can be read.
   For: [an unknown cost is estimated, and failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [unknown is never zero](../../../docs/system/financial-integrity.md#invariants).
 - **IMJ-P4** **Paid work is not thrown away.** A short disturbance loses no image that was paid for.
@@ -71,7 +71,7 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 
 ### The job and its consumer
 
-**The job and its consumer.** Carries SP-212 to SP-214.
+Carries SP-212 to SP-214.
 
 - **IMJ-1** `imageJobs.open` records one job in the consumer's own transaction, after the consumer has opened its Usage operation: the operation, the consumer's key, the consumer's opaque subject id, the route (the key of the generator that will run it) and the job's deadline.
   Without it, a crash could leave a request for which no image is ever made. (for IMJ-P5)
@@ -92,7 +92,7 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 
 ### Submission
 
-**Submission.** Carries SP-214 and SP-215.
+Carries SP-214 and SP-215.
 
 - **IMJ-10** The job reserves its quote under its own execution in a Usage attempt keyed by the job. (for IMJ-P2)
 - **IMJ-11** If the reservation is refused, the job ends as `not_reserved` with nothing held. (for IMJ-P2, IMJ-P5)
@@ -116,7 +116,7 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 
 ### Waiting
 
-**Waiting.** Carries SP-214.
+Carries SP-214.
 
 - **IMJ-24** Each step answers what the Workflow does next, so the Workflow holds no rule: `submit`, `poll` with the poll delay, `cancel`, `finish` with how the job ended, or `end`. (for IMJ-P10)
 - **IMJ-25** The poll delay is a quarter of a second for a scripted job and five seconds otherwise.
@@ -133,7 +133,7 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 
 ### Settlement and storage
 
-**Settlement and storage.** Carries SP-214 and SP-216.
+Carries SP-214 and SP-216.
 
 - **IMJ-32** A job that may have been submitted is settled once, when it ends: at the exact cost the supplier states, as reported, zero included. (for IMJ-P3)
 - **IMJ-33** If the supplier states no exact cost, a job that may have been submitted is settled at its quote, the amount reserved, as an estimate. (for IMJ-P3)
@@ -154,7 +154,7 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 
 ### Finishing and reading
 
-**Finishing and reading.** Carries SP-216 and SP-218.
+Carries SP-216 and SP-218.
 
 - **IMJ-44** When, in the finish transaction, `admit` answers `continue`, Usage says that delivery is clear and the stored image is recorded, the job calls `finish(delivered)` and closes the operation delivered. (for IMJ-P6)
 - **IMJ-45** On `stop`, or a delivery not clear, the finish transaction closes the operation failed and calls `finish(failed, reason)`. (for IMJ-P5, IMJ-P6)
@@ -177,7 +177,7 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 
 ### Disposal and recovery
 
-**Disposal and recovery.** Carries SP-116, SP-218 and SP-221.
+Carries SP-116, SP-218 and SP-221.
 
 - **IMJ-57** `imageJobs.queueDisposals(tx, jobIds)` queues, in the consumer's transaction and with no finance lock, the stored image and provider job of each listed job that reached the provider. (for IMJ-P7)
 - **IMJ-58** A stored image has at most one queued disposal, and it holds only the job id (which names the stored image), the provider request id, the route, and its queueing and last attempt times: no subject, account or text. (for IMJ-P8)
@@ -196,7 +196,7 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 
 ### The Workflow
 
-**The Workflow.** Carries SP-214, SP-215 and SP-221. Temporal runs a job's steps, so that they go on after the process that runs them is restarted.
+Carries SP-214, SP-215 and SP-221. Temporal runs a job's steps, so that they go on after the process that runs them is restarted.
 
 - **IMJ-68** `imageJobWorkflow` of `./workflows` is given only a job's id and runs the job's steps as their answers name them (IMJ-24): authorization, submission, a status read after each poll delay on a durable timer, cancellation and finish.
   Without it, every consumer would write that order again, and could send or pay twice. (for IMJ-P5, IMJ-P10)

@@ -295,7 +295,7 @@ The schema is `modelCall` in [`src/db/index.ts`](src/db/index.ts). Its privacy i
 - Giving back what was held for a call that was reserved and never came to its send: [Usage](../../commerce/usage/REQUIREMENTS.md) does it when the consumer closes the operation (USG-199).
 - Working out what a request costs at most, and what a reply cost: [Models](../models/REQUIREMENTS.md).
 - Starting recovery and cost correction: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
-- Paid image jobs: [Image Jobs](../image-jobs/REQUIREMENTS.md).
+- Funded calls that are neither one synchronous model step; a paid image job is [Image Jobs'](../image-jobs/REQUIREMENTS.md).
 - Persistence of tool effects: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57).
 
 ## Open questions

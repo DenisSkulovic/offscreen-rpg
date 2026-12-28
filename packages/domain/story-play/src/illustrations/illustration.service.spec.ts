@@ -408,7 +408,7 @@ const PENDING = [
   { jobId: 'job-two', subject: 'two' },
 ];
 
-it('SP-221: Model Execution is asked to start the pending jobs of Story Play up to the row limit, each under its illustration', async () => {
+it('SP-221: Image Jobs is asked to start the pending jobs of Story Play up to the row limit, each under its illustration', async () => {
   const over = serviceOver(serverOf({}).db, { jobs: { pending: PENDING } });
   const { signal } = new AbortController();
   await over.records.startPending({ rows: 7, signal }, (job) =>

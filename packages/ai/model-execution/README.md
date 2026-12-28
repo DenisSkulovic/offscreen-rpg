@@ -24,7 +24,7 @@ A crash between settlement and `onResult` loses the unused proposals of a cancel
 ## Development
 
 ```sh
-pnpm --filter @offscreen/model-execution build typecheck lint test
+pnpm --filter @offscreen/model-execution build typecheck lint test:unit
 pnpm test:integration --filter=@offscreen/model-execution
 ```
 
