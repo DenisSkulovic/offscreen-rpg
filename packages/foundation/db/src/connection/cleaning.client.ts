@@ -36,16 +36,22 @@ export class CleaningClient extends Client {
     const [asked, ...rest] = args;
     if (typeof asked === 'object' && asked !== null) {
       // A submittable, such as a `Query` or a cursor, is told of a failure by `handleError`.
-      if ('handleError' in asked && isListener(asked.handleError)) {
+      if ('handleError' in asked && this.isListener(asked.handleError)) {
         this.cleanHandler(asked, asked.handleError);
         return args;
       }
-      if ('callback' in asked && isListener(asked.callback)) {
+      if ('callback' in asked && this.isListener(asked.callback)) {
         const callback = this.cleanCallback(asked.callback);
         return [{ ...asked, callback }, ...rest];
       }
     }
-    return args.map((arg) => (isListener(arg) ? this.cleanCallback(arg) : arg));
+    return args.map((arg) =>
+      this.isListener(arg) ? this.cleanCallback(arg) : arg,
+    );
+  }
+
+  private isListener(value: unknown): value is Listener {
+    return typeof value === 'function';
   }
 
   private cleanHandler(submittable: object, handle: Listener): void {
@@ -70,8 +76,4 @@ export class CleaningClient extends Client {
   private clean(error: unknown): Error {
     return cleanStatementError(error, this.keepRaised);
   }
-}
-
-function isListener(value: unknown): value is Listener {
-  return typeof value === 'function';
 }
