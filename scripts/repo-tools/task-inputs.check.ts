@@ -14,6 +14,7 @@ const taskSchema = z.object({
   command: z.string(),
   directory: z.string(),
   inputs: z.record(z.string(), z.unknown()),
+  dependencies: z.array(z.string()).default([]),
 });
 const dryRunSchema = z.object({ tasks: z.array(taskSchema) });
 const manifestSchema = z.object({ scripts: z.object({ build: z.string() }) });
@@ -31,6 +32,11 @@ const dryRun: unknown = JSON.parse(
       'typecheck',
       'lint',
       'test:unit',
+      'test:integration',
+      'test:integration:infra',
+      'test:integration:tools',
+      'test:e2e',
+      'test:e2e:root',
       '--dry=json',
     ],
     {
@@ -78,7 +84,8 @@ test('a task that reads its unit’s documentation keeps it as an input', () => 
 // tools and the package manager, is already in Turbo's global hash.
 test('the root manifest is not an input of a unit’s task, so editing a root script misses no cache', () => {
   const manifest = path.resolve('package.json');
-  const offending = tasks.flatMap((task) =>
+  const ofUnits = tasks.filter(({ taskId }) => !taskId.startsWith('//'));
+  const offending = ofUnits.flatMap((task) =>
     Object.keys(task.inputs)
       .filter((file) => path.resolve(task.directory, file) === manifest)
       .map((file) => `${task.taskId}: ${file}`),
@@ -119,6 +126,73 @@ test('Markdown below a unit’s top level, such as a test fixture, stays a test 
     .filter(({ task, file }) => !(file in task.inputs))
     .map(({ task, file }) => `${task.taskId}: ${file}`);
   assert.deepEqual(missing, []);
+});
+
+// CI leaves out a suite whose inputs are the same as on `main`, so a file that a suite reads outside
+// its unit, and that no build of a dependency covers, is one of them.
+const MIGRATIONS = 'tools/db-migrations/migrations/meta/_journal.json';
+const SERVICES = 'scripts/test-services.sh';
+const STARTERS = 'content/starter/releases.json';
+const READ_OUTSIDE = new Map([
+  ['@offscreen/usage#test:integration', [MIGRATIONS, SERVICES]],
+  [
+    '@offscreen/story-play#test:integration',
+    [MIGRATIONS, 'infra/platform/observability/dev/collector.yaml'],
+  ],
+  [
+    '@offscreen/api#test:integration',
+    [STARTERS, 'packages/domain/story-play/test/fixtures/harness.ts'],
+  ],
+  [
+    '@offscreen/web#test:e2e',
+    [
+      MIGRATIONS,
+      SERVICES,
+      STARTERS,
+      'infra/development/scripted-route.json',
+      'packages/commerce/billing/test/fixtures/fake-stripe.ts',
+    ],
+  ],
+  ['//#test:integration:infra', ['infra/development/redis.conf']],
+  ['//#test:e2e:root', ['scripts/dev.sh']],
+  // Its lint cases stand beside the manifest of every unit.
+  [
+    '//#test:integration:tools',
+    ['scripts/lint', 'oxlint.config.ts', 'packages/web/billing/package.json'],
+  ],
+]);
+
+test('a suite’s inputs include what it reads outside its unit', () => {
+  const missing = [...READ_OUTSIDE].flatMap(([taskId, files]) => {
+    const task = tasks.find((candidate) => candidate.taskId === taskId);
+    assert.ok(task, `${taskId} exists`);
+    const inputs = Object.keys(task.inputs).map((file) =>
+      path.relative('.', path.resolve(task.directory, file)),
+    );
+    return files
+      .filter((file) => !inputs.some((input) => input.startsWith(file)))
+      .map((file) => `${taskId}: ${file}`);
+  });
+  assert.deepEqual(missing, []);
+});
+
+// These run what others built; the build of db-migrations has the migrations as inputs.
+const NEEDS_BUILT = new Map([
+  ['@offscreen/web#test:e2e', ['api', 'web', 'worker']],
+  ['//#test:integration:infra', ['api', 'db-migrations']],
+  ['//#test:e2e:root', ['api', 'db-migrations', 'web']],
+  ['//#test:integration:tools', ['config']],
+]);
+
+test('a suite that runs what other units built depends on their builds', () => {
+  for (const [taskId, units] of NEEDS_BUILT) {
+    const task = tasks.find((candidate) => candidate.taskId === taskId);
+    assert.deepEqual(
+      [...(task?.dependencies ?? [])].sort(),
+      units.map((unit) => `@offscreen/${unit}#build`),
+      taskId,
+    );
+  }
 });
 
 // The TypeScript project a build compiles: the one its script names with -p, the one next.config
