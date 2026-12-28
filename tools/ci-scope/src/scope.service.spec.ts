@@ -73,6 +73,27 @@ test('CIS-3 a base that cannot be read reaches every suite and says why', () => 
   assert.equal(decision.fallback, reason);
 });
 
+test.each(['readChangedFiles', 'checkOutBase'] as const)(
+  'CIS-3 every suite is reached when %s fails',
+  (failing) => {
+    const reason = new Error('no parent');
+    const git = {
+      readChangedFiles: () => '',
+      checkOutBase: () => undefined,
+      [failing]: () => {
+        throw reason;
+      },
+    };
+    const service = new ScopeService(
+      { readTasks: () => [task(USAGE, 'new')] },
+      git,
+    );
+    const { reached, fallback } = service.decide(false);
+    assert.deepEqual(reached, [USAGE]);
+    assert.equal(fallback, reason);
+  },
+);
+
 test('CIS-3 a revision that cannot be read fails', () => {
   const service = new ScopeService(
     {

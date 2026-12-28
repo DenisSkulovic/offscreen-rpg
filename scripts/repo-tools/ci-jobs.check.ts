@@ -184,6 +184,17 @@ test('the job that decides installs only what it runs, without the store of all 
       'task-cache': 'false',
     },
   );
+  const setup = readFileSync('.github/actions/setup/action.yml', 'utf8');
+  assert.ok(
+    setup.includes(
+      "cache: ${{ inputs.only-dependencies != 'true' && 'pnpm' || '' }}",
+    ),
+  );
+  assert.ok(
+    setup.includes(
+      `run: pnpm install --frozen-lockfile \${{ inputs.only-dependencies == 'true' && '--prod' || '' }} \${{ inputs.filter && format('--filter "{0}"', inputs.filter) || '' }}\n`,
+    ),
+  );
 });
 
 test('every workflow starts on a pull request, on a push to main and by hand, and one follows them', () => {
