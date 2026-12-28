@@ -25,7 +25,14 @@ test('AD-65 a change’s transaction is bounded to 5 s before its body runs', as
     return Promise.resolve('done');
   });
   assert.deepEqual(answer, { kind: 'committed', value: 'done' });
-  assert.equal(before.at(-1), "set local transaction_timeout = '5s'");
+  // Lifting the connection's own limit first: a shorter one set over it is ignored (DB-77).
+  const [lift, bound] = usage.statements.slice(
+    before.length - 2,
+    before.length,
+  );
+  assert.equal(lift?.text, 'set local transaction_timeout = 0');
+  assert.ok(bound?.text.includes("set_config('transaction_timeout'"));
+  assert.deepEqual(bound?.values, ['5000']);
   assert.deepEqual(usage.control(), ['begin', 'commit']);
 });
 

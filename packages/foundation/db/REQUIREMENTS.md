@@ -16,7 +16,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
   For: [commits](../../../docs/system/data-integrity.md#invariants), [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Usage](../../commerce/usage/REQUIREMENTS.md) (USG-256), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-82).
 - **DB-P2** **Private words and passwords stay out of errors and logs.** In a running program, no error and no output of this package holds a value that a caller stores or asks for, or a password. That the error of a failed statement can still hold such a value is a defect.
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Document Collections](../../platform/document-collections/REQUIREMENTS.md#open-questions).
-- **DB-P3** **Nobody waits for the database without end.** Waiting for a free connection and for an answer each has a limit. When the database is busy or gone, the caller gets an error, a broken connection is not used again, and the program goes on and finds the database again when it is back. Three gaps are left: the address of the database can switch the limits off, a change of the structure waits for good when the server disappears, and a whole group of changes has no limit yet.
+- **DB-P3** **Nobody waits for the database without end.** Waiting for a free connection, waiting for an answer and a whole group of changes each has a limit. When the database is busy or gone, the caller gets an error, a broken connection is not used again, and the program goes on and finds the database again when it is back.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [readiness checks are bounded](../../../docs/system/observability-and-operability.md#health), [the API](../../../apps/api/REQUIREMENTS.md) (API-55).
 - **DB-P4** **The structure of the data changes only as it was reviewed.** The reviewed changes are made in their order, all that are due or none, by the one login meant for it and in exactly the database that was named. Whatever is not as expected stops the run before it changes anything.
   For: [schema changes](../../../docs/system/compatibility-and-delivery.md#schema-changes), [applied history is never rewritten](../../../docs/system/compatibility-and-delivery.md#invariants), [separate identities](../../../docs/system/security-boundaries.md#secrets-and-credentials), [the release's migration step](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-7).
@@ -31,19 +31,19 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 
 ### Offers
 
-| Name                                                                   | Kind      | Statements                                                     |
-| ---------------------------------------------------------------------- | --------- | -------------------------------------------------------------- |
-| `readDatabaseConfig`                                                   | function  | DB-1, DB-2, DB-42, DB-72                                       |
-| `createDatabase`                                                       | function  | DB-3 to DB-6, DB-8 to DB-17, DB-43, DB-67, DB-68, DB-71, DB-74 |
-| `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                   |
-| `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70                            |
-| `MigrationService`, `MigrationTarget`                                  | types     | DB-18, DB-45                                                   |
-| `migrate <folder>`                                                     | command   | DB-31, DB-32                                                   |
-| `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                   |
-| `storedRows`, `storedRow`                                              | functions | DB-50, DB-63, DB-65                                            |
-| `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-45, DB-47                                                   |
-| `createTestDatabase`                                                   | function  | DB-52 to DB-60, DB-73, DB-75                                   |
-| `TestDatabase`                                                         | type      | DB-58                                                          |
+| Name                                                                   | Kind      | Statements                                                                   |
+| ---------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `readDatabaseConfig`                                                   | function  | DB-1, DB-2, DB-42, DB-72, DB-78                                              |
+| `createDatabase`                                                       | function  | DB-3 to DB-6, DB-8 to DB-17, DB-43, DB-67, DB-68, DB-71, DB-74, DB-76, DB-77 |
+| `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                                 |
+| `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70, DB-79                                   |
+| `MigrationService`, `MigrationTarget`                                  | types     | DB-18, DB-45                                                                 |
+| `migrate <folder>`                                                     | command   | DB-31, DB-32                                                                 |
+| `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                                 |
+| `storedRows`, `storedRow`                                              | functions | DB-50, DB-63, DB-65                                                          |
+| `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-45, DB-47                                                                 |
+| `createTestDatabase`                                                   | function  | DB-52 to DB-60, DB-73, DB-75                                                 |
+| `TestDatabase`                                                         | type      | DB-58                                                                        |
 
 ### Errors
 
@@ -53,6 +53,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `Error` of the pool                               | No connection was free, or could be made, in time | Nothing: nothing was sent                                          | DB-39, DB-71               |
 | Drizzle's error of a statement, with its cause    | The server refused it, or the connection failed   | Nothing by a refused statement; unknown when the connection failed | DB-10, DB-67, DB-68, DB-71 |
 | The server's cancellation error                   | A statement ran longer than the statement timeout | Nothing by that statement                                          | DB-4                       |
+| The server's end of the connection                | A transaction ran longer than its limit           | Nothing; unknown when it was ending in a commit                    | DB-76                      |
 | `Error` of `checkConnection`                      | The database did not answer in time               | Nothing                                                            | DB-6                       |
 | Drizzle's `TransactionRollbackError`              | The server answered the commit with a rollback    | Nothing                                                            | DB-13                      |
 | `MigrationRefusedError`, with `reason`            | A check of the folder, history or target failed   | Nothing                                                            | DB-20                      |
@@ -70,6 +71,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `DB_CONNECT_TIMEOUT_MS`                  | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
 | `DB_STATEMENT_TIMEOUT_MS`                | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
 | `DB_IDLE_TRANSACTION_TIMEOUT_MS`         | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_TRANSACTION_TIMEOUT_MS`              | No                       | `readDatabaseConfig`                        | DB-1, DB-2, DB-76        |
 | `DB_MIGRATE_EXPECTED_DATABASE`           | For `migrate`            | the `migrate` command                       | DB-31                    |
 | `DB_MIGRATE_EXPECTED_ROLE`               | For `migrate`            | the `migrate` command                       | DB-31                    |
 | The folder of the history (the argument) | For `migrate`            | the `migrate` command                       | DB-31                    |
@@ -86,9 +88,10 @@ The interface specification is `DatabaseConfig` in [`src/connection/database-con
 
 - **DB-1** `readDatabaseConfig(env, applicationName)` returns the connection settings from `DATABASE_URL` and the optional pool and timeout variables; an optional variable that is unset takes its policy default. (for DB-P6)
 - **DB-2** If `DATABASE_URL` is not a `postgres:` or `postgresql:` URL that names a host and a database, or an optional variable is not a whole number within its range, the call throws an error that names the invalid variables and contains none of their values. (for DB-P2, DB-P6)
-- **DB-72** If `DATABASE_URL` carries a parameter other than its TLS settings, the call throws the error of DB-2. (not built)
-  Until it is built, DB-4, DB-10 and DB-42 hold only for a URL without such a parameter.
-  Without it, a parameter could switch the time limits off or lead to another server. (for DB-P3, DB-P6)
+- **DB-72** If `DATABASE_URL` carries a parameter other than `sslmode`, `sslrootcert`, `sslcert` or `sslkey`, the call throws the error of DB-2.
+  Without it, a parameter could change or switch off a time limit, or lead to another server. (for DB-P3, DB-P6)
+- **DB-78** The error of DB-72 names each such parameter and never a value.
+  Where a name is not plain letters and underscores, or an `@` follows the `?`, it names none, because that text may be a piece of the password. (for DB-P2, DB-P6)
 
 ### Connection pool
 
@@ -109,6 +112,11 @@ Constrained by [bounded work](../../../docs/system/performance-and-capacity.md#r
 - **DB-10** If a connection stops answering during any query, the query rejects within the statement timeout plus the margin named under [Bounds](#bounds), and in `checkConnection()` within the probe deadline.
   The connection is discarded, not returned to the pool, and the next query outside its transaction uses another one. (for DB-P3)
 - **DB-42** When the host passes `applicationName` to `readDatabaseConfig`, every pooled connection reports it to the server as its application name, so the server's session list shows which process holds each connection. (for DB-P5)
+- **DB-76** Every transaction of a pooled connection, a statement outside one included, runs under the configured transaction limit.
+  When it is exceeded, the server ends the connection, the call rejects without success, and the next query uses another connection.
+  Without it, many short steps could hold locks for any time. (for DB-P3)
+- **DB-77** While a transaction runs under DB-76, a shorter limit that its caller sets takes effect only after the caller first sets the limit to 0.
+  Without it, a caller would rely on a limit that the server ignores. (for DB-P3)
 - **DB-43** A pooled connection is closed and replaced once it has been open longer than the maximum connection lifetime.
   A connection in use is closed only when it is released, never during a query or transaction.
   Without it, a program could stay connected to a server that another has replaced, and fail until it is restarted. (for DB-P3)
@@ -232,9 +240,9 @@ The entries of the package's export map are the contract consumers import.
 
 ## Services
 
-| Service            | Responsible for                                                                                                                | Statements                                 | May call | Not its job                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | -------- | ------------------------------------------------------------------ |
-| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70 | none     | The pool and client that serve a process, or generating migrations |
+| Service            | Responsible for                                                                                                                | Statements                                        | May call | Not its job                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | -------- | ------------------------------------------------------------------ |
+| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70, DB-79 | none     | The pool and client that serve a process, or generating migrations |
 
 The other statements hold for the package as a whole: the pool, the transactions, the stub, the test database and the public surface are clients, rules and types; no production code runs the last three.
 
@@ -254,7 +262,7 @@ Paths are relative to `src/`.
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `index.ts`                                  | The package's public names (DB-45)                                                                                                                               | Anything of the other exports: `migrations/index.ts`, `testing/index.ts`, `test-database/index.ts`       |
 | `connection/database-config.schema.ts`      | The environment schema with defaults and ranges, and `DatabaseConfig`                                                                                            | Building the settings: `connection/database-config.rules.ts`                                             |
-| `connection/database-config.rules.ts`       | `readDatabaseConfig`: the settings from the environment, or the refusal that names variables (DB-1, DB-2, DB-42, DB-72)                                          | The pool: `connection/database.client.ts`                                                                |
+| `connection/database-config.rules.ts`       | `readDatabaseConfig`: the settings from the environment, or the refusal that names variables (DB-1, DB-2, DB-42, DB-72, DB-76, DB-78)                            | The pool: `connection/database.client.ts`                                                                |
 | `connection/database.client.ts`             | `DatabaseClient`: the pool, the native client, the probe and the close; the types `Database`, `Db`, `Tx`, `Executor` (DB-3 to DB-17, DB-67, DB-68, DB-71, DB-74) | Reading the environment: `connection/database-config.rules.ts`                                           |
 | `connection/database.module.ts`             | `createDatabase`                                                                                                                                                 | Pool behavior: `connection/database.client.ts`                                                           |
 | `migrations/index.ts`                       | The `./migrate` export                                                                                                                                           | The wiring: `migrations/migration.module.ts`                                                             |
@@ -310,7 +318,10 @@ Paths are relative to `src/`.
 - **DB-74** **Limit:** if a connection stops answering inside a transaction, the transaction rejects at most the time of DB-10 after its callback has failed, because the rollback waits for an answer as well. (for DB-P3)
 - **DB-41** **Limit:** a migration run bounds its connection attempt, each statement, idle time in a transaction and each wait for a table lock; a migration that exceeds a bound fails the run.
   Without it, a migration that waits for a table would hold up everybody who uses that table. (for DB-P3)
-- **DB-70** **Limit:** if the server stops answering during a migration run, the run fails within the bound of a statement plus the margin named below, and as unconfirmed once applying began, because the server may still commit (DB-30). (not built) (for DB-P3)
+- **DB-70** **Limit:** if the server stops answering during a migration run, each statement waiting for it, the rollback included, fails within the bound of a statement plus the margin named below.
+  The run then fails, as unconfirmed once applying began, because the server may still commit (DB-30). (for DB-P3)
+- **DB-79** **Limit:** if the server stops answering after the last answer of a migration run, the run ends within the bound of a connection attempt, with the outcome it already had.
+  Without it, a finished run would never say how it ended. (for DB-P3, DB-P5)
 - **Policy:** pool size and timeouts: the defaults and ranges in [`src/connection/database-config.schema.ts`](src/connection/database-config.schema.ts); the margin after the statement timeout and the maximum connection lifetime: `QUERY_DEADLINE_MARGIN_MS` and `MAX_LIFETIME_SECONDS` in [`src/connection/database-config.rules.ts`](src/connection/database-config.rules.ts); the probe deadline: `PROBE_TIMEOUT_MS` in [`src/connection/database.client.ts`](src/connection/database.client.ts); migration run bounds: `MIGRATION_SETTINGS` in [`src/migrations/migrator.client.ts`](src/migrations/migrator.client.ts) and `LOCK_TIMEOUT` in [`src/migrations/target-database.repository.ts`](src/migrations/target-database.repository.ts).
 
 ## Best effort
@@ -319,18 +330,18 @@ None: the package starts no work whose loss it hides from its caller.
 
 ## Concerns
 
-| Concern                   | Answer                                                              |
-| ------------------------- | ------------------------------------------------------------------- |
-| Authorization             | DB-23, DB-24, DB-52                                                 |
-| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                             |
-| Secrets and personal data | DB-2, DB-32, DB-38, DB-67                                           |
-| Concurrent calls          | DB-25, DB-39, DB-53                                                 |
-| Repetition and retry      | DB-8, DB-18, DB-37                                                  |
-| A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74 |
-| Atomicity                 | DB-11, DB-14, DB-19                                                 |
-| Retention and erasure     | DB-34, DB-60                                                        |
-| Telemetry                 | DB-9, DB-38, DB-42                                                  |
-| Paid or external calls    | None: PostgreSQL is part of the deployment and no call is paid.     |
+| Concern                   | Answer                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| Authorization             | DB-23, DB-24, DB-52                                                               |
+| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                                           |
+| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78                                                  |
+| Concurrent calls          | DB-25, DB-39, DB-53                                                               |
+| Repetition and retry      | DB-8, DB-18, DB-37                                                                |
+| A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76, DB-79 |
+| Atomicity                 | DB-11, DB-14, DB-19                                                               |
+| Retention and erasure     | DB-34, DB-60                                                                      |
+| Telemetry                 | DB-9, DB-38, DB-42                                                                |
+| Paid or external calls    | None: PostgreSQL is part of the deployment and no call is paid.                   |
 
 ## Not required
 
@@ -355,8 +366,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** the error of a failed statement can hold the private text that a caller stores, for every package that runs SQL. Drizzle writes all parameters into its message, its stack and a list of its own, also when nothing could be sent. The server's error below it can quote a value in its message, a whole row in its detail and a piece of the text in its context. An unconfirmed migration run wraps the same error. The API and the Worker write no such error to their logs. Decides: the tech lead, how. Waits: DB-P2, DB-67.
 - **Defect:** the server writes the same texts to its own log ([PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#open-questions)).
 - **Defect:** the version before cannot be brought back once a migration was applied. Its run finds more migrations in the database than it knows and refuses (DB-26), a failed migration step [stops the rollout](../../../infra/kubernetes/REQUIREMENTS.md#required-behavior) (KUB-17), and so the faulty version keeps running. The [runbook](../../../docs/runbooks/release/roll-back.md#impact) expects the opposite. Recommended, as Flyway does: where both know a migration, it must be the same; the run then changes nothing, succeeds, and says in a line of its own that the database is ahead. The runbook goes on asking a person to confirm that the later migrations only add, because the old version cannot tell. This changes the system's guarantee of an [exact history](../../../docs/system/compatibility-and-delivery.md#schema-changes) first, and KUB-19, which expects the build's own last migration. Decides: the owner approves the changed guarantee. Waits: DB-26, DB-29, DB-32.
-- **Defect:** a migration run waits for good when the server disappears without closing the connection, because only the server watches the time of a statement. In the release the Job is ended after 5 minutes; elsewhere nothing ends it. Target: a limit of its own, 60 seconds plus the margin. Decides: the tech lead, how. Waits: DB-P3, DB-70.
-- **Defect:** the address of the database can switch the limits off. Its parameters win over the settings of this package, so `statement_timeout=0` or `query_timeout=0` in it leaves a query without a limit, and another `host` or `application_name` is taken as well. Target: like a migration run (DB-22), `readDatabaseConfig` accepts the TLS settings; the name is not among them, because the program gives it (DB-42). Decides: the tech lead, how. Waits: DB-P3, DB-4, DB-10, DB-42, DB-72.
 
 ### Questions for the owner
 
@@ -365,7 +374,6 @@ One approval is needed: the changed guarantee of an exact history, which is the 
 ### For the tech lead to find out
 
 - **Needs clarification:** how many connections does each program need? 5 is a first value, not a measured one, and the Worker runs up to 20 activities on them. The driver's [guide](https://node-postgres.com/guides/pool-sizing) calls its default of 10 usually fine, and asks that all pools of all instances together stay well below the server's limit. Recommended: keep 5 until callers are seen waiting (DB-9) at the [design load](../../../docs/system/performance-and-capacity.md#design-load), then try 10; and write the sum over all programs, doubled for a rollout, beside the limit of 100 in the release. Decides: the tech lead. Waits: DB-39's policy values.
-- **Needs clarification:** what limits a whole transaction? Each statement and each pause has a limit, but many short ones together can hold locks for any time; [Usage](../../commerce/usage/REQUIREMENTS.md#open-questions) asks the same. Recommended: PostgreSQL's own [`transaction_timeout`](https://www.postgresql.org/docs/18/runtime-config-client.html). It has to be longer than the limits of a statement and of a pause, and it ends the whole connection. The driver has no setting for it, so it is given with the options of the connection or when one opens. Decides: the tech lead, with the longest transaction measured. Waits: DB-P3, DB-4.
 - **Needs clarification:** how does a large table get a new index while people write to it? The rest is [settled](../../../.agents/rules/stack-data.md#migrations): rows are moved outside the migration, and a rule for a large table is added in one release and checked in the next. But PostgreSQL's way to [build an index without stopping writes](https://www.postgresql.org/docs/18/sql-createindex.html) cannot run in a transaction, and all migrations that are due run in one (DB-19). Recommended: build it in a separate step before the release, and let the migration only confirm it. Decides: the tech lead, before the first such index. Waits: DB-19.
 - **Needs clarification:** may one stolen login open everything? The API, the Worker and the billing repair share one login, so whoever takes over one of them can read what all of them can, the sessions included. The system asks that a compromise of one process [exposes only the secrets its role needs](../../../docs/system/security-boundaries.md#invariants), and this one login opens more than any of the three needs. A new table is open to that login in full unless its migration takes rights away. Recommended: a login for each program, before people from outside use the product. Its place is the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) (PG-4, PG-17). Decides: the tech lead.
 - **Needs clarification:** what does a person see when no connection is free? The API answers `500` `internal_error`, because the error has no code (API-43), although trying again later is right. Recommended: once DB-71 is built, the API answers `503` `unavailable` (API-46), without saying that nothing was done, because an earlier step of the same request may have been. Decides: the tech lead. Waits: DB-71.

@@ -7,6 +7,8 @@ export interface DatabaseConfig {
   readonly statement_timeout: number;
   readonly idle_in_transaction_session_timeout: number;
   readonly query_timeout: number;
+  /** Startup parameters of every connection, for a setting the driver has no name for. */
+  readonly options: string;
   readonly idleTimeoutMillis: number;
   readonly maxLifetimeSeconds: number;
   readonly application_name?: string;
@@ -37,4 +39,7 @@ export const databaseEnvSchema = z.object({
   DB_IDLE_TRANSACTION_TIMEOUT_MS: digits
     .pipe(z.number().int().min(1).max(300_000))
     .prefault('10000'),
+  DB_TRANSACTION_TIMEOUT_MS: digits
+    .pipe(z.number().int().min(1).max(300_000))
+    .prefault('60000'),
 });
