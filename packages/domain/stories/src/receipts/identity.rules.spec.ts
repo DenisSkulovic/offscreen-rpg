@@ -124,3 +124,30 @@ test('STY-30 an operation is the same only when both its digest and its intent a
   assert.equal(sameIntent(kept, { intent: 'other', digest: 'd' }), false);
   assert.equal(sameIntent(kept, { intent: 'i', digest: 'other' }), false);
 });
+
+test('STY-53 a receipt stored before a storyteller prompt existed still matches the same request, and one that names a prompt conflicts', () => {
+  // A create-story intent exactly as it was stored then.
+  const stored =
+    '{"action":"create-story","actor":"alice","input":{"direction":"Begin at dawn.","profile":"default","references":[],"title":"A story"},"v":2}';
+  const kept = { intent: stored, digest: intentDigest(stored) };
+  const input = {
+    title: 'A story',
+    profile: 'default',
+    direction: 'Begin at dawn.',
+    references: [],
+    storytellerPrompt: undefined,
+  };
+  const request = (changed: object) => {
+    const intent = requestIntent(
+      'create-story',
+      { userId: 'alice' },
+      { ...input, ...changed },
+    );
+    return { intent, digest: intentDigest(intent) };
+  };
+  assert.equal(sameIntent(kept, request({})), true);
+  assert.equal(
+    sameIntent(kept, request({ storytellerPrompt: 'Like a pirate.' })),
+    false,
+  );
+});

@@ -1,7 +1,7 @@
 import { profilePinSchema } from '@offscreen/storyteller';
 import { profileBodySchema } from '@offscreen/storyteller/schemas';
 import { z } from 'zod';
-import { STORY_LIMITS } from '../schemas/stories.schema.js';
+import { STORY_LIMITS, STORY_LIST_LIMITS } from '../schemas/stories.types.js';
 import { wellFormed, wellFormedScalar } from './well-formed.rules.js';
 
 export const keySchema = z
@@ -82,4 +82,10 @@ export const actorSchema = z.strictObject({
     .min(1)
     .max(256)
     .refine(wellFormed, { error: 'userId must be well formed, without NUL' }),
+});
+
+/** A page of a member's list; the cursor is opaque. */
+export const listStoriesSchema = z.strictObject({
+  cursor: z.string().min(1).max(STORY_LIST_LIMITS.cursorChars).optional(),
+  limit: z.int().min(1).max(STORY_LIST_LIMITS.maxPage).optional(),
 });

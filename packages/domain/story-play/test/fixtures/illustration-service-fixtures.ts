@@ -1,7 +1,8 @@
 // Fakes of what the illustration services take: access, the image job's records, the host behind a
 // real host client, and the package's real repository over a scripted database.
 import type { Db, Tx } from '@offscreen/db';
-import { IllustrationRepository } from '../../src/illustrations/illustration.repository.js';
+import { IllustrationPassageRepository } from '../../src/illustrations/illustration-passage.repository.js';
+import { IllustrationRepository } from '../../src/illustrations/passage-illustration/illustration.repository.js';
 import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import { Refused } from '../../src/story/story-play.errors.js';
 import { StoryHostClient } from '../../src/story/story-host.client.js';
@@ -38,6 +39,8 @@ export function fakeAccess(db: Db, options: AccessOptions = {}) {
 
 export const recordsOver = (db: Db) =>
   new IllustrationRepository(db, () => NOW);
+
+export const passagesOver = () => new IllustrationPassageRepository();
 
 export interface JobsOptions {
   /** False: the composition offers no illustration. */

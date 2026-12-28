@@ -10,8 +10,8 @@ import type {
   ProjectionRepository,
   SubscriptionRow,
 } from './projection.repository.js';
-import { projectionOwner } from './projection.rules.js';
-import type { ProjectionOwner } from './projection.rules.js';
+import { offerPriceError, projectionOwner } from './projection.rules.js';
+import type { OfferAtStripe, ProjectionOwner } from './projection.rules.js';
 import type { SyncOutcome } from './projection.types.js';
 
 /** What a Stripe object says about whom it belongs to. */
@@ -26,11 +26,14 @@ interface OwnedObject {
  * taken before the read orders the writes, so an earlier sync never overwrites a later one (BIL-18).
  */
 export class ProjectionService {
+  /** The product of the offer's Price, once Stripe has answered with it; it never changes (BIL-159). */
+  private offerProductId: string | undefined;
+
   constructor(
     private readonly db: Db,
     private readonly projections: ProjectionRepository,
     private readonly stripe: BillingStripeClient,
-    /** The Price that is the membership offer (BIL-93). */
+    /** The Price the offer sells now; its product is the membership offer (BIL-93). */
     private readonly offerPriceId: string,
     private readonly clock: () => Date,
   ) {}
@@ -97,12 +100,13 @@ export class ProjectionService {
     if (!('userId' in owner)) {
       return owner.outcome;
     }
+    const offer = await this.readOffer(subscription);
     await this.projections.saveSubscription(
       this.db,
       toSubscriptionRow(
         subscription,
         { userId: owner.userId, ticket, syncedAt: this.clock() },
-        this.offerPriceId,
+        offer,
       ),
     );
     const invoice = subscription.latest_invoice;
@@ -110,6 +114,28 @@ export class ProjectionService {
       await this.writeInvoice(invoice, ticket);
     }
     return 'synced';
+  }
+
+  /** Asks Stripe for the offer's product only for a subscription at another Price (BIL-156, BIL-157). */
+  private async readOffer({
+    items,
+  }: Stripe.Subscription): Promise<OfferAtStripe> {
+    const priceId = this.offerPriceId;
+    const soldAt = items.data[0]?.price.id;
+    if (soldAt === undefined || soldAt === priceId) {
+      return { priceId };
+    }
+    this.offerProductId ??= await this.readOfferProduct();
+    return { priceId, productId: this.offerProductId };
+  }
+
+  private async readOfferProduct(): Promise<string | undefined> {
+    try {
+      const price = await this.stripe.readPrice(this.offerPriceId);
+      return idOf(price.product) ?? undefined;
+    } catch (error) {
+      throw offerPriceError(error);
+    }
   }
 
   private async writeInvoice(

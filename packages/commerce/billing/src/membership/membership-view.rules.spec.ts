@@ -187,7 +187,7 @@ test.each([
   },
 );
 
-test('BIL-22 an active subscription of another Price is no membership', () => {
+test('BIL-22 an active subscription of another product is no membership', () => {
   const facts = makeFacts({
     subscriptions: [makeSubscription({ offerId: null })],
   });
