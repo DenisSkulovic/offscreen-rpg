@@ -57,19 +57,20 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 ### Errors
 
-| Error                                  | Means                                                             | What changed                                     | Statements                                                 |
-| -------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
-| `Error` from `readAuthConfig`          | A setting is missing or invalid                                   | Nothing                                          | AN-2 to AN-5, AN-62, AN-63, AN-88                          |
-| 400 `SIGN_IN_PARAMETER_REFUSED`        | The start request chose an OAuth input itself                     | Nothing                                          | AN-8                                                       |
-| 400 `INVALID_REDIRECT_URL`             | A redirect URL cannot be sent as a header                         | Nothing                                          | AN-66                                                      |
-| 403                                    | The redirect URL, or the origin of a sign-out, is not trusted     | Nothing                                          | AN-9, AN-30                                                |
-| 302 with `error`                       | GitHub, the state or the provisioning refused the callback        | No session exists                                | AN-12 to AN-14, AN-49, AN-93, AN-96, AN-99, AN-100, AN-104 |
-| 503 `SIGN_OUT_UNAVAILABLE`             | The end of the session is not confirmed                           | Unknown: the session may still stand             | AN-28                                                      |
-| A rejection of `auth.handler`          | A failure without a refusal of its own                            | No response, and possibly a user without session | AN-15, AN-16                                               |
-| `unauthenticated`                      | No valid session stands behind the request                        | Nothing                                          | AN-18                                                      |
-| `unavailable`                          | The identity store cannot answer                                  | Nothing                                          | AN-19                                                      |
-| `missing`, `malformed`, `changed`      | The caller's tag is absent, unreadable or that of another session | Nothing                                          | AN-25, AN-74, AN-75                                        |
-| The database's own error, from `users` | The identity store cannot answer                                  | Nothing                                          | AN-34                                                      |
+| Error                                                                       | Means                                                             | What changed                                     | Statements                                                 |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
+| `Error` from `readAuthConfig`                                               | A setting is missing or invalid                                   | Nothing                                          | AN-2 to AN-5, AN-62, AN-63, AN-88                          |
+| 400 `SIGN_IN_PARAMETER_REFUSED`                                             | The start request chose an OAuth input itself                     | Nothing                                          | AN-8                                                       |
+| 400 `INVALID_REDIRECT_URL`                                                  | A redirect URL cannot be sent as a header                         | Nothing                                          | AN-66                                                      |
+| 403                                                                         | The redirect URL, or the origin of a sign-out, is not trusted     | Nothing                                          | AN-9, AN-30                                                |
+| 302 with `error`                                                            | GitHub, the state or the provisioning refused the callback        | No session exists                                | AN-12 to AN-14, AN-49, AN-93, AN-96, AN-99, AN-100, AN-104 |
+| 503 `SIGN_OUT_UNAVAILABLE`                                                  | The end of the session is not confirmed                           | Unknown: the session may still stand             | AN-28                                                      |
+| 428 `OWNER_TAG_MISSING`, 400 `OWNER_TAG_MALFORMED`, 409 `OWNER_TAG_CHANGED` | The sign-out does not carry the tag of its session                | Nothing                                          | AN-94                                                      |
+| A rejection of `auth.handler`                                               | A failure without a refusal of its own                            | No response, and possibly a user without session | AN-15, AN-16                                               |
+| `unauthenticated`                                                           | No valid session stands behind the request                        | Nothing                                          | AN-18                                                      |
+| `unavailable`                                                               | The identity store cannot answer                                  | Nothing                                          | AN-19                                                      |
+| `missing`, `malformed`, `changed`                                           | The caller's tag is absent, unreadable or that of another session | Nothing                                          | AN-25, AN-74, AN-75                                        |
+| The database's own error, from `users`                                      | The identity store cannot answer                                  | Nothing                                          | AN-34                                                      |
 
 ### Configuration
 
@@ -196,7 +197,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-30** If a sign-out with a cookie comes from an untrusted origin or names no origin, it is refused with 403.
   Nothing is revoked or cleared.
   Without it, any other website could sign people out. (for AN-P4)
-- **AN-94** If a sign-out with a valid session carries no tag, a malformed one or that of another session, it is refused.
+- **AN-94** If a sign-out with a valid session carries no owner tag, it is refused with 428 `OWNER_TAG_MISSING`; a malformed or repeated one with 400 `OWNER_TAG_MALFORMED`; that of another session with 409 `OWNER_TAG_CHANGED`.
   Nothing is revoked or cleared. (not built)
   Without it, an old page would sign out the person who has signed in since. (for AN-P5)
 
@@ -394,3 +395,4 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Needs clarification:** can a person see where they are signed in, and end those sessions? Whoever loses a computer cannot end the session on it, and it goes on for up to seven days. No page asks for it; GitHub and others offer it. Recommended: "sign out everywhere" on the account page, first in the product page on [settings](../../../docs/product/experience/settings.md). Decides: the tech lead proposes the page, the owner approves it. Waits: AN-29, AN-68.
 - **Needs clarification:** what are the client address and the browser's name kept for with each session, and the address of the GitHub picture with each user? Nobody reads any of them. Recommended: do not store the picture, and store the other two only once a person can see a list of their sessions. Decides: the tech lead. Waits: AN-89, AN-91.
 - **Needs clarification:** what goes wrong when a request for no summary at all asks the database first? The answer is the same empty list (AN-31). Recommended: drop it. Decides: the tech lead. Waits: AN-77.
+- **Needs clarification:** an answer to a sign-out that arrives after a newer sign-in clears the cookie that the browser then holds. The newer session stands, but the person has to sign in again. Recommended: accept it, since it needs a sign-in to overtake an answer and nobody else gets in. Decides: the tech lead. Waits: AN-P4.
