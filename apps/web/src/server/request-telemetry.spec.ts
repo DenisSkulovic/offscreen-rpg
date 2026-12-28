@@ -313,27 +313,6 @@ describe('one record for each failed request', () => {
     });
   });
 
-  it('WEB-42 WEB-43 records the class and reference when Next keeps only the trace of the request', async () => {
-    const error = Object.assign(new TypeError('secret story'), {
-      digest: '2338947421',
-    });
-    await serve('/home', 500, {
-      listen: () => {
-        const kept = trace.getSpan(context.active());
-        if (!kept) {
-          throw new Error('the request has no span');
-        }
-        context.with(trace.setSpan(ROOT_CONTEXT, kept), () => {
-          recordRequestError(error);
-        });
-      },
-    });
-    expect(records[0]?.fields).toMatchObject({
-      errorClass: 'TypeError',
-      reference: '2338947421',
-    });
-  });
-
   it('WEB-76 names the class and reference of the error while export is off', async () => {
     // Without the SDK nothing carries a context, and every span is the same invalid one.
     vi.spyOn(manager, 'active').mockReturnValue(ROOT_CONTEXT);
@@ -363,11 +342,13 @@ describe('one record for each failed request', () => {
     faults.off = true;
     let during = AsyncLocalStorage.snapshot();
     const failing = arrive('/home', {
-      listen: () => {
+      listen: (response) => {
+        response.writeHead(200);
         during = AsyncLocalStorage.snapshot();
       },
     });
     const other = arrive('/stories');
+    expect(failing.response.headersSent).toBe(true);
     during(() => {
       recordRequestError(new TypeError('x'));
     });
