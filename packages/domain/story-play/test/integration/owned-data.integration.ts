@@ -419,3 +419,51 @@ describe('the words in the rows', () => {
     }
   });
 });
+
+describe('the words of a living story', () => {
+  /** Exactly the change an erasure makes of each column (SP-318). */
+  const emptyings = {
+    passage:
+      "update story_passage set title = '', options = '[]', at_hand = '[]' where story_id = $1",
+    capture: `update story_step set capture = jsonb_set(capture, '{references}', (
+        select coalesce(jsonb_agg(jsonb_set(r.value, '{alias}', '""') order by r.n), '[]')
+        from jsonb_array_elements(capture -> 'references') with ordinality as r(value, n)))
+      where story_id = $1`,
+  };
+
+  it('SP-345 SP-161 the database refuses to empty a passage or a reference name exactly as an erasure would', async () => {
+    const owner = await h.participant();
+    const reference = await h.referenceLibrary(owner, 'Old maps');
+    await reference.publish('world/old.md', 'Old lore.');
+    const { storyId } = granted(
+      await h.play.start(owner, {
+        clientKey: randomUUID(),
+        mode: 'scripted',
+        maximum: h.policy.opening.scripted.cap,
+        prompt: 'A river that runs uphill.',
+        references: [reference.libraryId],
+      }),
+    );
+    const kept = 'world/river.md';
+    const storyteller = h.storyteller([
+      tools(call('write_file', { path: kept, content: 'Uphill.' })),
+      ...submitting({
+        title: 'The river',
+        publish: [{ file: kept, path: kept }],
+        atHand: [kept],
+      }),
+    ]);
+    assert.equal(
+      (await h.runAttempt(lastAttempt(), storyteller)).state,
+      'published',
+    );
+
+    for (const [column, emptying] of Object.entries(emptyings)) {
+      await assert.rejects(
+        h.exec(emptying, [storyId]),
+        /only as an erasure/,
+        column,
+      );
+    }
+  });
+});

@@ -43,6 +43,51 @@ const OWN_TABLES: ReadonlySet<string> = new Set(
   ].map((table) => `public.${table}`),
 );
 
+/**
+ * Every column of those tables that could hold words. An erasure empties the first kind; the
+ * second holds only codes, ids, digests and names of ours. A new column fails the case until it
+ * is classified here.
+ */
+const TEXT_COLUMNS = {
+  emptied: [
+    'story_attempt.proposal',
+    'story_passage.at_hand',
+    'story_passage.options',
+    'story_passage.title',
+    'story_step.capture',
+    'story_workspace_revision.path',
+  ],
+  wordless: [
+    'agent_tool_call.effect_key',
+    'agent_tool_call.input_digest',
+    'agent_tool_call.state',
+    'agent_tool_call.tool',
+    'story_attempt.actor_id',
+    'story_attempt.execution_ref',
+    'story_attempt.failure_reason',
+    'story_attempt.state',
+    'story_choice.actor_id',
+    'story_illustration.actor_id',
+    'story_illustration.failure',
+    'story_illustration.state',
+    'story_inspection_audit.developer_id',
+    'story_inspection_audit.subject',
+    'story_setting.mode',
+    'story_step.kind',
+    'story_workspace_revision.tool_call_key',
+  ],
+};
+
+async function listTextColumns(): Promise<string[]> {
+  const rows = await h.rows<{ column: string }>(
+    `select table_name || '.' || column_name as column from information_schema.columns
+      where table_schema = 'public' and table_name = any($1)
+        and data_type in ('text', 'character varying', 'character', 'json', 'jsonb', 'ARRAY', 'bytea')`,
+    [[...OWN_TABLES].map((table) => table.slice('public.'.length))],
+  );
+  return rows.map((row) => row.column).sort();
+}
+
 /** Which planted words a row of Story Play holds, as `kind in table`. */
 async function findWords(
   words: Readonly<Record<string, string>>,
@@ -153,6 +198,13 @@ describe('erasing a story', () => {
     for (const content of [passage, scratch]) {
       assert.deepEqual(await tablesContaining(h, content), []);
     }
+  });
+
+  it('SP-318 knows of every column that could hold words whether an erasure empties it', async () => {
+    assert.deepEqual(
+      await listTextColumns(),
+      [...TEXT_COLUMNS.emptied, ...TEXT_COLUMNS.wordless].sort(),
+    );
   });
 
   it('SP-318 leaves no title, option, path, name of a reference or proposal of the story in a row of Story Play', async () => {

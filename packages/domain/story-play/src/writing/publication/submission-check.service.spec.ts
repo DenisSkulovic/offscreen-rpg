@@ -13,6 +13,7 @@ import {
   stubbed,
   type Case,
 } from '../../../test/fixtures/publication-stubs.js';
+import { StoryErased } from '../../story/story-play.errors.js';
 import { SubmissionCheckService } from './submission-check.service.js';
 
 const HELD = '00000000-0000-4000-8000-0000000000b1';
@@ -155,6 +156,28 @@ it('SP-61 SP-193 a file named with a leading slash or "./" is read at its worksp
     );
     assert.ok(texts.passage.length > 0);
   }
+});
+
+it('SP-204 a file that is gone because the story was erased meanwhile reads as erased', async () => {
+  // The erasure gave the files other paths after the sealed proposal was read.
+  const check = checkOver({ held: ['another-path'], erased: true });
+  await assert.rejects(
+    check.readProposalTexts(
+      { id: 'step', storyId: STORY },
+      { ...proposal, passage: { file: 'keeper.md' } },
+    ),
+    StoryErased,
+  );
+});
+
+it('SP-174 SP-204 a sealed file that cannot be read fails without its path', async () => {
+  await assert.rejects(
+    checkOver({ held: [] }).readProposalTexts(
+      { id: 'step', storyId: STORY },
+      { ...proposal, passage: { file: 'keeper.md' } },
+    ),
+    (error: Error) => !error.message.includes('keeper'),
+  );
 });
 
 // The whole refusal of several kinds of problem at once: what is named, in which order, and which

@@ -31,3 +31,24 @@ it('SP-318 each table that holds words is emptied for that story alone, in the e
     assert.ok(update.values.includes(STORY));
   }
 });
+
+it('SP-318 the workspace is found through the story’s steps, which are indexed, not by reading every revision', async () => {
+  const { db, statements } = scriptedDatabase(
+    TABLES.map((table) => ({
+      statement: new RegExp(`update ${table}\\b`),
+      values: [STORY],
+    })),
+  );
+
+  await db.transaction((tx) =>
+    new StoryWordsRepository().eraseScope(tx, STORY),
+  );
+
+  const workspace = statements.find((s) =>
+    s.text.includes('story_workspace_revision'),
+  );
+  assert.match(
+    workspace?.text.replace(/\s+/g, ' ') ?? '',
+    /step_id in \(select id from story_step where story_id = \$1\)/,
+  );
+});
