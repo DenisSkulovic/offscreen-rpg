@@ -1,3 +1,4 @@
+import { LiveListeners } from '@offscreen/cache';
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { LibraryReadingService } from '@offscreen/library';
@@ -6,7 +7,6 @@ import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Refusal, Result } from '../../story/story-play.types.js';
 import { readsById } from '../../story/stored-text.rules.js';
-import { LiveListeners } from '../listeners/live-listeners.state.js';
 import { listTextIds, toInspectionSteps } from './inspection-step.mapper.js';
 import type { InspectionRepository } from './inspection.repository.js';
 import type {

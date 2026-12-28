@@ -1,6 +1,7 @@
-import { LiveListener, type ListenerInput } from './live-listener.state.js';
+import { LiveListener } from './live-listener.state.js';
+import type { ListenerInput } from './live-listener.state.js';
 
-/** The open listeners of one service in this process. */
+/** The open listeners of one consumer in this process. */
 export class LiveListeners<T> {
   private readonly all = new Set<LiveListener<T>>();
 
