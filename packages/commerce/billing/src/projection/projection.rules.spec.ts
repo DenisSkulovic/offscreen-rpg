@@ -19,7 +19,12 @@ function makeSubscription(
     ended_at: null,
     latest_invoice: null,
     items: {
-      data: [{ price: { id: 'price_1' }, current_period_end: PERIOD_END }],
+      data: [
+        {
+          price: { id: 'price_1', product: 'prod_1' },
+          current_period_end: PERIOD_END,
+        },
+      ],
     },
     ...changes,
   };
@@ -90,7 +95,7 @@ test('BIL-16 BIL-145 a subscription is kept as Stripe says it is', () => {
     latest_invoice: 'in_1',
   });
 
-  const facts = subscriptionFacts(subscription, 'price_1');
+  const facts = subscriptionFacts(subscription, { priceId: 'price_1' });
 
   expect(facts).toStrictEqual({
     stripePriceId: 'price_1',
@@ -109,7 +114,7 @@ test('BIL-16 what a subscription does not have is kept as none', () => {
     items: { data: [] },
   });
 
-  const facts = subscriptionFacts(subscription, 'price_1');
+  const facts = subscriptionFacts(subscription, { priceId: 'price_1' });
 
   expect(facts).toStrictEqual({
     stripePriceId: null,
@@ -123,12 +128,25 @@ test('BIL-16 what a subscription does not have is kept as none', () => {
 });
 
 test.each([
-  { price: 'price_1', offerId: 'membership-monthly' },
-  { price: 'price_2', offerId: null },
+  {
+    sells: 'its Price',
+    offer: { priceId: 'price_1' },
+    offerId: 'membership-monthly',
+  },
+  {
+    sells: 'a newer Price of its product',
+    offer: { priceId: 'price_2', productId: 'prod_1' },
+    offerId: 'membership-monthly',
+  },
+  {
+    sells: 'a Price of another product',
+    offer: { priceId: 'price_2', productId: 'prod_2' },
+    offerId: null,
+  },
 ])(
-  'BIL-93 a subscription of price_1 has the offer $offerId when the offer sells $price',
-  ({ price, offerId }) => {
-    const facts = subscriptionFacts(makeSubscription(), price);
+  'BIL-93 a subscription of price_1 has the offer $offerId when the offer sells $sells',
+  ({ offer, offerId }) => {
+    const facts = subscriptionFacts(makeSubscription(), offer);
 
     expect(facts.offerId).toBe(offerId);
   },
@@ -158,7 +176,7 @@ test.each([
       cancel_at: cancelAt,
     });
 
-    const facts = subscriptionFacts(subscription, 'price_1');
+    const facts = subscriptionFacts(subscription, { priceId: 'price_1' });
 
     expect(facts.cancelAtPeriodEnd).toBe(ends);
   },

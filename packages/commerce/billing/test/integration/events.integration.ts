@@ -2,7 +2,7 @@
 import { sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import { ago, openWorld } from '../fixtures/billing-world.js';
-import { SECRET } from '../fixtures/facts.js';
+import { PRICE, SECRET } from '../fixtures/facts.js';
 
 test('BIL-20 BIL-22 BIL-91 a completed Checkout Session succeeds its operation and makes the account a member', async () => {
   const world = await openWorld();
@@ -16,6 +16,38 @@ test('BIL-20 BIL-22 BIL-91 a completed Checkout Session succeeds its operation a
   ]);
   const { membership } = await world.membership.readBilling(userId);
   expect(membership).toBe('member');
+});
+
+test("BIL-22 BIL-93 a membership bought at an earlier Price of the offer's product still counts", async () => {
+  const world = await openWorld();
+  world.fake.prices.set('price_earlier', world.fake.productOf(PRICE));
+  const { userId, subscription } = await world.subscribe();
+  Object.assign(subscription.items.data[0]?.price ?? {}, {
+    id: 'price_earlier',
+  });
+
+  await world.deliver('customer.subscription.updated', subscription);
+
+  const { membership } = await world.membership.readBilling(userId);
+  expect(membership).toBe('member');
+});
+
+test('BIL-158 an event is not gone because Stripe lacks the Price of the offer', async () => {
+  const world = await openWorld();
+  const { subscription } = await world.subscribe();
+  Object.assign(subscription.items.data[0]?.price ?? {}, {
+    id: 'price_earlier',
+  });
+  world.fake.prices.set(PRICE, null);
+  const id = await world.store('customer.subscription.updated', subscription);
+
+  const processed = await world.stripeEvents.processEvent(id);
+
+  expect(processed).toStrictEqual({
+    kind: 'failed',
+    code: 'membership_price_missing',
+  });
+  expect(await world.readEvent(id)).toMatchObject({ processedAt: null });
 });
 
 test('BIL-13 BIL-80 two deliveries of one event at once store it once, and both are accepted', async () => {
