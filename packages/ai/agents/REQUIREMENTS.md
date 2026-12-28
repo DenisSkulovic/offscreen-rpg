@@ -134,7 +134,8 @@ Constrained by [model tools and agent execution](../../../docs/system/security-b
 The interface specification is the types that [`src/turn/index.ts`](src/turn/index.ts) exports.
 A turn is the work on one task. It goes in steps: in each, the model gives an answer or proposes a batch of tool calls. The terminal says what finishes the work: a text, an object, or an accepted call of one tool, the submission.
 
-- **AGT-1** When a turn is taken, it resolves to one outcome with one code of `TurnCode`, whatever the model answers and whatever the ports that generate a step or run a tool answer. A port that throws is the one exception (AGT-18).
+- **AGT-1** When a turn is taken, it resolves to one outcome with one code of `TurnCode`, whatever the model answers and whatever the ports that generate a step or run a tool answer.
+  A port that throws is the one exception (AGT-18).
   The caller's clock and its answer about cancellation are plain reads, and must not throw. (for AGT-P1)
 - **AGT-2** If a limit of the task is missing, unknown, no safe whole number, or outside its range, the turn ends with `invalid-admission`.
   Only `textReminders` may be missing, and `submissionAttempts` is 1 to 3; both exist only under a tool terminal.
