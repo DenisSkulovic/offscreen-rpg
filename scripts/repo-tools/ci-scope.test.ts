@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { jobsFor, reachedBy } from './ci-scope.ts';
+import { changesCi, jobsFor, reachedBy } from './ci-scope.ts';
 
 const before = {
   '@offscreen/usage#test:integration': 'a',
@@ -26,6 +26,16 @@ test('a suite with other inputs, and one the base does not have, is reached', ()
 
 test('without anything to compare with, every suite is reached', () => {
   assert.deepEqual(reachedBy({}, before), Object.keys(before));
+});
+
+test.each([
+  ['.github/workflows/docs.yml', true],
+  ['.github/actions/setup/action.yml', true],
+  ['scripts/repo-tools/ci-scope.ts', true],
+  ['scripts/repo-tools/ci-scope.test.ts', false],
+  ['docs/.github/workflows/docs.yml', false],
+])('a change of %s starts everything: %s', (file, all) => {
+  assert.equal(changesCi(`README.md\n${file}\n`), all);
 });
 
 test('each job runs only the units that are reached, and a new unit is never left out', () => {

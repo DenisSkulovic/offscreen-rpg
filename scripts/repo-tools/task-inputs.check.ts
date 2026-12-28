@@ -130,26 +130,30 @@ test('Markdown below a unit’s top level, such as a test fixture, stays a test 
 
 // CI leaves out a suite whose inputs are the same as on `main`, so a file that a suite reads outside
 // its unit, and that no build of a dependency covers, is one of them.
-const MIGRATIONS = 'tools/db-migrations/migrations/meta/_journal.json';
-const SERVICES = 'scripts/test-services.sh';
-const STARTERS = 'content/starter/releases.json';
+const EVERY_UNIT_READS = [
+  'tools/db-migrations/migrations/meta/_journal.json',
+  'scripts/test-services.sh',
+  'content/starter/releases.json',
+  'content/storyteller/',
+  'infra/development/admin-allowance-grants.sql',
+  'infra/development/scripted-route.json',
+  'infra/platform/observability/dev/collector.yaml',
+];
 const READ_OUTSIDE = new Map([
-  ['@offscreen/usage#test:integration', [MIGRATIONS, SERVICES]],
-  [
-    '@offscreen/story-play#test:integration',
-    [MIGRATIONS, 'infra/platform/observability/dev/collector.yaml'],
-  ],
+  ...tasks
+    .filter(({ taskId }) => /^@.*#test:(?:integration|e2e)$/u.test(taskId))
+    .map(({ taskId }) => [taskId, EVERY_UNIT_READS] as const),
   [
     '@offscreen/api#test:integration',
-    [STARTERS, 'packages/domain/story-play/test/fixtures/harness.ts'],
+    [
+      ...EVERY_UNIT_READS,
+      'packages/domain/story-play/test/fixtures/harness.ts',
+    ],
   ],
   [
     '@offscreen/web#test:e2e',
     [
-      MIGRATIONS,
-      SERVICES,
-      STARTERS,
-      'infra/development/scripted-route.json',
+      ...EVERY_UNIT_READS,
       'packages/commerce/billing/test/fixtures/fake-stripe.ts',
     ],
   ],
