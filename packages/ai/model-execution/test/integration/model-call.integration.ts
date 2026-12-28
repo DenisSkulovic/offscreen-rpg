@@ -10,7 +10,7 @@ import {
   runModelCall,
   settleOpenCalls,
 } from '../fixtures/services.js';
-import { ModelCallUnacknowledged } from '../../src/calls/record/model-call.errors.js';
+import { ModelCallUnacknowledged } from '../../src/record/model-call.errors.js';
 import {
   attemptsOf,
   callInput,

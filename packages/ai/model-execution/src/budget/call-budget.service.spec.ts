@@ -19,9 +19,9 @@ import {
   seededAttempt,
   setOf,
   type Options,
-} from '../../../test/fixtures/call-world.js';
+} from '../../test/fixtures/call-world.js';
 import { CallBudgetService } from './call-budget.service.js';
-import { CallTelemetryClient } from '../../telemetry/call-telemetry.client.js';
+import { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { CallTraceState } from '../record/call-trace.state.js';
 import {

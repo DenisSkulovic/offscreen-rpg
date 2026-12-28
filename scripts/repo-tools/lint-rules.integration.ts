@@ -117,8 +117,8 @@ describe.concurrent('settling an attempt in Model Execution', () => {
     ]);
   });
 
-  test('calls/budget/call-budget.service.ts may settle an attempt', async () => {
-    expect(await refusals('calls/budget/call-budget.service.ts')).toEqual([]);
+  test('budget/call-budget.service.ts may settle an attempt', async () => {
+    expect(await refusals('budget/call-budget.service.ts')).toEqual([]);
   });
 
   test('the package keeps the checks every TypeScript file has', async () => {
