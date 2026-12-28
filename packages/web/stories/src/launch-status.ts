@@ -55,6 +55,22 @@ export function toAnnouncement(
   return `${ANNOUNCEMENT[state.state]}${toStepSentence(state)}`;
 }
 
+const TITLES = {
+  playable: 'Your story is ready · Storyhand',
+  failed: 'The opening of your story failed · Storyhand',
+} as const;
+
+/** The tab's title once a start has ended; a failure read before a failed read is not named (STW-93). */
+export function toTitle(
+  state: StartState | undefined,
+  failed: boolean,
+): string | null {
+  if (state?.state === 'playable') {
+    return TITLES.playable;
+  }
+  return state?.state === 'failed' && !failed ? TITLES.failed : null;
+}
+
 /** A check is offered until an answer settles the start, so it stays while it is pressed (STW-30). */
 export function offersCheck(state: StartState | undefined, failed: boolean) {
   return failed || !state || state.state === 'not_found';
