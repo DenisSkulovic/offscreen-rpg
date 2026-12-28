@@ -42,83 +42,83 @@ Consumers: `@offscreen/model-execution` (each model call, its cost and the readi
 
 The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSettingsSchema`, `toModelRoute` and `ModelSettings`; `@offscreen/models/execution` with the rest; and `@offscreen/models/package.json`.
 
-| Name                                 | Kind     | Statements                                           |
-| ------------------------------------ | -------- | ---------------------------------------------------- |
-| `modelSettingsSchema`                | schema   | MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183 |
-| `toModelRoute`                       | function | MOD-182                                              |
-| `ModelSettings`                      | type     | MOD-179, MOD-183                                     |
-| `createModelServices`                | function | MOD-1, MOD-78, MOD-146, MOD-181                      |
-| `steps.prepareWire`                  | method   | MOD-7, MOD-47, MOD-48, MOD-89, MOD-92, MOD-177       |
-| `steps.invoke`                       | method   | MOD-11, MOD-12, MOD-13, MOD-17, MOD-18, MOD-21       |
-| `charges.resolveCharge`              | method   | MOD-22, MOD-24, MOD-73, MOD-74, MOD-133              |
-| `charges.supplier`                   | value    | MOD-38                                               |
-| `quote`                              | method   | MOD-39, MOD-63, MOD-64, MOD-158                      |
-| `route`, `prices`, `maxOutputTokens` | values   | MOD-78, MOD-182                                      |
-| `decideCharge`                       | function | MOD-42, MOD-66, MOD-67, MOD-69, MOD-70, MOD-178      |
-| `TransportRefusedError`              | class    | MOD-2, MOD-43, MOD-148, MOD-149                      |
-| `ModelServicesConfig`                | type     | MOD-1, MOD-78                                        |
-| `ModelServices`                      | type     | MOD-78                                               |
-| `StepInvocationService`              | type     | MOD-7, MOD-11, MOD-79                                |
-| `ChargeRecordService`                | type     | MOD-22, MOD-38                                       |
-| `WireScript`                         | type     | MOD-45                                               |
-| `GenerationScript`                   | type     | MOD-22, MOD-133                                      |
-| `StepRequest`                        | type     | MOD-77                                               |
-| `StepTimeout`                        | type     | MOD-126                                              |
-| `InvokeContext`                      | type     | MOD-3, MOD-20, MOD-32, MOD-57                        |
-| `PreparedWire`                       | type     | MOD-7, MOD-89, MOD-177                               |
-| `StepOutcome`                        | type     | MOD-17, MOD-18, MOD-27                               |
-| `StepEvidence`                       | type     | MOD-21, MOD-41, MOD-88, MOD-121, MOD-123             |
-| `StepTokens`                         | type     | MOD-19, MOD-41                                       |
-| `UnitPrices`                         | type     | MOD-157, MOD-164                                     |
-| `SupplierReply`                      | type     | MOD-42                                               |
-| `Charge`                             | type     | MOD-42                                               |
-| `ChargedCall`                        | type     | MOD-22, MOD-73, MOD-132                              |
-| `ChargeRecord`                       | type     | MOD-22, MOD-73, MOD-74                               |
-| `package.json`                       | manifest | MOD-34                                               |
+| Name                                 | Kind     | Statements                                                    |
+| ------------------------------------ | -------- | ------------------------------------------------------------- |
+| `modelSettingsSchema`                | schema   | MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183, MOD-187 |
+| `toModelRoute`                       | function | MOD-182                                                       |
+| `ModelSettings`                      | type     | MOD-179, MOD-183                                              |
+| `createModelServices`                | function | MOD-1, MOD-78, MOD-146, MOD-181                               |
+| `steps.prepareWire`                  | method   | MOD-7, MOD-47, MOD-48, MOD-89, MOD-92, MOD-177                |
+| `steps.invoke`                       | method   | MOD-11, MOD-12, MOD-13, MOD-17, MOD-18, MOD-21                |
+| `charges.resolveCharge`              | method   | MOD-22, MOD-24, MOD-73, MOD-74, MOD-133                       |
+| `charges.supplier`                   | value    | MOD-38                                                        |
+| `quote`                              | method   | MOD-39, MOD-63, MOD-64, MOD-158                               |
+| `route`, `prices`, `maxOutputTokens` | values   | MOD-78, MOD-182                                               |
+| `decideCharge`                       | function | MOD-42, MOD-66, MOD-67, MOD-69, MOD-70, MOD-178               |
+| `TransportRefusedError`              | class    | MOD-2, MOD-43, MOD-148, MOD-149                               |
+| `ModelServicesConfig`                | type     | MOD-1, MOD-78                                                 |
+| `ModelServices`                      | type     | MOD-78                                                        |
+| `StepInvocationService`              | type     | MOD-7, MOD-11, MOD-79                                         |
+| `ChargeRecordService`                | type     | MOD-22, MOD-38                                                |
+| `WireScript`                         | type     | MOD-45                                                        |
+| `GenerationScript`                   | type     | MOD-22, MOD-133                                               |
+| `StepRequest`                        | type     | MOD-77                                                        |
+| `StepTimeout`                        | type     | MOD-126                                                       |
+| `InvokeContext`                      | type     | MOD-3, MOD-20, MOD-32, MOD-57                                 |
+| `PreparedWire`                       | type     | MOD-7, MOD-89, MOD-177                                        |
+| `StepOutcome`                        | type     | MOD-17, MOD-18, MOD-27                                        |
+| `StepEvidence`                       | type     | MOD-21, MOD-41, MOD-88, MOD-121, MOD-123                      |
+| `StepTokens`                         | type     | MOD-19, MOD-41                                                |
+| `UnitPrices`                         | type     | MOD-157, MOD-164                                              |
+| `SupplierReply`                      | type     | MOD-42                                                        |
+| `Charge`                             | type     | MOD-42                                                        |
+| `ChargedCall`                        | type     | MOD-22, MOD-73, MOD-132                                       |
+| `ChargeRecord`                       | type     | MOD-22, MOD-73, MOD-74                                        |
+| `package.json`                       | manifest | MOD-34                                                        |
 
 ### Errors
 
 `modelSettingsSchema` refuses as a Zod schema does. `invoke` answers a result with a `kind` and a `code`, and `resolveCharge` answers a record; neither is thrown.
 
-| Error                                                                                                   | Means                                                                                                             | What changed                                                | Statements                                |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------- |
-| `ZodError`                                                                                              | `modelSettingsSchema` cannot use the settings                                                                     | Nothing                                                     | MOD-142, MOD-143, MOD-179, MOD-180        |
-| `TypeError`                                                                                             | `createModelServices` cannot use the transport, or the settings name another supplier                             | Nothing; no service is made                                 | MOD-1, MOD-146, MOD-181                   |
-| `TransportRefusedError` with `url`, `method` or `request_size`                                          | `prepareWire`: the request may not be sent                                                                        | Nothing is sent                                             | MOD-2, MOD-148, MOD-149                   |
-| The SDK's error, or `Error` `wire not captured`                                                         | `prepareWire`: the request cannot be serialized                                                                   | Nothing is sent                                             | MOD-92                                    |
-| `refused`: `permit_refused`, `not_sent`                                                                 | The permit was refused, or never asked                                                                            | Nothing is sent                                             | MOD-17, MOD-43, MOD-114                   |
-| `refused`: `deadline_exhausted`                                                                         | The deadline passed before the send                                                                               | Nothing is sent                                             | MOD-57, MOD-111                           |
-| `cancelled`: `caller_abort`                                                                             | The caller's signal aborted                                                                                       | Nothing is sent, or possibly one; `possiblySent` says which | MOD-16, MOD-110                           |
-| `failed`: `deadline_exhausted`                                                                          | The deadline passed during the step                                                                               | Possibly sent once                                          | MOD-56                                    |
-| `failed`: `transient`, `native_error`                                                                   | The provider call failed, or its object did not parse, with a usable token total                                  | Possibly sent once; not retried                             | MOD-11, MOD-52                            |
-| `failed`: `unsupported_content`, `calls_on_stop`, `empty_answer`, `unexpected_finish`, `object_missing` | The reply is no acceptable answer                                                                                 | Possibly sent once                                          | MOD-14, MOD-52, MOD-105, MOD-106, MOD-107 |
-| `failed`: `invalid_call`, `invalid_input`, `duplicate_call_id`, `no_tool_calls`, `response_mismatch`    | The proposals are malformed                                                                                       | Possibly sent once                                          | MOD-53, MOD-100 to MOD-103, MOD-171       |
-| `failed`: `unsupported_response`, `unsupported_continuation_state`                                      | The reply carries state that is not accepted                                                                      | Possibly sent once                                          | MOD-15, MOD-108, MOD-109, MOD-170         |
-| `refused`: `final_only_proposal`                                                                        | A tool call in a step that offered no tools                                                                       | Possibly sent once                                          | MOD-55                                    |
-| `unknown`: `native_threw`, `native_hung`, `native_malformed`, `cleanup_unconfirmed`                     | What the send did cannot be told                                                                                  | Possibly sent once                                          | MOD-18, MOD-115                           |
-| `unknown`: `quantity_invalid`                                                                           | The reply is not accepted and gave no usable token total: most provider failures and most stops during the stream | Possibly sent once                                          | MOD-116                                   |
-| Record `unavailable`, with a fixed code                                                                 | The supplier's record gives no cost                                                                               | Nothing                                                     | MOD-31, MOD-74, MOD-81, MOD-133           |
-| Record `other_identity`: `model`, `host`                                                                | The record names another model or host                                                                            | Nothing; its cost is not taken                              | MOD-73, MOD-132                           |
+| Error                                                                                                   | Means                                                                                                             | What changed                                                | Statements                                  |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------- |
+| `ZodError`                                                                                              | `modelSettingsSchema` cannot use the settings                                                                     | Nothing                                                     | MOD-142, MOD-143, MOD-179, MOD-180, MOD-187 |
+| `TypeError`                                                                                             | `createModelServices` cannot use the transport, or the settings name another supplier                             | Nothing; no service is made                                 | MOD-1, MOD-146, MOD-181                     |
+| `TransportRefusedError` with `url`, `method` or `request_size`                                          | `prepareWire`: the request may not be sent                                                                        | Nothing is sent                                             | MOD-2, MOD-148, MOD-149                     |
+| The SDK's error, or `Error` `wire not captured`                                                         | `prepareWire`: the request cannot be serialized                                                                   | Nothing is sent                                             | MOD-92                                      |
+| `refused`: `permit_refused`, `not_sent`                                                                 | The permit was refused, or never asked                                                                            | Nothing is sent                                             | MOD-17, MOD-43, MOD-114                     |
+| `refused`: `deadline_exhausted`                                                                         | The deadline passed before the send                                                                               | Nothing is sent                                             | MOD-57, MOD-111                             |
+| `cancelled`: `caller_abort`                                                                             | The caller's signal aborted                                                                                       | Nothing is sent, or possibly one; `possiblySent` says which | MOD-16, MOD-110                             |
+| `failed`: `deadline_exhausted`                                                                          | The deadline passed during the step                                                                               | Possibly sent once                                          | MOD-56                                      |
+| `failed`: `transient`, `native_error`                                                                   | The provider call failed, or its object did not parse, with a usable token total                                  | Possibly sent once; not retried                             | MOD-11, MOD-52                              |
+| `failed`: `unsupported_content`, `calls_on_stop`, `empty_answer`, `unexpected_finish`, `object_missing` | The reply is no acceptable answer                                                                                 | Possibly sent once                                          | MOD-14, MOD-52, MOD-105, MOD-106, MOD-107   |
+| `failed`: `invalid_call`, `invalid_input`, `duplicate_call_id`, `no_tool_calls`, `response_mismatch`    | The proposals are malformed                                                                                       | Possibly sent once                                          | MOD-53, MOD-100 to MOD-103, MOD-171         |
+| `failed`: `unsupported_response`, `unsupported_continuation_state`                                      | The reply carries state that is not accepted                                                                      | Possibly sent once                                          | MOD-15, MOD-108, MOD-109, MOD-170           |
+| `refused`: `final_only_proposal`                                                                        | A tool call in a step that offered no tools                                                                       | Possibly sent once                                          | MOD-55                                      |
+| `unknown`: `native_threw`, `native_hung`, `native_malformed`, `cleanup_unconfirmed`                     | What the send did cannot be told                                                                                  | Possibly sent once                                          | MOD-18, MOD-115                             |
+| `unknown`: `quantity_invalid`                                                                           | The reply is not accepted and gave no usable token total: most provider failures and most stops during the stream | Possibly sent once                                          | MOD-116                                     |
+| Record `unavailable`, with a fixed code                                                                 | The supplier's record gives no cost                                                                               | Nothing                                                     | MOD-31, MOD-74, MOD-81, MOD-133             |
+| Record `other_identity`: `model`, `host`                                                                | The record names another model or host                                                                            | Nothing; its cost is not taken                              | MOD-73, MOD-132                             |
 
 ### Configuration
 
 The package reads no environment (MOD-28). These are the members of `ModelServicesConfig`. `createModelServices` takes `settings` that `modelSettingsSchema` has parsed, and does not check them again.
 
-| Setting                           | Required                      | Checked by                                   | Statements                         |
-| --------------------------------- | ----------------------------- | -------------------------------------------- | ---------------------------------- |
-| `settings.supplier`               | Yes                           | `modelSettingsSchema`, `createModelServices` | MOD-179, MOD-181                   |
-| `settings.providerId`, the host   | Yes                           | `modelSettingsSchema`                        | MOD-40, MOD-179                    |
-| `settings.modelId`                | Yes                           | `modelSettingsSchema`                        | MOD-8, MOD-179                     |
-| `settings.endpoint`               | Yes                           | `modelSettingsSchema`                        | MOD-2, MOD-142, MOD-143, MOD-179   |
-| `settings.unitPrices`             | Yes; that of cached input: no | `modelSettingsSchema`                        | MOD-157, MOD-164, MOD-179, MOD-180 |
-| `settings.maxOutputTokensPerStep` | Yes                           | `modelSettingsSchema`                        | MOD-39, MOD-179, MOD-180           |
-| `settings.maxInputTokensPerStep`  | No                            | `modelSettingsSchema`                        | MOD-63, MOD-158, MOD-180, MOD-183  |
-| `transport.kind`                  | Yes                           | `createModelServices`                        | MOD-1, MOD-38                      |
-| `transport.apiKey`                | Live only                     | Nothing                                      | MOD-6                              |
-| `transport.script`                | Scripted only                 | `ScriptedProviderClient`                     | MOD-45, MOD-146                    |
-| `transport.generation`            | No                            | Nothing                                      | MOD-22, MOD-133                    |
-| `cleanupMs`                       | No                            | Nothing                                      | MOD-30, MOD-80                     |
-| `timeout`                         | No                            | Nothing                                      | MOD-126                            |
+| Setting                           | Required                      | Checked by                                   | Statements                                |
+| --------------------------------- | ----------------------------- | -------------------------------------------- | ----------------------------------------- |
+| `settings.supplier`               | Yes                           | `modelSettingsSchema`, `createModelServices` | MOD-179, MOD-181                          |
+| `settings.providerId`, the host   | Yes                           | `modelSettingsSchema`                        | MOD-40, MOD-179                           |
+| `settings.modelId`                | Yes                           | `modelSettingsSchema`                        | MOD-8, MOD-179                            |
+| `settings.endpoint`               | Yes                           | `modelSettingsSchema`                        | MOD-2, MOD-142, MOD-143, MOD-179, MOD-187 |
+| `settings.unitPrices`             | Yes; that of cached input: no | `modelSettingsSchema`                        | MOD-157, MOD-164, MOD-179, MOD-180        |
+| `settings.maxOutputTokensPerStep` | Yes                           | `modelSettingsSchema`                        | MOD-39, MOD-179, MOD-180                  |
+| `settings.maxInputTokensPerStep`  | No                            | `modelSettingsSchema`                        | MOD-63, MOD-158, MOD-180, MOD-183         |
+| `transport.kind`                  | Yes                           | `createModelServices`                        | MOD-1, MOD-38                             |
+| `transport.apiKey`                | Live only                     | Nothing                                      | MOD-6                                     |
+| `transport.script`                | Scripted only                 | `ScriptedProviderClient`                     | MOD-45, MOD-146                           |
+| `transport.generation`            | No                            | Nothing                                      | MOD-22, MOD-133                           |
+| `cleanupMs`                       | No                            | Nothing                                      | MOD-30, MOD-80                            |
+| `timeout`                         | No                            | Nothing                                      | MOD-126                                   |
 
 ## Required behavior
 
@@ -134,6 +134,8 @@ A package that needs more beside them, such as a limit of its own on spending, a
 - **MOD-142** If the endpoint in a model's settings is not an HTTP or HTTPS URL, `modelSettingsSchema` refuses them. (for MOD-P11)
 - **MOD-143** If the endpoint in a model's settings, or the path in it, does not end with `/chat/completions`, `modelSettingsSchema` refuses them.
   Without it, those last words could be the host or the query, and every request would go to another path. (for MOD-P11)
+- **MOD-187** If the endpoint in a model's settings holds a user name, a password, a query or a fragment, `modelSettingsSchema` refuses them.
+  Without it, each send would fail and carry the password into the history of a Workflow, or the cost record would be read from a wrong address. (for MOD-P3, MOD-P11)
 - **MOD-183** The input limit in a model's settings is the most input tokens that its host accepts, as the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) says. (inspection)
   Without it, a message could cost more than was held for it. (for MOD-P4)
 - **MOD-182** `toModelRoute(settings)` names the source `llm`, the supplier and the model that the cost of the model's calls is booked under, and the host that carries them out.
@@ -393,7 +395,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 | `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177 | none     | Money: reserving, settling or stating a charge |
 | `ChargeRecordService`   | Reading what the supplier recorded a call cost               | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133                                                                                                              | none     | Deciding what to charge                        |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167 and MOD-178 to MOD-186. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167 and MOD-178 to MOD-187. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
 
 ## Files
 
@@ -410,7 +412,7 @@ Models is exactly these files ([what this section is](../../../.agents/rules/ser
 | File                                              | Its job                                                                                                                                                                                              | Must not hold                                                                                                                 |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `schemas/index.ts`                                | The public `@offscreen/models/schemas` entry (MOD-185, MOD-186)                                                                                                                                      | Declarations, which are `schemas/model-settings.schema.ts`                                                                    |
-| `schemas/model-settings.schema.ts`                | `modelSettingsSchema`, the settings and unit prices inferred from it, and the one endpoint path (MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183)                                               | What a consumer adds, such as its own limit on spending; the name of the calls, which is `schemas/model-route.rules.ts`       |
+| `schemas/model-settings.schema.ts`                | `modelSettingsSchema`, the settings and unit prices inferred from it, and the one endpoint path (MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183, MOD-187)                                      | What a consumer adds, such as its own limit on spending; the name of the calls, which is `schemas/model-route.rules.ts`       |
 | `schemas/model-route.rules.ts`                    | `toModelRoute`: what the calls of a model are booked under, and their host (MOD-182)                                                                                                                 | OpenRouter's routing, which is `execution/step/routing.rules.ts`                                                              |
 | `execution/index.ts`                              | The public `@offscreen/models/execution` entry (MOD-33)                                                                                                                                              | Wiring, which is `execution/models.module.ts`                                                                                 |
 | `execution/models.module.ts`                      | `createModelServices`: what one model's settings and transport give a caller, and the limits of size and time of every model (MOD-28, MOD-78)                                                        | What it applies: `execution/transport/transport.rules.ts`, `execution/step/quote.rules.ts`, `execution/step/routing.rules.ts` |
@@ -536,6 +538,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** a tool can be more than a description. One that brings its own function is run by the library during the call, and one of the supplier's own kind is passed on for the supplier to run, both before anybody has admitted the call. MOD-10 is then not kept. No caller sends such a tool today. The [system](../../../docs/system/security-boundaries.md#trust-boundaries) makes a tool call a proposal, never an effect. Target: Models refuses anything more than a description and schemas before the send, and [Agents](../agents/REQUIREMENTS.md#defects-to-fix) passes on nothing more. Decides: the tech lead, how. Waits: MOD-P6, MOD-10.
 - **Defect:** the cost of an answer passes through a rounded number before it is booked, where the [system](../../../docs/system/financial-integrity.md#invariants) wants the supplier's exact figure. The library that reads the reply turns it into one ([README](README.md#known-gaps)). Decides: the tech lead, how. Waits: MOD-26.
 - **Defect:** a complete answer whose block of token counts cannot be read is thrown away and counted as an estimate ([README](README.md#known-gaps)). No supplier is known to send one. Decides: the tech lead, how. Waits: MOD-173.
+- **Defect:** a model whose endpoint has a capital letter in its host, or names the standard port, such as `:443`, is accepted at the start, and then every send is refused. The request pin compares the text of the settings with the address as the request writes it. Target: such an address works, or it is refused at the start. Decides: the tech lead, how. Waits: MOD-P11, MOD-2.
 
 ### Questions for the owner
 
@@ -545,6 +548,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### For the tech lead to find out
 
+- **Needs clarification:** what is the event cap for? It is never reached: every part of a reply counts at least 14 bytes of metadata, so the cap on metadata, 2 MiB, stops a stream long before 200,000 parts. Measured with a scripted reply of one-character fragments of 57 bytes each: 46,595 fragments are answered and one more is stopped, so each counts about 45 bytes, although MOD-29 counts only non-text parts. Recommended: decide what each cap guards, then remove the event cap and say what metadata is. Decides: the tech lead. Waits: MOD-29.
 - **Needs clarification:** which price do the settings hold where a host asks more for a long message or at busy hours? [OpenRouter's page on models](https://openrouter.ai/docs/guides/overview/models) describes both, and does not say whether the highest price of a request (MOD-65) guards against them. With the ordinary price, too little would be held. Recommended: the settings hold the highest price that the host asks, and the setup guide says so. That also raises every estimated cost (MOD-69) and the highest price a request allows (MOD-65), for ordinary messages too. Decides: the tech lead. Waits: MOD-P4, MOD-39, MOD-65.
 - **Needs clarification:** why does a scripted request carry no highest price? It is the one way in which its message differs from a live one, and nobody was found who needs that. Recommended: send it in both, so that a test sees what is really sent. Decides: the tech lead. Waits: MOD-P9, MOD-184.
 - **Needs clarification:** may one word stand for two endings? `refused` stands both for a call that never left and for one that was sent and answered with a tool call where none was offered. Whoever reads only that word takes a call that was paid for as one that never left; the outcome does say beside it which of the two it was. Nobody was found who is hurt today. Recommended: `refused` only for a call that was not sent. Decides: the tech lead. Waits: MOD-55, MOD-114.
