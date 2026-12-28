@@ -113,7 +113,15 @@ async function start(scenario: Scenario = {}) {
   const pools: unknown[][][] = [];
   const logger = createLogger(
     { serviceName: 'game-api' },
-    { write: (line: string) => records.push(logRecord(line)) },
+    {
+      write: (line: string) => {
+        const record = logRecord(line);
+        records.push(record);
+        if (record.msg === 'api listening') {
+          events.push('listening reported');
+        }
+      },
+    },
   );
   const close = (name: string) => () => {
     events.push(`${name} closed`);
@@ -228,9 +236,13 @@ const OPENING = [
   'listen 3001 127.0.0.1',
 ];
 
-test('API-5 API-59 a startup opens in one order, listens where configured and then watches the stop signals', async () => {
+test('API-5 API-57 API-59 a startup opens in one order, listens where configured and watches the stop signals before it reports that it listens', async () => {
   const started = await start();
-  assert.deepEqual(started.events, [...OPENING, 'stop signals watched']);
+  assert.deepEqual(started.events, [
+    ...OPENING,
+    'stop signals watched',
+    'listening reported',
+  ]);
   assert.deepEqual(
     started.records.map(({ msg, port }) => [msg, port]),
     [['api listening', 3001]],
