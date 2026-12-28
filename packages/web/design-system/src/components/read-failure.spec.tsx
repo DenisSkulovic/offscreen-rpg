@@ -71,13 +71,16 @@ describe('ReadFailure', () => {
     expect(screen.getByText(title)).not.toBe(before);
   });
 
-  it('DS-71 announces nothing again for a read that nobody asked for', () => {
+  it('DS-70 DS-71 says nothing of a read that nobody asked for', () => {
     const onRetry = () => Promise.resolve();
     const { rerender } = render(
       <ReadFailure title={title} onRetry={onRetry} />,
     );
     const before = screen.getByText(title);
     rerender(<ReadFailure title={title} onRetry={onRetry} retrying />);
+    expect(
+      document.querySelector('[aria-live="polite"]'),
+    ).toBeEmptyDOMElement();
     rerender(<ReadFailure title={title} onRetry={onRetry} />);
     expect(screen.getByText(title)).toBe(before);
   });

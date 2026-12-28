@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
+  ReadFailure,
 } from '../../src';
 
 afterEach(async () => {
@@ -43,5 +44,23 @@ describe('DS-69 a dialog taller than the window', () => {
     expect(accept.getBoundingClientRect().bottom).toBeLessThanOrEqual(256);
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await expect.poll(() => screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('DS-69 a dialog with a failed read in a scroller of its own', () => {
+  it('DS-69 scrolls no further than its content', async () => {
+    render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogTitle>Ledger</DialogTitle>
+          <div style={{ height: 100, overflowY: 'auto' }}>
+            <div style={{ height: 1500 }} />
+            <ReadFailure title="Not read." onRetry={() => Promise.resolve()} />
+          </div>
+        </DialogContent>
+      </Dialog>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Ledger' });
+    expect(dialog.scrollHeight).toBe(dialog.clientHeight);
   });
 });
