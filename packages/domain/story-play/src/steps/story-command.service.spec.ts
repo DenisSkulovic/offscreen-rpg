@@ -101,8 +101,8 @@ async function startAgain(
   request: object,
   { canPlay = true, stepExists = true } = {},
 ) {
-  // As Stories stores it: the canonical text, its keys sorted, and the digest of that text.
-  const intent = JSON.stringify({
+  // As Stories stores it: the digest of the canonical text, its keys sorted.
+  const text = JSON.stringify({
     action: 'create-story',
     actor: USER,
     input: {
@@ -114,8 +114,7 @@ async function startAgain(
     v: 2,
   });
   const receipt = rowOf(storyReceipt, {
-    intent,
-    digest: createHash('sha256').update(intent).digest('hex'),
+    digest: createHash('sha256').update(text).digest('hex'),
     story_id: STORY,
     result_configuration_revision: 1,
   });

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
@@ -11,6 +12,7 @@ import {
   creation,
   chosen,
   defaultHead,
+  digestOf,
   id,
   noCollection,
   noRole,
@@ -26,7 +28,6 @@ import { ConfigurationChoiceService } from '../configuration/configuration-choic
 import { ConfigurationRepository } from '../configuration/configuration.repository.js';
 import { ConfigurationService } from '../configuration/configuration.service.js';
 import { MemberRepository } from '../members/member.repository.js';
-import { requestIntent } from '../receipts/identity.rules.js';
 import { ReceiptRepository } from '../receipts/receipt.repository.js';
 import { RequestReceiptService } from '../receipts/request-receipt.service.js';
 import { StoryCreationRefused } from '../story/story.errors.js';
@@ -55,13 +56,13 @@ const service = new StoryCreationService(
   ),
 );
 
-const creationIntent = requestIntent('create-story', alice, creation);
+const creationDigest = digestOf('create-story', creation);
 const input = { ...creation, operationId: 'k' };
 const pinned = { ...creation, profile: chosen, operationId: 'k' };
 
 test('STY-29 STY-31 a repeated creation replays its stored result for a current member and writes nothing', async () => {
   const { db, statements } = scriptedDatabase([
-    receipt('create-story', creationIntent),
+    receipt('create-story', creationDigest),
     root(3),
     administrator,
   ]);
@@ -74,9 +75,43 @@ test('STY-29 STY-31 a repeated creation replays its stored result for a current 
   assert.equal(statements.length, 5);
 });
 
+// Computed from the text as it was stored beside the fingerprint. A record made then keeps its
+// answer only while the same request gives the same fingerprint.
+test('STY-30 STY-52 STY-53 a record that holds only the fingerprint of the version 2 text replays the same request, and one changed character conflicts', async () => {
+  const stored = createHash('sha256')
+    .update(
+      '{"action":"create-story","actor":"alice","input":{"direction":"Begin.","profile":"default","references":[],"title":"A story"},"v":2}',
+    )
+    .digest('hex');
+  const again = (changed: object) =>
+    service.create(
+      scriptedDatabase([
+        receipt('create-story', stored),
+        root(3),
+        administrator,
+      ]).db,
+      alice,
+      { ...input, ...changed },
+    );
+  assert.deepEqual(await again({}), {
+    kind: 'created',
+    storyId,
+    configurationRevision: 2,
+    replayed: true,
+  });
+  for (const changed of [
+    { title: 'a story' },
+    { direction: 'Begin!' },
+    { references: [id(9)] },
+    { storytellerPrompt: 'P' },
+  ]) {
+    assert.deepEqual(await again(changed), { kind: 'operation-conflict' });
+  }
+});
+
 test('STY-31 STY-44 STY-52 Idempotency: a creation whose story is gone tells nothing, and one whose managed collection another request made conflicts', async () => {
   const gone = scriptedDatabase([
-    receipt('create-story', creationIntent),
+    receipt('create-story', creationDigest),
     root(),
   ]);
   assert.deepEqual(await service.create(gone.db, alice, input), {
@@ -226,7 +261,7 @@ test('STY-17 STY-29 Idempotency: a creation that loses to a concurrent identical
       statement: 'from "document_collection"',
       answer: () => [{ id: id(6), digest }],
     },
-    receipt('create-story', creationIntent),
+    receipt('create-story', creationDigest),
     root(2),
     administrator,
   ]);

@@ -1,6 +1,6 @@
-// Upgrades of databases that hold stories: what 0035 and 0036 refuse and what 0037 keeps. Requires DB_TEST_ADMIN_URL.
+// Upgrades of databases that hold stories: what 0035 and 0036 refuse and what 0037 and 0053 keep. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'vitest';
 import type { Client } from 'pg';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
@@ -9,6 +9,7 @@ import {
   type TestDatabase,
 } from '@offscreen/db/test-database';
 import { createStorytellerServices } from '@offscreen/storyteller';
+import { createStoryServices } from '../../src/index.js';
 
 /** A revision's settings columns as they were before 0036. */
 const SETTINGS_COLUMNS = 'creative_settings, settings_schema_version';
@@ -126,5 +127,64 @@ test('STY-9 0037 keeps a database with stories, and their configurations have no
     assert.deepEqual(kept.rows, [
       { direction: '"Before."', storyteller_prompt: null },
     ]);
+  });
+});
+
+test('STY-29 STY-52 STY-53 STY-73 0053 drops the words of a recorded start, which keeps its answer', async () => {
+  await onHistory('0052_story_list_order_index', async (fx, admin) => {
+    const storyId = await seedStory(fx, admin, 1);
+    await admin.query(
+      `insert into story_member (id, story_id, user_id, can_admin, can_read, can_play)
+       values ($1, $2, 'alice', true, true, true)`,
+      [randomUUID(), storyId],
+    );
+    // The record exactly as it was written before: the canonical text and the digest of that text.
+    const intent =
+      '{"action":"create-story","actor":"alice","input":{"direction":"Begin at dawn.","profile":"default","references":[],"title":"A story"},"v":2}';
+    await admin.query(
+      `insert into story_receipt (actor_user_id, key, action, intent, digest, story_id, result_configuration_revision)
+       values ('alice', 'k', 'create-story', $1, $2, $3, 1)`,
+      [intent, createHash('sha256').update(intent).digest('hex'), storyId],
+    );
+
+    await fx.migrate();
+
+    const columns = await admin.query<{ column_name: string }>(
+      `select column_name from information_schema.columns
+       where table_name = 'story_receipt' order by column_name`,
+    );
+    assert.deepEqual(
+      columns.rows.map((row) => row.column_name),
+      [
+        'action',
+        'actor_user_id',
+        'created_at',
+        'digest',
+        'key',
+        'result_configuration_revision',
+        'story_id',
+      ],
+    );
+    const start = (direction: string) =>
+      createStoryServices().creation.create(
+        fx.db,
+        { userId: 'alice' },
+        {
+          operationId: 'k',
+          title: 'A story',
+          profile: 'default',
+          direction,
+          references: [],
+        },
+      );
+    assert.deepEqual(await start('Begin at dawn.'), {
+      kind: 'created',
+      storyId,
+      configurationRevision: 1,
+      replayed: true,
+    });
+    assert.deepEqual(await start('Begin at dawn!'), {
+      kind: 'operation-conflict',
+    });
   });
 });

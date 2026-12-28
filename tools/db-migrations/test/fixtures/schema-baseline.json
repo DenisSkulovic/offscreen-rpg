@@ -3740,12 +3740,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "intent": {
-          "name": "intent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "digest": {
           "name": "digest",
           "type": "text",
@@ -3816,10 +3810,6 @@
         "story_receipt_digest_check": {
           "name": "story_receipt_digest_check",
           "value": "digest ~ '^[0-9a-f]{64}$'"
-        },
-        "story_receipt_intent_check": {
-          "name": "story_receipt_intent_check",
-          "value": "char_length(intent) >= 1"
         },
         "story_receipt_actor_user_id_check": {
           "name": "story_receipt_actor_user_id_check",
