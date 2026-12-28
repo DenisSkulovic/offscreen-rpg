@@ -166,8 +166,18 @@ const manifestSchema = z.object({
   devDependencies: z.record(z.string(), z.string()).default({}),
 });
 
-test('a task waits only for the builds of its own unit and of what that depends on', () => {
-  const allowed = new Map<string, readonly string[]>(
+/** The builds that a task waits for, also through another task. */
+function buildsBefore(taskId: string): Set<string> {
+  const direct =
+    planned.find((task) => task.taskId === taskId)?.dependencies ?? [];
+  return new Set([
+    ...direct.filter((id) => id.endsWith('#build')),
+    ...direct.flatMap((id) => [...buildsBefore(id)]),
+  ]);
+}
+
+test('a task waits for the builds of what its unit depends on, and for no other', () => {
+  const needed = new Map<string, readonly string[]>(
     [...units].map(([unit, directory]) => {
       const manifest = manifestSchema.parse(
         JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')),
@@ -180,22 +190,29 @@ test('a task waits only for the builds of its own unit and of what that depends 
       ];
     }),
   );
-  allowed.set(ROOT, ['api']);
-  allowed.set(LOCAL_DEVELOPMENT, [
-    ...(allowed.get(LOCAL_DEVELOPMENT) ?? []),
+  needed.set(ROOT, ['api']);
+  needed.set(LOCAL_DEVELOPMENT, [
+    ...(needed.get(LOCAL_DEVELOPMENT) ?? []),
     ...['admin', 'authn', 'cache', 'db', 'storyteller', 'usage'],
   ]);
   const existing = new Set(tasks.map(({ taskId }) => taskId));
   expectNone(
-    tasks.flatMap(({ taskId, unit, dependencies }) =>
-      dependencies
-        .filter(
-          (id) =>
-            existing.has(id) &&
-            toUnit(id) !== unit &&
-            !(id.endsWith('#build') && allowed.get(unit)?.includes(toUnit(id))),
-        )
-        .map((id) => `${taskId} waits for ${id}`),
-    ),
+    tasks.flatMap(({ taskId, unit, dependencies }) => {
+      const before = buildsBefore(taskId);
+      const builds = (needed.get(unit) ?? [])
+        .map((name) => `@offscreen/${name}#build`)
+        .filter((id) => existing.has(id));
+      return [
+        ...dependencies
+          .filter(
+            (id) =>
+              existing.has(id) && toUnit(id) !== unit && !builds.includes(id),
+          )
+          .map((id) => `${taskId} waits for ${id}`),
+        ...builds
+          .filter((id) => !before.has(id))
+          .map((id) => `${taskId} does not wait for ${id}`),
+      ];
+    }),
   );
 });
