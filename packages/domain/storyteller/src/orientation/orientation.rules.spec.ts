@@ -213,5 +213,5 @@ test.todo(
   'STL-95 the first message of a setup says that its own Library is still empty',
 );
 test.todo(
-  'STL-96 the opening of a story with a setup asks for the passage and introduces the documents of the setup',
+  'STL-96 the opening after a setup asks for the passage and any document it changes, and introduces those of the setup',
 );

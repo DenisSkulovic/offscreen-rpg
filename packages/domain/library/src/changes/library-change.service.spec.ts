@@ -193,5 +193,5 @@ test.todo(
   'LIB-53 a replacement is checked and saved by the rules of other changes, and revises what is at its path',
 );
 test.todo(
-  'LIB-54 a check of a replacement names an earlier path and a path to remove',
+  'LIB-54 a replacement with an earlier path, a path to remove or no document is a problem, and its commit fails',
 );
