@@ -2,7 +2,7 @@
 // Turbo and the applications. They note their exact arguments and the NAMES of the environment
 // variables they get, never the values. No daemon, no package manager, no real credential.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
@@ -388,4 +388,59 @@ export async function createLauncher(): Promise<Launcher> {
     postgresPort: DATABASE_PORT,
   });
   return launcher;
+}
+
+/** An openssl call that must work; it makes throwaway keys and certificates. */
+const openssl = (args: readonly string[]): void => {
+  execFileSync('openssl', args, { stdio: 'ignore' });
+};
+
+/**
+ * Replaces the certificate of a checkout with its own leaf that ran out yesterday, and returns it.
+ * `openssl req` takes no negative number of days; `openssl x509` does.
+ */
+export function expireIdentity(root: string): string {
+  const { runtime, cert, key } = identityPaths(root);
+  const request = join(runtime, 'expired.csr');
+  const extensions = join(runtime, 'expired.ext');
+  writeFileSync(
+    extensions,
+    [
+      'subjectAltName=IP:127.0.0.1',
+      'basicConstraints=critical,CA:false',
+      'keyUsage=critical,digitalSignature',
+      'extendedKeyUsage=serverAuth',
+      '',
+    ].join('\n'),
+  );
+  openssl(['ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', key]);
+  openssl([
+    'req',
+    '-new',
+    '-key',
+    key,
+    '-subj',
+    `/CN=${projectName(root)}`,
+    '-out',
+    request,
+  ]);
+  openssl([
+    'x509',
+    '-req',
+    '-in',
+    request,
+    '-signkey',
+    key,
+    '-days',
+    '-1',
+    '-extfile',
+    extensions,
+    '-out',
+    cert,
+  ]);
+  chmodSync(key, 0o600);
+  chmodSync(cert, 0o600);
+  rmSync(request);
+  rmSync(extensions);
+  return readFileSync(cert, 'utf8');
 }

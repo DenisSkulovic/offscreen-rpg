@@ -54,6 +54,8 @@ export interface DockerState extends Record<ServiceName, ServiceState> {
   networks: string | null;
   /** The published address of PostgreSQL. */
   databaseAddress: string;
+  /** Docker does not answer: only the client's own settings can still be read. */
+  stopped?: boolean;
   observability: GroupState;
   phoenix: GroupState;
 }
@@ -258,6 +260,7 @@ export function writeState(
   answer('volumes', state.volumes);
   answer('networks', state.networks);
   answer('port', state.databaseAddress);
+  answer('stopped', state.stopped === true ? 'yes' : null);
   for (const service of SERVICES) {
     const { byLabel, byName, container, volume, network } = state[service];
     answer(`label.${service}`, byLabel);
@@ -291,6 +294,10 @@ echo "docker $*" >> "$dir/receipts.log"
 emit() { [ -f "$dir/docker-state/$1" ] || exit 1; cat "$dir/docker-state/$1"; }
 word() { for w in "\${words[@]}"; do case "$w" in $1*) echo "\${w#$1}"; return ;; esac; done; }
 words=("$@")
+if [ -f "$dir/docker-state/stopped" ] && [ "$1 $2" != "context inspect" ]; then
+  echo "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?" >&2
+  exit 1
+fi
 case " $* " in
   *" compose "*) case " $* " in *" port "*) emit port ;; esac ;;
   " context inspect "*) printf '%s|false\\n' "$(emit engine)" ; [ -f "$dir/docker-state/engine" ] ;;

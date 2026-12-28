@@ -5,7 +5,7 @@ import { test, vi } from 'vitest';
 import { projectName } from '../config/checkout.ts';
 import { setup } from '../config/host.ts';
 import { readRole } from '../config/role.ts';
-import { checkout, dbOnly, options, write } from './config.fixture.ts';
+import { checkout, dbOnly, options, read, write } from './config.fixture.ts';
 
 vi.mock('node:fs', async () =>
   (await import('./memory-files.ts')).memoryFiles(),
@@ -118,7 +118,7 @@ test.each([
     write(dir, '.env.web', text);
     assert.throws(() => readRole(dir, 'web'), {
       message:
-        /^\.env\.web(: PORT must not be empty| must be literal KEY=value lines| must not repeat a key| contains forbidden characters)$/,
+        /^\.env\.web(: PORT must not be empty| must be literal KEY=value lines(; line \d is not)?| must not repeat a key; line \d does| contains forbidden characters)$/,
     });
   },
 );
@@ -184,4 +184,59 @@ test.each([
     `DATABASE_URL=${url}\nDB_MIGRATE_EXPECTED_DATABASE=game\nDB_MIGRATE_EXPECTED_ROLE=game_migrate\n`,
   );
   assert.throws(() => readRole(dir, 'migrate'), /DATABASE_URL does not match/);
+});
+
+test.each([
+  [
+    'a line that is no setting',
+    `${WEB}marker value\n`,
+    '.env.web must be literal KEY=value lines; line 3 is not',
+  ],
+  [
+    'a repeated key',
+    `${WEB}PORT=999\n`,
+    '.env.web must not repeat a key; line 3 does',
+  ],
+  [
+    'a setting it does not take',
+    `${WEB}MARKER=marker\n`,
+    '.env.web must contain exactly the expected keys; line 3 is not one of them',
+  ],
+  [
+    'a missing setting',
+    'PORT=3400\n',
+    '.env.web must contain exactly the expected keys; API_INTERNAL_URL is missing',
+  ],
+])(
+  'DEV-63 a refused settings file names the line or setting, and no value: %s',
+  (_, text, message) => {
+    const dir = dbOnly('3400', '3401');
+    write(dir, '.env.web', text);
+    assert.throws(() => readRole(dir, 'web'), { message });
+  },
+);
+
+test('DEV-63 an incomplete group of settings names them all', () => {
+  const dir = dbOnly('3400', '3401');
+  write(dir, '.env.api', `${read(dir, '.env.api')}STRIPE_SECRET_KEY=marker\n`);
+  assert.throws(() => readRole(dir, 'api'), {
+    message:
+      '.env.api must contain exactly the expected keys; STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_MEMBERSHIP_PRICE_ID go all or none',
+  });
+});
+
+test('DEV-63 a generated password that was changed is named by its setting', () => {
+  const dir = dbOnly('3400', '3401');
+  write(
+    dir,
+    '.env.postgres',
+    read(dir, '.env.postgres').replace(
+      /^GAME_MIGRATE_PASSWORD=.*$/m,
+      'GAME_MIGRATE_PASSWORD=marker',
+    ),
+  );
+  assert.throws(() => readRole(dir, 'postgres'), {
+    message:
+      '.env.postgres: GAME_MIGRATE_PASSWORD is not a generated base64url password',
+  });
 });

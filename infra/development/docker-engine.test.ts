@@ -45,7 +45,6 @@ test.each<[string, Partial<Engine>, string]>([
 
 test.each([
   ['OperatingSystem differs', 'docker-desktop|linux|Ubuntu'],
-  ['empty (docker failed)', ''],
   ['with trailing junk', 'docker-desktop|linux|Docker Desktop \n'],
 ])('engine negative: probe %s (%j) -> engine-probe', (_, probe) => {
   assert.deepEqual(
@@ -53,6 +52,20 @@ test.each([
     refused('engine-probe'),
   );
 });
+
+test.each([
+  ['the command failed', ''],
+  // An older client prints the empty fields and ends well where no engine answers.
+  ['empty fields', '||\n'],
+])(
+  'DEV-62 a Desktop engine that does not answer is told apart from another engine: %s (%j)',
+  (_, probe) => {
+    assert.deepEqual(
+      acceptEngine(DESKTOP, () => probe, machine()),
+      refused('engine-silent'),
+    );
+  },
+);
 
 test.each<[string, string, (io: FakeMachine) => void]>([
   [
