@@ -48,6 +48,11 @@ export function isRecentlySynced(
   );
 }
 
+/** A session opened or read this recently is not read again (BIL-191). */
+export function isJustAsked(askedAt: Date, now: Date): boolean {
+  return now.getTime() - askedAt.getTime() < REFRESH_QUIET_MS;
+}
+
 /** The account's own view of what Billing holds for it (BIL-22, BIL-99, BIL-102 to BIL-104, BIL-143, BIL-144). */
 export function accountView(facts: AccountFacts, now: Date): BillingView {
   const current = currentSubscription(facts.subscriptions);

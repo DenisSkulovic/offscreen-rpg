@@ -9,7 +9,11 @@ import type {
   ProjectionRepository,
   SubscriptionRow,
 } from './projection.repository.js';
-import { offerPriceError, projectionOwner } from './projection.rules.js';
+import {
+  linkClaim,
+  offerPriceError,
+  projectionOwner,
+} from './projection.rules.js';
 import type { OfferAtStripe, ProjectionOwner } from './projection.rules.js';
 import type { SyncOutcome } from './projection.types.js';
 
@@ -43,7 +47,10 @@ export class ProjectionService {
     return await this.writeSubscription(subscription, ticket);
   }
 
-  /** The invoice's subscription is synced after it (BIL-140). */
+  /**
+   * The invoice's subscription is synced after it (BIL-140). Where that links the Customer, the
+   * invoice is then projected (BIL-189).
+   */
   async syncInvoice(invoiceId: string): Promise<SyncOutcome> {
     const ticket = await this.projections.nextTicket(this.db);
     const invoice = await this.stripe.readInvoice(invoiceId);
@@ -51,10 +58,14 @@ export class ProjectionService {
     const subscriptionId = idOf(
       invoice.parent?.subscription_details?.subscription,
     );
-    if (outcome !== 'synced' || subscriptionId === null) {
+    const unlinked = outcome === 'unmapped_customer';
+    if (subscriptionId === null || (outcome !== 'synced' && !unlinked)) {
       return outcome;
     }
-    return await this.syncSubscription(subscriptionId);
+    const synced = await this.syncSubscription(subscriptionId);
+    return unlinked && synced === 'synced'
+      ? await this.writeInvoice(invoice, ticket)
+      : synced;
   }
 
   /** Every subscription of the Customer, as Stripe lists them (BIL-23, BIL-57). */
@@ -89,7 +100,7 @@ export class ProjectionService {
     subscription: Stripe.Subscription,
     ticket: bigint,
   ): Promise<SyncOutcome> {
-    const owner = await this.readOwner(subscription);
+    const owner = await this.linkedOwner(subscription);
     if (!('userId' in owner)) {
       return owner.outcome;
     }
@@ -107,6 +118,22 @@ export class ProjectionService {
       await this.writeInvoice(invoice, ticket);
     }
     return 'synced';
+  }
+
+  /** A first payment links the Customer Stripe made for it, before it is projected (BIL-186). */
+  private async linkedOwner(
+    subscription: Stripe.Subscription,
+  ): Promise<ProjectionOwner> {
+    const owner = await this.readOwner(subscription);
+    if ('userId' in owner || owner.outcome !== 'unmapped_customer') {
+      return owner;
+    }
+    const claim = linkClaim(subscription);
+    if (claim === undefined) {
+      return owner;
+    }
+    await this.projections.linkCustomer(this.db, claim);
+    return await this.readOwner(subscription);
   }
 
   /** Asks Stripe for the offer's product only for a subscription at another Price (BIL-156, BIL-157). */
@@ -150,7 +177,7 @@ export class ProjectionService {
     return 'synced';
   }
 
-  /** The account a Stripe object belongs to, through Billing's mapping only (BIL-17). */
+  /** The account a Stripe object belongs to, through Billing's link only (BIL-17). */
   private async readOwner(object: OwnedObject): Promise<ProjectionOwner> {
     const customerId = idOf(object.customer);
     const userId =

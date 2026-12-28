@@ -34,28 +34,6 @@ export class BillingStripeClient {
     return await this.ends.run(end, work);
   }
 
-  async createCustomer(
-    request: Stripe.CustomerCreateParams,
-    idempotencyKey: string,
-  ): Promise<Stripe.Customer> {
-    return await this.send(
-      async (limited) =>
-        await this.stripe.customers.create(request, {
-          ...limited,
-          idempotencyKey,
-        }),
-    );
-  }
-
-  async searchCustomersByUser(
-    userId: string,
-  ): Promise<Stripe.ApiSearchResult<Stripe.Customer>> {
-    const query = `metadata['storyhand_user_id']:'${userId.replaceAll(/['\\]/g, '\\$&')}'`;
-    return await this.send(
-      async (limited) => await this.stripe.customers.search({ query }, limited),
-    );
-  }
-
   async createCheckoutSession(
     request: Stripe.Checkout.SessionCreateParams,
     idempotencyKey: string,

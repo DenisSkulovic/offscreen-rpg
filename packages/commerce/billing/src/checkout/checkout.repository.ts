@@ -4,17 +4,12 @@ import {
   billingCustomer,
   billingOperation,
 } from '../db/tables/billing.table.js';
-import type { Kind, Operation, OperationOutcome } from './checkout.types.js';
+import type { Operation, OperationOutcome } from './checkout.types.js';
 
 /** What a failed call records on its operation; `pending` leaves it in flight (BIL-8). */
 export interface FailureRecord {
   readonly state: 'pending' | 'failed' | 'abandoned';
   readonly errorCode: string | null;
-}
-
-export interface CustomerMapping {
-  readonly userId: string;
-  readonly customerId: string;
 }
 
 interface StateChange extends OperationOutcome {
@@ -26,8 +21,8 @@ interface StateChange extends OperationOutcome {
 const IN_FLIGHT: Operation['state'][] = ['pending', 'open'];
 
 /**
- * The account's one Stripe Customer (BIL-3) and the operations that create it and its
- * Checkout Sessions.
+ * The account's linked Stripe Customer (BIL-3) and the operations that create its Checkout
+ * Sessions.
  */
 export class CheckoutRepository {
   async findCustomerId(
@@ -49,11 +44,10 @@ export class CheckoutRepository {
     `);
   }
 
-  /** At most one is in flight for an account and kind (BIL-7). */
+  /** The account's checkout in flight; at most one is (BIL-7). */
   async findInFlight(
     db: Executor,
     userId: string,
-    kind: Kind,
   ): Promise<Operation | undefined> {
     const [operation] = await db
       .select()
@@ -61,22 +55,11 @@ export class CheckoutRepository {
       .where(
         and(
           eq(billingOperation.userId, userId),
-          eq(billingOperation.kind, kind),
+          eq(billingOperation.kind, 'checkout'),
           inArray(billingOperation.state, IN_FLIGHT),
         ),
       );
     return operation;
-  }
-
-  /** A mapping that already exists stays (BIL-3, BIL-43). */
-  async insertMapping(
-    tx: Tx,
-    { userId, customerId }: CustomerMapping,
-  ): Promise<void> {
-    await tx
-      .insert(billingCustomer)
-      .values({ userId, stripeCustomerId: customerId })
-      .onConflictDoNothing();
   }
 
   async insert(

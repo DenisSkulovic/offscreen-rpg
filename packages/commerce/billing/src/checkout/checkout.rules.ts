@@ -11,7 +11,8 @@ import type {
 
 export interface CheckoutRequestInput extends CheckoutInput {
   readonly createdAt: Date;
-  readonly customerId: string;
+  /** The account's linked Customer; without one Stripe creates it at payment (BIL-152). */
+  readonly customerId: string | undefined;
   readonly priceId: string;
 }
 
@@ -63,7 +64,7 @@ export function checkoutRequest(
   const owner = { storyhand_user_id: input.userId };
   return {
     mode: 'subscription',
-    customer: input.customerId,
+    ...(input.customerId !== undefined && { customer: input.customerId }),
     line_items: [{ price: input.priceId, quantity: 1 }],
     client_reference_id: input.userId,
     success_url: toReturnedUrl(input.returnUrl),
@@ -75,7 +76,7 @@ export function checkoutRequest(
   };
 }
 
-/** Only a test-mode session of the requested Customer, with a URL, is handed out (BIL-137). */
+/** Only a test-mode session of the request's Customer, or of none, with a URL, is handed out (BIL-137). */
 export function createdSession(
   session: Pick<
     Stripe.Checkout.Session,
@@ -86,7 +87,7 @@ export function createdSession(
   const { url } = session;
   if (
     session.livemode ||
-    idOf(session.customer) !== customer ||
+    idOf(session.customer) !== (customer ?? null) ||
     url === null ||
     url === ''
   ) {

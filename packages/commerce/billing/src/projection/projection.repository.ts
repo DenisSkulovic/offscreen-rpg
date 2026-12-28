@@ -10,6 +10,11 @@ import { ENDED_STATUSES } from './projection.types.js';
 export type SubscriptionRow = typeof billingSubscription.$inferSelect;
 export type InvoiceRow = typeof billingInvoice.$inferSelect;
 
+export interface CustomerLink {
+  readonly userId: string;
+  readonly customerId: string;
+}
+
 export interface InvoiceKey {
   readonly userId: string;
   readonly invoiceId: string;
@@ -109,6 +114,33 @@ export class ProjectionRepository {
       .from(billingCustomer)
       .where(eq(billingCustomer.stripeCustomerId, customerId));
     return row?.userId;
+  }
+
+  /**
+   * Links the Customer to an account that has started a checkout; a link that exists stays
+   * (BIL-3, BIL-43, BIL-186, BIL-188).
+   */
+  async linkCustomer(
+    db: Executor,
+    { userId, customerId }: CustomerLink,
+  ): Promise<void> {
+    await db.execute(sql`
+      INSERT INTO
+        billing_customer (user_id, stripe_customer_id)
+      SELECT
+        ${userId},
+        ${customerId}
+      WHERE
+        EXISTS (
+          SELECT
+          FROM
+            billing_operation
+          WHERE
+            user_id = ${userId}
+            AND kind = 'checkout'
+        )
+      ON CONFLICT DO NOTHING
+    `);
   }
 
   async findSyncedAt(db: Executor, userId: string): Promise<Date | undefined> {
