@@ -99,6 +99,24 @@ describe('StartControl', () => {
     },
   );
 
+  it.each([
+    ['a start is on its way', { status: 'pending' }],
+    ['another start blocks this one', { blocked: true }],
+  ] as const)(
+    'STW-89 offline while %s, says only that nothing can be sent',
+    (_name, patch) => {
+      onlineManager.setOnline(false);
+      try {
+        show(patch);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          /^There is no connection, so nothing can be sent now\.$/,
+        );
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    },
+  );
+
   it('STW-34 a failed refresh of the offer changes nothing while a maximum is known', () => {
     show({ offer: catalogueRead({ maximum: '1' }, true) });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

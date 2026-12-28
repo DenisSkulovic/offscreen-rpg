@@ -1,8 +1,12 @@
 import { http, HttpResponse } from 'msw';
-import { QueryClient } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryObserver,
+} from '@tanstack/react-query';
 import { ApiError } from '@offscreen/web-http';
 import type { StartState } from '@offscreen/story-play/schemas';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { accepted, id, OWNER_TAG, recordRequests } from '../test/fixtures/api';
 import { server } from '../test/server';
 import {
@@ -83,6 +87,37 @@ it('STW-26 begins its intervals again when a failed start is being written once 
     false,
   ]);
   expect([writing, writing].map(intervalOnce)).toEqual([1_000, 2_000]);
+});
+
+it('STW-26 reads a start once more when the connection is back', async () => {
+  const asked = recordRequests();
+  server.use(
+    http.get('*/api/stories/starts/:clientKey', () =>
+      HttpResponse.json({ state: 'not_found' }),
+    ),
+  );
+  const queries = new QueryClient();
+  queries.mount();
+  const stop = new QueryObserver(
+    queries,
+    startStateOptions(OWNER_TAG, id(9)),
+  ).subscribe(() => undefined);
+  try {
+    await vi.waitFor(() => {
+      expect(queries.isFetching()).toBe(0);
+      expect(asked).toHaveLength(1);
+    });
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await vi.waitFor(() => {
+      expect(queries.isFetching()).toBe(0);
+      expect(asked).toHaveLength(2);
+    });
+  } finally {
+    onlineManager.setOnline(true);
+    stop();
+    queries.unmount();
+  }
 });
 
 describe('the addresses of the reads', () => {
