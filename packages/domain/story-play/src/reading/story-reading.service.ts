@@ -22,9 +22,8 @@ import {
   type StepKind,
 } from '../story/story-play.types.js';
 import { readsById } from '../story/stored-text.rules.js';
-import { pinnedCaptureSchema } from '../story/stored.schema.js';
+import { pinnedCaptureSchema, stepKindSchema } from '../story/stored.schema.js';
 import { finishOf } from '../story/step-finish.rules.js';
-import { toStepKind } from '../attempts/attempt.rules.js';
 import type { StoryReadingRepository } from './story-reading.repository.js';
 import {
   isWriting,
@@ -183,7 +182,7 @@ export class StoryReadingService {
     return (
       (await this.readStepState(
         tx,
-        { kind: toStepKind(pending.kind), mode },
+        { kind: stepKindSchema.parse(pending.kind), mode },
         attempt,
       )) ?? null
     );
