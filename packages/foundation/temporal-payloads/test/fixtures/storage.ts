@@ -16,7 +16,6 @@ export function recordingStorage() {
   const fault: {
     put?: ObjectStorageError;
     get?: ObjectStorageError;
-    alreadyExists?: boolean;
   } = {};
   const storage: ObjectStorage = {
     putIfAbsent: async (key, bytes, contentType) => {
@@ -27,8 +26,7 @@ export function recordingStorage() {
       const result = await memory.putIfAbsent(key, bytes, contentType);
       calls.keys.push(key);
       calls.contentTypes.push(contentType);
-      // Another writer got there first with the same bytes.
-      return fault.alreadyExists === true ? 'already-exists' : result;
+      return result;
     },
     delete: (key) => memory.delete(key),
     get: async (key, maxBytes) => {
