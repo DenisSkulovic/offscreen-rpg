@@ -1,6 +1,6 @@
 import type Stripe from 'stripe';
 import { MEMBERSHIP_OFFER_ID } from '@offscreen/pricing';
-import type { billingSubscription } from '../db/tables/billing.table.js';
+import type { billingSubscription } from '../db/tables/index.js';
 import { isMissing } from '../stripe/stripe-error.rules.js';
 import { idOf } from '../stripe/stripe-object.rules.js';
 import { ENDED_STATUSES } from './projection.types.js';

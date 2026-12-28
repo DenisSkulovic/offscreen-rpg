@@ -1,7 +1,7 @@
 import type Stripe from 'stripe';
 import type { Db } from '@offscreen/db';
 import type { CheckoutService } from '../checkout/checkout.service.js';
-import type { ProjectionService } from '../projection/projection.service.js';
+import type { ProjectionService } from '../subscriptions/projection.service.js';
 import { stripeFailure } from '../stripe/stripe-error.rules.js';
 import type { BillingStripeClient } from '../stripe/stripe.client.js';
 import type {

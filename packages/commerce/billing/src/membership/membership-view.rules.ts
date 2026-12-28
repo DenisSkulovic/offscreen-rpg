@@ -2,14 +2,14 @@ import { MEMBERSHIP_OFFER_ID } from '@offscreen/pricing';
 import type {
   billingInvoice,
   billingSubscription,
-} from '../db/tables/billing.table.js';
+} from '../db/tables/index.js';
 import { decideCheckoutStep } from '../checkout/checkout.rules.js';
 import type { Operation } from '../checkout/checkout.types.js';
 import {
   currentSubscription,
   hasEnded,
-} from '../projection/projection.rules.js';
-import { MEMBER_STATUSES } from '../projection/projection.types.js';
+} from '../subscriptions/projection.rules.js';
+import { MEMBER_STATUSES } from '../subscriptions/projection.types.js';
 import type { BillingView } from '../schemas/billing-view.schema.js';
 
 /** When the account's Customer was last synced, and when its open checkout opened. */

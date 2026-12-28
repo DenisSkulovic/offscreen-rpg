@@ -1,9 +1,6 @@
 import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import {
-  billingCustomer,
-  billingOperation,
-} from '../db/tables/billing.table.js';
+import { billingCustomer, billingOperation } from '../db/tables/index.js';
 import type { Operation, OperationOutcome } from './checkout.types.js';
 
 /** What a failed call records on its operation; `pending` leaves it in flight (BIL-8). */

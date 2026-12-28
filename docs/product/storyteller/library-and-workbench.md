@@ -13,7 +13,7 @@ The manuscript tells the story; the Library holds the world from which the story
 - Each story has its own Library: a persistent, versioned body of knowledge holding its published passages, its world material, the Storyteller's supporting documents and the participant's Story Prompt, kept as intent.
 - Supporting documents hold whatever the story benefits from: mythology, history, geography, characters, relationships, cultures, possibilities the Storyteller is keeping open. Much of it may never appear in a passage, yet it shapes every passage it touches.
 - The Storyteller decides what documents to keep, how to organize them and how much detail they deserve. There is no required set of documents and no required structure.
-- At the start of a story, the Storyteller establishes as much foundation as the premise warrants. Over the story it keeps developing that material. A quiet passage may change none of it.
+- In the setup of a story, the Storyteller establishes as much foundation as the premise warrants. Over the story it keeps developing that material. A quiet passage may change none of it.
 - The Library keeps established facts, attributed accounts and possibilities apart. A rumor is recorded as something someone claimed, and a possibility as something the Storyteller is considering, never as an event.
 
 ### Reference material
@@ -30,7 +30,8 @@ The manuscript tells the story; the Library holds the world from which the story
 ### Publication
 
 - The Storyteller publishes a passage together with its changes to the Library, as one. Either both become part of the story or neither does, and both are available to every later passage.
-- Publication happens once. If it is uncertain whether a passage was published, that is settled from the story's record before anything else is published.
+- The setup of a story is published by itself, as one, before any passage exists ([setup and first passage](../story/configuration.md#setup-and-first-passage)). `(not built)`
+- Publication happens once. If it is uncertain whether something was published, that is settled from the story's record before anything else is published.
 
 ### Writing skills and research assistants
 
@@ -42,7 +43,7 @@ The manuscript tells the story; the Library holds the world from which the story
 ### What participants see
 
 - Participants see the published passages and what the Storyteller is doing while it works ([reading and choosing](../experience/reading-and-choosing.md)). They never see the workspace.
-- A participant can explore the story's committed supporting documents in a story archive, as they were at any passage, with their history.
+- A participant can explore the story's committed supporting documents in a story archive, as they were at any passage, with their history, and those of the setup before the first passage.
   - Every committed document is there, also the Storyteller's own notes on what may happen later.
   - The archive never shows drafts.
 

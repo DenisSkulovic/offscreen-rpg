@@ -126,6 +126,21 @@ describe('UsageView', () => {
     expect(scripted.getByText(/Not a supplier invoice/)).toBeInTheDocument();
   });
 
+  it('ADW-83 sets the amounts of the limits in right-aligned columns of equal digits', () => {
+    render(view(usage()));
+    const table = mode('Live').getByRole('table', { name: 'Live limits' });
+    const headers = ['Amount', 'Counted', 'Settled', 'Held', 'Remaining'].map(
+      (name) => within(table).getByRole('columnheader', { name }),
+    );
+    const row = within(limitRow(mode('Live'), /^Account lifetime/));
+    const cells = ['$10.00', '$2.50', '$2.00', '$0.50', '$7.50'].map((amount) =>
+      row.getByRole('cell', { name: amount }),
+    );
+    for (const element of [...headers, ...cells]) {
+      expect(element).toHaveClass('text-right', 'tabular-nums');
+    }
+  });
+
   it('ADW-27 names the limits of each mode', () => {
     render(view(usage()));
     for (const name of ['Scripted', 'Live'] as const) {

@@ -1,4 +1,4 @@
-import type { OperationRequest } from '../db/tables/billing.table.js';
+import type { OperationRequest } from '../db/tables/index.js';
 import {
   errorCode,
   isAmbiguous,

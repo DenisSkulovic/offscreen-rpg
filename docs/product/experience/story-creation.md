@@ -1,10 +1,10 @@
 # Story creation
 
-**Type:** experience specification. **Owns:** the screens and states for beginning a story, from writing a Story Prompt to opening the first passage. **Does not own:** what a story's configuration is and what holds when it begins ([configuration](../story/configuration.md)), what a participant may adjust later ([profiles and settings](../storyteller/profiles-and-settings.md)), or what beginning a story may cost ([charges and spending](../policies/charges-and-spending.md)).
+**Type:** experience specification. **Owns:** the screens and states for beginning a story, from writing a Story Prompt, through the setup, to opening the first passage. **Does not own:** what a story's configuration is, what its two stages are and what holds in each ([configuration](../story/configuration.md)), what a participant may adjust later ([profiles and settings](../storyteller/profiles-and-settings.md)), or what beginning a story may cost ([charges and spending](../policies/charges-and-spending.md)).
 
 ## Purpose
 
-Beginning a story should take one step: play something ready-made, or say in your own words what you want. This document states what the participant sees and does on the way to the first passage.
+Beginning a story should ask little: play something ready-made, or say in your own words what you want. The participant then sees what the Storyteller made of it before the first passage is written. This document states what they see and do on the way there.
 
 ## Required behavior
 
@@ -26,11 +26,23 @@ Beginning a story should take one step: play something ready-made, or say in you
 
 ### Starting
 
-- Submitting the Story Prompt starts the story once. The participant sees whether it is queued, being written, uncertain or failed.
+- Submitting the Story Prompt starts the setup of the story once ([setup and first passage](../story/configuration.md#setup-and-first-passage)). The participant sees whether it is queued, being written, uncertain or failed.
 - When the first passage is published, the participant sees an explicit **Open** for it. Opening is navigation, not a second confirmation.
 - After a reload or a lost response, the screen shows the state of that same start. It never starts the story again by itself: there is one story and one charge, however the connection behaved.
 - When the outcome is uncertain, the participant can check it again, or send that same start again, which can start it only once. Finding no record of it is not proof that it never happened: it may still arrive. Losing track of a start on this device is not proof either.
-- When the first passage fails, the participant sees that it failed and can try again ([options and choices](../story/options-and-choices.md#continuing-a-story)). The Story Prompt is kept.
+- When the setup or the first passage fails, the participant sees which of them failed and can try that one again ([options and choices](../story/options-and-choices.md#continuing-a-story)). The Story Prompt is kept.
+
+### The setup is ready
+
+- The page says that the setup is ready and that nothing goes on by itself. **Write the first passage** is its main action. `(not built)`
+- The participant can open and read every document of the setup there. Reading is offered, never demanded. `(not built)`
+- The participant can change the Story Prompt there, and can ask for another setup. The page says that another setup uses the allowance and takes the place of this one. `(not built)`
+- After a change of the Story Prompt, the page says that the setup was written for the earlier one, and offers three ways on: `(not built)`
+  - **Keep this setup**
+  - **Write a new setup**, which says that it uses the allowance
+  - **Undo my change**
+- Until one of them is chosen, **Write the first passage** cannot be pressed, and the reason stands beside it. While another setup is being written it cannot be pressed either. `(not built)`
+- After a reload, or days later, the page shows the same state, with the same changes and the same open decision. `(not built)`
 
 ### Accessibility
 
@@ -38,10 +50,11 @@ Beginning a story should take one step: play something ready-made, or say in you
 
 ## Invariants
 
-- **One start, one story.** No click, retry, reload or lost response creates a second story or a second charge for the same start.
+- **One start, one story.** No click, retry, reload or lost response creates a second story or a second charge for the same start. The same holds for each request for a setup and for the first passage.
 - **The prompts are kept.** A Story Prompt or an edited storyteller prompt is never shortened, rewritten or lost on its way to the Storyteller.
 
 ## Not required
 
-- A setup wizard, a generated preview the participant must approve, or a separate Start after the first passage is ready.
+- A setup wizard with steps and questions, or a separate Start after the first passage is ready.
+- Editing the documents of the setup. The participant changes the Story Prompt and asks for another setup.
 - Creative settings of any kind: what the participant wants, including how freely the Storyteller invents, is said in words ([a profile and a story's direction](../storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction)).

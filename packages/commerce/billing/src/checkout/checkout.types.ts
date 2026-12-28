@@ -1,5 +1,5 @@
-import type { billingOperation } from '../db/tables/billing.table.js';
-import type { SyncOutcome } from '../projection/projection.types.js';
+import type { billingOperation } from '../db/tables/index.js';
+import type { SyncOutcome } from '../subscriptions/projection.types.js';
 import type { Failure } from '../stripe/stripe-error.rules.js';
 
 export type Operation = typeof billingOperation.$inferSelect;
