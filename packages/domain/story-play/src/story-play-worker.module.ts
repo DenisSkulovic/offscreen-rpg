@@ -54,7 +54,6 @@ export function createStoryPlayWorkerServices(
   models: WriterModels,
   describers: WriterModels,
 ) {
-  const { db, clock } = config;
   const shared = createSharedServices(config);
   const { host, attempts } = createAttemptServices(config, shared, []);
   const { workspace, submission, publication } = createPublication(
@@ -62,31 +61,6 @@ export function createStoryPlayWorkerServices(
     shared,
     attempts,
   );
-  /** The image job's steps; absent where illustrations are not offered. */
-  const imageJobs: ImageJobServices | undefined =
-    config.illustrations &&
-    createImageJobServices({
-      db,
-      usage: config.usage,
-      clock,
-      generators: config.illustrations.generators,
-      storage: config.illustrations.storage,
-      consumer: new IllustrationJobService(
-        new IllustrationRepository(db, clock),
-        new IllustrationAnswerService(
-          shared.access,
-          shared.illustrationPassages,
-          shared.texts,
-          host,
-        ),
-        new IllustrationDescriptionService(
-          shared.library,
-          shared.spending,
-          describers,
-          clock,
-        ),
-      ),
-    });
   return {
     ...createWriting(config, shared, {
       attempts,
@@ -107,10 +81,44 @@ export function createStoryPlayWorkerServices(
         host,
       ),
       config.policy,
-      clock,
+      config.clock,
     ),
-    imageJobs,
+    imageJobs: createImageJobs(config, shared, host, describers),
   };
+}
+
+/** The image job's steps, with what a story answers to them; absent where illustrations are not offered. */
+function createImageJobs(
+  { db, usage, clock, illustrations }: StoryPlayConfig,
+  shared: SharedServices,
+  host: StoryHostClient,
+  describers: WriterModels,
+): ImageJobServices | undefined {
+  return (
+    illustrations &&
+    createImageJobServices({
+      db,
+      usage,
+      clock,
+      generators: illustrations.generators,
+      storage: illustrations.storage,
+      consumer: new IllustrationJobService(
+        new IllustrationRepository(db, clock),
+        new IllustrationAnswerService(
+          shared.access,
+          shared.illustrationPassages,
+          shared.texts,
+          host,
+        ),
+        new IllustrationDescriptionService(
+          shared.library,
+          shared.spending,
+          describers,
+          clock,
+        ),
+      ),
+    })
+  );
 }
 
 /** A step's files, the check of a submission over them and its publication. */
