@@ -19,6 +19,7 @@ const READY_TIMEOUT_MS = 90_000;
 const POLL_MS = 200;
 /** How much of its log a process that did not start shows. Its settings are made for the run. */
 const LOG_LINES = 40;
+const LOG_CHARACTERS = 8_000;
 
 /**
  * A child's environment. Next types `NODE_ENV` as always present in a process environment; a child's
@@ -144,7 +145,7 @@ export class ManagedProcess {
   private notReady(logPath: string, spawnError: Error | undefined): Error {
     const lines = readFileSync(logPath, 'utf8').trimEnd().split('\n');
     const printed = lines.join('')
-      ? `The end of its log:\n${lines.slice(-LOG_LINES).join('\n')}`
+      ? `The end of its log:\n${lines.slice(-LOG_LINES).join('\n').slice(-LOG_CHARACTERS)}`
       : 'It printed nothing.';
     return new Error(
       `${this.spec.name} did not become ready: ${this.outcome(spawnError)}; see ${logPath}\n${printed}`,
