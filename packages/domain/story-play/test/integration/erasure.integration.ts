@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, it } from 'vitest';
+import { AttemptRepository } from '../../src/attempts/attempt.repository.js';
 import * as storyPlayTables from '../../src/db/tables/index.js';
 import {
   call,
@@ -223,6 +224,28 @@ describe('erasing a story', () => {
     for (const word of Object.values(words)) {
       assert.ok(!reads.includes(word), `a read still says ${word}`);
     }
+  });
+
+  it('SP-204 SP-318 an attempt that nobody asked to cancel seals no proposal in an erased story', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const attemptId = await chooseFirst(owner, storyId);
+    const late = marker('sealed');
+    const storyteller = h.storyteller(submitting({ text: late }));
+    await h.runAttempt(attemptId, storyteller, { at: 'before_send', call: 2 });
+    await h.eraseWithoutRequest(storyId);
+    const attempts = new AttemptRepository(h.db, () => new Date());
+
+    const sealed = await attempts.seal(attemptId, {
+      passage: { text: late },
+      options: [{ label: 'Wait' }, { label: 'Go' }],
+      publish: [],
+      remove: [],
+      atHand: [],
+    });
+
+    assert.equal(sealed, false);
+    assert.deepEqual(await tablesContaining(h, late), []);
   });
 
   it('SP-64 SP-319 a retry in an erased story sends nothing and fails as cancelled', async () => {

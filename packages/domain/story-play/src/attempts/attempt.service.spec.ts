@@ -22,7 +22,6 @@ import { StoryAccessService } from '../story/story-access.service.js';
 import { StoryHostClient } from '../story/story-host.client.js';
 import { StoryErased } from '../story/story-play.errors.js';
 import { createStoryServices } from '@offscreen/stories';
-import { createTextStore } from '@offscreen/text-versioning/store';
 import {
   configOver,
   spendingOver,
@@ -33,7 +32,6 @@ import {
   OPERATION,
   STORY,
   USER,
-  erasedScope,
   memberRow,
   rowOf,
   serverOf,
@@ -144,7 +142,6 @@ function serviceOver(given: Case) {
       new StorySettingRepository(),
     ),
     host,
-    createTextStore(),
   );
   return { service, statements, usage, done, reports };
 }
@@ -303,30 +300,6 @@ it('SP-64 a turn once stopped is not asked about again', async () => {
   const { length } = statements;
   await service.stopIfWithdrawn(running, cancellation);
   assert.equal(statements.length, length);
-});
-
-it('SP-64 a turn does not go on in an erased story, whether or not it was asked to cancel', async () => {
-  const { service } = serviceOver({ extra: [erasedScope] });
-  const cancellation = new AttemptCancellation(new AbortController().signal);
-  await service.stopIfWithdrawn(running, cancellation);
-  assert.equal(cancellation.signal.aborted, true);
-});
-
-it('SP-204 SP-318 nothing is sealed in an erased story, which is asked under the story’s lock', async () => {
-  const { service, statements } = serviceOver({ extra: [erasedScope] });
-  const sealed = await service.seal(ATTEMPT, {
-    passage: { text: 'The tide turns.' },
-    options: [{ label: 'Wait' }, { label: 'Go' }],
-    publish: [],
-    remove: [],
-    atHand: [],
-  });
-  assert.equal(sealed, false);
-  assert.equal(writes(statements, 'update', 'story_attempt').length, 0);
-  const texts = statements.map((s) => s.text);
-  const locked = texts.findIndex((text) => text.includes('from "story" where'));
-  const asked = texts.findIndex((text) => text.includes('FROM text_scope'));
-  assert.ok(locked >= 0 && locked < asked);
 });
 
 it('SP-291 a proposal seals a running attempt, and one already sealed stays so', async () => {
