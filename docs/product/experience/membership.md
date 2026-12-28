@@ -9,7 +9,7 @@ One place where a participant sees whether they are a member and starts or manag
 ## Required behavior
 
 - The page is under the participant's account, at `/account/billing`, reached from the account page ([getting around](getting-around.md)), and shows only their own membership.
-- **Not a member.** The page says so and offers **Subscribe**, which opens the payment service's checkout page for the monthly membership. Before the button, it says that the membership renews monthly by itself and can be cancelled at any time.
+- **Not a member.** The page says so and offers **Subscribe**, which opens the payment service's checkout page for the monthly membership. Before the button, it says that the membership renews monthly by itself and can be cancelled at any time on this page.
 - **Checkout in progress.** When the participant left checkout without finishing, Subscribe opens the same checkout again until it expires, never a second one.
 - **Returning from the payment pages.** When the participant comes back from checkout or from managing their membership, the page asks the payment service for the membership's state and shows that. Until the service confirms a payment it says the membership is being confirmed, not that it is active. When the page gets no answer, a member still sees the membership as last known, and that it could not be confirmed.
 - **Member.** The page says the membership is active and when the next payment comes or, if it was cancelled, when it ends. It offers **Manage membership**, which opens the payment service's management page.
