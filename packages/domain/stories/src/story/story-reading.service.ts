@@ -1,21 +1,29 @@
 import type { Actor } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import {
-  listStoriesQuerySchema,
-  STORY_LIST_LIMITS,
-  type MemberStoryPage,
-} from '../schemas/stories.schema.js';
+import { STORY_LIST_LIMITS } from '../schemas/stories.types.js';
 import {
   decodeStoryCursor,
   encodeStoryCursor,
   type Position,
 } from './list-cursor.rules.js';
-import { actorSchema } from './operation.schema.js';
+import { actorSchema, listStoriesSchema } from './operation.schema.js';
 import { shownTitle } from './story-title.rules.js';
 import type { StoryRepository } from './story.repository.js';
 
+/** The Stories-owned part of a story summary. */
+interface MemberStory {
+  storyId: string;
+  title: string;
+  canRead: boolean;
+  canPlay: boolean;
+}
+
 export type ListMemberStoriesResult =
-  | ({ readonly kind: 'ok' } & MemberStoryPage)
+  | {
+      readonly kind: 'ok';
+      items: MemberStory[];
+      nextCursor?: string;
+    }
   | { readonly kind: 'invalid-cursor' };
 
 /** What is read of stories, and how others serialize on one. Decides no authority. */
@@ -23,11 +31,7 @@ export class StoryReadingService {
   constructor(
     private readonly stories: Pick<
       StoryRepository,
-      | 'lock'
-      | 'findTitle'
-      | 'findLibraryId'
-      | 'findConfigurationRevision'
-      | 'listReadable'
+      'lock' | 'find' | 'listReadable'
     >,
   ) {}
 
@@ -49,8 +53,8 @@ export class StoryReadingService {
 
   /** STY-6: the story's title, or `undefined` when no such story exists. */
   async readTitle(tx: Db | Tx, storyId: string): Promise<string | undefined> {
-    const title = await this.stories.findTitle(tx, storyId);
-    return title === undefined ? undefined : shownTitle(title);
+    const row = await this.stories.find(tx, storyId);
+    return row && shownTitle(row.title);
   }
 
   /** STY-7: the id of the story's Library, or `undefined` when no such story exists. Takes no lock. */
@@ -58,7 +62,7 @@ export class StoryReadingService {
     tx: Db | Tx,
     storyId: string,
   ): Promise<string | undefined> {
-    return await this.stories.findLibraryId(tx, storyId);
+    return (await this.stories.find(tx, storyId))?.libraryId;
   }
 
   /** STY-7: the story's current configuration revision, or `undefined` when no such story exists. Takes no lock. */
@@ -66,7 +70,8 @@ export class StoryReadingService {
     tx: Db | Tx,
     storyId: string,
   ): Promise<number | undefined> {
-    return await this.stories.findConfigurationRevision(tx, storyId);
+    const row = await this.stories.find(tx, storyId);
+    return row?.currentConfigurationRevision;
   }
 
   /**
@@ -79,7 +84,7 @@ export class StoryReadingService {
     input: { cursor?: string | undefined; limit?: number | undefined },
   ): Promise<ListMemberStoriesResult> {
     const { userId } = actorSchema.parse(actor);
-    const { cursor, limit } = listStoriesQuerySchema.parse(input);
+    const { cursor, limit } = listStoriesSchema.parse(input);
     const size = limit ?? STORY_LIST_LIMITS.defaultPage;
     let after: Position | undefined;
     if (cursor !== undefined) {

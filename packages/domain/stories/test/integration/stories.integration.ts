@@ -29,8 +29,8 @@ const readCaptureForAdmission = (
   ...args: Parameters<typeof storyServices.captures.readForAdmission>
 ) => storyServices.captures.readForAdmission(...args);
 const requireCurrentParticipant = (
-  ...args: Parameters<typeof storyServices.members.requireCurrentLocked>
-) => storyServices.members.requireCurrentLocked(...args);
+  ...args: Parameters<typeof storyServices.members.requireCurrent>
+) => storyServices.members.requireCurrent(...args);
 const createStory = (db: Db, actor: Actor, input: unknown) =>
   createStoryServices().creation.create(db, actor, input);
 const removeMember = (db: Db, actor: Actor, input: unknown) =>
@@ -401,7 +401,7 @@ test('6 NEGATIVE: the composite FK rejects a mismatched (profile, revision) pair
   );
 });
 
-test('STY-25 STY-61 7 a share-locked participant check blocks removeMember until it commits; then a new check is refused', async () => {
+test('STY-25 STY-61 7 a check while the story is locked blocks removeMember until it commits; then a new check is refused', async () => {
   const pin = await newProfile('alice');
   const s = await made(alice, input(pin));
   await addMember(s.storyId, 'bob', [false, true, true]);
@@ -410,6 +410,7 @@ test('STY-25 STY-61 7 a share-locked participant check blocks removeMember until
   let held!: () => void;
   const holding = new Promise<void>((r) => (held = r));
   const checker = db.transaction(async (tx) => {
+    await storyServices.stories.lockRoot(tx, s.storyId);
     await requireCurrentParticipant(tx, {
       storyId: s.storyId,
       userId: 'bob',

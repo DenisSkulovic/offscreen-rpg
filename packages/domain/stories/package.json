@@ -13,8 +13,8 @@
       "default": "./dist/src/db/stories.table.js"
     },
     "./schemas": {
-      "types": "./dist/src/schemas/stories.schema.d.ts",
-      "default": "./dist/src/schemas/stories.schema.js"
+      "types": "./dist/src/schemas/stories.types.d.ts",
+      "default": "./dist/src/schemas/stories.types.js"
     }
   },
   "scripts": {

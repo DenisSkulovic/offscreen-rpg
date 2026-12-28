@@ -29,45 +29,17 @@ export class StoryRepository {
     return row;
   }
 
-  async readRoot(tx: Tx, storyId: string) {
+  /** One story's own row, unlocked. Absent when the story does not exist. */
+  async find(tx: Db | Tx, storyId: string) {
     const [row] = await tx
       .select({
-        currentConfigurationRevision: story.currentConfigurationRevision,
+        title: story.title,
         libraryId: story.managedCollectionId,
+        currentConfigurationRevision: story.currentConfigurationRevision,
       })
       .from(story)
       .where(eq(story.id, storyId));
     return row;
-  }
-
-  async findConfigurationRevision(
-    tx: Db | Tx,
-    storyId: string,
-  ): Promise<number | undefined> {
-    const [row] = await tx
-      .select({ revision: story.currentConfigurationRevision })
-      .from(story)
-      .where(eq(story.id, storyId));
-    return row?.revision;
-  }
-
-  async findTitle(tx: Db | Tx, storyId: string): Promise<string | undefined> {
-    const [row] = await tx
-      .select({ title: story.title })
-      .from(story)
-      .where(eq(story.id, storyId));
-    return row?.title;
-  }
-
-  async findLibraryId(
-    tx: Db | Tx,
-    storyId: string,
-  ): Promise<string | undefined> {
-    const [row] = await tx
-      .select({ libraryId: story.managedCollectionId })
-      .from(story)
-      .where(eq(story.id, storyId));
-    return row?.libraryId;
   }
 
   /** A new root and its creator's member row, with all three capabilities. */

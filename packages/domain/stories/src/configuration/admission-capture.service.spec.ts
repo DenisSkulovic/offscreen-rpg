@@ -7,7 +7,7 @@ import {
   type ExpectedStatement,
 } from '@offscreen/db/testing';
 import { id, root, steps, storyId } from '../../test/fixtures/scripted.js';
-import { storyConfiguration } from '../db/stories.table.js';
+import { story, storyConfiguration } from '../db/stories.table.js';
 import { StoryRepository } from '../story/story.repository.js';
 import { AdmissionCaptureService } from './admission-capture.service.js';
 import { ConfigurationRepository } from './configuration.repository.js';
@@ -33,11 +33,15 @@ const service = new AdmissionCaptureService(
   },
 );
 
-/** `readRoot` selects other columns than the lock does. */
 const storyRoot: ExpectedStatement = {
   statement: 'from "story" where',
   values: [storyId],
-  answer: [{ currentConfigurationRevision: 3, libraryId: id(2) }],
+  answer: storedRows([
+    storedRow(story, {
+      current_configuration_revision: 3,
+      managed_collection_id: id(2),
+    }),
+  ]),
 };
 const configuration = (
   revision: number,

@@ -112,10 +112,6 @@ None: no work is started that could be lost.
 
 ## Open questions
 
-### Defects to fix
-
-- **Defect:** the makers set a new price, and everybody who goes on paying the old one is told that their membership is not active. The [product](../../../docs/product/policies/membership-and-payments.md#what-a-membership-gives) calls whoever is paid up a member. Pricing knows only the price set now, and Billing recognises a membership by it (BIL-22, BIL-93). Target: a paid-up membership counts at whatever price it was sold. Decides: the tech lead, whether Pricing names earlier prices or Billing remembers them. Waits: PRC-2.
-
 ### For the tech lead to find out
 
 - **Needs clarification:** who makes sure that the price set at Stripe is a monthly one? Nothing compares it with the offer, so a yearly price would be sold as the [monthly membership](../../../docs/product/policies/membership-and-payments.md#the-offer). Only the [setup guide](../billing/README.md#sandbox-guide-stripe-cli) asks for a monthly one. Recommended: Billing, which is the one that calls Stripe, checks it. Decides: the tech lead. Waits: PRC-P1, PRC-1.

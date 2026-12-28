@@ -1,35 +1,28 @@
-// Specification: what a job's end makes of an illustration, and what a reader sees of one
-// (SP-213, SP-215, SP-216). The prompt is proved in illustration-answer.service.spec.
+// Specification: what a story says when an illustration is not opened (SP-36, SP-209, SP-211).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { toEnded, toProgress } from './illustration.rules.js';
+import { toStoryRefusal } from './illustration.rules.js';
 
-it('SP-215 SP-216 a delivered job is shown, and any other end failed with the job’s reason', () => {
-  assert.deepEqual(toEnded({ kind: 'delivered' }), {
-    state: 'shown',
-    failure: null,
-  });
-  assert.deepEqual(toEnded({ kind: 'failed', reason: 'gone' }), {
-    state: 'failed',
-    failure: 'gone',
+it('SP-211 a mode without a generator is writing_unavailable', () => {
+  assert.deepEqual(toStoryRefusal({ refused: 'no_generator' }), {
+    refused: 'writing_unavailable',
   });
 });
 
-it('SP-213 a reader is shown a pending illustration and a shown one with its size, never a failed or a sizeless one', () => {
-  const size = { width: 8, height: 6 };
-  assert.deepEqual(toProgress({ state: 'pending', ...size }), {
-    state: 'pending',
-  });
-  assert.deepEqual(toProgress({ state: 'shown', ...size }), {
-    state: 'shown',
-    ...size,
-  });
-  for (const row of [
+it('SP-209 another maximum than the quote is maximum_changed with the quote', () => {
+  assert.deepEqual(
+    toStoryRefusal({ refused: 'maximum_changed', maximum: '40000' }),
+    { refused: 'maximum_changed', maximum: '40000' },
+  );
+});
+
+it('SP-36 an allowance that does not cover it is told as Spending tells it, and any other answer of Usage is no refusal', () => {
+  assert.deepEqual(
+    toStoryRefusal({ refused: 'not_funded', code: 'account_limit_exceeded' }),
+    { refused: 'allowance_used_up' },
+  );
+  assert.equal(
+    toStoryRefusal({ refused: 'not_funded', code: 'invalid_input' }),
     undefined,
-    { state: 'failed', ...size },
-    { state: 'shown', width: null, height: 6 },
-    { state: 'shown', width: 8, height: null },
-  ]) {
-    assert.equal(toProgress(row), undefined);
-  }
+  );
 });

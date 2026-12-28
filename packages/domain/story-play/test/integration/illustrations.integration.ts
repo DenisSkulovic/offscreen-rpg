@@ -249,3 +249,35 @@ describe('SP-219 the illustration record', () => {
     );
   });
 });
+
+describe('SP-36 SP-209 a request that is refused leaves nothing behind', () => {
+  it('SP-36 SP-209 another maximum than the quote and a payer with no allowance open no operation, job or record', async () => {
+    const { owner, storyId } = await story();
+    const poor = await h.participant({ allowance: '1' });
+    await h.addMember(storyId, owner, ['read', 'play'], poor);
+    const jobs = () => count('select count(*) n from model_image_job', []);
+    const before = await jobs();
+    assert.deepEqual(await ask(owner, storyId, 1, String(Number(QUOTE) - 1)), {
+      refused: 'maximum_changed',
+      maximum: QUOTE,
+    });
+    assert.deepEqual(await ask(poor, storyId), {
+      refused: 'allowance_used_up',
+    });
+    assert.equal(await jobs(), before);
+    assert.equal(
+      await count(
+        'select count(*) n from story_illustration where story_id = $1',
+        [storyId],
+      ),
+      0,
+    );
+    assert.equal(
+      await count(
+        `select count(*) n from usage_operation where story_id = $1 and purpose = 'story-illustration'`,
+        [storyId],
+      ),
+      0,
+    );
+  });
+});
