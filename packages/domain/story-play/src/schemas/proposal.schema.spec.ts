@@ -2,6 +2,7 @@
 // counts, option and passage bounds are proved in proposal.rules.spec.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
+import { z } from 'zod';
 import { proposalSchema, submitInputSchema } from './proposal.schema.js';
 
 const base = {
@@ -46,4 +47,11 @@ it('SP-61 the passage is its text or a file, never both', () => {
       passage: { text: 'Fog.', file: 'a.md' },
     }).success,
   );
+});
+
+it('SP-229 submit says how a document is renamed or moved', () => {
+  const { publish } = z.toJSONSchema(submitInputSchema).properties ?? {};
+  const told = JSON.stringify(publish);
+  assert.match(told, /To rename or move a document, give from/);
+  assert.match(told, /Leave out file to keep its text/);
 });

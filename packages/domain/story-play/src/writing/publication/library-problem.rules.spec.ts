@@ -85,7 +85,37 @@ test.each<{ problem: ChangeProblem; words: string }>([
   {
     problem: { code: 'copy', index: 0, path: 'copy.md', holder: 'world/a.md' },
     words:
-      'publish.0.path "copy.md": this text is identical to the Library document world/a.md, which stays as it is; publish only new or changed documents',
+      'publish.0.path "copy.md": this text is identical to the Library document world/a.md, which stays as it is; publish only new or changed documents, or move it by giving from "world/a.md"',
+  },
+  {
+    problem: {
+      code: 'invalid_path',
+      field: 'from',
+      index: 0,
+      path: '/x',
+      violation: 'empty_segment',
+    },
+    words: `publish.0.from "/x": ${SLASHES}`,
+  },
+  {
+    problem: { code: 'nothing_to_move', index: 0, path: 'gone.md' },
+    words:
+      'publish.0.from: there is no document at gone.md; give the path it has now, or leave from out',
+  },
+  {
+    problem: { code: 'moved_twice', index: 1, path: 'a.md' },
+    words:
+      'publish.1.from: a.md is already moved by another entry; a document has one new path',
+  },
+  {
+    problem: { code: 'also_moved', index: 0, path: 'a.md' },
+    words:
+      'remove.0: a.md is also moved, which leaves nothing there; take it out of remove',
+  },
+  {
+    problem: { code: 'occupied', index: 0, path: 'b.md' },
+    words:
+      'publish.0.path: b.md already holds a document; move or remove that one too, or choose another path',
   },
 ])(
   'SP-62 SP-293 SP-295 a $problem.code problem is told as: $words',

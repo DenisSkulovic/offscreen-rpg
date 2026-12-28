@@ -290,7 +290,8 @@ export interface Proposal {
   readonly title?: string;
   readonly options: readonly Option[];
   readonly publish: readonly {
-    readonly file: string;
+    readonly file?: string;
+    readonly from?: string;
     readonly path: string;
   }[];
   readonly remove: readonly string[];
