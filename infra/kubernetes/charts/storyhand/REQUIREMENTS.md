@@ -38,7 +38,7 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 | ---------------------------------------------------------- | ------- | ------------------------- |
 | `component: applications`: Web, API, Worker, route, repair | release | WL-1 to WL-3, WL-6, WL-22 |
 | `component: migration`: the migration Job of one API image | release | WL-7, WL-8                |
-| `game-api` on port 3001                                    | Service | WL-13, WL-31              |
+| `game-api` on port 3001                                    | Service | WL-13, WL-31, WL-37       |
 | `billing-repair`                                           | CronJob | WL-22, WL-23              |
 
 ### Errors
@@ -89,11 +89,13 @@ Each of these stops the rendering, so nothing is applied.
   Without it, Web does not start. (for WL-P3)
 - **WL-14** The route sends no `/healthz` path to either application; only the kubelet reaches the probes. (for WL-P3)
 - **WL-15** The route removes `traceparent`, `tracestate` and `baggage` from every request it forwards, so a browser cannot set the trace an application request joins. (for WL-P3)
-- **WL-19** The API trusts exactly one proxy hop, the Gateway, so the client address it uses for a request from outside is the one the Gateway adds ([API-30](../../../../apps/api/REQUIREMENTS.md)).
-  Without it, a caller could escape every limit by naming another address, or everybody would share the Gateway's. (for WL-P3)
+- **WL-19** The API trusts one proxy hop, the Gateway, so for a request from outside it uses the address the Gateway adds ([API-30](../../../../apps/api/REQUIREMENTS.md)).
+  It believes that header from anyone admitted, so only the Gateway and Web are.
+  Without it, a caller could escape every limit by naming another address, or all would share the Gateway's. (for WL-P3)
 - **WL-13** Web accepts ingress only from the Gateway; the API only from the Gateway and, at its port, from Web; the Worker accepts no ingress.
-  Where the chart gives a program the address of a workload of this definition, these rules let it reach that address.
   Without the way from Web, no page of a signed-in person could be shown. (for WL-P3)
+- **WL-37** Where the chart gives a program the address of a workload that this chart deploys, its rules let that program reach it at that port.
+  Without it, a program would be told an address that refuses it. (for WL-P3)
 
 ### What each program is given
 
