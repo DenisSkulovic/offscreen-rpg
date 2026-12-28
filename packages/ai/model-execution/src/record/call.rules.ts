@@ -20,7 +20,10 @@ export const isSendable = (row: Row) =>
 export const isUnsent = (row: Row) =>
   isSendable(row) || row.state === 'released';
 
-/** The line of a run refused for its input (MEX-206): which of the two it was, and no content. */
+/**
+ * The message of a run refused for its input (MEX-206): which of the two it was, and no content.
+ * The development Collector lists both (`telemetry/call-log.client.ts`).
+ */
 export const toInputRefusalMessage = (recorded: string | undefined): string =>
   recorded === undefined
     ? 'model call recorded input is missing or damaged'

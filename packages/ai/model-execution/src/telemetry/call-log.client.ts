@@ -1,7 +1,8 @@
 // The package's lines in the application's logger (MEX-208): fixed messages, their values in fields,
 // never an input, output or error's text. A line that cannot be written is lost (MEX-209).
-// The development Collector drops a message it does not list: add or reword one here, or in the
-// reconciliation service, also in infra/platform/observability/dev/collector.yaml and in
+// The development Collector drops a message or field it does not list. Messages are written here,
+// in `reconciliation/cost-reconciliation.service.ts` and in `record/call.rules.ts`; add or reword one
+// also in infra/platform/observability/dev/collector.yaml and in
 // infra/development/tests/dev-group-producer.ts.
 import type { Logger } from '@offscreen/observability';
 
@@ -23,35 +24,35 @@ export class CallLogClient {
   /** MEX-191. */
   severalProviderIds(
     { operationId, ordinal }: CallPlace,
-    attemptId: string,
+    usageAttemptId: string,
     effectIds: readonly string[],
   ): void {
     this.write(
       'warn',
-      { operationId, ordinal, attemptId, effectIds },
+      { operationId, ordinal, usageAttemptId, effectIds },
       'model call reply named several provider ids',
     );
   }
 
   /** MEX-108. */
-  earlyIdNotRecorded(attemptId: string): void {
+  earlyIdNotRecorded(usageAttemptId: string): void {
     this.write(
       'error',
-      { attemptId },
+      { usageAttemptId },
       'model call early provider id not recorded',
     );
   }
 
   /** MEX-169. */
   settlementWarned(
-    attemptId: string,
+    usageAttemptId: string,
     outcome: { readonly costUsd: string; readonly effectId: string | null },
     warnings: readonly string[],
   ): void {
     const { costUsd, effectId } = outcome;
     this.write(
       'warn',
-      { attemptId, warnings, costUsd, effectId },
+      { usageAttemptId, warnings, costUsd, effectId },
       'usage warned of a model call settlement',
     );
   }
@@ -76,8 +77,8 @@ export class CallLogClient {
   }
 
   /** MEX-128: the message says what was wrong with a correction. */
-  correction(attemptId: string, message: string): void {
-    this.write('warn', { attemptId }, message);
+  correction(usageAttemptId: string, message: string): void {
+    this.write('warn', { usageAttemptId }, message);
   }
 
   private write(

@@ -90,9 +90,10 @@ export class WorkerHostService {
   }
 
   /**
-   * Whether the role ran to a clean stop, or a signal ended its start. Log records are exported,
-   * so they hold only fixed text and the fields of a unit or attempt-end report: nothing from an
-   * error.
+   * Whether the role ran to a clean stop, or a signal ended its start. Log records are exported:
+   * the host's own hold only fixed text and the fields of a unit or attempt-end report, nothing
+   * from an error. The role is also given the logger, for what its packages log, which they keep
+   * free of content themselves (WRK-35, WRK-90).
    */
   private async serveRole(
     composition: HostComposition,
