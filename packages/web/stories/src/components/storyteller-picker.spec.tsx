@@ -67,6 +67,17 @@ async function open(read: CatalogueProfiles | null = catalogue()) {
   return { user, dialog, reopen, relist, onChange };
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The page behind the open window. */
+const beside = () => {
+  const overlay = document.querySelector('[data-slot="dialog-overlay"]');
+  if (!overlay) {
+    throw new Error('no window is open');
+  }
+  return overlay;
+};
+
 const box = (dialog: Shown) =>
   dialog.getByRole('textbox', { name: 'Storyteller prompt' });
 const select = (dialog: Shown) =>
@@ -191,18 +202,68 @@ describe('StorytellerPicker', () => {
     expect(dialog.getByRole('alert')).toHaveTextContent(/too long/);
   });
 
-  it('STW-65 STW-45 keeps each storyteller’s edits while the dialog is open, and drops them on closing', async () => {
+  it.each([
+    ['Escape', (user: User) => user.keyboard('{Escape}')],
+    ['a click beside the window', (user: User) => user.click(beside())],
+    [
+      'the Close control',
+      (user: User) => user.click(screen.getByRole('button', { name: 'Close' })),
+    ],
+  ])(
+    'STW-65 STW-45 keeps each storyteller’s edit after %s, and chooses nothing',
+    async (_, close) => {
+      const { user, dialog, reopen, onChange } = await open();
+      await write(user, box(dialog), ' one');
+      await view(user, dialog, 'Novelist');
+      await write(user, box(dialog), ' two');
+      await close(user);
+      await closed();
+      expect(screen.getByText('Storyteller: Observer (default)')).toBeVisible();
+      expect(onChange).not.toHaveBeenCalled();
+      const again = await reopen();
+      expect(box(again)).toHaveValue('Observer instructions one');
+      await view(user, again, 'Novelist');
+      expect(box(again)).toHaveValue('Novelist instructions two');
+    },
+  );
+
+  it('STW-65 keeps the edit of one storyteller when another is chosen', async () => {
     const { user, dialog, reopen } = await open();
     await write(user, box(dialog), ' one');
-    await view(user, dialog, 'Novelist');
-    await write(user, box(dialog), ' two');
-    await view(user, dialog, 'Observer');
-    expect(box(dialog)).toHaveValue('Observer instructions one');
+    await user.click(select(dialog));
+    await closed();
+    const again = await reopen();
+    await view(user, again, 'Novelist');
+    await user.click(select(again));
+    await closed();
+    const last = await reopen();
+    await view(user, last, 'Observer');
+    expect(box(last)).toHaveValue('Observer instructions one');
+  });
+
+  it('STW-65 shows the own text again after a chosen edit was restored and the window closed', async () => {
+    const { user, dialog, reopen } = await open();
+    await write(user, box(dialog), ' one');
+    await user.click(select(dialog));
+    await closed();
+    const again = await reopen();
+    await user.click(again.getByRole('button', { name: /restore/i }));
     await user.keyboard('{Escape}');
     await closed();
-    expect(screen.getByText('Storyteller: Observer (default)')).toBeVisible();
-    const again = await reopen();
-    expect(box(again)).toHaveValue('Observer instructions');
+    expect(box(await reopen())).toHaveValue('Observer instructions');
+  });
+
+  it('STW-65 STW-47 a text restored to the own one is no edit and follows a later read', async () => {
+    const { user, dialog, reopen, relist } = await open();
+    await write(user, box(dialog), ' one');
+    await user.click(dialog.getByRole('button', { name: /restore/i }));
+    await user.keyboard('{Escape}');
+    await closed();
+    relist({
+      ...catalogue(),
+      items: [{ ...profile(2, 'Observer'), instructions: 'Newer' }],
+    });
+    expect(box(await reopen())).toHaveValue('Newer');
   });
 
   it('STW-59 says when Select would replace an edited text with another storyteller’s', async () => {
