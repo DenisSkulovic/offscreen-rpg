@@ -1,5 +1,6 @@
 // Specification: a participant's request, a passage's offer and image, the restart of pending
 // illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221, SP-240).
+import { quietLogger } from '../../test/fixtures/illustration-config.js';
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
@@ -58,6 +59,7 @@ function serviceOver(db: Db, options: ServiceOptions = {}) {
       db,
       usage: usage.services,
       clock: () => NOW,
+      logger: quietLogger,
     }),
     access,
   );

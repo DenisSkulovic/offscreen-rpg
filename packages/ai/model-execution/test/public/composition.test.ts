@@ -8,7 +8,7 @@ import {
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { fakeUsage } from '@offscreen/usage/testing';
 import { test } from 'vitest';
-import { inputOf } from '../fixtures/call-world.js';
+import { inputOf, recordingLogger } from '../fixtures/call-world.js';
 
 const signal = () => new AbortController().signal;
 
@@ -18,6 +18,7 @@ test('MEX-55 the suppliers are reconciled as the application passes them', async
     db: scriptedDatabase().db,
     usage: usage.services,
     clock: () => new Date(),
+    logger: recordingLogger(),
     suppliers: [
       {
         supplier: 'openrouter',
@@ -47,7 +48,8 @@ test('MEX-2 the database and the clock reach the services of a call as passed', 
     prepareWire: () => assert.fail('nothing is prepared'),
     invoke: () => assert.fail('nothing is sent'),
   };
-  const calls = createModelExecutionServices({ db, usage, clock });
+  const logger = recordingLogger();
+  const calls = createModelExecutionServices({ db, usage, clock, logger });
   assert.deepEqual(
     await calls.calls.runModelCall(
       unused,
@@ -58,4 +60,18 @@ test('MEX-2 the database and the clock reach the services of a call as passed', 
     ),
     { kind: 'failed', reason: 'deadline' },
   );
+});
+
+test('MEX-208 the logger the application gives is the one the services write to', async () => {
+  const logger = recordingLogger();
+  const services = createModelExecutionServices({
+    db: scriptedDatabase().db,
+    usage: fakeUsage().services,
+    clock: () => new Date(),
+    logger,
+  });
+  await services.budget.recordEffect('attempt-1', 'gen-1');
+  assert.deepEqual(logger.error.mock.calls, [
+    [{ attemptId: 'attempt-1' }, 'model call early provider id not recorded'],
+  ]);
 });

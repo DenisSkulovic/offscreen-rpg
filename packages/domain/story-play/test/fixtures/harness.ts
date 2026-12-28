@@ -1,6 +1,7 @@
 // Integration and durable harness for the Story Play specification tests.
 // Its signatures are the contract the tests use; construction writes the bodies.
 // Until then every helper fails its test with the same not-built reason.
+import { quietLogger } from './illustration-config.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { LocalSkillSource } from '@mastra/core/workspace';
@@ -735,6 +736,7 @@ export async function provision(
       routes,
       modes: options.modes ?? MODES,
       cacheBuiltinStorytellers: true,
+      logger: quietLogger,
       deployment: options.deployment ?? 'development',
       startAttempt(attemptId) {
         started.push(attemptId);

@@ -2,7 +2,7 @@
 // MEX-13, MEX-18, MEX-20, MEX-26), with the
 // database scripted and Usage's fake holding the attempts.
 import assert from 'node:assert/strict';
-import { describe, it, onTestFinished, vi } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import {
   ATTEMPT,
   CALL_ID,
@@ -10,7 +10,6 @@ import {
   SCOPE,
   WIRE,
   callRow,
-  captureLog,
   field,
   issued,
   refusal,
@@ -18,6 +17,7 @@ import {
   scopeOf,
   seededAttempt,
   setOf,
+  throwingLogger,
   type Options,
 } from '../../test/fixtures/call-world.js';
 import { CallBudgetService } from './call-budget.service.js';
@@ -39,6 +39,7 @@ async function setup(options: Options = {}) {
     new ModelCallRepository(s.deps.db),
     new CallTelemetryClient(),
     createTextStore(),
+    s.log,
   );
   const row = s.world.row ?? callRow();
   const call = {
@@ -105,8 +106,6 @@ describe('the reservation', () => {
   });
 
   it('MEX-99 MEX-100 a route the allocation does not cover ends the call failed, unsent, and is logged as a configuration fault', async () => {
-    const errors = captureLog('error');
-    onTestFinished(errors.restore);
     const s = await setup({
       world: { row: callRow() },
       tell: (u) => {
@@ -117,8 +116,17 @@ describe('the reservation', () => {
       kind: 'failed',
       reason: 'model_failure',
     });
-    assert.deepEqual(errors.lines(), [
-      `model call: operation ${OPERATION} call 1 configuration fault: the route llm/openrouter/model-a is not an allocation of its operation`,
+    assert.deepEqual(s.log.error.mock.calls, [
+      [
+        {
+          operationId: OPERATION,
+          ordinal: 1,
+          source: 'llm',
+          provider: 'openrouter',
+          item: 'model-a',
+        },
+        'model call route is not an allocation of its operation',
+      ],
     ]);
     assert.deepEqual(states(s), []);
   });
@@ -336,36 +344,30 @@ describe('the release', () => {
 
 describe('the early provider id', () => {
   it('MEX-108 a refused early record is logged without content', async () => {
-    const errors = captureLog('error');
-    onTestFinished(errors.restore);
     const s = await setup({
       tell: (u) => {
         u.answer('recordEffect', refusal('attempt_missing'));
       },
     });
     await s.budget.recordEffect(ATTEMPT, 'gen-1');
-    assert.deepEqual(errors.lines(), [
-      `model call: the early provider id of ${ATTEMPT} was not recorded`,
+    assert.deepEqual(s.log.error.mock.calls, [
+      [{ attemptId: ATTEMPT }, 'model call early provider id not recorded'],
     ]);
   });
 
   it('MEX-108 an early record that throws is dropped the same way', async () => {
-    const errors = captureLog('error');
-    onTestFinished(errors.restore);
     const s = await setup({
       tell: (u) => {
         u.answer('recordEffect', new Error('boom'));
       },
     });
     await s.budget.recordEffect(ATTEMPT, 'gen-1');
-    assert.deepEqual(errors.lines(), [
-      `model call: the early provider id of ${ATTEMPT} was not recorded`,
+    assert.deepEqual(s.log.error.mock.calls, [
+      [{ attemptId: ATTEMPT }, 'model call early provider id not recorded'],
     ]);
   });
 
   it('MEX-12 a recorded id logs nothing', async () => {
-    const errors = captureLog('error');
-    onTestFinished(errors.restore);
     const s = await setup({
       world: {
         row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
@@ -375,14 +377,12 @@ describe('the early provider id', () => {
     assert.deepEqual(s.usage.inputsOf('recordEffect'), [
       { attemptId: ATTEMPT, effectId: 'gen-1' },
     ]);
-    assert.deepEqual(errors.lines(), []);
+    assert.deepEqual(s.log.error.mock.calls, []);
   });
 });
 
 describe('the settlement', () => {
   it('MEX-169 what Usage warns of is logged with the attempt’s id, and the settlement stands', async () => {
-    const log = captureLog('warn');
-    onTestFinished(log.restore);
     const s = await setup({
       world: {
         row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
@@ -404,11 +404,57 @@ describe('the settlement', () => {
       }),
     );
     assert.equal(settled.kind, 'settled');
-    const [line, ...more] = log.lines();
-    assert.deepEqual(more, []);
-    for (const part of ['effect_claimed', ATTEMPT, 'gen-1', '0.000123']) {
-      assert.ok(line?.includes(part), line);
-    }
+    assert.deepEqual(s.log.warn.mock.calls, [
+      [
+        {
+          attemptId: ATTEMPT,
+          warnings: ['effect_claimed'],
+          costUsd: '0.000123',
+          effectId: 'gen-1',
+        },
+        'usage warned of a model call settlement',
+      ],
+    ]);
+  });
+
+  it('MEX-209 a warning that cannot be written leaves the settlement committed', async () => {
+    const s = await setup({
+      logger: throwingLogger(),
+      world: {
+        row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
+        attempts: [
+          seededAttempt({ state: 'authorized' }),
+          seededAttempt({
+            attemptId: '00000000-0000-4000-8000-0000000000d2',
+            attemptKey: 'other',
+            state: 'settled',
+          }),
+        ],
+      },
+    });
+    const settled = await s.budget.commitWhenFree('the settlement', (tx, fin) =>
+      s.budget.settle(tx, fin, {
+        attemptId: ATTEMPT,
+        outcome: { costUsd: '0.000123', basis: 'reported', effectId: 'gen-1' },
+      }),
+    );
+    assert.equal(settled.kind, 'settled');
+    assert.equal(s.log.warn.mock.calls.length, 1);
+  });
+
+  it('MEX-209 a route fault that cannot be written still ends the call failed', async () => {
+    const s = await setup({
+      logger: throwingLogger(),
+      world: { row: callRow() },
+      tell: (u) => {
+        u.answer('reserveAttempt', refusal('route_mismatch'));
+      },
+    });
+    assert.deepEqual(await s.budget.reserve(s.call, WIRE), {
+      kind: 'failed',
+      reason: 'model_failure',
+    });
+    assert.equal(s.log.error.mock.calls.length, 1);
   });
 
   it('MEX-109 a transaction refused as busy is tried five times in all, and only as busy', async () => {

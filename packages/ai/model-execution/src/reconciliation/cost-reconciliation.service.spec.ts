@@ -11,6 +11,10 @@ import {
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createModelServices } from '@offscreen/models/execution';
 import { fakeUsage, type SeededAttempt } from '@offscreen/usage/testing';
+import {
+  recordingLogger,
+  throwingLogger,
+} from '../../test/fixtures/call-world.js';
 import { CostReconciliationService } from './cost-reconciliation.service.js';
 import {
   RECONCILIATION_BUDGET_MS,
@@ -56,7 +60,11 @@ const record = (id: string, cost: string, over: object = {}) => {
 
 type Answers = Readonly<Record<string, () => Response | Promise<Response>>>;
 
-function setup(attempts: readonly SeededAttempt[], answers: Answers) {
+function setup(
+  attempts: readonly SeededAttempt[],
+  answers: Answers,
+  logger = recordingLogger(),
+) {
   const events: string[] = [];
   const usage = fakeUsage({
     operations: [{ operationId: OPERATION, attempts }],
@@ -107,6 +115,7 @@ function setup(attempts: readonly SeededAttempt[], answers: Answers) {
       db,
       usage.services,
       over.suppliers ?? [supplier],
+      logger,
     ).reconcileCosts(
       {
         rows: over.rows ?? 10,
@@ -116,14 +125,7 @@ function setup(attempts: readonly SeededAttempt[], answers: Answers) {
     );
   const costs = () =>
     usage.operation(OPERATION)?.attempts.map((a) => a.costMicrousd);
-  return { usage, events, pass, costs, supplier };
-}
-
-function warnings() {
-  const { mock } = vi
-    .spyOn(console, 'warn')
-    .mockImplementation(() => undefined);
-  return (): unknown[][] => mock.calls;
+  return { usage, events, pass, costs, supplier, logger };
 }
 
 /** The counts on the one span of the pass. */
@@ -145,7 +147,6 @@ const counts = (over: Record<string, number>) => ({
 });
 
 it('MEX-55 MEX-57 MEX-117 MEX-118 MEX-119 MEX-120 MEX-128 a pass commits its claim, reads each due record once, longest due first, and records each answer apart', async () => {
-  const warned = warnings();
   const s = setup([estimate(3), estimate(2), estimate(1)], {
     'gen-1': () => record('gen-1', '0.00035', { cancelled: true }),
     'gen-2': () => new Response('{}', { status: 404 }),
@@ -167,9 +168,10 @@ it('MEX-55 MEX-57 MEX-117 MEX-118 MEX-119 MEX-120 MEX-128 a pass commits its cla
     counted(),
     counts({ claimed: 3, corrected: 1, postponed: 1, ended: 1 }),
   );
-  assert.deepEqual(warned(), [
+  assert.deepEqual(s.logger.warn.mock.calls, [
     [
-      `reconciliation: attempt ${estimate(3).attemptId}: the record is of another model or host`,
+      { attemptId: estimate(3).attemptId },
+      'supplier record is of another model or host',
     ],
   ]);
 });
@@ -199,7 +201,6 @@ it('MEX-125 without a supplier a pass does nothing', async () => {
 });
 
 it('MEX-122 MEX-128 a row that fails leaves its attempt, logs no error text and does not stop the others', async () => {
-  const warned = warnings();
   const s = setup([estimate(1), estimate(2), estimate(3)], {
     'gen-1': () => record('gen-1', '0.0003'),
     'gen-2': () => record('gen-2', '0.0003'),
@@ -220,19 +221,18 @@ it('MEX-122 MEX-128 a row that fails leaves its attempt, logs no error text and 
   assert.deepEqual(s.costs(), [200n, 200n, 300n]);
   assert.deepEqual(counted(), counts({ claimed: 3, corrected: 1, failed: 2 }));
   assert.deepEqual(
-    warned(),
-    [
-      [1, 'the answer was not recorded'],
-      [2, 'the cost was refused'],
-      [2, 'the answer was not recorded'],
-    ].map(([n, text]) => [
-      `reconciliation: attempt ${estimate(Number(n)).attemptId}: ${String(text)}`,
-    ]),
+    s.logger.warn.mock.calls,
+    (
+      [
+        [1, 'reconciled answer not recorded'],
+        [2, 'reconciled cost refused'],
+        [2, 'reconciled answer not recorded'],
+      ] as const
+    ).map(([n, message]) => [{ attemptId: estimate(n).attemptId }, message]),
   );
 });
 
 it('MEX-120 MEX-128 a cost Usage cannot hold is logged and postpones the reads', async () => {
-  const warned = warnings();
   const s = setup([estimate(1)], {
     'gen-1': () => record('gen-1', '1000000000000000000'),
   });
@@ -242,8 +242,8 @@ it('MEX-120 MEX-128 a cost Usage cannot hold is logged and postpones the reads',
   ]);
   assert.deepEqual(s.costs(), [200n]);
   assert.deepEqual(counted(), counts({ claimed: 1, postponed: 1 }));
-  assert.deepEqual(warned(), [
-    [`reconciliation: attempt ${estimate(1).attemptId}: the cost was refused`],
+  assert.deepEqual(s.logger.warn.mock.calls, [
+    [{ attemptId: estimate(1).attemptId }, 'reconciled cost refused'],
   ]);
 });
 
@@ -255,7 +255,6 @@ it('MEX-117 a pass whose claim is refused reads nothing', async () => {
 });
 
 it('MEX-128 a correction above the reservation and a contradicted cost are logged', async () => {
-  const warned = warnings();
   const s = setup([estimate(1), estimate(2), estimate(3)], {
     'gen-1': () => record('gen-1', '0.000501'),
     'gen-2': () => record('gen-2', '0.0005'),
@@ -270,14 +269,28 @@ it('MEX-128 a correction above the reservation and a contradicted cost are logge
     counted(),
     counts({ claimed: 3, corrected: 2, unchanged: 1 }),
   );
-  assert.deepEqual(warned(), [
+  assert.deepEqual(s.logger.warn.mock.calls, [
     [
-      `reconciliation: attempt ${estimate(1).attemptId}: the cost is above the reservation`,
+      { attemptId: estimate(1).attemptId },
+      'reconciled cost is above the reservation',
     ],
-    [
-      `reconciliation: attempt ${second}: the record contradicts the cost already reported`,
-    ],
+    [{ attemptId: second }, 'supplier record contradicts the reported cost'],
   ]);
+});
+
+it('MEX-209 a pass records every answer when no warning can be written', async () => {
+  const s = setup(
+    [estimate(1), estimate(2)],
+    {
+      'gen-1': () => record('gen-1', '0.000501'),
+      'gen-2': () => record('gen-2', '0.000501'),
+    },
+    throwingLogger(),
+  );
+  await s.pass();
+  assert.deepEqual(s.costs(), [501n, 501n]);
+  assert.deepEqual(counted(), counts({ claimed: 2, corrected: 2 }));
+  assert.equal(s.logger.warn.mock.calls.length, 2);
 });
 
 it('MEX-56 MEX-123 MEX-124 a pass takes nothing once its time is spent, and a read cut short records nothing', async () => {
