@@ -21,7 +21,7 @@ afterAll(async () => {
 });
 
 describe('SP-214 to SP-216 the illustration workflow', () => {
-  it('SP-214 SP-216 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
+  it('SP-214 SP-216 SP-349 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
     await withCase(
       temporal,
       {},
@@ -55,6 +55,19 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.equal(operation.effect_id, done.requestId);
         assert.equal(operation.basis, 'reported');
         assert.equal(generator.submits, 1);
+        // Nothing spent the description's amount, and the close released it.
+        const allocations = await h.rows(
+          `select al.source, al.settled_microusd::text as settled, al.reserved_microusd::text as reserved
+             from story_illustration i
+             join model_image_job j on j.id = i.job_id
+             join usage_allocation al on al.operation_id = j.operation_id
+            where i.id = $1 order by al.source`,
+          [illustrationId],
+        );
+        assert.deepEqual(allocations, [
+          { source: 'image', settled: '40000', reserved: '0' },
+          { source: 'llm', settled: '0', reserved: '0' },
+        ]);
       },
     );
   });

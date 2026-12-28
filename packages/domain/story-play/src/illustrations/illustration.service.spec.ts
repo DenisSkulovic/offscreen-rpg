@@ -27,6 +27,7 @@ import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/image-jobs';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { Db } from '@offscreen/db';
 import { IllustrationService } from './illustration.service.js';
+import { route } from '../../test/fixtures/writer-route.js';
 import { IllustrationRecordsService } from './passage-illustration/records/illustration-records.service.js';
 import { SpendingService } from '../spending/spending.service.js';
 import {
@@ -67,6 +68,7 @@ function serviceOver(db: Db, options: ServiceOptions = {}) {
     recordsOver(db),
     usage.services.operations,
     jobs,
+    ROUTES,
   );
   const service = new IllustrationService(
     access,
@@ -81,7 +83,17 @@ function serviceOver(db: Db, options: ServiceOptions = {}) {
 
 const actor = { userId: USER };
 
-const INPUT = { storyId: STORY, passage: PASSAGE, maximum: '40000' };
+const ROUTES = {
+  scripted: route({
+    capMicrousd: {
+      opening: '1',
+      continuation: '1',
+      illustration: '100000',
+    },
+  }),
+};
+
+const INPUT = { storyId: STORY, passage: PASSAGE, maximum: '140000' };
 
 const base = (): Tables => ({
   story_passage: [{ number: PASSAGE, text_id: TEXT }],
@@ -190,15 +202,15 @@ it('SP-211: a mode without a generator offers no illustration: writing_unavailab
 });
 
 it('SP-209: a maximum other than the current quote is refused with the quote, and nothing is opened', async () => {
-  const run = await requestOver({ input: { ...INPUT, maximum: '39999' } });
+  const run = await requestOver({ input: { ...INPUT, maximum: '40000' } });
   assert.deepEqual(run.result, {
     refused: 'maximum_changed',
-    maximum: '40000',
+    maximum: '140000',
   });
   nothingOpened(run);
   rolledBack(run);
   // A higher maximum is no consent to this quote either.
-  const higher = await requestOver({ input: { ...INPUT, maximum: '40001' } });
+  const higher = await requestOver({ input: { ...INPUT, maximum: '140001' } });
   assert.deepEqual(higher.result, run.result);
   nothingOpened(higher);
 });
@@ -239,7 +251,7 @@ it('SP-212: a first request opens one funded operation, the job and the illustra
         actorId: USER,
         storyId: STORY,
         maxAttempts: 1,
-        caps: [40_000n],
+        caps: [40_000n, 100_000n],
       },
     ],
   );
@@ -337,11 +349,11 @@ it('SP-213: a player is offered none with the quote, or a failed one with the qu
   const failed = [illustration({ state: 'failed' })];
   assert.deepEqual(await offeredOver([]), {
     state: 'none',
-    maximum: '40000',
+    maximum: '140000',
   });
   assert.deepEqual(await offeredOver(failed), {
     state: 'failed',
-    maximum: '40000',
+    maximum: '140000',
   });
   assert.equal(await offeredOver([], reader), undefined);
   assert.equal(await offeredOver(failed, reader), undefined);

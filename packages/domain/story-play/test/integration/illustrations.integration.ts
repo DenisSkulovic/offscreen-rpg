@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
+  ILLUSTRATION_DESCRIPTION_CAP_MICROUSD,
+  ILLUSTRATION_MAXIMUM_MICROUSD,
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
   provision,
   type Harness,
@@ -12,6 +14,8 @@ import {
 import { isRefusal, type Result } from '../fixtures/target.js';
 
 const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
+const DESCRIPTION = String(ILLUSTRATION_DESCRIPTION_CAP_MICROUSD);
+const MAXIMUM = String(ILLUSTRATION_MAXIMUM_MICROUSD);
 
 let h: Harness;
 beforeAll(async () => {
@@ -32,7 +36,7 @@ const ask = (
   actor: Participant,
   storyId: string,
   passage = 1,
-  maximum = QUOTE,
+  maximum = MAXIMUM,
 ) => h.play.requestIllustration(actor, { storyId, passage, maximum });
 
 async function story(passages = 1) {
@@ -45,7 +49,7 @@ const count = async (sql: string, params: unknown[]) =>
   Number((await h.rows<{ n: string }>(sql, params))[0]?.n);
 
 describe('SP-208 to SP-213 illustrations', () => {
-  it('SP-212 an admitted request opens one image operation and job capped at the quote and starts the workflow once', async () => {
+  it('SP-212 SP-349 an admitted request opens one operation that holds the quote and the description cap, and one job, and starts the workflow once', async () => {
     const { owner, storyId } = await story();
     const asked = granted(await ask(owner, storyId));
     assert.equal(asked.replayed, false);
@@ -57,20 +61,30 @@ describe('SP-208 to SP-213 illustrations', () => {
          join model_image_job j on j.id = i.job_id
          join usage_operation o on o.id = j.operation_id
          join usage_allocation al on al.operation_id = o.id
-        where i.id = $1`,
+        where i.id = $1 order by al.source`,
       [asked.illustrationId],
     );
+    const common = {
+      max_attempts: 1,
+      purpose: 'story-illustration',
+      state: 'pending',
+      submission: 'unsent',
+      actor_id: owner.userId,
+    };
     assert.deepEqual(rows, [
       {
         source: 'image',
         provider: 'scripted',
         item: 'e2e/image',
         cap_microusd: QUOTE,
-        max_attempts: 1,
-        purpose: 'story-illustration',
-        state: 'pending',
-        submission: 'unsent',
-        actor_id: owner.userId,
+        ...common,
+      },
+      {
+        source: 'llm',
+        provider: 'scripted',
+        item: 'e2e/scripted',
+        cap_microusd: DESCRIPTION,
+        ...common,
       },
     ]);
   });
@@ -253,16 +267,19 @@ describe('SP-219 the illustration record', () => {
 });
 
 describe('SP-36 SP-209 a request that is refused leaves nothing behind', () => {
-  it('SP-36 SP-209 another maximum than the quote and a payer with no allowance open no operation, job or record', async () => {
+  it('SP-36 SP-209 another maximum than the price and a payer with no allowance open no operation, job or record', async () => {
     const { owner, storyId } = await story();
     const poor = await h.participant({ allowance: '1' });
     await h.addMember(storyId, owner, ['read', 'play'], poor);
     const jobs = () => count('select count(*) n from model_image_job', []);
     const before = await jobs();
-    assert.deepEqual(await ask(owner, storyId, 1, String(Number(QUOTE) - 1)), {
-      refused: 'maximum_changed',
-      maximum: QUOTE,
-    });
+    assert.deepEqual(
+      await ask(owner, storyId, 1, String(Number(MAXIMUM) - 1)),
+      {
+        refused: 'maximum_changed',
+        maximum: MAXIMUM,
+      },
+    );
     assert.deepEqual(await ask(poor, storyId), {
       refused: 'allowance_used_up',
     });
@@ -281,5 +298,23 @@ describe('SP-36 SP-209 a request that is refused leaves nothing behind', () => {
       ),
       0,
     );
+  });
+
+  it('SP-349 a payer whose allowance covers the picture and not the description is refused, and nothing is held', async () => {
+    const { owner, storyId } = await story();
+    const short = await h.participant({ allowance: QUOTE });
+    await h.addMember(storyId, owner, ['read', 'play'], short);
+    assert.deepEqual(await ask(short, storyId), {
+      refused: 'allowance_used_up',
+    });
+    for (const table of ['story_illustration', 'usage_operation']) {
+      assert.equal(
+        await count(`select count(*) n from ${table} where actor_id = $1`, [
+          short.userId,
+        ]),
+        0,
+        table,
+      );
+    }
   });
 });

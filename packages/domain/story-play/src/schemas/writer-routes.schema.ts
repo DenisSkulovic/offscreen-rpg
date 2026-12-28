@@ -3,7 +3,12 @@ import { z } from 'zod';
 
 const amount = z.string().regex(/^(0|[1-9][0-9]{0,18})$/);
 const route = modelSettingsSchema.extend({
-  capMicrousd: z.object({ opening: amount, continuation: amount }),
+  capMicrousd: z.object({
+    opening: amount,
+    continuation: amount,
+    // Without it, the mode offers no picture (SP-211).
+    illustration: amount.optional(),
+  }),
 });
 
 /** The deployment's writer routes by mode (`WRITER_ROUTES`); at least one (SP-341). */

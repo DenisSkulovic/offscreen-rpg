@@ -5,13 +5,13 @@ import type { ObjectStorage } from '@offscreen/object-storage';
 import type { ImageGeneratorConfig } from '@offscreen/images';
 import { provisionDurable, type TemporalHost } from './durable-harness.js';
 import {
-  ILLUSTRATION_UNIT_PRICE_MICROUSD,
+  ILLUSTRATION_MAXIMUM_MICROUSD,
   illustrationGenerator,
   type DurableHarness,
 } from './harness.js';
 import { isRefusal, type Result } from './target.js';
 
-export const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
+export const MAXIMUM = String(ILLUSTRATION_MAXIMUM_MICROUSD);
 export const SCRIPT_DELAY_MS = 200;
 
 export type ScriptedImageScript = Extract<
@@ -56,7 +56,7 @@ export async function requested(
     await h.play.requestIllustration(owner, {
       storyId,
       passage: 1,
-      maximum: QUOTE,
+      maximum: MAXIMUM,
     }),
   );
   const storage = h.internals.config.illustrations?.storage;

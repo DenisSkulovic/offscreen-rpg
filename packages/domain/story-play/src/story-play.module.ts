@@ -122,6 +122,7 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
       new IllustrationRepository(db, clock),
       usage.operations,
       imageJobs,
+      config.routes,
     ),
     illustrationPassages: new IllustrationPassageRepository(),
   };
