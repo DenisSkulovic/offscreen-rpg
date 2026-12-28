@@ -43,6 +43,8 @@ const MODEL_CALL_MESSAGES = [
   'model call early provider id not recorded',
   'model call route is not an allocation of its operation',
   'usage warned of a model call settlement',
+  'model call settlement stored after repeats',
+  'model call settlement given up',
   'reconciled answer not recorded',
   'reconciled cost is above the reservation',
   'supplier record contradicts the reported cost',

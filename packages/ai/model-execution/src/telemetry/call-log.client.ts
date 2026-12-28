@@ -57,6 +57,21 @@ export class CallLogClient {
     );
   }
 
+  /** MEX-215: a settlement that needed more than one try, or that none could store. */
+  settlementRepeated(
+    usageAttemptId: string,
+    tried: { readonly tries: number; readonly failure: string | undefined },
+    stored: boolean,
+  ): void {
+    this.write(
+      'warn',
+      { usageAttemptId, ...tried },
+      stored
+        ? 'model call settlement stored after repeats'
+        : 'model call settlement given up',
+    );
+  }
+
   /** MEX-100. */
   routeNotAllocated({
     operationId,

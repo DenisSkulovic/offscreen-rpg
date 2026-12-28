@@ -2,7 +2,7 @@ import { readDatabaseFailure } from '@offscreen/db';
 import type { FinanceResult } from '@offscreen/usage/composition';
 
 /** How long after the first failure the tries of a settlement go on (MEX-211). */
-const REPEAT_LIMIT_MS = 45_000;
+const REPEAT_LIMIT_MS = 60_000;
 /** How long they go on when the deadline of the call leaves less (MEX-211). */
 const LEAST_REPEAT_MS = 5_000;
 const FIRST_WAIT_MS = 500;
@@ -34,6 +34,14 @@ export function isRepeatableResult(
   }
   return result.kind === 'commit_unknown';
 }
+
+/** What made a try fail, as the line of a repeated or given up settlement names it (MEX-215). */
+export const toFailureKind = (
+  result: FinanceResult<unknown> | undefined,
+  thrown: unknown,
+): string | undefined =>
+  readDatabaseFailure(thrown)?.kind ??
+  (result?.kind === 'refused' ? result.code : result?.kind);
 
 /** When the tries end, by the first failure and the deadline of the call (MEX-211). */
 export const toRepeatEnd = (failedAt: number, deadline: number): number =>
