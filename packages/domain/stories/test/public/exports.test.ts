@@ -33,7 +33,6 @@ test('STY-1 STY-27 the factory holds exactly the operations, and none of them ad
     'creation.createInTransaction',
     'members.remove',
     'members.requireCurrent',
-    'members.requireCurrentLocked',
     'members.setCapabilities',
     'receipts.readCreation',
     'stories.listForMember',
@@ -46,6 +45,8 @@ test('STY-1 STY-27 the factory holds exactly the operations, and none of them ad
     published.filter((name) => !operations.includes(name)),
     [],
   );
+  // Story Play checks a member while it holds the story, so no check locks the member's row.
+  assert.ok(!operations.includes('members.requireCurrentLocked'));
 });
 
 test('STY-1 an operation with its own transaction opens it on the database it is given', async () => {
@@ -96,20 +97,14 @@ test('STY-3 ./schemas exposes exactly the browser-safe definitions', () => {
     'STORY_LIMITS',
     'STORY_LIST_LIMITS',
     'UNTITLED_STORY_TITLE',
-    'listStoriesQuerySchema',
-    'memberStoryPageSchema',
-    'memberStorySchema',
   ]);
 });
 
-test('STY-25 STY-59 AuthorityDenied is an error that carries its marker', () => {
+test('STY-25 AuthorityDenied is an error that is recognized by its class alone', () => {
   const error = new root.AuthorityDenied();
   assert.equal(error.name, 'AuthorityDenied');
   assert.ok(error instanceof Error);
-  assert.equal(
-    Reflect.get(error, Symbol.for('offscreen.authority-denied')),
-    true,
-  );
+  assert.deepEqual(Object.getOwnPropertySymbols(error), []);
 });
 
 test('STY-1 a pinned revision is read through the pins the host gives', async () => {
@@ -120,7 +115,12 @@ test('STY-1 a pinned revision is read through the pins the host gives', async ()
   const scripted = scriptedDatabase([
     {
       statement: 'from "story" where',
-      answer: [{ currentConfigurationRevision: 3, libraryId: 'l' }],
+      answer: storedRows([
+        storedRow(db.story, {
+          current_configuration_revision: 3,
+          managed_collection_id: 'l',
+        }),
+      ]),
     },
     {
       statement: 'from "story_configuration" where',
