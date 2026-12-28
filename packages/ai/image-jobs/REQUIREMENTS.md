@@ -109,8 +109,14 @@ Carries SP-214 and SP-215.
 - **IMJ-18** When a job ended before its request id was known, it keeps its state and failure, records the request id if it has none and queues the provider's job for disposal (IMJ-57), since nothing will read its result. (for IMJ-P7)
 - **IMJ-19** A job whose submission outcome is unknown, whose transition another run already made, or whose attempt is not provably unsent is never submitted again, and ends as `submission_unknown` (or `no_attempt`). (for IMJ-P1, IMJ-P5)
 - **IMJ-20** However a job is proven unsent, its attempt is released and the job ends as failed. (for IMJ-P2, IMJ-P5)
-- **IMJ-21** The prompt of a job is what the consumer's `prompt(tx, subject)` answers at submission; none is recorded beforehand.
-  Without it, a prompt could be read earlier and carried along, and a text erased since then would still be sent. (for IMJ-P7)
+- **IMJ-21** The prompt of a job is what the consumer's `prompt(subject, {operationId, execution, deadline}, signal)` answers at its submission, outside any transaction; none is recorded beforehand.
+  Without it, a consumer that pays for its words would hold the platform's finance lock while they are written. (for IMJ-P7, IMJ-P10)
+- **IMJ-94** `prompt` is given the job's operation, the execution it is bound to, and as `deadline` the latest time the job can be sent (IMJ-88).
+  Without them, the consumer could neither pay for its words from that operation nor know when they come too late. (for IMJ-P2, IMJ-P10)
+- **IMJ-95** After that time the job does not call `prompt`, and ends as `deadline` at the send gate.
+  Without it, a consumer whose call stays unanswered would keep the job and its money open for ever. (for IMJ-P5, IMJ-P11)
+- **IMJ-96** If `prompt` throws, the submission fails and sends nothing, and the job stays pending with its attempts as they were.
+  Without it, a passing fault would end an image whose words are already paid for. (for IMJ-P5)
 - **IMJ-22** This package never stores a prompt. (inspection)
   Without it, there would be another copy of a private text for an erasure to find. (for IMJ-P7, IMJ-P8)
 - **IMJ-23** If a job has no prompt, a prompt the generator refuses, or a quote that differs from the reserved amount, it ends unsent and released as `prompt_unavailable`. (for IMJ-P2, IMJ-P5)
@@ -163,6 +169,8 @@ Carries SP-216 and SP-218.
   Without it, an erased subject would be written to again. (for IMJ-P5, IMJ-P7)
 - **IMJ-47** If Usage does not release the attempt of an unsent job, or does not close the operation of a job that ends, the step fails and the job does not end.
   Without it, an image would count as over while its money stays held. (for IMJ-P2, IMJ-P5)
+- **IMJ-93** A job that fails, also when its subject is gone, first settles at its reservation, as an estimate, every other attempt of its operation that is still authorized.
+  Without it, a call of the consumer whose result is unknown would stay held for good. (for IMJ-P2, IMJ-P3)
 - **IMJ-48** The consumer's `finish` writes and cannot refuse. (inspection)
   Without it, a job that is over and paid for could not be closed. (for IMJ-P5)
 - **IMJ-49** After the finish transaction commits, the job calls the consumer's `notify(subject)` for a delivered or failed finish.
@@ -224,13 +232,13 @@ Carries SP-214, SP-215 and SP-221. Temporal runs a job's steps, so that they go 
 
 Five services, because a consumer opens, lists and reads jobs without the supplier or the hooks that running one needs, and a job's submission, its end and its stored image have different transactions.
 
-| Service                      | Responsible for                                                          | Statements                                                                                                                             | May call                                           | Not its job                                |
-| ---------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
-| `ImageJobRecordsService`     | What a consumer asks of its jobs' records and images                     | IMJ-1, IMJ-52, IMJ-57, IMJ-64, IMJ-56, IMJ-2, IMJ-3, IMJ-4, IMJ-53, IMJ-54, IMJ-55, IMJ-65, IMJ-66, IMJ-67                             | none                                               | Paying, or anything a consumer's hooks say |
-| `ImageJobTransactionService` | A job's locked transaction with its consumer, its money and how it fails | IMJ-5, IMJ-7, IMJ-8, IMJ-6, IMJ-9, IMJ-19, IMJ-32, IMJ-49, IMJ-50, IMJ-45, IMJ-46, IMJ-47, IMJ-48, IMJ-92, IMJ-37                      | none                                               | Talking to the supplier                    |
-| `ImageJobSubmissionService`  | Submitting a job once and checking its progress                          | IMJ-10, IMJ-13, IMJ-15, IMJ-21, IMJ-24, IMJ-11, IMJ-14, IMJ-16, IMJ-17, IMJ-18, IMJ-20, IMJ-22, IMJ-23, IMJ-25, IMJ-26, IMJ-27, IMJ-29 | `ImageJobTransactionService`                       | Delivery                                   |
-| `ImageJobCompletionService`  | Stopping a job, or settling and delivering it                            | IMJ-30, IMJ-38, IMJ-41, IMJ-44, IMJ-33, IMJ-34, IMJ-35, IMJ-36, IMJ-28, IMJ-31, IMJ-39, IMJ-40                                         | `ImageJobTransactionService`, `StoredImageService` | Submitting                                 |
-| `StoredImageService`         | Storing and deleting images                                              | IMJ-59, IMJ-62, IMJ-42, IMJ-43, IMJ-60, IMJ-61, IMJ-63                                                                                 | none                                               | Paying                                     |
+| Service                      | Responsible for                                                          | Statements                                                                                                                                                     | May call                                           | Not its job                                |
+| ---------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
+| `ImageJobRecordsService`     | What a consumer asks of its jobs' records and images                     | IMJ-1, IMJ-52, IMJ-57, IMJ-64, IMJ-56, IMJ-2, IMJ-3, IMJ-4, IMJ-53, IMJ-54, IMJ-55, IMJ-65, IMJ-66, IMJ-67                                                     | none                                               | Paying, or anything a consumer's hooks say |
+| `ImageJobTransactionService` | A job's locked transaction with its consumer, its money and how it fails | IMJ-5, IMJ-7, IMJ-8, IMJ-6, IMJ-9, IMJ-19, IMJ-32, IMJ-49, IMJ-50, IMJ-45, IMJ-46, IMJ-47, IMJ-48, IMJ-92, IMJ-37, IMJ-93                                      | none                                               | Talking to the supplier                    |
+| `ImageJobSubmissionService`  | Submitting a job once and checking its progress                          | IMJ-10, IMJ-13, IMJ-15, IMJ-21, IMJ-24, IMJ-11, IMJ-14, IMJ-16, IMJ-17, IMJ-18, IMJ-20, IMJ-22, IMJ-23, IMJ-25, IMJ-26, IMJ-27, IMJ-29, IMJ-94, IMJ-95, IMJ-96 | `ImageJobTransactionService`                       | Delivery                                   |
+| `ImageJobCompletionService`  | Stopping a job, or settling and delivering it                            | IMJ-30, IMJ-38, IMJ-41, IMJ-44, IMJ-33, IMJ-34, IMJ-35, IMJ-36, IMJ-28, IMJ-31, IMJ-39, IMJ-40                                                                 | `ImageJobTransactionService`, `StoredImageService` | Submitting                                 |
+| `StoredImageService`         | Storing and deleting images                                              | IMJ-59, IMJ-62, IMJ-42, IMJ-43, IMJ-60, IMJ-61, IMJ-63                                                                                                         | none                                               | Paying                                     |
 
 IMJ-58, IMJ-77, IMJ-75, IMJ-76, IMJ-87, IMJ-88, IMJ-89, IMJ-90, IMJ-51, IMJ-68, IMJ-91, IMJ-69, IMJ-70, IMJ-71, IMJ-72, IMJ-73, IMJ-74, the statements on owned data, IMJ-85 and IMJ-86 hold for the package as a whole.
 
@@ -309,8 +317,8 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
   Without it, an image would be paid for that has no time left to arrive. (for IMJ-P2)
 - **IMJ-89** **Limit:** a job's Usage operation and its Workflow last at most twice its 10 minutes (`IMAGE_JOB_LIFETIME_MS`), so a late start still has its whole deadline. (inspection) (for IMJ-P5, IMJ-P11)
 - **IMJ-90** **Limit:** a disposal pass takes at most 30 s. (inspection) (for IMJ-P11)
-- **IMJ-91** **Limit:** longest try and tries: authorization 2 min, 5; submission 2 min, 1; status read 1 min, 3; cancellation 1 min, 1; finish 5 min, 3.
-  The first pause before another try is 1 s for a status read and 2 s for authorization and finish. (for IMJ-P1, IMJ-P11)
+- **IMJ-91** **Limit:** longest try and tries: authorization 2 min, 5; submission 3 min, 3; status read 1 min, 3; cancellation 1 min, 1; finish 5 min, 3.
+  The first pause before another try is 1 s for a status read, 5 s for submission and 2 s for authorization and finish. (for IMJ-P1, IMJ-P11)
 
 ## Best effort
 
