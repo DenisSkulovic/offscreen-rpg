@@ -9,6 +9,7 @@ import { readDatabaseConfig } from './database-config.rules.js';
 import { DatabaseClient } from './database.client.js';
 import type { Db } from './database.client.js';
 import { createDatabase } from './database.module.js';
+import { readDatabaseFailure } from '../index.js';
 
 // Port 1 refuses connections at once: nothing here reaches a database.
 const URL = 'postgresql://u:p@127.0.0.1:1/x';
@@ -336,7 +337,37 @@ test('DB-68 the error of a refused statement leads to the code, the severity and
   });
 });
 
-// (not built)
-test.todo(
-  'DB-71 a wait that took too long, for a connection or an answer, rejects with a code of its own',
+test.each([
+  {
+    asked: 'a statement',
+    ask: (database: DatabaseClient) =>
+      database.db.execute(sql`
+  SELECT
+    1
+`),
+  },
+  {
+    asked: 'a transaction',
+    ask: (database: DatabaseClient) =>
+      database.db.transaction(() => Promise.resolve()),
+  },
+  {
+    asked: 'the probe',
+    ask: (database: DatabaseClient) => database.checkConnection(),
+  },
+])(
+  'DB-71 DB-81 $asked for which no connection can be had says NO_CONNECTION',
+  async ({ ask }) => {
+    const database = new DatabaseClient(CONFIG, () => undefined);
+
+    const failure: unknown = await ask(database).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+    expect(readDatabaseFailure(failure)).toStrictEqual({
+      kind: 'no_connection',
+    });
+    await database.close();
+  },
 );

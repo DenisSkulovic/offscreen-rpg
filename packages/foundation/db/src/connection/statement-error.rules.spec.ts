@@ -51,3 +51,18 @@ test.each([
     expect(allOf(clean)).not.toContain('Failing row');
   },
 );
+
+test.each([
+  ['Query read timeout', 'NO_ANSWER'],
+  ['Connection terminated', 'CONNECTION_LOST'],
+  ['Connection terminated unexpectedly', 'CONNECTION_LOST'],
+  [
+    'Client has encountered a connection error and is not queryable',
+    'CONNECTION_LOST',
+  ],
+  ['Client was closed and is not queryable', 'CONNECTION_LOST'],
+])('DB-71 the driver’s "%s" carries %s', (message, code) => {
+  const clean = cleanStatementError(new Error(message), false);
+
+  expect(clean).toMatchObject({ message, code });
+});

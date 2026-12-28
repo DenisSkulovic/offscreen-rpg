@@ -6,10 +6,11 @@ import { expect, test } from 'vitest';
 
 // The built package, as a consumer resolves it.
 
-test('DB-45 the root exposes exactly the two runtime names', () => {
+test('DB-45 the root exposes exactly the three runtime names', () => {
   expect(Object.keys(root).sort()).toStrictEqual([
     'createDatabase',
     'readDatabaseConfig',
+    'readDatabaseFailure',
   ]);
 });
 
