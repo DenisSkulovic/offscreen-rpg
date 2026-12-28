@@ -54,7 +54,7 @@ function recordsOver(given: Given = {}) {
     {
       now: () => NOW,
       find: () => Promise.resolve(undefined),
-      findStoryId: () => Promise.resolve(undefined),
+      findCommitted: () => Promise.resolve(undefined),
       findLive: () => Promise.resolve(given.live),
       findShown: () => Promise.resolve(undefined),
       findLatest: () => Promise.resolve(given.latest),
