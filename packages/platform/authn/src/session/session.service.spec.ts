@@ -60,7 +60,7 @@ function setup(given: {
   const { db, queries } = scriptedDatabase(
     given.removal === undefined
       ? []
-      : [{ statement: 'delete from', answer: given.removal }],
+      : [{ statement: /delete from/i, answer: given.removal }],
   );
   const source: SessionSource = {
     api: {
@@ -315,21 +315,25 @@ test('AN-28 the instance refuses a sign-out with 503 when its store cannot answe
   );
 });
 
-test('AN-51 AN-52 the sessions and the OAuth state that expired before now are deleted', async () => {
+test('AN-51 AN-52 AN-109 one removal takes at most 100 expired rows of each table and waits for none', async () => {
   const { sessions, queries, warnings } = setup({ removal: [] });
 
   await sessions.removeExpired();
 
-  expect(queries()).toMatchObject([
-    {
-      text: 'delete from "session" where "session"."expires_at" < $1',
-      values: ['2026-12-01T00:00:00.000Z'],
-    },
-    {
-      text: 'delete from "verification" where "verification"."expires_at" < $1',
-      values: ['2026-12-01T00:00:00.000Z'],
-    },
+  const statements = queries();
+  expect(statements.map(({ values }) => values)).toStrictEqual([
+    ['2026-12-01T00:00:00.000Z', 100],
+    ['2026-12-01T00:00:00.000Z', 100],
   ]);
+  const texts = statements.map(({ text }) => text.replace(/\s+/g, ' '));
+  expect(texts).toStrictEqual([
+    expect.stringContaining('DELETE FROM session '),
+    expect.stringContaining('DELETE FROM verification '),
+  ]);
+  const bounded: unknown = expect.stringContaining(
+    'LIMIT $2 FOR UPDATE SKIP LOCKED',
+  );
+  expect(texts).toStrictEqual([bounded, bounded]);
   expect(warnings).toStrictEqual([]);
 });
 
