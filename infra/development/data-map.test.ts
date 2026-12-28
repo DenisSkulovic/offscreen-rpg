@@ -63,6 +63,20 @@ test('DEV-24 storyteller tables are not taken for story tables', () => {
   assert.equal(maps.find((map) => map.area === 'storyteller')?.own, 1);
 });
 
+test('DEV-24 the tables of agents and of the skills they keep are one area, not the storytellers one', () => {
+  const { maps, unplaced } = areaMaps(
+    schemaOf(
+      table('storyteller_profile'),
+      table('skill_version'),
+      table('skill_blob'),
+      table('agent_turn'),
+    ),
+  );
+  assert.equal(maps.find((map) => map.area === 'agents')?.own, 3);
+  assert.equal(maps.find((map) => map.area === 'storyteller')?.own, 1);
+  assert.deepEqual(unplaced, []);
+});
+
 test('DEV-24 names lose the public schema and keep any other', () => {
   assert.equal(
     withoutPublic(

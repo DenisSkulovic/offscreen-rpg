@@ -102,9 +102,9 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 - **BLW-5** When the page was opened this way, the screen, once it has a view, posts `/api/billing/refresh` once.
   Until that is answered it says "Confirming your membership" and shows no state and no button; being opened this way never makes a membership active. (for BLW-P2)
 - **BLW-27** The answer replaces the membership read before, also when an older read is still under way, and is what the page then shows, unless BLW-29 applies. (for BLW-P1, BLW-P2)
-- **BLW-29** If there is no answer, or the membership is still a checkout in progress after it, the page says that it could not be confirmed yet and asks to reload it in a moment, and shows somebody who could subscribe neither a state nor Subscribe.
+- **BLW-29** If there is no answer, the answer is unconfirmed ([BIL-112](../../commerce/billing/REQUIREMENTS.md#best-effort)), or the membership is still a checkout in progress after it, the page says that it could not be confirmed yet and asks to reload it in a moment, and shows somebody who could subscribe neither a state nor Subscribe.
   They may have paid. (for BLW-P2)
-- **BLW-30** Without an answer, somebody who could not subscribe, such as a member who comes back from Manage membership, still sees the membership as last known, with that button.
+- **BLW-30** Without a confirmed answer, somebody who could not subscribe, such as a member who comes back from Manage membership, still sees the membership as last known, with that button.
   Without it, a member would lose sight of what they have. (for BLW-P1)
 - **BLW-28** "Confirming your membership" and the state that follows are announced as changes of a `status` that is on the page before them. (for BLW-P6)
 
@@ -139,7 +139,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `components/membership-status.tsx`  | The one sentence that says where the membership stands (BLW-2, BLW-10, BLW-11).                                                                                          | Which actions the view offers (`components/membership-actions.tsx`)      |
 | `components/membership-actions.tsx` | The one control that is Subscribe or Manage membership, whichever the view allows, on the design system's ActionButton (BLW-12, BLW-13, BLW-20).                         | The request (`hooks/use-membership-action.ts`)                           |
 | `hooks/use-membership-action.ts`    | The command of the button: one at a time, leaving for the address, reading again after a failure, and reloading a page that comes back (BLW-17, BLW-19, BLW-21, BLW-24). | The wording of a refused action (`refusals.ts`)                          |
-| `hooks/use-refresh-on-return.ts`    | The one confirmation after a return, whose answer replaces the membership read before (BLW-5, BLW-27).                                                                   | Subscribe or Manage membership (`hooks/use-membership-action.ts`)        |
+| `hooks/use-refresh-on-return.ts`    | The one confirmation after a return, whose answer replaces the membership read before; an unconfirmed one counts as none (BLW-5, BLW-27, BLW-29).                        | Subscribe or Manage membership (`hooks/use-membership-action.ts`)        |
 | `screens/billing-screen.tsx`        | The membership page: loading, unavailable, failed, or the membership (BLW-3, BLW-15, BLW-16).                                                                            | What is shown of a membership (`components/membership-details.tsx`)      |
 | `server/billing-loader.ts`          | `loadBilling`: the server-only read that fills the first render (BLW-1, BLW-7).                                                                                          | What the page says after a failed read (`screens/billing-screen.tsx`)    |
 | `server/index.ts`                   | The `server` entry: exports exactly `loadBilling` (BLW-6).                                                                                                               | Anything but exports                                                     |
@@ -189,7 +189,6 @@ None: whatever is not done is said on the page.
 ### Defects to fix
 
 - **Defect:** the makers set a new price, and somebody who goes on paying the old one reads here that their membership is not active. It is a [defect of Billing](../../commerce/billing/REQUIREMENTS.md#defects-to-fix), which calls them no member; BLW-10 only shows what it says. Waits: BLW-P1, BLW-10.
-- **Defect:** a member comes back from the payment service's pages, the service does not answer our server, and the page shows the old state as if it had just been confirmed. It is a [defect of Billing](../../commerce/billing/REQUIREMENTS.md#defects-to-fix), whose answer does not say it; this page then has to. Waits: BLW-P2, BLW-27, BLW-29.
 
 ### Questions for the owner
 

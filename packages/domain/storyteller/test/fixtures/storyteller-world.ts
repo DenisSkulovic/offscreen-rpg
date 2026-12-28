@@ -2,6 +2,7 @@
 // through those services.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createSkillService } from '@offscreen/agents/skills';
 import {
   createTestDatabase,
   type TestDatabase,
@@ -13,7 +14,7 @@ import {
   type ProfileContent,
   type ProfilePin,
 } from '../../src/index.js';
-import { memorySource, skillMd } from './skills/memory-source.js';
+import { skillSource } from './skills/skill-source.js';
 
 export const OPERATOR = { operator: 'an-operator', sourceRef: null };
 
@@ -123,9 +124,9 @@ export class StorytellerWorld {
 
   /** A stored skill version of this name. */
   async newSkill(name: string): Promise<string> {
-    const published = await this.services.skills.publish(
+    const published = await createSkillService().publish(
       this.db,
-      memorySource({ [`${name}/SKILL.md`]: skillMd(name) }),
+      skillSource(name),
       name,
     );
     assert.ok(published.status === 'published');

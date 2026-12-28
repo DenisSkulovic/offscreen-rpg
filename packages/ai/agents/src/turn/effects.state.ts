@@ -1,17 +1,22 @@
-// What the turn knows of its tool effects (AGT-16 to AGT-20, AGT-44): effect keys, the proposed
+// What the turn knows of its tool effects (AGT-16 to AGT-20, AGT-44, AGT-185): effect keys, the proposed
 // calls never invoked, the applied and unresolved effects, and the tool-result byte limits.
-import type { JSONValue } from 'ai';
 import type { ToolDescriptor } from '../definition/definition.types.js';
 import type { TurnLimits } from './admission.types.js';
 import type { TurnCode, TurnOutcome } from './outcome.types.js';
 import type { ProposedCall, ToolOutcome } from '../ports/ports.types.js';
 import { jsonBytes } from '../canonical-json.mapper.js';
+import {
+  tooLargeNote,
+  type Continuing,
+} from '../context/tool-result.mapper.js';
 
 const STOPPING = {
   denied: 'effect-denied',
   failed: 'effect-failed',
   cancelled: 'cancelled',
 } as const satisfies Record<'denied' | 'failed' | 'cancelled', TurnCode>;
+
+type Ok = Extract<ToolOutcome, { kind: 'ok' }>;
 
 export class EffectsState {
   private readonly applied: string[] = [];
@@ -43,17 +48,17 @@ export class EffectsState {
     this.reached.add(call);
   }
 
-  /** Records one outcome's effect; returns the stopping code, if any. */
+  /** Records one outcome's effect; returns what the turn goes on with, or the stopping code. */
   settle(
     outcome: ToolOutcome,
     toolName: string,
     ordinal: number,
-  ): TurnCode | undefined {
+  ): Continuing | TurnCode {
     if (outcome.kind === 'ok') {
-      return this.settleOk(outcome.output, toolName, this.key(ordinal));
+      return this.settleOk(outcome, toolName, this.key(ordinal));
     }
     if (outcome.kind === 'recoverable') {
-      return undefined;
+      return outcome;
     }
     if (outcome.kind === 'unknown') {
       this.unresolved.push(outcome.recoveryRef);
@@ -66,20 +71,28 @@ export class EffectsState {
   }
 
   private settleOk(
-    output: JSONValue,
+    outcome: Ok,
     toolName: string,
     effectKey: string,
-  ): TurnCode | undefined {
-    if (this.tools.find((tool) => tool.name === toolName)?.kind === 'write') {
+  ): Ok | TurnCode {
+    const changed =
+      this.tools.find((tool) => tool.name === toolName)?.kind === 'write';
+    if (changed) {
       this.applied.push(effectKey);
     }
-    const bytes = jsonBytes(output);
-    this.resultBytes += bytes ?? 0;
-    const over =
-      bytes === undefined ||
-      bytes > this.limits.maxToolResultBytes ||
-      this.resultBytes > this.limits.maxCumulativeToolResultBytes;
-    return over ? 'effect-failed' : undefined;
+    const bytes = jsonBytes(outcome.output);
+    if (bytes === undefined) {
+      return 'effect-failed';
+    }
+    const allowed = Math.min(
+      this.limits.maxToolResultBytes,
+      this.limits.maxCumulativeToolResultBytes - this.resultBytes,
+    );
+    if (bytes > allowed) {
+      return { kind: 'ok', output: tooLargeNote({ bytes, allowed, changed }) };
+    }
+    this.resultBytes += bytes;
+    return outcome;
   }
 
   /** A malformed call is listed too, with what it has. */

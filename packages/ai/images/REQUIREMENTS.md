@@ -3,28 +3,28 @@
 - **ID prefix:** `PIX`
 - **Kind:** server package
 - **Owns:** one text-to-image job at one supplier: the checked request and its exact message, its quote, the single submission, the reads of its progress and result, what is known of its cost, the fetching and checking of the finished image, and asking the supplier to stop a job or to delete what it holds of it; a live fal generator and a scripted one.
-- **Does not own:** the job's lifecycle, record, polling, deadline, money and storage key ([Model Execution](../model-execution/REQUIREMENTS.md#image-jobs)), deciding who may spend ([Usage](../../commerce/usage/REQUIREMENTS.md)), what is drawn and for whom ([Story Play](../../domain/story-play/REQUIREMENTS.md#illustrations)), or storing the image ([Object Storage](../../foundation/object-storage/REQUIREMENTS.md)).
+- **Does not own:** the job's lifecycle, record, polling, deadline, money and storage key ([Image Jobs](../image-jobs/REQUIREMENTS.md#required-behavior)), deciding who may spend ([Usage](../../commerce/usage/REQUIREMENTS.md)), what is drawn and for whom ([Story Play](../../domain/story-play/REQUIREMENTS.md#illustrations)), or storing the image ([Object Storage](../../foundation/object-storage/REQUIREMENTS.md)).
 
 ## Purpose
 
 Images turns one admitted request into a checked image or a truthful account of what is not known.
 Each call is one bounded step between which a durable caller can wait: nothing here waits for a job to finish.
-Consumers: `@offscreen/model-execution` (runs each image job) and `@offscreen/story-play` (creates the generator that the API and the Worker use, and fits a passage into a prompt). Only the scripted generator is in use; [live illustrations](../../../docs/system/privacy-and-data-lifecycle.md#erasure) stay disabled.
+Consumers: `@offscreen/image-jobs` (runs each image job) and `@offscreen/story-play` (creates the generator that the API and the Worker use, and fits a passage into a prompt). Only the scripted generator is in use; [live illustrations](../../../docs/system/privacy-and-data-lifecycle.md#erasure) stay disabled.
 
 ## Promises
 
 - **PIX-P1** **Ordered at most once, and only with leave.** Each time the caller orders an image, at most one order reaches the supplier, and only after the caller has said yes to exactly that message. Nothing is ordered again by itself, and the supplier is asked not to repeat it either.
-  For: [dispatch](../../../docs/system/financial-integrity.md#required-behavior), [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-35).
+  For: [dispatch](../../../docs/system/financial-integrity.md#required-behavior), [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [Image Jobs](../image-jobs/REQUIREMENTS.md) (IMJ-15).
 - **PIX-P2** **The caller knows how much to hold.** Before anything is sent, the caller learns the amount to hold for exactly that image, rounded up. It covers the cost as long as the supplier charges by the size of the image, at the price that was set up.
-  For: [the amount held for a send](../../../docs/system/financial-integrity.md#required-behavior), [never beyond the limit](../../../docs/product/policies/charges-and-spending.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-163, MEX-164).
+  For: [the amount held for a send](../../../docs/system/financial-integrity.md#required-behavior), [never beyond the limit](../../../docs/product/policies/charges-and-spending.md#invariants), [Image Jobs](../image-jobs/REQUIREMENTS.md) (IMJ-3, IMJ-4).
 - **PIX-P3** **The image that was asked for, or none.** One image is asked for, of one size. What is handed on comes from the supplier's own address, is a picture of that size, and is marked when the supplier's own check found it unsafe. An image without a readable check is not handed on.
-  For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [untrusted input is checked](../../../docs/system/security-boundaries.md#trust-boundaries), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-41, MEX-155).
+  For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [untrusted input is checked](../../../docs/system/security-boundaries.md#trust-boundaries), [Image Jobs](../image-jobs/REQUIREMENTS.md) (IMJ-38, IMJ-39).
 - **PIX-P4** **It never passes a guess for a fact.** The caller learns whether it is certain that no order was sent. An order that may have been sent, an answer that did not come and a cost that nobody stated are each said to be unknown. The caller is given the number that the supplier states for an order: without it nobody can find that image again.
-  For: [an unknown outcome is never made a known one](../../../docs/system/durability-and-recovery.md#invariants), [unknown is never zero](../../../docs/system/financial-integrity.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-36, MEX-132, MEX-146).
+  For: [an unknown outcome is never made a known one](../../../docs/system/durability-and-recovery.md#invariants), [unknown is never zero](../../../docs/system/financial-integrity.md#invariants), [Image Jobs](../image-jobs/REQUIREMENTS.md) (IMJ-19, IMJ-33, IMJ-20).
 - **PIX-P5** **Private words, pictures and the key are guarded.** The key goes to the supplier alone, and no message or reason holds the words of a request. The supplier is asked not to keep the words, to keep the picture private and for one hour only, and, when the caller wants it, to delete both. Whether it does so is out of our hands.
   For: [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
 - **PIX-P6** **No call without end.** Every call has a limit on its time and on what it sends and reads, and ends when the caller gives it up. The supplier can be asked to stop an image that nobody waits for.
-  For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-39, MEX-156).
+  For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [Image Jobs](../image-jobs/REQUIREMENTS.md) (IMJ-30, IMJ-40).
 - **PIX-P7** **Test images cost no real money and take the same steps.** A scripted supplier can stand in for the real one. It reaches no network, is booked under its own name, and can play a job that succeeds, fails or gets lost.
   For: [scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior), [automated checks are provider-free](../../../docs/system/engineering-environment.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-211).
 - **PIX-P8** **One small way to an image.** Any server-side package can price, order, follow, fetch and delete an image through the same few operations, from any text. A wrong setup is refused at the start, and nothing here decides about anybody's money.
@@ -304,10 +304,10 @@ None: every call answers its caller, and nothing is done beside it.
 
 ## Not required
 
-- Submitting a job once however often its work is restarted, waiting for it, its polling and its deadline: [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-35, MEX-38, MEX-173).
-- Settling what a job cost: [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-40, MEX-132) with [Usage](../../commerce/usage/REQUIREMENTS.md).
-- Keeping an image's address out of logs, records and the steps of a job: [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-177).
-- Deciding when the supplier's copies are deleted, and asking until it confirms: [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-47, MEX-160).
+- Submitting a job once however often its work is restarted, waiting for it, its polling and its deadline: [Image Jobs](../image-jobs/REQUIREMENTS.md#required-behavior) (IMJ-15, IMJ-24, IMJ-87).
+- Settling what a job cost: [Image Jobs](../image-jobs/REQUIREMENTS.md#required-behavior) (IMJ-32, IMJ-33) with [Usage](../../commerce/usage/REQUIREMENTS.md).
+- Keeping an image's address out of logs, records and the steps of a job: [Image Jobs](../image-jobs/REQUIREMENTS.md#required-behavior) (IMJ-51).
+- Deciding when the supplier's copies are deleted, and asking until it confirms: [Image Jobs](../image-jobs/REQUIREMENTS.md#required-behavior) (IMJ-57, IMJ-61).
 - Judging whether an image is harmless beyond the supplier's own check: [open for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 - Pictures as input, editing an image, several images for one job, other suppliers, and a choice of model by the person who gets the image.
 - Being called back by the supplier, and streaming the progress of a job.
@@ -320,9 +320,9 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 - **Defect:** an image whose answer lacks the result of the safety check counts as safe. fal describes that result as part of every answer, so one without it cannot be trusted, and a [boundary that cannot check refuses](../../../docs/system/security-boundaries.md#invariants). Decides: the tech lead, how. Waits: PIX-P3, PIX-59.
 - **Defect:** the supplier's number for an order is lost when its answer names it in the header, but is successful with a damaged body, is too large or breaks off while it is read. Decides: the tech lead, how. Waits: PIX-P4, PIX-P5, PIX-42.
-- **Defect:** what a live image cost stays an estimate for good, although fal [states the cost of each request](https://fal.ai/docs/platform-apis/v1/models/billing-events.md) in its billing records. The [system](../../../docs/system/financial-integrity.md#required-behavior) corrects an estimate when the supplier's figure can be read. Target: Images can read that record, as [Models](../models/REQUIREMENTS.md) does for a text (MOD-22), and Model Execution corrects the cost with it. It needs a key with the right to read billing. Decides: the tech lead, how. Waits: PIX-P4, PIX-11.
-- **Defect:** one lost answer while a finished image is fetched throws the image away ([Model Execution](../model-execution/REQUIREMENTS.md#defects-to-fix)). For this set it means that `unavailable` tells a lasting refusal from a passing one. Waits: PIX-45.
-- **Defect:** an image that fal could not make because of its own fault counts at the full amount held ([Model Execution](../model-execution/REQUIREMENTS.md#defects-to-fix)). For this set it means only that a `failed` outcome tells a server error (5xx) from any other failure. Waits: PIX-9, PIX-11.
+- **Defect:** what a live image cost stays an estimate for good, although fal [states the cost of each request](https://fal.ai/docs/platform-apis/v1/models/billing-events.md) in its billing records. The [system](../../../docs/system/financial-integrity.md#required-behavior) corrects an estimate when the supplier's figure can be read. Target: Images can read that record, as [Models](../models/REQUIREMENTS.md) does for a text (MOD-22), and Image Jobs corrects the cost with it. It needs a key with the right to read billing. Decides: the tech lead, how. Waits: PIX-P4, PIX-11.
+- **Defect:** one lost answer while a finished image is fetched throws the image away ([Image Jobs](../image-jobs/REQUIREMENTS.md#defects-to-fix)). For this set it means that `unavailable` tells a lasting refusal from a passing one. Waits: PIX-45.
+- **Defect:** an image that fal could not make because of its own fault counts at the full amount held ([Image Jobs](../image-jobs/REQUIREMENTS.md#defects-to-fix)). For this set it means only that a `failed` outcome tells a server error (5xx) from any other failure. Waits: PIX-9, PIX-11.
 
 ### Questions for the owner
 

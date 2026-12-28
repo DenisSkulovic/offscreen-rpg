@@ -4,6 +4,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { LocalSkillSource } from '@mastra/core/workspace';
+import {
+  createSkillService,
+  type PreparedSkill,
+} from '@offscreen/agents/skills';
 import type { Db, Tx } from '@offscreen/db';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
@@ -16,7 +20,6 @@ import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { createStoryServices } from '@offscreen/stories';
 import {
   builtinManifestSchema,
-  type PreparedSkill,
   createStorytellerServices,
 } from '@offscreen/storyteller';
 import { createSeedingServices } from '@offscreen/usage/testing';
@@ -332,7 +335,7 @@ export function illustrationGenerator(
   };
 }
 
-/** The scripted generator's price per megapixel; an illustration is one megapixel at most (MEX-29). */
+/** The scripted generator's price per megapixel; an illustration is one megapixel at most (IMJ-86). */
 export const ILLUSTRATION_UNIT_PRICE_MICROUSD = 40_000;
 
 export interface ProvisionOptions {
@@ -619,10 +622,7 @@ async function publishNovelist(db: Db, revised = false): Promise<void> {
   const source = new LocalSkillSource({ basePath: join(content, 'skills') });
   const skills: PreparedSkill[] = [];
   for (const entry of declared.skills) {
-    const prepared = await createStorytellerServices().skills.prepare(
-      source,
-      entry.name,
-    );
+    const prepared = await createSkillService().prepare(source, entry.name);
     if (prepared.status !== 'prepared') {
       throw new Error(`skill ${entry.name}: ${prepared.status}`);
     }

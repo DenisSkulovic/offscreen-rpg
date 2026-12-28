@@ -1,4 +1,4 @@
-import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/model-execution';
+import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/image-jobs';
 import { ATTEMPT_RUN_TIMEOUT_MS } from '../writing/recovery/recovery.rules.js';
 
 /** The longest execution that holds payloads: an attempt's or an illustration's (WRK-68, WRK-69). */

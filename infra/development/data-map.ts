@@ -53,8 +53,12 @@ const AREAS = {
     tables: ['story', 'story_*'],
   },
   storyteller: {
-    about: 'Storyteller profiles and writing skills',
-    tables: ['storyteller_*', 'skill_*'],
+    about: 'Storyteller profiles and the skills they carry',
+    tables: ['storyteller_*'],
+  },
+  agents: {
+    about: "Agents' turns and tool calls, and the writing skills they can read",
+    tables: ['agent_*', 'skill_*'],
   },
   collections: {
     about: 'Library collections, documents and their versions',
@@ -73,8 +77,8 @@ const AREAS = {
     tables: ['model_*'],
   },
   billing: {
-    about: 'Customers, subscriptions, invoices and account features',
-    tables: ['billing_*', 'entitlement_*'],
+    about: 'Customers, subscriptions and invoices',
+    tables: ['billing_*'],
   },
   admin: { about: 'The record of operator access', tables: ['admin.*'] },
 };

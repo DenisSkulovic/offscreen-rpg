@@ -67,6 +67,14 @@
       "cache": false,
       "passThroughEnv": ["*"]
     },
+    "@offscreen/image-jobs#test:unit": {
+      "dependsOn": ["build"],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json"
+      ],
+      "inputs": ["$TURBO_DEFAULT$", "!README.md"]
+    },
     "@offscreen/model-execution#test:unit": {
       "dependsOn": ["build"],
       "outputs": [
@@ -78,7 +86,7 @@
         "$TURBO_ROOT$/content/**",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
         "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
-        "!README.md"
+        "!*.md"
       ]
     },
     "lint": {

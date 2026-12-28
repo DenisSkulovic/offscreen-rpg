@@ -13,7 +13,6 @@ import {
 import * as admin from '@offscreen/admin/db';
 import * as agents from '@offscreen/agents/db';
 import * as usage from '@offscreen/usage/db';
-import * as entitlements from '@offscreen/entitlements/db';
 import * as billing from '@offscreen/billing/db';
 import * as storyteller from '@offscreen/storyteller/db';
 import * as collections from '@offscreen/document-collections/db';
@@ -21,6 +20,7 @@ import * as storyPlay from '@offscreen/story-play/db';
 import * as stories from '@offscreen/stories/db';
 import * as textVersioning from '@offscreen/text-versioning/db';
 import * as modelExecution from '@offscreen/model-execution/db';
+import * as imageJobs from '@offscreen/image-jobs/db';
 import * as auth from '@offscreen/authn/db';
 import * as registry from '../../src/index.ts';
 import {
@@ -81,13 +81,9 @@ const STORYTELLER_TABLE_EXPORTS = [
   'storytellerProfileReceipt',
   'storytellerProfileRevisionSkill',
   'storytellerBuiltinRelease',
-  'skillVersion',
-  'skillBlob',
 ] as const;
 
 const STORYTELLER_TERMINAL_TABLES = [
-  'public.skill_blob',
-  'public.skill_version',
   'public.storyteller_builtin_release',
   'public.storyteller_profile',
   'public.storyteller_profile_member',
@@ -126,7 +122,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0050_illustration_story_key';
+const MIGRATION_TERMINAL_TAG = '0051_drop_entitlement_tables';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -135,14 +131,16 @@ const TEXT_VERSIONING_TERMINAL_TABLES = [
   'public.text_scope',
 ] as const;
 
-const MODEL_EXECUTION_TABLE_EXPORTS = [
-  'modelCall',
+const MODEL_EXECUTION_TABLE_EXPORTS = ['modelCall'] as const;
+
+const IMAGE_JOBS_TABLE_EXPORTS = [
   'modelImageJob',
   'modelImageJobDisposal',
 ] as const;
 
-const MODEL_EXECUTION_TERMINAL_TABLES = [
-  'public.model_call',
+const MODEL_EXECUTION_TERMINAL_TABLES = ['public.model_call'] as const;
+
+const IMAGE_JOBS_TERMINAL_TABLES = [
   'public.model_image_job',
   'public.model_image_job_disposal',
 ] as const;
@@ -163,11 +161,18 @@ const STORIES_TERMINAL_TABLES = [
   'public.story_receipt',
 ] as const;
 
-const AGENTS_TABLE_EXPORTS = ['agentTurn', 'agentToolCall'] as const;
+const AGENTS_TABLE_EXPORTS = [
+  'agentTurn',
+  'agentToolCall',
+  'skillVersion',
+  'skillBlob',
+] as const;
 
 const AGENTS_TERMINAL_TABLES = [
   'public.agent_tool_call',
   'public.agent_turn',
+  'public.skill_blob',
+  'public.skill_version',
 ] as const;
 
 const STORY_PLAY_TABLE_EXPORTS = [
@@ -193,7 +198,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '0bc542f1c7a86f17360b4bd0cfe7c0cbe8cc5e17bff6340bf9ef9c85080a2cfe';
+  '3a5bf55d6c44e9d195bf53849d9ec33755e80d937bf022117d13019dfd6e0257';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -316,7 +321,6 @@ const partitions = [
   auth,
   admin,
   usage,
-  entitlements,
   billing,
   storyteller,
   collections,
@@ -325,6 +329,7 @@ const partitions = [
   agents,
   textVersioning,
   modelExecution,
+  imageJobs,
 ];
 
 test('MIG-1 actual explicit registry and root exports match rolling terminal identity', () => {
@@ -350,7 +355,6 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         withoutUser,
         admin,
         usage,
-        entitlements,
         billing,
         storyteller,
         collections,
@@ -359,6 +363,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         agents,
         textVersioning,
         modelExecution,
+        imageJobs,
       ],
       registry,
       expected,
@@ -370,7 +375,6 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         withoutUser,
         admin,
         usage,
-        entitlements,
         billing,
         storyteller,
         collections,
@@ -379,6 +383,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         agents,
         textVersioning,
         modelExecution,
+        imageJobs,
       ],
       withoutRootUser,
       expected,
@@ -462,17 +467,7 @@ test('MIG-1 billing tables in the registry are exactly its five tables by object
   }
 });
 
-test('MIG-1 entitlements tables in the registry are exactly the feature and change tables by object identity', () => {
-  const partitionTables = collectTables(entitlements);
-  assert.deepEqual([...partitionTables.keys()].sort(), [
-    'entitlementChange',
-    'entitlementFeature',
-  ]);
-  assert.equal(registry.entitlementFeature, entitlements.entitlementFeature);
-  assert.equal(registry.entitlementChange, entitlements.entitlementChange);
-});
-
-test('MIG-1 storyteller tables in the registry are exactly the eight profile and skill tables by object identity', () => {
+test('MIG-1 storyteller tables in the registry are exactly the six profile tables by object identity', () => {
   const partitionTables = collectTables(storyteller);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -561,7 +556,7 @@ test('MIG-1 story-play tables in the registry are exactly the eight story-play t
   );
 });
 
-test('MIG-1 agents tables in the registry are exactly the two turn and call tables by object identity', () => {
+test('MIG-1 agents tables in the registry are exactly the turn, call and skill tables by object identity', () => {
   const partitionTables = collectTables(agents);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -623,13 +618,32 @@ test('MIG-1 model-execution tables in the registry are exactly its tables by obj
   );
 });
 
+test('MIG-1 image-jobs tables in the registry are exactly its tables by object identity', () => {
+  const partitionTables = collectTables(imageJobs);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...IMAGE_JOBS_TABLE_EXPORTS].sort(),
+  );
+  for (const name of IMAGE_JOBS_TABLE_EXPORTS) {
+    assert.equal(registry[name], imageJobs[name]);
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual(
+    [...qualified].sort(),
+    [...IMAGE_JOBS_TERMINAL_TABLES].sort(),
+  );
+});
+
 test('MIG-25 the migration journal on this branch is unchanged', () => {
   const journalPath = path.resolve('migrations/meta/_journal.json');
   const journalText = readFileSync(journalPath, 'utf8');
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 51);
+  assert.equal(journal.length, 52);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

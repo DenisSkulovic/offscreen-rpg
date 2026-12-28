@@ -22,7 +22,7 @@
     "@offscreen/billing": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
-    "@offscreen/entitlements": "workspace:*",
+    "@offscreen/image-jobs": "workspace:*",
     "@offscreen/model-execution": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/story-play": "workspace:*",

@@ -1,12 +1,15 @@
 import { createToolCallRuns } from '@offscreen/agents/persistence';
+import { createSkillService } from '@offscreen/agents/skills';
+import {
+  RECONCILIATION_BUDGET_MS,
+  type ModelExecutionServices,
+} from '@offscreen/model-execution';
 import {
   createImageJobServices,
   type ImageJobServices,
   createStoredImageServices,
   DISPOSAL_BUDGET_MS,
-  RECONCILIATION_BUDGET_MS,
-  type ModelExecutionServices,
-} from '@offscreen/model-execution';
+} from '@offscreen/image-jobs';
 import { createLibraryTools } from '@offscreen/library/agent-tools';
 import type { AttemptService } from './attempts/attempt.service.js';
 import { IllustrationAnswerService } from './illustrations/illustration-answer.service.js';
@@ -178,7 +181,7 @@ function createToolCalls(
   db: StoryPlayConfig['db'],
   { attempts, publication, submission, workspace, host }: WritingParts,
 ) {
-  const { access, content, libraryReading, profiles, texts, turns } = shared;
+  const { access, content, libraryReading, texts, turns } = shared;
   const runs = createToolCallRuns({
     db,
     texts,
@@ -198,7 +201,7 @@ function createToolCalls(
         access,
       ),
       new PassageReadTool(publication),
-      new FileTool(workspace, profiles, db),
+      new FileTool(workspace, createSkillService(), db),
       new SubmitTool(submission, attempts),
     ],
     runs,

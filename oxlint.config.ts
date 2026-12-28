@@ -895,11 +895,14 @@ const overrides: OxlintOverride[] = [
   },
   {
     // Two services own a settlement: the call budget and the image job.
-    files: ['packages/ai/model-execution/src/**/*.ts'],
+    files: [
+      'packages/ai/model-execution/src/**/*.ts',
+      'packages/ai/image-jobs/src/**/*.ts',
+    ],
     excludeFiles: [
       ...ENTRY_POINTS,
       'packages/ai/model-execution/src/calls/budget/call-budget.service.ts',
-      'packages/ai/model-execution/src/images/image-job.service.ts',
+      'packages/ai/image-jobs/src/images/image-job.service.ts',
       '**/*.spec.ts',
     ],
     rules: {

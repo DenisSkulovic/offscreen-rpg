@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   body,
   exact,
@@ -15,12 +15,11 @@ import {
   skillLinks,
 } from '../../test/fixtures/scripted-profiles.js';
 import { builtinRootId } from '../builtins/builtin-identity.rules.js';
-import { skillVersion, type MemberRole } from '../db/tables/index.js';
+import type { MemberRole } from '../db/tables/index.js';
 import { bodySha256 } from '../profiles/profile-identity.rules.js';
 import { ProfileRepository } from '../profiles/profile.repository.js';
 import { RevisionRepository } from '../profiles/revision.repository.js';
 import { CatalogueRepository } from '../reading-a-profile/catalogue.repository.js';
-import { SkillRepository } from '../skills/skill.repository.js';
 import { createStorytellerServices } from '../storyteller.module.js';
 import { ProfilePinService } from './profile-pin.service.js';
 
@@ -28,7 +27,6 @@ const pins = new ProfilePinService(
   new ProfileRepository(),
   new RevisionRepository(),
   new CatalogueRepository(),
-  new SkillRepository(),
 );
 const pin = { profileId, revisionId: id(2) };
 
@@ -305,53 +303,6 @@ test('STL-19 the default profile is looked up as the novelist built-in root', as
     },
   ]);
   assert.deepEqual(await pins.findDefault(db), { status: 'unavailable' });
-});
-
-const version = (name: string, ident: string) =>
-  storedRow(skillVersion, {
-    id: ident,
-    name,
-    tree: { entries: {} },
-    created_at: '2026-12-09 10:00:00+00',
-  });
-
-test('STL-74 a skill source refuses a missing version and two versions of one skill name', async () => {
-  const source = (names: readonly string[], ids: readonly string[]) =>
-    pins.openSkills(
-      scriptedDatabase([
-        {
-          statement: 'from "skill_version"',
-          answer: storedRows(names.map((name, i) => version(name, String(i)))),
-        },
-      ]).db,
-      ids,
-    );
-  await assert.rejects(source([], ['a']), /skill version missing/);
-  await assert.rejects(
-    source(['craft', 'craft'], ['a', 'b']),
-    /share one skill name/,
-  );
-});
-
-test('STL-74 a skill source holds exactly the pinned versions, by name, each asked once', async () => {
-  const { db } = scriptedDatabase([
-    {
-      statement: 'from "skill_version"',
-      values: ['b', 'a'],
-      answer: ({ text, values }) => {
-        assert.equal(values.length, 2);
-        return storedRows([version('voice', 'b'), version('beats', 'a')])({
-          text,
-          values,
-        });
-      },
-    },
-  ]);
-  const source = await pins.openSkills(db, ['b', 'a', 'b']);
-  assert.deepEqual(
-    (await source.readdir('/')).map((entry) => entry.name),
-    ['beats', 'voice'],
-  );
 });
 
 // (not built): the value goes to the database.

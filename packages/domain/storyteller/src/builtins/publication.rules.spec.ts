@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'vitest';
 import { parseManifest } from '../../test/fixtures/manifest.js';
 import type { ProfileRoot } from '../profiles/profile.types.js';
-import type { PreparedSkill } from '../skills/skill.types.js';
+import type { PreparedSkill } from '@offscreen/agents/skills';
 import { builtinManifestSchema } from './builtin-manifest.schema.js';
 import type { PreparedBuiltinProfile } from './builtin.types.js';
 import {

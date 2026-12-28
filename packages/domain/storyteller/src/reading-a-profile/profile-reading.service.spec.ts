@@ -348,7 +348,7 @@ test.fails(
 
 // (not built)
 test.todo(
-  'STL-53 no list, page of a history or skill file shows a text that does not match its digest',
+  'STL-53 no list or page of a history shows a text that does not match its digest',
 );
 
 // (not built)

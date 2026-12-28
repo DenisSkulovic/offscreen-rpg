@@ -50,6 +50,11 @@ describe('MembershipDetails', () => {
       view(),
       () => HttpResponse.error(),
     ],
+    [
+      'says that the payment service did not confirm it',
+      view(),
+      () => HttpResponse.json(view({ unconfirmed: true })),
+    ],
   ])(
     'BLW-29 a person who may have paid is told no state and offered no Subscribe when the answer %s',
     async (_name, given, answer) => {
@@ -61,13 +66,22 @@ describe('MembershipDetails', () => {
     },
   );
 
-  it('BLW-29 BLW-30 a member whose return is not confirmed keeps the membership as last known', async () => {
-    server.use(http.post('*/api/billing/refresh', () => HttpResponse.error()));
-    render(returnedTo(active));
-    expect(await screen.findByRole('alert')).toHaveTextContent(UNCONFIRMED);
-    expect(screen.getByText(/Your membership is active/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Manage membership' }),
-    ).toBeInTheDocument();
-  });
+  it.each([
+    ['does not come', () => HttpResponse.error()],
+    [
+      'says that the payment service did not confirm it',
+      () => HttpResponse.json({ ...active, unconfirmed: true }),
+    ],
+  ])(
+    'BLW-29 BLW-30 a member keeps the membership as last known when the answer %s',
+    async (_name, answer) => {
+      server.use(http.post('*/api/billing/refresh', answer));
+      render(returnedTo(active));
+      expect(await screen.findByRole('alert')).toHaveTextContent(UNCONFIRMED);
+      expect(screen.getByText(/Your membership is active/)).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Manage membership' }),
+      ).toBeInTheDocument();
+    },
+  );
 });

@@ -8,6 +8,10 @@
       "types": "./dist/src/db/tables/index.d.ts",
       "default": "./dist/src/db/tables/index.js"
     },
+    "./skills": {
+      "types": "./dist/src/public/skills.index.d.ts",
+      "default": "./dist/src/public/skills.index.js"
+    },
     "./persistence": {
       "types": "./dist/src/public/persistence.index.d.ts",
       "default": "./dist/src/public/persistence.index.js"
