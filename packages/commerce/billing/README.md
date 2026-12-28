@@ -68,7 +68,7 @@ Production hardening, in rough priority order:
 
 - **`reconcile` has not run on a cluster yet.** The release definition runs it every 5 minutes where billing is on ([WL-22](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)); in development it is run by hand.
 - **The repair works off a long backlog slowly.** It takes one event at a time and starts none 3 minutes after it began, so thousands of missed messages need several runs. It reads at most what Stripe lists in 2 minutes, from the newest: of a longer list the oldest are not reached, and the report says `cut_off`.
-- **An event given up is not tried again.** After ten attempts, about 50 minutes of failing Stripe reads, only a later event or a refresh of the account corrects the membership.
+- **An event given up is not tried again.** After 900 attempts, about three days of failing Stripe reads at one try in each run of the repair, only a later event, or asking Stripe for the account when the person comes back from its pages or subscribes, corrects the membership. The same holds for a message that was confirmed and then lost in a database restore.
 - **No operator view or alert** for events ending `failed`, `owner_mismatch` or `unmapped_customer`, operations stuck pending, or a second live subscription on one Customer.
 - **Events are processed in the API process after the response.** A crash in between leaves them to the sweep; a Worker consumer would take this load off the API.
 - **The index `billing_operation_state_idx` has no reader** since the repair no longer goes through operations.

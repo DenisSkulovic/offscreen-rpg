@@ -218,12 +218,13 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
   Without it, an object that is rightly gone would be reported as a failure. (for BIL-P11)
 - **BIL-85** Each claim counts as one attempt, also when its process dies.
   Without it, an event that kills its process would be tried for ever. (for BIL-P11)
-- **BIL-86** If processing fails in any other way before the tenth attempt, the claim is released and the event stays unprocessed. (for BIL-P4)
+- **BIL-86** If processing fails in any other way before the 900th attempt, the claim is released and the event stays unprocessed. (for BIL-P4)
 - **BIL-87** A failed attempt records Stripe's error code or the error's name, never its message. (for BIL-P7, BIL-P11)
-- **BIL-88** If the tenth attempt fails, the event is marked processed with the outcome `failed`, for an operator to inspect. (for BIL-P11)
-- **BIL-153** When the tenth attempt fails, `processEvent` returns the outcome `failed`.
+- **BIL-88** If the 900th attempt fails, the event is marked processed with the outcome `failed`, for an operator to inspect.
+  At one try in each run of the repair that is about three days, as long as Stripe itself goes on [sending a live message again](https://docs.stripe.com/webhooks#automatic-retries); an outage or a wrong key that is mended within that time costs no membership. (for BIL-P4, BIL-P11)
+- **BIL-153** When the 900th attempt fails, `processEvent` returns the outcome `failed`.
   Without it, the repair could not report that the event was given up (BIL-119). (for BIL-P11)
-- **BIL-89** When an event is claimed after ten attempts, whose processes died, it is marked processed with the outcome `failed` and is not attempted again. (for BIL-P11)
+- **BIL-89** When an event is claimed after 900 attempts, whose processes died, it is marked processed with the outcome `failed` and is not attempted again. (for BIL-P11)
 - **BIL-15** The event types that are applied are `checkout.session.completed`, `checkout.session.expired`, every `customer.subscription.*` and every `invoice.*`. (for BIL-P4)
 - **BIL-90** When an event of any other type is processed, it is marked processed with the outcome `ignored`.
   Without it, a message that needs no work would be tried again and reported as a failure. (for BIL-P11)
@@ -308,9 +309,9 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-163** A sweep starts no further event 3 minutes after it began; those left are taken by a later sweep.
   Without it, the release would stop the run in the middle of its work ([WL-23](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)). (for BIL-P9)
 - **BIL-117** A sweep's report holds how many messages Stripe listed and how many of them were new, whether the listing is running, complete, cut off or failed, how many events were due and how many taken, how many failed with each code, and whether the sweep is running, complete or cut off. (for BIL-P11)
-- **BIL-165** A sweep gives its report after each page of the list, after every 25 events and at its end.
+- **BIL-165** A sweep gives its report after each page of the list, when the listing ends, however it ends, after each event it takes and at its end.
   Without it, a run that is stopped from outside would say nothing about what it did. (for BIL-P11)
-- **BIL-118** The code of a failed item is the error's code (BIL-87), or `retry_later` when Stripe gave no final answer. (for BIL-P11)
+- **BIL-118** The code of a failed item is the error's code (BIL-87). (for BIL-P11)
 - **BIL-119** When a sweep gives an event up (BIL-88, BIL-89), the item's code is `event_given_up`, in place of the error's code. (for BIL-P11)
 - **BIL-121** If an event fails, the sweep goes on with the others. (for BIL-P4)
 - **BIL-122** An event that failed and is still unprocessed is taken again by a later sweep. (for BIL-P4)
@@ -427,10 +428,9 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 | Lifetime of a Checkout Session                        | 1 hour     | BIL-54         |
 | Margin before expiry in which a session is read again | 1 minute   | BIL-9, BIL-58  |
 | Time a claim on an event holds                        | 1 minute   | BIL-14         |
-| Attempts of an event                                  | 10         | BIL-88, BIL-89 |
+| Attempts of an event                                  | 900        | BIL-88, BIL-89 |
 | Time in which a sweep asks for more of the list       | 2 minutes  | BIL-162        |
 | Time in which a sweep starts another event            | 3 minutes  | BIL-163        |
-| Events between two reports of a sweep                 | 25         | BIL-165        |
 | Stored events one sweep takes                         | 10000      | BIL-167        |
 | Quiet period after a Customer was synced              | 10 seconds | BIL-108        |
 
@@ -438,8 +438,8 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 
 - **BIL-97** A projection is guaranteed only to converge to Stripe's state at the next sync of it or of its Customer (BIL-23, BIL-57, BIL-81), because two reads can reach Stripe in the other order. (analysis)
   Until that sync, a membership may be shown as it was a moment earlier. (for BIL-P2)
-- **BIL-168** A sweep does not make good a message older than 30 days, one given up (BIL-88), or the oldest of a list too long to read in time (BIL-162). (analysis)
-  Only a later message or a refresh of the account corrects the membership. (for BIL-P4)
+- **BIL-168** A sweep does not make good a message older than 30 days, one given up (BIL-88), the oldest of a list too long to read in time (BIL-162), or one that was confirmed and then lost when the database was restored from an earlier copy, because Stripe counts it as delivered. Whether it makes good the messages of a webhook endpoint that Stripe has disabled [is not known](#for-the-tech-lead-to-find-out). (analysis)
+  Only a later message, or asking Stripe for the account when the person comes back from its pages (BIL-23) or subscribes (BIL-57), corrects the membership. (for BIL-P4)
 - **BIL-111** If a sync during `refreshAccount` fails, at Stripe or in the database, the failure's code is logged as a warning. (for BIL-P11)
 - **BIL-112** If a sync during `refreshAccount` fails, at Stripe or in the database, the view is returned from the projection as it stands. (for BIL-P6)
 
@@ -477,7 +477,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 ### Questions for the owner
 
 - **Needs clarification:** what if a person has two memberships, for example because one was made by hand at Stripe? They pay twice every month and nobody notices; Billing itself never starts a second one. Choices: tell an operator, or end one automatically. Recommended: tell an operator, because a program cannot know which one the person wants. Decides: the owner. Waits: BIL-P1.
-- **Needs clarification:** how does an operator learn that a payment message was given up, or that a payment belongs to nobody we know? The person may have paid without being a member. Today it stands only in the database; a run of the repair reports once that a message was given up, but not which one, and no later run tries it again, so the membership stays as it was until another message or the person's own visit. Choices: a page in Admin, an alert, or both. Recommended: an alert first, a page when there are real customers. Decides: the owner. Waits: BIL-P11.
+- **Needs clarification:** how does an operator learn that a payment message was given up, or that a payment belongs to nobody we know? The person may have paid without being a member. Today it stands only in the database; a run of the repair reports once that a message was given up, but not which one, and no later run tries it again, so the membership stays as it was until another message, or until the person comes back from Stripe's pages or subscribes; opening the membership page alone asks Stripe nothing. Choices: a page in Admin, an alert, or both. Recommended: an alert first, a page when there are real customers. Decides: the owner. Waits: BIL-P11.
 - **Needs clarification:** shall we go on keeping each person's invoices? Nobody sees or uses them today, and Stripe shows people their own. The [README](README.md#known-gaps) plans to give credits for each paid invoice, which would need them. Choices: keep them for that plan, or remove them until it is built. Recommended: keep them, if you still want such credits. After a loss of our copy only the latest invoice of each membership would come back. Decides: the owner. Waits: BIL-19, BIL-143, BIL-145.
 
 ### For the tech lead to find out
