@@ -123,13 +123,13 @@ None: a web package is made of screens, components, hooks and plain modules, and
 
 Library Web is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                            | May import from     |
-| ------------- | ------------------------------------------------ | ------------------- |
-| `screens/`    | What the archive page mounts                     | `components/`, `./` |
-| `components/` | The regions and parts of the archive screen      | `hooks/`, `./`      |
-| `hooks/`      | The archive's effects                            | `./`                |
-| `server/`     | The server-only first read an archive route asks | `./`                |
-| `./`          | The public entry and the plain modules           | `screens/`          |
+| Folder        | Holds                                            | May import from               |
+| ------------- | ------------------------------------------------ | ----------------------------- |
+| `screens/`    | What the archive page mounts                     | `components/`, `hooks/`, `./` |
+| `components/` | The regions and parts of the archive screen      | `hooks/`, `./`                |
+| `hooks/`      | The archive's effects                            | `./`                          |
+| `server/`     | The server-only first read an archive route asks | `./`                          |
+| `./`          | The public entry and the plain modules           | `screens/`                    |
 
 | File                              | Its job                                                                                                                                                                                                 | Must not hold                                                                                                         |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
