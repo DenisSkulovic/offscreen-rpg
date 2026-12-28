@@ -32,7 +32,7 @@ test('AD-65 a change’s transaction is bounded to 5 s before its body runs', as
   );
   assert.equal(lift?.text, 'set local transaction_timeout = 0');
   assert.ok(bound?.text.includes("set_config('transaction_timeout'"));
-  assert.deepEqual(bound.values, ['5000']);
+  assert.deepEqual(bound?.values, ['5000']);
   assert.deepEqual(usage.control(), ['begin', 'commit']);
 });
 
