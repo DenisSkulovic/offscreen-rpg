@@ -78,8 +78,5 @@ export {
 } from '@offscreen/agents/db';
 export { adminSchema, accessAudit } from '@offscreen/admin/db';
 export { textScope, storedText } from '@offscreen/text-versioning/db';
-export {
-  modelCall,
-  modelImageJob,
-  modelImageJobDisposal,
-} from '@offscreen/model-execution/db';
+export { modelCall } from '@offscreen/model-execution/db';
+export { modelImageJob, modelImageJobDisposal } from '@offscreen/image-jobs/db';

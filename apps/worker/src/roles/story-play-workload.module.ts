@@ -3,7 +3,7 @@
 import {
   createImageJobActivities,
   type ImageJobActivities,
-} from '@offscreen/model-execution/worker';
+} from '@offscreen/image-jobs/worker';
 import {
   attemptWorkflowsPath,
   createAttemptActivities,

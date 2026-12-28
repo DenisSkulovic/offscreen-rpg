@@ -335,7 +335,7 @@ export function illustrationGenerator(
   };
 }
 
-/** The scripted generator's price per megapixel; an illustration is one megapixel at most (MEX-29). */
+/** The scripted generator's price per megapixel; an illustration is one megapixel at most (IMJ-86). */
 export const ILLUSTRATION_UNIT_PRICE_MICROUSD = 40_000;
 
 export interface ProvisionOptions {

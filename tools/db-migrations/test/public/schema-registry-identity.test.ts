@@ -21,6 +21,7 @@ import * as storyPlay from '@offscreen/story-play/db';
 import * as stories from '@offscreen/stories/db';
 import * as textVersioning from '@offscreen/text-versioning/db';
 import * as modelExecution from '@offscreen/model-execution/db';
+import * as imageJobs from '@offscreen/image-jobs/db';
 import * as auth from '@offscreen/authn/db';
 import * as registry from '../../src/index.ts';
 import {
@@ -131,14 +132,16 @@ const TEXT_VERSIONING_TERMINAL_TABLES = [
   'public.text_scope',
 ] as const;
 
-const MODEL_EXECUTION_TABLE_EXPORTS = [
-  'modelCall',
+const MODEL_EXECUTION_TABLE_EXPORTS = ['modelCall'] as const;
+
+const IMAGE_JOBS_TABLE_EXPORTS = [
   'modelImageJob',
   'modelImageJobDisposal',
 ] as const;
 
-const MODEL_EXECUTION_TERMINAL_TABLES = [
-  'public.model_call',
+const MODEL_EXECUTION_TERMINAL_TABLES = ['public.model_call'] as const;
+
+const IMAGE_JOBS_TERMINAL_TABLES = [
   'public.model_image_job',
   'public.model_image_job_disposal',
 ] as const;
@@ -328,6 +331,7 @@ const partitions = [
   agents,
   textVersioning,
   modelExecution,
+  imageJobs,
 ];
 
 test('MIG-1 actual explicit registry and root exports match rolling terminal identity', () => {
@@ -362,6 +366,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         agents,
         textVersioning,
         modelExecution,
+        imageJobs,
       ],
       registry,
       expected,
@@ -382,6 +387,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         agents,
         textVersioning,
         modelExecution,
+        imageJobs,
       ],
       withoutRootUser,
       expected,
@@ -623,6 +629,25 @@ test('MIG-1 model-execution tables in the registry are exactly its tables by obj
   assert.deepEqual(
     [...qualified].sort(),
     [...MODEL_EXECUTION_TERMINAL_TABLES].sort(),
+  );
+});
+
+test('MIG-1 image-jobs tables in the registry are exactly its tables by object identity', () => {
+  const partitionTables = collectTables(imageJobs);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...IMAGE_JOBS_TABLE_EXPORTS].sort(),
+  );
+  for (const name of IMAGE_JOBS_TABLE_EXPORTS) {
+    assert.equal(registry[name], imageJobs[name]);
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual(
+    [...qualified].sort(),
+    [...IMAGE_JOBS_TERMINAL_TABLES].sort(),
   );
 });
 

@@ -1,13 +1,15 @@
 import { createToolCallRuns } from '@offscreen/agents/persistence';
 import { createSkillService } from '@offscreen/agents/skills';
 import {
+  RECONCILIATION_BUDGET_MS,
+  type ModelExecutionServices,
+} from '@offscreen/model-execution';
+import {
   createImageJobServices,
   type ImageJobServices,
   createStoredImageServices,
   DISPOSAL_BUDGET_MS,
-  RECONCILIATION_BUDGET_MS,
-  type ModelExecutionServices,
-} from '@offscreen/model-execution';
+} from '@offscreen/image-jobs';
 import { createLibraryTools } from '@offscreen/library/agent-tools';
 import type { AttemptService } from './attempts/attempt.service.js';
 import { IllustrationAnswerService } from './illustrations/illustration-answer.service.js';

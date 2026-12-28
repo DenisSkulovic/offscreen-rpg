@@ -1,6 +1,6 @@
 // Specification: beside attempt recovery, the recovery pass corrects estimated costs from the
 // suppliers its host gives it, starts the pending illustrations again and works the disposal queue,
-// whatever becomes of the others (SP-221). The cost correction and the drain are MEX-55's and MEX-48's.
+// whatever becomes of the others (SP-221). The cost correction and the drain are MEX-55's and IMJ-59's.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { createStoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
