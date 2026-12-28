@@ -142,8 +142,8 @@ Constrained by [commits](../../../docs/system/data-integrity.md#invariants) and 
 
 Constrained by [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
-- **DB-67** If a statement of the native client or of a migration is refused, is cancelled or cannot be sent, its error and what that wraps hold no value it was given or the database holds: no parameter list, detail, hint or context, and no server message except what a migration itself raised.
-  They keep the statement's text, with placeholders. (for DB-P2)
+- **DB-67** If a statement of the client or of a migration is refused, cancelled or cannot be sent, no error of it holds a value: no parameter, detail, hint, context or server message, except what a migration itself raised.
+  It keeps the statement's text. (for DB-P2)
 - **DB-68** If the server refuses a statement, the error, or one that it wraps, carries the server's error code and severity, and the names of the constraint, table and column where the server gives them.
   Without it, a package could not tell a busy database from a wrong value. (for DB-P6)
 - **DB-71** When a call ends because it waited too long, for a connection (DB-39) or for an answer (DB-10), the error carries a code that says which of the two it was. (not built)
@@ -183,7 +183,8 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 - **DB-30** If anything fails after applying began, the run rejects with `MigrationUnconfirmedError`: the database state must be read from the ledger before another run. (for DB-P4, DB-P5)
 - **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies the history in the folder given as its argument, and exits 0 on success and 1 on failure.
   A missing variable or argument is a failure before connecting, and the output names everything that is missing. (for DB-P4, DB-P5)
-- **DB-32** The `migrate` command's output says whether the history was applied, the database is ahead of it (in a line of its own, with the number of further entries), the run was refused (with its reason), failed before applying or is unconfirmed, and contains no connection string, credential, database identifier or driver message, and no SQL except as DB-82 says. (for DB-P2, DB-P5)
+- **DB-32** The `migrate` command says whether the history was applied, the database is ahead (in its own line, with the number), the run was refused (with its reason), failed before applying or is unconfirmed.
+  It prints no connection string, credential, database identifier, driver message or SQL beyond DB-82. (for DB-P2, DB-P5)
 - **DB-82** Where the server refused a statement of a run, the command also prints the server's code, the constraint, the table, the statement and what the migration itself raised.
   Without it, nobody could tell what to repair. (for DB-P5)
 
