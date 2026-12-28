@@ -49,12 +49,9 @@ export function makeSessionCookie(secret = CONFIG.secret): string {
  * Requests through an instance's own handler. The store answers `script` and refuses
  * any other statement; `asked` is what was asked of it.
  */
-export function makeRequests(
-  script: readonly ExpectedStatement[] = [],
-  logger = SILENT as Parameters<typeof createAuthnServices>[2],
-) {
+export function makeRequests(script: readonly ExpectedStatement[] = []) {
   const { db, queries } = scriptedDatabase(script);
-  const { auth } = createAuthnServices(db, CONFIG, logger);
+  const { auth } = createAuthnServices(db, CONFIG, SILENT);
   return { asked: queries, ...requestsTo(auth) };
 }
 
@@ -96,6 +93,22 @@ export function makeUnknownState(state: string): readonly ExpectedStatement[] {
     },
     ...SWEEP,
   ];
+}
+
+/** An insert that answers the row it was given. */
+export function echoInsert(table: string): ExpectedStatement {
+  return {
+    statement: `insert into "${table}"`,
+    answer: (statement) => {
+      const [, columns = ''] = /\(([^)]*)\) values/.exec(statement.text) ?? [];
+      const row = Object.fromEntries(
+        columns
+          .split(', ')
+          .map((column, at) => [column.slice(1, -1), statement.values[at]]),
+      );
+      return storedRows([row])(statement);
+    },
+  };
 }
 
 /** The statements that keep one OAuth state from the start of a sign-in to its callback. */

@@ -14,6 +14,7 @@ import {
 } from '../../test/fixtures/github.js';
 import {
   CONFIG,
+  echoInsert,
   makeKeptState,
   makeRequests,
   makeUnknownState,
@@ -201,3 +202,31 @@ test.each([
     expect(errors).toStrictEqual([]);
   },
 );
+
+test('AN-67 a callback that signs the person in goes to its callback URL, unchanged', async () => {
+  const { complete, errors } = await startCallback({
+    store: [
+      { statement: 'from "account"' },
+      { statement: /^select .* from "user"/ },
+      echoInsert('user'),
+      echoInsert('account'),
+      echoInsert('session'),
+    ],
+  });
+
+  const response = await complete();
+
+  expect(response.headers.get('location')).toBe('/library');
+  expect(errors).toStrictEqual([]);
+});
+
+test('AN-107 a state that no start makes is not looked up', async () => {
+  const { asked, get } = makeRequests();
+
+  const response = await get('/callback/github?code=x&state=%00');
+
+  expect(response.headers.get('location')).toBe(
+    `${CONFIG.origin}/sign-in?error=signin`,
+  );
+  expect(asked()).toStrictEqual([]);
+});
