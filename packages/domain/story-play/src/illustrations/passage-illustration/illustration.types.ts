@@ -1,5 +1,5 @@
 import type { Tx } from '@offscreen/db';
-import type { Admission } from '@offscreen/model-execution';
+import type { Admission } from '@offscreen/image-jobs';
 import type { OpenInput, RefusalCode } from '@offscreen/usage/composition';
 
 /** Which passage of which story to illustrate, who pays for it, and the price that was seen. */

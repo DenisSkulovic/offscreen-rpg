@@ -117,16 +117,34 @@ describe.concurrent('settling an attempt in Model Execution', () => {
     ]);
   });
 
-  test.each([
-    'calls/budget/call-budget.service.ts',
-    'images/image-job.service.ts',
-  ])('%s may settle an attempt', async (file) => {
-    expect(await refusals(file)).toEqual([]);
+  test('calls/budget/call-budget.service.ts may settle an attempt', async () => {
+    expect(await refusals('calls/budget/call-budget.service.ts')).toEqual([]);
   });
 
   test('the package keeps the checks every TypeScript file has', async () => {
     const text = 'export const value = 1 as never;\n';
     expect(await refusals('model-execution.module.ts', text)).toHaveLength(1);
+  });
+});
+
+describe.concurrent('settling an attempt in Image Jobs', () => {
+  const settles =
+    'export const settled = usage.settlement.settleAttempt(tx, fin);\n';
+  const refusals = (file: string) =>
+    found(
+      'offscreen/no-restricted-syntax',
+      `packages/ai/image-jobs/src/${file}`,
+      settles,
+    );
+
+  test('another file of Image Jobs may not settle an attempt', async () => {
+    expect(await refusals('image-jobs.module.ts')).toEqual([
+      expect.stringMatching(/settles an attempt/),
+    ]);
+  });
+
+  test('images/image-job.service.ts may settle an attempt', async () => {
+    expect(await refusals('images/image-job.service.ts')).toEqual([]);
   });
 });
 

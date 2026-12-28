@@ -58,7 +58,7 @@ export interface Funded {
 }
 
 interface Allocation {
-  readonly source: 'llm' | 'image';
+  readonly source: 'llm';
   readonly provider: string;
   readonly item: string;
   readonly maxMicrousd: bigint;

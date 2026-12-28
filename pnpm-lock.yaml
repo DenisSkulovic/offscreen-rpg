@@ -462,6 +462,9 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
+      '@offscreen/image-jobs':
+        specifier: workspace:*
+        version: link:../../packages/ai/image-jobs
       '@offscreen/model-execution':
         specifier: workspace:*
         version: link:../../packages/ai/model-execution
@@ -606,6 +609,55 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@26.1.0(supports-color@9.4.0))(msw@2.11.3(@types/node@24.19.4)(typescript@7.1.2))(vite@7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.13)(yaml@2.8.2))
 
+  packages/ai/image-jobs:
+    dependencies:
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../foundation/db
+      '@offscreen/images':
+        specifier: workspace:*
+        version: link:../images
+      '@offscreen/object-storage':
+        specifier: workspace:*
+        version: link:../../foundation/object-storage
+      '@offscreen/usage':
+        specifier: workspace:*
+        version: link:../../commerce/usage
+      '@temporalio/activity':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/client':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/workflow':
+        specifier: 1.24.0
+        version: 1.24.0
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../foundation/config
+      '@temporalio/common':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/testing':
+        specifier: 1.24.0
+        version: 1.24.0(@swc/helpers@0.5.24)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.6(@types/node@24.19.4))
+      '@temporalio/worker':
+        specifier: 1.24.0
+        version: 1.24.0(@swc/helpers@0.5.24)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.6(@types/node@24.19.4))
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@26.1.0(supports-color@9.4.0))(msw@2.11.3(@types/node@24.19.4)(typescript@7.1.2))(vite@7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.13)(yaml@2.8.2))
+
   packages/ai/images:
     devDependencies:
       '@offscreen/config':
@@ -629,15 +681,9 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../foundation/db
-      '@offscreen/images':
-        specifier: workspace:*
-        version: link:../images
       '@offscreen/models':
         specifier: workspace:*
         version: link:../models
-      '@offscreen/object-storage':
-        specifier: workspace:*
-        version: link:../../foundation/object-storage
       '@offscreen/text-versioning':
         specifier: workspace:*
         version: link:../../foundation/text-versioning
@@ -647,15 +693,6 @@ importers:
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
-      '@temporalio/activity':
-        specifier: 1.24.0
-        version: 1.24.0
-      '@temporalio/client':
-        specifier: 1.24.0
-        version: 1.24.0
-      '@temporalio/workflow':
-        specifier: 1.24.0
-        version: 1.24.0
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
@@ -669,15 +706,6 @@ importers:
       '@opentelemetry/sdk-trace-base':
         specifier: 2.12.1
         version: 2.12.1(@opentelemetry/api@1.10.0)
-      '@temporalio/common':
-        specifier: 1.24.0
-        version: 1.24.0
-      '@temporalio/testing':
-        specifier: 1.24.0
-        version: 1.24.0(@swc/helpers@0.5.24)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.6(@types/node@24.19.4))
-      '@temporalio/worker':
-        specifier: 1.24.0
-        version: 1.24.0(@swc/helpers@0.5.24)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.6(@types/node@24.19.4))
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
@@ -977,6 +1005,9 @@ importers:
       '@offscreen/document-collections':
         specifier: workspace:*
         version: link:../../platform/document-collections
+      '@offscreen/image-jobs':
+        specifier: workspace:*
+        version: link:../../ai/image-jobs
       '@offscreen/images':
         specifier: workspace:*
         version: link:../../ai/images
@@ -2150,6 +2181,9 @@ importers:
       '@offscreen/entitlements':
         specifier: workspace:*
         version: link:../../packages/commerce/entitlements
+      '@offscreen/image-jobs':
+        specifier: workspace:*
+        version: link:../../packages/ai/image-jobs
       '@offscreen/model-execution':
         specifier: workspace:*
         version: link:../../packages/ai/model-execution
