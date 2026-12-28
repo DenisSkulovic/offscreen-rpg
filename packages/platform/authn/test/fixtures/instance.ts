@@ -35,8 +35,21 @@ export const FAILED_SESSION_READ: ExpectedStatement = {
 };
 
 /** The services over a store that takes the statements of `script` and no other. */
-export function makeServices(script: readonly ExpectedStatement[] = []) {
-  return createAuthnServices(scriptedDatabase(script).db, CONFIG, SILENT);
+export function makeServices(
+  script: readonly ExpectedStatement[] = [],
+  logger: Parameters<typeof createAuthnServices>[2] = SILENT,
+) {
+  return createAuthnServices(scriptedDatabase(script).db, CONFIG, logger);
+}
+
+/** The services over a store whose session read fails with `failure`, and the warnings given. */
+export function makeFailingReads(failure: Error) {
+  const warnings: unknown[] = [];
+  const services = makeServices([{ ...FAILED_SESSION_READ, answer: failure }], {
+    warn: (...call: unknown[]) => warnings.push(call),
+    error: () => undefined,
+  });
+  return { ...services, warnings };
 }
 
 /** A cookie the instance accepts as correctly signed, for a session the store never answers for. */
