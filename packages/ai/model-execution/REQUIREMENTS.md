@@ -50,7 +50,7 @@ Three services, because a call, its money and the later correction of an estimat
 | Service                     | Responsible for                                                                                      | Statements                                                                                                                                                                                        | May call            | Not its job                                  |
 | --------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------- |
 | `ModelCallService`          | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-4, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-77, MEX-79 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
-| `CallBudgetService`         | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-20, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207                                                             | none                | Sending anything                             |
+| `CallBudgetService`         | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-20, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-210 to MEX-214                                         | none                | Sending anything                             |
 | `CostReconciliationService` | Correcting estimated costs later                                                                     | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128                                                                                                                                          | none                | Open calls                                   |
 
 MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-209 hold for the package as a whole.
@@ -90,6 +90,8 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 | `record/call-trace.state.ts`                    | The span of one running call and why it is held or refused (MEX-53)                                                                               | The span of a resolved call: `telemetry/call-telemetry.client.ts`                                              |
 | `budget/call-budget.service.ts`                 | `CallBudgetService`: the finance transactions of calls, each Usage step, the kept result, and the closing of an open call                         | The order of the send: `model-call.service.ts`                                                                 |
 | `budget/attempt-outcome.rules.ts`               | What a settlement states without a reply: the estimate at the reservation and decimal USD                                                         | A Usage call: `budget/call-budget.service.ts`; a reply's rating: `charge.rules.ts`                             |
+| `budget/settlement-repeat.rules.ts`             | Which failed settlement is tried again, and how long to wait (MEX-109, MEX-210 to MEX-212)                                                        | Waiting: `budget/settlement-repeat.state.ts`                                                                   |
+| `budget/settlement-repeat.state.ts`             | The tries of one settlement: when they end, the wait before the next, and its abort (MEX-211, MEX-214)                                            | A transaction: `budget/call-budget.service.ts`                                                                 |
 | `steps/step.mapper.ts`                          | An agent step request as a call input, and a call's result or stored result as an observation                                                     | Retries of a step: `model-call.service.ts`                                                                     |
 | `steps/step.types.ts`                           | What a consumer fixes for the steps of one turn                                                                                                   | A single call's input: `record/model-call.types.ts`                                                            |
 | `reconciliation/cost-reconciliation.service.ts` | `CostReconciliationService`: one bounded pass over the estimates due                                                                              | Closing open calls: `budget/call-budget.service.ts`                                                            |
@@ -163,10 +165,20 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-66** The settlement carries the price list of the route. (no reason found)
 - **MEX-67** The settlement first waits for any early report of MEX-12 to finish.
   Without it, the early report would come too late, be refused, and log a failure that did not happen. (for MEX-P9)
-- **MEX-109** If a settlement is refused as `busy`, it is tried again in place, five times in all, each try waiting for Usage's lock.
-  A refusal as `busy` wrote nothing, and without a new try a reply that is already paid for would be thrown away. (for MEX-P4)
-- **MEX-110** If the commit of a settlement is not acknowledged, the settlement is not tried again in place (MEX-20).
-  Without it, the code would act on an outcome that nobody knows, instead of reading the record. (for MEX-P5)
+- **MEX-109** If a settlement's transaction fails and nothing is known to be stored, it is tried again in place: after a busy Usage, no connection, no answer, a lock timeout, a serialization failure or a cancelled statement.
+  Without it, a short disturbance would throw away a reply that is paid for. (for MEX-P4)
+- **MEX-110** If the commit of a settlement is not acknowledged, it is tried again too, and each try reads under Usage's lock what is stored: a result this settlement stored is answered and not stored again, and Usage, told the same again, changes nothing (USG-27).
+  Without it, a call could be settled twice. (for MEX-P1, MEX-P4)
+- **MEX-210** A settlement that the server refused for any other cause is not tried again.
+  Without it, a refusal that always comes back would only make everybody wait. (for MEX-P5)
+- **MEX-211** **Limit:** the tries end 45 s after the first failure, or at the call's deadline where that is sooner, but not sooner than 5 s after the failure.
+  Then the run fails (MEX-20) and the call is settled later, as an estimate (MEX-111). (for MEX-P4, MEX-P11)
+- **MEX-212** **Limit:** the wait before a try is 0.5 s, then twice as long each time up to 5 s, each shortened by a random part of up to half.
+  Without it, all waiting calls would come back at the same instant. (for MEX-P11)
+- **MEX-213** No connection, transaction or lock is held between two tries.
+  Without it, waiting calls would keep others from the database. (for MEX-P11)
+- **MEX-214** An abort of the call's signal ends the wait at once, and one last try follows.
+  Without it, a stopping Worker would be kept waiting for a database. (for MEX-P5, MEX-P11)
 - **MEX-169** Every warning Usage returns with a settlement (USG-25, USG-161, USG-167) is logged with the attempt's id, and changes nothing. (for MEX-P9)
 - **MEX-14** Two different effect ids for one call settle it at the whole reservation, estimated. (for MEX-P3)
 - **MEX-191** When a reply names several effect ids, a warning in the log names them. (for MEX-P9)
@@ -216,7 +228,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
   Without it, a stopped process would look like a supplier that has no record. (for MEX-P3)
 - **MEX-125** With no supplier, `reconcileCosts` does nothing.
   Without it, a process that has no supplier's key would fail at each pass. (for MEX-P10)
-- **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`.
+- **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`; a settlement only once its tries are over (MEX-211).
   After a failed write of the record its cause is [db](../../foundation/db/REQUIREMENTS.md#errors)'s error, unchanged.
   Without it nobody could tell what failed. (for MEX-P5, MEX-P8)
 
