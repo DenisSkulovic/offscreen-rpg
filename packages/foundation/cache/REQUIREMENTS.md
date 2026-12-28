@@ -98,8 +98,7 @@ The client's type is the official SDK's own, exported from [`src/command.client.
 - **CA-8** If the connection drops, the commands waiting on it reject and none of them is sent again.
   Without it, one request of a person could count twice against their limit. (for CA-P2)
 - **CA-27** When the connection drops, the client reconnects by itself until it is destroyed. (for CA-P1)
-- **CA-47** If Redis answers nothing on a connection for the idle limit, not even a regular ping, the connection counts as dropped (CA-8, CA-13, CA-27), whatever is sent on it meanwhile.
-  An answer that comes after a command's deadline, within the idle limit, is an answer: a slow Redis is not a silent one.
+- **CA-47** If Redis sends no answer on a connection for the idle limit, not even a late one to a ping, it counts as dropped (CA-8, CA-13, CA-27), whatever is sent meanwhile.
   Without it, every command waits for its deadline and listeners hear nothing, for as long as the silence lasts. (for CA-P1, CA-P3)
 
 ### Outage report
@@ -239,7 +238,7 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
   Without it, an address where nobody answers would hold up the return for minutes. (for CA-P1)
 - **CA-22** **Limit:** the delay before a reconnection grows with each failure in a row, carries random jitter and never exceeds its cap plus the jitter. (for CA-P1)
 - **CA-58** **Limit:** the idle limit is 30 s and the time between two pings 10 s, so a silent connection is given up within 40 s.
-  A ping may wait the whole limit for its answer, so a late one ends no connection, and the limit is longer than the time between two pings, so a quiet channel keeps its own (CA-16). (for CA-P2, CA-P3)
+  A ping may wait the whole limit, so a late answer ends nothing; the limit exceeds that time, so a quiet channel stays (CA-16). (for CA-P2, CA-P3)
 - **Policy:** the command deadline, queue limit, connect timeout, reconnect delay with its cap and jitter, heartbeat interval and idle socket timeout are the constants in [`src/command.client.ts`](src/command.client.ts).
 
 ## Best effort
