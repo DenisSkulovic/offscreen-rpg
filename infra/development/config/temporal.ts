@@ -57,8 +57,8 @@ export function validateTemporalRole(
 ): void {
   const name = ROLE_FILES.temporalPorts;
   assertOwnProject(name, values, compose);
-  const temporalPort = port(values.TEMPORAL_PORT, 'TEMPORAL_PORT');
-  const uiPort = port(values.TEMPORAL_UI_PORT, 'TEMPORAL_UI_PORT');
+  const temporalPort = port(values.TEMPORAL_PORT, `${name}: TEMPORAL_PORT`);
+  const uiPort = port(values.TEMPORAL_UI_PORT, `${name}: TEMPORAL_UI_PORT`);
   if (temporalPort === uiPort) {
     throw new Error(`${name}: TEMPORAL_PORT and TEMPORAL_UI_PORT must differ`);
   }

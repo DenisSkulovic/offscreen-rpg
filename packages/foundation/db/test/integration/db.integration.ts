@@ -16,6 +16,7 @@ import { createDatabase } from '../../src/connection/database.module.js';
 import { readDatabaseConfig } from '../../src/connection/database-config.rules.js';
 import { must } from '../fixtures/must.js';
 import { readJournal } from '../fixtures/journal.js';
+import { allOf } from '../fixtures/server-refusal.js';
 import { createMigrationService } from '../../src/migrations/migration.module.js';
 import { MigrationService } from '../../src/migrations/migration.service.js';
 import { MigratorClient } from '../../src/migrations/migrator.client.js';
@@ -491,10 +492,9 @@ test('DB-19 a ledger schema that another role owns leaves the database empty', a
   const f = await provision();
   await asSuperuser(f, 'CREATE SCHEMA drizzle');
 
-  await assert.rejects(
-    migrations.applyMigrations(f.target, FIXTURE),
-    /permission denied for schema drizzle/,
-  );
+  await assert.rejects(migrations.applyMigrations(f.target, FIXTURE), {
+    code: '42501',
+  });
 
   const { rows } = await asSuperuser(
     f,
@@ -1141,4 +1141,151 @@ const TERMINATE = Buffer.from([0x58, 0, 0, 0, 4]);
 
 test('DB-79 a run whose server falls silent after the last answer still ends, as succeeded', async () => {
   assert.equal(await runAgainstSilence(TERMINATE), 'succeeded');
+});
+
+/** A value that no error may hold. */
+const PRIVATE = 'private-words-424242';
+
+test('DB-67 DB-68 no refused, cancelled or unsent statement leaves its values or a row in the error', async () => {
+  const f = await provision();
+  await asSuperuser(
+    f,
+    `
+      CREATE TABLE said (
+        id int PRIMARY KEY,
+        body text NOT NULL,
+        words text CONSTRAINT said_short CHECK (length(words) < 5),
+        once text CONSTRAINT said_once UNIQUE DEFERRABLE INITIALLY DEFERRED
+      );
+      GRANT SELECT, INSERT ON said TO ${new URL(f.runtimeUrl).username}
+    `,
+  );
+  const open = () =>
+    createDatabase(
+      readDatabaseConfig({
+        DATABASE_URL: f.runtimeUrl,
+        DB_STATEMENT_TIMEOUT_MS: '300',
+      }),
+      () => {
+        void 0;
+      },
+    );
+  const { db, close } = open();
+  const closed = open();
+  await closed.close();
+  await db.execute(sql`
+    INSERT INTO
+      said (id, body, once)
+    VALUES
+      (1, 'x', ${PRIVATE})
+  `);
+  const cases: [string | undefined, () => Promise<unknown>][] = [
+    [
+      '23505',
+      () =>
+        db.execute(sql`
+          INSERT INTO
+            said (id, body)
+          VALUES
+            (1, ${PRIVATE})
+        `),
+    ],
+    [
+      '23514',
+      () =>
+        db.execute(sql`
+          INSERT INTO
+            said (id, body, words)
+          VALUES
+            (2, 'x', ${PRIVATE})
+        `),
+    ],
+    [
+      '23502',
+      () =>
+        db.execute(sql`
+          INSERT INTO
+            said (id, words)
+          VALUES
+            (3, ${PRIVATE})
+        `),
+    ],
+    [
+      '22P02',
+      () =>
+        db.execute(sql`
+          SELECT
+            ${PRIVATE}::int
+        `),
+    ],
+    [
+      '57014',
+      () =>
+        db.execute(sql`
+          SELECT
+            pg_sleep(5),
+            ${PRIVATE}::text
+        `),
+    ],
+    // Refused at the commit, where the deferred rule is checked.
+    [
+      '23505',
+      () =>
+        db.transaction((tx) =>
+          tx.execute(sql`
+            INSERT INTO
+              said (id, body, once)
+            VALUES
+              (4, 'x', ${PRIVATE})
+          `),
+        ),
+    ],
+    [
+      undefined,
+      () =>
+        closed.db.execute(sql`
+          SELECT
+            ${PRIVATE}::text
+        `),
+    ],
+  ];
+  for (const [code, run] of cases) {
+    const failure: unknown = await run().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    assert.ok(failure instanceof Error, `${String(code)} succeeded`);
+    assert.ok(!allOf(failure).includes(PRIVATE), allOf(failure));
+    const cause: unknown = Object(failure.cause);
+    assert.ok(typeof cause === 'object' && cause !== null);
+    assert.equal(Reflect.get(cause, 'code'), code);
+    assert.equal(
+      Reflect.get(cause, 'severity'),
+      code === undefined ? undefined : 'ERROR',
+    );
+  }
+  await close();
+});
+
+test('DB-82 a run that a row refuses says the code, the constraint, the table and the statement, and not the row', async () => {
+  const f = await provision();
+  const insert = 'INSERT INTO db_component_fixture VALUES (424242, 0);';
+  const history = historyPlus(
+    `${insert}\n--> statement-breakpoint\n${insert}\n`,
+  );
+
+  const { line } = await migrations.migrateFromEnvironment(
+    {
+      DATABASE_URL: f.target.connectionString,
+      DB_MIGRATE_EXPECTED_DATABASE: f.target.expectedDatabase,
+      DB_MIGRATE_EXPECTED_ROLE: f.target.expectedRole,
+    },
+    history,
+  );
+
+  assert.match(line, /code 23505/);
+  assert.match(line, /constraint db_component_fixture_pkey/);
+  assert.match(line, /table db_component_fixture/);
+  assert.ok(line.includes(insert), line);
+  assert.doesNotMatch(line, /already exists|Key \(id\)/);
 });

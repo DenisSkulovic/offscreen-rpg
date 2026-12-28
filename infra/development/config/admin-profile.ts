@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { linkSync, lstatSync, renameSync, unlinkSync } from 'node:fs';
 import { readPrivateNamed, serialize } from './key-value-files.ts';
-import { exists, writeExclusive } from './private-files.ts';
+import { chmodAdvice, exists, writeExclusive } from './private-files.ts';
 import { projectName, readCompose, uri } from './checkout.ts';
 import { SECRET, secret } from './values.ts';
 
@@ -89,7 +89,9 @@ export function readAdminProfile(
   const compose = readCompose(root);
   const values = readPrivateNamed(root, name, ADMIN_KEYS);
   if ((lstatSync(join(root, name)).mode & 0o777) !== 0o600) {
-    throw new Error(`${name} must have mode 0600`);
+    throw new Error(
+      `${name} must have mode 0600; ${chmodAdvice(join(root, name), '600')}`,
+    );
   }
   if (values.ADMIN_PROJECT !== compose.values.COMPOSE_PROJECT_NAME) {
     throw new Error(`${name} belongs to another checkout`);

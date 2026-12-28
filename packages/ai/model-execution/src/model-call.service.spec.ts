@@ -2,7 +2,7 @@
 // database scripted and Usage's fake holding the attempts (MEX-1 to MEX-4, MEX-8 to MEX-17, MEX-21,
 // MEX-53). Its repository, its budget and its rules run for real. Provider-free.
 import assert from 'node:assert/strict';
-import { inspect } from 'node:util';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { beforeEach, describe, it, vi } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { StepRequest } from '@offscreen/agents/turn';
@@ -299,12 +299,12 @@ describe('the recorded input', () => {
     assert.deepEqual(s.usage.inputsOf('authorizeAttempt'), []);
   });
 
-  it('MEX-20 a failed write of the record keeps the database message and code as its cause, and no value of the statement', async () => {
-    // The statement's values hold the input; the database's own detail may hold a row.
-    const failure = Object.assign(
-      new Error('canceling statement due to lock timeout'),
-      { code: '55P03', detail: 'Failing row contains (Be brief).' },
-    );
+  it('MEX-20 a failed write of the record has what db threw for that write as its cause, unchanged', async () => {
+    const failure = Object.assign(new Error('database error 55P03'), {
+      code: '55P03',
+      severity: 'ERROR',
+      table: 'stored_text',
+    });
     const s = await scenario({
       world: {
         failing: new Map([['insert into "stored_text"', failure]]),
@@ -312,9 +312,9 @@ describe('the recorded input', () => {
     });
     await assert.rejects(runModelCall(s.deps, s.input), (error) => {
       assert.ok(error instanceof ModelCallUnacknowledged);
-      assert.equal(field(error.cause, 'message'), failure.message);
-      assert.equal(field(error.cause, 'code'), '55P03');
-      assert.doesNotMatch(inspect(error, { depth: 10 }), /Be brief/u);
+      assert.ok(error.cause instanceof DrizzleQueryError);
+      assert.match(error.cause.query, /insert into "stored_text"/u);
+      assert.strictEqual(error.cause.cause, failure);
       return true;
     });
   });

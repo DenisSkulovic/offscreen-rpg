@@ -61,16 +61,16 @@ function readPorts(
   if (values.API_PORT === undefined) {
     return {
       legacy: true,
-      web: legacyPort(values.WEB_PORT, 'WEB_PORT'),
-      pg: legacyPort(values.POSTGRES_PORT, 'POSTGRES_PORT'),
+      web: legacyPort(values.WEB_PORT, '.env.compose: WEB_PORT'),
+      pg: legacyPort(values.POSTGRES_PORT, '.env.compose: POSTGRES_PORT'),
       api: LEGACY_API_PORT,
     };
   }
   return {
     legacy: false,
-    web: port(values.WEB_PORT, 'WEB_PORT'),
-    api: port(values.API_PORT, 'API_PORT'),
-    pg: port(values.POSTGRES_PORT, 'POSTGRES_PORT'),
+    web: port(values.WEB_PORT, '.env.compose: WEB_PORT'),
+    api: port(values.API_PORT, '.env.compose: API_PORT'),
+    pg: port(values.POSTGRES_PORT, '.env.compose: POSTGRES_PORT'),
   };
 }
 
@@ -79,7 +79,7 @@ export function readCompose(root: string): Compose {
   const values = readPrivateRole(root, 'compose');
   if (values.COMPOSE_PROJECT_NAME !== projectName(root)) {
     throw new Error(
-      'configuration belongs to another checkout; run setup in this one',
+      '.env.compose: COMPOSE_PROJECT_NAME belongs to another checkout',
     );
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(values.DOCKER_CONTEXT)) {

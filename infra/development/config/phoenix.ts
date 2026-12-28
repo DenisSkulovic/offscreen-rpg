@@ -8,7 +8,7 @@ import { ROLE_FILES } from './role-files.ts';
 import type { RoleValues } from './role-files.ts';
 import { configuredWorkerHealthPort } from './play-files.ts';
 import { readPrivateNamed, serialize } from './key-value-files.ts';
-import { exists, writeExclusive } from './private-files.ts';
+import { chmodAdvice, exists, writeExclusive } from './private-files.ts';
 import { assertOwnProject, isBasePort } from './checkout.ts';
 import type { Compose } from './checkout.ts';
 
@@ -87,7 +87,7 @@ export function validatePhoenixRole(
 ): void {
   const name = ROLE_FILES.phoenixPorts;
   assertOwnProject(name, values, compose);
-  if (isBasePort(compose, port(values.PHOENIX_PORT, 'PHOENIX_PORT'))) {
+  if (isBasePort(compose, port(values.PHOENIX_PORT, `${name}: PHOENIX_PORT`))) {
     throw new Error(`${name}: PHOENIX_PORT collides with a base port`);
   }
 }
@@ -133,7 +133,9 @@ export function readPhoenixIngestKey(root: string): string {
   const name = PHOENIX_INGEST_FILE;
   const values = readPrivateNamed(root, name, PHOENIX_INGEST_KEYS);
   if ((lstatSync(join(root, name)).mode & 0o777) !== 0o600) {
-    throw new Error(`${name} must have mode 0600`);
+    throw new Error(
+      `${name} must have mode 0600; ${chmodAdvice(join(root, name), '600')}`,
+    );
   }
   if (!/^[!-~]{1,512}$/.test(values.PHOENIX_API_KEY)) {
     throw new Error(`${name}: PHOENIX_API_KEY is malformed`);

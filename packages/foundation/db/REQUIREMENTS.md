@@ -14,7 +14,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 
 - **DB-P1** **Changes are made whole or not at all.** Changes that belong together are all made or none is, also when the program stops in the middle. They count as made only when the database has said so. When its answer is lost, the caller gets an error and not a success, and nothing is tried again by itself.
   For: [commits](../../../docs/system/data-integrity.md#invariants), [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Usage](../../commerce/usage/REQUIREMENTS.md) (USG-256), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-82).
-- **DB-P2** **Private words and passwords stay out of errors and logs.** In a running program, no error and no output of this package holds a value that a caller stores or asks for, or a password. That the error of a failed statement can still hold such a value is a defect.
+- **DB-P2** **Private words and passwords stay out of errors and logs.** In a running program, no error and no output of this package holds a value that a caller stores or asks for, or a password.
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Document Collections](../../platform/document-collections/REQUIREMENTS.md#open-questions).
 - **DB-P3** **Nobody waits for the database without end.** Waiting for a free connection, waiting for an answer and a whole group of changes each has a limit. When the database is busy or gone, the caller gets an error, a broken connection is not used again, and the program goes on and finds the database again when it is back.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [readiness checks are bounded](../../../docs/system/observability-and-operability.md#health), [the API](../../../apps/api/REQUIREMENTS.md) (API-55).
@@ -38,7 +38,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                                 |
 | `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70, DB-79                                   |
 | `MigrationService`, `MigrationTarget`                                  | types     | DB-18, DB-45                                                                 |
-| `migrate <folder>`                                                     | command   | DB-31, DB-32                                                                 |
+| `migrate <folder>`                                                     | command   | DB-31, DB-32, DB-82                                                          |
 | `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                                 |
 | `storedRows`, `storedRow`                                              | functions | DB-50, DB-63, DB-65                                                          |
 | `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-45, DB-47                                                                 |
@@ -142,8 +142,9 @@ Constrained by [commits](../../../docs/system/data-integrity.md#invariants) and 
 
 Constrained by [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
-- **DB-67** If a statement is refused, is cancelled or cannot be sent, nothing in the error, or in any error that it wraps, holds a value that the statement was given or that the database holds: no message, detail, hint, context, stack or list of parameters. (not built) (for DB-P2)
-- **DB-68** If the server refuses a statement, the error, or one that it wraps, carries the server's error code and severity, and the name of the constraint where one refused it.
+- **DB-67** If a statement of the client or of a migration is refused, cancelled or cannot be sent, no error of it holds a value: no parameter, detail, hint, context or server message, except what a migration itself raised.
+  It keeps the statement's text. (for DB-P2)
+- **DB-68** If the server refuses a statement, the error, or one that it wraps, carries the server's error code and severity, and the names of the constraint, table and column where the server gives them.
   Without it, a package could not tell a busy database from a wrong value. (for DB-P6)
 - **DB-71** When a call ends because it waited too long, for a connection (DB-39) or for an answer (DB-10), the error carries a code that says which of the two it was. (not built)
   Without it, the API could not say that trying again later is right. (for DB-P6)
@@ -182,7 +183,10 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 - **DB-30** If anything fails after applying began, the run rejects with `MigrationUnconfirmedError`: the database state must be read from the ledger before another run. (for DB-P4, DB-P5)
 - **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies the history in the folder given as its argument, and exits 0 on success and 1 on failure.
   A missing variable or argument is a failure before connecting, and the output names everything that is missing. (for DB-P4, DB-P5)
-- **DB-32** The `migrate` command's output says whether the history was applied, the database is ahead of it (in a line of its own, with the number of further entries), the run was refused (with its reason), failed before applying or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message. (for DB-P2, DB-P5)
+- **DB-32** The `migrate` command says whether the history was applied, the database is ahead (in its own line, with the number), the run was refused (with its reason), failed before applying or is unconfirmed.
+  It prints no connection string, credential, database identifier, driver message or SQL beyond DB-82. (for DB-P2, DB-P5)
+- **DB-82** Where the server refused a statement of a run, the command also prints the server's code, the constraint, the table, the statement and what the migration itself raised.
+  Without it, nobody could tell what to repair. (for DB-P5)
 
 ### The database stub
 
@@ -243,9 +247,9 @@ The entries of the package's export map are the contract consumers import.
 
 ## Services
 
-| Service            | Responsible for                                                                                                                | Statements                                        | May call | Not its job                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | -------- | ------------------------------------------------------------------ |
-| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70, DB-79 | none     | The pool and client that serve a process, or generating migrations |
+| Service            | Responsible for                                                                                                                | Statements                                               | May call | Not its job                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | -------- | ------------------------------------------------------------------ |
+| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70, DB-79, DB-82 | none     | The pool and client that serve a process, or generating migrations |
 
 The other statements hold for the package as a whole: the pool, the transactions, the stub, the test database and the public surface are clients, rules and types; no production code runs the last three.
 
@@ -257,7 +261,7 @@ Paths are relative to `src/`.
 | ---------------- | ------------------------------------------------------------------------- | ---------------------------- |
 | `./`             | The package root export                                                   | `connection/`                |
 | `connection/`    | The pool and native client of one process                                 | none                         |
-| `migrations/`    | Applying the history to one database, and its `./migrate` export          | none                         |
+| `migrations/`    | Applying the history to one database, and its `./migrate` export          | `connection/`                |
 | `testing/`       | The database stub of unit tests, the `./testing` export                   | `connection/`                |
 | `test-database/` | The private database of an integration test, the `./test-database` export | `connection/`, `migrations/` |
 
@@ -267,6 +271,8 @@ Paths are relative to `src/`.
 | `connection/database-config.schema.ts`      | The environment schema with defaults and ranges, and `DatabaseConfig`                                                                                            | Building the settings: `connection/database-config.rules.ts`                                             |
 | `connection/database-config.rules.ts`       | `readDatabaseConfig`: the settings from the environment, or the refusal that names variables (DB-1, DB-2, DB-42, DB-72, DB-76, DB-78)                            | The pool: `connection/database.client.ts`                                                                |
 | `connection/database.client.ts`             | `DatabaseClient`: the pool, the native client, the probe and the close; the types `Database`, `Db`, `Tx`, `Executor` (DB-3 to DB-17, DB-67, DB-68, DB-71, DB-74) | Reading the environment: `connection/database-config.rules.ts`                                           |
+| `connection/cleaning.client.ts`             | `CleaningClient`: pg's client, whose failed query gives the cleaned error (DB-67, DB-68)                                                                         | What an error keeps: `connection/statement-error.rules.ts`                                               |
+| `connection/statement-error.rules.ts`       | What the error of a failed query keeps (DB-67, DB-68)                                                                                                            | Calling the driver: `connection/cleaning.client.ts`                                                      |
 | `connection/database.module.ts`             | `createDatabase`                                                                                                                                                 | Pool behavior: `connection/database.client.ts`                                                           |
 | `migrations/index.ts`                       | The `./migrate` export                                                                                                                                           | The wiring: `migrations/migration.module.ts`                                                             |
 | `migrations/migration.module.ts`            | `createMigrationService`                                                                                                                                         | Any check: `migrations/migration.service.ts`                                                             |
@@ -364,10 +370,7 @@ None: the package starts no work whose loss it hides from its caller.
 
 ### Defects to fix
 
-Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
-
-- **Defect:** the error of a failed statement can hold the private text that a caller stores, for every package that runs SQL. Drizzle writes all parameters into its message, its stack and a list of its own, also when nothing could be sent. The server's error below it can quote a value in its message, a whole row in its detail and a piece of the text in its context. An unconfirmed migration run wraps the same error. The API and the Worker write no such error to their logs. Decides: the tech lead, how. Waits: DB-P2, DB-67.
-- **Defect:** the server writes the same texts to its own log ([PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#open-questions)).
+None.
 
 ### For the tech lead to find out
 

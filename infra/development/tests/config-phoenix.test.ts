@@ -52,5 +52,5 @@ test('OBP-11 the tracing projection is the configured Phoenix port and the inges
     'AGENT_TRACING_ENDPOINT=http://127.0.0.1:16006/v1/traces',
     `AGENT_TRACING_API_KEY=${key}`,
   ]);
-  assert.throws(() => lines(dir, 'worker'), /readable regular file/);
+  assert.throws(() => lines(dir, 'worker'), /\.env\.play is missing/);
 });

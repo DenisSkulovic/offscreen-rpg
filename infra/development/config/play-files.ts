@@ -44,7 +44,10 @@ export function configuredWorkerHealthPort(root: string): number | undefined {
   if (!playConfigured(root)) {
     return undefined;
   }
-  return port(readPlay(root).WORKER_HEALTH_PORT, 'WORKER_HEALTH_PORT');
+  return port(
+    readPlay(root).WORKER_HEALTH_PORT,
+    `${PLAY_FILE}: WORKER_HEALTH_PORT`,
+  );
 }
 
 /** Private OpenRouter credential for the live Worker transport only. */
@@ -55,12 +58,7 @@ export function readPlayProviderKey(root: string): string {
 
 function readLiveRoute(root: string): object {
   const label = PLAY_ROUTE_FILE;
-  let text: string;
-  try {
-    text = readPrivateFile(join(root, label), label);
-  } catch {
-    throw new Error(`${label} must be a readable private JSON file`);
-  }
+  const text = readPrivateFile(join(root, label), label);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
