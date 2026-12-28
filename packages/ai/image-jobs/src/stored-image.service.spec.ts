@@ -32,7 +32,7 @@ const WAITING =
   /from "model_image_job_disposal" inner join "model_image_job" on .* order by/;
 
 /** An entry as that read answers it, last attempted at RECORDED. */
-const waiting = (requestId: string) => ({
+const waiting = (requestId: string | null) => ({
   id: JOB,
   request_id: requestId,
   route: 'scripted',
@@ -40,7 +40,7 @@ const waiting = (requestId: string) => ({
 });
 
 /** One queued entry whose last attempt was at RECORDED: the read of up to five finds it. */
-function queueOf(requestId: string) {
+function queueOf(requestId: string | null) {
   const entry = waiting(requestId);
   return serverOf({ model_image_job_disposal: [entry] }, [
     listing(WAITING, [5], [entry]),
@@ -54,13 +54,14 @@ async function drain(
     stored?: boolean;
     storageFails?: boolean;
     noGenerator?: boolean;
+    noRequestId?: boolean;
     budgetMs?: number;
     signal?: AbortSignal;
   } = {},
 ) {
   const generator = generatorWith({ dispose: options.dispose ?? 'disposed' });
   const requestId = await requestIdOf(generator);
-  const { db, statements } = queueOf(requestId);
+  const { db, statements } = queueOf(options.noRequestId ? null : requestId);
   const deps = depsOf(db, options.noGenerator ? undefined : generator);
   if (options.stored !== false) {
     await deps.storage.putIfAbsent(KEY, new Uint8Array([1]), 'image/png');
@@ -97,11 +98,12 @@ it('IMJ-61: a disposal ends when the image is deleted and the provider confirms 
   assert.equal(removals((await drain({ stored: false })).statements).length, 1);
 });
 
-it('IMJ-61, IMJ-51: a job still in progress, an unavailable provider, no generator or a failing store leave the disposal for the next pass, logging fixed text', async () => {
+it('IMJ-61, IMJ-51: a job still in progress, an unavailable provider, no generator, no request id or a failing store leave the disposal for the next pass, logging fixed text', async () => {
   for (const [options, expected] of [
     [{ dispose: 'not_finished' as const }, 'not_finished'],
     [{ dispose: 'unavailable' as const }, 'unavailable'],
     [{ noGenerator: true }, 'no_generator'],
+    [{ noRequestId: true }, 'no_request_id'],
     [{ storageFails: true }, 'storage_unavailable'],
   ] as const) {
     const run = await drain(options);
