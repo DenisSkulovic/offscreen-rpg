@@ -388,7 +388,7 @@ Consumers keep these: today [Story Play](../../domain/story-play/REQUIREMENTS.md
   For file tools AGT-63 says what counts where nothing was reported. (for AGT-P6)
 - **AGT-52** If a returned value does not pass the output schema, or is no JSON, the outcome is `failed` `projection-failed` with the effect that is known. (for AGT-P6)
 - **AGT-186** If a returned value is over the output limit, the outcome is `ok` with the note of AGT-17 in its place, and where the call is known to have changed something, the note says what AGT-184 asks.
-  Without it, a call that worked would end the work. (for AGT-P2, AGT-P6, AGT-P8)
+  Without it, a call that worked would end the work. (for AGT-P6, AGT-P8)
 - **AGT-53** When an operation throws a `LocalToolRefusal` and is known to have had no effect, the outcome has the kind, the code and the detail of the refusal. (for AGT-P8)
 - **AGT-137** If an operation throws a `LocalToolRefusal` after an applied effect, the outcome is `failed` `operation-refused-after-effect` with effect `applied`.
   Without it, the model would be told that nothing had happened. (for AGT-P6)
