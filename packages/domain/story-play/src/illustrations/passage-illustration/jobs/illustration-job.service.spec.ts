@@ -34,7 +34,7 @@ function jobOver(gone = false) {
       asked.push(['admit', of]);
       return Promise.resolve('stop');
     },
-    readPassageText: (_tx, storyId, passage) => {
+    readPassageText: (storyId, passage) => {
       asked.push(['read', storyId, passage]);
       return Promise.resolve('A fox.');
     },
@@ -46,7 +46,7 @@ function jobOver(gone = false) {
   const job = new IllustrationJobService(
     {
       find: () => Promise.resolve(gone ? undefined : RECORD),
-      findStoryId: () => Promise.resolve(gone ? undefined : RECORD.storyId),
+      findCommitted: () => Promise.resolve(gone ? undefined : RECORD),
       finish: (_tx, id, ended) => {
         finished.push([id, ended]);
         return Promise.resolve();
@@ -62,7 +62,7 @@ it('SP-215 SP-216 each hook asks the story of the illustration’s record', asyn
   await inTx((tx) => run.job.lock(tx, 'illustration'));
   assert.equal(await inTx((tx) => run.job.admit(tx, 'illustration')), 'stop');
   assert.equal(
-    await inTx((tx) => run.job.prompt(tx, 'illustration')),
+    await run.job.prompt('illustration'),
     'Illustration of this story passage: A fox.',
   );
   await run.job.notify('illustration');
@@ -86,10 +86,7 @@ it('SP-216 a record that is gone is gone to the job, and the story is asked noth
   const run = jobOver(true);
   await inTx((tx) => run.job.lock(tx, 'illustration'));
   assert.equal(await inTx((tx) => run.job.admit(tx, 'illustration')), 'gone');
-  assert.equal(
-    await inTx((tx) => run.job.prompt(tx, 'illustration')),
-    undefined,
-  );
+  assert.equal(await run.job.prompt('illustration'), undefined);
   await run.job.notify('illustration');
   assert.deepEqual(run.asked, []);
 });

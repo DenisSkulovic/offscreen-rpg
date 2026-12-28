@@ -13,7 +13,7 @@ export class IllustrationJobService implements ImageJobConsumer {
   constructor(
     private readonly records: Pick<
       IllustrationRepository,
-      'find' | 'findStoryId' | 'finish'
+      'find' | 'findCommitted' | 'finish'
     >,
     private readonly story: IllustratedStory,
   ) {}
@@ -34,12 +34,11 @@ export class IllustrationJobService implements ImageJobConsumer {
     return await this.story.admit(tx, { storyId, passage, actorId });
   }
 
-  async prompt(tx: Tx, subject: string): Promise<string | undefined> {
-    const record = await this.records.find(tx, subject);
+  async prompt(subject: string): Promise<string | undefined> {
+    const record = await this.records.findCommitted(subject);
     return toPrompt(
       record &&
         (await this.story.readPassageText(
-          tx,
           record.storyId,
           record.passageNumber,
         )),
@@ -51,9 +50,9 @@ export class IllustrationJobService implements ImageJobConsumer {
   }
 
   async notify(subject: string): Promise<void> {
-    const storyId = await this.records.findStoryId(subject);
-    if (storyId !== undefined) {
-      await this.story.notify(storyId);
+    const record = await this.records.findCommitted(subject);
+    if (record !== undefined) {
+      await this.story.notify(record.storyId);
     }
   }
 }

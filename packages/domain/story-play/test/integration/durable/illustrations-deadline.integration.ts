@@ -27,7 +27,7 @@ afterAll(async () => {
 });
 
 describe('SP-215 IMJ-30 an illustration job interrupted or out of time', () => {
-  it('SP-215 a job left at sending when the workflow restarts is never sent again: the hold stays and the illustration fails', async () => {
+  it('SP-215 a job left at sending is never sent again when its submission is tried again: it costs its quote and the illustration fails', async () => {
     let attempts = 0;
     const base = illustrationGenerator();
     const crashing = {
@@ -50,14 +50,6 @@ describe('SP-215 IMJ-30 an illustration job interrupted or out of time', () => {
           maximum: QUOTE,
         }),
       );
-      await h.startIllustration(illustrationId);
-      await h.awaitIllustrationClosed(illustrationId);
-      const [left] = await h.rows<{ submission: string }>(
-        'select submission from model_image_job where subject = $1',
-        [illustrationId],
-      );
-      assert.equal(left?.submission, 'sending');
-      assert.equal(attempts, 1);
       await h.startIllustration(illustrationId);
       const done = await h.awaitIllustration(illustrationId);
       assert.equal(done.state, 'failed');

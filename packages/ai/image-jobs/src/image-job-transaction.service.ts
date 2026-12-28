@@ -30,6 +30,7 @@ import type {
   ImageJobStep,
   JobEnding,
   JobScope,
+  PromptCall,
 } from './image-job.types.js';
 import { JobNoticeState } from './job-notice.state.js';
 
@@ -80,8 +81,13 @@ export class ImageJobTransactionService {
     return this.consumer.admit(tx, row.subject);
   }
 
-  readPrompt({ tx }: JobScope, row: ImageJobRow): Promise<string | undefined> {
-    return this.consumer.prompt(tx, row.subject);
+  /** Asks the consumer for its words, outside any transaction (IMJ-21). */
+  readPrompt(
+    row: ImageJobRow,
+    call: PromptCall,
+    signal: AbortSignal,
+  ): Promise<string | undefined> {
+    return this.consumer.prompt(row.subject, call, signal);
   }
 
   /** Tells the consumer the job's end; the job tells its readers after the commit (IMJ-49). */
@@ -184,6 +190,7 @@ export class ImageJobTransactionService {
     if (!(await this.jobs.markFailed(scope.tx, row.id, ending))) {
       return;
     }
+    await this.settleOthers(scope, row);
     await this.close(
       scope,
       row,
@@ -291,6 +298,27 @@ export class ImageJobTransactionService {
     );
     if (released.kind !== 'released') {
       throw new Error(`the release was refused: ${released.kind}`);
+    }
+  }
+
+  /**
+   * IMJ-93: an attempt of the consumer that is still authorized costs its reservation, since the
+   * closing releases only reserved ones. The job's own is ended by `endAttempt`.
+   */
+  private async settleOthers(scope: JobScope, row: ImageJobRow): Promise<void> {
+    const operation = await this.usage.reports.findOperation(scope.tx, {
+      operationId: row.operationId,
+    });
+    const open = operation?.attempts.filter(
+      ({ attemptKey, state }) =>
+        state === 'authorized' && attemptKey !== toJobAttemptKey(row.id),
+    );
+    for (const attempt of open ?? []) {
+      if (!(await this.settle(scope, attempt, undefined))) {
+        console.error(
+          `image job: ${row.id} settlement of attempt ${attempt.attemptId} was refused`,
+        );
+      }
     }
   }
 

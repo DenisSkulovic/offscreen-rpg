@@ -50,7 +50,6 @@ export interface IllustratedStory {
     },
   ): Promise<Admission>;
   readPassageText(
-    tx: Tx,
     storyId: string,
     passage: number,
   ): Promise<string | undefined>;

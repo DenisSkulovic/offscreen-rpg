@@ -9,7 +9,10 @@ import type { IllustratedStory } from './passage-illustration/illustration.types
 /** What the story answers about its illustration to the image job (SP-214, SP-312, SP-313). */
 export class IllustrationAnswerService implements IllustratedStory {
   constructor(
-    private readonly access: Pick<StoryAccessService, 'lockStory' | 'mayPlay'>,
+    private readonly access: Pick<
+      StoryAccessService,
+      'lockStory' | 'mayPlay' | 'inSnapshot'
+    >,
     private readonly passages: Pick<
       IllustrationPassageRepository,
       'findPassageTextId'
@@ -50,14 +53,19 @@ export class IllustrationAnswerService implements IllustratedStory {
 
   /** The words of a published passage; none when it is missing, erased or corrupt. */
   async readPassageText(
-    tx: Tx,
     storyId: string,
     passage: number,
   ): Promise<string | undefined> {
-    const textId = await this.passages.findPassageTextId(tx, storyId, passage);
-    return textId === undefined
-      ? undefined
-      : await this.texts.readText(tx, storyId, textId);
+    return await this.access.inSnapshot(async (tx) => {
+      const textId = await this.passages.findPassageTextId(
+        tx,
+        storyId,
+        passage,
+      );
+      return textId === undefined
+        ? undefined
+        : await this.texts.readText(tx, storyId, textId);
+    });
   }
 
   async notify(storyId: string): Promise<void> {
