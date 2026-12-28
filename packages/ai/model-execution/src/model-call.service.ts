@@ -421,11 +421,11 @@ export class ModelCallService {
       ? await this.texts.prepareText(resultText)
       : undefined;
     const evidence = { ...outcome.evidence, cleanup: outcome.cleanup };
-    const done = await this.budget.settleSent(call, {
-      charge,
-      evidence,
-      prepared,
-    });
+    const done = await this.budget.settleSent(
+      call,
+      { charge, evidence, prepared },
+      this.clock,
+    );
     return toSettledResult(done, {
       outcome,
       cancelled,
