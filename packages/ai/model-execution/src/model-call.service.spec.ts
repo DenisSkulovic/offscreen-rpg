@@ -2,6 +2,7 @@
 // database scripted and Usage's fake holding the attempts (MEX-1 to MEX-4, MEX-8 to MEX-17, MEX-21,
 // MEX-53). Its repository, its budget and its rules run for real. Provider-free.
 import assert from 'node:assert/strict';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { beforeEach, describe, it, vi } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { StepRequest } from '@offscreen/agents/turn';
@@ -298,7 +299,7 @@ describe('the recorded input', () => {
     assert.deepEqual(s.usage.inputsOf('authorizeAttempt'), []);
   });
 
-  it("MEX-20 a failed write of the record has that write's own error of the database as its cause", async () => {
+  it('MEX-20 a failed write of the record has what db threw for that write as its cause, unchanged', async () => {
     const failure = Object.assign(new Error('database error 55P03'), {
       code: '55P03',
       severity: 'ERROR',
@@ -311,7 +312,9 @@ describe('the recorded input', () => {
     });
     await assert.rejects(runModelCall(s.deps, s.input), (error) => {
       assert.ok(error instanceof ModelCallUnacknowledged);
-      assert.strictEqual(error.cause, failure);
+      assert.ok(error.cause instanceof DrizzleQueryError);
+      assert.match(error.cause.query, /insert into "stored_text"/u);
+      assert.strictEqual(error.cause.cause, failure);
       return true;
     });
   });

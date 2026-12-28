@@ -107,6 +107,15 @@ test('DB-67 the error of a failed statement of the client keeps the statement an
   expect(allOf(failure)).not.toContain(PRIVATE);
 });
 
+test('DB-67 a running program gets none of the text that was raised, with its detail and hint', async () => {
+  const db = failingDatabase(serverRefusal(PRIVATE, 'P0001'));
+
+  const failure = await reason(db.$client.query(STATEMENT));
+
+  expect(failure).toHaveProperty('message', 'database error P0001');
+  expect(allOf(failure)).not.toContain(PRIVATE);
+});
+
 test.each([
   [
     'a failure of the driver that quotes a value gets words of its own',
