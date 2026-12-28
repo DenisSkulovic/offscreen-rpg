@@ -250,7 +250,7 @@ test('BIL-88 BIL-153 a failure on the 900th attempt marks the event processed as
   expect(result).toStrictEqual(FAILED);
 });
 
-test("BIL-20 BIL-82 BIL-91 a completed session's operation succeeds and its subscription is synced", async () => {
+test("BIL-20 BIL-82 BIL-91 BIL-173 a completed session's subscription is synced, and then its operation succeeds", async () => {
   const fake = makeStripe();
   const session = { id: 'cs_1', livemode: false, subscription: 'sub_1' };
   fake.sessions.set('cs_1', { ...session, status: 'complete' });
@@ -258,11 +258,11 @@ test("BIL-20 BIL-82 BIL-91 a completed session's operation succeeds and its subs
     [
       makeClaim({ type: 'checkout.session.completed', objectId: 'cs_1' }),
       SESSION_OPERATION,
-      moves('succeeded', 'op'),
       ticket,
       { ...owner(), times: 2 },
       projected('sub_1', USER),
       projectedInvoice(USER),
+      moves('succeeded', 'op'),
       makeFinish('synced'),
     ],
     fake,

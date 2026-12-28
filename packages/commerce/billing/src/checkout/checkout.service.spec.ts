@@ -23,15 +23,16 @@ const { ANSWER, CALL, HOUR_MS, INPUT, MINUTE_MS } = given;
 function setup(script: readonly ExpectedStatement[], fake = new FakeStripe()) {
   vi.useFakeTimers({ toFake: ['Date'], now: AT });
   const { db, statements, client, records, projection } = billing(script, fake);
+  const { logger, warnings } = given.makeLogger();
   const service = new CheckoutService(
     db,
     records,
     client,
     projection,
-    PRICE,
     clock,
+    logger,
   );
-  return { checkoutService: service, fake, statements };
+  return { checkoutService: service, fake, statements, warnings };
 }
 
 /** Starts a checkout: what the account is answered, then each request that Stripe got. */
@@ -181,13 +182,16 @@ test.each([
   { call: CALL.listSubscriptions, script: given.LISTING },
   { call: CALL.readSession, script: given.OPENED },
 ])(
-  "BIL-66 BIL-67 a refusal at $call.path fails the checkout with Stripe's code, and the operation when it was a create",
+  "BIL-66 BIL-67 BIL-174 a refusal at $call.path fails the checkout with Stripe's code, logged once, and the operation when it was a create",
   async ({ call, script }) => {
     const fake = given.makeFailing(call, 'invalid_request');
 
-    const started = await start(script, fake);
+    const { checkoutService, warnings } = setup(script, fake);
 
-    expect(started).toStrictEqual([ANSWER.refused, call]);
+    const answer = await checkoutService.startCheckout(INPUT);
+
+    expect([answer, ...fake.requests]).toStrictEqual([ANSWER.refused, call]);
+    expect(warnings).toStrictEqual([given.REFUSAL_WARNING]);
   },
 );
 
@@ -302,7 +306,7 @@ test.each([
   },
 );
 
-test('BIL-136 after three operations that settled without a session the checkout is retry_later', async () => {
+test('BIL-136 after three looks without an answer the checkout is retry_later', async () => {
   const round = [...given.STALE.slice(1), moves('abandoned', 'op_old')];
 
   const started = await start([mapping(), ...round, ...round, ...round]);
@@ -310,9 +314,9 @@ test('BIL-136 after three operations that settled without a session the checkout
   expect(started).toStrictEqual([ANSWER.retryLater]);
 });
 
-test('BIL-68 BIL-69 BIL-146 a completed session succeeds, its subscription is synced and no other starts', async () => {
+test('BIL-68 BIL-69 BIL-146 BIL-173 a completed session succeeds once its subscription is synced, and no other starts', async () => {
   const reads = [...given.OPENED, given.SESSION_OPERATION, ticket];
-  const script = [...reads, moves('succeeded', 'op_old'), ...given.SYNCING];
+  const script = [...reads, ...given.SYNCING, moves('succeeded', 'op_old')];
   const fake = given.makeStripeWithSession();
   fake.completeCheckout('cs_old', { priceId: PRICE });
 
