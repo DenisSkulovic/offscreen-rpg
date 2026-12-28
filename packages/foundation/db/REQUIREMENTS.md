@@ -38,7 +38,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                                 |
 | `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70, DB-79                                   |
 | `MigrationService`, `MigrationTarget`                                  | types     | DB-18, DB-45                                                                 |
-| `migrate <folder>`                                                     | command   | DB-31, DB-32                                                                 |
+| `migrate <folder>`                                                     | command   | DB-31, DB-32, DB-82                                                          |
 | `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                                 |
 | `storedRows`, `storedRow`                                              | functions | DB-50, DB-63, DB-65                                                          |
 | `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-45, DB-47                                                                 |
@@ -142,8 +142,8 @@ Constrained by [commits](../../../docs/system/data-integrity.md#invariants) and 
 
 Constrained by [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
-- **DB-67** If a statement of the native client or of a migration is refused, is cancelled or cannot be sent, its error and what that wraps hold no value it was given or the database holds: no parameter list, and no message, detail, hint, context or stack of the driver or server.
-  They keep the statement's own text, with placeholders. (for DB-P2)
+- **DB-67** If a statement of the native client or of a migration is refused, is cancelled or cannot be sent, its error and what that wraps hold no value it was given or the database holds: no parameter list, detail, hint or context, and no server message except what a migration itself raised.
+  They keep the statement's text, with placeholders. (for DB-P2)
 - **DB-68** If the server refuses a statement, the error, or one that it wraps, carries the server's error code and severity, and the names of the constraint, table and column where the server gives them.
   Without it, a package could not tell a busy database from a wrong value. (for DB-P6)
 - **DB-71** When a call ends because it waited too long, for a connection (DB-39) or for an answer (DB-10), the error carries a code that says which of the two it was. (not built)
@@ -183,7 +183,9 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 - **DB-30** If anything fails after applying began, the run rejects with `MigrationUnconfirmedError`: the database state must be read from the ledger before another run. (for DB-P4, DB-P5)
 - **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies the history in the folder given as its argument, and exits 0 on success and 1 on failure.
   A missing variable or argument is a failure before connecting, and the output names everything that is missing. (for DB-P4, DB-P5)
-- **DB-32** The `migrate` command's output says whether the history was applied, the database is ahead of it (in a line of its own, with the number of further entries), the run was refused (with its reason), failed before applying or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message. (for DB-P2, DB-P5)
+- **DB-32** The `migrate` command's output says whether the history was applied, the database is ahead of it (in a line of its own, with the number of further entries), the run was refused (with its reason), failed before applying or is unconfirmed, and contains no connection string, credential, database identifier or driver message, and no SQL except as DB-82 says. (for DB-P2, DB-P5)
+- **DB-82** Where the server refused a statement of a run, the command also prints the server's code, the constraint, the table, the statement and what the migration itself raised.
+  Without it, nobody could tell what to repair. (for DB-P5)
 
 ### The database stub
 
@@ -244,9 +246,9 @@ The entries of the package's export map are the contract consumers import.
 
 ## Services
 
-| Service            | Responsible for                                                                                                                | Statements                                        | May call | Not its job                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | -------- | ------------------------------------------------------------------ |
-| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70, DB-79 | none     | The pool and client that serve a process, or generating migrations |
+| Service            | Responsible for                                                                                                                | Statements                                               | May call | Not its job                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | -------- | ------------------------------------------------------------------ |
+| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70, DB-79, DB-82 | none     | The pool and client that serve a process, or generating migrations |
 
 The other statements hold for the package as a whole: the pool, the transactions, the stub, the test database and the public surface are clients, rules and types; no production code runs the last three.
 
@@ -258,7 +260,7 @@ Paths are relative to `src/`.
 | ---------------- | ------------------------------------------------------------------------- | ---------------------------- |
 | `./`             | The package root export                                                   | `connection/`                |
 | `connection/`    | The pool and native client of one process                                 | none                         |
-| `migrations/`    | Applying the history to one database, and its `./migrate` export          | none                         |
+| `migrations/`    | Applying the history to one database, and its `./migrate` export          | `connection/`                |
 | `testing/`       | The database stub of unit tests, the `./testing` export                   | `connection/`                |
 | `test-database/` | The private database of an integration test, the `./test-database` export | `connection/`, `migrations/` |
 
@@ -268,6 +270,8 @@ Paths are relative to `src/`.
 | `connection/database-config.schema.ts`      | The environment schema with defaults and ranges, and `DatabaseConfig`                                                                                            | Building the settings: `connection/database-config.rules.ts`                                             |
 | `connection/database-config.rules.ts`       | `readDatabaseConfig`: the settings from the environment, or the refusal that names variables (DB-1, DB-2, DB-42, DB-72, DB-76, DB-78)                            | The pool: `connection/database.client.ts`                                                                |
 | `connection/database.client.ts`             | `DatabaseClient`: the pool, the native client, the probe and the close; the types `Database`, `Db`, `Tx`, `Executor` (DB-3 to DB-17, DB-67, DB-68, DB-71, DB-74) | Reading the environment: `connection/database-config.rules.ts`                                           |
+| `connection/cleaning.client.ts`             | `CleaningClient`: pg's client, whose failed query gives the cleaned error (DB-67, DB-68)                                                                         | What an error keeps: `connection/statement-error.rules.ts`                                               |
+| `connection/statement-error.rules.ts`       | What the error of a failed query keeps (DB-67, DB-68)                                                                                                            | Calling the driver: `connection/cleaning.client.ts`                                                      |
 | `connection/database.module.ts`             | `createDatabase`                                                                                                                                                 | Pool behavior: `connection/database.client.ts`                                                           |
 | `migrations/index.ts`                       | The `./migrate` export                                                                                                                                           | The wiring: `migrations/migration.module.ts`                                                             |
 | `migrations/migration.module.ts`            | `createMigrationService`                                                                                                                                         | Any check: `migrations/migration.service.ts`                                                             |
