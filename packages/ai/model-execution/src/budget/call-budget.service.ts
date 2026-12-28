@@ -264,6 +264,17 @@ export class CallBudgetService {
     return this.requireCommitted(result, what);
   }
 
+  /** MEX-109: declared for its specification; not built. */
+  commitRepeating<T>(
+    what: string,
+    body: Body<T>,
+    repeat: { waitForNextTry(): Promise<boolean> },
+  ): Promise<T> {
+    return Promise.reject(
+      new Error(`not built: ${what} ${typeof body} ${typeof repeat}`),
+    );
+  }
+
   /**
    * MEX-16, MEX-70: the row's final state, with the result when it is kept. When another run closed
    * the row first, a kept result has to be read back (`changed`).
