@@ -131,21 +131,21 @@ This table is exact, and every file of the repository has its row: the last one 
 
 A new version of an outside package also starts the suites of the units that use it.
 
-These are all the jobs. The same check compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition or trigger fails it. Each workflow starts on a pull request, on a push to `main` and by hand.
+These are all the jobs. The same check compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, trigger or time limit fails it. Each workflow starts on a pull request, on a push to `main` and by hand.
 
-| Job                                         | Runs         | Suites                                   |
-| ------------------------------------------- | ------------ | ---------------------------------------- |
-| `docs`                                      | always       | none                                     |
-| `structure`                                 | always       | none                                     |
-| `Which tests the change can reach`          | always       | none                                     |
-| `Static checks`                             | always       | none                                     |
-| `Static checks (formatting)`                | always       | none                                     |
-| `Unit tests`                                | always       | none                                     |
-| `Integration tests (${{ matrix.units }})`   | when reached | the integration tests of all other units |
-| `Integration tests (components)`            | when reached | design-system                            |
-| `Integration tests (infrastructure)`        | when reached | infrastructure                           |
-| `Integration tests (repository tools)`      | when reached | repository tools                         |
-| `End-to-end tests (${{ matrix.journeys }})` | when reached | application, local Admin                 |
+| Job | Runs | Suites | Stopped after |
+| ------------------------------------------- | ------------ | ---------------------------------------- | --- |
+| `docs` | always | none | 3 minutes |
+| `structure` | always | none | 3 minutes |
+| `Which tests the change can reach` | always | none | 2 minutes |
+| `Static checks` | always | none | 7 minutes |
+| `Static checks (formatting)` | always | none | 3 minutes |
+| `Unit tests` | always | none | 7 minutes |
+| `Integration tests (${{ matrix.units }})` | when reached | the integration tests of all other units | 10 minutes |
+| `Integration tests (components)` | when reached | design-system | 5 minutes |
+| `Integration tests (infrastructure)` | when reached | infrastructure | 8 minutes |
+| `Integration tests (repository tools)` | when reached | repository tools | 5 minutes |
+| `End-to-end tests (${{ matrix.journeys }})` | when reached | application, local Admin | 8 minutes |
 
 ### Verification
 
@@ -185,6 +185,10 @@ These are all the jobs. The same check compares them with the workflows: a job t
 - **One owner per fact.** Each threshold, rule and covered scope has one configuration owner. Several tools enforce the same law only when each serves a distinct purpose.
 
 ## Bounds
+
+**Limit:** a job of CI is stopped, and so fails, after the time in [the list of jobs](#what-ci-runs). Each limit is about twice what the job usually takes, and above its slowest ordinary run without a cache. A job that needs more is made faster; its limit is raised only with the owner's yes.
+
+**Objective:** CI answers a change of documents within 2 minutes and a change that reaches everything within 7, from the start of its first job.
 
 **Objective:** when the shared task cache holds the target's results, the local admission checks of a change that touches one or two units finish in about 3 minutes on a workstation, and those of a documentation-only change in about a minute. A cold run of every check may take longer. No limit is set for local resource use. Heavy repository-wide runs belong at qualification boundaries, not after each edit. Structural thresholds are policy owned by [code quality](../../.agents/rules/code-quality.md#structure-gate); toolchain versions are policy owned by the pinned manifests.
 
