@@ -2,15 +2,23 @@
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { StartState } from '@offscreen/story-play/schemas';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Button, ReadFailure } from '@offscreen/design-system';
+import { Button, ReadFailure, TextLink } from '@offscreen/design-system';
+import { MY_STORIES_HREF } from '../address';
 import { OfferedActions } from '../components/offered-actions';
 import { StartProblems } from '../components/start-problems';
 import { StoriesPage } from '../components/stories-page';
 import { useRecordRemoval } from '../hooks/use-record-removal';
 import { useRefusalLeftBehind } from '../hooks/use-start';
-import { offersCheck, toAnnouncement } from '../launch-status';
-import { startStateOptions } from '../queries';
+import { useStartStream } from '../hooks/use-start-stream';
+import {
+  offersCheck,
+  toAnnouncement,
+  toTitle,
+  toWatching,
+} from '../launch-status';
+import { isPassingFailure, startStateOptions } from '../queries';
 
 interface LaunchStatusScreenProps {
   clientKey: string;
@@ -57,12 +65,18 @@ function StartProgress({
   clientKey: string;
 }) {
   const state = read.data;
+  const followed = !read.isError || isPassingFailure(read.error);
+  const watching = toWatching(read, followed);
+  const title = toTitle(state, read.isError);
+  useStartStream(ownerTag, clientKey, watching.listenedStoryId);
   return (
     <>
+      {title !== null && <title>{title}</title>}
       {/* One polite region whose text changes; an acknowledged start is not announced as started. */}
       <p role="status" className="text-lg">
-        {toAnnouncement(state, read.isFetching)}
+        {toAnnouncement(state, watching.checking)}
       </p>
+      {watching.isWriting && <LeaveNote />}
       {state && (
         <OfferedActions
           state={state}
@@ -70,7 +84,7 @@ function StartProgress({
           clientKey={clientKey}
         />
       )}
-      {read.isError && (
+      {watching.failed && (
         <ReadFailure
           title="The status of this start could not be read."
           description={
@@ -81,7 +95,7 @@ function StartProgress({
         />
       )}
       {/* One button for every check, so it keeps the focus whatever the read answers. */}
-      {offersCheck(state, read.isError) && (
+      {offersCheck(state, watching.failed) && (
         <Button
           size="touch"
           pending={read.isFetching}
@@ -94,5 +108,15 @@ function StartProgress({
         </Button>
       )}
     </>
+  );
+}
+
+/** Said only of a start the server reports, which My stories lists (STW-94). */
+function LeaveNote() {
+  return (
+    <p>
+      You can leave this page. Your story is listed in{' '}
+      <TextLink render={<Link href={MY_STORIES_HREF} />}>My stories</TextLink>.
+    </p>
   );
 }

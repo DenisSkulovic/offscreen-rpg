@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   id,
   OWNER_TAG,
@@ -9,6 +10,12 @@ import {
   accepted,
   startRecord,
 } from '../../test/fixtures/api';
+import {
+  FakeEventSource,
+  openStream,
+  openStreams,
+  stubEventSource,
+} from '../../test/fixtures/event-source';
 import { renderScoped } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { LaunchStatusScreen } from './launch-status-screen';
@@ -21,7 +28,155 @@ const answer = (body: object) => {
 const show = () =>
   renderScoped(<LaunchStatusScreen clientKey={id(9)} ownerTag={OWNER_TAG} />);
 
+/** The title the route gave the page before the screen was shown. */
+const routeTitle = () => {
+  const title = document.createElement('title');
+  title.textContent = 'Starting a story';
+  document.head.replaceChildren(title);
+};
+const writing = { state: 'being_started', storyId: id(3) };
+const failedStart = {
+  state: 'failed',
+  storyId: id(3),
+  step: {
+    state: 'failed',
+    reason: 'deadline',
+    retry: { attemptId: id(4), maximum: '1000' },
+  },
+};
+
 describe('Start status', () => {
+  beforeEach(() => {
+    stubEventSource();
+    routeTitle();
+  });
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    vi.unstubAllGlobals();
+  });
+
+  it('STW-92 STW-93 listens to the story while it is written, reads at each opening and message, and names the end in a hidden tab', async () => {
+    let reads = 0;
+    let state: object = { state: 'not_found' };
+    server.use(
+      http.get('*/api/stories/starts/:clientKey', () => {
+        reads += 1;
+        return HttpResponse.json(state);
+      }),
+    );
+    show();
+    await screen.findByRole('alert');
+    expect(FakeEventSource.opened).toHaveLength(0);
+    state = writing;
+    await userEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    await waitFor(() => {
+      expect(openStreams()).toHaveLength(1);
+    });
+    expect(openStream().url).toBe(
+      `/api/stories/${id(3)}/events?owner=${encodeURIComponent(OWNER_TAG)}`,
+    );
+    const before = reads;
+    openStream().open();
+    await waitFor(() => {
+      expect(reads).toBe(before + 1);
+    });
+    expect(document.title).toBe('Starting a story');
+    focusManager.setFocused(false);
+    state = { state: 'playable', storyId: id(3) };
+    openStream().send(id(3));
+    await waitFor(() => {
+      expect(document.title).toBe('Your story is ready · Storyhand');
+    });
+    expect(openStreams()).toHaveLength(0);
+    expect(FakeEventSource.opened).toHaveLength(1);
+  });
+
+  it('STW-92 closes the stream when the page goes', async () => {
+    answer(writing);
+    const { unmount } = show();
+    await waitFor(() => {
+      expect(openStreams()).toHaveLength(1);
+    });
+    unmount();
+    expect(openStreams()).toHaveLength(0);
+  });
+
+  it('STW-92 closes the stream when a read is refused', async () => {
+    answer(writing);
+    const { client } = show();
+    await waitFor(() => {
+      expect(openStreams()).toHaveLength(1);
+    });
+    server.use(
+      http.get('*/api/stories/starts/:clientKey', () =>
+        HttpResponse.json({ code: 'unauthenticated' }, { status: 401 }),
+      ),
+    );
+    await act(() => client.invalidateQueries());
+    await waitFor(() => {
+      expect(openStreams()).toHaveLength(0);
+    });
+  });
+
+  it('STW-93 names a failed opening in the title, and not while the latest read failed', async () => {
+    answer(failedStart);
+    const { client } = show();
+    await waitFor(() => {
+      expect(document.title).toBe(
+        'The opening of your story failed · Storyhand',
+      );
+    });
+    server.use(
+      http.get('*/api/stories/starts/:clientKey', () => HttpResponse.error()),
+    );
+    await act(() => client.invalidateQueries());
+    await waitFor(() => {
+      expect(document.title).toBe('Starting a story');
+    });
+  });
+
+  it('STW-94 says while the story is written that one may leave and find it in My stories', async () => {
+    answer({ state: 'not_found' });
+    show();
+    await screen.findByRole('alert');
+    expect(document.body).not.toHaveTextContent('You can leave this page');
+    answer(writing);
+    await userEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    expect(
+      await screen.findByText(/You can leave this page/),
+    ).toHaveTextContent('My stories');
+    expect(screen.getByRole('link', { name: 'My stories' })).toHaveAttribute(
+      'href',
+      '/stories',
+    );
+  });
+
+  it('STW-82 STW-30 keeps saying that it checks and could not read while it tries again', async () => {
+    server.use(
+      http.get('*/api/stories/starts/:clientKey', () => HttpResponse.error()),
+    );
+    const { client } = show();
+    await screen.findByRole('alert');
+    server.use(
+      http.get(
+        '*/api/stories/starts/:clientKey',
+        () => new Promise<never>(() => undefined),
+      ),
+    );
+    act(() => {
+      client.invalidateQueries().catch(() => undefined);
+    });
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(1);
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Do not begin it again',
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Checking whether your story started.',
+    );
+  });
+
   it('STW-22 shows a start as being written, with the Storyteller activity', async () => {
     answer({
       state: 'being_started',
@@ -32,7 +187,9 @@ describe('Start status', () => {
     expect(await screen.findByText(/being written/)).toHaveTextContent(
       'drafting',
     );
-    expect(screen.queryByRole('link')).not.toHaveTextContent('Open');
+    expect(
+      screen.queryByRole('link', { name: 'Open' }),
+    ).not.toBeInTheDocument();
   });
 
   it('STW-22 a playable start shows an explicit Open for the story', async () => {
@@ -103,9 +260,10 @@ describe('Start status', () => {
       screen.queryByText(/never started|nothing was started/),
     ).not.toBeInTheDocument();
     expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
-    expect(screen.getByRole('link', { name: /same start/ })).toHaveAttribute(
-      'href',
-      '/stories/new',
+    const again = screen.getByRole('link', { name: /same start/ });
+    expect(again).toHaveAttribute('href', '/stories/new');
+    expect(again).toHaveTextContent(
+      'Go to New story to send the same start again',
     );
     answer({ state: 'being_started', storyId: id(3) });
     await userEvent.click(screen.getByRole('button', { name: 'Check status' }));

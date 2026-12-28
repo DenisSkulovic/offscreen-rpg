@@ -43,14 +43,14 @@ The package exports TypeScript source through its export map; consumers import o
 
 ### Offers
 
-| Name                                                            | Kind      | Statements                                                  |
-| --------------------------------------------------------------- | --------- | ----------------------------------------------------------- |
-| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86              |
-| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84             |
-| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91 |
-| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85    |
-| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                       |
-| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                      |
+| Name                                                            | Kind      | Statements                                                                 |
+| --------------------------------------------------------------- | --------- | -------------------------------------------------------------------------- |
+| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86                             |
+| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84                            |
+| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91                |
+| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94 |
+| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                      |
+| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                                     |
 
 ### Errors
 
@@ -205,11 +205,22 @@ Constrained by [starting](../../../docs/product/experience/story-creation.md#sta
 - **STW-78** Only a refusal made before admission (STW-21) says that the retry was refused and nothing was started.
   Any other failed answer to a retry, a lost connection, a timeout and a server failure included, says that it is not yet known whether the retry was received, and the start is read again. (for STW-P7)
 - **STW-80** When a retry is refused because the allowance or a limit is exhausted, or writing is paused or unavailable, the screen says which, that nothing was started and when to retry. (for STW-P7)
-- **STW-25** While a start is not found or uncertain, its record is kept and no other start can be sent from the tab.
-  The participant can check again or, in the tab that holds the record, send the same recorded start again (STW-16), which can start it only once. (for STW-P6, STW-P7)
+- **STW-25** While a start is not found or uncertain, its record is kept and the tab sends no other start.
+  The participant can check again or, where the record is, send it again from New Story (STW-16).
+  The status screen's link says that it leads there. (for STW-P6, STW-P7)
 - **STW-26** While a start is moving, its status is read at bounded, backing-off intervals from one second on, so that a story written quickly is offered at once.
-  The reads pause in a hidden tab, stop at a final state, begin anew after a retry of the opening, and until STW-82 is built also stop at a failed read. (for STW-P7)
-- **STW-82** A read of a start's status that fails for a passing reason is followed by the next one at the next interval, without the participant asking. (not built) (for STW-P7)
+  The reads pause in a hidden tab, stop at a final state and at a refused read, and begin anew after a retry of the opening. (for STW-P7)
+- **STW-82** A read of a start's status that fails for a passing reason is followed by the next one at the next interval, without the participant asking.
+  Until one is answered, the screen keeps saying that it is checking and that the status could not be read. (for STW-P7)
+- **STW-92** While a start is being written, the status screen listens to its story's stream of changes ([SP-100](../../domain/story-play/REQUIREMENTS.md#progress)).
+  It reads the start again at each message and each opening, beside the reads of STW-26.
+  A refused read ends the listening.
+  Without it, a first passage could stay unseen for 15 seconds, or in a hidden tab for longer. (for STW-P7)
+- **STW-93** The tab's title says that the story is ready, or that its opening failed, once a read reports it, also in a hidden tab.
+  It does not say that the opening failed while the latest read failed.
+  Without it, a person who turned to another tab would have to come back to look. (for STW-P7)
+- **STW-94** While a start is being written, the status screen says that the participant may leave and find the story in My stories, and leads there.
+  Without it, a person would think that they must wait on this page. (for STW-P1, STW-P7)
 - **STW-27** The page that holds the status screen can put its own surroundings around it, and is given the story once the status names it; the screen then neither starts anew nor reads again.
   Without it, the development page could not put its panels around this screen (WEB-21). (for STW-P11)
 
@@ -253,7 +264,7 @@ Stories Web is exactly these files ([what this section is](../../../.agents/rule
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `index.ts`                           | The root entry: exports exactly the four screens and `StoriesSkeleton` (STW-39).                                                                                                       | Anything but exports                                                                                                          |
 | `address.ts`                         | The addresses of the pages this package links to (STW-2, STW-6, STW-20, STW-22).                                                                                                       | API paths (`queries.ts`)                                                                                                      |
-| `launch-status.ts`                   | What the status screen says of a reported start, and when it offers a check (STW-20, STW-22, STW-25, STW-30, STW-85).                                                                  | React, or the actions (`components/offered-actions.tsx`)                                                                      |
+| `launch-status.ts`                   | What the status screen says of a reported start, and when it offers a check (STW-20, STW-22, STW-25, STW-30, STW-85, STW-93).                                                          | React, or the actions (`components/offered-actions.tsx`)                                                                      |
 | `premise.ts`                         | The Story Prompt bound, read from Stories, and what is wrong with a prompt (STW-11).                                                                                                   | The field and its words (`components/premise-field.tsx`)                                                                      |
 | `queries.ts`                         | The query options, cache keys and requests, with the backing-off read of a start (STW-7, STW-16, STW-20, STW-24, STW-26, STW-44, STW-48, STW-82, STW-88, STW-90).                      | The policy of an ordinary read ([AW-20](../authn/REQUIREMENTS.md)), what a failure means (`refusals.ts`)                      |
 | `refusals.ts`                        | Which failures are refusals made before admission, and the words for a start or a retry that did not go (STW-14, STW-17, STW-20, STW-21, STW-25, STW-69, STW-78, STW-80).              | Showing them (`components/start-problems.tsx`, `components/offered-actions.tsx`)                                              |
@@ -285,9 +296,10 @@ Stories Web is exactly these files ([what this section is](../../../.agents/rule
 | `hooks/use-retry-opening.ts`         | The retry of the opening sent once, after which the start is read again (STW-24, STW-78).                                                                                              | What a failed retry says (`refusals.ts`)                                                                                      |
 | `hooks/use-start.ts`                 | The start sent once or again, the read after a lost answer, a refusal for whoever left (STW-16, STW-19 to STW-21, STW-25, STW-34, STW-49, STW-77).                                     | The record's storage (`start-record.ts`), what a refusal means (`refusals.ts`)                                                |
 | `hooks/use-start-draft.ts`           | What the New Story form holds, the start offers and developer's choices, the start they make, and what the last one says (STW-14, STW-47, STW-48, STW-72, STW-74, STW-77).             | Markup, the request's shape (`start-request.ts`) or sending it (`hooks/use-start.ts`)                                         |
+| `hooks/use-start-stream.ts`          | The stream of changes of a start's story, open while it is being written, after which the start is read again (STW-92).                                                                | When the start is read besides (`queries.ts`)                                                                                 |
 | `hooks/use-stored-start.ts`          | This session's stored start, followed as the record changes (STW-3, STW-18, STW-19).                                                                                                   | Reading or writing storage itself (`start-record.ts`)                                                                         |
 | `screens/home-screen.tsx`            | Home: reads the stories and shows their state, the unresolved start, or why one left behind was refused (STW-1, STW-3, STW-4, STW-28, STW-54, STW-77).                                 | The dominant action (`components/home-entry.tsx`)                                                                             |
-| `screens/launch-status-screen.tsx`   | The progress of one start: what the server reports, the check, or its refusal (STW-20, STW-22, STW-25 to STW-27, STW-30, STW-77, STW-85).                                              | The record's storage (`start-record.ts`), the actions (`components/`)                                                         |
+| `screens/launch-status-screen.tsx`   | The progress of one start: what the server reports, the check, or its refusal (STW-20, STW-22, STW-25 to STW-27, STW-30, STW-77, STW-82, STW-85, STW-93, STW-94).                      | The record's storage (`start-record.ts`), the actions (`components/`)                                                         |
 | `screens/my-stories-screen.tsx`      | The list with its pages, what is still being started apart, and a verified empty state (STW-7 to STW-9, STW-28, STW-55, STW-84).                                                       | One row's markup (`components/story-list.tsx`)                                                                                |
 | `screens/new-story-screen.tsx`       | New Story: the form and when it starts (STW-11, STW-12, STW-29, STW-34, STW-41, STW-51, STW-52, STW-71).                                                                               | Sending the start (`hooks/use-start.ts`), what the form holds (`hooks/use-start-draft.ts`), a picker's window (`components/`) |
 | `server/index.ts`                    | The `server` entry: exports exactly `loadStories` (STW-39).                                                                                                                            | Anything but exports                                                                                                          |
@@ -353,7 +365,6 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 - **Defect:** while a start is unresolved, Home shows only the way to check it, and neither Continue nor My stories, although the person has [stories to go back to](../../../docs/product/experience/stories-home.md#home). The header still leads to the list. Decides: the tech lead, when. Waits: STW-P1, STW-54.
 - **Defect:** Home says Continue for an only story that is still being started or whose opening failed. The product calls the first [neither a draft nor a playable story](../../../docs/product/experience/stories-home.md#my-stories) and wants an [honest next action](../../../docs/product/experience/stories-home.md#home). Recommended: "See how it is going", and "Try the opening again" after a failure. Decides: the tech lead, when. Waits: STW-P1, STW-86.
 - **Defect:** My stories says nothing of a start whose outcome is not known, and can say "No stories yet" over it. The product counts such a start among those [being started](../../../docs/product/experience/stories-home.md#my-stories), and shows the empty state only when there is [verifiably none](../../../docs/product/experience/stories-home.md#states). Recommended: the notice of Home, above the list. Decides: the tech lead, when. Waits: STW-P2, STW-84.
-- **Defect:** after one failed read a start is followed again only when the participant presses Check status, comes back to the window, or the connection returns. Decides: the tech lead, when. Waits: STW-P7, STW-82.
 - **Defect:** every story is listed as "Untitled story", so a person with several cannot tell them apart. It is a defect of [Stories](../../domain/stories/REQUIREMENTS.md#defects-to-fix), which asks the owner where the name comes from. Waits: STW-P3, STW-6.
 
 ### Questions for the owner

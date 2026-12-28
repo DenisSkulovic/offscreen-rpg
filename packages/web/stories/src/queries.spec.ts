@@ -49,15 +49,37 @@ describe('the start state read', () => {
     ).toBe(false);
   });
 
-  // Not built: a failed read ends the watching.
-  it.fails(
-    'STW-82 goes on at the next interval after a read that failed for a passing reason',
-    () => {
-      const writing: StartState = { state: 'being_started', storyId: id(3) };
+  it.each([
+    ['being written', { state: 'being_started', storyId: id(3) }],
+    ['failed before its retry', { state: 'failed', storyId: id(3) }],
+  ] as const)(
+    'STW-82 goes on after a read that failed for a passing reason, its start last %s',
+    (_name, state) => {
       const failure = new ApiError(503, 'unavailable');
-      expect(intervalAfter(1, writing, failure)).toBe(1_000);
+      expect(intervalAfter(1, state, failure)).toBeGreaterThanOrEqual(500);
     },
   );
+
+  it('STW-82 STW-26 backs off over failed reads of a start never answered', async () => {
+    server.use(
+      http.get('*/api/stories/starts/:clientKey', () => HttpResponse.error()),
+    );
+    const queries = new QueryClient();
+    const options = startStateOptions(OWNER_TAG, id(9));
+    const intervalAfterFailure = async () => {
+      await queries.query(options).catch(() => undefined);
+      const query = queries
+        .getQueryCache()
+        .find({ queryKey: options.queryKey });
+      const { refetchInterval } = options;
+      if (!query || typeof refetchInterval !== 'function') {
+        throw new Error('expected a cached start and a computed interval');
+      }
+      return Reflect.apply(refetchInterval, undefined, [query]) as unknown;
+    };
+    expect(await intervalAfterFailure()).toBe(1_000);
+    expect(await intervalAfterFailure()).toBe(2_000);
+  });
 
   it('STW-82 a refused read is not followed by another', () => {
     const writing: StartState = { state: 'being_started', storyId: id(3) };

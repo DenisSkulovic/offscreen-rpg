@@ -55,7 +55,47 @@ export function toAnnouncement(
   return `${ANNOUNCEMENT[state.state]}${toStepSentence(state)}`;
 }
 
+const TITLES = {
+  playable: 'Your story is ready · Storyhand',
+  failed: 'The opening of your story failed · Storyhand',
+} as const;
+
+/** The tab's title once a start has ended; a failure read before a failed read is not named (STW-93). */
+export function toTitle(
+  state: StartState | undefined,
+  failed: boolean,
+): string | null {
+  if (state?.state === 'playable') {
+    return TITLES.playable;
+  }
+  return state?.state === 'failed' && !failed ? TITLES.failed : null;
+}
+
 /** A check is offered until an answer settles the start, so it stays while it is pressed (STW-30). */
 export function offersCheck(state: StartState | undefined, failed: boolean) {
   return failed || !state || state.state === 'not_found';
+}
+
+/** What the reads of a start say of the watching itself (STW-82, STW-92). */
+export function toWatching(
+  read: {
+    data: StartState | undefined;
+    isFetching: boolean;
+    isError: boolean;
+    errorUpdateCount: number;
+  },
+  /** A read that failed is followed by another. */
+  followed: boolean,
+) {
+  const { data: state } = read;
+  // Until a first answer, a read that failed stays said while the next one is under way.
+  const unanswered = !state && read.errorUpdateCount > 0;
+  const writing = state?.state === 'being_started' ? state.storyId : undefined;
+  return {
+    failed: read.isError || unanswered,
+    checking: read.isFetching || (unanswered && followed),
+    isWriting: writing !== undefined,
+    /** The story whose changes are listened to. */
+    listenedStoryId: followed ? writing : undefined,
+  };
 }

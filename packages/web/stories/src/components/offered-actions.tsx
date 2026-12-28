@@ -70,7 +70,7 @@ function NotFoundYet({
       </AlertDescription>
       {hasRecord && (
         <TextLink render={<Link href={NEW_STORY_HREF} />}>
-          Send the same start again
+          Go to New story to send the same start again
         </TextLink>
       )}
     </Alert>
