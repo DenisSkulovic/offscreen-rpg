@@ -376,6 +376,14 @@ function sendRedisReports(): void {
   log.error('redis connection error');
 }
 
+/** The API's record of a Temporal it cannot reach (API-108), then the same with a key beside it. */
+function sendTemporalReport(): void {
+  if (service === 'game-api') {
+    log.error('temporal cannot be reached');
+    log.error({ undeclaredField: 'temporal' }, 'temporal cannot be reached');
+  }
+}
+
 /**
  * A record whose resource carries a detected attribute, which the group removes (OBG-3). Built with
  * the SDK directly: the package never sends one.
@@ -415,6 +423,7 @@ if (service === 'game-api' || service === 'game-worker') {
   sendCacheUse();
   sendStorageCall();
   sendRedisReports();
+  sendTemporalReport();
   sendModelCallRecords();
 }
 sendRequest();
