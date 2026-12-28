@@ -60,3 +60,17 @@ test('signing out in a tab of the account before leaves the newer session, and a
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(page.getByRole('main')).toContainText(newer.name);
 });
+
+test('signing out in one tab hides what another tab shows, without it being touched', async ({
+  page,
+  go,
+}) => {
+  await go.toAccountSettings();
+  const other = await page.context().newPage();
+  await other.goto('/account');
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await expect(other).toHaveURL(/\/sign-in/);
+  await expect(page.getByRole('main')).toContainText(
+    'Your session needs refreshing. Reload to continue securely.',
+  );
+});
