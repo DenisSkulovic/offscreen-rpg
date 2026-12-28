@@ -54,7 +54,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 6. If you changed how local Admin is set up or started, run its launcher's test in a checkout that was never set up (for example a fresh worktree). It creates its own configuration and database, and removes them:
 
    ```sh
-   pnpm test:e2e:root
+   pnpm exec turbo run test:e2e:root
    ```
 
 7. If you changed a participant journey, Control, the API, the Worker or Web, run the browser tests in [`apps/web/e2e`](../../apps/web/e2e). They need Docker running and nothing else: each command starts its own database, services, browser and the whole application with a scripted model, and removes them when it ends or you press Ctrl-C.

@@ -60,12 +60,111 @@
         "TEMPORAL_CLI",
         "DS_VISUAL",
         "PLAYWRIGHT_BROWSERS_PATH"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        "$TURBO_ROOT$/tools/db-migrations/migrations/**",
+        "$TURBO_ROOT$/scripts/test-services.sh",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/development/scripted-route.json",
+        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml"
+      ]
+    },
+    "@offscreen/api#test:integration": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": [
+        "DB_TEST_ADMIN_URL",
+        "DB_TEST_MIGRATIONS",
+        "CACHE_TEST_ADMIN_URL",
+        "OBJECT_STORAGE_TEST_ENDPOINT",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_REGION",
+        "TEMPORAL_CLI",
+        "DS_VISUAL",
+        "PLAYWRIGHT_BROWSERS_PATH"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        "$TURBO_ROOT$/tools/db-migrations/migrations/**",
+        "$TURBO_ROOT$/scripts/test-services.sh",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/development/scripted-route.json",
+        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
+        "$TURBO_ROOT$/packages/domain/story-play/test/**"
+      ]
+    },
+    "//#test:integration:infra": {
+      "dependsOn": ["@offscreen/api#build", "@offscreen/db-migrations#build"],
+      "cache": false,
+      "passThroughEnv": ["*"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!**/*.mdc",
+        "!apps/**",
+        "!packages/**",
+        "!tools/**"
+      ]
+    },
+    "//#test:integration:tools": {
+      "dependsOn": ["@offscreen/config#build"],
+      "cache": false,
+      "passThroughEnv": ["*"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!**/*.mdc",
+        "!apps/*/*/**/*",
+        "!packages/*/*/*/**/*",
+        "!tools/*/*/**/*",
+        "!infra/**",
+        "!content/**"
       ]
     },
     "test:e2e": {
       "dependsOn": ["build"],
       "cache": false,
       "passThroughEnv": ["*"]
+    },
+    "@offscreen/web#test:e2e": {
+      "dependsOn": ["build", "@offscreen/api#build", "@offscreen/worker#build"],
+      "cache": false,
+      "passThroughEnv": ["*"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        "$TURBO_ROOT$/tools/db-migrations/migrations/**",
+        "$TURBO_ROOT$/scripts/test-services.sh",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/development/scripted-route.json",
+        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
+        "$TURBO_ROOT$/infra/development/**",
+        "$TURBO_ROOT$/packages/commerce/billing/test/**"
+      ]
+    },
+    "//#test:e2e:root": {
+      "dependsOn": [
+        "@offscreen/api#build",
+        "@offscreen/web#build",
+        "@offscreen/db-migrations#build"
+      ],
+      "cache": false,
+      "passThroughEnv": ["*"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!**/*.mdc",
+        "!apps/**",
+        "!packages/**",
+        "!tools/**"
+      ]
     },
     "@offscreen/image-jobs#test:unit": {
       "dependsOn": ["build"],
