@@ -44,7 +44,7 @@ test.each([
   { error: makeStripeError({ statusCode: 502 }), saved: false },
   { error: new Error('api_error'), saved: false },
 ])(
-  'BIL-46 BIL-62 only a server error that Stripe typed itself is saved under the key: $saved',
+  'BIL-62 BIL-181 only a server error that Stripe typed itself is saved under the key: $saved',
   ({ error, saved }) => {
     expect(isSavedServerError(error)).toBe(saved);
   },
