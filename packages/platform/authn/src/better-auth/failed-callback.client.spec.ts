@@ -176,7 +176,7 @@ test.each([
 
     const answers = [
       await complete(forged),
-      await complete({ ...forged, state: 'unknown-to-us' }),
+      await complete({ ...forged, state: '' }),
     ];
 
     expect(answers.map(({ status }) => status)).toStrictEqual([302, 302]);
