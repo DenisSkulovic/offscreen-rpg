@@ -4,7 +4,7 @@ import { it } from 'vitest';
 import { LibrarySearchTool } from './library-search.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 
-it('LIB-24 LIB-28 searches for this turn’s scope, finding nothing is an empty list, and a blank or over-long query is refused', async () => {
+it('LIB-24 LIB-25 LIB-28 searches for this turn’s scope, finding nothing is an empty list, and a blank or over-long query is refused', async () => {
   const asked: unknown[] = [];
   const { binding, call } = await bound(
     new LibrarySearchTool({
@@ -16,6 +16,11 @@ it('LIB-24 LIB-28 searches for this turn’s scope, finding nothing is an empty 
   );
   assert.equal(binding.name, 'library_search');
   assert.equal(binding.kind, 'read');
+  // LIB-25: the model is told what an incomplete answer means.
+  assert.match(
+    binding.definition.description,
+    /incomplete: some matches are missing; search for more specific words/,
+  );
   // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
   const input = { query: '\u0001'.repeat(1000), library: '\u0001'.repeat(200) };
   assert.deepEqual(await call(input), {
