@@ -13,7 +13,7 @@ A participant's account details, Story Prompts, guidance, stories and Library ar
 - A response is an authorized projection for its reader, defined by a strict public schema, never a stored row. Adding a field is an explicit projection change.
 - Reading a story discloses its published passages and Library, never the Storyteller's workspace ([what participants see](../product/storyteller/library-and-workbench.md#what-participants-see)): no drafts, unpublished proposals, research notes, raw prompts, execution internals, tool identifiers, financial receipts, token details or provider diagnostics.
 - A progress hint names only the resource and its version. It carries no passage, draft or other private text.
-- Private responses are never stored in a public or shared cache. A story's picture is the one that the reader's own browser may keep for that person. It asks before each use, and the right to read is checked again. A copy in a browser cannot be called back, by erasure neither.
+- Private responses are never stored in a public or shared cache. A story's picture is the one that the reader's own browser may keep for that person. It asks before a page shows the picture again, and the right to read is checked then. A copy in a browser cannot be called back, by erasure neither.
 - Developer inspection is a separate projection with its own authorization ([identity and access](identity-and-access.md#operator-and-developer-access)); no ordinary route returns its content.
 
 ### Erasure

@@ -395,7 +395,7 @@ The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Im
   Without it, a copy of the passage would outlive the story. (for SP-P5, SP-P10)
 - **SP-217** A participant who may read, checked anew, can read the image of a shown illustration with its content type.
   All else is `not_found`: a missing, erased or foreign story, an illustration that is pending, failed or another passage's, a malformed request, and stored bytes that are not those recorded. (for SP-P4, SP-P5)
-- **SP-347** A reader who holds the image of a shown illustration, named by its recorded digest, is told after the checks of SP-217 that it is unchanged; the stored image is not read.
+- **SP-347** A reader who holds the image of a shown illustration, named by its recorded digest, is told after the checks of who may read and of what is shown (SP-217) that it is unchanged; the stored image is not read.
   Without it, every view would read the same picture from storage again. (for SP-P4, SP-P5)
 - **SP-240** When the image cannot be read for now ([IMJ-56](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)), the read fails with `StoryPlayUnavailable`, never `not_found`.
   Without it, a reader would be told that a picture is gone that is only late. (for SP-P5)
