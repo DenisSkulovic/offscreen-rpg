@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-A thin layer over the AWS SDK's S3 client for every process that stores large immutable bytes: the `OBJECT_STORAGE_*` setting, a storage that creates an object only when its key is free and reads it back within a caller-chosen size, and an in-memory test double. Two capabilities use it: [Temporal Payloads](../temporal-payloads/README.md) moves payloads too large for workflow history into the bucket, and [Model Execution](../../ai/model-execution/README.md) keeps the images of image jobs there. The API and Worker build the storage for them.
+A thin layer over the AWS SDK's S3 client for every process that stores large immutable bytes: the `OBJECT_STORAGE_*` setting, a storage that creates an object only when its key is free and reads it back within a caller-chosen size, and an in-memory test double. Two capabilities use it: [Temporal Payloads](../temporal-payloads/README.md) moves payloads too large for workflow history into the bucket, and [Image Jobs](../../ai/image-jobs/README.md) keeps the images of image jobs there. The API and Worker build the storage for them.
 
 ## Source map
 

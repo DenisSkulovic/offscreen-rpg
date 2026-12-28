@@ -43,6 +43,7 @@
     "@offscreen/cache": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
+    "@offscreen/image-jobs": "workspace:*",
     "@offscreen/images": "workspace:*",
     "@offscreen/library": "workspace:*",
     "@offscreen/model-execution": "workspace:*",

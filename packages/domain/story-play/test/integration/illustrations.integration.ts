@@ -150,7 +150,7 @@ describe('SP-217 reading the stored image', () => {
 });
 
 describe('SP-218 erasure of illustrations', () => {
-  it('SP-218 MEX-47 erasing the story deletes every record, answers the read not_found and queues the reached jobs for disposal, holding nothing of the story', async () => {
+  it('SP-218 IMJ-57 erasing the story deletes every record, answers the read not_found and queues the reached jobs for disposal, holding nothing of the story', async () => {
     const { owner, storyId } = await story(2);
     const { illustrationId: failed } = granted(await ask(owner, storyId, 2));
     const unsent = await jobOf(failed);
@@ -183,7 +183,7 @@ describe('SP-218 erasure of illustrations', () => {
     ]);
   });
 
-  it('SP-218 a pending record is deleted with the story and its job stays to meet the erasure as gone (MEX-137)', async () => {
+  it('SP-218 a pending record is deleted with the story and its job stays to meet the erasure as gone (IMJ-46)', async () => {
     const { owner, storyId } = await story();
     const jobId = await jobOf(
       granted(await ask(owner, storyId)).illustrationId,

@@ -2,6 +2,7 @@
 // database scripted and Usage's fake holding the attempts (MEX-1 to MEX-4, MEX-8 to MEX-17, MEX-21,
 // MEX-53). Its repository, its budget and its rules run for real. Provider-free.
 import assert from 'node:assert/strict';
+import { inspect } from 'node:util';
 import { beforeEach, describe, it, onTestFinished } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { StepRequest } from '@offscreen/agents/turn';
@@ -217,6 +218,114 @@ describe('the call and its record', () => {
     assert.equal(s.seen.invoked, 0);
   });
 });
+describe('the recorded input', () => {
+  const recordedText = JSON.stringify({
+    instructions: 'Be brief',
+    prompt: 'yo',
+  });
+  const refused = { kind: 'failed', reason: 'model_failure' };
+
+  for (const [when, over] of [
+    ['before its reservation', { state: 'recorded' }],
+    ['after its reservation', { state: 'reserved', usageAttemptId: ATTEMPT }],
+    ['after its release', { state: 'released', usageAttemptId: ATTEMPT }],
+  ] as const) {
+    it(`MEX-206 a call taken up ${when} with another input sends nothing and is left as it is; the recorded input goes out`, async () => {
+      const log = captureLog('error');
+      onTestFinished(log.restore);
+      const s = await scenario({
+        world: { row: callRow(over), inputText: { text: recordedText } },
+      });
+      assert.deepEqual(await runModelCall(s.deps, s.input), refused);
+      assert.deepEqual(s.usage.calls, []);
+      assert.equal(s.seen.invoked, 0);
+      assert.deepEqual(issued(s.statements, 'update "model_call"'), []);
+      assert.equal(log.lines().length, 1);
+      assert.match(log.lines()[0] ?? '', new RegExp(s.input.operationId, 'u'));
+      assert.match(log.lines()[0] ?? '', /with another input/u);
+      assert.doesNotMatch(log.lines().join(), /Be brief|hi|yo/u);
+
+      await runModelCall(s.deps, { ...s.input, inputText: recordedText });
+      assert.equal(s.seen.invoked, 1);
+    });
+  }
+
+  it('MEX-206 a first run that another run recorded first, with another input, sends nothing', async () => {
+    const log = captureLog('error');
+    onTestFinished(log.restore);
+    const s = await scenario({ world: { inputText: { text: recordedText } } });
+    assert.deepEqual(await runModelCall(s.deps, s.input), refused);
+    assert.deepEqual(s.usage.calls, []);
+    assert.equal(s.seen.invoked, 0);
+  });
+
+  it('MEX-206 a call whose recorded input cannot be read, though its scope is not erased, is not sent', async () => {
+    const log = captureLog('error');
+    onTestFinished(log.restore);
+    const s = await scenario({
+      world: { row: callRow(), inputText: undefined },
+    });
+    assert.deepEqual(await runModelCall(s.deps, s.input), refused);
+    assert.equal(s.seen.invoked, 0);
+    assert.match(log.lines().join(), /missing or damaged/u);
+    assert.doesNotMatch(log.lines().join(), /another input/u);
+  });
+
+  it('MEX-207 a call whose scope was erased after it was recorded is released and cancelled, never sent', async () => {
+    const s = await scenario({
+      world: {
+        row: callRow({ state: 'reserved', usageAttemptId: ATTEMPT }),
+        erased: true,
+        inputText: { text: recordedText, erased: true },
+      },
+    });
+    assert.deepEqual(await runModelCall(s.deps, s.input), {
+      kind: 'failed',
+      reason: 'cancelled',
+    });
+    assert.equal(s.seen.invoked, 0);
+    assert.equal(s.usage.inputsOf('releaseAttempt').length, 1);
+    assert.deepEqual(s.usage.inputsOf('authorizeAttempt'), []);
+  });
+
+  it('MEX-20 a failed write of the record keeps the database message and code as its cause, and no value of the statement', async () => {
+    // The statement's values hold the input; the database's own detail may hold a row.
+    const failure = Object.assign(
+      new Error('canceling statement due to lock timeout'),
+      { code: '55P03', detail: 'Failing row contains (Be brief).' },
+    );
+    const s = await scenario({
+      world: {
+        failing: new Map([['insert into "stored_text"', failure]]),
+      },
+    });
+    await assert.rejects(runModelCall(s.deps, s.input), (error) => {
+      assert.ok(error instanceof ModelCallUnacknowledged);
+      assert.equal(field(error.cause, 'message'), failure.message);
+      assert.equal(field(error.cause, 'code'), '55P03');
+      assert.doesNotMatch(inspect(error, { depth: 10 }), /Be brief/u);
+      return true;
+    });
+  });
+
+  it('MEX-20 a busy database at the first record or at the reset of a released call throws ModelCallUnacknowledged', async () => {
+    const busy = () => new Error('canceling statement due to lock timeout');
+    for (const [statement, row] of [
+      ['insert into "model_call"', undefined],
+      ['update "model_call" set', callRow({ state: 'released' })],
+    ] as const) {
+      const s = await scenario({
+        world: { row, failing: new Map([[statement, busy()]]) },
+      });
+      await assert.rejects(
+        runModelCall(s.deps, s.input),
+        ModelCallUnacknowledged,
+      );
+      assert.equal(s.seen.invoked, 0);
+    }
+  });
+});
+
 describe('dispatch', () => {
   it('MEX-4 a request whose two serializations differ fails as model_failure before any reservation', async () => {
     const s = await scenario({
@@ -419,7 +528,7 @@ describe('the preview port', () => {
   });
 
   it('MEX-58 a step of a turn hands the port of its source to Models', async () => {
-    const s = await scenario();
+    const s = await scenario({ world: { inputText: stepRecorded } });
     const { preview } = previewer();
     const from = { ...source(s), preview };
     await generateStep(s.deps, from)(request);
@@ -715,8 +824,11 @@ describe('which results are kept', () => {
   });
 
   it('MEX-15 MEX-25 MEX-70 a scope erased by settlement still settles the call and keeps no result', async () => {
-    const s = await scenario({
-      world: { row: settlingRow(), erased: true },
+    const s = await scenario({ world: { row: settlingRow() } });
+    // Erased after the authorization: the call is sent, and its settlement finds the scope erased.
+    s.usage.answer('authorizeAttempt', (_input, proceed) => {
+      s.world.erased = true;
+      return proceed();
     });
     assert.deepEqual(await runModelCall(s.deps, s.input), {
       kind: 'failed',
@@ -792,6 +904,15 @@ const request: StepRequest = {
 
 type Scenario = Awaited<ReturnType<typeof scenario>>;
 
+/** The input a call of `request` records. */
+const stepRecorded = {
+  text: JSON.stringify({
+    instructions: request.instructions,
+    messages: request.messages,
+    exposure: request.exposure,
+  }),
+};
+
 function source(s: Scenario, onResult?: (kind: string) => void) {
   const { operationId, execution, scope, admit, route, quote, prices } =
     s.input;
@@ -820,6 +941,7 @@ describe('the step adapter', () => {
   it('MEX-21 MEX-79 a step becomes a funded call and its accepted result the observation; onResult sees each result', async () => {
     const s = await scenario({
       world: {
+        inputText: stepRecorded,
         row: callRow({
           ordinal: 3,
           state: 'reserved',
@@ -870,7 +992,10 @@ describe('the step adapter', () => {
 
   it('MEX-80 MEX-81 a call proven unsent is sent again at most three times within one step, then fails as unsent', async () => {
     const s = await scenario({
-      world: { row: callRow({ state: 'recorded' }) },
+      world: {
+        row: callRow({ state: 'recorded' }),
+        inputText: stepRecorded,
+      },
       script: { outcome: unsentOutcome(), skipPermit: true },
     });
     const seen: string[] = [];

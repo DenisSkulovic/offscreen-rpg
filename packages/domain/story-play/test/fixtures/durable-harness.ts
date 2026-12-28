@@ -18,7 +18,7 @@ import type { DataConverter } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
 import { trace } from '@opentelemetry/api';
 import type { Context } from '@temporalio/activity';
-import { createImageJobActivities } from '@offscreen/model-execution/worker';
+import { createImageJobActivities } from '@offscreen/image-jobs/worker';
 import { WorkflowFailedError } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import {

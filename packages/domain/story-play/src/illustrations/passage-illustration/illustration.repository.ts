@@ -1,6 +1,6 @@
 import { and, desc, eq, ne } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { modelImageJob } from '@offscreen/model-execution/db';
+import { modelImageJob } from '@offscreen/image-jobs/db';
 import { storyIllustration } from '../../db/tables/illustration.table.js';
 
 /** The illustration records. */

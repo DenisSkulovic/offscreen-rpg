@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
-import type { ModelCallResult, Row } from './model-call.types.js';
+import type {
+  ModelCallInput,
+  ModelCallResult,
+  Row,
+} from './model-call.types.js';
 
 const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
 
@@ -15,6 +19,21 @@ export const digestBytes = (bytes: Uint8Array) =>
 /** A call in these states may still be sent; any other is resolved from its record. */
 export const isSendable = (row: Row) =>
   row.state === 'recorded' || row.state === 'reserved';
+
+/** Nothing of the call has been sent: it may be sent now, or again after its release (MEX-62). */
+export const isUnsent = (row: Row) =>
+  isSendable(row) || row.state === 'released';
+
+/** The line of a run refused for its input (MEX-206): which of the two it was, and no content. */
+export const toInputRefusalLog = (
+  { operationId, ordinal }: Pick<ModelCallInput, 'operationId' | 'ordinal'>,
+  recorded: string | undefined,
+): string =>
+  `model call: operation ${operationId} call ${String(ordinal)} ${
+    recorded === undefined
+      ? 'has a recorded input that is missing or damaged'
+      : 'was run with another input than it recorded'
+  }`;
 
 /** The cutoff is fixed with the record; reaching it is past it (MEX-9). */
 export const isPastCutoff = (row: Row, now: Date): boolean =>
