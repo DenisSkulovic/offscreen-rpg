@@ -285,8 +285,9 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 ### Refreshing an account
 
 - **BIL-23** `membership.refreshAccount(userId)` lists the subscriptions of the account's Customer from Stripe, syncs each, and returns the view of BIL-21, which says whether it is unconfirmed (BIL-112, BIL-169) ([unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior)). (for BIL-P6)
-- **BIL-106** When `refreshAccount` has synced the subscriptions, it resolves the account's `checkout` operation that is pending or has reached its expiry, as `startCheckout` does (BIL-59, BIL-62, BIL-64, BIL-66, BIL-9, BIL-68, BIL-70, BIL-146).
-  Without it, a request without an answer would show as a checkout in progress although the person may have paid or started again. (for BIL-P6)
+- **BIL-106** Before it syncs the subscriptions, `refreshAccount` resolves the account's `checkout` operation that is pending or has reached its expiry, as `startCheckout` does (BIL-59, BIL-62, BIL-64, BIL-66, BIL-9, BIL-68, BIL-70, BIL-146).
+  It syncs them whatever that answers, also when Stripe fails it.
+  Else a payment could stay unseen. (for BIL-P6)
 - **BIL-107** If the account has no Customer, `refreshAccount` returns its view without calling Stripe. (for BIL-P6)
 - **BIL-108** While the account's Customer was synced in the last 10 seconds, `refreshAccount` returns its view without calling Stripe.
   Without it, one person who reloads the page could use up the requests that Stripe allows for everybody. (for BIL-P9)
@@ -442,9 +443,9 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
   Only a later message or asking Stripe (BIL-23, BIL-57) corrects the membership. (for BIL-P4)
 - **BIL-111** If a sync or the settling of the checkout during `refreshAccount` fails, at Stripe or elsewhere, the failure's code is logged as a warning.
   Without it, a wrong Price ID or a lost database would show only as a request that failed. (for BIL-P11)
-- **BIL-112** If a failure of Stripe stops `refreshAccount` while it syncs the Customer's subscriptions or settles the checkout, the view is returned from the projection as it stands and says that it is unconfirmed.
+- **BIL-112** If a failure of Stripe stops `refreshAccount` while it syncs the Customer's subscriptions, the view is returned from the projection as it stands and says that it is unconfirmed.
   Without it, somebody who has just paid could read that they are no member. (for BIL-P6)
-- **BIL-169** Every other view says that it is not unconfirmed: that of `readBilling`, and of a `refreshAccount` that did not have to ask Stripe (BIL-107, BIL-108), or that got and synced the subscriptions and finished any settling, whatever it answered.
+- **BIL-169** Every other view says that it is not unconfirmed: that of `readBilling`, and of a `refreshAccount` that did not have to ask Stripe (BIL-107, BIL-108) or that synced the subscriptions, however the settling went.
   Without it, a page would say after an ordinary visit that something could not be confirmed. (for BIL-P6)
 - **BIL-170** If a failure during `refreshAccount` is not Stripe's, such as one of the database, `refreshAccount` throws it.
   Without it, a fault of our own would pass for an answer that Stripe did not give. (for BIL-P11)
