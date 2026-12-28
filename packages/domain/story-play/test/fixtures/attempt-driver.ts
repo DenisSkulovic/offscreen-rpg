@@ -68,6 +68,7 @@ async function endOf(
   end: ProductEnd,
 ): Promise<AttemptEnd> {
   if (end.state === 'published') {
+    assert.ok('passage' in end, 'the harness runs no setup');
     return end;
   }
   const [row] = await env.sql(

@@ -46,7 +46,10 @@ export class BriefingService {
    * editions, the captured profile's skills and what the next step may spend (SP-54).
    */
   async readToolScope(attempt: RunningAttempt): Promise<BriefedToolContext> {
-    const { storyId, stepId, mode } = attempt;
+    const { storyId, stepId, kind, mode } = attempt;
+    if (kind === 'setup') {
+      throw new Error('briefing a setup is not built');
+    }
     const step = await this.records.findStep(stepId);
     if (step === undefined) {
       throw new Error('the step does not exist');
@@ -76,7 +79,7 @@ export class BriefingService {
     const { profile } = capture;
     const limits = this.policy[kind][mode];
     const continuation =
-      kind === 'opening' ? null : await this.readContinuation(storyId);
+      kind === 'continuation' ? await this.readContinuation(storyId) : null;
     const atHand =
       continuation === null
         ? []

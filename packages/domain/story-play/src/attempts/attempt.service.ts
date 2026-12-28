@@ -23,9 +23,10 @@ import {
   decideFailureReason,
   describeUncommitted,
   settledOutcome,
+  toStepKind,
   wasSealedBy,
 } from './attempt.rules.js';
-import { writtenKindSchema } from '../story/stored.schema.js';
+import { finishOf } from '../story/step-finish.rules.js';
 import type {
   AttemptDescription,
   AttemptExecution,
@@ -100,7 +101,7 @@ export class AttemptService {
       attemptId,
       storyId: step.storyId,
       stepId: step.id,
-      kind: writtenKindSchema.parse(step.kind),
+      kind: toStepKind(step.kind),
       mode,
       actorId: attempt.actorId,
       operationId,
@@ -254,7 +255,7 @@ export class AttemptService {
     }
     const { mode } = await this.spending.readOperation(row.id, row.operationId);
     const { storyId, kind } = found.step;
-    return { storyId, kind: writtenKindSchema.parse(kind), mode };
+    return { storyId, kind: toStepKind(kind), mode };
   }
 
   /** Under the story's lock, so that no proposal is stored after its erasure (SP-204, SP-318). */
@@ -331,7 +332,8 @@ export class AttemptService {
       return { outcome: { state: 'refused' }, storyId };
     }
 
-    const settled = settledOutcome(row.attempt, row.step, execution);
+    const finished = finishOf(row.step, row.setup);
+    const settled = settledOutcome(row.attempt, finished, execution);
     if (settled !== undefined) {
       return { outcome: settled, storyId };
     }

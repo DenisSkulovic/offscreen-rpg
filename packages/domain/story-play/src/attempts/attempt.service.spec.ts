@@ -94,7 +94,8 @@ function serviceOver(given: Case) {
   const joined: ExpectedStatement = {
     statement: 'from "story_attempt" inner join "story_step"',
     values: [ATTEMPT],
-    answer: given.gone === 'at once' ? [] : [{ ...prefixed, ...step }],
+    answer:
+      given.gone === 'at once' ? [] : [{ ...prefixed, ...step, number: null }],
     optional: true,
   };
   const { db, statements } = serverOf(

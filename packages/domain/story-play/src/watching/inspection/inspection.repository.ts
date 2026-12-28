@@ -56,7 +56,8 @@ export class InspectionRepository {
       .select()
       .from(storyStep)
       .where(eq(storyStep.storyId, storyId))
-      .orderBy(asc(storyStep.base));
+      // The setups stand before the opening at base 0, in the order of their numbers.
+      .orderBy(asc(storyStep.base), asc(storyStep.setupNumber));
     const stepIds = steps.map((s) => s.id);
     const attempts = await this.db
       .select()

@@ -11,13 +11,14 @@ import type {
   Actor,
   Mode,
   Result,
-  WrittenStepKind,
+  StepKind,
 } from '../../story/story-play.types.js';
 import type { TurnRecordService } from '@offscreen/agents/persistence';
 import {
   choiceRefusal,
   decideRetry,
   findRepeatedStep,
+  setupRetryRefusal,
 } from './next-step.rules.js';
 import type { StepAdmissionRepository } from './step-admission.repository.js';
 import type { StorySetting } from '../../story/story-setting.repository.js';
@@ -55,7 +56,7 @@ interface NewAttempt {
   readonly stepId: string;
   /** 1 for a new step, one more for each retry of it. */
   readonly number: number;
-  readonly kind: WrittenStepKind;
+  readonly kind: StepKind;
   readonly mode: Mode;
 }
 
@@ -100,6 +101,34 @@ export class StepAdmissionService {
     await this.records.saveSetting(tx, storyId, { mode, inspect });
     const stepId = randomUUID();
     await this.records.saveOpeningStep(tx, { stepId, storyId, configuration });
+
+    const attemptId = await this.admit(funding, actor, {
+      storyId,
+      stepId,
+      number: 1,
+      kind,
+      mode,
+    });
+    return { stepId, attemptId };
+  }
+
+  /** The next setup step of a story, written with its current configuration. */
+  async openSetup(
+    funding: FundedTransaction,
+    actor: Actor,
+    { storyId, maximum }: Pick<Opening, 'storyId' | 'maximum'>,
+  ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
+    const { tx } = funding;
+    const kind = 'setup';
+    await this.access.lockForPlay(tx, actor, storyId);
+    const mode = await this.access.readMode(tx, storyId);
+    this.requireAdmissible({ kind, mode, maximum });
+
+    const number = (await this.records.findLatestSetupNumber(tx, storyId)) + 1;
+    const configuration = await this.access.readConfiguration(tx, storyId);
+    const stepId = randomUUID();
+    const step = { stepId, storyId, number, configuration };
+    await this.records.saveSetupStep(tx, step);
 
     const attemptId = await this.admit(funding, actor, {
       storyId,
@@ -174,6 +203,9 @@ export class StepAdmissionService {
     }
 
     const { number, step: kind } = decision;
+    if (kind === 'setup') {
+      await this.requireCurrentSetup(tx, step);
+    }
     const mode = await this.access.readMode(tx, storyId);
     this.requireAdmissible({ kind, mode, maximum });
     const newAttemptId = await this.admit(funding, actor, {
@@ -186,7 +218,7 @@ export class StepAdmissionService {
     return { attemptId: newAttemptId, replayed: false };
   }
 
-  readMaximum(kind: WrittenStepKind, mode: Mode): string {
+  readMaximum(kind: StepKind, mode: Mode): string {
     return this.settings.policy[kind][mode].cap;
   }
 
@@ -231,6 +263,37 @@ export class StepAdmissionService {
       mode,
     });
     return { stepId, newAttemptId };
+  }
+
+  /** SP-370: the latest setup of a story that has not begun, with the Story Prompt it had. */
+  private async requireCurrentSetup(
+    tx: Tx,
+    {
+      storyId,
+      setupNumber,
+      configurationRevision,
+    }: {
+      readonly storyId: string;
+      readonly setupNumber: number | null;
+      readonly configurationRevision: number;
+    },
+  ): Promise<void> {
+    const written = await this.access.readConfiguration(
+      tx,
+      storyId,
+      configurationRevision,
+    );
+    const current = await this.access.readConfiguration(tx, storyId);
+    const refusal = setupRetryRefusal({
+      number: setupNumber,
+      latest: await this.records.findLatestSetupNumber(tx, storyId),
+      begun: (await this.records.findOpeningStep(tx, storyId)) !== undefined,
+      written: written.direction,
+      current: current.direction,
+    });
+    if (refusal !== undefined) {
+      throw new Refused(refusal);
+    }
   }
 
   /** Asked before anything is written, so that a refusal comes before any other work. */

@@ -25,6 +25,7 @@ function pathsOf(table: PgTable): string[] {
 it.each([
   ['passages by story and number', storyPassage, 'story_id, number'],
   ['a step by story and base', storyStep, 'story_id, base'],
+  ['the latest step of a story', storyStep, 'story_id, base, setup_number'],
   ['the attempts of a step', storyAttempt, 'step_id, number'],
   [
     'unfinished attempts for recovery',

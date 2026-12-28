@@ -181,6 +181,12 @@ export const storyStep = pgTable(
       .on(t.storyId, t.base)
       .where(sql`kind <> 'setup'`),
     unique('story_step_story_id_setup_number_key').on(t.storyId, t.setupNumber),
+    // The latest step of a story, read from the end (SP-165).
+    index('story_step_story_id_base_setup_number_idx').on(
+      t.storyId,
+      t.base,
+      t.setupNumber,
+    ),
     unique('story_step_story_id_published_passage_key').on(
       t.storyId,
       t.publishedPassage,

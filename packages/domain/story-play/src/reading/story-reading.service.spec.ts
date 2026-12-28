@@ -104,8 +104,10 @@ function readingOver(given: Given = {}, reads: string[] = []) {
             })),
       );
     },
-    findPendingStep: () =>
-      Promise.resolve(given.pending && step('continuation', null)),
+    findLatestStep: () =>
+      Promise.resolve(
+        given.pending && { step: step('continuation', null), setup: null },
+      ),
     findLatestAttempt: () => Promise.resolve(given.pending),
     findStepCapture: () => Promise.resolve(capture),
     findChosenOption: () => Promise.resolve(undefined),

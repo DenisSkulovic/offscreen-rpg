@@ -142,6 +142,9 @@ export class PublicationService {
     },
   ): Promise<number> {
     const { step } = row;
+    if (step.kind === 'setup') {
+      throw new Error('publishing a setup is not built');
+    }
     // Checked under the story lock: nothing is written for an erased story (SP-204).
     if (await this.texts.isScopeErased(tx, step.storyId)) {
       throw new PublicationCancelled();

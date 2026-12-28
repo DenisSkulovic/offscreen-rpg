@@ -5,6 +5,7 @@ import {
   storyChoice,
   storyPassage,
   storySetting,
+  storySetup,
   storyStep,
 } from '../db/tables/progression.table.js';
 import { agentToolCall } from '@offscreen/agents/db';
@@ -48,17 +49,26 @@ export class StoryReadingRepository {
       .orderBy(storyStep.storyId, desc(storyAttempt.number));
   }
 
-  /** The story's unpublished step, if one exists. */
-  async findPendingStep(tx: Tx, storyId: string) {
-    const [pending] = await tx
-      .select()
+  /**
+   * The story's latest step: a continuation, else the opening, else the setup with the highest
+   * number. `setup` is the number of its published setup, null while there is none.
+   */
+  async findLatestStep(tx: Tx, storyId: string) {
+    const [latest] = await tx
+      .select({ step: storyStep, setup: storySetup.number })
       .from(storyStep)
-      .where(
-        and(eq(storyStep.storyId, storyId), isNull(storyStep.publishedPassage)),
+      .leftJoin(
+        storySetup,
+        and(
+          eq(storySetup.storyId, storyStep.storyId),
+          eq(storySetup.number, storyStep.setupNumber),
+        ),
       )
-      .orderBy(desc(storyStep.base))
+      .where(eq(storyStep.storyId, storyId))
+      // Descending puts the opening, which has no setup number, above the setups.
+      .orderBy(desc(storyStep.base), desc(storyStep.setupNumber))
       .limit(1);
-    return pending;
+    return latest;
   }
 
   async findStepCapture(tx: Tx, stepId: string): Promise<unknown> {
