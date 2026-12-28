@@ -224,7 +224,7 @@ describe('publication', () => {
     assert.deepEqual(storyteller.sends, [1, 1]);
     assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
     const { rows } = await h.db.execute(
-      sql`select tool as name, state from story_tool_call where attempt_id = ${attemptId} and tool = 'submit'`,
+      sql`select tool as name, state from agent_tool_call where turn_id = ${attemptId} and tool = 'submit'`,
     );
     assert.deepEqual(rows, [{ name: 'submit', state: 'unknown' }]);
   });

@@ -26,6 +26,8 @@ afterAll(async () => {
 /** The tables of Story Play; what Stories and the Library keep is theirs to erase (STY-49, DC-66). */
 const OWN_TABLES: ReadonlySet<string> = new Set(
   [
+    'agent_tool_call',
+    'agent_turn',
     'story_attempt',
     'story_choice',
     'story_illustration',
@@ -33,7 +35,6 @@ const OWN_TABLES: ReadonlySet<string> = new Set(
     'story_passage',
     'story_setting',
     'story_step',
-    'story_tool_call',
     'story_workspace_revision',
   ].map((table) => `public.${table}`),
 );

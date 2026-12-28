@@ -7,7 +7,7 @@ import {
   storySetting,
   storyStep,
 } from '../db/tables/progression.table.js';
-import { storyToolCall } from '../db/tables/record.table.js';
+import { agentToolCall } from '../db/tables/agent.table.js';
 import type { OpeningRow, PassageRow } from './story-view.mapper.js';
 
 /** The selects of the story view, lists, passages and a start's state. */
@@ -78,15 +78,15 @@ export class StoryReadingRepository {
   /** SP-92: the tools the attempt's committed call records show, in the order they were recorded. */
   async listRecordedCalls(tx: Tx, attemptId: string): Promise<string[]> {
     const rows = await tx
-      .select({ tool: storyToolCall.tool })
-      .from(storyToolCall)
+      .select({ tool: agentToolCall.tool })
+      .from(agentToolCall)
       .where(
         and(
-          eq(storyToolCall.attemptId, attemptId),
-          ne(storyToolCall.state, 'not_invoked'),
+          eq(agentToolCall.turnId, attemptId),
+          ne(agentToolCall.state, 'not_invoked'),
         ),
       )
-      .orderBy(asc(storyToolCall.sequence));
+      .orderBy(asc(agentToolCall.sequence));
     return rows.map((r) => r.tool);
   }
 

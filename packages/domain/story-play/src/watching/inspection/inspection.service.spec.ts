@@ -31,10 +31,8 @@ import {
 } from '../../../test/fixtures/illustration-fixtures.js';
 import type { SeededOperation } from '@offscreen/usage/testing';
 import { storyAttempt, storyStep } from '../../db/tables/progression.table.js';
-import {
-  storyToolCall,
-  storyWorkspaceRevision,
-} from '../../db/tables/record.table.js';
+import { agentToolCall } from '../../db/tables/agent.table.js';
+import { storyWorkspaceRevision } from '../../db/tables/record.table.js';
 import { storedRows } from '@offscreen/db/testing';
 import {
   developer,
@@ -349,7 +347,7 @@ const recordsOf = (
 /** What is read once each attempt's expense is known. */
 const rest: Extra = [
   { statement: 'from "model_call" inner join', values: [ATTEMPT] },
-  { statement: 'from "story_tool_call"', values: [ATTEMPT] },
+  { statement: 'from "agent_tool_call"', values: [ATTEMPT] },
   { statement: 'from "story_workspace_revision"', values: [STEP] },
   {
     statement: 'from "story_passage" where "story_passage"."story_id" = $1',
@@ -448,11 +446,11 @@ it('SP-140 SP-145 a published attempt shows its call, tool call and files, and a
       ],
     },
     {
-      statement: 'from "story_tool_call"',
+      statement: 'from "agent_tool_call"',
       values: [ATTEMPT],
       answer: storedRows([
-        rowOf(storyToolCall, {
-          attempt_id: ATTEMPT,
+        rowOf(agentToolCall, {
+          turn_id: ATTEMPT,
           tool: 'write_file',
           state: 'applied',
         }),

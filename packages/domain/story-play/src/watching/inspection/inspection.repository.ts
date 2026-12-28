@@ -7,9 +7,9 @@ import {
   storyPassage,
   storyStep,
 } from '../../db/tables/progression.table.js';
+import { agentToolCall } from '../../db/tables/agent.table.js';
 import {
   storyInspectionAudit,
-  storyToolCall,
   storyWorkspaceRevision,
 } from '../../db/tables/record.table.js';
 
@@ -67,9 +67,9 @@ export class InspectionRepository {
     const calls = await this.listCalls(attemptIds);
     const tools = await this.db
       .select()
-      .from(storyToolCall)
-      .where(inArray(storyToolCall.attemptId, attemptIds))
-      .orderBy(asc(storyToolCall.sequence));
+      .from(agentToolCall)
+      .where(inArray(agentToolCall.turnId, attemptIds))
+      .orderBy(asc(agentToolCall.sequence));
     const revisions = await this.db
       .select()
       .from(storyWorkspaceRevision)

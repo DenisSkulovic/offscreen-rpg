@@ -151,10 +151,10 @@ describe('development inspection', () => {
     assert.equal(end.state, 'interrupted');
     // Each later call as a machine would stamp it whose clock steps back a second between calls.
     await h.db.execute(sql`
-      update story_tool_call set created_at = timestamptz '2026-06-01 12:00:00Z' - case tool
+      update agent_tool_call set created_at = timestamptz '2026-06-01 12:00:00Z' - case tool
         when 'library_list' then interval '0' when 'write_file' then interval '1 second'
         else interval '2 seconds' end
-       where attempt_id = ${attemptId}`);
+       where turn_id = ${attemptId}`);
 
     const [step] = granted(
       await inspectionOf(h, owner).listSteps(owner, storyId),
