@@ -9,7 +9,7 @@ function inScopeOfA(pageTag: string) {
     wrapper: ({ children }: { children: ReactNode }) =>
       createElement(
         ScopeContext,
-        { value: { ownerTag: 'a', fence } },
+        { value: { ownerTag: 'a', fence, signedOut: vi.fn() } },
         children,
       ),
   });

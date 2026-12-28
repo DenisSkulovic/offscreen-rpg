@@ -8,6 +8,7 @@ import { currentUser } from './users';
 export const PAGE_SCOPE = {
   ownerTag: currentUser().ownerTag,
   fence: () => undefined,
+  signedOut: () => undefined,
 };
 
 /** The query client of a session scope around what a case renders. */
