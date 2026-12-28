@@ -22,7 +22,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
   For: [schema changes](../../../docs/system/compatibility-and-delivery.md#schema-changes), [applied history is never rewritten](../../../docs/system/compatibility-and-delivery.md#invariants), [separate identities](../../../docs/system/security-boundaries.md#secrets-and-credentials), [the release's migration step](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-7).
 - **DB-P5** **The operator can see what is going on.** They see how many connections each program uses and how many callers wait, and which program holds a connection. A change of the structure says whether it was made, refused and why, or is uncertain.
   For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [failures leave a safe next step](../../../docs/system/observability-and-operability.md#operator-control), [Observability](../observability/REQUIREMENTS.md) (OBS-18), [the migration Job](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-8).
-- **DB-P6** **One plain way to the database.** Every package works with the same client, and learns from an error which kind of failure it was. Each program opens and closes its own connections, and a wrong setting is refused at the start, by name. Whose data it is, this package does not know.
+- **DB-P6** **One plain way to the database.** Every package works with the same client, and learns from an error which kind of failure it was; for a wait that took too long this is not built yet. Each program opens and closes its own connections, and a wrong setting is refused at the start, by name. Whose data it is, this package does not know.
   For: [PostgreSQL through Drizzle](../../../docs/decisions/0007-postgresql-drizzle.md), [one authority per fact](../../../docs/system/data-integrity.md#invariants), [Usage](../../commerce/usage/REQUIREMENTS.md) (USG-258), [the API](../../../apps/api/REQUIREMENTS.md), [the Worker](../../../apps/worker/REQUIREMENTS.md).
 - **DB-P7** **Tests show what is true, quickly, and harm nobody.** A test that needs a database gets one of its own in a moment, with the structure of today or of an earlier day, in which the program has only the rights it has in real use. It reaches only a server on the same machine, and removes its own database afterwards. A test that needs none gets a stand-in, which fails the test for everything it was not told to expect.
   For: [truthful results](../../../docs/system/engineering-environment.md#verification), [a real, private dependency](../../../.agents/rules/integration-testing.md#a-real-private-dependency), [stubs](../../../.agents/rules/testing.md#stubs), [Story Play](../../domain/story-play/REQUIREMENTS.md).
@@ -36,7 +36,6 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `readDatabaseConfig`                                                   | function  | DB-1, DB-2, DB-42, DB-72, DB-78                                              |
 | `createDatabase`                                                       | function  | DB-3 to DB-6, DB-8 to DB-17, DB-43, DB-67, DB-68, DB-71, DB-74, DB-76, DB-77 |
 | `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                                 |
-| `readDatabaseFailure`, `DatabaseFailure`                               | function  | DB-71, DB-80, DB-81                                                          |
 | `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70, DB-79                                   |
 | `MigrationService`, `MigrationTarget`                                  | types     | DB-18, DB-45                                                                 |
 | `migrate <folder>`                                                     | command   | DB-31, DB-32                                                                 |
@@ -147,13 +146,8 @@ Constrained by [no private content in ordinary telemetry](../../../docs/system/p
   They keep the statement's own text, with placeholders. (for DB-P2)
 - **DB-68** If the server refuses a statement, the error, or one that it wraps, carries the server's error code and severity, and the names of the constraint, table and column where the server gives them.
   Without it, a package could not tell a busy database from a wrong value. (for DB-P6)
-- **DB-71** When no connection can be had, free (DB-39) or new, when no answer comes (DB-10), or when a connection ends without one, the error carries `NO_CONNECTION`, `NO_ANSWER` or `CONNECTION_LOST` as its code.
+- **DB-71** When a call ends because it waited too long, for a connection (DB-39) or for an answer (DB-10), the error carries a code that says which of the two it was. (not built)
   Without it, the API could not say that trying again later is right. (for DB-P6)
-- **DB-80** `readDatabaseFailure(error)` returns, for a database failure on the error or what it wraps, its kind, and the server's code as `sqlstate` where the server answered; for any other error, nothing.
-  The kinds are `no_connection`, `lock_timeout`, `serialization`, `canceled`, `refused` and `unanswered`. (for DB-P6)
-- **DB-81** `no_connection`: none could be had, so nothing was sent. `lock_timeout`, `serialization`, `canceled`: SQLSTATE `55P03`, `40001`, `57014`. `refused`: any other refusal, or a commit answered with a rollback. `unanswered`: the connection ended or no answer came.
-  Only after `unanswered` may the statement have been stored.
-  Without it, a caller could repeat what was stored. (for DB-P1, DB-P6)
 
 ### Shared types
 
@@ -242,7 +236,7 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 
 The entries of the package's export map are the contract consumers import.
 
-- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase`, `readDatabaseConfig` and `readDatabaseFailure`, and the types `Database`, `DatabaseConfig`, `DatabaseFailure`, `Db`, `Executor` and `Tx`; `@offscreen/db/migrate` exports exactly `createMigrationService`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the types `MigrationService` and `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, `storedRow` and `storedRows`, and the types `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Statement`; `@offscreen/db/test-database` exports exactly `createTestDatabase` and the type `TestDatabase`.
+- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase` and `readDatabaseConfig`, and the types `Database`, `Db`, `Executor`, `Tx` and `DatabaseConfig`; `@offscreen/db/migrate` exports exactly `createMigrationService`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the types `MigrationService` and `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, `storedRow` and `storedRows`, and the types `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Statement`; `@offscreen/db/test-database` exports exactly `createTestDatabase` and the type `TestDatabase`.
   Nothing else is exported. (for DB-P6)
 
 ## Services
@@ -271,7 +265,6 @@ Paths are relative to `src/`.
 | `connection/database-config.schema.ts`      | The environment schema with defaults and ranges, and `DatabaseConfig`                                                                                            | Building the settings: `connection/database-config.rules.ts`                                             |
 | `connection/database-config.rules.ts`       | `readDatabaseConfig`: the settings from the environment, or the refusal that names variables (DB-1, DB-2, DB-42, DB-72, DB-76, DB-78)                            | The pool: `connection/database.client.ts`                                                                |
 | `connection/database.client.ts`             | `DatabaseClient`: the pool, the native client, the probe and the close; the types `Database`, `Db`, `Tx`, `Executor` (DB-3 to DB-17, DB-67, DB-68, DB-71, DB-74) | Reading the environment: `connection/database-config.rules.ts`                                           |
-| `connection/database-failure.rules.ts`      | `readDatabaseFailure`: which kind of failure an error is (DB-80, DB-81)                                                                                          | Removing private text from an error: the patched Drizzle ([patches](../../../patches/README.md))         |
 | `connection/database.module.ts`             | `createDatabase`                                                                                                                                                 | Pool behavior: `connection/database.client.ts`                                                           |
 | `migrations/index.ts`                       | The `./migrate` export                                                                                                                                           | The wiring: `migrations/migration.module.ts`                                                             |
 | `migrations/migration.module.ts`            | `createMigrationService`                                                                                                                                         | Any check: `migrations/migration.service.ts`                                                             |
@@ -338,18 +331,18 @@ None: the package starts no work whose loss it hides from its caller.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                   |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| Authorization             | DB-23, DB-24, DB-52                                                                      |
-| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                                                  |
-| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78                                                         |
-| Concurrent calls          | DB-25, DB-39, DB-53                                                                      |
-| Repetition and retry      | DB-8, DB-18, DB-37                                                                       |
-| A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76, DB-79, DB-81 |
-| Atomicity                 | DB-11, DB-14, DB-19                                                                      |
-| Retention and erasure     | DB-34, DB-60                                                                             |
-| Telemetry                 | DB-9, DB-38, DB-42                                                                       |
-| Paid or external calls    | None: PostgreSQL is part of the deployment and no call is paid.                          |
+| Concern                   | Answer                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| Authorization             | DB-23, DB-24, DB-52                                                               |
+| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                                           |
+| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78                                                  |
+| Concurrent calls          | DB-25, DB-39, DB-53                                                               |
+| Repetition and retry      | DB-8, DB-18, DB-37                                                                |
+| A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76, DB-79 |
+| Atomicity                 | DB-11, DB-14, DB-19                                                               |
+| Retention and erasure     | DB-34, DB-60                                                                      |
+| Telemetry                 | DB-9, DB-38, DB-42                                                                |
+| Paid or external calls    | None: PostgreSQL is part of the deployment and no call is paid.                   |
 
 ## Not required
 
@@ -382,4 +375,5 @@ One approval is needed: the changed guarantee of an exact history, which is the 
 - **Needs clarification:** how many connections does each program need? 5 is a first value, not a measured one, and the Worker runs up to 20 activities on them. The driver's [guide](https://node-postgres.com/guides/pool-sizing) calls its default of 10 usually fine, and asks that all pools of all instances together stay well below the server's limit. Recommended: keep 5 until callers are seen waiting (DB-9) at the [design load](../../../docs/system/performance-and-capacity.md#design-load), then try 10; and write the sum over all programs, doubled for a rollout, beside the limit of 100 in the release. Decides: the tech lead. Waits: DB-39's policy values.
 - **Needs clarification:** how does a large table get a new index while people write to it? The rest is [settled](../../../.agents/rules/stack-data.md#migrations): rows are moved outside the migration, and a rule for a large table is added in one release and checked in the next. But PostgreSQL's way to [build an index without stopping writes](https://www.postgresql.org/docs/18/sql-createindex.html) cannot run in a transaction, and all migrations that are due run in one (DB-19). Recommended: build it in a separate step before the release, and let the migration only confirm it. Decides: the tech lead, before the first such index. Waits: DB-19.
 - **Needs clarification:** may one stolen login open everything? The API, the Worker and the billing repair share one login, so whoever takes over one of them can read what all of them can, the sessions included. The system asks that a compromise of one process [exposes only the secrets its role needs](../../../docs/system/security-boundaries.md#invariants), and this one login opens more than any of the three needs. A new table is open to that login in full unless its migration takes rights away. Recommended: a login for each program, before people from outside use the product. Its place is the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) (PG-4, PG-17). Decides: the tech lead.
+- **Needs clarification:** what does a person see when no connection is free? The API answers `500` `internal_error`, because the error has no code (API-43), although trying again later is right. Recommended: once DB-71 is built, the API answers `503` `unavailable` (API-46), without saying that nothing was done, because an earlier step of the same request may have been. Decides: the tech lead. Waits: DB-71.
 - **Needs clarification:** are the disk and the backups encrypted? No page says so; hosted databases commonly do both, and the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) should require it. Decides: the tech lead.

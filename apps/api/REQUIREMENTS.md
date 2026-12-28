@@ -292,7 +292,7 @@ Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust
   Its only other fields are `requestId` and, where the refusal has one, `maximum`. (for API-P3)
 - **API-43** A thrown value that the API cannot classify answers `500` `internal_error`.
   Each `5xx`, also one that the redirect of API-88 replaces, writes one record with only its code, its status and the request id. (for API-P4, API-P10)
-- **API-102** When no database connection can be had, free in time or new ([DB-81](../../packages/foundation/db/REQUIREMENTS.md#errors)), the answer is `503` `unavailable`, and does not say that nothing was done.
+- **API-102** When no database connection is free in time ([DB-71](../../packages/foundation/db/REQUIREMENTS.md)), the answer is `503` `unavailable`, and does not say that nothing was done. (not built)
   Without it, a person is told of a failure where trying again later is right. (for API-P4)
 - **API-104** When a package reports that it cannot say whether a change was stored here, the answer is `503` `outcome_unknown`; for a request to Stripe it is `retry_later` ([Errors](#errors)). (for API-P5)
 - **API-44** If something fails after the response has begun, the response ends without a word about it. (for API-P3)
