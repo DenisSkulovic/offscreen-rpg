@@ -912,6 +912,8 @@ describe('a settlement that meets a short disturbance', () => {
     readonly times?: number;
     readonly options?: Options;
     readonly signal?: AbortSignal;
+    /** `admit` refuses every settlement. */
+    readonly revoked?: boolean;
   }
 
   /** A sent call whose settlement is disturbed, with the time of each of its transactions. */
@@ -921,6 +923,7 @@ describe('a settlement that meets a short disturbance', () => {
     times = 1,
     options = {},
     signal = new AbortController().signal,
+    revoked = false,
   }: Disturbed = {}) {
     const script = { outcome: sentOutcome(), during: (): void => undefined };
     const tries: number[] = [];
@@ -940,7 +943,7 @@ describe('a settlement that meets a short disturbance', () => {
             left -= 1;
             return Promise.reject(error());
           }
-          return Promise.resolve(true);
+          return Promise.resolve(!revoked);
         },
       },
       ...options,
@@ -1002,7 +1005,7 @@ describe('a settlement that meets a short disturbance', () => {
     assert.equal(tries.length, 1);
   });
 
-  it('MEX-211 MEX-212 the tries end after 45 s, with what the last of them threw', async () => {
+  it('MEX-20 MEX-211 MEX-212 the tries end after 60 s, with what the last of them threw as the cause', async () => {
     const { s, tries, run } = await disturbed({
       error: noConnection,
       times: Infinity,
@@ -1014,13 +1017,13 @@ describe('a settlement that meets a short disturbance', () => {
         },
       },
     });
-    await assert.rejects(run(), /no connection/);
+    await assert.rejects(run(), ModelCallUnacknowledged);
     assert.equal(s.seen.invoked, 1);
     assert.deepEqual(
       tries,
       [
         0, 500, 1_500, 3_500, 7_500, 12_500, 17_500, 22_500, 27_500, 32_500,
-        37_500, 42_500, 45_000,
+        37_500, 42_500, 47_500, 52_500, 57_500, 60_000,
       ],
     );
   });
@@ -1037,7 +1040,11 @@ describe('a settlement that meets a short disturbance', () => {
         },
       },
     });
-    await assert.rejects(run(), /no connection/);
+    await assert.rejects(run(), (error: unknown) => {
+      assert.ok(error instanceof ModelCallUnacknowledged);
+      assert.match(String(error.cause), /no connection/);
+      return true;
+    });
     assert.equal(tries.at(-1), 10_000);
   });
 
@@ -1081,7 +1088,7 @@ describe('a settlement that meets a short disturbance', () => {
       },
       times: Infinity,
     });
-    await assert.rejects(run(), /no connection/);
+    await assert.rejects(run(), ModelCallUnacknowledged);
     assert.deepEqual(tries, [0, 0, 0, 0, 0]);
   });
 
@@ -1097,6 +1104,91 @@ describe('a settlement that meets a short disturbance', () => {
     });
     assert.equal((await run()).kind, 'accepted');
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
+  });
+
+  const acceptedRow = (): Row => ({
+    ...settlingRow(),
+    state: 'accepted',
+    resultTextId: RESULT_TEXT,
+  });
+
+  it('MEX-110 a stored result is answered as accepted, though admit now refuses', async () => {
+    const { run } = await disturbed({
+      revoked: true,
+      after: ({ world }) => {
+        world.row = acceptedRow();
+      },
+    });
+    assert.equal((await run()).kind, 'accepted');
+  });
+
+  it('MEX-16 a call another run closed first gets no text stored', async () => {
+    const { s, run } = await disturbed({
+      after: ({ world }) => {
+        world.row = { ...settlingRow(), state: 'settled' };
+      },
+    });
+    assert.equal((await run()).kind, 'failed');
+    assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
+  });
+
+  it('MEX-215 a settlement stored only after a repeat writes one warning', async () => {
+    const { s, run } = await disturbed({ error: () => fromServer('55P03') });
+    await run();
+    assert.deepEqual(s.log.warn.mock.calls, [
+      [
+        { usageAttemptId: ATTEMPT, tries: 2, failure: 'lock_timeout' },
+        'model call settlement stored after repeats',
+      ],
+    ]);
+  });
+
+  it('MEX-215 a settlement given up writes one warning', async () => {
+    const { s, run } = await disturbed({ error: () => fromServer('23505') });
+    await assert.rejects(run(), ModelCallUnacknowledged);
+    assert.deepEqual(s.log.warn.mock.calls, [
+      [
+        { usageAttemptId: ATTEMPT, tries: 1, failure: 'refused' },
+        'model call settlement given up',
+      ],
+    ]);
+  });
+
+  it('MEX-169 a try that is rolled back does not repeat the warning of its settlement', async () => {
+    const { s, run } = await disturbed({
+      options: {
+        world: {
+          row: settlingRow(),
+          attempts: [
+            seededAttempt({ state: 'reserved' }),
+            seededAttempt({
+              attemptId: '00000000-0000-4000-8000-0000000000d2',
+              attemptKey: 'other',
+              state: 'settled',
+            }),
+          ],
+        },
+      },
+      // The first move of the row after the send fails, once Usage has warned.
+      after: ({ world }) => {
+        let moves = 0;
+        Object.defineProperty(world, 'updateMoves', {
+          get: () => {
+            moves += 1;
+            if (moves === 1) {
+              throw fromServer('40001');
+            }
+            return true;
+          },
+        });
+      },
+    });
+    assert.equal((await run()).kind, 'accepted');
+    assert.equal(s.usage.inputsOf('settleAttempt').length, 2);
+    const warned = s.log.warn.mock.calls.filter(
+      ([, message]) => message === 'usage warned of a model call settlement',
+    );
+    assert.equal(warned.length, 1);
   });
 });
 

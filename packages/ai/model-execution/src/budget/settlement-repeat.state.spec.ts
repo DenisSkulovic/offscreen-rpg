@@ -44,12 +44,12 @@ async function allowed(
 }
 
 describe('the tries of a settlement', () => {
-  it('MEX-211 MEX-212 the waits grow to 5 s and the last try is made as the 45 s end', async () => {
+  it('MEX-211 MEX-212 the waits grow to 5 s and the last try is made as the 60 s end', async () => {
     assert.deepEqual(
       await triesOf(repeatOf()),
       [
         500, 1_500, 3_500, 7_500, 12_500, 17_500, 22_500, 27_500, 32_500,
-        37_500, 42_500, 45_000,
+        37_500, 42_500, 47_500, 52_500, 57_500, 60_000,
       ],
     );
   });

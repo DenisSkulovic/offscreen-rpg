@@ -60,8 +60,8 @@ describe('what is tried again', () => {
 });
 
 describe('the limits', () => {
-  it('MEX-211 the tries end 45 s after the first failure, at the deadline where that is sooner, and never within 5 s', () => {
-    assert.equal(toRepeatEnd(1_000, 600_000), 46_000);
+  it('MEX-211 the tries end 60 s after the first failure, at the deadline where that is sooner, and never within 5 s', () => {
+    assert.equal(toRepeatEnd(1_000, 600_000), 61_000);
     assert.equal(toRepeatEnd(1_000, 20_000), 20_000);
     assert.equal(toRepeatEnd(1_000, 0), 6_000);
   });

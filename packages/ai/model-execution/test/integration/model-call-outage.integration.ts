@@ -12,6 +12,7 @@ import type { ModelCallInput } from '../../src/record/model-call.types.js';
 import {
   attemptsOf,
   callInput,
+  deps,
   ledgerOf,
   newScope,
   rowOf,
@@ -123,6 +124,55 @@ describe('a settlement over a wire that fails', () => {
       }
     });
   }
+
+  it('MEX-13 MEX-110 an estimate that recovery settled between two tries is corrected to the reported cost', async () => {
+    const f = await funded(fx);
+    const scope = newScope();
+    const provider = scripted([{ kind: 'answer' }]);
+    let recovery: Promise<void> | undefined;
+    let asked = 0;
+    const input = callInput(f, scope, {
+      // The first ask is before the send; the second is the first try of the settlement.
+      admit: () => {
+        asked += 1;
+        if (asked !== 2) {
+          return Promise.resolve(true);
+        }
+        // Waits for the locks of this try, and so runs before the next one.
+        recovery = settleOpenCalls(fx.db, {
+          operationId: f.operationId,
+          execution: f.execution,
+          scope,
+        });
+        return Promise.reject(
+          Object.assign(new Error('lock timeout'), {
+            code: '55P03',
+            severity: 'ERROR',
+          }),
+        );
+      },
+    });
+    const result = await runModelCall(deps(fx, provider.invoker), input);
+    await recovery;
+    assert.equal(result.kind, 'failed');
+    assert.equal(provider.sends(), 1);
+    assert.deepEqual(await ledgerOf(fx, f.operationId), [
+      'estimated',
+      'reported',
+    ]);
+    const [attempt] = await rowsOf(
+      fx,
+      'select state, cost_microusd::text as cost from usage_attempt where operation_id = $1',
+      [f.operationId],
+    );
+    assert.deepEqual(attempt, { state: 'settled', cost: '123' });
+    const [texts] = await rowsOf(
+      fx,
+      'select count(*)::int as count from stored_text where scope_id = $1',
+      [scope.id],
+    );
+    assert.equal(texts?.count, 1);
+  });
 
   it('MEX-111 MEX-211 an outage longer than the tries leaves the call to be settled once, as an estimate', async () => {
     const wired = await overFailingWire(
