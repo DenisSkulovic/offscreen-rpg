@@ -22,13 +22,13 @@ export class IllustrationRepository {
     return row;
   }
 
-  /** The story an illustration belongs to, as committed. */
-  async findStoryId(illustrationId: string): Promise<string | undefined> {
+  /** The record as committed, read outside any transaction of a caller. */
+  async findCommitted(illustrationId: string) {
     const [row] = await this.db
-      .select({ storyId: storyIllustration.storyId })
+      .select()
       .from(storyIllustration)
       .where(eq(storyIllustration.id, illustrationId));
-    return row?.storyId;
+    return row;
   }
 
   /** The passage's pending or shown illustration; a failed one does not hold the passage (SP-210). */

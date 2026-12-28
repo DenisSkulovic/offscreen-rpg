@@ -23,6 +23,10 @@ export const decideRefusal = (
 ): Extract<ImageJobFailure, 'gone' | 'stopped'> | undefined =>
   admission === 'continue' ? undefined : REFUSALS[admission];
 
+/** IMJ-88: the latest time a job can be sent. */
+export const toLatestSendMs = (row: { readonly deadline: string }): number =>
+  readDeadlineMs(row) - IMAGE_JOB_SEND_MARGIN_MS;
+
 /** IMJ-16: why a job is refused at the send gate, from its subject, its deadline and its quote. */
 export function decideSendRefusal(facts: {
   readonly admission: Admission;
@@ -36,10 +40,7 @@ export function decideSendRefusal(facts: {
   if (refusal !== undefined) {
     return refusal;
   }
-  if (
-    facts.now.getTime() >
-    readDeadlineMs(facts.row) - IMAGE_JOB_SEND_MARGIN_MS
-  ) {
+  if (facts.now.getTime() > toLatestSendMs(facts.row)) {
     return 'deadline';
   }
   return facts.quoteMicrousd === facts.reservedMicrousd
