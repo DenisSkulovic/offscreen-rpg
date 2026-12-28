@@ -31,6 +31,7 @@ export function useSignOut(): SignOutCommand {
     },
     // Not a callback of `mutate`: the session is gone, also if this control no longer is on the page.
     onSuccess: () => {
+      scope.signedOut();
       // On the document, not the control: the browser may bring back any page of the ended session.
       window.addEventListener('pageshow', (event) => {
         if (event.persisted) {
