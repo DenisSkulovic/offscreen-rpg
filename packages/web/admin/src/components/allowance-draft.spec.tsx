@@ -14,7 +14,7 @@ import { AllowanceDraft, type AllowanceDraftProps } from './allowance-draft';
 const draft = (props: Partial<AllowanceDraftProps> = {}) => (
   <AllowanceDraft
     target={{ mode: 'live', accountId: ACCOUNT_ID, expectedVersion: '7' }}
-    countedMicrousd="2500000"
+    current={{ limitMicrousd: '50000000', countedMicrousd: '2500000' }}
     availability="ready"
     isLocked={false}
     onSubmit={vi.fn()}
@@ -142,6 +142,26 @@ describe('AllowanceDraft', () => {
     await user.click(confirmation());
     await user.click(submitButton());
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('ADW-84 says the limit it changes from and to, once the amount is accepted', async () => {
+    const { user } = show();
+    expect(screen.queryByText(/from \$50\.00/)).not.toBeInTheDocument();
+    await fillDraft(user, '1500');
+    expect(
+      screen.getByText('Lifetime limit from $50.00 to $1,500.00.'),
+    ).toBeInTheDocument();
+  });
+
+  it('ADW-84 says in words that there is no limit to change from', async () => {
+    const { user } = show({ current: undefined });
+    await fillDraft(user, '500');
+    expect(
+      screen.getByText(
+        'No lifetime limit is set in this mode yet. The first one will be $500.00.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\$0\.00/)).not.toBeInTheDocument();
   });
 
   it('ADW-17 sends nothing while no new change may start, and says when one may', async () => {
