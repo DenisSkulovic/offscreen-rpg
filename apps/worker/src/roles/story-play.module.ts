@@ -8,7 +8,7 @@ import { createObjectStorage } from '@offscreen/object-storage';
 import { type Mode } from '@offscreen/story-play';
 import {
   createStoryPlayWorkerServices,
-  StoryWorkflowClient,
+  createStoryWorkflowClient,
   toWriterModels,
 } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
@@ -137,7 +137,10 @@ export async function createStoryPlayRole(
   const resources = await openResources(databaseConfig, config, log);
   const { client, database, dataConverter } = resources;
   await confirmHistoryRetention(config, client);
-  const workflows = new StoryWorkflowClient(client, config.TEMPORAL_TASK_QUEUE);
+  const workflows = createStoryWorkflowClient(
+    client,
+    config.TEMPORAL_TASK_QUEUE,
+  );
   const storyPlay = toStoryPlayConfig({
     db: database.db,
     storage: resources.objects,

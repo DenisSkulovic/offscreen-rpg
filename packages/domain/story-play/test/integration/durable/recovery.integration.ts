@@ -12,9 +12,10 @@ import {
   type TemporalHost,
 } from '../../fixtures/durable-harness.js';
 import {
+  createStoryWorkflowClient,
   STORY_RECOVERY_SCHEDULE_ID,
   storyAttemptWorkflowId,
-  StoryWorkflowClient,
+  type StoryWorkflowClient,
 } from '../../../src/worker/index.js';
 import { submitting, type DurableHarness } from '../../fixtures/harness.js';
 
@@ -96,7 +97,7 @@ describe('the limits of an execution', () => {
   it('SP-261 a cancelled execution waits for the step it is running', async () => {
     const owner = await h.participant();
     const { attemptId } = await admit(h, owner);
-    const workflows = new StoryWorkflowClient(real.env.client, h.taskQueue);
+    const workflows = createStoryWorkflowClient(real.env.client, h.taskQueue);
     const step = await held(h, attemptId, workflows);
 
     try {
@@ -136,7 +137,7 @@ describe('the limits of an execution', () => {
       dataConverter: real.dataConverter,
       interceptors: { workflow: [hurried] },
     });
-    const workflows = new StoryWorkflowClient(client, h.taskQueue);
+    const workflows = createStoryWorkflowClient(client, h.taskQueue);
     const step = await held(h, attemptId, workflows);
 
     try {
@@ -281,7 +282,10 @@ describe('durable recovery', () => {
   it('SP-260 a step that takes longer than the limit is not taken as lost while its Worker gives its sign of life', async () => {
     const owner = await h.participant();
     const { attemptId } = await admit(h, owner);
-    const workflows = new StoryWorkflowClient(temporal.env.client, h.taskQueue);
+    const workflows = createStoryWorkflowClient(
+      temporal.env.client,
+      h.taskQueue,
+    );
     const step = await held(h, attemptId, workflows);
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     step.release();
@@ -296,7 +300,7 @@ describe('durable recovery', () => {
   }, 20_000);
 
   it('SP-110 every Worker keeps one recovery schedule at start, and a later one brings its interval up to date', async () => {
-    const client = new StoryWorkflowClient(temporal.env.client, 'recovery');
+    const client = createStoryWorkflowClient(temporal.env.client, 'recovery');
     await client.keepRecoverySchedule({ intervalMs: 3_600_000 });
     await client.keepRecoverySchedule({ intervalMs: 7_200_000 });
     const { spec, action, policies } = await temporal.env.client.schedule
