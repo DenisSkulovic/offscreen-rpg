@@ -21,10 +21,8 @@ import {
   writes,
   type Tables,
 } from '../../test/fixtures/illustration-fixtures.js';
-import {
-  createModelExecutionServices,
-  IMAGE_JOB_LIFETIME_MS,
-} from '@offscreen/model-execution';
+import { createModelExecutionServices } from '@offscreen/model-execution';
+import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/image-jobs';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { Db } from '@offscreen/db';
 import { IllustrationService } from './illustration.service.js';
@@ -410,7 +408,7 @@ const PENDING = [
   { jobId: 'job-two', subject: 'two' },
 ];
 
-it('SP-221: Model Execution is asked to start the pending jobs of Story Play up to the row limit, each under its illustration', async () => {
+it('SP-221: Image Jobs is asked to start the pending jobs of Story Play up to the row limit, each under its illustration', async () => {
   const over = serviceOver(serverOf({}).db, { jobs: { pending: PENDING } });
   const { signal } = new AbortController();
   await over.records.startPending({ rows: 7, signal }, (job) =>

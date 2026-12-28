@@ -1,13 +1,13 @@
 import type { Tx } from '@offscreen/db';
-import type { Admission, ImageJobConsumer } from '@offscreen/model-execution';
+import type { Admission, ImageJobConsumer } from '@offscreen/image-jobs';
 import type { IllustrationRepository } from '../illustration.repository.js';
 import { toEnded, toPrompt, type JobOutcome } from '../illustration.rules.js';
 import type { IllustratedStory } from '../illustration.types.js';
 
 /**
  * Answers the image job for an illustration (SP-215, SP-216); the subject is the illustration's id.
- * A record that is gone is a subject that is gone. The job's own rules are model execution's (its
- * set, Image jobs).
+ * A record that is gone is a subject that is gone. The job's own rules are those of image jobs
+ * (the set of `@offscreen/image-jobs`).
  */
 export class IllustrationJobService implements ImageJobConsumer {
   constructor(

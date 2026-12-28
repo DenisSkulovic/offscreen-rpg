@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Tx } from '@offscreen/db';
 import {
   IMAGE_JOB_LIFETIME_MS,
-  type ModelExecutionServices,
-} from '@offscreen/model-execution';
+  type ImageJobRecordServices,
+} from '@offscreen/image-jobs';
 import type { FinanceLock, UsageServices } from '@offscreen/usage/composition';
 import type { IllustrationRepository } from '../illustration.repository.js';
 import { ILLUSTRATION_CONSUMER, toProgress } from '../illustration.rules.js';
@@ -14,7 +14,7 @@ import type {
   IllustrationToOpen,
 } from '../illustration.types.js';
 
-type Jobs = ModelExecutionServices['imageJobs'];
+type Jobs = ImageJobRecordServices['imageJobs'];
 type Quote = NonNullable<ReturnType<Jobs['quote']>>;
 
 /** A passage's illustration and its funded image job: opened, found, read, started again and erased. */
@@ -104,7 +104,7 @@ export class IllustrationRecordsService {
   }
 
   /**
-   * SP-221: model execution starts the pending jobs again, oldest first up to the row limit, each
+   * SP-221: Image Jobs starts the pending jobs again, oldest first up to the row limit, each
    * under its illustration's id.
    */
   async startPending(
@@ -147,7 +147,7 @@ export class IllustrationRecordsService {
       accountId,
       allocations: [allocation],
       maxAttempts: 1,
-      // The job's own lifetime (MEX-175).
+      // The job's own lifetime (IMJ-89).
       deadline: new Date(
         this.records.now().getTime() + IMAGE_JOB_LIFETIME_MS,
       ).toISOString(),

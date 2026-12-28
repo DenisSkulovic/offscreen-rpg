@@ -12,8 +12,12 @@ const ENCODER = new TextEncoder();
 const COST = '0.000123';
 
 export type Step =
-  /** A plain answer, charged. */
-  | { readonly kind: 'answer'; readonly text?: string }
+  /** A plain answer, charged; a `cost` of null leaves the reply without a stated one. */
+  | {
+      readonly kind: 'answer';
+      readonly text?: string;
+      readonly cost?: string | null;
+    }
   /** The model asks for these tool calls, charged. */
   | {
       readonly kind: 'tools';
@@ -34,6 +38,12 @@ export interface Scripted {
   reads(): number;
   /** The generation id of each send, in order. */
   effectIds(): readonly string[];
+}
+
+/** The cost the reply states, if it states one. */
+function statedCost(step: Step): { readonly cost?: number } {
+  const cost = step.kind === 'answer' ? step.cost : undefined;
+  return cost === null ? {} : { cost: Number(cost ?? COST) };
 }
 
 function frame(id: string, delta: object, finish: string | null): string {
@@ -98,7 +108,7 @@ function completion(
           prompt_tokens: 4,
           completion_tokens: 3,
           total_tokens: 7,
-          cost: Number(COST),
+          ...statedCost(step),
         },
       })}\n\n`,
     );
