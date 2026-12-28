@@ -245,6 +245,7 @@ export function makeOperation({
     stripeObjectId: null,
     url: null,
     expiresAt: null,
+    sessionReadAt: null,
     errorCode: null,
     createdAt,
     updatedAt: createdAt,

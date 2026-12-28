@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import {
   billingCustomer,
@@ -112,16 +112,22 @@ export class CheckoutRepository {
       );
   }
 
-  /** Notes that the open session is read now, unless it opened or was read in the last 10 seconds. */
+  /** Notes that the open session is read now, unless a call read it in the last 10 seconds. */
   async claimSessionRead(db: Executor, id: string): Promise<boolean> {
     const claimed = await db
       .update(billingOperation)
-      .set({ updatedAt: sql`now()` })
+      .set({ sessionReadAt: sql`now()` })
       .where(
         and(
           eq(billingOperation.id, id),
           eq(billingOperation.state, 'open'),
-          lt(billingOperation.updatedAt, sql`now() - interval '10 seconds'`),
+          or(
+            isNull(billingOperation.sessionReadAt),
+            lt(
+              billingOperation.sessionReadAt,
+              sql`now() - interval '10 seconds'`,
+            ),
+          ),
         ),
       )
       .returning({ id: billingOperation.id });

@@ -60,6 +60,8 @@ export const billingOperation = pgTable(
     stripeObjectId: text('stripe_object_id'),
     url: text('url'),
     expiresAt: ts('expires_at'),
+    /** When a refresh last read its session from Stripe (BIL-191). */
+    sessionReadAt: ts('session_read_at'),
     /** Stripe's code for a failed operation; `api_error` on a pending one is left by an earlier build. */
     errorCode: text('error_code'),
     createdAt: ts('created_at').notNull().defaultNow(),
