@@ -60,7 +60,7 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
   Without it, a reader who moves by headings would take parts of the document for parts of the page. (for DV-P2)
 - **DV-7** A fragment link reaches the heading it names, also when it is written in another letter case or percent-encoded. (for DV-P2)
 - **DV-8** In a viewport 320 CSS pixels wide and at 200 % text size, prose wraps without horizontal scrolling. (demonstration) (for DV-P2)
-- **DV-17** The long lines of a preformatted block and of a plain-text body wrap, so that each is read from its beginning without scrolling sideways. (not built)
+- **DV-17** The long lines of a preformatted block and of a plain-text body wrap, so that each is read from its beginning without scrolling sideways.
   Without it, the rest of a long line that runs from right to left would be out of reach. (for DV-P2, DV-P3)
 - **DV-19** Each paragraph, heading and list item of a Markdown document, and each line of a code block or a plain text, is shown in the direction of its own text ([web interface](../../../.agents/rules/web-interface.md#accessibility)).
   Without it, Arabic or Hebrew stands on the wrong side, with its punctuation in the wrong place. (for DV-P2)
