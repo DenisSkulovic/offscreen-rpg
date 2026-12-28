@@ -42,6 +42,9 @@ const BACKGROUND: Extra = [
   { statement: 'INSERT INTO text_scope', values: [STORY] },
   { statement: 'UPDATE stored_text SET payload = NULL', values: [STORY] },
   { statement: /^update story_attempt set .*story_id = \$1/, values: [STORY] },
+  { statement: /^update story_passage set /, values: [STORY] },
+  { statement: /^update story_step set /, values: [STORY] },
+  { statement: /update story_workspace_revision /, values: [STORY] },
 ];
 
 /** A statement answered from `rows` only when it carries the values that find them. */

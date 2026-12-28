@@ -13,6 +13,7 @@ import { modelCall } from '@offscreen/model-execution/db';
 import type { FakeUsage, SeededAttempt } from '@offscreen/usage/testing';
 import { AttemptCancellation } from './attempt-cancellation.state.js';
 import { AttemptRepository } from './attempt.repository.js';
+import { AttemptReportService } from './attempt-report.service.js';
 import { AttemptService } from './attempt.service.js';
 import type { Delivery } from './attempt.types.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.table.js';
@@ -22,6 +23,7 @@ import { StoryAccessService } from '../story/story-access.service.js';
 import { StoryHostClient } from '../story/story-host.client.js';
 import { StoryErased } from '../story/story-play.errors.js';
 import { createStoryServices } from '@offscreen/stories';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import {
   configOver,
   spendingOver,
@@ -32,6 +34,7 @@ import {
   OPERATION,
   STORY,
   USER,
+  erasedScope,
   memberRow,
   rowOf,
   serverOf,
@@ -130,9 +133,11 @@ function serviceOver(given: Case) {
     },
     [],
   );
+  const records = new AttemptRepository(db, () => NOW);
+  const spending = spendingOver(config);
   const service = new AttemptService(
-    new AttemptRepository(db, () => NOW),
-    spendingOver(config),
+    records,
+    spending,
     new StoryAccessService(
       db,
       stories,
@@ -142,6 +147,8 @@ function serviceOver(given: Case) {
       new StorySettingRepository(),
     ),
     host,
+    createTextStore(),
+    new AttemptReportService(records, spending, host),
   );
   return { service, statements, usage, done, reports };
 }
@@ -300,6 +307,30 @@ it('SP-64 a turn once stopped is not asked about again', async () => {
   const { length } = statements;
   await service.stopIfWithdrawn(running, cancellation);
   assert.equal(statements.length, length);
+});
+
+it('SP-64 a turn does not go on in an erased story, whether or not it was asked to cancel', async () => {
+  const { service } = serviceOver({ extra: [erasedScope] });
+  const cancellation = new AttemptCancellation(new AbortController().signal);
+  await service.stopIfWithdrawn(running, cancellation);
+  assert.equal(cancellation.signal.aborted, true);
+});
+
+it('SP-204 SP-318 nothing is sealed in an erased story, which is asked under the story’s lock', async () => {
+  const { service, statements } = serviceOver({ extra: [erasedScope] });
+  const sealed = await service.seal(ATTEMPT, {
+    passage: { text: 'The tide turns.' },
+    options: [{ label: 'Wait' }, { label: 'Go' }],
+    publish: [],
+    remove: [],
+    atHand: [],
+  });
+  assert.equal(sealed, false);
+  assert.equal(writes(statements, 'update', 'story_attempt').length, 0);
+  const texts = statements.map((s) => s.text);
+  const locked = texts.findIndex((text) => text.includes('from "story" where'));
+  const asked = texts.findIndex((text) => text.includes('text_scope'));
+  assert.ok(locked >= 0 && locked < asked);
 });
 
 it('SP-291 a proposal seals a running attempt, and one already sealed stays so', async () => {
@@ -700,25 +731,6 @@ it('SP-112 an unfinished attempt is described by its step and mode, and a gone o
     await serviceOver({ gone: 'at once' }).service.describe(row),
     undefined,
   );
-});
-
-it('SP-224 a published continuation reports its kind and no reason', async () => {
-  const { reports } = await publish({ kind: 'choice' });
-  assert.equal(reports[0]?.stepKind, 'continuation');
-  assert.ok(reports.every((report) => !('reason' in report)));
-});
-
-it('SP-182 an attempt whose operation cannot be read gets no report and no error', async () => {
-  const { service, reports } = serviceOver({
-    state: 'admitted',
-    tell: (usage) => {
-      usage.answer('findOperation', new Error('unreadable'));
-    },
-  });
-  assert.deepEqual(await service.fail(unbound, 'deadline'), {
-    reason: 'deadline',
-  });
-  assert.deepEqual(reports, []);
 });
 
 it('SP-115 a model call Usage has no attempt for is an error', async () => {

@@ -390,3 +390,80 @@ describe('scope integrity of the stored records', () => {
     );
   });
 });
+
+describe('the words in the rows', () => {
+  /** A change of each column that an erasure empties. */
+  const changes = [
+    "update story_passage set title = 'Again' where story_id = $1",
+    'update story_passage set options = \'[{"label": "Again"}]\' where story_id = $1',
+    'update story_passage set at_hand = \'["again.md"]\' where story_id = $1',
+    "update story_step set capture = capture - 'references' where story_id = $1",
+    "update story_workspace_revision set path = 'again.md' where story_id = $1",
+  ];
+  const emptyings = [
+    "update story_passage set options = '[]' where story_id = $1",
+    'update story_workspace_revision set path = gen_random_uuid()::text where story_id = $1',
+  ];
+  const refusal = /only as an erasure/;
+
+  it('SP-345 SP-161 the database refuses to empty them while the story lives, and any other change once it is erased', async () => {
+    const { storyId } = await h.startedStory(await h.participant(), 1);
+    for (const change of [...changes, ...emptyings]) {
+      await assert.rejects(h.exec(change, [storyId]), refusal, change);
+    }
+
+    await h.play.eraseStory(storyId);
+
+    for (const change of changes) {
+      await assert.rejects(h.exec(change, [storyId]), refusal, change);
+    }
+  });
+});
+
+describe('the words of a living story', () => {
+  /** Exactly the change an erasure makes of each column (SP-318). */
+  const emptyings = {
+    passage:
+      "update story_passage set title = '', options = '[]', at_hand = '[]' where story_id = $1",
+    capture: `update story_step set capture = jsonb_set(capture, '{references}', (
+        select coalesce(jsonb_agg(jsonb_set(r.value, '{alias}', '""') order by r.n), '[]')
+        from jsonb_array_elements(capture -> 'references') with ordinality as r(value, n)))
+      where story_id = $1`,
+  };
+
+  it('SP-345 SP-161 the database refuses to empty a passage or a reference name exactly as an erasure would', async () => {
+    const owner = await h.participant();
+    const reference = await h.referenceLibrary(owner, 'Old maps');
+    await reference.publish('world/old.md', 'Old lore.');
+    const { storyId } = granted(
+      await h.play.start(owner, {
+        clientKey: randomUUID(),
+        mode: 'scripted',
+        maximum: h.policy.opening.scripted.cap,
+        prompt: 'A river that runs uphill.',
+        references: [reference.libraryId],
+      }),
+    );
+    const kept = 'world/river.md';
+    const storyteller = h.storyteller([
+      tools(call('write_file', { path: kept, content: 'Uphill.' })),
+      ...submitting({
+        title: 'The river',
+        publish: [{ file: kept, path: kept }],
+        atHand: [kept],
+      }),
+    ]);
+    assert.equal(
+      (await h.runAttempt(lastAttempt(), storyteller)).state,
+      'published',
+    );
+
+    for (const [column, emptying] of Object.entries(emptyings)) {
+      await assert.rejects(
+        h.exec(emptying, [storyId]),
+        /only as an erasure/,
+        column,
+      );
+    }
+  });
+});
