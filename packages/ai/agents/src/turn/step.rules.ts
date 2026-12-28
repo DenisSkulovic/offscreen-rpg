@@ -41,26 +41,13 @@ function wellFormedBatch(
 export type BatchContext = CallBounds &
   Readonly<{
     exposure: readonly string[];
-    seenCallIds: ReadonlySet<string>;
     /** How many more tool attempts this step may reserve. */
     attemptsLeft: number;
   }>;
 
 /** A refusal that the model is told of; the turn goes on. */
-export type Correctable =
-  'tool-not-offered' | 'call-id-repeated' | 'too-many-calls' | 'tool-limit';
+export type Correctable = 'tool-not-offered' | 'too-many-calls' | 'tool-limit';
 export type BatchRefusal = 'invalid-proposal' | Correctable | undefined;
-
-/** The places of the calls whose id was used before them (AGT-11). */
-export function findRepeated(
-  calls: readonly ProposedCall[],
-  seen: ReadonlySet<string>,
-): number[] {
-  const ids = calls.map((call) => call.toolCallId);
-  return ids.flatMap((id, i) =>
-    seen.has(id) || ids.indexOf(id) < i ? [i] : [],
-  );
-}
 
 /** The places of the calls of a tool that was not offered (AGT-9). */
 export const findUnoffered = (
@@ -76,9 +63,6 @@ export function batchRefusal(
 ): BatchRefusal {
   if (context.exposure.length === 0 || !wellFormedBatch(calls, context)) {
     return 'invalid-proposal';
-  }
-  if (findRepeated(calls, context.seenCallIds).length > 0) {
-    return 'call-id-repeated';
   }
   if (findUnoffered(calls, context.exposure).length > 0) {
     return 'tool-not-offered';

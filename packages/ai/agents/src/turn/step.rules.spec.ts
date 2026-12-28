@@ -17,7 +17,6 @@ const context = (over: Partial<BatchContext> = {}): BatchContext => ({
   maxIdBytes: 128,
   maxInputBytes: 1024,
   exposure: ['read_doc'],
-  seenCallIds: new Set(),
   attemptsLeft: 4,
   ...over,
 });

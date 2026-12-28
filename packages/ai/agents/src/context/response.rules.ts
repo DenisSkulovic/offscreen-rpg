@@ -126,27 +126,26 @@ export function acceptResponse(
   }
 }
 
-/** What the calls of a refused batch are labelled against. */
+/** What the calls of a batch are labelled against. */
 type Labels = Readonly<{
   step: number;
   usedIds: ReadonlySet<string>;
-  /** The places of the calls whose id was used before them. */
-  repeated: readonly number[];
   toolNames: readonly string[];
 }>;
 
 /**
- * AGT-181, AGT-182: the calls under ids of their own and the names of tools, or `unknown`. A new id
- * comes from the step and the place, so no two new ones meet.
+ * The calls as the context shows them (AGT-181, AGT-182): each under an id of its own, and under
+ * the name of a tool, or `unknown`. A new id comes from the step and the place, so no two meet.
  */
 export function labelCalls(
   calls: readonly ProposedCall[],
-  { step, usedIds, repeated, toolNames }: Labels,
+  { step, usedIds, toolNames }: Labels,
 ): ProposedCall[] {
-  const taken = new Set([...usedIds, ...calls.map((call) => call.toolCallId)]);
+  const ids = calls.map((call) => call.toolCallId);
+  const taken = new Set([...usedIds, ...ids]);
   return calls.map((call, place) => {
-    let toolCallId = call.toolCallId;
-    if (repeated.includes(place)) {
+    let { toolCallId } = call;
+    if (usedIds.has(toolCallId) || ids.indexOf(toolCallId) < place) {
       toolCallId = `call_s${String(step)}_c${String(place)}`;
       while (taken.has(toolCallId)) {
         toolCallId += '_';

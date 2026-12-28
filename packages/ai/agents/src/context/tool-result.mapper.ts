@@ -23,10 +23,6 @@ const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
     'None of these calls ran; call only the tools that the detail names.',
   ],
   [
-    'call-id-repeated',
-    'None of these calls ran; give every call an id of its own and send them again.',
-  ],
-  [
     'too-many-calls',
     'None of these calls ran; send fewer in one reply and the rest in a later one.',
   ],

@@ -26,7 +26,6 @@ import type { TurnCode, TurnOutcome } from './outcome.types.js';
 import {
   answerMeaning,
   batchRefusal,
-  findRepeated,
   findUnoffered,
   rejected,
   unsuccessful,
@@ -37,7 +36,6 @@ import {
   attemptsExceeded,
   finalInstructions,
   heldBack,
-  idRepeated,
   notOffered,
   severalSubmissions,
   tooManyCalls,
@@ -72,17 +70,6 @@ type Refusal = Readonly<{
   code: Correctable | 'submission-not-run' | 'several-submissions';
   detail: string;
 }>;
-
-type RefusedBatch = Readonly<{
-  calls: readonly ProposedCall[];
-  /** The accepted response messages of its step. */
-  response: readonly ModelMessage[];
-  code: Correctable;
-  step: Planned;
-}>;
-
-type Explained = Pick<RefusedBatch, 'calls' | 'code' | 'step'> &
-  Readonly<{ repeated: readonly number[] }>;
 
 type Accepted = Partial<Pick<TurnOutcome, 'answer' | 'object' | 'submitted'>>;
 /** What the turn does next: stop with an outcome, or carry on. */
@@ -182,50 +169,38 @@ export class TurnService {
     if (typeof response === 'string') {
       return this.finish(turn, rejected(response));
     }
-    if (refusal !== undefined) {
-      const batch = { calls, response, code: refusal, step };
-      return this.joinRefused(turn, batch);
-    }
-    this.useIds(turn, calls);
-    const ran = await this.runCalls(turn, calls);
+    const shown = this.labelBatch(turn, calls, step);
+    const ran =
+      refusal === undefined
+        ? await this.runCalls(turn, calls)
+        : this.refuseBatch(turn, calls, refusal, step);
     if ('code' in ran) {
       return this.finish(turn, ran.code, ran.accepted);
     }
-    const toolMessage = toolResultMessage(calls, ran, caps);
+    const toolMessage = toolResultMessage(shown, ran, caps);
     return this.join(
       turn,
       typeof toolMessage === 'string'
         ? toolMessage
-        : [...response, toolMessage],
+        : [...relabel(response, shown), toolMessage],
     );
   }
 
-  /** A batch refused whole: nothing runs, and it joins with its refusals under labels a supplier takes. */
-  private joinRefused(
+  /** AGT-181, AGT-187: the calls as the context will show them; their ids and the proposed ones are used. */
+  private labelBatch(
     turn: TurnState,
-    { calls, response, code, step }: RefusedBatch,
-  ): Next {
-    const repeated = findRepeated(calls, turn.seenCallIds);
-    const refused = this.refuseBatch(turn, { calls, code, step, repeated });
-    const labelled = labelCalls(calls, {
+    calls: readonly ProposedCall[],
+    step: Planned,
+  ): ProposedCall[] {
+    const shown = labelCalls(calls, {
       step: step.number,
       usedIds: turn.seenCallIds,
-      repeated,
       toolNames: turn.admission.definition.tools.map((tool) => tool.name),
     });
-    this.useIds(turn, [...calls, ...labelled]);
-    const results = toolResultMessage(labelled, refused, turn.admission.caps);
-    return this.join(
-      turn,
-      typeof results === 'string'
-        ? results
-        : [...relabel(response, labelled), results],
-    );
-  }
-
-  /** AGT-187. */
-  private useIds(turn: TurnState, calls: readonly ProposedCall[]): void {
-    calls.forEach((call) => turn.seenCallIds.add(call.toolCallId));
+    for (const call of [...calls, ...shown]) {
+      turn.seenCallIds.add(call.toolCallId);
+    }
+    return shown;
   }
 
   /** Adds messages to the context, or names why they cannot join it (AGT-21, AGT-24). */
@@ -312,7 +287,6 @@ export class TurnService {
       maxIdBytes: caps.callIdBytes,
       maxInputBytes: limits.maxToolInputBytes,
       exposure: step.exposure,
-      seenCallIds: turn.seenCallIds,
       attemptsLeft: turn.budget.attemptsLeft(step.final),
     });
   }
@@ -320,10 +294,11 @@ export class TurnService {
   /** AGT-80, AGT-183: no attempt is reserved; each call is told with the ordinal it would have had. */
   private refuseBatch(
     turn: TurnState,
-    batch: Explained,
+    calls: readonly ProposedCall[],
+    code: Correctable,
+    step: Planned,
   ): readonly Continuing[] {
-    const { calls, code } = batch;
-    const detail = this.explain(turn, batch);
+    const detail = this.explain(turn, calls, code, step);
     const first = turn.budget.toolAttempts;
     return this.refuseEach(calls, { first, code, detail });
   }
@@ -331,13 +306,13 @@ export class TurnService {
   /** What was wrong with a refused batch. */
   private explain(
     turn: TurnState,
-    { calls, code, step, repeated }: Explained,
+    calls: readonly ProposedCall[],
+    code: Correctable,
+    step: Planned,
   ): string {
     switch (code) {
       case 'tool-not-offered':
         return notOffered(findUnoffered(calls, step.exposure), step.exposure);
-      case 'call-id-repeated':
-        return idRepeated(repeated);
       case 'too-many-calls':
         return tooManyCalls(
           calls.length,
