@@ -6,6 +6,7 @@ import {
   CHANGED_AT,
   listEffects,
   makeFreezeRead,
+  makeLatestFreezesRead,
   EMPTY_TOTALS,
   makeOperationParts,
   makeOperationRead,
@@ -288,8 +289,7 @@ test('USG-71 USG-212 USG-213 USG-225 USG-226 a page lists each account with its 
       [ACCOUNT, 'account-2'],
       [{ accountId: ACCOUNT, mode: 'live', microusd: '40' }],
     ),
-    makeFreezeRead(ACCOUNT, { frozen: true }),
-    makeFreezeRead('account-2', { frozen: false }),
+    makeLatestFreezesRead({ [ACCOUNT]: true, 'account-2': false }),
   ]);
 
   const page = await usageReportService.listUsageAccounts(db, {

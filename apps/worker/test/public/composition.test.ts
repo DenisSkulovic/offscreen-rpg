@@ -8,7 +8,13 @@ import { HealthServer } from '../../src/host/health.server.js';
 import { StopState } from '../../src/host/stop.state.js';
 import { WorkerHostService } from '../../src/host/worker-host.service.js';
 import * as hosting from '../../src/hosting.module.js';
-import { database, env, scriptedWriterRoute } from '../fixtures/env.js';
+import {
+  database,
+  env,
+  liveEnv,
+  liveWriterRoute,
+  scriptedWriterRoute,
+} from '../fixtures/env.js';
 import { recordingLogger } from '../fixtures/logger.js';
 
 /** Loaded as a file by the role, as a deployment's own is. */
@@ -89,19 +95,44 @@ test('WRK-25: a complete configuration composes the role and fails when Temporal
   );
 });
 
-test('SP-203: a route naming a supplier other than its transport bills through refuses to start', async () => {
+test('WRK-25 WRK-51: a complete configuration with a live route composes the role', async () => {
   assert.equal(
-    await refusal({
-      ...env,
-      ...database,
-      MODELS_SCRIPT_MODULE: script,
-      WRITER_ROUTES: JSON.stringify({
-        scripted: { ...scriptedWriterRoute, supplier: 'openrouter' },
-      }),
-    }),
-    'Invalid Worker configuration: WRITER_ROUTES (the scripted route names supplier openrouter, which its transport does not bill through)\n',
+    await refusal({ ...liveEnv, ...database }, [
+      { address: env.TEMPORAL_ADDRESS },
+    ]),
+    '',
   );
 });
+
+test.each([
+  {
+    mode: 'scripted',
+    supplier: 'openrouter',
+    given: env,
+    route: scriptedWriterRoute,
+  },
+  {
+    mode: 'live',
+    supplier: 'scripted',
+    given: liveEnv,
+    route: liveWriterRoute,
+  },
+])(
+  'WRK-2 MOD-181: a $mode route naming a supplier other than its transport bills through refuses to start',
+  async ({ mode, supplier, given, route }) => {
+    assert.equal(
+      await refusal({
+        ...given,
+        ...database,
+        ...(mode === 'scripted' && { MODELS_SCRIPT_MODULE: script }),
+        WRITER_ROUTES: JSON.stringify({ [mode]: { ...route, supplier } }),
+      }),
+      invalid(
+        `WRITER_ROUTES (the ${mode} route: the model names supplier ${supplier}, which its transport does not bill through)`,
+      ),
+    );
+  },
+);
 
 test.todo(
   'WRK-54 WRK-55: the role starts agent tracing and its Activities reach the tracer',

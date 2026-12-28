@@ -81,7 +81,8 @@ export class MembershipService {
   }
 
   /**
-   * Whether the subscriptions were synced and the checkout's settling came to an answer. Every
+   * Whether the subscriptions were synced. The checkout is settled first, so the listing holds
+   * what a payment just made, and however Stripe fails it the listing follows (BIL-106). Every
    * failure is logged; one that is not Stripe's is thrown (BIL-111, BIL-112, BIL-169, BIL-170).
    */
   private async syncFromStripe(
@@ -89,15 +90,10 @@ export class MembershipService {
     checkout: Operation | undefined,
   ): Promise<boolean> {
     try {
-      await this.projection.syncCustomer(customerId);
       if (checkout !== undefined) {
-        const failed = checkoutFailure(
-          await this.checkout.settleCheckout(checkout),
-        );
-        if (failed !== undefined) {
-          this.warnNotRefreshed(failed);
-        }
+        await this.trySettling(checkout);
       }
+      await this.projection.syncCustomer(customerId);
       return true;
     } catch (error) {
       this.warnNotRefreshed(errorCode(error));
@@ -105,6 +101,26 @@ export class MembershipService {
         throw error;
       }
       return false;
+    }
+  }
+
+  /**
+   * A failure of Stripe is only logged. An operation still in flight is settled by a later
+   * refresh or checkout; the listing that follows reads the subscription of a completed one.
+   */
+  private async trySettling(checkout: Operation): Promise<void> {
+    try {
+      const failed = checkoutFailure(
+        await this.checkout.settleCheckout(checkout),
+      );
+      if (failed !== undefined) {
+        this.warnNotRefreshed(failed);
+      }
+    } catch (error) {
+      if (stripeFailure(error) === undefined) {
+        throw error;
+      }
+      this.warnNotRefreshed(errorCode(error));
     }
   }
 

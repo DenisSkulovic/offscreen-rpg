@@ -1,5 +1,5 @@
 // Specification: what a check finds wrong in changes, as codes with the facts a sentence needs
-// (LIB-32 to LIB-36). Provider- and database-free.
+// (LIB-32 to LIB-36, LIB-48, LIB-49). Provider- and database-free.
 import { calculateDigest } from '@offscreen/text-versioning';
 import { expect, test } from 'vitest';
 import { judgeChanges } from './library-change.rules.js';
@@ -298,3 +298,157 @@ test.each([
     );
   },
 );
+
+const KEEPER = 'characters/keeper.md';
+
+const makeMove = (from: string, path: string, text?: string) => ({
+  from,
+  path,
+  text,
+});
+
+const findMoveProblems = (
+  publish: Parameters<typeof judgeChanges>[2]['changes']['publish'],
+  remove: readonly string[] = [],
+  expected: readonly string[] = [],
+) => findProblems({ publish, remove, expected }, live);
+
+test.each([
+  {
+    changes: 'a swap',
+    publish: [makeMove(KEEPER, 'places'), makeMove('places', KEEPER)],
+    remove: [],
+  },
+  {
+    changes: 'a chain',
+    publish: [makeMove('places', 'world.md'), makeMove(KEEPER, 'places')],
+    remove: [],
+  },
+  {
+    changes: 'a move onto a removed path',
+    publish: [makeMove(KEEPER, 'places')],
+    remove: ['places'],
+  },
+  {
+    changes: 'a new document where one moved away',
+    publish: [makeMove(KEEPER, 'history.md'), makeEntry(KEEPER, 'A new one.')],
+    remove: [],
+  },
+  {
+    changes: 'a move to its own path',
+    publish: [makeMove(KEEPER, KEEPER)],
+    remove: [],
+  },
+  {
+    changes: 'a move into the folder a document leaves',
+    publish: [makeMove('places', 'places/quay.md')],
+    remove: [],
+  },
+])('LIB-48 LIB-34 $changes has no problem', ({ publish, remove }) => {
+  const problems = findMoveProblems(publish, remove);
+
+  expect(problems).toStrictEqual([]);
+});
+
+test('LIB-49 names every move that cannot be made', () => {
+  const publish = [
+    makeMove('gone.md', 'a.md'),
+    makeMove(KEEPER, 'b.md'),
+    makeMove(KEEPER, 'c.md'),
+    makeMove('places', 'd.md'),
+  ];
+
+  const problems = findMoveProblems(publish, ['places']);
+
+  expect(problems).toStrictEqual([
+    { code: 'nothing_to_move', index: 0, path: 'gone.md' },
+    { code: 'moved_twice', index: 2, path: KEEPER },
+    { code: 'also_moved', index: 0, path: 'places' },
+  ]);
+});
+
+test('LIB-49 names a move onto a document that stays', () => {
+  const problems = findMoveProblems([makeMove(KEEPER, 'places')]);
+
+  expect(problems).toStrictEqual([
+    { code: 'occupied', index: 0, path: 'places' },
+  ]);
+});
+
+test('LIB-33 a path that a move leaves is expected to hold none', () => {
+  const problems = findMoveProblems(
+    [makeMove(KEEPER, 'b.md')],
+    [],
+    [KEEPER, 'b.md'],
+  );
+
+  expect(problems).toStrictEqual([
+    { code: 'expected_absent', index: 0, path: KEEPER },
+  ]);
+});
+
+test('LIB-34 an invalid earlier path is named by its field', () => {
+  const problems = findMoveProblems([makeMove('a//b.md', 'b.md')]);
+
+  expect(problems).toStrictEqual([
+    {
+      code: 'invalid_path',
+      field: 'from',
+      index: 0,
+      path: 'a//b.md',
+      violation: 'empty_segment',
+    },
+  ]);
+});
+
+test('LIB-35 a document that moves with its text still holds it', () => {
+  const problems = findMoveProblems([
+    makeMove(KEEPER, 'b.md'),
+    makeEntry(KEEPER, 'The keeper.'),
+  ]);
+
+  expect(problems).toStrictEqual([
+    { code: 'copy', index: 1, path: KEEPER, holder: KEEPER },
+  ]);
+});
+
+test.each([
+  {
+    changes: 'moved with its own text',
+    publish: [makeMove(KEEPER, 'b.md', 'The keeper.')],
+  },
+  {
+    changes: 'moved and rewritten, its old text published where it was',
+    publish: [
+      makeMove(KEEPER, 'b.md', 'Another.'),
+      makeEntry(KEEPER, 'The keeper.'),
+    ],
+  },
+])('LIB-35 a document $changes is no copy', ({ publish }) => {
+  const problems = findMoveProblems(publish);
+
+  expect(problems).toStrictEqual([]);
+});
+
+test('LIB-36 the edition of a move without a text is judged', () => {
+  const changes = {
+    publish: [makeMove(KEEPER, `${'t'.repeat(198)}.md`)],
+    remove: [],
+  };
+
+  const { editionProblems } = judgeChanges(
+    manager,
+    at,
+    { changes, expected: [] },
+    live,
+  );
+
+  expect(editionProblems).toStrictEqual([
+    {
+      code: 'refused_change',
+      index: 0,
+      part: 'title',
+      detail: ': 1..200 characters without NUL',
+    },
+  ]);
+});

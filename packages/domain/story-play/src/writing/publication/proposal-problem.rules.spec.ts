@@ -329,3 +329,20 @@ it('SP-62 a part refused for its form is not named twice', () => {
     ['passage: too long', 'n.md: missing'],
   );
 });
+
+it('SP-343 a move that names a missing file is told to leave the file out', async () => {
+  const problems = await overCopy(
+    {
+      passage: { text: 'Fog.' },
+      options: [],
+      publish: [{ file: 'n.md', from: 'world/a.md', path: 'world/b.md' }],
+      remove: [],
+      atHand: [],
+    },
+    { passage: 'Fog.', files: new Map() },
+  );
+
+  assert.deepEqual(problems, [
+    'n.md: the workspace has no such file; leave out file to move the document with its text',
+  ]);
+});

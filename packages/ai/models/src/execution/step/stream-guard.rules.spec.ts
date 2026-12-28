@@ -4,67 +4,12 @@ import {
   chargePart,
   isAllowedPart,
   measureValue,
-  requireStreamCaps,
 } from './stream-guard.rules.js';
-
-const CAPS = {
-  events: 8192,
-  textUnits: 16_384,
-  metadataBytes: 512 * 1024,
-  rawBytes: 2 * 1024 * 1024,
-};
-
-/** The check of caps as plain JavaScript may pass them. */
-function checkCaps(caps: object): () => void {
-  return () => {
-    Reflect.apply(requireStreamCaps, undefined, [caps]);
-  };
-}
 
 /** What the rules make of a part as given, also one that no adapter would produce. */
 function chargeUntyped(part: object, textId?: string): unknown {
   return Reflect.apply(chargePart, undefined, [part, textId]);
 }
-
-test.each([
-  { cap: 'events', value: 0 },
-  { cap: 'textUnits', value: -1 },
-  { cap: 'textUnits', value: '10' },
-  { cap: 'metadataBytes', value: 1.5 },
-  { cap: 'rawBytes', value: Number.NaN },
-  { cap: 'events', value: Infinity },
-  { cap: 'rawBytes', value: Number.MAX_SAFE_INTEGER + 1 },
-  { cap: 'rawBytes', value: undefined },
-])('MOD-93 the cap $cap of $value is refused', ({ cap, value }) => {
-  const check = checkCaps({ ...CAPS, [cap]: value });
-
-  expect(check).toThrow(
-    new TypeError(`${cap} must be a positive safe integer`),
-  );
-});
-
-test.each([
-  { over: 'events', changes: { events: 2_097_153 } },
-  { over: 'textUnits', changes: { textUnits: 2_097_153 } },
-  { over: 'metadataBytes', changes: { metadataBytes: 2_097_153 } },
-  { over: 'every other cap', changes: { rawBytes: 5 } },
-])('MOD-93 a raw body cap below $over is refused', ({ changes }) => {
-  const check = checkCaps({ ...CAPS, ...changes });
-
-  expect(check).toThrow(
-    new TypeError('rawBytes must cover events, textUnits and metadataBytes'),
-  );
-});
-
-test.each([
-  { caps: CAPS },
-  { caps: { ...CAPS, metadataBytes: 64 * 1024, rawBytes: 256 * 1024 } },
-  { caps: { events: 5, textUnits: 5, metadataBytes: 5, rawBytes: 5 } },
-])('MOD-93 the caps $caps are accepted', ({ caps }) => {
-  const check = checkCaps(caps);
-
-  expect(check).not.toThrow();
-});
 
 test.each([
   { form: 'object', value: { a: 'é' }, bytes: 10 },

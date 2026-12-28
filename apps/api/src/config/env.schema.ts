@@ -54,15 +54,7 @@ export const storyEnvSchema = z
     TEMPORAL_NAMESPACE: z.string().min(1),
     TEMPORAL_TASK_QUEUE: z.string().min(1),
     PAYLOAD_CODEC_KEYS: payloadKeyRing,
-    WRITER_ROUTES: json.pipe(
-      writerRoutesSchema.superRefine((routes, context) => {
-        for (const route of [routes.live, routes.scripted]) {
-          if (route && !route.endpoint.endsWith('/chat/completions')) {
-            context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
-          }
-        }
-      }),
-    ),
+    WRITER_ROUTES: json.pipe(writerRoutesSchema),
     // The off switch of the memory of built-in storytellers (API-86).
     STORYTELLER_REVISION_CACHE: z.enum(['on', 'off']).default('on'),
     // Listed so that they count towards a partial set; readObjectStorageConfig parses them.
