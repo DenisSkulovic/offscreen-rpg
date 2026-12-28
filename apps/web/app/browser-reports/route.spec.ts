@@ -2,17 +2,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import './route';
 
-const createLogger = vi.hoisted(() => {
+/** The logger is made as the route loads, before the runner clears the mocks' calls. */
+const loggers = vi.hoisted(() => {
   vi.stubEnv('LOG_LEVEL', 'warn');
-  return vi.fn<(options: unknown) => unknown>(() => ({ error: vi.fn() }));
+  return [] as unknown[];
 });
 
-vi.mock('@offscreen/observability', () => ({ createLogger }));
+vi.mock('@offscreen/observability', () => ({
+  createLogger: (options: unknown) => {
+    loggers.push(options);
+    return { error: vi.fn() };
+  },
+}));
 
 describe('browser report endpoint', () => {
   it('WEB-74 writes from the level that LOG_LEVEL names', () => {
-    expect(createLogger).toHaveBeenCalledWith(
-      expect.objectContaining({ level: 'warn' }),
-    );
+    expect(loggers).toEqual([{ serviceName: 'game-web', level: 'warn' }]);
   });
 });
