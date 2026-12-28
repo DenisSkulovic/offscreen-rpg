@@ -124,29 +124,21 @@ export async function sentTools({ withSkills = false } = {}): Promise<
   });
   assert.ok(composed.ok);
   const { steps: invoker } = createModelServices({
+    settings: {
+      supplier: 'scripted',
+      providerId: 'openai',
+      modelId: 'openai/gpt-4o-mini',
+      endpoint: 'https://scripted.invalid/api/v1/chat/completions',
+      unitPrices: {
+        inputMicrousdPerMillionTokens: '1',
+        outputMicrousdPerMillionTokens: '1',
+      },
+      maxOutputTokensPerStep: 512,
+    },
     transport: {
       kind: 'scripted',
-      baseURL: 'https://scripted.invalid/api/v1',
-      endpointPath: '/chat/completions',
-      maxRequestBytes: 4 * 1024 * 1024,
-      maxResponseBytes: 1024 * 1024,
-      effectIdHeaders: ['x-generation-id'],
       script: () => new Response('unused', { status: 500 }),
       generation: () => new Response('unused', { status: 500 }),
-    },
-    model: 'openai/gpt-4o-mini',
-    routing: {
-      only: ['openai'],
-      allow_fallbacks: false,
-      require_parameters: true,
-      data_collection: 'deny',
-      zdr: true,
-    },
-    caps: {
-      events: 8192,
-      textUnits: 65536,
-      metadataBytes: 512 * 1024,
-      rawBytes: 2 * 1024 * 1024,
     },
   });
   const { bytes } = await invoker.prepareWire({

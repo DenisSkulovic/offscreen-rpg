@@ -18,7 +18,7 @@ export const routes = writerRoutesSchema.parse({
   scripted: {
     providerId: 'scripted',
     modelId: 'scripted/model',
-    endpoint: 'https://scripted.invalid/api/v1',
+    endpoint: 'https://scripted.invalid/api/v1/chat/completions',
     supplier: 'scripted',
     unitPrices: {
       inputMicrousdPerMillionTokens: '150000',

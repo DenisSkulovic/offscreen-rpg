@@ -352,7 +352,7 @@ export interface ProvisionOptions {
   readonly auditFails?: boolean;
   /** Fails the start's transaction at that point (SP-15, SP-30). */
   readonly failAt?: 'before_operation_open';
-  /** Fields of the Worker's routes that differ from the API's admission routes (SP-203). */
+  /** Fields of the Worker's routes that differ from the API's admission routes (SP-202). */
   readonly workerRoute?: {
     readonly supplier?: string;
     readonly providerId?: string;
@@ -456,7 +456,7 @@ function harnessRoutes(policy: ExecutionPolicy): HarnessRoutes {
     names: Pick<WriterRoute, 'supplier' | 'providerId' | 'modelId'>,
   ): WriterRoute => ({
     ...names,
-    endpoint: 'https://harness.invalid/v1',
+    endpoint: 'https://harness.invalid/v1/chat/completions',
     unitPrices: {
       inputMicrousdPerMillionTokens: '1000000',
       outputMicrousdPerMillionTokens: '1000000',
@@ -481,7 +481,7 @@ function harnessRoutes(policy: ExecutionPolicy): HarnessRoutes {
   };
 }
 
-/** A route with the fields a drift case changes (SP-203). */
+/** A route with the fields a drift case changes (SP-202). */
 function workerRouteOf(
   route: WriterRoute,
   over: ProvisionOptions['workerRoute'],
