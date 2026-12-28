@@ -29,9 +29,9 @@ test('OBS-66 OBS-67 long texts share what is not kept for short ones, the messag
     long,
   ]);
 
-  // 6144 for long texts: 4096 for the message and 2048 for `a`.
+  // 2048 are kept from long texts: 4096 for the message, 1 for the key `a`, 2047 for its value.
   expect(written).toStrictEqual([
-    { a: `${'v'.repeat(2048)}[cut]`, b: '[cut]', status: 500 },
+    { a: `${'v'.repeat(2047)}[cut]`, b: '[cut]', status: 500 },
     `${'v'.repeat(4096)}[cut]`,
   ]);
 });
