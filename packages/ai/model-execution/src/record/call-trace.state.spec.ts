@@ -8,8 +8,8 @@ import {
   reported,
   sentOutcome,
   unstated,
-} from '../../../test/fixtures/call-world.js';
-import { exporter, onlySpan } from '../../../test/fixtures/spans.js';
+} from '../../test/fixtures/call-world.js';
+import { exporter, onlySpan } from '../../test/fixtures/spans.js';
 import { CallTraceState } from './call-trace.state.js';
 import { ModelCallUnacknowledged, ScopeMismatch } from './model-call.errors.js';
 import type { ModelCallResult } from './model-call.types.js';

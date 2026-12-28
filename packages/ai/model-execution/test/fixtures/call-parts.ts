@@ -5,8 +5,8 @@ import {
   createUsageServices,
   type UsageServices,
 } from '@offscreen/usage/composition';
-import { CallBudgetService } from '../../src/calls/budget/call-budget.service.js';
-import { ModelCallRepository } from '../../src/calls/record/model-call.repository.js';
+import { CallBudgetService } from '../../src/budget/call-budget.service.js';
+import { ModelCallRepository } from '../../src/record/model-call.repository.js';
 import { CallTelemetryClient } from '../../src/telemetry/call-telemetry.client.js';
 
 export function callParts(deps: {
