@@ -86,8 +86,9 @@ export class ApiHostService {
       const config = readConfig(env);
       const app = await this.openApplication({ env, config, local }, opened);
       await app.listen(config.port, config.host);
-      this.logger.info({ port: config.port }, 'api listening');
+      // Before the record: whoever reads it may send a stop at once (API-57).
       this.stopOnSignal(app);
+      this.logger.info({ port: config.port }, 'api listening');
     } catch {
       // Nothing from the error is logged: even its name is arbitrary text.
       this.logger.error('api startup failed');
