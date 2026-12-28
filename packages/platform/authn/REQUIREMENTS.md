@@ -162,7 +162,8 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-20** If any other failure occurs, or the session's user does not fit the projection, `resolveSession` rejects. (for AN-P1, AN-P10)
 - **AN-21** Every read verifies the session in the database, on whichever instance it runs; no cached session is used.
   Without it, a session that was ended would live on in another process. (for AN-P4)
-- **AN-108** When the read of a session fails, so that `resolveSession` returns `unavailable` or a sign-out is refused before anything is ended, the host's logger receives one warning with the failure's code, `unknown` where it carries none, and nothing else of the failure.
+- **AN-108** When the read of a session fails, so that `resolveSession` returns `unavailable` or a sign-out is refused before anything is ended, the host's logger receives one warning with one code, and nothing else of the failure.
+  The code is the database server's SQLSTATE; without one `NO_ANSWER` or `CONNECTION_LOST`; without that the kind of the database failure, such as `no_connection`; and `unknown` for any other failure ([DB-80](../../foundation/db/REQUIREMENTS.md#required-behavior)).
   Without it, nobody could tell why the store could not be read. (for AN-P6, AN-P10)
 
 ### The projection of the user
