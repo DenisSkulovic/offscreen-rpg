@@ -1,6 +1,7 @@
 // What the instance answers when a sign-in callback fails, proved on the installed library: its
 // failure codes are what the hook reads, so an upgrade that renames one turns these cases red.
 import type { ExpectedStatement } from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { expect, test, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -16,11 +17,23 @@ import {
   makeKeptState,
   makeRequests,
   makeUnknownState,
+  requestsTo,
 } from '../../test/fixtures/instance.js';
+import { BetterAuthClient } from './better-auth.client.js';
+import { FailedCallbackClient } from './failed-callback.client.js';
 
 const EVIL = 'https://evil.example';
 const START = { provider: 'github', callbackURL: '/library' };
 const LOST = new Error(SENTINEL);
+/** No case here signs out or gets a session, so the session service has nothing to do. */
+const NO_SESSIONS = {
+  revokeCurrentSession: async () => {
+    await Promise.resolve();
+  },
+  removeExpired: async () => {
+    await Promise.resolve();
+  },
+};
 /** The error URL the sign-in page gives its start, and where a failed callback comes back to. */
 const ERROR_URL = '/sign-in?error=signin&returnTo=%2Flibrary';
 const BACK = `${CONFIG.origin}${ERROR_URL}`;
@@ -46,10 +59,12 @@ async function startCallback({
   );
   const errors: unknown[][] = [];
   const kept = makeKeptState().filter((_, at) => stateRead || at !== 1);
-  const { get, post } = makeRequests([...store, ...kept], {
-    warn: () => undefined,
+  const { db } = scriptedDatabase([...store, ...kept]);
+  const failed = new FailedCallbackClient(CONFIG.origin, {
     error: (...call: unknown[]) => void errors.push(call),
   });
+  const client = new BetterAuthClient(db, CONFIG, NO_SESSIONS, failed);
+  const { get, post } = requestsTo(client.createInstance());
   const start = await post('/sign-in/social', {
     ...START,
     errorCallbackURL: ERROR_URL,

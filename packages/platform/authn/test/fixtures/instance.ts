@@ -7,6 +7,7 @@ import type { ExpectedStatement } from '@offscreen/db/testing';
 import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
 
 import { createAuthnServices } from '../../src/authn.module.js';
+import type { Auth } from '../../src/better-auth/better-auth.client.js';
 
 export const CONFIG = {
   origin: 'http://localhost:3000',
@@ -45,8 +46,8 @@ export function makeSessionCookie(secret = CONFIG.secret): string {
 }
 
 /**
- * Requests through an instance's own handler, as its host passes them. The store
- * answers `script` and refuses any other statement.
+ * Requests through an instance's own handler. The store answers `script` and refuses
+ * any other statement; `asked` is what was asked of it.
  */
 export function makeRequests(
   script: readonly ExpectedStatement[] = [],
@@ -54,6 +55,11 @@ export function makeRequests(
 ) {
   const { db, queries } = scriptedDatabase(script);
   const { auth } = createAuthnServices(db, CONFIG, logger);
+  return { asked: queries, ...requestsTo(auth) };
+}
+
+/** The requests of one instance, as its host passes them. */
+export function requestsTo(auth: Pick<Auth, 'handler'>) {
   const send = async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers);
     headers.set('x-offscreen-client-ip', '127.0.0.1');
@@ -66,8 +72,6 @@ export function makeRequests(
     );
   };
   return {
-    /** What was asked of the store. */
-    asked: queries,
     get: async (path: string, headers: Record<string, string> = {}) =>
       await send(path, { headers }),
     post: async (
