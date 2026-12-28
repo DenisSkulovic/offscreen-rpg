@@ -462,6 +462,9 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
+      '@offscreen/model-execution':
+        specifier: workspace:*
+        version: link:../../packages/ai/model-execution
       '@offscreen/models':
         specifier: workspace:*
         version: link:../../packages/ai/models

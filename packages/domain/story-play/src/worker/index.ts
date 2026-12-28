@@ -5,8 +5,6 @@ export { createAttemptActivities } from './attempt.activities.js';
 export type { AttemptActivities } from './attempt.activities.js';
 export { createRecoveryActivities } from './recovery.activities.js';
 export type { RecoveryActivities } from './recovery.activities.js';
-export { createIllustrationActivities } from './illustration.activities.js';
-export type { IllustrationActivities } from './illustration.activities.js';
 export {
   STORY_RECOVERY_SCHEDULE_ID,
   StoryWorkflowClient,
