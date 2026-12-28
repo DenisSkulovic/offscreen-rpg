@@ -8,7 +8,7 @@
 ## Purpose
 
 Object Storage keeps large, unchanging bytes in a private S3-compatible bucket, so that a capability can keep them out of its other stores.
-Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which moves large payloads out of workflow history (TP-10 to TP-14, TP-30 to TP-32, TP-37); [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md#required-behavior), which stores, reads and deletes the images of image jobs (IMJ-42, IMJ-52, IMJ-61); the API and Worker composition roots, which build it; and the tests of both packages, through the test double.
+Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which moves large payloads out of workflow history (TP-10 to TP-14, TP-31, TP-32, TP-37); [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md#required-behavior), which stores, reads and deletes the images of image jobs (IMJ-42, IMJ-52, IMJ-61); the API and Worker composition roots, which build it; and the tests of both packages, through the test double.
 
 ## Promises
 
@@ -100,7 +100,7 @@ Constrained by [keys are opaque, server-generated and prefixed by capability](..
 
 ### Write once
 
-Constrained by write-once objects in the [stack rule](../../../.agents/rules/stack-server.md#object-storage). Temporal Payloads accepts an object that already exists under its content-addressed key (TP-30).
+Constrained by write-once objects in the [stack rule](../../../.agents/rules/stack-server.md#object-storage).
 
 - **OBJ-10** When no object exists under the key, `putIfAbsent(key, bytes, contentType)` stores exactly those bytes with that content type and returns `written`. (for OBJ-P1)
 - **OBJ-11** When an object already exists under the key, the call returns `already-exists` and the stored object is unchanged.
