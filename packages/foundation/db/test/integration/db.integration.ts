@@ -1164,11 +1164,11 @@ test('DB-71 DB-81 a commit that the server refuses or rolls back is refused, and
 });
 
 test.each([
-  { name: 'gets no answer', end: false },
-  { name: 'ends the connection', end: true },
+  { name: 'gets no answer', end: false, code: 'NO_ANSWER' },
+  { name: 'ends the connection', end: true, code: 'CONNECTION_LOST' },
 ])(
-  'DB-71 DB-83 a commit that the server stored and that $name is unanswered',
-  async ({ end }) => {
+  'DB-71 DB-80 DB-83 a commit that the server stored and that $name is unanswered',
+  async ({ end, code }) => {
     const f = await provision();
     await noteTable(f.target.connectionString);
     const proxy = await stallableProxy(f.target.connectionString, {
@@ -1185,7 +1185,7 @@ test.each([
     try {
       assert.deepEqual(
         await failureOf(database.db.transaction((tx) => addNote(tx, 1))),
-        { kind: 'unanswered' },
+        { kind: 'unanswered', code },
       );
       await withClient(f.target.connectionString, async (c) => {
         const { rows } = await c.query(`
@@ -1254,7 +1254,7 @@ test('DB-71 DB-83 a connection that the server or the network ends is unanswered
           await new Promise((r) => setTimeout(r, 300));
         }),
       ),
-      { kind: 'unanswered' },
+      { kind: 'unanswered', code: 'CONNECTION_LOST' },
     );
   } finally {
     await cut.close();

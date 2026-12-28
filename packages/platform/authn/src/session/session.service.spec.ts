@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import {
   CONFIG,
   FAILED_SESSION_READ,
+  makeFailingReads,
   makeServices,
   makeSessionCookie,
 } from '../../test/fixtures/instance.js';
@@ -31,6 +32,19 @@ const SIGN_OUT_UNAVAILABLE = {
     message: 'Sign-out could not be confirmed',
   },
 };
+
+/** A failure as the driver gives one: words that can name a person, and a code. */
+const PRIVATE_WORDS = 'no row for ada@example.com with secret-token';
+
+/** An error as db throws one: private words, its code, and what it wraps. */
+function coded(code: string, cause?: Error): Error {
+  return Object.assign(new Error(PRIVATE_WORDS, { cause }), { code });
+}
+
+/** What the server said, which carries its severity beside the code. */
+function said(code: string, severity = 'ERROR'): Error {
+  return Object.assign(coded(code), { severity });
+}
 
 type Api = SessionSource['api'];
 
@@ -134,6 +148,53 @@ test('AN-19 a store that cannot answer is unavailable', async () => {
   );
 
   expect(resolution).toStrictEqual({ kind: 'unavailable' });
+});
+
+test.each([
+  { failure: 'a refused statement', error: said('42501'), code: '42501' },
+  {
+    failure: 'a server with too many connections',
+    error: coded('NO_CONNECTION', said('53300', 'FATAL')),
+    code: '53300',
+  },
+  {
+    failure: 'a refused socket',
+    error: coded('NO_CONNECTION', coded('ECONNREFUSED')),
+    code: 'no_connection',
+  },
+  {
+    failure: 'a lost connection',
+    error: coded('CONNECTION_LOST'),
+    code: 'CONNECTION_LOST',
+  },
+  { failure: 'no answer', error: coded('NO_ANSWER'), code: 'NO_ANSWER' },
+  {
+    failure: 'a failure that is not the database’s',
+    error: coded('ERR_OTHER'),
+    code: 'unknown',
+  },
+])(
+  'AN-108 $failure that makes a read unavailable is one warning with $code and nothing else',
+  async ({ error, code }) => {
+    const { sessions, warnings } = makeFailingReads(error);
+
+    await sessions.resolveSession(new Headers({ cookie: makeSessionCookie() }));
+
+    expect(warnings).toStrictEqual([[{ code }, 'session not read']]);
+  },
+);
+
+test('AN-108 a sign-out refused because its session was not read is the same warning', async () => {
+  const { auth, warnings } = makeFailingReads(said('57P01', 'FATAL'));
+  const headers = new Headers({
+    origin: CONFIG.origin,
+    cookie: makeSessionCookie(),
+  });
+
+  await expect(auth.api.signOut({ headers })).rejects.toMatchObject(
+    SIGN_OUT_UNAVAILABLE,
+  );
+  expect(warnings).toStrictEqual([[{ code: '57P01' }, 'session not read']]);
 });
 
 test.each([
