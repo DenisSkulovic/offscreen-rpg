@@ -122,3 +122,14 @@ test.each([
 ])('MOD-143 the endpoint %s is refused', (endpoint) => {
   expect(accepts({ endpoint })).toBe(false);
 });
+
+test.each([
+  'https://user@provider.invalid/v1/chat/completions',
+  'https://user:password@provider.invalid/v1/chat/completions',
+  'https://:password@provider.invalid/v1/chat/completions',
+  'https://provider.invalid/v1/chat/completions?key=1',
+  'https://provider.invalid/v1/chat/completions?next=/chat/completions',
+  'https://provider.invalid/v1/chat/completions#/chat/completions',
+])('MOD-187 the endpoint %s is refused', (endpoint) => {
+  expect(accepts({ endpoint })).toBe(false);
+});

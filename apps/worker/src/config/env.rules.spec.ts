@@ -366,3 +366,17 @@ test('SP-259 WRK-71 a drain deadline above the longest try of a step is accepted
 });
 
 test.todo('WRK-81 a process without a named deployment is refused');
+
+test('WRK-51 MOD-187 a writer route whose address holds a password is refused by name, without the address or the password', () => {
+  const endpoint =
+    'https://user:secret-canary@address-canary.invalid/v1/chat/completions';
+  assert.equal(
+    refusal({
+      ...env,
+      WRITER_ROUTES: JSON.stringify({
+        scripted: { ...scriptedWriterRoute, endpoint },
+      }),
+    }),
+    invalid('WRITER_ROUTES'),
+  );
+});
