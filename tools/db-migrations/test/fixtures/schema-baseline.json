@@ -1,6 +1,6 @@
 {
-  "id": "74f8f41b-ce92-4720-9bae-6078650d0985",
-  "prevId": "da266ad0-5ea9-4c4a-8313-5863f173e55f",
+  "id": "e466eb9e-7bbe-4a7a-9278-a5c87223bab9",
+  "prevId": "07fe84bb-c684-4e9e-ac33-e045e6adaec2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1875,12 +1875,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "result_digest": {
-          "name": "result_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "evidence": {
           "name": "evidence",
           "type": "jsonb",
@@ -1965,10 +1959,6 @@
         "model_call_state_check": {
           "name": "model_call_state_check",
           "value": "state in ('recorded','reserved','authorized','accepted','settled','released')"
-        },
-        "model_call_result_digest_check": {
-          "name": "model_call_result_digest_check",
-          "value": "result_digest is null or result_digest ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false
@@ -2154,18 +2144,6 @@
           "name": "id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "route": {
-          "name": "route",
-          "type": "text",
-          "primaryKey": false,
           "notNull": true
         },
         "created_at": {

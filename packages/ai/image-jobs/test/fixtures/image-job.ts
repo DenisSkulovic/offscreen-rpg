@@ -62,7 +62,7 @@ function jobStatements(tables: Tables): ExpectedStatement[] {
     on(/^update "model_image_job" set "request_id" .*"request_id" is null/, [
       JOB,
     ]),
-    on('insert into "model_image_job_disposal"', ['scripted']),
+    on('insert into "model_image_job_disposal"', []),
     on(
       `update "model_image_job_disposal" set "attempted_at" = clock_timestamp() ${disposal}1`,
       [JOB],
@@ -101,7 +101,7 @@ type Values = Record<string, unknown>;
 
 /** A statement that reads the rows of a table by something else than their identity. */
 export const listing = (
-  statement: string,
+  statement: ExpectedStatement['statement'],
   values: readonly unknown[],
   rows: readonly Values[],
 ): ExpectedStatement => ({ statement, values, answer: storedRows(rows) });

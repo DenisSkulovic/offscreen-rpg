@@ -13,8 +13,11 @@ import { storedText } from '@offscreen/text-versioning/db';
 import { collectionEdition } from './edition.table.js';
 import { inList, tsvector } from './columns.table.js';
 
-/** Maximum UTF-8 size of one document body (LIB-E2-D1). */
-export const MAX_BODY_BYTES = 8_388_608;
+/**
+ * DC-170: the largest UTF-8 size of a body that may stand stored. More was once admitted than a
+ * write admits now (DC-84), so readers of stored bodies are bound by this.
+ */
+export const MAX_STORED_BODY_BYTES = 8_388_608;
 
 export const INDEXED_EDITION_MODES = ['eager', 'on-demand'] as const;
 
@@ -39,7 +42,7 @@ export const collectionSearchText = pgTable(
     }).onDelete('restrict'),
     check(
       'collection_search_text_utf8_bytes_check',
-      sql`utf8_bytes between 0 and ${sql.raw(String(MAX_BODY_BYTES))} and utf8_bytes = octet_length(text)`,
+      sql`utf8_bytes between 0 and ${sql.raw(String(MAX_STORED_BODY_BYTES))} and utf8_bytes = octet_length(text)`,
     ),
     // Substring/grep support (RET E2); requires the pg_trgm extension.
     index('collection_search_text_trgm_idx').using(

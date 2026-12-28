@@ -45,16 +45,9 @@ export class ImageJobRepository {
   }
 
   /** The listed jobs that have a provider request id. */
-  findReached(
-    tx: Tx,
-    jobIds: readonly string[],
-  ): Promise<{ id: string; requestId: string | null; route: string }[]> {
+  findReached(tx: Tx, jobIds: readonly string[]): Promise<{ id: string }[]> {
     return tx
-      .select({
-        id: modelImageJob.id,
-        requestId: modelImageJob.requestId,
-        route: modelImageJob.route,
-      })
+      .select({ id: modelImageJob.id })
       .from(modelImageJob)
       .where(
         and(
@@ -144,13 +137,10 @@ export class ImageJobRepository {
    * Queuing again is one disposal, and re-arms it: its last attempt is cleared, so a late store is
    * reached by the next drain (IMJ-62).
    */
-  async queueDisposal(
-    tx: Tx,
-    job: { id: string; requestId: string; route: string },
-  ): Promise<void> {
+  async queueDisposal(tx: Tx, jobId: string): Promise<void> {
     await tx
       .insert(modelImageJobDisposal)
-      .values(job)
+      .values({ id: jobId })
       .onConflictDoUpdate({
         target: modelImageJobDisposal.id,
         set: { attemptedAt: null },
@@ -168,8 +158,13 @@ export class ImageJobRepository {
   /** The longest waiting since their last attempt first, since queueing for one never attempted. */
   listWaitingDisposals(limit: number): Promise<ImageJobDisposalRow[]> {
     return this.db
-      .select()
+      .select({
+        id: modelImageJobDisposal.id,
+        requestId: modelImageJob.requestId,
+        route: modelImageJob.route,
+      })
       .from(modelImageJobDisposal)
+      .innerJoin(modelImageJob, eq(modelImageJob.id, modelImageJobDisposal.id))
       .orderBy(
         asc(
           sql`coalesce(${modelImageJobDisposal.attemptedAt}, ${modelImageJobDisposal.createdAt})`,

@@ -13,7 +13,11 @@ import {
   type StartInput,
   type StartState,
 } from '@offscreen/story-play/schemas';
-import { requestJson, type JsonParser } from '@offscreen/web-http';
+import {
+  type JsonParser,
+  requestJson,
+  retryTransientOnce,
+} from '@offscreen/web-http';
 import {
   acknowledgementSchema,
   devCapabilitiesSchema,
@@ -131,6 +135,10 @@ export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
 const START_POLL_MS = 500;
 const START_POLL_MAX_MS = 15_000;
 
+/** Whether a failed read of a start is followed by another (STW-82). */
+export const isPassingFailure = (error: Error | null) =>
+  retryTransientOnce(0, error);
+
 /** How many times each start had been read when it was last not being started. */
 const readsBeforeStart = new WeakMap<object, number>();
 
@@ -138,15 +146,21 @@ const readsBeforeStart = new WeakMap<object, number>();
 function startPollDelay(query: {
   state: QueryState<StartState>;
 }): number | false {
-  const { data, status, dataUpdateCount } = query.state;
-  if (data?.state !== 'being_started') {
-    readsBeforeStart.set(query, dataUpdateCount);
-    return false;
-  }
+  const { data, status, error, dataUpdateCount, errorUpdateCount } =
+    query.state;
+  const answered = dataUpdateCount + errorUpdateCount;
   if (status === 'error') {
+    if (!isPassingFailure(error)) {
+      return false;
+    }
+  } else if (data?.state !== 'being_started') {
+    // A read under way with nothing answered yet says nothing, so the intervals go on growing.
+    if (data) {
+      readsBeforeStart.set(query, answered);
+    }
     return false;
   }
-  const reads = dataUpdateCount - (readsBeforeStart.get(query) ?? 0);
+  const reads = answered - (readsBeforeStart.get(query) ?? 0);
   return Math.min(START_POLL_MAX_MS, START_POLL_MS * 2 ** reads);
 }
 
@@ -166,9 +180,12 @@ export const startStateOptions = (ownerTag: string, clientKey: string) =>
         ),
         signal,
       }),
-    // A start moves while it is watched, and a failed read ends the watching (STW-82).
+    // A start moves while it is watched; a failed read is followed at the next interval (STW-82).
     staleTime: 0,
     retry: false,
+    // Without a connection it fails at once instead of waiting for one (STW-90).
+    networkMode: 'always',
+    refetchOnReconnect: true,
     refetchIntervalInBackground: false,
     refetchInterval: startPollDelay,
   });

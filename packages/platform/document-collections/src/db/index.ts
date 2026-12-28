@@ -20,7 +20,6 @@ export {
 export { collectionDocument, collectionEdition } from './edition.table.js';
 export {
   INDEXED_EDITION_MODES,
-  MAX_BODY_BYTES,
   collectionIndexedEdition,
   collectionSearchChunk,
   collectionSearchText,

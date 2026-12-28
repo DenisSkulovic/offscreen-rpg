@@ -2,7 +2,6 @@
 // image is deleted and the provider confirms (IMJ-41, IMJ-59, IMJ-62).
 import assert from 'node:assert/strict';
 import { it, onTestFinished, vi } from 'vitest';
-import { modelImageJobDisposal } from './db/tables/index.js';
 import {
   JOB,
   delegatingTo,
@@ -10,7 +9,6 @@ import {
   generatorWith,
   listing,
   requestIdOf,
-  rowOf,
   serverOf,
   writes,
   type JobDeps,
@@ -29,16 +27,23 @@ const imagesOf = (deps: JobDeps) =>
 const KEY = `image-jobs/${JOB}`;
 const RECORDED = '2026-06-01T12:00:00.000Z';
 
+/** The queue is read with each job's record, which holds the supplier's number and the route. */
+const WAITING =
+  /from "model_image_job_disposal" inner join "model_image_job" on .* order by/;
+
+/** An entry as that read answers it, last attempted at RECORDED. */
+const waiting = (requestId: string | null) => ({
+  id: JOB,
+  request_id: requestId,
+  route: 'scripted',
+  attempted_at: RECORDED,
+});
+
 /** One queued entry whose last attempt was at RECORDED: the read of up to five finds it. */
-function queueOf(requestId: string) {
-  const entry = rowOf(modelImageJobDisposal, {
-    id: JOB,
-    request_id: requestId,
-    route: 'scripted',
-    attempted_at: RECORDED,
-  });
+function queueOf(requestId: string | null) {
+  const entry = waiting(requestId);
   return serverOf({ model_image_job_disposal: [entry] }, [
-    listing('from "model_image_job_disposal" order by', [5], [entry]),
+    listing(WAITING, [5], [entry]),
   ]);
 }
 
@@ -49,13 +54,14 @@ async function drain(
     stored?: boolean;
     storageFails?: boolean;
     noGenerator?: boolean;
+    noRequestId?: boolean;
     budgetMs?: number;
     signal?: AbortSignal;
   } = {},
 ) {
   const generator = generatorWith({ dispose: options.dispose ?? 'disposed' });
   const requestId = await requestIdOf(generator);
-  const { db, statements } = queueOf(requestId);
+  const { db, statements } = queueOf(options.noRequestId ? null : requestId);
   const deps = depsOf(db, options.noGenerator ? undefined : generator);
   if (options.stored !== false) {
     await deps.storage.putIfAbsent(KEY, new Uint8Array([1]), 'image/png');
@@ -92,11 +98,12 @@ it('IMJ-61: a disposal ends when the image is deleted and the provider confirms 
   assert.equal(removals((await drain({ stored: false })).statements).length, 1);
 });
 
-it('IMJ-61, IMJ-51: a job still in progress, an unavailable provider, no generator or a failing store leave the disposal for the next pass, logging fixed text', async () => {
+it('IMJ-61, IMJ-51: a job still in progress, an unavailable provider, no generator, no request id or a failing store leave the disposal for the next pass, logging fixed text', async () => {
   for (const [options, expected] of [
     [{ dispose: 'not_finished' as const }, 'not_finished'],
     [{ dispose: 'unavailable' as const }, 'unavailable'],
     [{ noGenerator: true }, 'no_generator'],
+    [{ noRequestId: true }, 'no_request_id'],
     [{ storageFails: true }, 'storage_unavailable'],
   ] as const) {
     const run = await drain(options);
@@ -252,16 +259,9 @@ it('IMJ-60: a pass takes no further disposal once its budget is spent', async ()
     [29_999, 2],
     [30_000, 1],
   ] as const) {
-    const entries = [JOB, JOB].map((id) =>
-      rowOf(modelImageJobDisposal, {
-        id,
-        request_id: requestId,
-        route: 'scripted',
-        attempted_at: RECORDED,
-      }),
-    );
+    const entries = [waiting(requestId), waiting(requestId)];
     const { db } = serverOf({ model_image_job_disposal: entries.slice(0, 1) }, [
-      listing('from "model_image_job_disposal" order by', [5], entries),
+      listing(WAITING, [5], entries),
     ]);
     let disposals = 0;
     const deps = depsOf(

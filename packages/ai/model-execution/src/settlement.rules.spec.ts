@@ -35,9 +35,6 @@ it('MEX-70 only an answer or proposals with confirmed cleanup and no cancellatio
   }
 });
 
-const toClosed = (kind: Closed['kind']): Closed =>
-  kind === 'accepted' ? { kind, digest: 'd'.repeat(64) } : { kind };
-
 const settled = (
   done: Closed['kind'],
   over: {
@@ -46,20 +43,17 @@ const settled = (
     cutOff?: boolean;
   } = {},
 ) =>
-  toSettledResult(toClosed(done), {
+  toSettledResult({ kind: done } satisfies Closed, {
     outcome: sentOutcome(),
     cancelled: false,
     cutOff: false,
-    callId: 'call-1',
     resultText: 'text',
     ...over,
   });
 
-it('MEX-16 MEX-73 a committed digest is the accepted result, and an undecided settlement is passed on', () => {
+it('MEX-16 MEX-73 a committed result is the accepted one, and an undecided settlement is passed on', () => {
   assert.deepEqual(settled('accepted'), {
     kind: 'accepted',
-    callId: 'call-1',
-    digest: 'd'.repeat(64),
     resultText: 'text',
   });
   assert.equal(settled('changed'), 'changed');

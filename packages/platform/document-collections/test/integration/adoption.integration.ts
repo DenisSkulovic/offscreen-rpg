@@ -6,6 +6,8 @@ import { test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { createTextStore } from '@offscreen/text-versioning/store';
+import { MAX_STORED_BODY_BYTES } from '../../src/db/search.table.js';
+import { DOCUMENT_LIMITS } from '../../src/schemas/limits.types.js';
 import type { Adopted } from '../../src/collections/adoption/adoption.types.js';
 import type { NotAvailable } from '../../src/operations/operation.types.js';
 import type { GrantResult } from '../../src/collections/collection.types.js';
@@ -29,6 +31,7 @@ import {
   revoke,
   services,
   share,
+  textAt,
   useDatabase,
 } from '../fixtures/collections.js';
 import { inLineForRoot } from '../fixtures/in-line.js';
@@ -179,4 +182,48 @@ test('DC-81 an adoption that finds no decoding capacity fails as busy and leaves
 
   assert.equal((await adopt(id, 1)).kind, 'ok');
   assert.deepEqual(await indexedTexts(id), ['text 1', 'text 2']);
+});
+
+/** Stores as a release did that admitted more: the only way left to make such a body. */
+async function whenMoreWasAdmitted<T>(write: () => Promise<T>): Promise<T> {
+  const { bodyBytes } = DOCUMENT_LIMITS;
+  Object.assign(DOCUMENT_LIMITS, { bodyBytes: MAX_STORED_BODY_BYTES });
+  try {
+    return await write();
+  } finally {
+    Object.assign(DOCUMENT_LIMITS, { bodyBytes });
+  }
+}
+
+test('DC-170 a body stored when more was admitted is read, renamed, adopted and searched as any other', async () => {
+  const body = 'old lantern '.repeat(50_000);
+  const id = await newCollection(store.db);
+  const made = await whenMoreWasAdmitted(() =>
+    commit(store.db, id, [create('a.md', body)]),
+  );
+  const { documentId } = made.at('a.md');
+  assert.equal(await textAt(store.db, refOf(id, 1), documentId), body);
+
+  const renamed = await commit(store.db, id, [
+    change(made.at('a.md'), { path: 'b.md' }),
+  ]);
+  const ref = refOf(id, renamed.edition);
+  assert.equal(await textAt(store.db, ref, documentId), body);
+
+  assert.equal((await adopt(id, renamed.edition)).kind, 'ok');
+  await commit(store.db, id, [
+    change(renamed.at('b.md'), { body: 'a short one' }),
+  ]);
+  assert.equal(await textAt(store.db, ref, documentId), body);
+  const hits = await services.search.searchDocuments(store.db, ref, {
+    query: 'lantern',
+    mode: 'content',
+    limit: 10,
+    authorize: allow,
+  });
+  assert.ok(hits.kind === 'ok');
+  assert.deepEqual(
+    hits.items.map((i) => i.path),
+    ['b.md'],
+  );
 });

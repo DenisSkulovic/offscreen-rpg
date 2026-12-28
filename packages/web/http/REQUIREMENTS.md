@@ -221,7 +221,7 @@ None: a call answers its caller, and a stream carries only hints; what a lost hi
 
 ### Defects to fix
 
-- **Defect:** `keepStreamOpen` opens a connection, and never closes it, when its caller had already left before the start. Neither of its two callers can do that today. Decides: the tech lead, how. Waits: WH-38.
+- **Defect:** `keepStreamOpen` opens a connection, and never closes it, when its caller had already left before the start. None of its callers can do that today. Decides: the tech lead, how. Waits: WH-38.
 
 ### Questions for the owner
 

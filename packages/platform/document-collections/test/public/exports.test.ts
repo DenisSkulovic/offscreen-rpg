@@ -57,7 +57,6 @@ test('DC-97 ./db exposes exactly the declared tables and constants', () => {
     'COLLECTION_MODES',
     'GRANT_ROLES',
     'INDEXED_EDITION_MODES',
-    'MAX_BODY_BYTES',
     'OPERATION_ACTIONS',
     'OPERATION_RESULT_KINDS',
     'collectionDocument',
@@ -80,6 +79,7 @@ test('DC-103 one path is checked and the path and title limits are read without 
     pathBytes: 1024,
     pathSegments: 16,
     titleCharacters: 200,
+    bodyBytes: 524_288,
   });
   expect(pathViolation('characters/keeper.md')).toBe(undefined);
   expect(pathViolation('/a')).toBe('empty_segment');

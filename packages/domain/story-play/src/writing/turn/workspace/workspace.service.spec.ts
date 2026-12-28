@@ -138,7 +138,7 @@ it('SP-193 a write past the file limit or the size limit writes nothing', async 
   await assert.rejects(
     full.workspace.prepare(
       { storyId: 'story', path: 'big' },
-      'x'.repeat(8 * 1024 * 1024 + 1),
+      'x'.repeat(512 * 1024 + 1),
       undefined,
     ),
     { code: 'file-too-large' },
@@ -186,7 +186,7 @@ it('SP-193 the last file and the last byte within the limits are taken', async (
   assert.deepEqual(done.at(-1), 'revision new');
   const change = await workspace.prepare(
     { storyId: 'story', path: 'big' },
-    'x'.repeat(8 * 1024 * 1024),
+    'x'.repeat(512 * 1024),
     undefined,
   );
   assert.equal(change.path, 'big');

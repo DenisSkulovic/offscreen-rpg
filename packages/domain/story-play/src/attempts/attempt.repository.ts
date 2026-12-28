@@ -118,8 +118,8 @@ export class AttemptRepository {
   }
 
   /** Stores the proposal and seals a running attempt that nobody asked to cancel; false if it was not. */
-  async seal(attemptId: string, proposal: Proposal): Promise<boolean> {
-    const [sealed] = await this.db
+  async seal(tx: Tx, attemptId: string, proposal: Proposal): Promise<boolean> {
+    const [sealed] = await tx
       .update(storyAttempt)
       .set({
         state: 'sealed',

@@ -317,11 +317,9 @@ export class CallBudgetService {
     }
     // An earlier try may have committed this very result with its answer lost (MEX-110).
     const standing = await this.rows.find(input, tx);
-    if (
-      standing?.state === 'accepted' &&
-      standing.resultDigest === prepared.digest
-    ) {
-      return { kind: 'accepted', digest: prepared.digest };
+    // Only the run that sent the call accepts it, so an accepted row holds this very result.
+    if (standing?.state === 'accepted') {
+      return { kind: 'accepted' };
     }
     const resultTextId = await this.texts.putText(tx, input.scope.id, prepared);
     if (resultTextId === undefined) {
@@ -331,12 +329,9 @@ export class CallBudgetService {
     const moved = await this.rows.moveState(tx, row, 'authorized', {
       state: 'accepted',
       resultTextId,
-      resultDigest: prepared.digest,
       evidence,
     });
-    return moved
-      ? { kind: 'accepted', digest: prepared.digest }
-      : { kind: 'changed' };
+    return { kind: moved ? 'accepted' : 'changed' };
   }
 
   /** The calls still open; all calls of the operation must be of the scope. */

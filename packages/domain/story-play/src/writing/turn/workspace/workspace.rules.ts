@@ -1,18 +1,18 @@
 import { LocalToolRefusal } from '@offscreen/agents/composition';
+import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import { WorkspaceRefusal } from './workspace.errors.js';
 import type { Change, CurrentFile } from './workspace.types.js';
 
-/** SP-193: a workspace holds at most 512 files and 8 MiB per file. */
+/** SP-193: a workspace holds at most 512 files, each no larger than a document may be written. */
 export const MAX_WORKSPACE_FILES = 512;
-export const MAX_WORKSPACE_FILE_BYTES = 8 * 1024 * 1024;
+export const MAX_WORKSPACE_FILE_BYTES = DOCUMENT_LIMITS.bodyBytes;
 
 /** SP-285: what to do about each refusal of the workspace. */
 const WHAT_TO_DO = {
   'workspace-closed': undefined,
   'too-many-files':
     'The workspace holds no more files; change or delete one instead of adding one.',
-  'file-too-large':
-    'The file would be too large; keep less in it, or split it into several files.',
+  'file-too-large': `The file would be too large: a file holds at most ${String(MAX_WORKSPACE_FILE_BYTES)} bytes of UTF-8. Keep less in it, or split it into several files.`,
   unsupported:
     'The workspace cannot do that. delete takes one file, and a directory goes away with its last file; change files with write_file, edit_file, move_file or delete.',
 } as const;

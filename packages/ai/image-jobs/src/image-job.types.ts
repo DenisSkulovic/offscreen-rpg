@@ -1,10 +1,7 @@
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
 import type { Tx } from '@offscreen/db';
 import type { AttemptView, FinanceLock } from '@offscreen/usage/composition';
-import type {
-  modelImageJob,
-  modelImageJobDisposal,
-} from './db/tables/index.js';
+import type { modelImageJob } from './db/tables/index.js';
 import type { ImageJobFailure } from './db/image-job-failure.types.js';
 import type { JobNoticeState } from './job-notice.state.js';
 
@@ -38,7 +35,12 @@ export type ImageGenerators = Readonly<Partial<Record<string, ImageGenerator>>>;
 
 export type ImageJobRow = typeof modelImageJob.$inferSelect;
 
-export type ImageJobDisposalRow = typeof modelImageJobDisposal.$inferSelect;
+/** A queued disposal with what its job's record holds of the provider. */
+export interface ImageJobDisposalRow {
+  readonly id: string;
+  readonly requestId: string | null;
+  readonly route: string;
+}
 
 /**
  * What the Workflow does next (IMJ-24); the provider's image URL never travels through it. The

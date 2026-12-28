@@ -1,8 +1,12 @@
 import { http, HttpResponse } from 'msw';
-import { QueryClient } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryObserver,
+} from '@tanstack/react-query';
 import { ApiError } from '@offscreen/web-http';
 import type { StartState } from '@offscreen/story-play/schemas';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { accepted, id, OWNER_TAG, recordRequests } from '../test/fixtures/api';
 import { server } from '../test/server';
 import {
@@ -45,15 +49,37 @@ describe('the start state read', () => {
     ).toBe(false);
   });
 
-  // Not built: a failed read ends the watching.
-  it.fails(
-    'STW-82 goes on at the next interval after a read that failed for a passing reason',
-    () => {
-      const writing: StartState = { state: 'being_started', storyId: id(3) };
+  it.each([
+    ['being written', { state: 'being_started', storyId: id(3) }],
+    ['failed before its retry', { state: 'failed', storyId: id(3) }],
+  ] as const)(
+    'STW-82 goes on after a read that failed for a passing reason, its start last %s',
+    (_name, state) => {
       const failure = new ApiError(503, 'unavailable');
-      expect(intervalAfter(1, writing, failure)).toBe(1_000);
+      expect(intervalAfter(1, state, failure)).toBeGreaterThanOrEqual(500);
     },
   );
+
+  it('STW-82 STW-26 backs off over failed reads of a start never answered', async () => {
+    server.use(
+      http.get('*/api/stories/starts/:clientKey', () => HttpResponse.error()),
+    );
+    const queries = new QueryClient();
+    const options = startStateOptions(OWNER_TAG, id(9));
+    const intervalAfterFailure = async () => {
+      await queries.query(options).catch(() => undefined);
+      const query = queries
+        .getQueryCache()
+        .find({ queryKey: options.queryKey });
+      const { refetchInterval } = options;
+      if (!query || typeof refetchInterval !== 'function') {
+        throw new Error('expected a cached start and a computed interval');
+      }
+      return Reflect.apply(refetchInterval, undefined, [query]) as unknown;
+    };
+    expect(await intervalAfterFailure()).toBe(1_000);
+    expect(await intervalAfterFailure()).toBe(2_000);
+  });
 
   it('STW-82 a refused read is not followed by another', () => {
     const writing: StartState = { state: 'being_started', storyId: id(3) };
@@ -83,6 +109,37 @@ it('STW-26 begins its intervals again when a failed start is being written once 
     false,
   ]);
   expect([writing, writing].map(intervalOnce)).toEqual([1_000, 2_000]);
+});
+
+it('STW-26 reads a start once more when the connection is back', async () => {
+  const asked = recordRequests();
+  server.use(
+    http.get('*/api/stories/starts/:clientKey', () =>
+      HttpResponse.json({ state: 'not_found' }),
+    ),
+  );
+  const queries = new QueryClient();
+  queries.mount();
+  const stop = new QueryObserver(
+    queries,
+    startStateOptions(OWNER_TAG, id(9)),
+  ).subscribe(() => undefined);
+  try {
+    await vi.waitFor(() => {
+      expect(queries.isFetching()).toBe(0);
+      expect(asked).toHaveLength(1);
+    });
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await vi.waitFor(() => {
+      expect(queries.isFetching()).toBe(0);
+      expect(asked).toHaveLength(2);
+    });
+  } finally {
+    onlineManager.setOnline(true);
+    stop();
+    queries.unmount();
+  }
 });
 
 describe('the addresses of the reads', () => {

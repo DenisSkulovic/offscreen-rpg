@@ -49,7 +49,7 @@ Three services, because a call, its money and the later correction of an estimat
 
 | Service                     | Responsible for                                                                                      | Statements                                                                                                                                                                                        | May call            | Not its job                                  |
 | --------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------- |
-| `ModelCallService`          | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-4, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-77, MEX-79 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
+| `ModelCallService`          | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-3, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-77, MEX-79 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
 | `CallBudgetService`         | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-20, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-210 to MEX-214                                         | none                | Sending anything                             |
 | `CostReconciliationService` | Correcting estimated costs later                                                                     | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128                                                                                                                                          | none                | Open calls                                   |
 
@@ -117,7 +117,6 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 
 **Dispatch.** Constrained by [dispatch](../../../docs/system/financial-integrity.md#required-behavior).
 
-- **MEX-4** The request is serialized twice, and a call is sent only when both serializations are byte-identical; otherwise it fails as `model_failure` before any reservation. (no reason found)
 - **MEX-5** A call reserves the consumer's quote for the exact wire within the operation's allocation for its route. (for MEX-P2)
 - **MEX-97** A replay of an earlier reservation verifies it and never reserves again.
   Without it, money would be held twice for one send, or held for another request than the one sent. (for MEX-P2)
@@ -134,8 +133,10 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-104** If an authorization is refused as `frozen`, the reservation is released in that transaction and the call fails as `paused`. (for MEX-P2, MEX-P5)
 - **MEX-105** The consumer's `admit` returns false when its subject no longer exists. (inspection)
   Without it, a call could go out for something that was erased. (for MEX-P2, MEX-P7)
-- **MEX-190** The consumer's `admit` only reads and makes no Usage call. (inspection) (no reason found)
-- **MEX-8** A call is sent at most once per authorization, through Models with a one-use permit bound to the sha256 of the exact wire. (for MEX-P1, MEX-P2)
+- **MEX-190** The consumer's `admit` only reads and makes no Usage call. (inspection)
+  Without it, a Usage change from inside would hold the platform's one finance lock for a second and then be refused `busy` (USG-48), and a write would be committed with an unrelated release. (for MEX-P2, MEX-P11)
+- **MEX-8** A call is sent at most once per authorization, through Models with a one-use permit bound to the sha256 of the exact wire.
+  A request whose bytes are not those priced in this run is not sent, and its reservation is released. (for MEX-P1, MEX-P2)
 - **MEX-106** Every stop before the send (deadline, cancellation, a refused authorization) leaves the call unsent and releases its reservation exactly once; a refused input (MEX-206) releases nothing. (for MEX-P2)
 - **MEX-107** A release counts as done only when Usage acknowledges it.
   Without it, a call would be reported as over while its money stays held. (for MEX-P2, MEX-P5)
@@ -307,7 +308,8 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 - **MEX-54** A call that `settleOpenCalls` later resolves is one span `resolve model call` of the same scope, with the consumer's `traceAttributes`, `offscreen.model_call.step`, `offscreen.model_call.settlement` (`settled` or `released`), `offscreen.usage.cost_known` and, where Usage holds a cost, `offscreen.usage.cost_usd` and `gen_ai.response.id`. (for MEX-P9)
 - **MEX-188** The spans of MEX-53 and MEX-54 carry no attribute the development collector does not declare, since it drops the whole span for one ([OBG-4](../../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior)). (inspection) (for MEX-P9)
 - **MEX-57** A pass that claimed attempts of a supplier is one span `reconcile costs` of the same scope, with `gen_ai.provider.name` and the number of attempts `offscreen.reconciliation.claimed`, `.corrected`, `.unchanged` (the cost was reported already), `.postponed`, `.ended` and `.failed`. (for MEX-P9)
-- **MEX-127** A pass that found no attempt due writes no span. (no reason found)
+- **MEX-127** A pass that found no attempt due writes no span.
+  Without it, every run of a consumer's schedule would leave a span about nothing, and the passes that corrected a cost would be lost among them. (for MEX-P9)
 - **MEX-128** A corrected cost above the reservation, a cost that contradicts one already reported, a cost that Usage refuses, a record of another model or host and a failed row are each logged with the attempt's id and a fixed text, never a record or an error's own text. (for MEX-P8, MEX-P9)
 
 ## Not required
@@ -325,9 +327,7 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 ### For the tech lead to find out
 
 - **Needs clarification:** is the price list to be kept with each cost? It goes with every settlement and was meant for working out a cost again; nothing was found that reads it, and [Usage](../../commerce/usage/REQUIREMENTS.md#open-questions) asks the same. Choices: keep it, so that an old cost can be explained and corrected when a price was wrong, or stop recording it. Recommended: keep it; it is a few numbers, and an estimate is worked out from them. Decides: the tech lead, once for both sets. Waits: MEX-66, USG-153.
-- **Needs clarification:** may the second serialization of every request go? The permit already refuses any bytes but those the money was held for (MEX-8), and [Models](../models/REQUIREMENTS.md) promises the same bytes for the same request (MOD-48). Without MEX-4 such a call would be reserved, refused at the send and released. Recommended: remove it. Decides: the tech lead. Waits: MEX-4.
 - **Needs clarification:** when do the records of calls go? They hold no private text, but they belong to the money records of Usage and are to go with them, not before; nothing removes them today. How long private content and payment records stay is for [privacy and data](../../../docs/product/policies/privacy-and-data.md) to say; whether what was spent on models counts as a payment record is a question for [Usage](../../commerce/usage/REQUIREMENTS.md). Decides: the tech lead. Waits: MEX-25.
-- **Needs clarification:** what goes wrong without these two, which were found in the code without a reason? The consumer's check may only read, and a pass with nothing to correct leaves no trace. Recommended: find the reason, or remove the statement and leave the matter to the code. Decides: the tech lead. Waits: MEX-190, MEX-127.
 - **Needs clarification:** which tests are to prove two statements that no test reaches? No test tries a call record without its Usage operation or attempt (MEX-178, by inspection), and the answers in the tests carry no token counts, so MEX-192 rests on the answer being stored whole. Recommended: a case for MEX-192; the schema shows the keys of MEX-178. Decides: the tech lead. Waits: MEX-178, MEX-192.
 - **Needs clarification:** what does running a released call again do? MEX-62 lets it be sent under a new reservation, as the build does, and MEX-75 says that the replay answers `released`, which happens only when the same run found the call released. The set also does not say that a reservation which no longer matches ends in `held`. Recommended: say both plainly. Decides: the tech lead. Waits: MEX-97, MEX-62, MEX-75.
 - **Needs clarification:** what may be lost of a cancelled answer? Only its proposed tool calls are handed back, not a text, and a crash just after the settlement loses them too ([README](README.md#known-gaps)), so that nobody records that they never ran. Decides: the tech lead. Waits: MEX-72.
