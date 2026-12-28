@@ -3,7 +3,8 @@
 # host environment, so ambient app, cloud, Docker, Compose or TLS variables can neither leak into a
 # role nor override this checkout's configuration. There is no caller-controlled bypass marker.
 #   setup <docker-context> <web-port> <api-port> <postgres-port>   create this checkout's configuration and host identity
-#   host-identity   create the host identity for a checkout upgraded by hand to the four-port shape
+#   host-identity   renew this checkout's expired API certificate, or create the host identity for a
+#                   checkout upgraded by hand to the four-port shape
 #   db | stop       start / stop this checkout's PostgreSQL (data is kept)
 #   up | stop-all | status   start, stop or show every backing service set up in this checkout
 #   migrate         apply database migrations explicitly (never automatic)

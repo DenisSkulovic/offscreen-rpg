@@ -40,6 +40,28 @@ ensure_object_storage_bucket() {
   refuse "object storage bucket create failed"
 }
 
+# Why the configuration module refuses, from its own error lines alone: what it prints on success
+# holds secrets and goes nowhere here.
+config_reason() {
+  { own_node "$ROOT/infra/development/config.ts" emit "$@" 2>&1 >/dev/null || true; } \
+    | sed -n 's/^dev config: //p'
+}
+
+# Whether setup never ran here, the only case in which it can run at all.
+nothing_set_up() {
+  local name
+  for name in .env.compose .env.postgres .env.api .env.migrate .env.web .offscreen-dev-runtime/host-tls; do
+    [ ! -e "$ROOT/$name" ] && [ ! -L "$ROOT/$name" ] || return 1
+  done
+}
+
+refuse_configuration() {
+  ! nothing_set_up \
+    || refuse "this checkout is not set up (.env.compose is missing); run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>"
+  local role="$1"
+  refuse "configuration for '$role' is not in order: $(config_reason "$@")"
+}
+
 # Export one validated role (requires the success sentinel from the config module). An optional second
 # argument "admit" asks the module for its start-time collision checks.
 load_role() {
@@ -51,14 +73,7 @@ load_role() {
     mapfile -d '' -t entries < <(own_node "$ROOT/infra/development/config.ts" emit "${emit_args[@]}" 2>/dev/null || true)
   fi
   if [ "${#entries[@]}" -eq 0 ] || [ "${entries[${#entries[@]}-1]}" != OFFSCREEN_CONFIG_OK ]; then
-    case "$1" in
-      redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
-      temporal*) refuse "Temporal configuration is invalid or inconsistent; see infra/development/README.md" ;;
-      observability*) refuse "Observability configuration is invalid or inconsistent; see infra/development/README.md" ;;
-      phoenix*) refuse "Phoenix configuration is invalid or inconsistent; see infra/development/README.md" ;;
-      admin) refuse "local Admin profile .env.admin is invalid or inconsistent; see infra/development/README.md" ;;
-      *) refuse "configuration for '$1' is missing or invalid; run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>" ;;
-    esac
+    refuse_configuration "${emit_args[@]}"
   fi
   unset "entries[${#entries[@]}-1]"
   for entry in "${entries[@]}"; do export "${entry%%=*}=${entry#*=}"; done
@@ -197,20 +212,30 @@ if (intended.length > 0 && !verifyBindMounts(reported, intended.map((rel) => roo
 console.log(String(c.status) + " " + String(c.health?.Status ?? "none"));
 '
 
+refuse_silent_docker() {
+  refuse "Docker does not answer. Start Docker Desktop (on Linux: sudo systemctl start docker), wait until 'docker ps' works, then run the command again."
+}
+
 # Prints "absent" or "present <status> <health>" for this checkout's owned service ("postgres" or
 # "redis" or "temporal"); refuses (never repairs, adopts or deletes) anything foreign, ambiguous or unreadable.
 # Needs DOCKER_CONTEXT and COMPOSE_PROJECT_NAME; metadata projections only.
 # Refuses when the selected Docker context is not a verified local engine socket.
 verify_local_docker_context() {
-  local ctx_out host skip_tls
+  local ctx_out host skip_tls answer
+  command -v docker >/dev/null \
+    || refuse "the docker command was not found. Start Docker Desktop, or install Docker, then run the command again."
+  # Under WSL a stopped Docker Desktop can leave a command of that name that only says it is missing.
+  timeout --kill-after=5 15 docker --version >/dev/null 2>&1 || refuse_silent_docker
   ctx_out="$(timeout --kill-after=5 15 docker context inspect "$DOCKER_CONTEXT" \
     --format '{{.Endpoints.docker.Host}}|{{.Endpoints.docker.SkipTLSVerify}}' 2>/dev/null)" \
-    || refuse "Docker context '$DOCKER_CONTEXT' is unreadable"
+    || refuse "Docker has no readable context under the name in DOCKER_CONTEXT of .env.compose; list them with: docker context ls"
   host="${ctx_out%|*}"
   skip_tls="${ctx_out##*|}"
   if ! [[ "$host" =~ ^unix:///[^[:space:]]+$ ]]; then
-    own_node "$ROOT/infra/development/docker-engine.ts" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
-      || refuse "Docker context must use a local unix socket"
+    answer="$(own_node "$ROOT/infra/development/docker-engine.ts" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" 2>&1 >/dev/null)" || {
+      [[ "$answer" != *"refuse engine-silent"* ]] || refuse_silent_docker
+      refuse "DOCKER_CONTEXT in .env.compose names an engine that is not this computer's; use a local unix socket, or Docker Desktop's desktop-linux"
+    }
   fi
 }
 
@@ -227,9 +252,9 @@ resource_state() {
   verify_local_docker_context
   ids_label="$(dk ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
     --filter "label=com.docker.compose.service=$service" --format '{{.ID}}' 2>/dev/null)" \
-    || refuse "Docker is not reachable through the selected context"
+    || refuse_silent_docker
   ids_name="$(dk container ls -a --filter "name=^/${COMPOSE_PROJECT_NAME}-${service}-1\$" --format '{{.ID}}' 2>/dev/null)" \
-    || refuse "Docker is not reachable through the selected context"
+    || refuse_silent_docker
   ids_label="$(single_id "$ids_label" "$what")"
   ids_name="$(single_id "$ids_name" "$what")"
   [ "$ids_label" = "$ids_name" ] || refuse "conflicting $what containers for this checkout"
@@ -313,11 +338,17 @@ phoenix_compose() {
     --project-directory "$ROOT" --env-file "$ROOT/.env.phoenix.ports" -f "$ROOT/compose.phoenix.yaml" "$@"
 }
 
+# Asked only after the members could not be read: a unix socket's context reads without its engine.
+refuse_unconfirmed() {
+  dk version >/dev/null 2>&1 || refuse_silent_docker
+  refuse "$1 was not confirmed as this checkout's"
+}
+
 # One `<member> <status> <health>` line per member; refuses a service created from another directory.
 phoenix_members() {
   NODE_COMPILE_CACHE="$COMPILE_CACHE" timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.ts" "$ROOT" "$DOCKER_CONTEXT" \
     "${COMPOSE_PROJECT_NAME}-phoenix" phoenix haproxy \
-    || refuse "Phoenix service was not confirmed as this checkout's"
+    || refuse_unconfirmed "Phoenix service"
 }
 
 phoenix_ready() {
@@ -405,10 +436,10 @@ all_services() {
 state_word() {
   local state
   case "$1" in
-    postgres) state="$(db_state 2>/dev/null)" ;;
-    observability) state="$( (observability_roles; observability_members) 2>/dev/null)" ;;
-    phoenix) state="$( (phoenix_roles; phoenix_members) 2>/dev/null)" ;;
-    *) state="$(service_state "$1" 2>/dev/null)" ;;
+    postgres) state="$(db_state)" ;;
+    observability) state="$(observability_roles; observability_members)" ;;
+    phoenix) state="$(phoenix_roles; phoenix_members)" ;;
+    *) state="$(service_state "$1")" ;;
   esac || { echo unknown; return; }
   if [ -z "$state" ] || grep -qv ' running ' <<<"$state"; then
     echo stopped
@@ -420,10 +451,14 @@ state_word() {
 }
 
 services_status() {
-  local service
+  local service reasons
+  reasons="$(mktemp)"
   for service in postgres "${OPTIONAL_SERVICES[@]}"; do
-    if is_set_up "$service"; then service_line "$service" "$(state_word "$service")"; else service_line "$service" 'not set up'; fi
+    if is_set_up "$service"; then service_line "$service" "$(state_word "$service" 2>>"$reasons")"; else service_line "$service" 'not set up'; fi
   done
+  # Why any of them is unknown, each reason once (DEV-49).
+  { grep '^dev: ' "$reasons" || true; } | sort -u >&2
+  rm -f "$reasons"
 }
 
 # Looking at the data (DEV-22 to DEV-25, DEV-38): the login game_viewer can change nothing. Its password goes to the
@@ -496,7 +531,7 @@ observability_roles() {
 observability_members() {
   NODE_COMPILE_CACHE="$COMPILE_CACHE" timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.ts" "$ROOT" "$DOCKER_CONTEXT" \
     "$COMPOSE_PROJECT_NAME" "${OBS_MEMBERS[@]}" \
-    || refuse "observability group was not confirmed as this checkout's"
+    || refuse_unconfirmed "observability group"
 }
 
 observability_compose() {
@@ -595,7 +630,7 @@ agent_tracing_projection() {
   else
     mapfile -d '' -t entries < <(own_node "$ROOT/infra/development/config.ts" emit agentTracingClient 2>/dev/null)
     if [ "${#entries[@]}" -ne 3 ] || [ "${entries[2]}" != OFFSCREEN_CONFIG_OK ]; then
-      reason='.env.phoenix.ingest is invalid'
+      reason=".env.phoenix.ingest is invalid: $(config_reason agentTracingClient)"
     elif ! answer="$(PHOENIX_API_KEY="${entries[1]#*=}" own_node "$PHOENIX_HELPER" accepts "$port" 2>/dev/null)"; then
       case "$answer" in
         refused) reason='Phoenix refused the key in .env.phoenix.ingest; save a current system key there' ;;
@@ -661,8 +696,13 @@ forward_stripe_events() {
 
 run_dev_apps() {
   local apps=(--filter=@offscreen/api --filter=@offscreen/web)
+  # Every role an application will read, before any of them starts (DEV-12).
+  admit api
+  admit web
+  if [ -e "$ROOT/.env.admin" ] || [ -L "$ROOT/.env.admin" ]; then admit admin; fi
   if [ -e "$ROOT/.env.play" ]; then
     check_play_services
+    admit worker
     apps+=(--filter=@offscreen/worker)
   fi
   if ( load_role api; [[ "${STRIPE_SECRET_KEY:-}" == [sr]k_test_* ]] ); then

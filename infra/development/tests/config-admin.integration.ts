@@ -20,13 +20,13 @@ import {
 const PROFILE = '.env.admin';
 
 test.each([0o400, 0o640])(
-  'an admin profile with the mode %o is refused',
+  'DEV-63 an admin profile with the mode %o is refused, with the command that sets it',
   (mode) => {
     const dir = configuredAdmin();
     chmodSync(join(dir, PROFILE), mode);
     assert.throws(() => emit(dir, 'admin'), {
       message:
-        /^\.env\.admin must (have mode 0600|not be readable by group or others)$/,
+        /^\.env\.admin must (have mode 0600|not be readable by group or others); run: chmod 600 .*\.env\.admin$/,
     });
   },
 );

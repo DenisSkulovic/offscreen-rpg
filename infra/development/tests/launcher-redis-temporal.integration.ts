@@ -83,7 +83,7 @@ test.each<[string, string, Change, RegExp]>([
     ({ redis }) => {
       redis.byName = null;
     },
-    /Docker is not reachable/,
+    /Docker does not answer/,
   ],
   [
     'two different containers',
@@ -138,7 +138,7 @@ test.each<[string, string, Change, RegExp]>([
     (state) => {
       state.engine = null;
     },
-    /Docker context '.*' is unreadable/,
+    /no readable context under the name in DOCKER_CONTEXT/,
   ],
   [
     'two containers',

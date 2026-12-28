@@ -120,7 +120,7 @@ export function validateRedisPorts(
 ): void {
   const name = ROLE_FILES.redisPorts;
   assertOwnProject(name, values, compose);
-  if (isBasePort(compose, port(values.REDIS_PORT, 'REDIS_PORT'))) {
+  if (isBasePort(compose, port(values.REDIS_PORT, `${name}: REDIS_PORT`))) {
     throw new Error(`${name}: REDIS_PORT collides with a base port`);
   }
 }

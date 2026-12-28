@@ -11,8 +11,8 @@
 //       by argv (no shell), only when the endpoint is the Desktop pipe candidate.
 //       Prints `ok <via>` on stdout or `refuse <code>` on stderr.
 //
-// Reason codes (each distinct): engine-context, engine-host, engine-tls, engine-probe, engine-absent,
-// and distro-underivable or wslpath-failed from docker-identity.ts.
+// Reason codes (each distinct): engine-context, engine-host, engine-tls, engine-silent (no engine
+// answered), engine-probe (another one did), engine-absent, and distro-underivable or wslpath-failed from docker-identity.ts.
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { accept, deriveDistro, realIo, refuse } from './docker-identity.ts';
@@ -49,7 +49,12 @@ export function acceptEngine(
   if (skipTlsVerify !== 'false') {
     return refuse('engine-tls');
   }
-  if (probe(context).replace(/\r?\n$/, '') !== DESKTOP_PROBE) {
+  const answer = probe(context).replace(/\r?\n$/, '');
+  // Nothing, or only the separators of the format: no engine filled them in.
+  if (/^\|*$/.test(answer)) {
+    return refuse('engine-silent');
+  }
+  if (answer !== DESKTOP_PROBE) {
     return refuse('engine-probe');
   }
   const distro = deriveDistro(io);

@@ -1,7 +1,15 @@
 // The launcher's commands for PostgreSQL and the host applications.
 import assert from 'node:assert/strict';
-import { statSync, symlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import process from 'node:process';
 import { describe, test } from 'vitest';
 import {
   adminDatabaseUrl,
@@ -14,6 +22,7 @@ import {
   assertNames,
   createLauncher,
   environmentOf,
+  expireIdentity,
 } from './launcher.fixture.ts';
 import type { Launcher } from './launcher.fixture.ts';
 
@@ -58,7 +67,7 @@ test.each<[string, string, Change, RegExp]>([
     (state) => {
       state.engine = 'tcp://127.0.0.1:2375';
     },
-    /local unix socket/,
+    /DOCKER_CONTEXT in \.env\.compose names an engine that is not this computer's/,
   ],
   [
     'an unreadable Docker',
@@ -66,7 +75,7 @@ test.each<[string, string, Change, RegExp]>([
     ({ postgres }) => {
       postgres.byLabel = null;
     },
-    /Docker is not reachable/,
+    /Docker does not answer/,
   ],
   [
     'a container of another checkout',
@@ -241,7 +250,7 @@ describe('DEV-42 with an active admin profile', () => {
 test('a bad admin profile stops the API', async () => {
   const launcher = await createLauncher();
   symlinkSync('/nonexistent-target', join(launcher.tree, '.env.admin'));
-  await launcher.refuses(['api-start'], /\.env\.admin is invalid/);
+  await launcher.refuses(['api-start'], /\.env\.admin must be a readable/);
 });
 
 test('a disabled admin profile starts the API without admin', async () => {
@@ -399,4 +408,235 @@ test('DEV-42 the tool that publishes storytellers receives the database address 
     [...environmentOf(log, 'PUBLISH-MAIN')],
     ['DATABASE_URL', 'HOME', 'PATH'],
   );
+});
+
+const SILENT =
+  /^dev: Docker does not answer\. Start Docker Desktop \(on Linux: sudo systemctl start docker\), wait until 'docker ps' works, then run the command again\.$/m;
+
+/** The commands that stop at the first refusal where Docker is needed. */
+const NEEDS_DOCKER: readonly (readonly string[])[] = [
+  ['db'],
+  ['stop'],
+  ['dev'],
+  ['api-dev'],
+  ['api-start'],
+  ['migrate'],
+  ['data', 'query', 'select 1'],
+  ['service', 'redis', 'ps'],
+  ['service', 'observability', 'ps'],
+  ['service', 'phoenix', 'ps'],
+];
+
+/** Docker Desktop on its own pipe, the other kind of engine that the launcher takes. */
+function desktopContext(launcher: Launcher): Change {
+  launcher.write(
+    '.env.compose',
+    launcher
+      .read('.env.compose')
+      .replace('DOCKER_CONTEXT=ctx', 'DOCKER_CONTEXT=desktop-linux'),
+  );
+  return (state) => {
+    state.engine = 'npipe:////./pipe/dockerDesktopLinuxEngine';
+    state.stopped = true;
+  };
+}
+
+test.each(['a unix socket', "Docker Desktop's pipe"])(
+  'DEV-62 a stopped Docker is named by each command that needs it, never a wrong context: %s',
+  async (engine) => {
+    const launcher = await createLauncher();
+    launcher.setup('redis', 'observability', 'phoenix');
+    const docker: Change =
+      engine === 'a unix socket'
+        ? (state) => {
+            state.stopped = true;
+          }
+        : desktopContext(launcher);
+    for (const args of NEEDS_DOCKER) {
+      const { stderr } = await launcher.refuses(args, SILENT, { docker });
+      assert.doesNotMatch(stderr, /context|not confirmed/i, args.join(' '));
+    }
+  },
+);
+
+test('DEV-62 where there is no docker command, that is what is said', async () => {
+  const launcher = await createLauncher();
+  // Every program of the machine but docker.
+  const tools = join(launcher.tree, 'every-tool');
+  mkdirSync(tools);
+  for (const name of readdirSync('/usr/bin')) {
+    if (!name.startsWith('docker')) {
+      symlinkSync(join('/usr/bin', name), join(tools, name));
+    }
+  }
+  rmSync(join(launcher.bin, 'docker'));
+  await launcher.refuses(
+    ['db'],
+    /^dev: the docker command was not found\. Start Docker Desktop, or install Docker, then run the command again\.$/m,
+    {
+      env: {
+        PATH: `${launcher.bin}:${dirname(process.execPath)}:${tools}`,
+      },
+    },
+  );
+});
+
+test('DEV-63 a context that cannot be read is named by its setting, not by its value', async () => {
+  const launcher = await createLauncher();
+  const { stderr } = await launcher.refuses(
+    ['db'],
+    /^dev: Docker has no readable context under the name in DOCKER_CONTEXT of \.env\.compose; list them with: docker context ls$/m,
+    {
+      docker: (state) => {
+        state.engine = null;
+      },
+    },
+  );
+  assert.doesNotMatch(stderr, /'ctx'/);
+});
+
+const MARKER = 'planted-marker-7f3a';
+
+/** The same marker in the caller's environment, under the names a role would carry. */
+const PLANTED = {
+  DATABASE_URL: MARKER,
+  WEB_PORT: MARKER,
+  DOCKER_CONTEXT: MARKER,
+  MARKED: MARKER,
+};
+
+/** Puts the marker in the place of one setting's value. */
+function plant(launcher: Launcher, file: string, key: string): void {
+  launcher.write(
+    file,
+    launcher
+      .read(file)
+      .replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${MARKER}`),
+  );
+}
+
+test('DEV-63 a faulty base setting is named by every command, and its value by none', async () => {
+  const launcher = await createLauncher();
+  await launcher.serveApi();
+  launcher.setup('redis', 'observability', 'phoenix');
+  plant(launcher, '.env.compose', 'WEB_PORT');
+  const why =
+    /^dev: configuration for '\w+' is not in order: \.env\.compose: WEB_PORT must be an exact decimal port from 1024 to 65535$/m;
+  for (const args of [...NEEDS_DOCKER, ['web'], ['check-db']]) {
+    const { stderr, stdout } = await launcher.refuses(args, why, {
+      env: PLANTED,
+    });
+    assert.ok(!`${stdout}${stderr}`.includes(MARKER), args.join(' '));
+    assert.doesNotMatch(stderr, /dev:setup/, args.join(' '));
+  }
+});
+
+test.each<[string, string, string]>([
+  ['.env.api', 'DATABASE_URL', 'dev'],
+  ['.env.api', 'DATABASE_URL', 'api-dev'],
+  ['.env.api', 'DATABASE_URL', 'api-start'],
+  ['.env.web', 'API_INTERNAL_URL', 'dev'],
+  ['.env.web', 'API_INTERNAL_URL', 'web'],
+  ['.env.migrate', 'DATABASE_URL', 'migrate'],
+])(
+  'DEV-63 DEV-12 a faulty setting of an application stops its command before it starts anything: %s %s %s',
+  async (file, key, action) => {
+    const launcher = await createLauncher();
+    await launcher.serveApi();
+    plant(launcher, file, key);
+    const { stderr, stdout } = await launcher.refuses(
+      [action],
+      new RegExp(
+        `^dev: configuration for '\\w+' is not in order: \\${file}: ${key} does not match this checkout$`,
+        'm',
+      ),
+      { env: PLANTED },
+    );
+    assert.ok(!`${stdout}${stderr}`.includes(MARKER));
+  },
+);
+
+test('DEV-12 dev starts nothing where a setting of the story Worker is not in order', async () => {
+  const launcher = await createLauncher();
+  launcher.setupPlay();
+  launcher.write('.env.play.provider', `OTHER=${MARKER}\n`);
+  const { stderr } = await launcher.refuses(['dev'], /\.env\.play\.provider/);
+  assert.ok(!stderr.includes(MARKER));
+});
+
+test('DEV-63 a file that others can read is named with the command that sets its rights', async () => {
+  const launcher = await createLauncher();
+  chmodSync(join(launcher.tree, '.env.api'), 0o644);
+  await launcher.refuses(
+    ['api-start'],
+    /\.env\.api must not be readable by group or others; run: chmod 600 \.env\.api$/m,
+  );
+});
+
+test('DEV-63 dev:setup is advised only where nothing was set up', async () => {
+  const launcher = await createLauncher();
+  rmSync(join(launcher.tree, '.env.compose'));
+  await launcher.refuses(
+    ['db'],
+    /^dev: configuration for 'compose' is not in order: \.env\.compose is missing$/m,
+  );
+  for (const name of [
+    '.env.postgres',
+    '.env.api',
+    '.env.migrate',
+    '.env.web',
+  ]) {
+    rmSync(join(launcher.tree, name));
+  }
+  rmSync(join(launcher.tree, '.offscreen-dev-runtime'), { recursive: true });
+  await launcher.refuses(
+    ['db'],
+    /^dev: this checkout is not set up \(\.env\.compose is missing\); run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>$/m,
+  );
+});
+
+test.each([['dev'], ['api-dev'], ['api-start'], ['web']])(
+  'DEV-64 an expired certificate is said, with the command that renews it, and nothing starts: %s',
+  async (action) => {
+    const launcher = await createLauncher();
+    expireIdentity(launcher.tree);
+    await launcher.refuses(
+      [action],
+      /the API's certificate has expired; run: bash scripts\/dev\.sh host-identity, then start pnpm dev again$/m,
+    );
+  },
+);
+
+test('DEV-65 host-identity renews the expired certificate, after which the applications start', async () => {
+  const launcher = await createLauncher();
+  const expired = expireIdentity(launcher.tree);
+  const env = launcher.read('.env.api');
+  const { stdout } = await launcher.succeeds(['host-identity']);
+  assert.match(
+    stdout,
+    /Replaced the certificate and key of project offscreen-/,
+  );
+  assert.notEqual(
+    launcher.read('.offscreen-dev-runtime/host-tls/cert.pem'),
+    expired,
+  );
+  assert.equal(launcher.read('.env.api'), env);
+  await launcher.succeeds(['api-start']);
+});
+
+test("DEV-62 a docker command that does not work, as WSL's stand-in while Docker Desktop is stopped, is a silent Docker", async () => {
+  const launcher = await createLauncher();
+  launcher.stub(
+    'docker',
+    'echo "The command \'docker\' could not be found in this WSL 2 distro." >&2\nexit 1',
+  );
+  const { stderr } = await launcher.refuses(['db'], SILENT);
+  assert.doesNotMatch(stderr, /context/i);
+});
+
+test('DEV-12 dev starts nothing where the Admin profile is not in order', async () => {
+  const launcher = await createLauncher();
+  activateAdmin(launcher);
+  chmodSync(join(launcher.tree, '.env.admin'), 0o644);
+  await launcher.refuses(['dev'], /\.env\.admin must not be readable/);
 });
