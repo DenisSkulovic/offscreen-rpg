@@ -1,3 +1,4 @@
+import { agentToolCall } from '@offscreen/agents/db';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -12,7 +13,6 @@ import {
 } from 'drizzle-orm/pg-core';
 import { story } from '@offscreen/stories/db';
 import { storedText } from '@offscreen/text-versioning/db';
-import { agentToolCall } from './agent.table.js';
 import { ts } from './column.table.js';
 import { storyAttempt, storyStep } from './progression.table.js';
 

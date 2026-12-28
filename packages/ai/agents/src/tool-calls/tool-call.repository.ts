@@ -1,6 +1,7 @@
 import { and, eq, isNull, or } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { agentToolCall, agentTurn } from '../db/tables/agent.table.js';
+import { agentToolCall } from '../db/tables/agent-tool-call.table.js';
+import { agentTurn } from '../db/tables/agent-turn.table.js';
 import type { RecordedCall, TurnRef } from './tool-call.types.js';
 
 /** A call that was never run. */
@@ -20,7 +21,7 @@ export interface CallRecord extends NotInvokedRow, TurnRef {
 export class ToolCallRepository {
   constructor(private readonly db: Db) {}
 
-  /** One tool call's recorded row, read by its effect key `(turn, key)` (SP-57). */
+  /** One tool call's recorded row, read by its effect key `(turn, key)` (AGT-166). */
   async find(
     turnId: string,
     effectKey: string,
@@ -42,7 +43,7 @@ export class ToolCallRepository {
     await tx.insert(agentTurn).values({ id: turnId, scopeId });
   }
 
-  /** A call that is recorded already stays as it is, so the end of a turn can be repeated (SP-250). */
+  /** A call that is recorded already stays as it is, so the end of a turn can be repeated (AGT-175). */
   async saveNotInvoked(
     { scopeId, turnId }: TurnRef,
     calls: readonly NotInvokedRow[],
@@ -67,7 +68,7 @@ export class ToolCallRepository {
   }
 
   /**
-   * The result of the copy whose change was committed (SP-249): for a row that has none, or that a
+   * The result of the copy whose change was committed (AGT-167): for a row that has none, or that a
    * copy which changed nothing made; with none to keep, the other copy's refusal goes.
    */
   async attachResult(

@@ -1,4 +1,11 @@
 import type { LocalToolBinding } from '@offscreen/agents/composition';
+import type {
+  CallAnswer,
+  RecordedCall,
+  ToolCallRunService,
+  TurnRecordService,
+  TurnRef,
+} from '@offscreen/agents/persistence';
 import type { ToolInvocation } from '@offscreen/agents/turn';
 import type { AttemptService } from '../../../attempts/attempt.service.js';
 import type { AttemptExecution } from '../../../attempts/attempt.types.js';
@@ -10,13 +17,6 @@ import type {
   StoryTool,
   ToolScope,
 } from '../../../tools/story-tool.types.js';
-import type { ToolCallRunService } from '../../../tool-calls/tool-call-run.service.js';
-import type {
-  CallAnswer,
-  RecordedCall,
-  TurnRef,
-} from '../../../tool-calls/tool-call.types.js';
-import type { TurnRecordService } from '../../../tool-calls/turn-record.service.js';
 import {
   decideSealedSubmission,
   describeCause,
@@ -48,7 +48,7 @@ interface BoundCall {
 
 /**
  * The tools of a turn, and each call of one: its attempt, its permission and its span (SP-54, SP-57,
- * SP-229, SP-248). Running a permitted call once and its record are `ToolCallRunService`'s.
+ * SP-229, SP-248). Running a permitted call once and its record are Agents'.
  */
 export class ToolCallService {
   constructor(

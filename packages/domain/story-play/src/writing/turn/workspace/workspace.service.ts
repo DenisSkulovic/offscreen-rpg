@@ -3,7 +3,7 @@ import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
 import { StoryErased } from '../../../story/story-play.errors.js';
-import type { TurnRecordService } from '../../../tool-calls/turn-record.service.js';
+import type { TurnRecordService } from '@offscreen/agents/persistence';
 import { WorkspaceRefusal } from './workspace.errors.js';
 import type { WorkspaceRepository } from './workspace.repository.js';
 import {

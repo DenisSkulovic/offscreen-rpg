@@ -13,7 +13,7 @@ import type {
   Result,
   StepKind,
 } from '../../story/story-play.types.js';
-import type { TurnRecordService } from '../../tool-calls/turn-record.service.js';
+import type { TurnRecordService } from '@offscreen/agents/persistence';
 import {
   choiceRefusal,
   decideRetry,

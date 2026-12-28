@@ -1,12 +1,12 @@
 import type {
   InvocationResult,
   LocalToolBinding,
-} from '@offscreen/agents/composition';
-import type { ToolOutcome } from '@offscreen/agents/turn';
+} from '../tools/invocation.types.js';
+import type { ToolOutcome } from '../ports/ports.types.js';
 import type { Tx } from '@offscreen/db';
-import type { agentToolCall } from '../db/tables/agent.table.js';
+import type { agentToolCall } from '../db/tables/agent-tool-call.table.js';
 
-/** One turn in its scope; the effect keys of its calls are built from its id (SP-57). */
+/** One turn in its scope; the effect keys of its calls are built from its id (AGT-166). */
 export interface TurnRef {
   readonly scopeId: string;
   readonly turnId: string;
@@ -50,7 +50,7 @@ export interface CallDone {
 /** What one copy of a call answers. */
 export interface CallAnswer {
   readonly outcome: ToolOutcome;
-  /** Nothing is recorded of this copy, so it is to run again (SP-280). */
+  /** Nothing is recorded of this copy, so it is to run again (AGT-171). */
   readonly toRunAgain?: boolean;
   /** What the tool of such a copy threw. */
   readonly cause?: unknown;

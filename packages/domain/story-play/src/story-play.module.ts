@@ -1,4 +1,8 @@
 import {
+  createTurnRecords,
+  type TurnRecordService,
+} from '@offscreen/agents/persistence';
+import {
   createDocumentCollectionServices,
   type DocumentCollectionServices,
 } from '@offscreen/document-collections';
@@ -32,8 +36,6 @@ import { StoryAccessService } from './story/story-access.service.js';
 import { StorySettingRepository } from './story/story-setting.repository.js';
 import { StoryHostClient } from './story/story-host.client.js';
 import type { StoryListener } from './story/story-host.types.js';
-import { ToolCallRepository } from './tool-calls/tool-call.repository.js';
-import { TurnRecordService } from './tool-calls/turn-record.service.js';
 import { InspectionRepository } from './watching/inspection/inspection.repository.js';
 import { InspectionService } from './watching/inspection/inspection.service.js';
 import type { NoticeSource } from './watching/progress/notice.rules.js';
@@ -90,7 +92,7 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     content,
     modelExecution,
     texts,
-    turns: new TurnRecordService(new ToolCallRepository(db)),
+    turns: createTurnRecords(db),
     access,
     spending: new SpendingService(db, usage, modelExecution, access),
     libraryReading,

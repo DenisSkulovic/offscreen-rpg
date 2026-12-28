@@ -11,6 +11,7 @@ import {
   userRelations as registryUserRelations,
 } from '../../src/index.ts';
 import * as admin from '@offscreen/admin/db';
+import * as agents from '@offscreen/agents/db';
 import * as usage from '@offscreen/usage/db';
 import * as entitlements from '@offscreen/entitlements/db';
 import * as billing from '@offscreen/billing/db';
@@ -162,22 +163,25 @@ const STORIES_TERMINAL_TABLES = [
   'public.story_receipt',
 ] as const;
 
+const AGENTS_TABLE_EXPORTS = ['agentTurn', 'agentToolCall'] as const;
+
+const AGENTS_TERMINAL_TABLES = [
+  'public.agent_tool_call',
+  'public.agent_turn',
+] as const;
+
 const STORY_PLAY_TABLE_EXPORTS = [
   'storyPassage',
   'storyChoice',
   'storySetting',
   'storyStep',
   'storyAttempt',
-  'agentTurn',
-  'agentToolCall',
   'storyWorkspaceRevision',
   'storyInspectionAudit',
   'storyIllustration',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
-  'public.agent_tool_call',
-  'public.agent_turn',
   'public.story_attempt',
   'public.story_choice',
   'public.story_illustration',
@@ -318,6 +322,7 @@ const partitions = [
   collections,
   stories,
   storyPlay,
+  agents,
   textVersioning,
   modelExecution,
 ];
@@ -351,6 +356,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         collections,
         stories,
         storyPlay,
+        agents,
         textVersioning,
         modelExecution,
       ],
@@ -370,6 +376,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         collections,
         stories,
         storyPlay,
+        agents,
         textVersioning,
         modelExecution,
       ],
@@ -531,7 +538,7 @@ test('MIG-1 stories tables in the registry are exactly the five story tables by 
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('MIG-1 story-play tables in the registry are exactly the ten story-play tables by object identity', () => {
+test('MIG-1 story-play tables in the registry are exactly the eight story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -552,6 +559,26 @@ test('MIG-1 story-play tables in the registry are exactly the ten story-play tab
     [...qualified].sort(),
     [...STORY_PLAY_TERMINAL_TABLES].sort(),
   );
+});
+
+test('MIG-1 agents tables in the registry are exactly the two turn and call tables by object identity', () => {
+  const partitionTables = collectTables(agents);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...AGENTS_TABLE_EXPORTS].sort(),
+  );
+  for (const name of AGENTS_TABLE_EXPORTS) {
+    assert.equal(
+      registry[name],
+      agents[name],
+      `${name} is not the @offscreen/agents/db object`,
+    );
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual([...qualified].sort(), [...AGENTS_TERMINAL_TABLES].sort());
 });
 
 test('MIG-1 text-versioning tables in the registry are exactly the two store tables by object identity', () => {

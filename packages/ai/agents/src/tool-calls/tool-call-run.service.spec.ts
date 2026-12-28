@@ -1,10 +1,10 @@
 // Specification: a permitted call runs once and every copy of it gets one answer, from its record
-// once it has one (SP-57, SP-204, SP-249, SP-279, SP-283). The repository, the texts and what the
+// once it has one (AGT-166 to AGT-174). The repository, the texts and what the
 // consumer supplies are stubs.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { z } from 'zod';
-import type { LocalToolBinding } from '@offscreen/agents/composition';
+import type { LocalToolBinding } from '../tools/invocation.types.js';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { ToolCallRunService } from './tool-call-run.service.js';
@@ -104,13 +104,13 @@ const given = {
   withdrawn: false,
 };
 
-it('SP-57 the record of a call is read by its turn and effect key, outside any transaction', async () => {
+it('AGT-166 the record of a call is read by its turn and effect key, outside any transaction', async () => {
   const { service, done } = serviceOver({ standing: row('applied') });
   assert.deepEqual(await service.find(turn, 'turn:e0'), row('applied'));
   assert.deepEqual(done, ['find turn turn:e0']);
 });
 
-it('SP-57 a call runs, is stored with its result under the scope’s lock, and the consumer is told', async () => {
+it('AGT-174 a call runs, is stored with its result under the scope’s lock, and the consumer is told', async () => {
   const { service, done } = serviceOver();
   const answer = await service.answer(turn, call, {
     ...given,
@@ -127,7 +127,7 @@ it('SP-57 a call runs, is stored with its result under the scope’s lock, and t
   ]);
 });
 
-it('SP-57 a recorded call is answered from its record and does not run', async () => {
+it('AGT-166 a recorded call is answered from its record and does not run', async () => {
   const stored = JSON.stringify({ kind: 'ok', output: 'the first' });
   const { service, done } = serviceOver({ stored });
   const answer = await service.answer(turn, call, {
@@ -139,7 +139,7 @@ it('SP-57 a recorded call is answered from its record and does not run', async (
   assert.deepEqual(done, []);
 });
 
-it('SP-283 a read recorded without a result runs again', async () => {
+it('AGT-169 a read recorded without a result runs again', async () => {
   const { service, done } = serviceOver({ standing: row('applied') });
   await service.answer(turn, call, {
     ...given,
@@ -150,7 +150,7 @@ it('SP-283 a read recorded without a result runs again', async () => {
   assert.ok(done.includes('attach result-text'));
 });
 
-it('SP-204 a result of an erased scope keeps its row without its text, and is not given', async () => {
+it('AGT-173 a result of an erased scope keeps its row without its text, and is not given', async () => {
   const { service, done } = serviceOver({ erased: true });
   const answer = await service.answer(turn, call, {
     ...given,
@@ -160,7 +160,7 @@ it('SP-204 a result of an erased scope keeps its row without its text, and is no
   assert.ok(done.includes('row applied null'));
 });
 
-it('SP-249 a result recorded for a copy that changed nothing is answered from the record already there', async () => {
+it('AGT-167 a result recorded for a copy that changed nothing is answered from the record already there', async () => {
   const stored = JSON.stringify({ kind: 'ok', output: 'the first' });
   const { service, done } = serviceOver({
     standing: row('applied', 'text'),
@@ -177,7 +177,7 @@ it('SP-249 a result recorded for a copy that changed nothing is answered from th
   assert.ok(!done.includes('text'));
 });
 
-it('SP-279 a lost call that left no row is recorded unknown, without a result', async () => {
+it('AGT-170 a lost call that left no row is recorded unknown, without a result', async () => {
   const { service, done } = serviceOver();
   await service.record(turn, call, {
     kind: 'write',
@@ -187,4 +187,51 @@ it('SP-279 a lost call that left no row is recorded unknown, without a result', 
     },
   });
   assert.ok(done.includes('row unknown null'));
+});
+
+it('AGT-168 a copy that did not commit, while the committed one has stored no answer, answers a plain success', async () => {
+  const { service } = serviceOver({ standing: row('applied') });
+  const answer = await service.record(turn, call, {
+    kind: 'write',
+    result: {
+      outcome: { kind: 'recoverable', code: 'file-exists' },
+      disposition: { kind: 'known-no-effect' },
+    },
+  });
+  assert.deepEqual(answer.outcome, { kind: 'ok', output: 'done' });
+});
+
+it('AGT-171 a copy stopped from outside before any effect leaves no record and is to run again', async () => {
+  const { service, done } = serviceOver();
+  const cancelled: LocalToolBinding = {
+    ...binding(done, 'write'),
+    invoke: () =>
+      Promise.resolve({
+        outcome: { kind: 'cancelled', effect: 'none' },
+        disposition: { kind: 'known-no-effect' },
+      }),
+  };
+  const answer = await service.answer(turn, call, {
+    ...given,
+    binding: cancelled,
+  });
+  assert.equal(answer.toRunAgain, true);
+  assert.deepEqual(done, ['lock scope', 'find turn turn:e0 locked']);
+});
+
+it('AGT-172 a tool that the turn does not have is recorded as not invoked and refused', async () => {
+  const { service, done } = serviceOver();
+  const answer = await service.answer(turn, call, {
+    ...given,
+    binding: undefined,
+  });
+  assert.deepEqual(answer.outcome, {
+    kind: 'recoverable',
+    code: 'unknown-tool',
+  });
+  assert.deepEqual(done, [
+    'lock scope',
+    'find turn turn:e0 locked',
+    'row not_invoked null',
+  ]);
 });

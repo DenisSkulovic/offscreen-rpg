@@ -4,6 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./db": {
+      "types": "./dist/src/db/tables/index.d.ts",
+      "default": "./dist/src/db/tables/index.js"
+    },
+    "./persistence": {
+      "types": "./dist/src/public/persistence.index.d.ts",
+      "default": "./dist/src/public/persistence.index.js"
+    },
     "./turn": {
       "types": "./dist/src/turn/index.d.ts",
       "default": "./dist/src/turn/index.js"
@@ -22,7 +30,10 @@
   },
   "dependencies": {
     "@mastra/core": "catalog:",
+    "@offscreen/db": "workspace:*",
+    "@offscreen/text-versioning": "workspace:*",
     "ai": "7.0.183",
+    "drizzle-orm": "catalog:",
     "zod": "4.6.7"
   },
   "devDependencies": {

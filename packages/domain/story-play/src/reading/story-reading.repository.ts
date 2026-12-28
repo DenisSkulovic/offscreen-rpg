@@ -7,7 +7,7 @@ import {
   storySetting,
   storyStep,
 } from '../db/tables/progression.table.js';
-import { agentToolCall } from '../db/tables/agent.table.js';
+import { agentToolCall } from '@offscreen/agents/db';
 import type { OpeningRow, PassageRow } from './story-view.mapper.js';
 
 /** The selects of the story view, lists, passages and a start's state. */
