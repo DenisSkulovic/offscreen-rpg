@@ -396,7 +396,7 @@ The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Im
   Nothing of it is written after an erasure. (for SP-P3, SP-P5)
 - **SP-313** What the generator is asked is a description of the passage's scene, never the passage itself, with the words that it is an illustration and shows no lettering.
   Without a description, no image is asked for and the illustration fails.
-  Without it, a picture would be drawn from speech and thoughts, and from the start of a long passage only. (for SP-P5)
+  Otherwise a picture would be drawn from speech and thoughts. (for SP-P5)
 - **SP-350** The description is written by the model of the story's writer route, when the image job is about to be sent.
   It is one model call without tools of the illustration's operation, admitted only while the job may go on (SP-214).
   Without it, a description would be paid for that no picture can use. (for SP-P3, SP-P10)
@@ -408,8 +408,8 @@ The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Im
 - **SP-353** There is no description for a passage whose text is erased, missing, damaged or blank, for a call that is refused or fails, and for a blank answer.
   What the call cost stays paid. (for SP-P3, SP-P5)
 - **SP-354** When the call was not sent, or its result cannot be told yet, the submission fails and is tried again ([IMJ-96](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)).
-  A call that an earlier try may have sent is never sent again: its stored answer is used, or it is settled and there is no description.
-  Without it, a crash would pay twice or lose a paid picture. (for SP-P3, SP-P8)
+  A call that may have been sent is never sent again: its stored answer is used, or it is settled without a description.
+  Otherwise a crash would pay twice. (for SP-P3, SP-P8)
 - **SP-355** What the description is written from and the description are texts of the story, kept with its model calls ([MEX-2, MEX-16](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), and are erased with it.
   Without it, a copy of the passage would outlive the story. (for SP-P10)
 - **SP-217** A participant who may read, checked anew, can read the image of a shown illustration with its content type.
@@ -640,7 +640,7 @@ Story Play is exactly these files ([what this section is](../../../.agents/rules
 | `illustrations/passage-illustration/`         | A passage's illustration and its image job, apart from what a story decides: what its two services share                 | `db/tables/`                                                                                                                                                      |
 | `illustrations/passage-illustration/records/` | The illustration's record and its funded job                                                                             | `db/tables/`, `illustrations/passage-illustration/`                                                                                                               |
 | `illustrations/passage-illustration/jobs/`    | The answers to the image job                                                                                             | `illustrations/passage-illustration/`, `illustrations/passage-illustration/records/`                                                                              |
-| `worker/`                                     | What the Worker registers with Temporal, and the Temporal calls both apps make; the `./worker` and `./workflows` entries | `story/`, `writing/`, `writing/recovery/`, `writing/turn/`, `writing/turn/model-step/`, `writing/turn/tool-calls/`, `./`, `watching/progress/`                    |
+| `worker/`                                     | What the Worker registers with Temporal, and the Temporal calls both apps make; the `./worker` and `./workflows` entries | `story/`, `writing/`, `writing/recovery/`, `writing/turn/`, `writing/turn/model-step/`, `writing/turn/tool-calls/`, `./`, `watching/progress/`, `illustrations/`  |
 | `public/`                                     | Re-exporting entries with no folder of their own                                                                         | `watching/inspection/`, `./`                                                                                                                                      |
 | `./`                                          | The wiring and the root entry                                                                                            | every folder                                                                                                                                                      |
 
