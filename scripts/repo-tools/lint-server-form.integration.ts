@@ -395,7 +395,7 @@ export function findEnd(a: Date): { readonly endedAt: Date | null } | undefined 
   },
   {
     given: 'an error class with a constructor of its own',
-    file: 'packages/commerce/entitlements/src/feature.errors.ts',
+    file: 'packages/commerce/usage/src/money/money.errors.ts',
     code: `/** A notice. */
 export class NoticeError extends Error {
   override readonly name = 'NoticeError';
