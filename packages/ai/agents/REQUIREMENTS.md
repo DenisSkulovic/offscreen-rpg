@@ -99,15 +99,14 @@ Only Agents writes them.
 
 `@offscreen/agents/persistence`:
 
-| Name                                                     | Kind     | Statements                |
-| -------------------------------------------------------- | -------- | ------------------------- |
-| `createTurnRecords`                                      | function | AGT-165, AGT-175          |
-| `open`, `recordApplied`, `recordNeverRun`                | methods  | AGT-165, AGT-175          |
-| `createToolCallRuns`                                     | function | AGT-166, AGT-174          |
-| `find`, `answer`, `record`                               | methods  | AGT-166 to AGT-173        |
-| `TurnRecordService`, `ToolCallRunService`                | type     | AGT-165, AGT-166          |
-| `TurnRef`, `AppliedCall`, `NeverRunCall`, `RecordedCall` | type     | AGT-165, AGT-166, AGT-175 |
-| `RunGiven`, `CallDone`, `CallAnswer`, `ToolCallScopes`   | type     | AGT-171, AGT-172, AGT-174 |
+| Name                                      | Kind     | Statements                |
+| ----------------------------------------- | -------- | ------------------------- |
+| `createTurnRecords`                       | function | AGT-165, AGT-175          |
+| `open`, `recordApplied`, `recordNeverRun` | methods  | AGT-165, AGT-175          |
+| `createToolCallRuns`                      | function | AGT-166, AGT-174          |
+| `find`, `answer`, `record`                | methods  | AGT-166 to AGT-173        |
+| `TurnRecordService`, `ToolCallRunService` | type     | AGT-165, AGT-166          |
+| `TurnRef`, `RecordedCall`, `CallAnswer`   | type     | AGT-165, AGT-166, AGT-172 |
 
 The caller of `answer` and `record` has already decided that the call may run.
 
@@ -528,8 +527,9 @@ Agents is exactly these files ([what this section is](../../../.agents/rules/ser
 | `tools/provider-calls.state.ts`                   | What one Mastra call did to its provider: mutations entered and read refusals (AGT-63, AGT-65, AGT-151 to AGT-154)                                          | Settling the outcome, which is `tools/invocation-settlement.service.ts`               |
 | `tools/pinned-workspace.rules.ts`                 | The pinned Workspace tool configuration, its file tool names and whether a workspace keeps it (AGT-60, AGT-141)                                             | Binding the tools, which is `tools/workspace-tool.service.ts`                         |
 | `tools/workspace-tool.types.ts`                   | The pinned version, binding options and the per-call provider                                                                                               | The tool configuration, which is `tools/pinned-workspace.rules.ts`                    |
-| `db/tables/index.ts` (not built)                  | The `./db` entry                                                                                                                                            | Declarations, which are `db/tables/agent.table.ts`                                    |
-| `db/tables/agent.table.ts` (not built)            | Declares turns and their tool calls, with the states of a call (AGT-176, AGT-177)                                                                           | A word or key of a consumer, which declares its own keys to these                     |
+| `db/tables/index.ts` (not built)                  | The `./db` entry                                                                                                                                            | Declarations, which are the table files beside it                                     |
+| `db/tables/agent-turn.table.ts` (not built)       | Declares a turn and the scope it belongs to                                                                                                                 | A call of a turn (`db/tables/agent-tool-call.table.ts`)                               |
+| `db/tables/agent-tool-call.table.ts` (not built)  | Declares a tool call of a turn, with its states and its keys (AGT-176, AGT-177)                                                                             | A word or key of a consumer, which declares its own keys to these                     |
 | `public/persistence.index.ts` (not built)         | The `./persistence` entry                                                                                                                                   | Wiring, which is `tool-calls/tool-call.module.ts`                                     |
 | `tool-calls/tool-call.module.ts` (not built)      | `createTurnRecords` and `createToolCallRuns`                                                                                                                | Operations, which are the two services beside it                                      |
 | `tool-calls/turn-record.service.ts` (not built)   | `TurnRecordService`: opens a turn, records a call whose change is committed elsewhere, and records the calls that never ran (AGT-165, AGT-175)              | Running or answering a call (`tool-calls/tool-call-run.service.ts`)                   |
@@ -541,7 +541,7 @@ Agents is exactly these files ([what this section is](../../../.agents/rules/ser
 
 ## Owned data
 
-The columns are in [the table declarations](src/db/tables/agent.table.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
+The columns are in [the table declarations](src/db/tables/index.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 Results lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts), as texts of the call's scope, and a row holds the id.
 Model Execution keeps the steps, and the consumer of a tool what the tool changes.
 
