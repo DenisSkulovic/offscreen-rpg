@@ -92,7 +92,7 @@ A spike has the kind of the work that it prepares, and its title is the question
 - **Four questions, in this order:** What harm comes if it stays? What can a person do afterwards that they cannot do now? What does it unblock, or teach us? What does it cost? Of two that are equal, the smaller comes first.
 - **Kind is not priority.** A small defect can be P0, and a large feature P3. A long and careful text does not raise an issue either.
 - **Not everything found becomes an issue.** A P3 finding about one unit goes under the open questions of its requirement set ([what gets an issue](#what-gets-an-issue)).
-- The owner may change any priority. An agent that raises one to P0 or P1 says so in the conversation.
+- **(B) The owner agrees P1; an agent only proposes it.** The proposal is a short list in plain words, with what is left out. An agent sets P2 and P3 itself, and P0 at once when something is broken now, and says so.
 
 ## A healthy mix
 
@@ -218,5 +218,12 @@ The repository is public, so everybody reads the issues, and anybody can write o
 | Drop one                     | `gh issue close <number> --reason "not planned" --comment "<why>"`                                             |
 
 The commands of the board need a login with the scope `project`, which only the owner grants: `gh auth refresh -s project`.
+
+**(B) GitHub limits how much we may ask, so ask little.** There are two separate hourly limits of 5,000. `gh issue`, `gh pr` and `gh project` mostly use the first (GraphQL), which counts by how much is read. When it is used up, everybody's commands stop until the hour is over.
+
+- Read the list once and work from that copy: `gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" > <file>`. This uses the other limit (REST), as does every `gh api repos/...`.
+- Change many issues in one request that names them all (`gh api graphql` with one alias for each), about 20 at a time. Never run a command for each issue in a loop.
+- Wait for checks with one watcher for all pull requests, not one for each, and not more often than once a minute.
+- Before a change of more than 20 issues, look at what is left: `gh api rate_limit`.
 
 A client that only reads GitHub hands over the text, and an agent with write access saves it.
