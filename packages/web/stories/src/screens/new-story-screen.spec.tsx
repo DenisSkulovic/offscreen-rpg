@@ -5,6 +5,7 @@ import { type ComponentProps, createElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startInputSchema } from '@offscreen/story-play/schemas';
 import {
+  accepted,
   catalogue,
   collectionsAnswer,
   id,
@@ -73,7 +74,7 @@ const onStart = (...answers: (() => Response)[]) => {
   server.use(
     http.post('*/api/stories', async ({ request }) => {
       posts.push(await request.json());
-      const answer = answers[posts.length - 1] ?? answers.at(-1) ?? arrived;
+      const answer = answers[posts.length - 1] ?? answers.at(-1) ?? accepted;
       return answer();
     }),
   );
@@ -101,7 +102,7 @@ describe('Beginning a story', () => {
     let storedAtPost: string | null = null;
     onStart(() => {
       storedAtPost = stored();
-      return arrived();
+      return accepted();
     });
     const user = await typed('  Fish ');
     await user.dblClick(begin());
@@ -140,7 +141,7 @@ describe('Beginning a story', () => {
   it('STW-41 STW-69 STW-21 a refusal removes the record, names its reason without an amount and keeps the text; the next Begin sends the new maximum', async () => {
     onStart(
       () => refusal(409, 'maximum_changed', { maximum: '2000000' }),
-      arrived,
+      accepted,
     );
     const user = await typed('My prompt');
     await user.click(begin());
@@ -185,7 +186,7 @@ describe('Beginning a story', () => {
 
   it('STW-16 STW-25 a start that never arrived is sent again only by the participant, with the same key and request', async () => {
     let reads = 0;
-    onStart(() => HttpResponse.error(), arrived);
+    onStart(() => HttpResponse.error(), accepted);
     server.use(
       http.get('*/api/stories/starts/:clientKey', () => {
         reads += 1;
@@ -562,7 +563,7 @@ describe('A start whose answer comes after the participant left New Story', () =
 
   it('STW-49 is read again on its status screen when it arrived', async () => {
     server.use(nothingYet());
-    const release = await leftFor(status, arrived);
+    const release = await leftFor(status, accepted);
     await screen.findByText(/may still arrive/);
     server.use(http.get('*/api/stories/starts/:clientKey', arrived));
     release();
