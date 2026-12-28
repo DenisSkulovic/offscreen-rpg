@@ -24,11 +24,11 @@ Consumers: the browser through the [web packages](../../docs/architecture/buildi
   For: [never charged twice](../../docs/product/policies/charges-and-spending.md#invariants), [command identity](../../docs/system/data-integrity.md#required-behavior), [admitted work survives, unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior), [Billing](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-P2, BIL-P4).
 - **API-P6** **Nobody can use it up for the others.** In a minute, an account can ask only so often and begin only so much writing, and so can everybody behind one network address where no account is needed. What is sent has a largest size, and a slow sender is not waited for without end. Two things are open: one account can take every place for pages that wait for news, and requests without a valid sign-in are not counted everywhere.
   For: [admission and bounds](../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../docs/system/performance-and-capacity.md#invariants), [Stories](../../packages/domain/stories/REQUIREMENTS.md#not-required).
-- **API-P7** **What the pages need is here, and its owner decides.** Beginning, continuing and reading a story, its Library and pictures, hearing that it changed, looking after a membership: a page asks here. Each question goes to the one part that is responsible, and that part alone sets the rules. What is not set up says so, and the rest works. Drafts, personal settings and closing an account, among others, have no place here yet.
+- **API-P7** **What the pages need is here, and its owner decides.** Beginning, continuing and reading a story, its Library and pictures, hearing that it changed, looking after a membership: a page asks here. Each question goes to the one part that is responsible, and that part alone sets the rules. What is not set up says so, and the rest works. While the service that runs the writing is down, the rest works too, and a choice is still received. Drafts, personal settings and closing an account, among others, have no place here yet.
   For: [the experience pages](../../docs/product/README.md), [one authority per fact](../../docs/system/data-integrity.md#invariants), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md), [Billing](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-P8), [personal settings](../../docs/product/experience/settings.md#personal-settings).
 - **API-P8** **The tools of developers and operators work on their machine, and nowhere else.** Looking into how a story was written, the operators' pages and the page that describes this application exist only in local development. A release does not contain them, and refuses to start when it is told to open stories to developers.
   For: [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation), [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access), [Admin](../../packages/domain/admin/REQUIREMENTS.md) (AD-P10), [the workbench](../../packages/web/story-workbench/REQUIREMENTS.md).
-- **API-P9** **A wrong setup does not start.** The application starts only when every setting is right, and a right setting does what it says. When a start fails, everything that was opened is closed again. Two defects remain: the operator does not learn why it failed, and a failed start can hang while Redis does not answer.
+- **API-P9** **A wrong setup does not start.** The application starts only when every setting is right, and a right setting does what it says. One setting is only tried: an address of the writing service that does not answer is reported, and the application starts. When a start fails, everything that was opened is closed again. Two defects remain: the operator does not learn why it failed, and a failed start can hang while Redis does not answer.
   For: [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials), [AuthN](../../packages/platform/authn/REQUIREMENTS.md) (AN-P9), [ready-made prompts](../../packages/domain/content-packages/REQUIREMENTS.md).
 - **API-P10** **The operator can see what happened.** Every request leaves one line with its number, its result and the time it took, and failures of ours stand out. The answer carries the same number. In development, one click can be followed from the page to the start of the writing. Keeping these records never changes an answer.
   For: [useful diagnostic coverage](../../docs/system/observability-and-operability.md#telemetry), [telemetry never changes an outcome](../../docs/system/observability-and-operability.md#invariants), [the Worker](../worker/REQUIREMENTS.md) (WRK-42, WRK-59).
@@ -224,7 +224,8 @@ Constrained by [command identity](../../docs/system/data-integrity.md#required-b
 - **API-32** `202` means that the command is stored for good and its consequence may still be open; an identical repeat answers the same step or illustration, also with `202`.
   `200` to a command means that the package that owns the matter has stored the result.
   Each command declares which of the two it answers. (for API-P5)
-- **API-33** If starting the stored work fails, the command still answers `202` with its step or illustration, and one fixed warning without the error's text is logged.
+- **API-33** If starting the stored work fails, or has not succeeded within its deadline, the command still answers `202` with its step or illustration, and one fixed warning without the error's text is logged.
+  The command waits for the start at most 4 seconds.
   Story Play's recovery starts the work later ([SP-110, SP-221](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)). (for API-P5)
 - **API-106** The story routes' Story Play is given the API's logger, so that what its packages log ([SP-344](../../packages/domain/story-play/REQUIREMENTS.md)) is a record of the API. (for API-P10)
 
@@ -365,12 +366,12 @@ Constrained by [rollout](../../docs/system/compatibility-and-delivery.md#rollout
 
 Four services ([what this section is](../../.agents/rules/service-structure.md#the-service-list)). None is product logic: that is the packages'. Everything that answers a request is one of Nest's own parts (controller, guard, filter, pipe, middleware), not a service.
 
-| Service               | Responsible for                                                                                                                         | Statements                                                     | May call                                   | Not its job                                                   |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| `ApiHostService`      | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start           | API-5, API-57 to API-60, API-65, API-95                        | `StoryRuntimeService`, `LocalAdminService` | What a request is answered                                    |
-| `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74, API-83, API-94, API-96, API-106 | none                                       | Any story rule                                                |
-| `LocalAdminService`   | Whether this local process may serve staff routes, and the staff pool and operations it then opens                                      | API-67                                                         | none                                       | Grants, audit and staff reads (Admin)                         |
-| `SessionCheckService` | Who a request's session is, and whether that session still stands later                                                                 | API-18, API-20, API-25                                         | none                                       | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
+| Service               | Responsible for                                                                                                                         | Statements                                                                | May call                                   | Not its job                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| `ApiHostService`      | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start           | API-5, API-57 to API-60, API-65, API-95                                   | `StoryRuntimeService`, `LocalAdminService` | What a request is answered                                    |
+| `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74, API-83, API-94, API-96, API-106 to API-110 | none                                       | Any story rule                                                |
+| `LocalAdminService`   | Whether this local process may serve staff routes, and the staff pool and operations it then opens                                      | API-67                                                                    | none                                       | Grants, audit and staff reads (Admin)                         |
+| `SessionCheckService` | Who a request's session is, and whether that session still stands later                                                                 | API-18, API-20, API-25                                                    | none                                       | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
 
 `ApiHostService` has six dependencies: beside the story runtime, the logger and the telemetry flush, which every process host needs, it is given the process's end, Redis and the host's TLS files. Each is one outside system this process alone opens or ends, and opening and closing them in order is this service's whole job. `LocalAdminService` is not among them: the one entry that has it passes its `open` when it starts, so the release build does not contain it.
 
@@ -528,27 +529,38 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts)                                                                                | 20 s, within a grace period of 30 s         | API-65  |
 | `HEARTBEAT_MS` in [`dev-frames.state.ts`](src/modules/dev-stories/dev-frames.state.ts)                                                                      | 15 s                                        | API-103 |
 | `SESSION_CHECK_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): time between two looks at the session of an open stream      | 15 s                                        | API-99  |
+| `START_DEADLINE_MS` in [`story-runtime.service.ts`](src/host/story-runtime/story-runtime.service.ts): one start of a passage or a picture                   | 2 s                                         | API-33  |
+| `REACH_DEADLINE_MS` in the same file: the look at Temporal when the API starts                                                                              | 5 s                                         | API-108 |
+| `RECONNECT_WAIT_MS` in the same file: the longest wait between two tries to connect to Temporal                                                             | 5 s                                         | API-110 |
 | `API_TRUSTED_PROXY_HOPS`                                                                                                                                    | 1 in release (the Gateway), else 0          | API-30  |
 
 ## Best effort
 
 - **API-94** While Redis cannot be reached, for notices or for previews, the API starts, and every route answers under the limits of API-29.
   The notices and previews of that time are lost; a page learns of a change with its next read ([SP-180](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)). (for API-P7)
+- **API-107** While Temporal cannot be reached or does not answer, the API starts, and every route answers under the limits of API-29.
+  A command whose work cannot be started answers as API-33 says. (for API-P5, API-P7)
+- **API-108** A Temporal that cannot be reached at the start is reported once, within 5 seconds, by one record under a fixed text of its own, with nothing of the error.
+  Without it, a wrong address would go unnoticed. (for API-P9, API-P10)
+- **API-109** A stop and a failed start close the connection to Temporal only after every call on it has ended, each within its deadline, and then end as they otherwise would.
+  Without it, a call still being tried ends the process as damaged. (for API-P9, API-P12)
+- **API-110** Once Temporal can be reached again, the API's starts reach it within 10 seconds.
+  Without it, choices made after an outage would still wait for recovery. (for API-P5)
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                            |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Authorization             | API-16 to API-18, API-20, API-21, API-25, API-26, API-99, API-100; the owning operation decides                   |
-| Untrusted input           | API-10 to API-14, API-20, API-23, API-30, API-47, API-51, API-70, API-90, API-98                                  |
-| Secrets and personal data | API-6, API-22, API-34, API-35, API-42, API-50, API-62, API-95                                                     |
-| Concurrent calls          | API-29; two commands that meet are settled by the package that owns them                                          |
-| Repetition and retry      | API-31, API-32, API-46, API-71, API-104                                                                           |
-| A dependency fails        | API-4, API-18, API-29, API-33, API-39, API-55, API-71, API-87, API-94, API-96, API-97, API-102                    |
-| Atomicity                 | None: it opens no transaction; `202` and `200` say what their owner has committed (API-32, API-71).               |
-| Retention and erasure     | API-29: only counts, for one minute. What a person owns is kept and erased by its package.                        |
-| Telemetry                 | API-47 to API-53, API-62, API-63, API-69, API-91, API-95                                                          |
-| Paid or external calls    | API-1, API-31 to API-33, API-92: the API calls no provider itself, and starts stored work under its one identity. |
+| Concern                   | Answer                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Authorization             | API-16 to API-18, API-20, API-21, API-25, API-26, API-99, API-100; the owning operation decides                    |
+| Untrusted input           | API-10 to API-14, API-20, API-23, API-30, API-47, API-51, API-70, API-90, API-98                                   |
+| Secrets and personal data | API-6, API-22, API-34, API-35, API-42, API-50, API-62, API-95                                                      |
+| Concurrent calls          | API-29; two commands that meet are settled by the package that owns them                                           |
+| Repetition and retry      | API-31, API-32, API-46, API-71, API-104                                                                            |
+| A dependency fails        | API-4, API-18, API-29, API-33, API-39, API-55, API-71, API-87, API-94, API-96, API-97, API-102, API-107 to API-110 |
+| Atomicity                 | None: it opens no transaction; `202` and `200` say what their owner has committed (API-32, API-71).                |
+| Retention and erasure     | API-29: only counts, for one minute. What a person owns is kept and erased by its package.                         |
+| Telemetry                 | API-47 to API-53, API-62, API-63, API-69, API-91, API-95, API-108                                                  |
+| Paid or external calls    | API-1, API-31 to API-33, API-92: the API calls no provider itself, and starts stored work under its one identity.  |
 
 ## Not required
 
