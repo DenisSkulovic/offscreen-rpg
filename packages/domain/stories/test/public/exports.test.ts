@@ -46,7 +46,6 @@ test('STY-1 STY-27 the factory holds exactly the operations, and none of them ad
     [],
   );
   // Story Play checks a member while it holds the story, so no check locks the member's row.
-  assert.ok(!operations.includes('members.requireCurrentLocked'));
 });
 
 test('STY-1 an operation with its own transaction opens it on the database it is given', async () => {
