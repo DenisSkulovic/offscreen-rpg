@@ -35,7 +35,7 @@ it('SP-285: a workspace refusal says what to do', () => {
   }
 });
 
-it('SP-193 SP-345: a file that is too large is refused with the most a file holds', () => {
+it('SP-193 SP-346: a file that is too large is refused with the most a file holds', () => {
   const text = words(toToolRefusal(new WorkspaceRefusal('file-too-large')));
   assert.match(text, /at most 524288 bytes/);
 });
