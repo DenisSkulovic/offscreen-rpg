@@ -70,8 +70,11 @@ export class SlowStripe {
     response: ServerResponse,
   ): Promise<void> {
     const path = request.url ?? '';
-    const index = this.slowed.findIndex(({ prefix }) =>
-      path.startsWith(prefix),
+    // A wait at the create of a Customer is none at its search.
+    const searched = path.split('?')[0]?.endsWith('/search');
+    const index = this.slowed.findIndex(
+      ({ prefix }) =>
+        path.startsWith(prefix) && searched === prefix.endsWith('/search'),
     );
     const [slowed] = index < 0 ? [] : this.slowed.splice(index, 1);
     const body = await text(request);

@@ -316,3 +316,20 @@ export function makeStripeWithTwo(member?: string): FakeStripe {
   }
   return fake;
 }
+
+/** How often Stripe answers the create of a Customer with a server error, and what follows. */
+export const SAVED_ERRORS = [
+  { failures: 1, script: CREATING, answer: ANSWER.ownCustomer },
+  { failures: 2, script: [mapping(null)], answer: ANSWER.retryLater },
+];
+
+/** What a search finds, and which of it is mapped where that is not `CUSTOMER`. */
+export const FOUND = [
+  { which: 'the only one', fake: makeStripeWithCustomer() },
+  { which: 'the one with a membership', fake: makeStripeWithTwo(CUSTOMER) },
+  {
+    which: 'the newest when none has one',
+    fake: makeStripeWithTwo(),
+    chosen: 'cus_new',
+  },
+];

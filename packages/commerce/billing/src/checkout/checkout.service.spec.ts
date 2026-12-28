@@ -99,32 +99,23 @@ test('BIL-60 BIL-180 a Customer whose answer was lost is asked for again with th
   expect(fake.customers.size).toBe(1);
 });
 
-test('BIL-181 after a server error saved under the key of the account, a new key makes the Customer', async () => {
-  const fake = given.makeFailing(CALL.customer, 'server_error');
-  const { checkoutService } = setup(given.CREATING, fake);
+test.each(given.SAVED_ERRORS)(
+  'BIL-181 after $failures saved server errors the account is answered after one create with a new key, and no third',
+  async ({ failures, script, answer }) => {
+    const fake = new FakeStripe();
+    fake.fail(CALL.customer.path, 'server_error', failures);
+    const { checkoutService } = setup(script, fake);
 
-  const answer = await checkoutService.ensureCustomer(USER);
+    expect(await checkoutService.ensureCustomer(USER)).toStrictEqual(answer);
 
-  expect(answer).toStrictEqual(ANSWER.ownCustomer);
-  const [, first, second] = fake.requests;
-  expect(first).toStrictEqual(CALL.customer);
-  expect(second?.path).toBe('/v1/customers');
-  expect(second?.key).toBeDefined();
-  expect(second?.key).not.toBe(first?.key);
-});
-
-test.each([
-  { which: 'the only one', fake: given.makeStripeWithCustomer() },
-  {
-    which: 'the one with a membership',
-    fake: given.makeStripeWithTwo('cus_1'),
+    const [, first, second, ...others] = fake.requests;
+    expect([first, others]).toStrictEqual([CALL.customer, []]);
+    expect(second?.path).toBe(CALL.customer.path);
+    expect(second?.key).not.toBe(first?.key);
   },
-  {
-    which: 'the newest when none has one',
-    fake: given.makeStripeWithTwo(),
-    chosen: 'cus_new',
-  },
-])(
+);
+
+test.each(given.FOUND)(
   'BIL-47 BIL-183 of the Customers found, $which is mapped, and none is made',
   async ({ fake, chosen = 'cus_1' }) => {
     const script = [mapping(null), given.mapped(chosen), mapping(chosen)];

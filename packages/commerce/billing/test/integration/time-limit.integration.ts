@@ -77,6 +77,7 @@ test.each(MANNERS)(
 );
 
 test.each([
+  { step: 'the Customer is searched for', prefix: `${CUSTOMERS}/search` },
   { step: 'the Customer is created', prefix: CUSTOMERS },
   { step: 'the session is created', prefix: SESSIONS },
   { step: 'the subscriptions are listed', prefix: SUBSCRIPTIONS },
