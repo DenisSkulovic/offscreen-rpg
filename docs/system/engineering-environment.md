@@ -37,7 +37,6 @@ Let a small team and its coding agents change any part of the workspace concurre
   - a date, an approval, a pinned commit or a note about a test run in the text.
 
   A departure that exists on `main` is reported until fixed, and a candidate that adds one is refused.
-
 - **Every requirement says what it is for.** A component requirement set opens with the few promises its unit makes, and every statement names the promise that would break without it ([promises and reasons](../../.agents/rules/requirement-sets.md#promises)). For every `REQUIREMENTS.md`, `pnpm check:trace` refuses, as departures from the format:
   - a set without a Promises section, or with more than 12 promises;
   - a promise without a name, without a `For:` line that links what it serves outside the set, numbered twice or with another prefix than the set's, or that no statement keeps, and an entry among the promises that is none;
@@ -45,7 +44,6 @@ Let a small team and its coding agents change any part of the workspace concurre
   - a statement marked `(no reason found)` that the Open questions do not list, or that also names a promise.
 
   A set without a Promises section is reported as that one departure. Whether a named reason is true is for the [review](../../.agents/rules/requirement-sets.md#review).
-
 - **The service list and the code name the same services.** For every requirement set with a `## Services` section, `pnpm check:trace` refuses a class in a service file (`*.service.ts` in the unit's `src/`, except under `src/testing/`) that no row names, however it is exported, a row whose service has no file, a second row for one service, a statement ID in a row that the set does not declare, an ID range that runs backwards, and a statement ID in more than one row. A row marked `(not built)` needs no file, and is refused once its service exists.
 - **The file list and the code name the same files.** For every requirement set with a `## Files` section, `pnpm check:trace` refuses a TypeScript or JavaScript file in the unit's `src/` that no row names (test files, whose names end in `.test`, `.spec` or `.integration`, need none), a row whose file does not exist, a file named by two rows, a row with an empty cell, a file in a folder the section does not describe, an import from a folder of the unit that the importing file's folder is not allowed to import from, a source file importing a test file, an allowed import of a folder no row describes, a folder in two rows, and folders that may import each other in a circle, where imports of the wiring in `./` do not count. A row marked `(not built)` needs no file, and is refused once the file exists. A package or app whose set lacks this section, or that has a service class file and lacks `## Services`, is reported by name; a change that removes either section, or adds a package or a first service file without it, is refused.
 - **Every server-side file is one kind and keeps to it.** In the source of every package outside `packages/web/`, of `apps/api`, `apps/worker` and every tool, `pnpm check:trace` refuses a TypeScript or JavaScript file whose suffix is no [kind of file](../../.agents/rules/service-structure.md#the-kinds-of-file). Only `index.ts` and the process entries `main.ts` and `cli.ts` have none; `apps/api` also has Nest's own kinds (controller, guard, filter, pipe, providers), its `app.ts`, and its further entries `*-main.ts` and `start-*.ts`. It refuses a service, repository, client, server, codec, tool or state file that declares no class or declares a function beside it, a function in a schema or types file, a repository that imports a service, and a rules or mapper file that imports a service, repository or client, types included. Imports are judged by the imported file's name inside the unit; a service of another package received by a repository is for the reviewer. There is no list of exceptions.
@@ -68,7 +66,7 @@ Let a small team and its coding agents change any part of the workspace concurre
 
 This table is exact, and every file of the repository has its row: the last one that names it. `its own` is the suite of the unit that the file is in. `as its unit` is what the row of that unit says. `application` is the browser tests of the whole application, `local Admin` the test of its launcher.
 
-[ci-scope.check.ts](../../scripts/repo-tools/ci-scope.check.ts) compares the table with what Turbo reports for each file. It fails when a file has no row, when a file starts another set of suites than its row says, and when a row decides for no file. So neither a new unit, a new dependency nor a changed input can make CI run more or less than is written here.
+[ci-scope.check.ts](../../scripts/repo-tools/ci-scope.check.ts) compares the table with what Turbo reports for each file. It fails when a file starts another set of suites than its row says, when a row or one of its patterns names no file, and when a row or a name in it is mistyped. So neither a new unit, a new dependency nor a changed input can make CI run more or less than is written here.
 
 | A change of | Files | Integration tests | Other suites |
 | --- | --- | --- | --- |
@@ -131,25 +129,27 @@ This table is exact, and every file of the repository has its row: the last one 
 | A unit test of a repository hook | `.cursor/hooks/*.test.ts` | none | repository tools |
 | A starter story that tests read | `packages/domain/content-packages/test/fixtures/**` | content-packages | none |
 
-A new version of an outside package also starts the suites of the units that use it.
+Turbo reads the lockfile by package, which the check does not repeat: a new version of an outside package also starts the suites of the units that use it. One that the root itself installs, which is a tool of the whole repository, starts everything, and so does another `engines`.
 
-These are all the jobs. The same check compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, trigger or time limit fails it. Each workflow starts on a pull request, on a push to `main` and by hand, except the last one, which follows the others.
+These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.check.ts) compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, command, time limit or trigger fails it. Each workflow starts on a pull request, on a push to `main` and by hand, except `Red main`, which follows the others.
 
-| Job | Runs | Suites | Stopped after |
-| ------------------------------------------- | ------------ | ---------------------------------------- | --- |
-| `docs` | always | none | 3 minutes |
-| `structure` | always | none | 3 minutes |
-| `Which tests the change can reach` | always | none | 2 minutes |
-| `Static checks` | always | none | 7 minutes |
-| `Static checks (formatting)` | always | none | 3 minutes |
-| `Unit tests` | always | none | 7 minutes |
-| `Integration tests (${{ matrix.units }})` | when reached | the integration tests of all other units | 10 minutes |
-| `Integration tests (components)` | when reached | design-system | 5 minutes |
-| `Integration tests (infrastructure)` | when reached | infrastructure | 8 minutes |
-| `Integration tests (repository tools)` | when reached | repository tools | 5 minutes |
-| `End-to-end tests (${{ matrix.journeys }})` | when reached | application, local Admin | 8 minutes |
-| `Everything needed has passed` | always | none | 2 minutes |
-| `Tell that main is red` | when `main` is red | none | 2 minutes |
+| Job | Runs | Stopped after | Suites | Command |
+| --- | --- | --- | --- | --- |
+| `docs` | always | 3 minutes | none | `pnpm docs:check` |
+| `structure` | always | 3 minutes | none | the [structure gate](../../.agents/rules/code-quality.md#structure-gate) of the base |
+| `Which tests the change can reach` | always | 2 minutes | none | `ci-scope.ts` |
+| `Static checks` | always | 7 minutes | none | `pnpm exec turbo run build typecheck typecheck:root lint lint:root --continue=dependencies-successful --concurrency=4`, `pnpm --filter @offscreen/design-system storybook:build`, `pnpm -s lint:deps` |
+| `Static checks (formatting)` | always | 3 minutes | none | `pnpm format:check` |
+| `Unit tests` | always | 7 minutes | none | `pnpm test:unit`, `pnpm test:unit:root` |
+| `Integration tests (${{ matrix.units }})` | when reached | 10 minutes | every unit but design-system | `pnpm test:integration ${{ matrix.filters }}` |
+| `Integration tests (components)` | when reached | 5 minutes | design-system | `pnpm --filter @offscreen/design-system test:integration` |
+| `Integration tests (infrastructure)` | when reached | 8 minutes | infrastructure | `pnpm exec turbo run test:integration:infra` |
+| `Integration tests (repository tools)` | when reached | 5 minutes | repository tools | `pnpm exec turbo run test:integration:tools` |
+| `End-to-end tests (${{ matrix.journeys }})` | when reached | 8 minutes | application, local Admin | `pnpm test:e2e:coverage`, `pnpm exec turbo run test:e2e:root` |
+| `Everything needed has passed` | after all others | 2 minutes | none | `jq --exit-status` over the results of the other jobs |
+| `Tell that main is red` | when `main` is red | 2 minutes | none | `node scripts/repo-tools/red-main.ts "$GITHUB_EVENT_PATH"` |
+
+Which test commands a job may hold is listed by [test-kinds.check.ts](../../scripts/repo-tools/test-kinds.check.ts), so a job cannot run a kind of test that is not its own.
 
 ### Verification
 
