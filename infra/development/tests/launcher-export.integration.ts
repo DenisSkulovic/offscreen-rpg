@@ -1,7 +1,9 @@
-// Telemetry export (OBG-24, DEV-42) and the Worker's agent tracing (OBP-11, DEV-42) in `pnpm dev`.
+// Telemetry export (OBG-24, DEV-42) and the Worker's agent tracing (OBP-11, DEV-42) in `pnpm dev`,
+// and what the start of the Worker runs to find out both (DEV-60, DEV-61).
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import process from 'node:process';
 import { test } from 'vitest';
 import { SERVICE_PORTS, allMembers } from './docker-state.fixture.ts';
 import type { DockerState } from './docker-state.fixture.ts';
@@ -134,6 +136,31 @@ test('no credential of the worker reaches the check of the telemetry group', asy
     ['PATH'],
     WORKER_CREDENTIALS,
   );
+});
+
+test('DEV-60 the start of the Worker reads the base configuration of the checkout once', async () => {
+  const launcher = await observedLauncher();
+  launcher.setupPlay();
+  const started = join(launcher.bin, 'node.log');
+  launcher.stub(
+    'node',
+    `echo "$*" >> "${started}"\nexec "${process.execPath}" "$@"`,
+  );
+  await launcher.succeeds(['play', 'worker']);
+  const reads = launcher
+    .read('bin/node.log')
+    .split('\n')
+    .filter((line) => line.endsWith('/config.ts emit compose'));
+  assert.equal(reads.length, 1);
+});
+
+test('DEV-61 the programs of the launcher keep what Node compiled, and the Worker is not told of it', async () => {
+  const launcher = await observedLauncher();
+  launcher.setupPlay();
+  const { log } = await launcher.succeeds(['play', 'worker']);
+  assertNames(environmentOf(log, 'WORKER-MAIN'), [], ['NODE_COMPILE_CACHE']);
+  const kept = join(launcher.tree, 'node_modules/.cache/offscreen-dev');
+  assert.ok(existsSync(kept) && readdirSync(kept).length > 0, 'nothing kept');
 });
 
 const AGENT_TRACING = ['AGENT_TRACING_API_KEY', 'AGENT_TRACING_ENDPOINT'];
