@@ -7,6 +7,12 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
       ]
+    },
+    "test:unit": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+      ]
     }
   }
 }

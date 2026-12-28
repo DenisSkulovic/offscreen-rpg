@@ -38,14 +38,7 @@
         "coverage/coverage-summary.json",
         "coverage/coverage-final.json"
       ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
-        "$TURBO_ROOT$/infra/development/scripted-route.json",
-        "!*.md"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "!*.md", "!**/*.integration.*"]
     },
     "test:integration": {
       "dependsOn": ["build"],
@@ -201,21 +194,7 @@
         "coverage/coverage-summary.json",
         "coverage/coverage-final.json"
       ],
-      "inputs": ["$TURBO_DEFAULT$", "!README.md"]
-    },
-    "@offscreen/model-execution#test:unit": {
-      "dependsOn": ["build"],
-      "outputs": [
-        "coverage/coverage-summary.json",
-        "coverage/coverage-final.json"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
-        "!*.md"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "!README.md", "!**/*.integration.*"]
     },
     "lint": {
       "dependsOn": ["^build", "build"],
@@ -246,11 +225,34 @@
     },
     "//#lint:root": {
       "dependsOn": ["@offscreen/api#build"],
-      "outputs": []
+      "outputs": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!**/*.mdc",
+        "!content/**",
+        "!apps/*/*/**/*",
+        "!packages/*/*/*/**/*",
+        "!tools/*/*/**/*",
+        "!apps/*/*.ts",
+        "!packages/*/*/*.ts",
+        "!tools/*/*.ts",
+        "!infra/development/**"
+      ]
     },
     "//#typecheck:root": {
       "dependsOn": ["@offscreen/api#build"],
-      "outputs": []
+      "outputs": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!**/*.mdc",
+        "!content/**",
+        "!apps/**",
+        "!packages/**",
+        "!tools/**",
+        "!infra/development/**"
+      ]
     },
     "@offscreen/infra-development#lint": {
       "dependsOn": [
@@ -312,7 +314,7 @@
     "@offscreen/web#typecheck": {
       "dependsOn": ["^build", "build"],
       "outputs": [".next/types/**", "next-env.d.ts"],
-      "inputs": ["$TURBO_DEFAULT$", "!*.md"]
+      "inputs": ["$TURBO_DEFAULT$", "!*.md", "!e2e/*.md"]
     },
     "@offscreen/web#test:unit": {
       "dependsOn": ["^build"],
@@ -322,14 +324,11 @@
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/content/**",
+        "!*.md",
+        "!**/*.integration.*",
         "$TURBO_ROOT$/apps/api/src/**",
         "$TURBO_ROOT$/packages/platform/authn/src/**",
-        "$TURBO_ROOT$/packages/foundation/temporal-payloads/test/integration/fixtures/harness.ts",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
-        "$TURBO_ROOT$/scripts/test-services.sh",
-        "!*.md"
+        "$TURBO_ROOT$/scripts/test-services.sh"
       ]
     },
     "@offscreen/authn-web#test:unit": {
@@ -338,13 +337,7 @@
         "coverage/coverage-summary.json",
         "coverage/coverage-final.json"
       ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
-        "!*.md"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "!*.md", "!**/*.integration.*"]
     },
     "@offscreen/design-system#test:unit": {
       "dependsOn": ["^build"],
@@ -352,13 +345,7 @@
         "coverage/coverage-summary.json",
         "coverage/coverage-final.json"
       ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
-        "!*.md"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "!*.md", "!**/*.integration.*"]
     },
     "@offscreen/api#serve": {
       "dependsOn": ["build"],
@@ -410,10 +397,24 @@
         "$TURBO_ROOT$/oxlint.config.ts",
         "$TURBO_ROOT$/oxlint.server.config.ts",
         "$TURBO_ROOT$/scripts/lint/**",
+        "$TURBO_ROOT$/packages/web/design-system/src/styles/*.css",
         "$TURBO_ROOT$/apps/*/package.json",
         "$TURBO_ROOT$/packages/*/*/package.json",
         "$TURBO_ROOT$/tools/*/package.json",
-        "!*.md"
+        "!*.md",
+        "!e2e/*.md"
+      ],
+      "outputs": []
+    },
+    "@offscreen/web#lint:deps": {
+      "dependsOn": ["^build", "build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        "$TURBO_ROOT$/.dependency-cruiser.cjs",
+        "$TURBO_ROOT$/apps/web/tsconfig.json",
+        "$TURBO_ROOT$/packages/foundation/config/bin/lint-deps.ts",
+        "!e2e/*.md"
       ],
       "outputs": []
     }

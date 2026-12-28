@@ -9,6 +9,9 @@
         "!$TURBO_ROOT$/scripts/test-services.sh",
         "$TURBO_ROOT$/content/storyteller/**"
       ]
+    },
+    "test:unit": {
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/content/storyteller/**"]
     }
   }
 }
