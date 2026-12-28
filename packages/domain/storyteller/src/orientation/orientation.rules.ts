@@ -38,13 +38,22 @@ const OPENING_TASK =
   '<opening-task>\nFirst prepare the foundation of the story, before the passage: write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then write the opening passage from the premise, offer the first intentions, and submit the passage with those documents in publish.\n</opening-task>';
 const CONTINUATION_TASK =
   '<continuation-task>\nWrite the next passage from the chosen intention and offer the next intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. A quiet passage may need none.\n</continuation-task>';
+/** STL-94: a setup ends in documents alone. */
+const SETUP_TASK =
+  '<setup-task>\nNo passage is written yet: this step only prepares the foundation of the story. Write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then call submit with those documents together in publish, without a passage and without options.\n</setup-task>';
+/** STL-96: the opening of a story whose setup already wrote its documents. */
+const AFTER_SETUP_TASK =
+  '<opening-task>\nWrite the opening passage from the premise and offer the first intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. The passage may need none.\n</opening-task>';
 
 /** What one step of a story hands the Storyteller. Only the documents at hand appear with their text. */
 export interface StepContext {
   /** The story's direction, verbatim. */
   readonly direction: string;
   readonly task:
+    | { readonly kind: 'setup' }
+    /** The opening of a story without a setup: it writes the documents too. */
     | { readonly kind: 'opening' }
+    | { readonly kind: 'opening-after-setup' }
     | {
         readonly kind: 'continuation';
         readonly latestPassage: string;
@@ -77,31 +86,53 @@ export function composeOrientation(
 ): { readonly instructions: string; readonly userInput: string } {
   const instructions = `${hostInstructions(profile.hasSkills, step.limits.callsPerStep)}\n\nWriter profile:\n${profile.instructions}`;
 
-  const task =
-    step.task.kind === 'opening'
-      ? [OPENING_TASK]
-      : [
-          `<last-passage>\n${requireText(step.task.latestPassage, 'latest passage')}\n</last-passage>`,
-          `<chosen-intention>\n${requireText(step.task.chosenOption, 'chosen option')}\n</chosen-intention>`,
-          CONTINUATION_TASK,
-        ];
-  const atHand =
-    step.atHand.length === 0
-      ? `At hand: none${step.task.kind === 'opening' ? '' : ' (library_list shows everything the Library holds)'}`
-      : `At hand (each document below is given in full, so it need not be read; chosen with the previous passage; library_list shows everything the Library holds):\n${step.atHand
-          .map((d) => `- ${d.path}\n<document>\n${d.text}\n</document>`)
-          .join('\n')}`;
   const references = `References: ${step.references.join(', ') || 'none'}`;
 
   const userInput = [
     `<premise>\n${step.direction}\n</premise>`,
-    ...task,
-    atHand,
+    ...taskSections(step.task),
+    atHandSection(step),
     references,
     `<limits>\n${canonicalJson(step.limits)}\n</limits>`,
   ].join('\n\n');
 
   return { instructions, userInput };
+}
+
+/** STL-55, STL-56, STL-94, STL-96: what the step is asked to do, after what it starts from. */
+function taskSections(task: StepContext['task']): readonly string[] {
+  switch (task.kind) {
+    case 'setup':
+      return [SETUP_TASK];
+    case 'opening':
+      return [OPENING_TASK];
+    case 'opening-after-setup':
+      return [AFTER_SETUP_TASK];
+    case 'continuation':
+      return [
+        `<last-passage>\n${requireText(task.latestPassage, 'latest passage')}\n</last-passage>`,
+        `<chosen-intention>\n${requireText(task.chosenOption, 'chosen option')}\n</chosen-intention>`,
+        CONTINUATION_TASK,
+      ];
+  }
+}
+
+/** STL-57, STL-95, STL-96: the documents at hand, or what stands in their place. */
+function atHandSection({ task, atHand }: StepContext): string {
+  if (task.kind === 'setup') {
+    return "At hand: none (the story's own Library is still empty)";
+  }
+  if (atHand.length === 0) {
+    return task.kind === 'opening'
+      ? 'At hand: none'
+      : 'At hand: none (library_list shows everything the Library holds)';
+  }
+  const chosenWith =
+    task.kind === 'opening-after-setup' ? 'the setup' : 'the previous passage';
+  const documents = atHand
+    .map((d) => `- ${d.path}\n<document>\n${d.text}\n</document>`)
+    .join('\n');
+  return `At hand (each document below is given in full, so it need not be read; chosen with ${chosenWith}; library_list shows everything the Library holds):\n${documents}`;
 }
 
 function requireText(text: string, what: string): string {

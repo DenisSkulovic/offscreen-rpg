@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
+import {
+  scriptedDatabase,
+  storedRow,
+  storedRows,
+  type ExpectedStatement as ScriptedFact,
+  type ScriptedAnswer,
+} from '@offscreen/db/testing';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import {
@@ -24,6 +30,10 @@ import {
   storyId,
   unused,
 } from '../../test/fixtures/scripted.js';
+import {
+  storyConfiguration,
+  storyConfigurationReference,
+} from '../db/stories.table.js';
 import { MemberRepository } from '../members/member.repository.js';
 import { ReceiptRepository } from '../receipts/receipt.repository.js';
 import { RequestReceiptService } from '../receipts/request-receipt.service.js';
@@ -341,13 +351,114 @@ test.todo(
   'STY-67 a story with other members stays when the account of one is deleted',
 );
 
-test.todo(
-  'STY-74 another Story Prompt is the next revision, with everything else carried forward, in the caller transaction',
-);
-test.todo(
-  'STY-75 a Story Prompt that is there already is the answer, and nothing changes',
-);
+/** The story at `revision`, and that revision with its Story Prompt as stored. */
+const promptAt = (revision: number, direction: string): ScriptedFact[] => [
+  root(revision),
+  {
+    statement: 'from "story_configuration" where',
+    values: [storyId, revision],
+    answer: storedRows([
+      storedRow(storyConfiguration, {
+        profile_id: id(4),
+        profile_revision_id: id(5),
+        direction: JSON.stringify(direction),
+        storyteller_prompt: 'Like a pirate.',
+      }),
+    ]),
+  },
+];
 
-test.todo(
-  'STY-76 a changed Story Prompt that a creation would refuse is refused',
-);
+const change = (
+  facts: ScriptedFact[],
+  direction: string,
+  expectedRevision = 1,
+) => {
+  const scripted = scriptedDatabase(facts);
+  const result = scripted.db.transaction((tx) =>
+    service.changeDirection(tx, { storyId, expectedRevision, direction }),
+  );
+  return { result, statements: scripted.statements };
+};
+
+test('STY-74 STY-46 another Story Prompt is the next revision, with everything else carried forward, in the caller transaction', async () => {
+  const direction = '  Another\u0000 beginning. ';
+  const { result, statements } = change(
+    [
+      ...promptAt(1, 'Begin.'),
+      {
+        statement: 'from "story_configuration_reference"',
+        values: [storyId, 1],
+        answer: storedRows([
+          storedRow(storyConfigurationReference, {
+            collection_id: carried.collectionId,
+            edition: carried.edition,
+            alias: 'the-bell',
+          }),
+        ]),
+      },
+      {
+        statement: 'insert into "story_configuration"',
+        values: [
+          storyId,
+          2,
+          id(4),
+          id(5),
+          JSON.stringify(direction),
+          'Like a pirate.',
+        ],
+        times: 1,
+      },
+      {
+        statement: 'insert into "story_configuration_reference"',
+        values: [storyId, 2, carried.collectionId, carried.edition, 'the-bell'],
+        times: 1,
+      },
+      { statement: 'update "story"', values: [2, storyId], times: 1 },
+    ],
+    direction,
+  );
+  assert.deepEqual(await result, {
+    kind: 'saved',
+    storyId,
+    configurationRevision: 2,
+  });
+  // One transaction, the caller's: no right, receipt, profile or source is read.
+  assert.deepEqual(steps(statements), [
+    'begin',
+    'select story',
+    'select story_configuration',
+    'select story_configuration_reference',
+    'insert story_configuration',
+    'insert story_configuration_reference',
+    'update story',
+    'commit',
+  ]);
+});
+
+test('STY-75 a Story Prompt that is there already is the answer, whichever revision is named, and nothing changes', async () => {
+  for (const named of [3, 1]) {
+    // A write is none of these statements, so it would be refused.
+    const { result } = change(promptAt(3, 'Begin.'), 'Begin.', named);
+    assert.deepEqual(await result, {
+      kind: 'saved',
+      storyId,
+      configurationRevision: 3,
+    });
+  }
+});
+
+test('STY-75 STY-32 another Story Prompt based on a revision that is no longer current is stale', async () => {
+  const { result } = change(promptAt(3, 'Begin.'), 'Begin. ');
+  assert.deepEqual(await result, {
+    kind: 'stale-revision',
+    currentRevision: 3,
+  });
+});
+
+test('STY-76 a changed Story Prompt that a creation would refuse is refused before any query', async () => {
+  for (const direction of ['a'.repeat(24_001), 'half \ud800']) {
+    const { result, statements } = change([], direction);
+    assert.equal((await result).kind, 'invalid-input');
+    assert.deepEqual(steps(statements), ['begin', 'commit']);
+  }
+});

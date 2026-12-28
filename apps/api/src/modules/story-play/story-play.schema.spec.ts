@@ -62,3 +62,7 @@ test('API-14 a passage number that the database cannot hold is not well formed',
     assert.equal(numberParam.safeParse(value).success, false, value);
   }
 });
+
+test.todo(
+  'API-115 a changed Story Prompt is taken under the conditions of a story start',
+);

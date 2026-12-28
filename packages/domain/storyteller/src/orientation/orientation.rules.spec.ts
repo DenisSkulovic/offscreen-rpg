@@ -206,12 +206,62 @@ test('STL-73 composing writes nothing to the console, and a refusal names no sto
   );
 });
 
-test.todo(
-  'STL-94 the task of a setup asks for documents and says that no passage is written yet',
-);
-test.todo(
-  'STL-95 the first message of a setup says that its own Library is still empty',
-);
-test.todo(
-  'STL-96 the opening after a setup asks for the passage and any document it changes, and introduces those of the setup',
-);
+const SETUP_TASK =
+  '<setup-task>\nNo passage is written yet: this step only prepares the foundation of the story. Write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then call submit with those documents together in publish, without a passage and without options.\n</setup-task>';
+const AFTER_SETUP_TASK =
+  '<opening-task>\nWrite the opening passage from the premise and offer the first intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. The passage may need none.\n</opening-task>';
+
+const setup: StepContext = {
+  ...opening,
+  task: { kind: 'setup' },
+  atHand: [],
+};
+const afterSetup: StepContext = {
+  ...opening,
+  task: { kind: 'opening-after-setup' },
+};
+
+test('STL-94 the task of a setup asks for documents and says that no passage is written yet', () => {
+  const { userInput } = composeOrientation(profile, setup);
+  assert.ok(userInput.includes(`\n\n${SETUP_TASK}\n\n`));
+  assert.doesNotMatch(userInput, /<opening-task>|<continuation-task>/);
+});
+
+test('STL-95 the first message of a setup says that its own Library is still empty', () => {
+  const composed = composeOrientation(profile, setup);
+  assert.equal(
+    composed.userInput,
+    [
+      `<premise>\n${opening.direction}\n</premise>`,
+      SETUP_TASK,
+      "At hand: none (the story's own Library is still empty)",
+      'References: tides',
+      '<limits>\n{"modelCalls":6,"toolCalls":40}\n</limits>',
+    ].join('\n\n'),
+  );
+  assert.equal(
+    composed.instructions,
+    composeOrientation(profile, opening).instructions,
+  );
+});
+
+test('STL-96 the opening after a setup asks for the passage and any document it changes, and introduces those of the setup', () => {
+  assert.equal(
+    composeOrientation(profile, afterSetup).userInput,
+    [
+      `<premise>\n${opening.direction}\n</premise>`,
+      AFTER_SETUP_TASK,
+      'At hand (each document below is given in full, so it need not be read; chosen with the setup; library_list shows everything the Library holds):\n- notes.md\n<document>\nThe tide table.\n</document>',
+      'References: tides',
+      '<limits>\n{"modelCalls":6,"toolCalls":40}\n</limits>',
+    ].join('\n\n'),
+  );
+});
+
+test('STL-57 an opening after a setup with nothing at hand points to the Library', () => {
+  const { userInput } = composeOrientation(profile, {
+    ...afterSetup,
+    atHand: [],
+  });
+  assert.match(userInput, /At hand: none \(library_list shows everything/);
+});

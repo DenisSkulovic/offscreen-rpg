@@ -193,3 +193,7 @@ describe('My stories', () => {
     },
   );
 });
+
+it.todo(
+  'STW-96 the five states before and after a story begins are told apart, and each leads to its page',
+);

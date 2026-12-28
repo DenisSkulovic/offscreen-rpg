@@ -247,7 +247,10 @@ function findEditionProblems(
 export function judgeChanges(
   manager: ManagerContext,
   at: EditionAt,
-  { changes, expected }: Pick<ProposedCommit, 'changes' | 'expected'>,
+  {
+    changes,
+    expected,
+  }: { readonly changes: LibraryChanges } & Pick<ProposedCommit, 'expected'>,
   live: Library,
 ): {
   readonly problems: ChangeProblem[];

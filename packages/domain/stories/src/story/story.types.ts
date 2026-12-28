@@ -55,3 +55,12 @@ export type SaveConfigurationResult =
   | Refusal
   | StaleRevision
   | InvalidInput;
+
+export type ChangeDirectionResult =
+  | {
+      readonly kind: 'saved';
+      readonly storyId: string;
+      readonly configurationRevision: number;
+    }
+  | StaleRevision
+  | InvalidInput;

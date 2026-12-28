@@ -132,3 +132,41 @@ test('DC-35 DC-47 a consumer reads its managed edition, and every ordinary opera
     assert.deepEqual(refused, NOT_AVAILABLE);
   }
 });
+
+test('DC-18 DC-24 one edition may remove a document, use its path as a folder and hold another as it was', async () => {
+  const id = await newManaged(store.db, manager);
+  const first = committed(
+    await publish(
+      prepared(manager, id, 0, [
+        create('harbour', 'a file'),
+        create('quay.md', 'stone'),
+      ]),
+    ),
+  );
+  const file = first.at('harbour');
+  const kept = first.at('quay.md');
+  const second = committed(
+    await publish(
+      prepared(manager, id, 1, [
+        create('harbour/tide.md', 'high'),
+        {
+          kind: 'update',
+          documentId: kept.documentId,
+          expectedVersionId: kept.versionId,
+          path: 'quay.md',
+          body: 'stone',
+        },
+        {
+          kind: 'remove',
+          documentId: file.documentId,
+          expectedVersionId: file.versionId,
+        },
+      ]),
+    ),
+  );
+  assert.deepEqual(
+    second.changed.map((c) => c.path),
+    ['harbour/tide.md'],
+  );
+  assert.deepEqual(second.removed, [file.documentId]);
+});

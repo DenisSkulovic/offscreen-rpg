@@ -194,4 +194,7 @@ describe('the setup', () => {
   it.todo(
     'SP-382 of commands sent at the same time none acts on a state that another has changed',
   );
+  it.todo(
+    'SP-383 who may play reads the current Story Prompt and the one to go back to',
+  );
 });
