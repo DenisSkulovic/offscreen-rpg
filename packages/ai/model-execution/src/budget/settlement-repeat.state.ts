@@ -1,5 +1,8 @@
 import { toRepeatEnd, toRepeatWait } from './settlement-repeat.rules.js';
 
+/** How often a settlement is tried again, at least, once nothing is waited for any more (MEX-214). */
+const TRIES_AFTER_ABORT = 4;
+
 /**
  * The tries of one settlement: when they end, how long each wait is, and the abort that ends them.
  * It waits with a timer alone, so the heartbeats of the process go on.
@@ -25,8 +28,8 @@ export class SettlementRepeatState {
     }
     await this.pause(Math.min(toRepeatWait(this.waits, Math.random()), left));
     this.waits += 1;
-    // After an abort one last try follows (MEX-214).
-    this.over = this.signal.aborted;
+    // After an abort no wait begins, and the tries end once five were made in all (MEX-214).
+    this.over = this.signal.aborted && this.waits >= TRIES_AFTER_ABORT;
     return true;
   }
 
