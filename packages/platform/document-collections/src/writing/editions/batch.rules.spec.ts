@@ -50,25 +50,25 @@ test.each([
       { kind: 'remove', ...existing },
       { kind: 'rename', ...existing, path: 'z' },
     ],
-    issue: 'changes.1: second change to one document',
+    issue: { change: 1, reason: 'second_change' },
   },
   {
     name: 'no change',
     changes: [],
-    issue: 'changes: at least one change is required',
+    issue: { reason: 'no_change' },
   },
   {
     name: '257 changes',
     changes: makeCreates(257),
-    issue: 'changes: more than 256',
+    issue: { reason: 'too_many_changes' },
   },
   {
     name: 'bodies over 8 MiB together',
     changes: makeFull('a'),
-    issue: 'changes: bodies exceed 8388608 bytes',
+    issue: { reason: 'too_many_bytes' },
   },
 ])(
-  'DC-27 DC-85 DC-149 DC-150 a batch with $name is refused whole',
+  'DC-27 DC-85 DC-150 DC-171 a batch with $name is refused whole',
   ({ changes, issue }) => {
     expect(prepareBatch(makeBatch(changes))).toStrictEqual({
       kind: 'invalid_input',
@@ -88,7 +88,7 @@ test('DC-33 a batch without changes is accepted where a caller may record an emp
   expect(prepared.kind).toBe('ok');
 });
 
-test('DC-17 DC-19 DC-83 DC-129 DC-149 a bad body or path is named with its change, never with its text', () => {
+test('DC-17 DC-19 DC-83 DC-129 DC-171 a bad body or path is named with its change, never with its text', () => {
   const batch = makeBatch([
     makeCreate('a', 'secret-body\ud800'),
     makeCreate('a/../b', 'secret-two'),
@@ -98,18 +98,32 @@ test('DC-17 DC-19 DC-83 DC-129 DC-149 a bad body or path is named with its chang
 
   expect(refusal).toStrictEqual({
     kind: 'invalid_input',
-    issues: ['changes.0.body: ill_formed', 'changes.1.path: dot_segment'],
+    issues: [
+      { change: 0, part: 'body', reason: 'ill_formed' },
+      { change: 1, part: 'path', reason: 'dot_segment' },
+    ],
   });
 });
 
-test('DC-83 DC-149 an unknown field is refused without any text of a document', () => {
+test('DC-83 DC-171 an unknown field is refused without any text of a document', () => {
   const batch = makeBatch([makeCreate('a', 'secret')], { x: 1 });
 
   const refusal = prepareBatch(batch);
 
   expect(refusal).toStrictEqual({
     kind: 'invalid_input',
-    issues: [expect.stringMatching(/^\(input\): (?!.*secret)/)],
+    issues: [{ reason: 'malformed' }],
+  });
+});
+
+test('DC-83 DC-86 DC-171 a title over its bound is named by its change and part', () => {
+  const batch = makeBatch([{ ...makeCreate('a'), title: 't'.repeat(201) }]);
+
+  const refusal = prepareBatch(batch);
+
+  expect(refusal).toStrictEqual({
+    kind: 'invalid_input',
+    issues: [{ change: 0, part: 'title', reason: 'text_bounds' }],
   });
 });
 

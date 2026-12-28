@@ -160,9 +160,7 @@ test.each([
 
     expect(refuseFreshWrite(member, batch)).toStrictEqual({
       kind: 'invalid_input',
-      issues: [
-        'baseEdition: required unless the batch edits one existing document',
-      ],
+      issues: [{ part: 'baseEdition', reason: 'base_edition_required' }],
     });
     expect(refuseFreshWrite(member, { ...batch, baseEdition: 0 })).toBe(
       undefined,
