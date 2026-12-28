@@ -16,7 +16,12 @@ import {
   PageHeader,
 } from '@offscreen/design-system';
 import { isOwnerRefusal } from '@offscreen/web-http';
-import { type Fence, type Scope, ScopeContext } from '../hooks/use-page-scope';
+import {
+  type Fence,
+  type Scope,
+  ScopeContext,
+  useListening,
+} from '../hooks/use-page-scope';
 import { scopeDefaults } from '../scope-defaults';
 
 interface OwnerScopeProps {
@@ -32,9 +37,10 @@ interface OwnerScopeProps {
  */
 export function OwnerScope({ ownerTag, children }: OwnerScopeProps) {
   const [ended, setEnded] = useState<Ended | null>(null);
-  const [{ client, scope }] = useState(() =>
+  const [{ client, scope, listen }] = useState(() =>
     createOwnerScope(ownerTag, setEnded),
   );
+  useListening(listen);
   return (
     <QueryClientProvider client={client}>
       <ScopeContext value={scope}>
@@ -52,6 +58,42 @@ interface Ended {
 
 function reloadDocument() {
   window.location.reload();
+}
+
+/**
+ * The tabs of one browser tell each other the owner tag of a session that a page has opened, or
+ * `null` for a session that has ended: nothing else (AW-31, AW-40).
+ */
+const TABS = 'offscreen.session';
+
+/** This scope's place among the tabs of the browser. */
+function createTabs(ownerTag: string, end: () => void) {
+  let open: BroadcastChannel | null = null;
+  return {
+    /** Hears the other tabs, and tells them that a page of this session has opened. */
+    listen: () => {
+      const channel = new BroadcastChannel(TABS);
+      channel.onmessage = ({ data }) => {
+        if (data !== ownerTag) {
+          end();
+        }
+      };
+      channel.postMessage(ownerTag);
+      open = channel;
+      return () => {
+        channel.close();
+        open = null;
+      };
+    },
+    signedOut: () => {
+      // Through this scope's own channel where it is open, which does not hear itself.
+      const channel = open ?? new BroadcastChannel(TABS);
+      channel.postMessage(null);
+      if (channel !== open) {
+        channel.close();
+      }
+    },
+  };
 }
 
 function createOwnerScope(ownerTag: string, show: (ended: Ended) => void) {
@@ -82,7 +124,14 @@ function createOwnerScope(ownerTag: string, show: (ended: Ended) => void) {
     mutationCache: new MutationCache({ onError }),
     defaultOptions: scopeDefaults(controller.signal),
   });
-  return { client, scope: { ownerTag, fence } satisfies Scope };
+  const tabs = createTabs(ownerTag, () => {
+    fence('refused');
+  });
+  return {
+    client,
+    scope: { ownerTag, fence, signedOut: tabs.signedOut } satisfies Scope,
+    listen: tabs.listen,
+  };
 }
 
 /** Takes focus when shown, so a keyboard or screen reader user lands on it. */
