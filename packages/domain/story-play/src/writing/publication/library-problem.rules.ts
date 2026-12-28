@@ -1,6 +1,7 @@
 // SP-62: what the Library finds wrong in a proposal's changes, in words the Storyteller can act on.
 import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import type { ChangeProblem, EditionProblem } from '@offscreen/library';
+import type { Proposal } from '../../schemas/proposal.schema.js';
 
 const SLASHES = 'must not start or end with "/" or contain an empty part';
 
@@ -36,7 +37,7 @@ type EntryProblem = Exclude<
 
 const ENTRY_WORDS: Record<
   EntryProblem['code'],
-  (index: number, path: string) => string
+  (index: number, path: string, publish: Proposal['publish']) => string
 > = {
   published_twice: (index, path) =>
     `${FIELDS.publish(index)}: ${path} is published twice`,
@@ -48,8 +49,13 @@ const ENTRY_WORDS: Record<
     `${FIELDS.remove(index)}: ${path} is also moved, which leaves nothing there; take it out of remove`,
   moved_twice: (index, path) =>
     `${FIELDS.from(index)}: ${path} is already moved by another entry; a document has one new path`,
-  nothing_to_move: (index, path) =>
-    `${FIELDS.from(index)}: there is no document at ${path}; give the path it has now, or leave from out`,
+  nothing_to_move: (index, path, publish) => {
+    const anew =
+      publish[index]?.file === undefined
+        ? ''
+        : ', or leave from out to publish the file as a new document';
+    return `${FIELDS.from(index)}: there is no document at ${path}; give the path it has now${anew}`;
+  },
   occupied: (index, path) =>
     `${FIELDS.publish(index)}: ${path} already holds a document; move or remove that one too, or choose another path`,
   nothing_to_remove: (index, path) =>
@@ -58,7 +64,21 @@ const ENTRY_WORDS: Record<
     `${FIELDS.expected(index)}: there will be no document at ${path} after this publication`,
 };
 
-export function toChangeWords(problem: ChangeProblem): string {
+/** A copy, and how to move the document instead, unless another entry already moves it. */
+function toCopyWords(
+  { index, path, holder }: Extract<ChangeProblem, { code: 'copy' }>,
+  publish: Proposal['publish'],
+): string {
+  const move = publish.some((entry) => entry.from === holder)
+    ? ''
+    : `, or move it by giving from "${holder}"`;
+  return `${FIELDS.publish(index)} "${path}": this text is identical to the Library document ${holder}, which stays as it is; publish only new or changed documents${move}`;
+}
+
+export function toChangeWords(
+  problem: ChangeProblem,
+  publish: Proposal['publish'],
+): string {
   if (problem.code === 'invalid_path') {
     return `${FIELDS[problem.field](problem.index)} "${problem.path}": ${PATH_WORDS[problem.violation]}`;
   }
@@ -66,9 +86,9 @@ export function toChangeWords(problem: ChangeProblem): string {
     return `publish: ${problem.other} is a document, so it cannot also be the folder of ${problem.path}`;
   }
   if (problem.code === 'copy') {
-    return `${FIELDS.publish(problem.index)} "${problem.path}": this text is identical to the Library document ${problem.holder}, which stays as it is; publish only new or changed documents, or move it by giving from "${problem.holder}"`;
+    return toCopyWords(problem, publish);
   }
-  return ENTRY_WORDS[problem.code](problem.index, problem.path);
+  return ENTRY_WORDS[problem.code](problem.index, problem.path, publish);
 }
 
 /** What to do about each refusal of a published file's text. */

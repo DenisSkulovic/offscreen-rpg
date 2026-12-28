@@ -10,6 +10,9 @@ function toPublishChange(
 ): unknown {
   const title = path.split('/').at(-1) ?? path;
   if (existing === undefined) {
+    if (from !== undefined) {
+      throw new Error('Library edition refused: no document to move');
+    }
     return {
       kind: 'create',
       path,
@@ -18,14 +21,15 @@ function toPublishChange(
       body: text ?? '',
     };
   }
+  // A move keeps the text it is given none for; to its own path it keeps the title too.
+  const body = from === undefined ? (text ?? '') : text;
   return {
     kind: 'update',
     documentId: existing.documentId,
     expectedVersionId: existing.versionId,
     path,
-    ...(from === undefined
-      ? { body: text ?? '' }
-      : { title, ...(text !== undefined && { body: text }) }),
+    ...(from !== undefined && from !== path && { title }),
+    ...(body !== undefined && { body }),
   };
 }
 

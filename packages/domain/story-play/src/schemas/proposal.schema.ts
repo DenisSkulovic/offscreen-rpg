@@ -35,7 +35,7 @@ const ABOUT = {
     'To rename or move a document, give from: the Library path it has now, and do not list it in remove. Leave out file to keep its text.',
   publishPath: `The Library path to publish the file to, ${LIBRARY_PATH_FORM}, for example "characters/keeper.md"; its last part becomes the document's title. No document may also be the folder of another. A new path creates a document; the path of an existing one revises it with the file's full text.`,
   remove:
-    "Library paths of existing documents to remove from the story's Library, each once and none of them also published. Empty to remove none.",
+    "Library paths of existing documents to remove from the story's Library, each once and none of them also revised or moved. Empty to remove none.",
   atHand: `Library paths of the documents whose full text you are given with the next passage, at most ${String(MAX_AT_HAND)}. It replaces the whole list each time, so name again every document that should stay. Each must be in the Library once this submission is published. ${NEXT_INPUT}`,
 } as const;
 
