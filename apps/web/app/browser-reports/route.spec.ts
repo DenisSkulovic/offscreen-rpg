@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import './route';
+import { POST } from './route';
 
 /** The logger is made as the route loads, before the runner clears the mocks' calls. */
 const loggers = vi.hoisted(() => {
@@ -17,6 +17,7 @@ vi.mock('@offscreen/observability', () => ({
 
 describe('browser report endpoint', () => {
   it('WEB-74 writes from the level that LOG_LEVEL names', () => {
+    expect(POST).toBeTypeOf('function');
     expect(loggers).toEqual([{ serviceName: 'game-web', level: 'warn' }]);
   });
 });
