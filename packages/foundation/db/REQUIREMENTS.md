@@ -177,9 +177,8 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 - **DB-27** If the database has no ledger and its application schema already holds relations, the run is refused.
   Without it, the run could build on tables that nobody reviewed. (for DB-P4)
 - **DB-29** A run that applies succeeds only when the ledger then records exactly the full history.
-  When the ledger records the full history and then further entries, the database is ahead: the run applies nothing, changes nothing, succeeds and returns how many further entries there are.
-  `applyMigrations` returns 0 otherwise.
-  Without it, the version before could not be brought back once a migration was applied. (for DB-P4)
+  A database whose ledger holds more after that history is ahead: the run changes nothing, succeeds and returns the number of further entries, which is otherwise 0.
+  Without it, no earlier version could return after a migration. (for DB-P4)
 - **DB-30** If anything fails after applying began, the run rejects with `MigrationUnconfirmedError`: the database state must be read from the ledger before another run. (for DB-P4, DB-P5)
 - **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies the history in the folder given as its argument, and exits 0 on success and 1 on failure.
   A missing variable or argument is a failure before connecting, and the output names everything that is missing. (for DB-P4, DB-P5)
