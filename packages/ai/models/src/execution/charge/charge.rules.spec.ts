@@ -42,12 +42,13 @@ test.each([
   { cost: '1' },
   { cost: '1e3' },
   { cost: '0.0000011e3' },
+  { cost: '9223372036854.775807' },
 ])(
-  'MOD-42 MOD-68 the stated cost $cost, above the reservation, costs the whole reservation',
+  'MOD-42 MOD-67 MOD-178 the stated cost $cost, above the reservation, is reported in full',
   ({ cost }) => {
     const charge = decideCharge(PRICES, RESERVED, { cost, usage: USAGE });
 
-    expect(charge).toStrictEqual(WHOLE_RESERVATION);
+    expect(charge).toStrictEqual({ costUsd: cost, basis: 'reported' });
   },
 );
 
@@ -57,6 +58,8 @@ test.each([
   { cost: '-1' },
   { cost: 'abc' },
   { cost: `0.0001${'0'.repeat(60)}` },
+  { cost: '9223372036854.775808' },
+  { cost: '1e18' },
 ])(
   'MOD-42 MOD-69 the unusable stated cost $cost is replaced by the tokens at the prices',
   ({ cost }) => {
@@ -202,11 +205,10 @@ test.each([
 // One output token costs one micro-USD here, so 1000 tokens are the reservation.
 test.each([
   { output: 999, costUsd: '0.000999000000' },
-  { output: 1000, costUsd: '0.001000000000' },
-  { output: 1001, costUsd: '0.001000000000' },
-  { output: 1_000_000, costUsd: '0.001000000000' },
+  { output: 1001, costUsd: '0.001001000000' },
+  { output: 1_000_000, costUsd: '1.000000000000' },
 ])(
-  'MOD-166 an estimate for $output output tokens is held to the reservation: $costUsd',
+  'MOD-69 an estimate for $output output tokens counts in full: $costUsd',
   ({ output, costUsd }) => {
     const prices = { ...PRICES, outputMicrousdPerMillionTokens: '1000000' };
 
@@ -217,6 +219,19 @@ test.each([
     expect(charge).toStrictEqual({ costUsd, basis: 'estimated' });
   },
 );
+
+test('MOD-69 MOD-70 MOD-178 tokens whose price is above the largest amount cost the whole reservation', () => {
+  const prices = {
+    ...PRICES,
+    outputMicrousdPerMillionTokens: '9223372036854775807',
+  };
+
+  const charge = decideCharge(prices, RESERVED, {
+    usage: { input: 0, output: 2_000_000 },
+  });
+
+  expect(charge).toStrictEqual(WHOLE_RESERVATION);
+});
 
 test('MOD-42 a charge is decided without a request to the provider', () => {
   const fetch = vi.spyOn(globalThis, 'fetch');
