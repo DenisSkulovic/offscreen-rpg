@@ -159,7 +159,7 @@ test('AGT-51 a write that reports nothing is unknown under its effect key', asyn
   assert.deepEqual(read.outcome, { kind: 'ok', output: { id: 'x' } });
 });
 
-test('AGT-52 an output that fails its schema or limit is projection-failed with the known effect, or unknown', async () => {
+test('AGT-52 an output that fails its schema is projection-failed with the known effect, or unknown', async () => {
   const badSchema = await tool({ body: appliedWith(7) }).binding.invoke(
     { text: 'a' },
     ctx(),
@@ -174,11 +174,6 @@ test('AGT-52 an output that fails its schema or limit is projection-failed with 
     kind: 'known-applied',
     receiptRef: 'receipt-1',
   });
-  const tooLarge = await tool({
-    maxOutputBytes: 10,
-    body: appliedWith('x'.repeat(20)),
-  }).binding.invoke({ text: 'a' }, ctx());
-  assert.deepEqual(tooLarge.outcome, failed('applied'));
   const readBad = await tool({
     kind: 'read',
     body: () => ({ id: 7 }),
@@ -189,6 +184,43 @@ test('AGT-52 an output that fails its schema or limit is projection-failed with 
     ctx(),
   );
   assert.equal(unknown.outcome.kind, 'unknown');
+});
+
+test('AGT-186 AGT-184 an output over its limit leaves an ok note with both sizes, which says of a change that it was made', async () => {
+  const over = async (kind: 'read' | 'write') => {
+    const { outcome, disposition } = await tool({
+      kind,
+      maxOutputBytes: 10,
+      body: kind === 'write' ? appliedWith('x'.repeat(20)) : longRead,
+    }).binding.invoke({ text: 'a' }, ctx());
+    const note: unknown = Reflect.get(outcome, 'output');
+    return {
+      kind: outcome.kind,
+      code: String(Reflect.get(Object(note), 'code')),
+      detail: String(Reflect.get(Object(note), 'detail')),
+      disposition: disposition.kind,
+    };
+  };
+  const longRead = () => ({ id: 'x'.repeat(20) });
+  const written = await over('write');
+  assert.equal(written.kind, 'ok');
+  assert.equal(written.code, 'result-too-large');
+  assert.equal(written.disposition, 'known-applied');
+  assert.match(written.detail, /29/);
+  assert.match(written.detail, /10/);
+  assert.match(written.detail, /change was made.*(do not|not to be) repeat/i);
+  const seen = await over('read');
+  assert.equal(seen.kind, 'ok');
+  assert.equal(seen.code, 'result-too-large');
+  assert.doesNotMatch(seen.detail, /change was made/i);
+});
+
+test('AGT-51 AGT-186 a write that reported nothing stays unknown when its output is too large', async () => {
+  const result = await tool({
+    maxOutputBytes: 10,
+    body: () => ({ id: 'x'.repeat(20) }),
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.equal(result.outcome.kind, 'unknown');
 });
 
 test('AGT-131 AGT-158 a tool takes 1024 input bytes unless it says otherwise', async () => {
@@ -204,16 +236,18 @@ test('AGT-131 AGT-158 a tool takes 1024 input bytes unless it says otherwise', a
   assert.equal(state.runs, 1);
 });
 
-test('AGT-52 AGT-158 an output may be exactly the limit, 4096 bytes unless the tool says otherwise', async () => {
-  const kindOf = async (bytes: number, maxOutputBytes?: number) => {
+test('AGT-158 AGT-186 an output may be exactly the limit, 4096 bytes unless the tool says otherwise', async () => {
+  const isShown = async (bytes: number, maxOutputBytes?: number) => {
     const result = await tool({
       ...(maxOutputBytes === undefined ? {} : { maxOutputBytes }),
       body: appliedWith('a'.repeat(bytes - 9)),
     }).binding.invoke({ text: 'a' }, ctx());
-    return result.outcome.kind;
+    assert.equal(result.outcome.kind, 'ok');
+    const output: unknown = Reflect.get(result.outcome, 'output');
+    return typeof Reflect.get(Object(output), 'id') === 'string';
   };
-  assert.equal(await kindOf(4096), 'ok');
-  assert.equal(await kindOf(4097), 'failed');
-  assert.equal(await kindOf(20, 20), 'ok');
-  assert.equal(await kindOf(21, 20), 'failed');
+  assert.equal(await isShown(4096), true);
+  assert.equal(await isShown(4097), false);
+  assert.equal(await isShown(20, 20), true);
+  assert.equal(await isShown(21, 20), false);
 });

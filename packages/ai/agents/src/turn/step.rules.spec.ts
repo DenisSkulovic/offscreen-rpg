@@ -37,6 +37,7 @@ test('AGT-10 an empty batch or a malformed call is an invalid proposal', () => {
     [{ toolName: 'read_doc', input: {} }],
     [{ toolCallId: 7, toolName: 'read_doc', input: {} }],
     [{ toolCallId: 'c1', toolName: 7, input: {} }],
+    [call('c1', '')],
     [{ toolCallId: 'c1', toolName: 'read_doc' }],
     [read('c1'), call('c2', 'read_doc', { blob: 'x'.repeat(2000) })],
     [{ toolCallId: 'c1', toolName: 'read_doc', input: bigint }],
@@ -57,19 +58,26 @@ test('AGT-10 a call id and an input are bounded in UTF-8 bytes, at the last acce
   assert.equal(refusal(input(`${'é'.repeat(6)}a`), bound), 'invalid-proposal');
 });
 
-test('AGT-11 a repeated call id is a duplicate, whether in the batch or already proposed', () => {
-  assert.equal(refusal([read('c1'), read('c1')]), 'duplicate-conflict');
+test('AGT-11 a repeated call id is refused, whether in the batch or already proposed', () => {
+  assert.equal(refusal([read('c1'), read('c1')]), 'call-id-repeated');
   assert.equal(
     refusal([read('c2'), read('c1')], { seenCallIds: new Set(['c1']) }),
-    'duplicate-conflict',
+    'call-id-repeated',
   );
 });
 
 test('AGT-9 only a tool offered in the step may be called, also by an inherited name', () => {
   for (const name of ['delete_all', 'constructor', 'toString', '__proto__']) {
-    assert.equal(refusal([call('c1', name)]), 'invalid-proposal', name);
+    assert.equal(refusal([call('c1', name)]), 'tool-not-offered', name);
   }
+});
+
+test('AGT-180 a call where no tool was offered is an invalid proposal, also with a used id', () => {
   assert.equal(refusal([read('c1')], { exposure: [] }), 'invalid-proposal');
+  assert.equal(
+    refusal([read('c1')], { exposure: [], seenCallIds: new Set(['c1']) }),
+    'invalid-proposal',
+  );
 });
 
 test('AGT-12 as many calls as the per-step limit are admitted and one more is too many', () => {
@@ -83,14 +91,11 @@ test('AGT-12 as many calls as there are attempts left are admitted and one more 
   assert.equal(refusal(two, { attemptsLeft: 1 }), 'tool-limit');
 });
 
-test('AGT-9 AGT-11 AGT-12 a batch that is inadmissible is not offered as merely too large', () => {
-  assert.equal(
-    refusal([read('a'), read('a'), read('b')]),
-    'duplicate-conflict',
-  );
+test('AGT-9 AGT-11 AGT-12 a batch with a wrong call is told of that first, not that it is too large', () => {
+  assert.equal(refusal([read('a'), read('a'), read('b')]), 'call-id-repeated');
   assert.equal(
     refusal([read('a'), read('b'), call('c', 'other')]),
-    'invalid-proposal',
+    'tool-not-offered',
   );
 });
 

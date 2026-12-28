@@ -1,5 +1,5 @@
 // Specification of TurnService: the order of a turn, its steps and batches, what each port receives
-// and what every outcome becomes (AGT-1 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-89, AGT-102 to AGT-116).
+// and what every outcome becomes (AGT-1 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-89, AGT-102 to AGT-116, AGT-180 to AGT-187).
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import type { JSONValue, ToolResultPart } from 'ai';
@@ -85,6 +85,31 @@ const errorValue = (output: ToolResultPart['output']) => {
   return {
     code: String(Reflect.get(value, 'code')),
     detail: String(Reflect.get(value, 'detail')),
+  };
+};
+
+/** The ids and names of the calls a request ends with, and those of their results. */
+function labels(request: StepRequest) {
+  const [said, results] = request.messages.slice(-2);
+  assert.ok(said?.role === 'assistant' && typeof said.content !== 'string');
+  assert.ok(results?.role === 'tool');
+  const label = (part: object) => [
+    String(Reflect.get(part, 'toolCallId')),
+    String(Reflect.get(part, 'toolName')),
+  ];
+  return {
+    calls: said.content.filter((p) => p.type === 'tool-call').map(label),
+    results: results.content.map(label),
+  };
+}
+
+/** What stands in place of an output that is too large (AGT-17). */
+const noteOf = (output: ToolResultPart['output']) => {
+  assert.equal(output.type, 'json');
+  const value: unknown = Reflect.get(output, 'value');
+  return {
+    code: String(Reflect.get(Object(value), 'code')),
+    detail: String(Reflect.get(Object(value), 'detail')),
   };
 };
 
@@ -264,22 +289,60 @@ test('AGT-8 ordinary steps offer the definition tools; the final step offers non
   );
 });
 
-test('AGT-9 AGT-67 a call to a tool not offered in the step refuses the batch and runs nothing', async () => {
-  const unknown = await run({
-    generate: [proposals([read('c1'), call('c2', 'delete_all')])],
+test('AGT-9 AGT-67 a call of a tool that does not exist runs nothing of its batch, and each call is told which is wrong and what was offered', async () => {
+  const r = await run({
+    tools: EDIT_TOOLS,
+    generate: [
+      proposals([call('c1', 'edit_record'), call('c2', 'delete_all')]),
+      answer('done'),
+    ],
   });
-  assert.equal(unknown.outcome.code, 'invalid-proposal');
-  assert.deepEqual(portCalls(unknown), [1, 0]);
-  // A read tool proposed in the final phase of a tool terminal is not offered there.
-  const final = await run({
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(portCalls(r), [2, 0]);
+  const results = outputs(at(r.log.generate, 1)).map(errorValue);
+  assert.equal(results.length, 2);
+  for (const { code, detail } of results) {
+    assert.equal(code, 'tool-not-offered');
+    assert.match(detail, /call 2\b/);
+    assert.doesNotMatch(detail, /call 1\b/);
+    assert.match(detail, /read_record.*edit_record/);
+  }
+});
+
+test('AGT-9 AGT-8 a tool that a final step holds back is refused in words under its own name, and the submission can follow', async () => {
+  const r = await run({
     tools: SUBMIT_TOOLS,
     terminal: { tool: 'submit' },
-    admitted: { maxSteps: 2, submissionAttempts: 1 },
-    generate: [proposals([read('c1')]), proposals([read('c2')])],
-    invoke: [ok()],
+    admitted: { maxSteps: 3, submissionAttempts: 2 },
+    generate: [
+      proposals([read('c1')]),
+      proposals([read('c2')]),
+      proposals([call('c3', 'submit')]),
+    ],
+    invoke: [ok(), ok({ proposal: 'p1' })],
   });
-  assert.equal(final.outcome.code, 'invalid-proposal');
-  assert.deepEqual(portCalls(final), [2, 1]);
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(r.outcome.submitted, { proposal: 'p1' });
+  assert.deepEqual(
+    r.log.invoke.map((c) => c.toolCallId),
+    ['c1', 'c3'],
+  );
+  const third = at(r.log.generate, 2);
+  assert.deepEqual(third.exposure, ['submit']);
+  assert.deepEqual(labels(third).calls, [['c2', 'read_doc']]);
+  const { code, detail } = errorValue(at(outputs(third), 0));
+  assert.equal(code, 'tool-not-offered');
+  assert.match(detail, /submit/);
+  assert.doesNotMatch(detail, /read_doc/);
+});
+
+test('AGT-180 a call in a step that offered no tool ends with invalid-proposal and runs nothing', async () => {
+  const r = await run({
+    admitted: { maxSteps: 1 },
+    generate: [proposals([read('c1')])],
+  });
+  assert.equal(r.outcome.code, 'invalid-proposal');
+  assert.deepEqual(portCalls(r), [1, 0]);
 });
 
 // ---- Proposal batches ----------------------------------------------------------------------------
@@ -299,29 +362,204 @@ test('AGT-10 a structurally invalid batch ends with invalid-proposal and runs no
   }
 });
 
-test('AGT-11 a call id repeated in the batch or the task ends with duplicate-conflict and runs no call of the batch', async () => {
+test('AGT-11 a call id repeated in the batch or the task runs no call of the batch, and each call is told which is wrong', async () => {
   const inBatch = await run({
-    generate: [proposals([read('c1'), read('c1')])],
+    generate: [proposals([read('c1'), read('c1')]), answer('done')],
   });
-  assert.equal(inBatch.outcome.code, 'duplicate-conflict');
+  assert.equal(inBatch.outcome.code, 'ok');
   assert.equal(inBatch.log.invoke.length, 0);
   const inTask = await run({
-    generate: [proposals([read('c1')]), proposals([read('c2'), read('c1')])],
+    generate: [
+      proposals([read('c1')]),
+      proposals([read('c2'), read('c1')]),
+      answer('done'),
+    ],
     invoke: [ok()],
   });
-  assert.equal(inTask.outcome.code, 'duplicate-conflict');
+  assert.equal(inTask.outcome.code, 'ok');
   assert.equal(inTask.log.invoke.length, 1);
+  for (const request of [
+    at(inBatch.log.generate, 1),
+    at(inTask.log.generate, 2),
+  ]) {
+    const results = outputs(request).map(errorValue);
+    assert.equal(results.length, 2);
+    for (const { code, detail } of results) {
+      assert.equal(code, 'call-id-repeated');
+      assert.match(detail, /call 2\b/);
+      assert.doesNotMatch(detail, /call 1\b/);
+    }
+  }
 });
 
-test('AGT-11 a call id of a batch refused for a limit counts as already proposed', async () => {
+test('AGT-187 a call id of a batch refused for a limit counts as used', async () => {
   const r = await run({
     generate: [
       proposals([read('c1'), read('c2'), read('c3')]),
       proposals([read('c3')]),
+      answer('done'),
     ],
   });
-  assert.equal(r.outcome.code, 'duplicate-conflict');
+  assert.equal(r.outcome.code, 'ok');
   assert.equal(r.log.invoke.length, 0);
+  assert.equal(
+    errorValue(at(outputs(at(r.log.generate, 2)), 0)).code,
+    'call-id-repeated',
+  );
+});
+
+/** Every id of the calls and of the results that a request holds, in order. */
+const idsIn = (
+  request: StepRequest,
+  type: 'tool-call' | 'tool-result',
+): string[] => {
+  const parts = request.messages.flatMap<object>((message) =>
+    typeof message.content === 'string' ? [] : message.content,
+  );
+  return parts
+    .filter((part) => Reflect.get(part, 'type') === type)
+    .map((part) => String(Reflect.get(part, 'toolCallId')));
+};
+
+test('AGT-181 every call in the context has an id of its own, and its result has the same', async () => {
+  const r = await run({
+    admitted: { maxSteps: 6 },
+    limits: { maxSteps: 6, maxToolCalls: 4 },
+    generate: [
+      proposals([read('c1')]),
+      proposals([read('c2'), read('c1')]),
+      proposals([read('c1')]),
+      proposals([read('c3'), read('c3')]),
+      answer('done'),
+    ],
+    invoke: [ok()],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  const last = at(r.log.generate, 4);
+  const ids = idsIn(last, 'tool-call');
+  assert.equal(new Set(ids).size, 6);
+  assert.deepEqual(idsIn(last, 'tool-result'), ids);
+  // The ids that repeat nothing stand as the supplier gave them.
+  assert.deepEqual([ids[0], ids[1], ids[4]], ['c1', 'c2', 'c3']);
+  for (const id of ids) {
+    assert.match(id, /^[a-zA-Z0-9_-]{1,64}$/);
+  }
+});
+
+test('AGT-181 AGT-187 an id that replaced another is used too, and never meets one that the model proposes', async () => {
+  const again = (request: StepRequest) => {
+    const [id = ''] = idsIn(request, 'tool-call').slice(-1);
+    return id;
+  };
+  const r = await run({
+    admitted: { maxSteps: 6 },
+    limits: { maxSteps: 6, maxToolCalls: 4 },
+    generate: [
+      proposals([read('c1')]),
+      proposals([read('c1')]),
+      // The model repeats the id that it was shown, then one like the next.
+      (request) => proposals([read(again(request))]),
+      (request) => {
+        const next = again(request).replaceAll(/\d+/g, (n) =>
+          String(Number(n) + 1),
+        );
+        return proposals([read('c1'), read(next)]);
+      },
+      answer('done'),
+    ],
+    invoke: [ok()],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  assert.equal(r.log.invoke.length, 1);
+  const last = at(r.log.generate, 4);
+  const ids = idsIn(last, 'tool-call');
+  assert.equal(new Set(ids).size, 5);
+  assert.deepEqual(idsIn(last, 'tool-result'), ids);
+});
+
+test('AGT-182 a name that is no tool of the definition is sent as unknown, and nowhere as it was written', async () => {
+  const input = { key: 'as written' };
+  const r = await run({
+    generate: [
+      proposals([call('c1', 'functions.read doc', input), read('c2')]),
+      answer('done'),
+    ],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  const second = at(r.log.generate, 1);
+  const expected = [
+    ['c1', 'unknown'],
+    ['c2', 'read_doc'],
+  ];
+  assert.deepEqual(labels(second), { calls: expected, results: expected });
+  assert.doesNotMatch(JSON.stringify(second), /functions/);
+  assert.match(JSON.stringify(second), /as written/);
+});
+
+test('AGT-23 AGT-181 AGT-182 a call that gets a new id and name keeps its input and its marker, and the words beside it stand', async () => {
+  const marker = { openrouter: { reasoning_details: [] } };
+  const part = {
+    type: 'tool-call' as const,
+    toolCallId: 'c1',
+    toolName: 'made_up',
+    input: { key: 'k' },
+  };
+  const r = await run({
+    generate: [
+      proposals([read('c1')]),
+      {
+        ...proposals([call('c1', 'made_up')]),
+        responseMessages: [
+          {
+            role: 'assistant',
+            content: [
+              { type: 'text', text: 'I look.' },
+              { ...part, providerOptions: marker },
+            ],
+          },
+        ],
+      },
+      answer('done'),
+    ],
+    invoke: [ok()],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  const third = at(r.log.generate, 2);
+  const [[toolCallId] = []] = labels(third).calls;
+  assert.notEqual(toolCallId, 'c1');
+  assert.deepEqual(third.messages.at(-2), {
+    role: 'assistant',
+    content: [
+      { type: 'text', text: 'I look.' },
+      { ...part, toolCallId, toolName: 'unknown', providerOptions: marker },
+    ],
+  });
+});
+
+test('AGT-183 AGT-33 a model that repeats its mistake for ever ends at the step limit, and uses no tool attempt', async () => {
+  const mistakes = [
+    () => proposals([call('c1', 'made_up')]),
+    () => proposals([call('c1', 'submit'), call('c1', 'submit')]),
+  ];
+  for (const mistake of mistakes) {
+    const r = await run({
+      ...SUBMITTING,
+      admitted: { submissionAttempts: 2 },
+      generate: Array.from({ length: 5 }, () => mistake),
+    });
+    assert.equal(r.outcome.code, 'step-limit');
+    assert.deepEqual(portCalls(r), [4, 0]);
+    assert.deepEqual(
+      r.log.generate.map((g) => g.finalOnly),
+      [false, false, true, true],
+    );
+    assert.deepEqual(r.outcome.usage, {
+      steps: 4,
+      toolAttempts: 0,
+      inputTokens: 40,
+      outputTokens: 20,
+    });
+  }
 });
 
 test('AGT-12 a batch that would pass the tool-attempt limit runs nothing, names what is left and the turn goes on', async () => {
@@ -490,27 +728,67 @@ test('AGT-5 AGT-16 a stopping tool outcome ends the turn with its code and runs 
   }
 });
 
-test('AGT-17 AGT-20 an ok output that is not JSON or over a result limit ends with effect-failed and keeps a write effect', async () => {
-  const over = await run({
+test('AGT-17 AGT-184 an ok output over the limit of one result is replaced by a note that says so, and the turn goes on', async () => {
+  const blob = { blob: 'x'.repeat(5000) }; // 5011 bytes
+  const r = await run({
     tools: EDIT_TOOLS,
-    generate: [proposals([call('c1', 'edit_record')])],
-    invoke: [ok({ blob: 'x'.repeat(5000) })],
+    generate: [
+      proposals([call('c1', 'read_record'), call('c2', 'edit_record')]),
+      answer('done'),
+    ],
+    invoke: [ok(blob), ok(blob)],
   });
-  assert.equal(over.outcome.code, 'effect-failed');
-  assert.deepEqual(over.outcome.effects.applied, ['turn-1:e0']);
-  const cumulative = await run({
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(r.outcome.effects.applied, ['turn-1:e1']);
+  assert.doesNotMatch(JSON.stringify(at(r.log.generate, 1)), /xxx/);
+  const [readNote, writeNote] = outputs(at(r.log.generate, 1)).map(noteOf);
+  for (const note of [readNote, writeNote]) {
+    assert.equal(note?.code, 'result-too-large');
+    assert.match(note.detail, /5011/);
+    assert.match(note.detail, /4096/);
+  }
+  assert.doesNotMatch(String(readNote?.detail), /change was made/i);
+  assert.match(
+    String(writeNote?.detail),
+    /change was made.*(do not|not to be) repeat/i,
+  );
+});
+
+test('AGT-17 an output over what is left for all results is replaced by a note and counts nothing, so a smaller one still fits', async () => {
+  const sized = (bytes: number) => ok({ blob: 'x'.repeat(bytes - 11) });
+  const r = await run({
     admitted: { maxCumulativeToolResultBytes: 5000 },
-    generate: [proposals([read('c1'), read('c2')])],
-    invoke: [ok({ blob: 'x'.repeat(3000) }), ok({ blob: 'x'.repeat(3000) })],
+    generate: [
+      proposals([read('c1'), read('c2')]),
+      proposals([read('c3')]),
+      answer('done'),
+    ],
+    invoke: [sized(3000), sized(2001), sized(2000)],
   });
-  assert.equal(cumulative.outcome.code, 'effect-failed');
+  assert.equal(r.outcome.code, 'ok');
+  const [first, second] = outputs(at(r.log.generate, 1));
+  assert.equal(first?.type, 'json');
+  assert.ok(second !== undefined);
+  const note = noteOf(second);
+  assert.equal(note.code, 'result-too-large');
+  assert.match(note.detail, /2001/);
+  assert.match(note.detail, /2000/);
+  assert.match(
+    JSON.stringify(outputs(at(r.log.generate, 2))),
+    /"blob":"x{1989}"/,
+  );
+});
+
+test('AGT-185 AGT-20 an ok output that is no JSON ends with effect-failed and keeps a write effect', async () => {
   const bigint: Record<string, number> = {};
   Reflect.set(bigint, 'n', 1n);
-  const notJson = await run({
-    generate: [proposals([read('c1')])],
+  const r = await run({
+    tools: EDIT_TOOLS,
+    generate: [proposals([call('c1', 'edit_record')])],
     invoke: [ok(bigint)],
   });
-  assert.equal(notJson.outcome.code, 'effect-failed');
+  assert.equal(r.outcome.code, 'effect-failed');
+  assert.deepEqual(r.outcome.effects.applied, ['turn-1:e0']);
 });
 
 test('AGT-18 what a port throws is thrown on unchanged, and no port is called again', async () => {
@@ -574,6 +852,7 @@ test('AGT-19 a batch of which no call ran is listed whole, each call with its ke
       {
         generate: [
           proposals([read('c1', 'A'), call('c2', 'made_up', { key: 'B' })]),
+          answer('done'),
         ],
       },
       listed(1, 'read_doc', 'made_up'),
@@ -850,6 +1129,28 @@ test('AGT-15 AGT-107 a failed call keeps the submission from running and is name
   assert.equal(at(results, 1).code, 'not-found');
 });
 
+test('AGT-184 AGT-107 a call whose result is too large counts as done, so the submission of its batch runs', async () => {
+  const r = await oneSubmission(
+    [proposals([read('c1'), call('c2', 'submit')])],
+    [ok({ blob: 'x'.repeat(5000) }), ok({ proposal: 'p1' })],
+  );
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(r.outcome.submitted, { proposal: 'p1' });
+});
+
+test('AGT-28 AGT-17 an accepted submission finishes the work also when its output is too large, and the outcome holds the note', async () => {
+  const r = await oneSubmission(
+    [proposals([call('c1', 'submit')])],
+    [ok({ blob: 'x'.repeat(5000) })],
+  );
+  assert.equal(r.outcome.code, 'ok');
+  assert.equal(
+    Reflect.get(Object(r.outcome.submitted), 'code'),
+    'result-too-large',
+  );
+  assert.deepEqual(r.outcome.effects.applied, ['turn-1:e0']);
+});
+
 test('AGT-108 two submissions in one reply are both refused in words while the other calls run', async () => {
   const r = await oneSubmission(
     [
@@ -874,7 +1175,7 @@ test('AGT-16 AGT-19 a stopping call leaves the later calls and the submission li
   assert.deepEqual(keys(r), ['turn-1:s1:c0', 'turn-1:s1:c2']);
 });
 
-test('AGT-9 AGT-30 an answer of the wrong form ends with invalid-answer; a final-step proposal with invalid-proposal', async () => {
+test('AGT-30 an answer of the wrong form ends with invalid-answer', async () => {
   const bare = { kind: 'answer', responseMessages: [] } as const;
   const cases: Setup[] = [
     { generate: [answer('')] },
@@ -900,12 +1201,6 @@ test('AGT-9 AGT-30 an answer of the wrong form ends with invalid-answer; a final
     assert.equal(r.outcome.answer, undefined);
     assert.equal(r.outcome.object, undefined);
   }
-  const proposal = await run({
-    admitted: { maxSteps: 1 },
-    generate: [proposals([read('c1')])],
-  });
-  assert.equal(proposal.outcome.code, 'invalid-proposal');
-  assert.equal(proposal.log.invoke.length, 0);
 });
 
 test('AGT-113 a final step carries the instructions followed by the instruction to finish', async () => {
@@ -1139,6 +1434,24 @@ test('AGT-12 AGT-80 each call of an oversized batch is told to the port', async 
     [0, 1, 2].map((ordinal) => [ordinal, 'read_doc', 'too-many-calls']),
   );
   assert.equal(r.outcome.code, 'ok');
+});
+
+test('AGT-80 AGT-9 AGT-11 each call of a batch with a wrong name or a used id is told to the port', async () => {
+  const r = await refusals({
+    generate: [
+      proposals([read('c1')]),
+      proposals([read('c2'), call('c3', 'made_up')]),
+      proposals([read('c1')]),
+      answer('done'),
+    ],
+    invoke: [ok()],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(r.told, [
+    [1, 'read_doc', 'tool-not-offered'],
+    [2, 'made_up', 'tool-not-offered'],
+    [1, 'read_doc', 'call-id-repeated'],
+  ]);
 });
 
 test('AGT-80 AGT-108 each call refused without being invoked is told to the port, whose throw changes nothing', async () => {
