@@ -62,3 +62,8 @@ ring(bell, 2)
 צלצל
 \`\`\`
 `;
+
+export const PLAIN = `A short line.
+A long line runs on past the width of the page and goes on under its own words, not under its number.
+שורה ארוכה ממשיכה מעבר לרוחב הדף ונמשכת מתחת למילים שלה, לא מתחת למספר שלה, עד סופה.
+    An indented line keeps its spaces.`;

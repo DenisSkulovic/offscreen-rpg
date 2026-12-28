@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { DocumentViewer } from '@offscreen/document-viewer';
-import { DIRECTIONS, PARTS } from '../test/fixtures/documents';
+import { DIRECTIONS, PARTS, PLAIN } from '../test/fixtures/documents';
 
 const meta = {
   title: 'Document Viewer/Document',
@@ -27,3 +27,5 @@ type Story = StoryObj<typeof meta>;
 export const Parts: Story = { args: { body: PARTS } };
 
 export const Directions: Story = { args: { body: DIRECTIONS } };
+
+export const PlainText: Story = { args: { body: PLAIN, mode: 'text' } };
