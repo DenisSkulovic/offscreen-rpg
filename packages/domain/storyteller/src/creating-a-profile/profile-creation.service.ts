@@ -1,3 +1,4 @@
+import type { SkillService } from '@offscreen/agents/skills';
 import type { Db, Tx } from '@offscreen/db';
 import { canonicalJson } from '../canonical.rules.js';
 import { toProfileContent } from '../profiles/content.mapper.js';
@@ -77,9 +78,10 @@ export class ProfileCreationService {
     >,
     private readonly revisions: Pick<
       RevisionRepository,
-      'findExact' | 'findHead' | 'listSkillIds' | 'listSkillNames' | 'append'
+      'findExact' | 'findHead' | 'listSkillIds' | 'append'
     >,
     private readonly receipts: Pick<ReceiptRepository, 'find' | 'insert'>,
+    private readonly skills: Pick<SkillService, 'listNames'>,
   ) {}
 
   async create(db: Db, input: CreateProfileInput): Promise<MutationResult> {
@@ -251,7 +253,7 @@ export class ProfileCreationService {
     const { profileId, ownerId, content } = root;
     const refusal = decideSkillSetRefusal(
       content.skillVersionIds,
-      await this.revisions.listSkillNames(tx, content.skillVersionIds),
+      await this.skills.listNames(tx, content.skillVersionIds),
     );
     if (refusal) {
       return { status: refusal };

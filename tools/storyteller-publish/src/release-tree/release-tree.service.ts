@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { LocalSkillSource } from '@mastra/core/workspace';
+import type { SkillService } from '@offscreen/agents/skills';
 import {
   builtinReleaseDigest,
   PROFILE_LIMITS,
   type PreparedBuiltinProfile,
-  type SkillPublishingService,
 } from '@offscreen/storyteller';
 import {
   addSkill,
@@ -27,7 +27,7 @@ type PreparedSkills = Map<string, PreparedBuiltinProfile['skills'][number]>;
 export class ReleaseTreeService {
   constructor(
     private readonly files: SourceFileClient,
-    private readonly skills: Pick<SkillPublishingService, 'prepare'>,
+    private readonly skills: Pick<SkillService, 'prepare'>,
   ) {}
 
   async read(rootDir: string): Promise<ReleaseTreeResult> {

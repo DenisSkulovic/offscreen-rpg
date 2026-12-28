@@ -56,10 +56,9 @@ test('STL-80 the revision number after the head is the next one, 1 without a hea
   );
 });
 
-test('STL-44 no skill asks the database nothing', async () => {
+test('STL-13 no revisions ask the database for no skills', async () => {
   const { db, queries } = scriptedDatabase();
   await db.transaction(async (tx) => {
-    assert.deepEqual(await revisions.listSkillNames(tx, []), []);
     assert.deepEqual(await revisions.groupSkillIds(tx, []), new Map());
   });
   assert.deepEqual(queries(), []);

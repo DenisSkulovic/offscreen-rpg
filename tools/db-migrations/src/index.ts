@@ -37,8 +37,6 @@ export {
   storytellerProfileReceipt,
   storytellerProfileRevisionSkill,
   storytellerBuiltinRelease,
-  skillVersion,
-  skillBlob,
 } from '@offscreen/storyteller/db';
 export {
   documentCollection,
@@ -68,7 +66,12 @@ export {
   storyInspectionAudit,
   storyIllustration,
 } from '@offscreen/story-play/db';
-export { agentTurn, agentToolCall } from '@offscreen/agents/db';
+export {
+  agentTurn,
+  agentToolCall,
+  skillVersion,
+  skillBlob,
+} from '@offscreen/agents/db';
 export { adminSchema, accessAudit } from '@offscreen/admin/db';
 export { textScope, storedText } from '@offscreen/text-versioning/db';
 export { modelCall } from '@offscreen/model-execution/db';
