@@ -190,9 +190,9 @@ Which test commands a job may hold is listed by [test-kinds.check.ts](../../scri
 
 ## Bounds
 
-**Limit:** a job of CI is stopped, and so fails, after the time in [the list of jobs](#what-ci-runs). Each limit is about twice what the job usually takes, and above its slowest ordinary run without a cache. A job that needs more is made faster; its limit is raised only with the owner's yes.
+**Limit:** a job of CI is stopped, and so does not pass, after the time in [the list of jobs](#what-ci-runs). Each limit is above the slowest run of the job without a cache, a stalled download excepted: that is to be stopped. A job that needs more is made faster; its limit is raised only with the owner's yes.
 
-**Objective:** CI answers a change of documents within 2 minutes and a change that reaches everything within 7, from the start of its first job.
+**Objective:** CI answers a change of documents within 2 minutes and a change that reaches everything within 7, from the start of its first job. No check compares this.
 
 **Objective:** when the shared task cache holds the target's results, the local admission checks of a change that touches one or two units finish in about 3 minutes on a workstation, and those of a documentation-only change in about a minute. A cold run of every check may take longer. No limit is set for local resource use. Heavy repository-wide runs belong at qualification boundaries, not after each edit. Structural thresholds are policy owned by [code quality](../../.agents/rules/code-quality.md#structure-gate); toolchain versions are policy owned by the pinned manifests.
 

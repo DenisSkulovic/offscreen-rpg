@@ -145,9 +145,10 @@ jobs:
       - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
         shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
+      # Without --with-deps: the runner has the libraries, and the fonts it would add once took 12 minutes.
       - name: Install Chromium
         if: ${{ matrix.browser }}
-        run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
+        run: pnpm --filter @offscreen/web exec playwright install chromium
       # Side by side; the suites after it run two at a time, and find every build in the cache.
       - name: Build the units and what they need
         run: pnpm exec turbo run build ${{ matrix.filters }} --concurrency=4 --continue=dependencies-successful --output-logs=errors-only
@@ -232,9 +233,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      # Without --with-deps: the runner has the libraries, and the fonts it would add once took 12 minutes.
       - name: Install Chromium
         if: ${{ matrix.journeys != 'local Admin' }}
-        run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
+        run: pnpm --filter @offscreen/web exec playwright install chromium
       # Each journey starts its own services and the whole application with a scripted model; no
       # provider is called.
       - name: Journeys of participants and operators
