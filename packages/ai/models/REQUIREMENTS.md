@@ -302,11 +302,11 @@ The caller chooses the route, its prices and its bounds; Models only computes fr
   Without it, an account would pay for a request that the supplier refused. (for MOD-P5)
 - **MOD-162** The basis of a cost of MOD-66 is `estimated` when an effect id was seen and `reported` otherwise.
   Without it, a refusal that was charged after all would never be corrected. (for MOD-P5)
-- **MOD-67** For any other status, a stated cost that is a positive USD decimal (MOD-167) within the largest amount (MOD-178) is taken as `reported`, in full, also above the reservation.
+- **MOD-67** For any other status, a stated cost that is a positive USD decimal (MOD-167) within the cost bound (MOD-178) is taken as `reported`, in full, also above the reservation.
   Without it, an account would have used more than its allowance shows. (for MOD-P5)
 - **MOD-163** For any other status, a stated cost of zero is taken as `reported` only where every given price is zero, the price of cached input included.
   Without it, a supplier that fills in zero for a cost it does not know would make the call free. (for MOD-P5)
-- **MOD-69** For any other status, without a cost that MOD-67 or MOD-163 takes and with both token counts, the cost is the tokens at the prices, in full, `estimated`, where that is within the largest amount (MOD-178). (for MOD-P5)
+- **MOD-69** For any other status, without a cost that MOD-67 or MOD-163 takes and with both token counts, the cost is the tokens at the prices, in full, `estimated`, where that is within the cost bound (MOD-178). (for MOD-P5)
 - **MOD-164** In an estimate, cached input costs its own price, or the input price when none is given. (for MOD-P5)
 - **MOD-165** An estimate never counts more cached input than input. (for MOD-P5)
 - **MOD-70** For any other status, where none of MOD-67, MOD-163 and MOD-69 gives a cost, the cost is the whole reservation, `estimated`.
@@ -458,8 +458,8 @@ None: the package stores nothing; its consumers keep what it answers.
 - **MOD-81** **Limit:** a record larger than the record bound is not taken, and its read answers `unavailable` with `too_large`. (for MOD-P8)
 - **MOD-167** **Limit:** a USD decimal is digits with an optional fraction and exponent, of at most 64 characters, 32 digits before the exponent and an exponent between -18 and 18.
   Without it, a damaged figure could be taken for a cost. (for MOD-P5)
-- **MOD-178** **Limit:** a cost is taken, stated or worked out, only where it is at most 9223372036854775807 micro-USD, the largest amount a signed 64-bit integer holds.
-  Without it, a figure that no account can hold would leave the call without a settlement. (for MOD-P5)
+- **MOD-178** **Limit:** `decideCharge` takes a cost, stated or worked out, only where it is at most 1000000000000000 micro-USD, one billion US dollars.
+  Without it, one figure near the largest 64-bit integer would fill a running total of that size, and every later cost added to it would fail. (for MOD-P5)
 
 | Policy value                                               | Value                                                                                          | Serves                 |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------- |
@@ -525,7 +525,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 - **Needs clarification:** what do we tell people about the companies that receive their text? To answer, the text goes to OpenRouter and from there to the company that runs the model. Every request demands that the company running the model neither keeps nor collects the text; it demands nothing of OpenRouter itself. The [privacy page](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story) says only that no one else can read what a person made, and the [stakeholders page](../../../docs/product/foundations/stakeholders.md#affected-parties) that model providers act under their own terms. For pictures the same question is [already open](../../../docs/system/privacy-and-data-lifecycle.md#erasure). Choices: say on the privacy page that the text is sent, to whom and on which demand, or leave it unsaid. Recommended: say it, and make the demand a promise of the product. Decides: the owner. Waits: MOD-P3, MOD-154, MOD-155.
 
-- **Needs clarification:** how large a stated cost is still believed? Any well-formed figure up to MOD-178 is booked in full as `reported`, also one a thousand times the amount held. A reported cost is never corrected (USG-183), so a supplier's mistake would stay, with only a warning. Choices: book every such figure, or past a set multiple of the amount held take an estimate that the supplier's record later corrects. Recommended: book it, as [financial integrity](../../../docs/system/financial-integrity.md#invariants) says today. Decides: the owner. Waits: MOD-67, MOD-69.
+- **Needs clarification:** how large a cost is still believed? MOD-178 settles only that nothing above one billion dollars is booked, so that no single figure fills a total. Below it, a stated cost or one worked out from token counts is booked in full, also a thousand times the amount held. A reported cost is never corrected (USG-183); an estimate is corrected only while the supplier's record can be read. Choices: book every such figure, or past a set multiple of the amount held book the amount held as an estimate. Recommended: book it, as [financial integrity](../../../docs/system/financial-integrity.md#invariants) says today. Decides: the owner. Waits: MOD-67, MOD-69.
 
 ### For the tech lead to find out
 
