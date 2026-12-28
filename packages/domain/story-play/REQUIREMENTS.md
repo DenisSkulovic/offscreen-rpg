@@ -169,7 +169,7 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
   Without it, the history would tell of documents that never belonged to the story. (for SP-P5)
 - **SP-373** Until the story begins, the story view gives the state of the latest setup step in the words of SP-90, the current setup, if any, whether a decision is open, and which commands of this section are possible, each with its maximum if it starts a step.
   A retry that SP-370 refuses is not among them. (not built) (for SP-P5)
-- **SP-383** Until the story begins, a participant who may play can read its current Story Prompt with its revision and, while a decision is open, the earlier one that the setup was written or kept for. (not built)
+- **SP-383** Until the story begins, a participant who may play can read its current Story Prompt with its revision and, while a decision is open, the one that the setup was kept for, else written for. (not built)
   Without it, the page could neither show what is changed nor undo it. (for SP-P5, SP-P6)
 - **SP-378** Until the story begins, the outcome of a start and the list of stories say that its setup is being written, while a setup is; else that it is ready, when there is a current one; else that it failed. (not built) (for SP-P5)
 - **SP-374** The writer routes give a cap, and the execution policy work limits, for a setup, an opening and a continuation each; a route without one of the three caps is refused.

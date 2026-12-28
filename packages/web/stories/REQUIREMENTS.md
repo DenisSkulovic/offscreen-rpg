@@ -71,7 +71,7 @@ Constrained by [home](../../../docs/product/experience/stories-home.md#home) and
   Stories read before a failed refresh stay, with a notice that they may be out of date. (for STW-P2)
 - **STW-2** When the read succeeds, Home offers one dominant action: Continue into the story when there is exactly one, My stories when there are several, and Begin a story when there are none.
   Until STW-86 is built, Continue also stands for a story without a first passage. (for STW-P1)
-- **STW-97** When the only story is set up and has not begun, Home says that it waits for its first passage and leads to it, without calling that Continue. (not built) (for STW-P1)
+- **STW-97** When the only story has not begun, Home says whether its setup is being written, failed or waits for the first passage, and leads to it, without calling that Continue. (not built) (for STW-P1, STW-P7)
 - **STW-86** When the only story has no first passage yet, Home says that it is being written or that its opening failed, and leads to it, without calling that Continue or Open. (not built) (for STW-P1, STW-P7)
 - **STW-3** While a start is unresolved, Home offers to check that start instead of offering Begin.
   Without it, Home would offer a step that New Story then refuses, and the person would not learn of the open start. (for STW-P1, STW-P7)
@@ -94,7 +94,7 @@ Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-
 - **STW-38** An ended story is listed as ended, apart from stories that can be continued, and opens for reading. (not built) (for STW-P3)
 - **STW-10** Each story shows its premise, its current situation, whether it waits on the participant and when they last took part. (not built) (for STW-P3)
 
-- **STW-96** My stories tells apart, in words, a story that is being set up, one that is set up and waits for its first passage, and one that is playable, and each leads to its page. (not built)
+- **STW-96** My stories tells apart, in words, a story that is being set up, a setup that failed, one that is set up, one whose first passage is being written, and a playable one, and each leads to its page ([my stories](../../../docs/product/experience/stories-home.md#my-stories)). (not built)
   Without it, a person would not find the story that waits for them. (for STW-P3)
 
 ### Beginning a story
@@ -205,8 +205,9 @@ Constrained by [starting](../../../docs/product/experience/story-creation.md#sta
 
 - **STW-22** The status screen shows a start as being written, with the Storyteller's activity, as failed or as ready, and offers only the actions that the server offers ([SP-18, SP-89](../../domain/story-play/REQUIREMENTS.md#reading-a-story)).
   A ready start shows an explicit Open for the first passage; opening is navigation. (for STW-P1, STW-P7)
-- **STW-98** The status screen shows the setup of a start: a ready one leads to the story's page and says that nothing goes on by itself, and a failed one is named as the setup and offers its retry. (not built)
-  It takes the place of the opening in STW-22, STW-24, STW-85 and STW-93. (for STW-P1, STW-P7)
+- **STW-98** The status screen follows the setup of a start: being written or failed, all that this section says of the opening holds for it.
+  A ready one is said to wait for the participant, and leads to the story's page. (not built)
+  Without it, a finished setup would look like a start that hangs. (for STW-P1, STW-P7)
 - **STW-24** A failed start says so and offers the retry of its opening step, which continues from the preparation already made ([SP-40, SP-43](../../domain/story-play/REQUIREMENTS.md#retrying-a-step)).
   The retry is never sent again by itself, and a press while one is on its way sends nothing; after an unknown answer the participant may retry, which starts it only once ([SP-41](../../domain/story-play/REQUIREMENTS.md#retrying-a-step)). (for STW-P6, STW-P7)
 - **STW-85** A failed start says why the opening failed, as far as the server reports it ([SP-46](../../domain/story-play/REQUIREMENTS.md#retrying-a-step)), and names the next step.

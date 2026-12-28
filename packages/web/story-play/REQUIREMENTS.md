@@ -111,16 +111,31 @@ Constrained by [the setup is ready](../../../docs/product/experience/story-creat
 
 - **SPW-87** Until the story begins, its page shows its setup: being written, with the Storyteller's activity, failed, with the reason and its retry, or ready.
   Of a ready one it says that nothing goes on by itself. (not built) (for SPW-P3, SPW-P4)
-- **SPW-88** Of a ready setup the page leads to its documents in the archive, says that reading them is a choice, and offers **Write the first passage** as its main action. (not built) (for SPW-P6, SPW-P12)
-- **SPW-89** The page shows the Story Prompt in full and lets who may play change it; a change is sent only when they save it, and says that it starts nothing. (not built) (for SPW-P3, SPW-P6)
-- **SPW-90** A changed text that is not saved yet stays in its field through every new read of the story, and after a refusal or a failure. (not built)
-  Without it, a person could lose what they wrote. (for SPW-P2, SPW-P3)
-- **SPW-91** Beside **Write a new setup** stands that it uses the allowance and takes the place of the present one. (not built) (for SPW-P5)
-- **SPW-92** While a decision is open, the page says that the setup was written for an earlier Story Prompt, and offers **Keep this setup**, **Write a new setup** and **Undo my change**, which saves the earlier text again. (not built) (for SPW-P3)
-- **SPW-93** **Write the first passage** cannot be pressed while a decision is open or another setup is being written, and the reason stands beside it. (not built) (for SPW-P3)
+- **SPW-88** Of a ready setup the page leads to its documents in the archive, and offers **Write the first passage** as its main action.
+  Reading them is offered, never demanded. (not built) (for SPW-P6, SPW-P12)
+- **SPW-97** The page offers the commands that the story view offers, and no other ([SP-373](../../domain/story-play/REQUIREMENTS.md#the-setup)); whoever may read but not play sees the state and the documents. (not built)
+  Without it, a person would press what the server refuses. (for SPW-P3)
+- **SPW-91** Wherever another setup is possible, the page offers **Write a new setup**, and beside it stands that it uses the allowance and takes the place of a present one.
+  Where a failed setup can no longer be retried because the Story Prompt has changed, the page says so. (not built) (for SPW-P3, SPW-P5)
+- **SPW-92** While a decision is open, the page says that the Story Prompt has changed since the setup was written, and offers **Keep this setup**, **Write a new setup** and **Undo my change**, which saves the earlier text again. (not built) (for SPW-P3)
+- **SPW-93** A command of this section that has to wait cannot be pressed, stays reachable by keyboard, and names its reason beside it and to a screen reader: an open decision, a setup being written, or a change that is not saved. (not built) (for SPW-P3, SPW-P9)
 - **SPW-94** While another setup is being written, or after it failed, the page says so and that the present one stays, whose documents can still be read. (not built) (for SPW-P3, SPW-P4)
-- **SPW-95** Each command of this section goes out once and is followed up as a choice is (SPW-8 to SPW-13, SPW-58, SPW-59); the record never holds the Story Prompt. (not built) (for SPW-P2, SPW-P10)
-- **SPW-96** If a setup is too large to be kept with the changed Story Prompt, the page says so, and that a shorter text or a new setup helps. (not built) (for SPW-P3)
+- **SPW-89** Whoever may play sees the Story Prompt in full and can change it, within the bounds of a start and with the same words for a blank or a too long one.
+  It is sent only when they save it, and the page says that saving starts nothing. (not built) (for SPW-P3, SPW-P6)
+- **SPW-98** While the field differs from the saved Story Prompt, every other command of this section waits, and the page offers to save the change or to discard it. (not built)
+  Without it, the story could begin, for good, from a text that its participant has just replaced. (for SPW-P3, SPW-P6)
+- **SPW-90** A changed text that is not saved stays in its field through every new read, refusal and failure, and leaving the page, reloading included, asks first.
+  It is kept in memory only, never in the browser's storage. (not built) (for SPW-P2, SPW-P10)
+- **SPW-99** Saving names the revision that the change was begun from.
+  When the Story Prompt was changed elsewhere meanwhile, nothing is overwritten: the page says so and shows the saved text beside the one in the field. (not built) (for SPW-P2, SPW-P3)
+- **SPW-100** After an unknown answer to a saved change or a kept setup, the page reads the story again and the control can be pressed again; no record is made of either, because a repeat changes nothing (SP-369). (not built) (for SPW-P2, SPW-P3)
+- **SPW-95** Another setup and the first passage go out once, with the maximum that the view gave, and are recorded and followed up as a choice is (SPW-5 to SPW-13, SPW-59).
+  The record names the setup step or the setup; a view that shows a later setup step, or that the story has begun, settles it. (not built) (for SPW-P2, SPW-P5)
+- **SPW-96** A refusal of a command of this section says what is so, that nothing was started, and what helps; the story is read again.
+  For a setup too large to be kept, a shorter text or a new setup helps. (not built) (for SPW-P3)
+- **SPW-101** What SPW-25, SPW-26, SPW-48 and SPW-65 say of a passage being written holds for a setup being written. (not built)
+  Without it, a finished setup could stay unseen. (for SPW-P4)
+- **SPW-102** A screen reader is told once when a setup is ready, when it failed, and when a decision opens or closes; when a pressed control goes away, the focus goes to what took its place. (not built) (for SPW-P9)
 
 ### States
 
@@ -291,8 +306,8 @@ Story Play Web is exactly these files ([what this section is](../../../.agents/r
 | `components/passage.tsx`                  | A passage's heading and exact text in its paragraphs, or that it is erased or unreadable (SPW-1, SPW-51, SPW-53, SPW-81).                                                                                                                  | Options of any kind (`components/choice-list.tsx`, `components/inert-options.tsx`)                                                                     |
 | `components/choice-list.tsx`              | The current passage's options, choosable only where the view offers a step (SPW-2, SPW-5, SPW-6, SPW-37, SPW-16, SPW-51, SPW-55, SPW-60, SPW-77, SPW-86).                                                                                  | Whether a command is already out (`hooks/use-command.ts`)                                                                                              |
 | `components/inert-options.tsx`            | The options a published passage offered, with their risk, as text, in the journal and on its page (SPW-29).                                                                                                                                | Anything that can be chosen (`components/choice-list.tsx`)                                                                                             |
-| `components/setup-panel.tsx` (not built)  | The setup and its commands: its state, the way to its documents, the open decision (SPW-87, SPW-88, SPW-91 to SPW-94, SPW-96).                                                                                                             | The Story Prompt's field                                                                                                                               |
-| `components/story-prompt.tsx` (not built) | The Story Prompt with its field and what becomes of a change (SPW-89, SPW-90).                                                                                                                                                             | Sending a command                                                                                                                                      |
+| `components/setup-panel.tsx` (not built)  | The setup and its commands: its state, the way to its documents, the open decision (SPW-87, SPW-88, SPW-91 to SPW-94, SPW-96 to SPW-98).                                                                                                   | The Story Prompt's field                                                                                                                               |
+| `components/story-prompt.tsx` (not built) | The Story Prompt with its field and what becomes of a change (SPW-89, SPW-90, SPW-98, SPW-99).                                                                                                                                             | Sending a command                                                                                                                                      |
 | `components/story-progress.tsx`           | The connection's state and the participant's own request: sending, unconfirmed with its check and its sending again, a notice that no option shows, an unreadable record (SPW-10, SPW-12, SPW-16, SPW-22, SPW-59, SPW-61, SPW-65, SPW-79). | The step being written (`components/continuation-panel.tsx`)                                                                                           |
 | `components/continuation-panel.tsx`       | The step from the current passage, or the opening, and its retry (SPW-17, SPW-18, SPW-25, SPW-44, SPW-77).                                                                                                                                 | The step's words (`story-text.ts`)                                                                                                                     |
 | `components/illustration.tsx`             | A passage's illustration or its state, and the control that asks for it (SPW-45 to SPW-47, SPW-75, SPW-76, SPW-84).                                                                                                                        | The request (`hooks/use-illustration-request.ts`)                                                                                                      |
