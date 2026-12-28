@@ -43,6 +43,8 @@ export class FakeStripe {
   readonly invoices = new Map<string, Json>();
   /** The product of each Price that is not on one of its own; `null` is a Price Stripe lacks. */
   readonly prices = new Map<string, string | null>();
+  /** The events Stripe could not deliver, oldest first. */
+  readonly events: Json[] = [];
   /** Every request as the server received it: method, path, idempotency key. */
   readonly requests: {
     method: string;
@@ -232,6 +234,26 @@ export class FakeStripe {
     return { id, body, signature };
   }
 
+  /** An event whose delivery failed, so Stripe lists it; returns its id. */
+  undelivered(type: string, object: Json, id = this.id('evt')): string {
+    this.events.push({
+      id,
+      object: 'event',
+      type,
+      created: Math.floor(Date.now() / 1000),
+      livemode: false,
+      data: { object },
+    });
+    return id;
+  }
+
+  /** `count` such events, with the ids `evt_0`, the oldest, and up. */
+  undeliveredMany(count: number, type: string, object: Json): void {
+    for (let i = 0; i < count; i += 1) {
+      this.undelivered(type, object, `evt_${String(i)}`);
+    }
+  }
+
   /** Stripe's answer to a request of the SDK. */
   async answer(
     req: Request,
@@ -305,6 +327,19 @@ export class FakeStripe {
         : error(404, 'invalid_request_error', 'resource_missing');
     };
     let m: RegExpMatchArray | null;
+    if (method === 'GET' && path === '/v1/events') {
+      // Newest first, as Stripe lists them.
+      const all = [...this.events].reverse();
+      const after = url.searchParams.get('starting_after');
+      const from =
+        (after ?? '') !== '' ? all.findIndex((e) => e.id === after) + 1 : 0;
+      const to = from + Number(url.searchParams.get('limit') ?? 10);
+      return ok({
+        object: 'list',
+        data: all.slice(from, to),
+        has_more: to < all.length,
+      });
+    }
     if (method === 'POST' && path === '/v1/customers') {
       const id = this.id('cus');
       const customer = {

@@ -3,6 +3,7 @@ import type {
   billingInvoice,
   billingSubscription,
 } from '../db/tables/billing.table.js';
+import { decideCheckoutStep } from '../checkout/checkout.rules.js';
 import type { Operation } from '../checkout/checkout.types.js';
 import {
   currentSubscription,
@@ -22,7 +23,8 @@ export interface AccountFacts {
   readonly subscriptions: readonly Subscription[];
   readonly latestInvoice: Invoice | undefined;
   /** Its checkout operation pending or open. */
-  readonly checkout: Pick<Operation, 'state' | 'expiresAt'> | undefined;
+  readonly checkout:
+    Pick<Operation, 'state' | 'expiresAt' | 'createdAt'> | undefined;
   readonly hasCustomer: boolean;
 }
 
@@ -86,11 +88,12 @@ function subscriptionView(
   };
 }
 
-/** A checkout pending, or open and before its expiry (BIL-102). */
+/** A checkout open and before its expiry, or pending and still to be sent again (BIL-102). */
 function isInProgress(checkout: AccountFacts['checkout'], now: Date): boolean {
-  return (
-    checkout !== undefined &&
-    (checkout.state === 'pending' ||
-      (checkout.expiresAt?.getTime() ?? 0) > now.getTime())
-  );
+  if (checkout === undefined) {
+    return false;
+  }
+  return checkout.state === 'pending'
+    ? decideCheckoutStep(checkout, now) === 'replay'
+    : (checkout.expiresAt?.getTime() ?? 0) > now.getTime();
 }

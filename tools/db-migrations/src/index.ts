@@ -23,10 +23,6 @@ export {
   usageSettlement,
 } from '@offscreen/usage/db';
 export {
-  entitlementFeature,
-  entitlementChange,
-} from '@offscreen/entitlements/db';
-export {
   billingCustomer,
   billingOperation,
   billingSubscription,

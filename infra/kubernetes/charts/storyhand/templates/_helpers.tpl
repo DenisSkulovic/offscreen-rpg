@@ -40,11 +40,12 @@ capabilities:
 {{- end }}
 {{- end -}}
 
-{{- /* Stripe's settings, for the API and the billing repair only (WL-21). */}}
+{{- /* Stripe's settings, for the API and the billing repair only (WL-21). Takes the chart's
+root and the names of the settings the workload reads. */}}
 {{- define "storyhand.billing" -}}
-{{- range list "STRIPE_SECRET_KEY" "STRIPE_WEBHOOK_SECRET" "STRIPE_MEMBERSHIP_PRICE_ID" }}
+{{- range .keys }}
 - name: {{ . }}
-  valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.billing }}, key: {{ . }}}}
+  valueFrom: {secretKeyRef: {name: {{ $.root.Values.secrets.billing }}, key: {{ . }}}}
 {{- end }}
 {{- end -}}
 

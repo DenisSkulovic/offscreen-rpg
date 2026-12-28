@@ -280,20 +280,32 @@ const stripeOf = ({ env }: Container) =>
     .filter(({ name }) => name.startsWith('STRIPE_'))
     .map(({ name, valueFrom }) => [name, valueFrom?.secretKeyRef]);
 
+/** What `stripeOf` answers for these settings, all from the one Secret. */
+const fromBillingSecret = (...keys: string[]) =>
+  keys.map((key) => [key, { name: 'storyhand-billing', key }]);
+
 test('WL-21 billing gives Stripe’s settings to the API and the repair, and to nobody else', () => {
   const objects = apps(WITH_BILLING);
-  const settings = [
-    'STRIPE_SECRET_KEY',
-    'STRIPE_WEBHOOK_SECRET',
-    'STRIPE_MEMBERSHIP_PRICE_ID',
-  ].map((key) => [key, { name: 'storyhand-billing', key }]);
   const { container: api } = applicationOf(objects, 'api');
-  assert.deepEqual(stripeOf(api), settings);
-  assert.deepEqual(stripeOf(billingRepair().container), settings);
+  assert.deepEqual(
+    stripeOf(api),
+    fromBillingSecret(
+      'STRIPE_SECRET_KEY',
+      'STRIPE_WEBHOOK_SECRET',
+      'STRIPE_MEMBERSHIP_PRICE_ID',
+    ),
+  );
   for (const name of ['web', 'worker']) {
     const { container } = applicationOf(objects, name);
     assert.deepEqual(stripeOf(container), [], name);
   }
+});
+
+test('WL-21 the billing repair does not receive the webhook secret', () => {
+  assert.deepEqual(
+    stripeOf(billingRepair().container),
+    fromBillingSecret('STRIPE_SECRET_KEY', 'STRIPE_MEMBERSHIP_PRICE_ID'),
+  );
 });
 
 test('WL-21 without billing nobody has Stripe’s settings and there is no repair', () => {
@@ -373,7 +385,6 @@ test('WL-24 periods of external services are not told of services in the cluster
 test.todo(
   'WL-24 the Worker is told the periods that the platforms in the cluster apply',
 );
-test.todo('WL-21 the billing repair does not receive the webhook secret');
 test.todo('WL-26 the Worker accepts the settings that the chart gives it');
 test.todo('WL-27 a rollout gives new work to the build of the new Worker');
 test.todo('WL-28 the API receives every setting of the story routes');

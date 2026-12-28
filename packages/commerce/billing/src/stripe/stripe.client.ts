@@ -61,6 +61,17 @@ export class BillingStripeClient {
     );
   }
 
+  /** One page of the events Stripe could not deliver, newest first (BIL-160). */
+  async listUndeliveredEvents(
+    after: string | undefined,
+  ): Promise<Stripe.ApiList<Stripe.Event>> {
+    return await this.stripe.events.list({
+      delivery_success: false,
+      limit: 100,
+      ...(after !== undefined && { starting_after: after }),
+    });
+  }
+
   async readSubscription(subscriptionId: string): Promise<Stripe.Subscription> {
     return await this.stripe.subscriptions.retrieve(subscriptionId, {
       expand: ['latest_invoice'],

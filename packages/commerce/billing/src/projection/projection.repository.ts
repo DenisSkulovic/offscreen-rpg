@@ -15,10 +15,6 @@ export interface InvoiceKey {
   readonly invoiceId: string;
 }
 
-export interface CustomerReference {
-  readonly id: string;
-}
-
 /** The local projection of Stripe subscriptions and invoices (BIL-16, BIL-19). */
 export class ProjectionRepository {
   async nextTicket(db: Executor): Promise<bigint> {
@@ -128,17 +124,5 @@ export class ProjectionRepository {
       .update(billingCustomer)
       .set({ syncedAt: sql`now()` })
       .where(eq(billingCustomer.stripeCustomerId, customerId));
-  }
-
-  /** A Customer that was never synced comes first (BIL-116). */
-  async listLeastRecentlySynced(
-    db: Executor,
-    limit: number,
-  ): Promise<readonly CustomerReference[]> {
-    return await db
-      .select({ id: billingCustomer.stripeCustomerId })
-      .from(billingCustomer)
-      .orderBy(sql`${billingCustomer.syncedAt} ASC NULLS FIRST`)
-      .limit(limit);
   }
 }

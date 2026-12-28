@@ -1,4 +1,4 @@
-// Specification of what a turn knows of its tool effects (AGT-16 to AGT-20, AGT-44).
+// Specification of what a turn knows of its tool effects (AGT-16 to AGT-20, AGT-44, AGT-184, AGT-185).
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { LIMITS, descriptor, ok, read } from '../../test/fixtures/turn.js';
@@ -54,7 +54,12 @@ test('AGT-16 AGT-20 each outcome stops the turn or not, and lists what it applie
   ];
   for (const [outcome, stop, applied, unresolved] of cases) {
     const state = effects();
-    assert.equal(state.settle(outcome, 'writes', 3), stop, outcome.kind);
+    // An outcome that the turn goes on with comes back as it was.
+    assert.deepEqual(
+      state.settle(outcome, 'writes', 3),
+      stop ?? outcome,
+      outcome.kind,
+    );
     assert.deepEqual(state.record().effects, { applied, unresolved });
   }
 });
@@ -66,15 +71,34 @@ test('AGT-20 an ok write applied an effect and an ok read did not', () => {
   assert.deepEqual(state.record().effects.applied, ['turn-9:e1']);
 });
 
-test('AGT-17 a result of exactly the per-result limit passes and one byte more fails', () => {
+/** The code of the note that stands in place of an output, if one does. */
+const noted = (settled: ReturnType<EffectsState['settle']>): unknown =>
+  Reflect.get(Object(Reflect.get(Object(settled), 'output')), 'code');
+
+test('AGT-17 AGT-184 a result of exactly the per-result limit is shown, and one byte more leaves an ok note', () => {
   const state = effects({ maxToolResultBytes: 10 });
-  assert.equal(state.settle(sized(10), 'reads', 0), undefined);
-  assert.equal(state.settle(sized(11), 'reads', 1), 'effect-failed');
+  assert.deepEqual(state.settle(sized(10), 'reads', 0), sized(10));
+  const over = state.settle(sized(11), 'reads', 1);
+  assert.equal(Reflect.get(Object(over), 'kind'), 'ok');
+  assert.equal(noted(over), 'result-too-large');
 });
 
-test('AGT-17 the results of a task may reach the cumulative limit and not pass it', () => {
+test('AGT-20 AGT-184 a write whose result is too large is listed as applied', () => {
+  const state = effects({ maxToolResultBytes: 10 });
+  assert.equal(noted(state.settle(sized(11), 'writes', 2)), 'result-too-large');
+  assert.deepEqual(state.record().effects.applied, ['turn-9:e2']);
+});
+
+test('AGT-185 a result that is no JSON ends the turn', () => {
+  const output = { n: 0 };
+  Reflect.set(output, 'n', 1n);
+  assert.equal(effects().settle(ok(output), 'reads', 0), 'effect-failed');
+});
+
+test('AGT-17 the results of a task may reach the cumulative limit, and one that does not fit counts nothing', () => {
   const state = effects({ maxCumulativeToolResultBytes: 30 });
-  assert.equal(state.settle(sized(20), 'reads', 0), undefined);
-  assert.equal(state.settle(sized(10), 'reads', 1), undefined);
-  assert.equal(state.settle(sized(3), 'reads', 2), 'effect-failed');
+  assert.deepEqual(state.settle(sized(20), 'reads', 0), sized(20));
+  assert.equal(noted(state.settle(sized(11), 'reads', 1)), 'result-too-large');
+  assert.deepEqual(state.settle(sized(10), 'reads', 2), sized(10));
+  assert.equal(noted(state.settle(sized(3), 'reads', 3)), 'result-too-large');
 });

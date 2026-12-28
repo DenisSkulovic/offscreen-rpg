@@ -2,26 +2,29 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Whether an account holds a feature, and the operators' changes to that. A feature is never money: it neither grants nor counts spending.
+Whether an account holds a product feature. A feature is never money: it neither grants nor counts spending.
+
+No feature exists yet, so the check refuses every name. Nothing is stored.
 
 ## Using it
-
-The database or the transaction comes with each call, so a check can join the caller's transaction:
 
 ```ts
 import { createEntitlementServices } from '@offscreen/entitlements';
 
 const { features } = createEntitlementServices();
-const refusal = await features.checkFeature(tx, {
-  userId,
-  feature: 'live_writing',
-});
+const refusal = await features.checkFeature({ userId, feature });
 if (refusal !== undefined) {
   return refusal;
 }
 ```
 
-The migration registry in [`tools/db-migrations`](../../../tools/db-migrations/README.md) imports the tables from `@offscreen/entitlements/db`.
+## Adding the first feature
+
+It is added in one piece, never ahead of its use ([issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160)):
+
+1. The product page names the feature, who holds it and what a person reads who does not ([access and entitlements](../../../docs/product/policies/access-and-entitlements.md)).
+2. The requirements of this package gain the feature and the source that gives it, such as a membership or an operator's change.
+3. Its name goes into `FEATURES`, the answer from its source into `FeatureService`, and the code that asks for it into the unit that owns the step.
 
 ## Development
 
@@ -31,13 +34,4 @@ From this directory, with the workspace dependencies built:
 pnpm run build
 pnpm run typecheck
 pnpm run test:unit
-pnpm run test:integration
 ```
-
-The integration tests need PostgreSQL ([check and test a change](../../../docs/guides/testing.md)).
-
-## Known gaps
-
-- **No consumer.** No operator can show or change features, and no product step asks for one. Admin is the intended first consumer ([proposal](https://github.com/DenisSkulovic/offscreen-rpg/issues/160)).
-- **Database roles.** The runtime login can write both tables, as it can every application table. Which login may change features is decided with Admin.
-- **A database that still holds daily-step records cannot be upgraded.** Migration `0024_entitlements_retire_daily_steps` then refuses and changes nothing. Stop and bring the owner the records and the retention options; reset no database.

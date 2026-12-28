@@ -1,11 +1,11 @@
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createBillingParts, createStripeClient } from '../billing.module.js';
-import { findBillingConfig } from '../configuration/billing-config.rules.js';
+import { findRepairConfig } from '../configuration/billing-config.rules.js';
 import { errorCode } from '../stripe/stripe-error.rules.js';
 
 /** `pnpm --filter @offscreen/billing reconcile`: one bounded sweep, then exit (BIL-25, BIL-123, BIL-124). */
 async function main(): Promise<number> {
-  const config = findBillingConfig(process.env);
+  const config = findRepairConfig(process.env);
   if (config === undefined) {
     console.error('billing is not configured');
     return 1;
@@ -21,11 +21,11 @@ async function main(): Promise<number> {
       config,
       logger: undefined,
     });
-    const report = await membership.reconcileBilling();
-    console.log(JSON.stringify(report));
-    return Object.values(report).some(({ failures }) => failures.length > 0)
-      ? 1
-      : 0;
+    // A line for each report, so that a run stopped from outside has said what it did (BIL-165).
+    const { listing, failures } = await membership.reconcileBilling((soFar) => {
+      console.log(JSON.stringify(soFar));
+    });
+    return listing === 'cut_off' || Object.keys(failures).length > 0 ? 1 : 0;
   } catch (error) {
     console.error(`reconcile failed: ${errorCode(error)}`);
     return 1;
