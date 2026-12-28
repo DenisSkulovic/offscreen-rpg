@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import * as composition from '@offscreen/agents/composition';
+import * as db from '@offscreen/agents/db';
+import * as persistence from '@offscreen/agents/persistence';
 import * as turn from '@offscreen/agents/turn';
 import { test } from 'vitest';
 
@@ -30,5 +32,20 @@ test('AGT-77 the composition entry exposes exactly its runtime names', () => {
     'offsetArgument',
     'pagingNote',
     'withStatedBound',
+  ]);
+});
+
+test('AGT-176 AGT-177 the db entry exposes the two tables and the states of a call', () => {
+  assert.deepEqual(Object.keys(db).sort(), [
+    'TOOL_CALL_STATES',
+    'agentToolCall',
+    'agentTurn',
+  ]);
+});
+
+test('AGT-165 AGT-166 the persistence entry exposes the two factories of the record', () => {
+  assert.deepEqual(Object.keys(persistence).sort(), [
+    'createToolCallRuns',
+    'createTurnRecords',
   ]);
 });

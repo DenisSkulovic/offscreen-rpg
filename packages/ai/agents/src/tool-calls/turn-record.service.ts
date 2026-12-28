@@ -9,12 +9,12 @@ export class TurnRecordService {
     private readonly calls: Pick<ToolCallRepository, keyof ToolCallRepository>,
   ) {}
 
-  /** In the transaction that saves what points at the turn (SP-205). */
+  /** In the transaction that saves what points at the turn (AGT-165). */
   async open(tx: Tx, turn: TurnRef): Promise<void> {
     await this.calls.saveTurn(tx, turn);
   }
 
-  /** In the transaction that commits the call's change; its result is attached later (SP-57). */
+  /** In the transaction that commits the call's change; its result is attached later (AGT-166). */
   async recordApplied(
     tx: Tx,
     { scopeId, turnId }: TurnRef,
@@ -31,7 +31,7 @@ export class TurnRecordService {
     });
   }
 
-  /** Records calls that never ran, each once, with a digest of its input only (SP-69, SP-250). */
+  /** Records calls that never ran, each once, with a digest of its input only (AGT-175). */
   async recordNeverRun(
     turn: TurnRef,
     calls: readonly NeverRunCall[],

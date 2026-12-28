@@ -1,8 +1,8 @@
 import type {
   InvocationResult,
   LocalToolBinding,
-} from '@offscreen/agents/composition';
-import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
+} from '../tools/invocation.types.js';
+import type { ToolInvocation, ToolOutcome } from '../ports/ports.types.js';
 import type { Db } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { ErasedScope } from './tool-call.errors.js';
@@ -31,16 +31,16 @@ interface CallResult {
   readonly state: 'applied' | 'not_invoked' | 'unknown';
   readonly inputDigest: string;
   readonly outcome: ToolOutcome | undefined;
-  /** This copy of the call committed the change (SP-249). */
+  /** This copy of the call committed the change (AGT-167). */
   readonly committed: boolean;
   /** The kind of the tool that ran; absent where none did. */
   readonly kind?: LocalToolBinding['kind'];
-  /** This copy was cancelled or failed before it did anything, and makes no record (SP-280). */
+  /** This copy was cancelled or failed before it did anything, and makes no record (AGT-171). */
   readonly abandoned?: boolean;
 }
 
 /**
- * Runs one permitted call once and gives every copy of it one answer (SP-57, SP-249). A redelivered
+ * Runs one permitted call once and gives every copy of it one answer (AGT-166, AGT-167). A redelivered
  * call answers its recorded result and never runs again, and two copies that both ran are answered
  * from one record; a write whose commit is recorded but whose result was not stored answers a
  * success, while a read without one runs again; a call whose acknowledgement was lost and that left
@@ -169,7 +169,7 @@ export class ToolCallRunService {
 
   /**
    * Records the call and answers it: with `answer`, or from the record another copy of it left
-   * (SP-249), or, when the scope is erased, with no result (SP-204).
+   * (AGT-167), or, when the scope is erased, with no result (AGT-173).
    */
   private async answerAfterSaving(
     turn: TurnRef,
@@ -183,7 +183,7 @@ export class ToolCallRunService {
     const state = standing?.state ?? result.state;
     const abandoned = result.abandoned === true && standing === undefined;
     if (state !== 'not_invoked' && !abandoned) {
-      // The activity readers see comes from the calls that ran (SP-92, SP-180).
+      // What a consumer shows of the work comes from the calls that ran (AGT-174).
       await this.scopes.callRecorded(turn.scopeId);
     }
     if (erased && state !== 'unknown') {
@@ -199,7 +199,7 @@ export class ToolCallRunService {
    * Stores the call's row and result under the scope's lock. A row that is there is changed by the
    * copy that committed the change, and a read's row without a result by the copy that has one; any
    * other copy gets it back as `standing`. An erased scope keeps the row without its result text
-   * (SP-204).
+   * (AGT-173).
    */
   private async save(
     { scopeId, turnId }: TurnRef,
@@ -246,7 +246,7 @@ export class ToolCallRunService {
     });
   }
 
-  /** The id of the text just saved; the store gives none for an erased scope (SP-204). */
+  /** The id of the text just saved; the store gives none for an erased scope (AGT-173). */
   private requireStored(scopeId: string, textId: string | undefined): string {
     if (textId === undefined) {
       throw new ErasedScope(scopeId);

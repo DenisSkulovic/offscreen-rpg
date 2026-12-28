@@ -7,7 +7,7 @@ import {
   storyPassage,
   storyStep,
 } from '../../db/tables/progression.table.js';
-import { agentToolCall } from '../../db/tables/agent.table.js';
+import { agentToolCall } from '@offscreen/agents/db';
 import {
   storyInspectionAudit,
   storyWorkspaceRevision,

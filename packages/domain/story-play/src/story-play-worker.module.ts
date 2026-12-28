@@ -1,3 +1,4 @@
+import { createToolCallRuns } from '@offscreen/agents/persistence';
 import {
   createImageJobServices,
   type ImageJobServices,
@@ -16,8 +17,6 @@ import { BriefingRepository } from './writing/briefing/briefing.repository.js';
 import { BriefingService } from './writing/briefing/briefing.service.js';
 import { PassageReadTool } from './writing/publication/passage-read.tool.js';
 import { SubmitTool } from './writing/publication/submit.tool.js';
-import { ToolCallRunService } from './tool-calls/tool-call-run.service.js';
-import { ToolCallRepository } from './tool-calls/tool-call.repository.js';
 import { ToolCallService } from './writing/turn/tool-calls/tool-call.service.js';
 import { FileTool } from './writing/turn/workspace/file.tool.js';
 import { WorkspaceRepository } from './writing/turn/workspace/workspace.repository.js';
@@ -174,11 +173,15 @@ function createToolCalls(
   { attempts, publication, submission, workspace, host }: WritingParts,
 ) {
   const { access, content, libraryReading, profiles, texts, turns } = shared;
-  const runs = new ToolCallRunService(db, new ToolCallRepository(db), texts, {
-    lock: async (tx, storyId) => {
-      await access.lockStory(tx, storyId);
+  const runs = createToolCallRuns({
+    db,
+    texts,
+    scopes: {
+      lock: async (tx, storyId) => {
+        await access.lockStory(tx, storyId);
+      },
+      callRecorded: (storyId) => host.announceSilently(storyId),
     },
-    callRecorded: (storyId) => host.announceSilently(storyId),
   });
   return new ToolCallService(
     [

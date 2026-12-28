@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import type {
   InvocationResult,
   LocalToolBinding,
-} from '@offscreen/agents/composition';
-import type { ToolOutcome } from '@offscreen/agents/turn';
+} from '../tools/invocation.types.js';
+import type { ToolOutcome } from '../ports/ports.types.js';
 
 /** What a stored result holds: only a success or a refusal the model sees is kept. */
 export interface StoredOutcome {
@@ -34,7 +34,7 @@ export function decideRecordedAnswer(
   state: string,
   kept: StoredOutcome | undefined,
 ): ToolOutcome {
-  // SP-57: a refused write is recorded as not invoked, and its refusal is what was answered.
+  // AGT-172: a refused write is recorded as not invoked, and its refusal is what was answered.
   if (kept?.kind === 'recoverable') {
     const { code, detail } = kept;
     return {
@@ -49,7 +49,7 @@ export function decideRecordedAnswer(
   return kept === undefined ? SYNTHESIZED : { kind: 'ok', output: kept.output };
 }
 
-/** What is kept of a call that ran to a known end: whether it took effect, and its answer (SP-57). */
+/** What is kept of a call that ran to a known end: whether it took effect, and its answer (AGT-172). */
 export function describeResult(
   kind: LocalToolBinding['kind'],
   { outcome, disposition }: Pick<InvocationResult, 'outcome' | 'disposition'>,
@@ -64,7 +64,7 @@ export function describeResult(
 
 /**
  * A copy, not withdrawn, that was cancelled from outside or failed with an operation error before it
- * had any effect: the call has not run (SP-280).
+ * had any effect: the call has not run (AGT-171).
  */
 export const isAbandoned = (
   outcome: ToolOutcome,
@@ -75,7 +75,7 @@ export const isAbandoned = (
     (outcome.kind === 'failed' && outcome.code === 'operation-error')) &&
   outcome.effect === 'none';
 
-/** A read changes nothing, so its record without a result has no answer yet (SP-283). */
+/** A read changes nothing, so its record without a result has no answer yet (AGT-169). */
 export const isUnanswered = (
   kind: LocalToolBinding['kind'] | undefined,
   {
@@ -84,7 +84,7 @@ export const isUnanswered = (
   }: { readonly state: string; readonly resultTextId: string | null },
 ): boolean => kind === 'read' && state === 'applied' && resultTextId === null;
 
-/** SP-204: the agent gets no result of work that finished after its scope was erased. */
+/** AGT-173: the agent gets no result of work that finished after its scope was erased. */
 export const decideErasedAnswer = (
   state: 'applied' | 'not_invoked',
 ): ToolOutcome => ({
