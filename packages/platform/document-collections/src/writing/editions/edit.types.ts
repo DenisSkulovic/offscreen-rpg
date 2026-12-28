@@ -7,7 +7,7 @@ import type {
   OperationConflict,
   Retired,
 } from '../../operations/operation.types.js';
-import type { PreparedBatch } from './changes.types.js';
+import type { PreparedBatch, ChangeIssue } from './changes.types.js';
 import type { PathCollision } from './path.rules.js';
 
 export interface ChangedVersion {
@@ -33,7 +33,7 @@ export type EditResult =
       readonly documentId?: string;
     }
   | { readonly kind: 'path_conflict'; readonly collision: PathCollision }
-  | { readonly kind: 'invalid_input'; readonly issues: readonly string[] }
+  | { readonly kind: 'invalid_input'; readonly issues: readonly ChangeIssue[] }
   | NotAvailable
   | Forbidden
   | Retired

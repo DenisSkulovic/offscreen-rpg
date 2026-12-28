@@ -1,5 +1,4 @@
-import { toInvalidInput } from '../../operations/invalid-input.mapper.js';
-import { prepareBatch } from '../editions/batch.rules.js';
+import { prepareBatch, toSchemaIssues } from '../editions/batch.rules.js';
 import { canonicalDigest } from '../../operations/operation-digest.rules.js';
 import { exactBaseSchema, managerSchema } from './managed.schema.js';
 import type { ManagerContext, PrepareManagedResult } from './managed.types.js';
@@ -15,13 +14,16 @@ export function prepareManagedEdition(
 ): PrepareManagedResult {
   const trusted = managerSchema.safeParse(manager);
   if (!trusted.success) {
-    return toInvalidInput(trusted.error, ['manager']);
+    return {
+      kind: 'invalid_input',
+      issues: toSchemaIssues(trusted.error, ['manager']),
+    };
   }
   const base = exactBaseSchema.safeParse(input);
   if (!base.success) {
     return {
       kind: 'invalid_input',
-      issues: ['baseEdition: an exact base edition is required'],
+      issues: [{ part: 'baseEdition', reason: 'base_edition_required' }],
     };
   }
   const result = prepareBatch(input, { allowEmpty: true });

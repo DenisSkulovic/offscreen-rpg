@@ -1,5 +1,6 @@
 import { metrics } from '@opentelemetry/api';
 import { createLogger } from '@offscreen/observability';
+import { readTelemetryConfig } from '@offscreen/observability/config';
 import {
   createReportHandler,
   VITAL_BOUNDARIES,
@@ -38,7 +39,10 @@ const VITALS = {
     'Cumulative layout shift',
   ),
 };
-const logger = createLogger({ serviceName: 'game-web' });
+const logger = createLogger({
+  serviceName: 'game-web',
+  level: readTelemetryConfig(process.env).level,
+});
 
 const handle = createReportHandler({
   vital: (name, route, value) => {

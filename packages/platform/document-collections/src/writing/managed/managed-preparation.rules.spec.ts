@@ -57,7 +57,7 @@ test.each([
 
     expect(prepareManagedEdition(manager, input)).toStrictEqual({
       kind: 'invalid_input',
-      issues: ['baseEdition: an exact base edition is required'],
+      issues: [{ part: 'baseEdition', reason: 'base_edition_required' }],
     });
   },
 );
@@ -81,22 +81,22 @@ test.each([
   {
     name: 'an invalid path',
     changes: [makeCreate('../x')],
-    issue: 'changes.0.path: dot_segment',
+    issue: { change: 0, part: 'path', reason: 'dot_segment' },
   },
   {
     name: 'an ill-formed body',
     changes: [makeCreate('a', 'b\ud800')],
-    issue: 'changes.0.body: ill_formed',
+    issue: { change: 0, part: 'body', reason: 'ill_formed' },
   },
   {
     name: '257 changes',
     changes: makeCreates(257),
-    issue: 'changes: more than 256',
+    issue: { reason: 'too_many_changes' },
   },
   {
     name: 'bodies over 8 MiB together',
     changes: makeFull('a'),
-    issue: 'changes: bodies exceed 8388608 bytes',
+    issue: { reason: 'too_many_bytes' },
   },
 ])(
   'DC-17 DC-19 DC-33 DC-85 a candidate with $name is refused',
@@ -116,14 +116,14 @@ test('DC-85 a candidate of 256 changes is accepted', () => {
   expect(prepareManagedEdition(manager, input).kind).toBe('ok');
 });
 
-test('DC-33 DC-149 an issue of the manager begins with manager', () => {
+test('DC-33 DC-171 an issue of the manager begins with manager', () => {
   const by = { ...manager, scopeId: '' };
 
   const refusal = prepareManagedEdition(by, makeInput());
 
   expect(refusal).toStrictEqual({
     kind: 'invalid_input',
-    issues: [expect.stringMatching(/^manager\.scopeId: ./)],
+    issues: [{ part: 'manager.scopeId', reason: 'malformed' }],
   });
 });
 

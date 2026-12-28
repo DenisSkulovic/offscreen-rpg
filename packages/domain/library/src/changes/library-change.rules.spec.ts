@@ -242,7 +242,6 @@ test('LIB-36 a text the edition refuses is named by its entry and reason', () =>
       index: 0,
       part: 'body',
       reason: 'nul',
-      detail: '',
     },
   ]);
 });
@@ -255,7 +254,7 @@ test('LIB-36 a title the edition refuses is named by its entry, with what is wro
       code: 'refused_change',
       index: 0,
       part: 'title',
-      detail: ': 1..200 characters without NUL',
+      reason: 'text_bounds',
     },
   ]);
 });
@@ -448,7 +447,7 @@ test('LIB-36 the edition of a move without a text is judged', () => {
       code: 'refused_change',
       index: 0,
       part: 'title',
-      detail: ': 1..200 characters without NUL',
+      reason: 'text_bounds',
     },
   ]);
 });

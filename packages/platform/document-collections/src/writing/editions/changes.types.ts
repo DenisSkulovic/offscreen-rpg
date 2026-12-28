@@ -1,4 +1,25 @@
-import type { PreparedBody } from '../../texts/body.rules.js';
+import type { BodyCheck, PreparedBody } from '../../texts/body.rules.js';
+import type { PathReason } from './path.rules.js';
+
+/** DC-171: why a batch, a single edit or a managed candidate is refused. A closed list. */
+export type ChangeRefusalReason =
+  | 'malformed'
+  | 'text_bounds'
+  | 'second_change'
+  | 'no_change'
+  | 'too_many_changes'
+  | 'too_many_bytes'
+  | 'base_edition_required'
+  | PathReason
+  | Extract<BodyCheck, { readonly kind: 'invalid' }>['reason'];
+
+export interface ChangeIssue {
+  readonly reason: ChangeRefusalReason;
+  /** The change's place in the batch, when the issue is of one change. */
+  readonly change?: number;
+  /** The field: of that change, else of the input; absent for the whole of either. */
+  readonly part?: string;
+}
 
 /** A change after validation: bodies hashed. A create's document id is allocated at commit. */
 export type PreparedChange =
@@ -44,4 +65,4 @@ export interface PreparedBatch {
 
 export type PrepareResult =
   | { readonly kind: 'ok'; readonly batch: PreparedBatch }
-  | { readonly kind: 'invalid_input'; readonly issues: readonly string[] };
+  | { readonly kind: 'invalid_input'; readonly issues: readonly ChangeIssue[] };

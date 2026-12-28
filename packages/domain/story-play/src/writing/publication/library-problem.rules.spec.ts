@@ -127,14 +127,13 @@ test.each<{ problem: ChangeProblem; words: string }>([
   },
 );
 
-test.each<{ problem: EditionProblem; words: string }>([
+const EDITION_REFUSALS: { problem: EditionProblem; words: string }[] = [
   {
     problem: {
       code: 'refused_change',
       index: 0,
       part: 'body',
       reason: 'nul',
-      detail: '',
     },
     words:
       'publish.0.file: holds a NUL character; write the file again without it',
@@ -145,7 +144,6 @@ test.each<{ problem: EditionProblem; words: string }>([
       index: 1,
       part: 'body',
       reason: 'ill_formed',
-      detail: '',
     },
     words: 'publish.1.file: holds a broken character; write the file again',
   },
@@ -155,7 +153,6 @@ test.each<{ problem: EditionProblem; words: string }>([
       index: 0,
       part: 'body',
       reason: 'too_large',
-      detail: '',
     },
     words:
       'publish.0.file: is too large for one document; split it into several',
@@ -163,35 +160,42 @@ test.each<{ problem: EditionProblem; words: string }>([
   {
     problem: {
       code: 'refused_change',
-      index: 0,
-      part: 'body',
-      detail: ': odd',
-    },
-    words: 'publish.0.file: odd',
-  },
-  {
-    problem: {
-      code: 'refused_change',
       index: 2,
       part: 'title',
-      detail: ': too long',
+      reason: 'text_bounds',
     },
-    words: 'publish.2.path: the title, the last part of the path: too long',
+    words:
+      'publish.2.path: the title, the last part of the path: 1..200 characters without NUL',
   },
   {
     problem: {
       code: 'refused_change',
       index: 0,
       part: 'path',
-      detail: ': bad',
+      reason: 'dot_segment',
     },
-    words: 'publish.0.path: bad',
+    words: 'publish.0.path: must not contain a "." or ".." part',
   },
   {
-    problem: { code: 'refused_edition', issue: 'changes: too many' },
-    words: 'changes: too many',
+    problem: { code: 'refused_edition', reason: 'too_many_changes' },
+    words: 'changes: more than 256',
   },
-])(
+  {
+    problem: { code: 'refused_edition', reason: 'too_many_bytes' },
+    words: 'changes: bodies exceed 8388608 bytes',
+  },
+  {
+    problem: {
+      code: 'refused_edition',
+      reason: 'malformed',
+      change: 1,
+      part: 'mediaType',
+    },
+    words: 'changes.1.mediaType: is not accepted',
+  },
+];
+
+test.each(EDITION_REFUSALS)(
   'SP-62 SP-294 a refusal of the edition is told as: $words',
   ({ problem, words }) => {
     expect(toEditionWords(problem)).toBe(words);

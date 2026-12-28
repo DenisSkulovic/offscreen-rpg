@@ -16,8 +16,8 @@ import type { IllustrationPassageRepository } from './illustration-passage.repos
 import { toStoryRefusal } from './illustration.rules.js';
 import type { Illustration } from './passage-illustration/illustration.schema.js';
 import type {
-  IllustrationImage,
   IllustrationOpening,
+  IllustrationRead,
 } from './passage-illustration/illustration.types.js';
 import type { IllustrationRecordsService } from './passage-illustration/records/illustration-records.service.js';
 
@@ -87,34 +87,34 @@ export class IllustrationService {
    * SP-217: the image of a shown illustration, for an actor who can read the story now. A missing,
    * erased or foreign story, a removed member, a pending or failed illustration, another passage's
    * illustration and bytes that are missing or do not match their digest all answer `not_found` (SP-99);
-   * an image that cannot be read for now is `StoryPlayUnavailable` (SP-240).
+   * an image that cannot be read for now is `StoryPlayUnavailable` (SP-240). A reader who `holds` the
+   * image of the recorded digest is told that it is unchanged, after the same checks (SP-347).
    */
   async readImage(
     actor: Actor,
     at: unknown,
-  ): Promise<IllustrationImage | Refusal> {
+    holds?: (digest: string) => boolean,
+  ): Promise<IllustrationRead | Refusal> {
     const address = addressSchema.safeParse(at);
     if (!address.success) {
       return { refused: 'not_found' };
     }
     const { storyId, passage } = address.data;
-    const jobId = await this.access.inTransaction(async (tx) => {
-      if (
-        !(await this.access.mayRead(tx, actor, storyId)) ||
-        (await this.texts.isScopeErased(tx, storyId))
-      ) {
-        return undefined;
-      }
-      return await this.records.findShownJob(tx, storyId, passage);
-    });
-    if (jobId === undefined) {
+    const shown = await this.findReadable(actor, storyId, passage);
+    if (shown === undefined) {
       return { refused: 'not_found' };
+    }
+    const { jobId, digest } = shown;
+    if (holds?.(digest) === true) {
+      return { digest, unchanged: true };
     }
     const image = await this.records.readImage(jobId);
     if (image === 'unavailable') {
       throw new StoryPlayUnavailable('image');
     }
-    return image === 'not_found' ? { refused: 'not_found' } : image;
+    return image === 'not_found'
+      ? { refused: 'not_found' }
+      : { ...image, digest };
   }
 
   /**
@@ -136,6 +136,19 @@ export class IllustrationService {
       return undefined;
     }
     return offer;
+  }
+
+  /** The passage's shown illustration, if the actor can read the story now and it is not erased. */
+  private async findReadable(actor: Actor, storyId: string, passage: number) {
+    return await this.access.inTransaction(async (tx) => {
+      if (
+        !(await this.access.mayRead(tx, actor, storyId)) ||
+        (await this.texts.isScopeErased(tx, storyId))
+      ) {
+        return undefined;
+      }
+      return await this.records.findShownJob(tx, storyId, passage);
+    });
   }
 
   /** The payer first, then play authority, a live story and a published passage; anything else is `not_found`. */

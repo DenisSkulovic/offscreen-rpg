@@ -59,9 +59,7 @@ export function refuseFreshWrite(
   if (batch.baseEdition === undefined && !isSingleDocumentEdit(batch)) {
     return {
       kind: 'invalid_input',
-      issues: [
-        'baseEdition: required unless the batch edits one existing document',
-      ],
+      issues: [{ part: 'baseEdition', reason: 'base_edition_required' }],
     };
   }
   return undefined;

@@ -1,4 +1,3 @@
-import { toInvalidInput } from '../../operations/invalid-input.mapper.js';
 import { randomUUID } from 'node:crypto';
 import type { Db, Tx } from '@offscreen/db';
 import type { CollectionLockRepository } from '../../operations/collection-lock.repository.js';
@@ -11,7 +10,7 @@ import type {
   LockedRoot,
 } from '../../operations/operation.types.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
-import { prepareBatch } from './batch.rules.js';
+import { prepareBatch, toSchemaIssues } from './batch.rules.js';
 import { editDocumentSchema } from './changes.schema.js';
 import type { PreparedBatch, PreparedChange } from './changes.types.js';
 import {
@@ -82,7 +81,7 @@ export class EditionWritingService {
   ): Promise<EditResult> {
     const parsed = editDocumentSchema.safeParse(input);
     if (!parsed.success) {
-      return toInvalidInput(parsed.error);
+      return { kind: 'invalid_input', issues: toSchemaIssues(parsed.error) };
     }
     const { collectionId, operationId, documentId, expectedVersionId, body } =
       parsed.data;
