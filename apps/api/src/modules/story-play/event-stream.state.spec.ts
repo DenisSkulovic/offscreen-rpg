@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
 import { aborted } from '../../../test/fixtures/stream-abort.js';
@@ -205,6 +205,52 @@ test('API-65 a stream that has ended is not touched by a later drain', async () 
   expect(sent).toStrictEqual(['n1']);
 });
 
-test.todo(
-  'API-99 a quiet stream whose session has ended closes and gives its place back',
-);
+/** A source with nothing to say, which ends when its signal fires and counts that it did. */
+function quiet(abort: AbortController) {
+  const left = { source: false };
+  async function* items(): AsyncGenerator<number> {
+    await aborted(abort.signal);
+    left.source = true;
+    yield* [];
+  }
+  return { items: items(), left };
+}
+
+test('API-99 a quiet stream whose session has ended closes and gives its place back', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    for (const end of [
+      () => Promise.resolve(false),
+      () => Promise.reject(new Error('SECRET')),
+    ]) {
+      let looks = 0;
+      let session = () => Promise.resolve(true);
+      const abort = new AbortController();
+      const { items, left } = quiet(abort);
+      const { subscribe, sent, ended } = open(
+        () => {
+          looks += 1;
+          return session();
+        },
+        items,
+        abort,
+      );
+      subscribe();
+      vi.advanceTimersByTime(15_000);
+      await turn();
+      assert.equal(ended.complete, false);
+
+      session = end;
+      vi.advanceTimersByTime(15_000);
+      await turn();
+      assert.deepEqual(sent, [{ comment: '' }]);
+      assert.deepEqual(ended, { complete: true, failed: false });
+      assert.equal(left.source, true);
+
+      vi.advanceTimersByTime(60_000);
+      assert.equal(looks, 2);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
