@@ -1,6 +1,8 @@
 import { and, eq, isNull, or } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { agentToolCall } from '../../../db/tables/agent.table.js';
+import { agentToolCall } from '../db/tables/agent-tool-call.table.js';
+import { agentTurn } from '../db/tables/agent-turn.table.js';
+import type { RecordedCall, TurnRef } from './tool-call.types.js';
 
 /** A call that was never run. */
 export interface NotInvokedRow {
@@ -10,47 +12,48 @@ export interface NotInvokedRow {
 }
 
 /** The record of one call: its identity, how it stands and the text that holds its result. */
-export interface CallRecord extends NotInvokedRow {
-  readonly storyId: string;
-  readonly attemptId: string;
+export interface CallRecord extends NotInvokedRow, TurnRef {
   readonly state: 'applied' | 'not_invoked' | 'unknown';
   readonly resultTextId: string | null;
 }
 
-/** Tool call records, with the id of a result text. */
+/** Turns and tool call records, with the id of a result text. */
 export class ToolCallRepository {
   constructor(private readonly db: Db) {}
 
-  /** One tool call's recorded row, read by its effect key `(attempt, key)` (SP-57). */
+  /** One tool call's recorded row, read by its effect key `(turn, key)` (AGT-166). */
   async find(
-    attemptId: string,
+    turnId: string,
     effectKey: string,
     executor: Db | Tx = this.db,
-  ) {
+  ): Promise<RecordedCall | undefined> {
     const [row] = await executor
       .select()
       .from(agentToolCall)
       .where(
         and(
-          eq(agentToolCall.turnId, attemptId),
+          eq(agentToolCall.turnId, turnId),
           eq(agentToolCall.effectKey, effectKey),
         ),
       );
     return row;
   }
 
-  /** A call that is recorded already stays as it is, so the end of a turn can be repeated (SP-250). */
+  async saveTurn(tx: Tx, { scopeId, turnId }: TurnRef): Promise<void> {
+    await tx.insert(agentTurn).values({ id: turnId, scopeId });
+  }
+
+  /** A call that is recorded already stays as it is, so the end of a turn can be repeated (AGT-175). */
   async saveNotInvoked(
-    scope: { readonly storyId: string; readonly attemptId: string },
+    { scopeId, turnId }: TurnRef,
     calls: readonly NotInvokedRow[],
   ): Promise<void> {
-    const { storyId, attemptId } = scope;
     await this.db
       .insert(agentToolCall)
       .values(
         calls.map((c) => ({
-          scopeId: storyId,
-          turnId: attemptId,
+          scopeId,
+          turnId,
           effectKey: c.effectKey,
           tool: c.tool,
           inputDigest: c.inputDigest,
@@ -60,22 +63,17 @@ export class ToolCallRepository {
       .onConflictDoNothing();
   }
 
-  async save(
-    tx: Tx,
-    { storyId, attemptId, ...record }: CallRecord,
-  ): Promise<void> {
-    await tx
-      .insert(agentToolCall)
-      .values({ ...record, scopeId: storyId, turnId: attemptId });
+  async save(tx: Tx, record: CallRecord): Promise<void> {
+    await tx.insert(agentToolCall).values(record);
   }
 
   /**
-   * The result of the copy whose change was committed (SP-249): for a row that has none, or that a
+   * The result of the copy whose change was committed (AGT-167): for a row that has none, or that a
    * copy which changed nothing made; with none to keep, the other copy's refusal goes.
    */
   async attachResult(
     tx: Tx,
-    { attemptId, effectKey }: Pick<CallRecord, 'attemptId' | 'effectKey'>,
+    { turnId, effectKey }: Pick<CallRecord, 'turnId' | 'effectKey'>,
     resultTextId: string | null,
   ): Promise<void> {
     await tx
@@ -83,7 +81,7 @@ export class ToolCallRepository {
       .set({ state: 'applied', resultTextId })
       .where(
         and(
-          eq(agentToolCall.turnId, attemptId),
+          eq(agentToolCall.turnId, turnId),
           eq(agentToolCall.effectKey, effectKey),
           or(
             isNull(agentToolCall.resultTextId),

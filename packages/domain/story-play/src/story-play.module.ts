@@ -1,4 +1,8 @@
 import {
+  createTurnRecords,
+  type TurnRecordService,
+} from '@offscreen/agents/persistence';
+import {
   createDocumentCollectionServices,
   type DocumentCollectionServices,
 } from '@offscreen/document-collections';
@@ -46,6 +50,7 @@ export interface SharedServices {
   readonly content: DocumentCollectionServices;
   readonly modelExecution: ModelExecutionServices;
   readonly texts: ReturnType<typeof createTextStore>;
+  readonly turns: TurnRecordService;
   readonly access: StoryAccessService;
   readonly spending: SpendingService;
   /** The reads of a Library edition, whoever asks. */
@@ -90,6 +95,7 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     content,
     modelExecution,
     texts,
+    turns: createTurnRecords(db),
     access,
     spending: new SpendingService(db, usage, modelExecution, access),
     libraryReading,
@@ -135,6 +141,7 @@ export function createAttemptServices(
   const admission = new StepAdmissionService(
     access,
     new StepAdmissionRepository(clock),
+    shared.turns,
     spending,
     {
       policy: config.policy,

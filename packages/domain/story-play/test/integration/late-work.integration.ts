@@ -59,8 +59,7 @@ async function answerCall(
   attempt: { storyId: string; attemptId: string; stepId: string },
   effectKey: string,
 ) {
-  const { calls, texts, access } = partsOf(h.internals.config);
-  const host = { announceSilently: () => Promise.resolve() };
+  const { runs, turns } = partsOf(h.internals.config);
   const executionRef = `execution-${attempt.attemptId}`;
   const running = {
     ...attempt,
@@ -77,14 +76,7 @@ async function answerCall(
     hasSealed: () => Promise.resolve(false),
     stopIfWithdrawn: () => Promise.resolve(),
   };
-  const service = new ToolCallService(
-    tools,
-    calls,
-    texts,
-    access,
-    host,
-    attempts,
-  );
+  const service = new ToolCallService(tools, runs, turns, attempts);
   return await service.answerCall(
     {
       attemptId: attempt.attemptId,

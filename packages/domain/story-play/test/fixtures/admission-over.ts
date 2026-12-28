@@ -1,5 +1,9 @@
 import type { Db } from '@offscreen/db';
 import type { StoryServices } from '@offscreen/stories';
+import {
+  createTurnRecords,
+  type TurnRecordService,
+} from '@offscreen/agents/persistence';
 import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import { StepAdmissionRepository } from '../../src/steps/admission/step-admission.repository.js';
 import type { AdmissionSettings } from '../../src/steps/admission/step-admission.rules.js';
@@ -35,6 +39,8 @@ export function admissionOver(
   db: Db,
   options: Parameters<typeof configOver>[1] & {
     records?: Partial<StepAdmissionRepository>;
+    /** Where the case stubs the attempt's row, which the turn is opened for. */
+    turns?: Pick<TurnRecordService, 'open'>;
     offer?: Partial<AdmissionSettings>;
     hidden?: boolean;
     /** The story's recorded mode, where the case does not script its row. */
@@ -70,6 +76,7 @@ export function admissionOver(
       },
     },
     Object.assign(new StepAdmissionRepository(() => NOW), options.records),
+    options.turns ?? createTurnRecords(db),
     spending,
     settings,
   );

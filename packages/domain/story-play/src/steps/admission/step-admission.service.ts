@@ -13,6 +13,7 @@ import type {
   Result,
   StepKind,
 } from '../../story/story-play.types.js';
+import type { TurnRecordService } from '@offscreen/agents/persistence';
 import {
   choiceRefusal,
   decideRetry,
@@ -76,6 +77,7 @@ export class StepAdmissionService {
       StepAdmissionRepository,
       keyof StepAdmissionRepository
     >,
+    private readonly turns: Pick<TurnRecordService, 'open'>,
     private readonly spending: Pick<
       SpendingService,
       'lockPayer' | 'openOperation'
@@ -263,6 +265,8 @@ export class StepAdmissionService {
       purpose: 'story-step',
       storyId,
     });
+    // The attempt's row refers to its turn, which has its id (SP-205).
+    await this.turns.open(funding.tx, { scopeId: storyId, turnId: attemptId });
     await this.records.saveAttempt(funding.tx, {
       id: attemptId,
       storyId,

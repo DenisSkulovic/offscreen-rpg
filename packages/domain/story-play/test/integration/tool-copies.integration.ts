@@ -1,5 +1,5 @@
 // Specification: two copies of one tool call that run at the same time are answered and recorded as
-// one (SP-249). Both copies wait for the story's lock, which a connection of its own holds, so both
+// one (AGT-167). Both copies wait for the story's lock, which a connection of its own holds, so both
 // have run the tool before either records it; the wait is observed, never slept.
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, it } from 'vitest';
@@ -42,7 +42,7 @@ function copy(
   kind: LocalToolBinding['kind'],
   invoke: LocalToolBinding['invoke'],
 ) {
-  const { calls, texts, access } = partsOf(h.internals.config);
+  const { runs, turns } = partsOf(h.internals.config);
   const tool: LocalToolBinding = {
     name: 'write_file',
     kind,
@@ -63,10 +63,8 @@ function copy(
   };
   const service = new ToolCallService(
     [{ bind: () => Promise.resolve([tool]) }],
-    calls,
-    texts,
-    access,
-    { announceSilently: () => Promise.resolve() },
+    runs,
+    turns,
     {
       readOwned: () => Promise.resolve(running),
       hasSealed: () => Promise.resolve(false),
@@ -108,7 +106,7 @@ const answering =
       disposition: { kind: 'known-no-effect' },
     });
 
-it('SP-249 two copies that change nothing are both answered with the result recorded first', async () => {
+it('AGT-167 two copies that change nothing are both answered with the result recorded first', async () => {
   const attempt = await admitted();
   const first = copy(attempt, 'read', answering('first'));
   const second = copy(attempt, 'read', answering('second'));
@@ -125,7 +123,7 @@ it('SP-249 two copies that change nothing are both answered with the result reco
   ]);
 });
 
-it('SP-249 a copy that is refused while the other commits leaves the record to the committed one', async () => {
+it('AGT-167 a copy that is refused while the other commits leaves the record to the committed one', async () => {
   const attempt = await admitted();
   const { workspace } = partsOf(h.internals.config);
   const writing = copy(attempt, 'write', async () => {
@@ -164,7 +162,7 @@ it('SP-249 a copy that is refused while the other commits leaves the record to t
   assert.equal((await late).kind, 'ok');
 });
 
-it('SP-249 a committed copy that records after a refused one puts its result on the record', async () => {
+it('AGT-167 a committed copy that records after a refused one puts its result on the record', async () => {
   const attempt = await admitted();
   const refused = copy(attempt, 'write', () =>
     Promise.resolve({
@@ -229,7 +227,7 @@ it('SP-280 a call whose first copy failed before its effect leaves no record and
   }
 });
 
-it('SP-283 a read recorded without a result is run again, and the result it then has is kept', async () => {
+it('AGT-169 a read recorded without a result is run again, and the result it then has is kept', async () => {
   const attempt = await admitted();
   const failing = copy(attempt, 'read', () =>
     Promise.resolve({
@@ -246,12 +244,11 @@ it('SP-283 a read recorded without a result is run again, and the result it then
 
 it('SP-250 calls that never ran are kept once, however often they are recorded', async () => {
   const attempt = await admitted();
-  const { calls } = partsOf(h.internals.config);
-  const unrun = [
-    { effectKey: 's1:c0', tool: 'unknown', inputDigest: '0'.repeat(64) },
-  ];
-  await calls.saveNotInvoked(attempt, unrun);
-  await calls.saveNotInvoked(attempt, unrun);
+  const { turns } = partsOf(h.internals.config);
+  const unrun = [{ effectKey: 's1:c0', tool: 'unknown' }];
+  const turn = { scopeId: attempt.storyId, turnId: attempt.attemptId };
+  await turns.recordNeverRun(turn, unrun);
+  await turns.recordNeverRun(turn, unrun);
   assert.deepEqual(
     await h.rows(
       'select effect_key, state from agent_tool_call where turn_id = $1',

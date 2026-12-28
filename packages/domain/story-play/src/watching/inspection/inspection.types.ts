@@ -3,7 +3,7 @@ import type {
   storyAttempt,
   storyStep,
 } from '../../db/tables/progression.table.js';
-import type { agentToolCall } from '../../db/tables/agent.table.js';
+import type { agentToolCall } from '@offscreen/agents/db';
 import type { storyWorkspaceRevision } from '../../db/tables/record.table.js';
 import type { InspectionSteps } from '../../schemas/reads.schema.js';
 

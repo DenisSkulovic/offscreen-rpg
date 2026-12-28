@@ -1,20 +1,29 @@
 // Specification: every call of a turn is run once and recorded; a replayed call is answered from its
-// record, without stored text where none was kept (SP-54, SP-57, SP-69, SP-204, SP-229). The
-// repository, the attempt, the story and the permission are stubs.
+// record, without stored text where none was kept (SP-54, SP-57, SP-69, SP-204, SP-229). The record
+// is Agents' over a scripted database; the attempt, the story and the permission are stubs.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { it } from 'vitest';
 import {
   bindLocalTool,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
-import type { Tx } from '@offscreen/db';
-import { scriptedDatabase } from '@offscreen/db/testing';
+import {
+  createToolCallRuns,
+  createTurnRecords,
+} from '@offscreen/agents/persistence';
+import { agentToolCall } from '@offscreen/agents/db';
+import {
+  scriptedDatabase,
+  storedRow,
+  storedRows,
+  type Statement,
+} from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
+import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { FileRead, ToolScope } from '../../../tools/story-tool.types.js';
-import type { CallRecord, ToolCallRepository } from './tool-call.repository.js';
-import { digestCall } from './tool-call.rules.js';
 import { ToolCallService, type ToolCallInput } from './tool-call.service.js';
 
 const texts = createTextStore();
@@ -53,6 +62,84 @@ const row = (state: string, resultTextId: string | null = null) => ({
   createdAt: '2026-12-01T00:00:00Z',
   sequence: 1,
 });
+
+/** The digest the record keeps of a call. */
+const digestCall = (tool: string, input: unknown): string =>
+  createHash('sha256').update(JSON.stringify({ tool, input })).digest('hex');
+
+/** A recorded call as the database stores it. */
+const stored = (recorded: ReturnType<typeof row>) =>
+  storedRow(agentToolCall, {
+    scope_id: recorded.scopeId,
+    turn_id: recorded.turnId,
+    effect_key: recorded.effectKey,
+    tool: recorded.tool,
+    input_digest: recorded.inputDigest,
+    state: recorded.state,
+    result_text_id: recorded.resultTextId,
+    created_at: recorded.createdAt,
+    sequence: recorded.sequence,
+  });
+
+/** What one inserted row holds; `resultTextId` is absent where the statement leaves it to default. */
+interface InsertedCall {
+  readonly effectKey: unknown;
+  readonly tool: unknown;
+  readonly inputDigest: unknown;
+  readonly state: unknown;
+  readonly resultTextId: unknown;
+}
+
+/**
+ * The database of one case: it finds `found` one by one, and notes every row that is inserted and
+ * every result that is attached.
+ */
+function recordOver(
+  found: (ReturnType<typeof row> | undefined)[],
+  saved: InsertedCall[],
+  unrun: unknown[],
+  done: string[],
+) {
+  const inserted = ({ text, values }: Statement) => {
+    // A call that never ran leaves its result to the default, so its row is one value shorter.
+    const unran = text.includes('on conflict do nothing');
+    const width = unran ? 6 : 7;
+    for (let at = 0; at < values.length; at += width) {
+      const [, , effectKey, tool, inputDigest, state, resultTextId] =
+        values.slice(at, at + width);
+      if (unran) {
+        unrun.push({ effectKey, tool, inputDigest });
+      } else {
+        done.push('row');
+        saved.push({ effectKey, tool, inputDigest, state, resultTextId });
+      }
+    }
+    return [];
+  };
+  return scriptedDatabase([
+    {
+      statement: 'from "agent_tool_call"',
+      optional: true,
+      answer: (statement) => {
+        const next = found.shift();
+        return storedRows(next === undefined ? [] : [stored(next)])(statement);
+      },
+    },
+    {
+      statement: 'insert into "agent_tool_call"',
+      optional: true,
+      answer: inserted,
+    },
+    {
+      statement: 'update "agent_tool_call"',
+      optional: true,
+      answer: ({ values }) => {
+        done.push(`attach ${String(values[1])}`);
+        return [];
+      },
+    },
+  ]).db;
+}
 
 interface Case {
   readonly rows?: (ReturnType<typeof row> | undefined)[];
@@ -96,26 +183,14 @@ function reporting(
 }
 
 function serviceOver(given: Case = {}) {
-  const saved: CallRecord[] = [];
+  const saved: InsertedCall[] = [];
   const unrun: unknown[] = [];
   const done: string[] = [];
   const asked: number[] = [];
   const read: unknown[] = [];
   let ran = 0;
   const seen: string[][] = [];
-  const found = [...(given.rows ?? [])];
-  const records: Pick<ToolCallRepository, keyof ToolCallRepository> = {
-    find: () => Promise.resolve(found.shift()),
-    saveNotInvoked: (_scope, calls) =>
-      Promise.resolve(void unrun.push(...calls)),
-    save: (_tx, record) => {
-      done.push('row');
-      saved.push(record);
-      return Promise.resolve();
-    },
-    attachResult: (_tx, _identity, id: string | null) =>
-      Promise.resolve(void done.push(`attach ${String(id)}`)),
-  };
+  const db = recordOver([...(given.rows ?? [])], saved, unrun, done);
   const echo = bindLocalTool(
     {
       name: 'echo',
@@ -170,7 +245,6 @@ function serviceOver(given: Case = {}) {
           },
         };
   };
-  const { db } = scriptedDatabase();
   const service = new ToolCallService(
     [
       {
@@ -182,37 +256,35 @@ function serviceOver(given: Case = {}) {
           ]),
       },
     ],
-    records,
-    {
-      prepareText: (content: string) => texts.prepareText(content),
-      isScopeErased: () => {
-        done.push('erased?');
-        return Promise.resolve(given.erased ?? false);
+    createToolCallRuns({
+      db,
+      texts: {
+        prepareText: (content: string) => texts.prepareText(content),
+        isScopeErased: () => {
+          done.push('erased?');
+          return Promise.resolve(given.erased ?? false);
+        },
+        putText: () => {
+          done.push('text');
+          return Promise.resolve('result-text');
+        },
+        readText: () => Promise.resolve(given.stored),
       },
-      putText: () => {
-        done.push('text');
-        return Promise.resolve('result-text');
+      scopes: {
+        lock: (_tx, storyId) =>
+          Promise.resolve(void done.push(`lock ${storyId}`)),
+        callRecorded: (storyId) =>
+          Promise.resolve(void done.push(`announce ${storyId}`)),
       },
-      readText: () => Promise.resolve(given.stored),
-    },
-    {
-      inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
-      lockStory: (_tx, storyId) => {
-        done.push(`lock ${storyId}`);
-        return Promise.resolve(undefined);
-      },
-    },
-    {
-      announceSilently: (storyId: string) =>
-        Promise.resolve(void done.push(`announce ${storyId}`)),
-    },
+    }),
+    createTurnRecords(db),
     {
       readOwned: (execution, mode) => {
         read.push([execution, mode]);
         return Promise.resolve(attempt);
       },
       hasSealed: () => Promise.resolve(given.sealed ?? false),
-      stopIfWithdrawn: (_attempt, cancellation) => {
+      stopIfWithdrawn: (_attempt, cancellation: AttemptCancellation) => {
         asked.push(ran);
         done.push('permission?');
         if (given.withdrawn === true) {
@@ -475,7 +547,7 @@ it('SP-248 SP-64 without this execution’s seal the permission is asked before 
   assert.deepEqual(refused.outcome, { kind: 'cancelled', effect: 'none' });
 });
 
-it('SP-249 a copy that changed nothing attaches nothing to a record already there, and answers from it', async () => {
+it('AGT-167 a copy that changed nothing attaches nothing to a record already there, and answers from it', async () => {
   // The first look finds no record; the other copy has recorded by the time this one does.
   const rows = [undefined, row('applied', 'text')];
   const stored = JSON.stringify({ kind: 'ok', output: 'the first' });
@@ -488,7 +560,7 @@ it('SP-249 a copy that changed nothing attaches nothing to a record already ther
   }
 });
 
-it('SP-249 the copy whose change was committed attaches its result to the record', async () => {
+it('AGT-167 the copy whose change was committed attaches its result to the record', async () => {
   const { outcome, done, saved } = await invoke(
     { rows: [undefined, row('applied')] },
     'submit',
@@ -619,7 +691,7 @@ it('SP-280 a call cancelled from outside before any effect leaves no record; a w
   );
 });
 
-it('SP-249 a cancelled copy is answered from the record the other copy left', async () => {
+it('AGT-167 a cancelled copy is answered from the record the other copy left', async () => {
   const { outcome, saved } = await invoke({
     result: cancelled,
     rows: [undefined, row('applied', 'text')],
@@ -629,7 +701,7 @@ it('SP-249 a cancelled copy is answered from the record the other copy left', as
   assert.deepEqual(saved, []);
 });
 
-it('SP-283 a read recorded without a result runs again, and its result is stored', async () => {
+it('AGT-169 a read recorded without a result runs again, and its result is stored', async () => {
   const { outcome, done, ran } = await invoke({
     rows: [row('applied'), row('applied')],
   });
@@ -638,7 +710,7 @@ it('SP-283 a read recorded without a result runs again, and its result is stored
   assert.ok(done.includes('attach result-text'));
 });
 
-it('SP-266 while the committed copy’s answer is not stored, the other copy is answered with a plain success', async () => {
+it('AGT-168 while the committed copy’s answer is not stored, the other copy is answered with a plain success', async () => {
   const { outcome, done } = await invoke(
     {
       rows: [undefined, row('applied')],
@@ -653,7 +725,7 @@ it('SP-266 while the committed copy’s answer is not stored, the other copy is 
   assert.ok(!done.includes('text'));
 });
 
-it('SP-249 a committed copy without a result to keep still replaces the refusal on the record', async () => {
+it('AGT-167 a committed copy without a result to keep still replaces the refusal on the record', async () => {
   const { done } = await invoke(
     {
       rows: [undefined, row('not_invoked', 'text')],

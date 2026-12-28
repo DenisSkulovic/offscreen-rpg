@@ -2,16 +2,18 @@
 
 **Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Cross-package policy: [security boundaries](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). This README is the public surface, consumers, realization and known gaps; it is not a second requirement owner.
 
-`@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export.
+`@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome, and keeps the record of its tool calls. It has no root export.
 
 | Subpath         | Safe in                    | Public surface                                                                                                                                                                                                                                                                                                       |
 | --------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `./turn`        | Temporal Workflow and Node | `createTurnService` (`TurnService.takeTurn`) and its definition, admission, limit, port and outcome types; `assembleModelContext`, `CONTEXT_CAPS` and the context types; the execution definition types                                                                                                              |
 | `./composition` | Node only                  | `composeAgent` and its input, result and binding types; `bindLocalTool`, `createToolServices` (`workspaceTools`, `invocationSettlement`), `LocalToolRefusal` and the invocation types; `withStatedBound`; `cutPage`, `maxPageBytes`, `pagingNote`, `offsetArgument`; `WORKSPACE_TOOLS_CONFIG`, `MASTRA_TOOL_VERSION` |
+| `./db` | Node only | `agentTurn`, `agentToolCall`, `TOOL_CALL_STATES` |
+| `./persistence` | Node only | `createTurnRecords`, `createToolCallRuns` and the types of their operations |
 
 Tool invocation takes structured JSON input only: the generation port delivers parsed `JSONValue` arguments, and there is no raw-text entry point.
 
-Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (composition only).
+Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (composition only), and for the record `drizzle-orm`, `@offscreen/db` and `@offscreen/text-versioning`.
 
 ## Source map
 
@@ -27,9 +29,9 @@ The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#fi
 
 | Consumer                                               | Kind                        | Uses                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------------------------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Story Play](../../domain/story-play/README.md) writer | Production source and tests | In `src/writing/`: `createTurnService` and `composeAgent` in `turn/storyteller-turn.service.ts` (the Worker's wiring, `src/story-play-worker.module.ts`, hands in `createTurnService`); `createToolServices` in `turn/workspace/file.tool.ts`; `bindLocalTool` in the tools of `publication/` and `src/library/`; `withStatedBound` for the tools that take text; `cutPage`, `maxPageBytes`, `pagingNote` and `offsetArgument` in the tools that read a text in pages; `LocalToolRefusal` in `publication/submit.tool.ts`, `turn/workspace/workspace.rules.ts` (the host's `refusalOf`) and `src/tools/tool-refusal.rules.ts`; `assembleModelContext` and `CONTEXT_CAPS` for the next step's input in `publication/next-input.rules.ts`. Tool terminal `submit` only. From the turn outcome it reads `code`; each step reports its token usage. |
+| [Story Play](../../domain/story-play/README.md) writer | Production source and tests | In `src/writing/`: `createTurnService` and `composeAgent` in `turn/storyteller-turn.service.ts` (the Worker's wiring, `src/story-play-worker.module.ts`, hands in `createTurnService`); `createToolServices` in `turn/workspace/file.tool.ts`; `bindLocalTool` in the tools of `publication/` and `src/library/`; `withStatedBound` for the tools that take text; `cutPage`, `maxPageBytes`, `pagingNote` and `offsetArgument` in the tools that read a text in pages; `LocalToolRefusal` in `publication/submit.tool.ts`, `turn/workspace/workspace.rules.ts` (the host's `refusalOf`) and `src/tools/tool-refusal.rules.ts`; `assembleModelContext` and `CONTEXT_CAPS` for the next step's input in `publication/next-input.rules.ts`. Tool terminal `submit` only. From the turn outcome it reads `code`; each step reports its token usage. `./persistence` opens the turn in admission, records the calls of its turn and supplies the lock of its story; `./db` gives the parents of its foreign keys and read-only reads of the calls. |
 
-[Model Execution](../model-execution/README.md) imports types only from `./turn`: the form of a step's request and answer. No API, Web or Worker source imports Agents directly; the Worker reaches it through Story Play.
+[Model Execution](../model-execution/README.md) imports types only from `./turn`: the form of a step's request and answer. [`tools/db-migrations`](../../../tools/db-migrations/README.md) takes the tables from `./db`. No API, Web or Worker source imports Agents directly; they reach it through Story Play.
 
 ## Realization and known gaps
 
@@ -39,7 +41,7 @@ The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#fi
 
 ## Build and test
 
-`pnpm --filter @offscreen/agents build`, `typecheck` and `test:unit`. A unit specification sits beside the file it tests (`src/**/<name>.spec.ts`); shared builders are in `test/fixtures/` and are not exported. `test/public/` tests the built package: its export names, the version it exports, that composing twice over fresh module instances gives the identical definition, and what the `./turn` entry loads (AGT-69).
+`pnpm --filter @offscreen/agents build`, `typecheck` and `test:unit`. A unit specification sits beside the file it tests (`src/**/<name>.spec.ts`); shared builders are in `test/fixtures/` and are not exported. `test/public/` tests the built package: its export names, the version it exports, that composing twice over fresh module instances gives the identical definition, and what each entry loads (AGT-69, AGT-179).
 
 Every test titled with statement IDs is a specification test of those statements; tests without IDs are implementation tests.
 

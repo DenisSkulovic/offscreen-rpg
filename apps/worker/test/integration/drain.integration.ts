@@ -43,7 +43,7 @@ beforeEach(async () => {
     TEMPORAL_ADDRESS: address,
     DATABASE_URL: database.urls.runtime,
   });
-  await becomes(worker.ready, 200, 20);
+  await worker.serves(20);
   const connection = await Connection.connect({ address });
   onTestFinished(() => connection.close());
   await becomes(() => makeCurrent(connection), true, 10);

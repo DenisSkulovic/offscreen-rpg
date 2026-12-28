@@ -1,3 +1,4 @@
+import { createToolCallRuns } from '@offscreen/agents/persistence';
 import {
   createImageJobServices,
   type ImageJobServices,
@@ -18,7 +19,6 @@ import { BriefingRepository } from './writing/briefing/briefing.repository.js';
 import { BriefingService } from './writing/briefing/briefing.service.js';
 import { PassageReadTool } from './writing/publication/passage-read.tool.js';
 import { SubmitTool } from './writing/publication/submit.tool.js';
-import { ToolCallRepository } from './writing/turn/tool-calls/tool-call.repository.js';
 import { ToolCallService } from './writing/turn/tool-calls/tool-call.service.js';
 import { FileTool } from './writing/turn/workspace/file.tool.js';
 import { WorkspaceRepository } from './writing/turn/workspace/workspace.repository.js';
@@ -102,12 +102,13 @@ export function createStoryPlayWorkerServices(
 /** A step's files, the check of a submission over them and its publication. */
 function createPublication(
   { db, clock }: StoryPlayConfig,
-  { texts, libraryReading, libraryChanges, access }: SharedServices,
+  { texts, turns, libraryReading, libraryChanges, access }: SharedServices,
   attempts: AttemptService,
 ) {
   const records = new PublicationRepository(db, clock);
   const workspace = new WorkspaceService(
     new WorkspaceRepository(db),
+    turns,
     texts,
     access,
   );
@@ -173,10 +174,21 @@ function createWriting(
 
 /** The Storyteller's tools, in the order it is told of them. */
 function createToolCalls(
-  { access, content, libraryReading, profiles, texts }: SharedServices,
+  shared: SharedServices,
   db: StoryPlayConfig['db'],
   { attempts, publication, submission, workspace, host }: WritingParts,
 ) {
+  const { access, content, libraryReading, profiles, texts, turns } = shared;
+  const runs = createToolCallRuns({
+    db,
+    texts,
+    scopes: {
+      lock: async (tx, storyId) => {
+        await access.lockStory(tx, storyId);
+      },
+      callRecorded: (storyId) => host.announceSilently(storyId),
+    },
+  });
   return new ToolCallService(
     [
       ...createLibraryTools(
@@ -189,10 +201,8 @@ function createToolCalls(
       new FileTool(workspace, profiles, db),
       new SubmitTool(submission, attempts),
     ],
-    new ToolCallRepository(db),
-    texts,
-    access,
-    host,
+    runs,
+    turns,
     attempts,
   );
 }

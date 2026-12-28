@@ -3,6 +3,7 @@ import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
 import { StoryErased } from '../../../story/story-play.errors.js';
+import type { TurnRecordService } from '@offscreen/agents/persistence';
 import { WorkspaceRefusal } from './workspace.errors.js';
 import type { WorkspaceRepository } from './workspace.repository.js';
 import {
@@ -21,6 +22,7 @@ export class WorkspaceService {
       WorkspaceRepository,
       keyof WorkspaceRepository
     >,
+    private readonly turns: Pick<TurnRecordService, 'recordApplied'>,
     private readonly texts: Pick<
       TextStoreService,
       'prepareText' | 'putText' | 'readText' | 'isScopeErased'
@@ -92,7 +94,9 @@ export class WorkspaceService {
       if (countAfter(files, changes) > MAX_WORKSPACE_FILES) {
         throw new WorkspaceRefusal('too-many-files');
       }
-      await this.records.saveCall(tx, call);
+      const { attemptId } = call;
+      const turn = { scopeId: storyId, turnId: attemptId };
+      await this.turns.recordApplied(tx, turn, call);
       for (const change of changes) {
         const textId =
           change.text === undefined
