@@ -9,7 +9,7 @@
 
 Agents lets a package give a model a bounded task: steps of the model take turns with calls of the tools that the package allows, within limits that it sets, until the work is finished or stopped, and the package gets a truthful outcome.
 It keeps the record of each tool call, so that a call that comes again gets the same answer.
-Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the record of its calls and the size of its next input), `@offscreen/library` (the Library's tools), `@offscreen/model-execution` (the form of a step's request and answer), `@offscreen/storyteller` (keeping and opening skills, `./skills` and `./db`), `tools/storyteller-publish` (preparing skills) and `tools/db-migrations` (`./db`).
+Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skills they open, the record of its calls and the size of its next input), `@offscreen/library` (the Library's tools), `@offscreen/model-execution` (the form of a step's request and answer), `@offscreen/storyteller` (keeping and naming skills, `./skills` and `./db`), `tools/storyteller-publish` (preparing skills) and `tools/db-migrations` (`./db`).
 
 ## Promises
 
@@ -29,10 +29,10 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the recor
   For: [both texts reach the Storyteller word for word](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [model output is untrusted](../../../docs/system/security-boundaries.md#trust-boundaries), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-53).
 - **AGT-P8** **A mistake can be put right.** When the model proposes too many calls, sends a tool a wrong input, or meets a file that is missing or in the way, it is told what was wrong and what to do, and can go on. A call of a tool that it was not offered, or a call id used twice, still ends the work.
   For: [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-62, SP-230).
-- **AGT-P9** **Files and skills are at hand.** The model can find, read, write, move and delete the files of the workspace that it is given, and read the skills that it is given. It overwrites no file that it has not read. A skill is inert text that stays as it was stored.
+- **AGT-P9** **Files and skills are at hand.** The model can find, read, write, move and delete the files of the workspace that it is given, and read the skills that it is given. It overwrites no file that it has not read. A skill is inert text that stays as it was stored, unless the law or safety requires it to go.
   For: [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace), [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-43, SP-54), [Storyteller](../../domain/storyteller/REQUIREMENTS.md) (STL-P3, STL-P6).
-- **AGT-P10** **Nothing private leaks.** The words of the instructions, the input and the answers go to nobody but the caller and the tools, no log or trace gets them from here, and what is handed on holds no secret.
-  For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
+- **AGT-P10** **Nothing private leaks or lingers.** The words of the instructions, the input and the answers go to nobody but the caller and the tools, no log or trace gets them from here, and what is handed on holds no secret. What the law or safety requires to go from a stored skill is gone wherever it is kept.
+  For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [what must go, goes everywhere](../../../docs/product/policies/privacy-and-data.md#invariants), [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 - **AGT-P11** **The work can be followed.** Whoever looks into a piece of work can learn which tool calls ran, which were refused or never ran, and why the work ended. Looking changes nothing.
   For: [what the Storyteller did in order](../../../docs/product/experience/operator-investigation.md#required-behavior), [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-223, SP-226).
 - **AGT-P12** **One way to give a model work.** Any server-side package can do it with the same few operations, and brings only its instructions, its tools and its limits. A task that is set up wrongly is refused before anything is paid.
@@ -469,7 +469,7 @@ A skill is `SKILL.md` with documents beside it; each stored set of files is one 
   Without it, whoever chooses a set of skills could not tell whether it can be opened together. (for AGT-P9)
 - **AGT-195** A stored version can be read: its skill's name, description and files. (not built)
   Without it, a skill would shape the work out of sight. (for AGT-P9)
-- **AGT-196** A file, name or description of a skill that has to go because of the law or for safety is erased from every version that holds it. (not built) (for AGT-P10)
+- **AGT-196** A file, name or description of a skill that has to go because of the law or for safety is erased wherever it is kept: from every version that holds it and from the memory of every process. (not built) (for AGT-P10)
 - **AGT-198** If a stored file of a skill does not match its digest, reading it through the opened skills does not pass it on, and it is reported as damaged. (not built)
   Without it, a damaged text would reach the model as sound. (for AGT-P9)
 
@@ -680,6 +680,7 @@ Here a page above this set, a promise of it or the set of a consumer says one th
 
 - **Defect:** a tool can reach the model as more than a description. AGT-125 holds for the tools that Agents binds. What a package hands in as a binding of its own, a function included, is passed on as it is, and the library that sends the step would run it before anybody has admitted the call. No package does so today. Target: Agents passes on only the description and the schemas, and [Models](../models/REQUIREMENTS.md#open-questions) refuses anything more. Decides: the tech lead, how. Waits: AGT-P4, AGT-43, AGT-125.
 - **Defect:** nobody compares the tools of a task with those that were admitted ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P4, AGT-40.
+- **Defect:** reading a file of an opened skill does not compare it with its digest, so a damaged text would reach the model as sound. The harm is small today: nobody but the owner of the database can change a stored file. Decides: the tech lead, how. Waits: AGT-P9, AGT-198.
 - **Defect:** no skill can be erased: nothing removes a version or a file, and the applications' database role may not. Target: what has to go goes everywhere. Decides: the tech lead, how, with the erasure of the packages that use skills. Waits: AGT-196.
 
 ### Questions for the owner
