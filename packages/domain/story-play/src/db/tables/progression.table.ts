@@ -1,3 +1,4 @@
+import { agentTurn } from '@offscreen/agents/db';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -18,7 +19,6 @@ import {
 import { story, storyConfiguration } from '@offscreen/stories/db';
 import { storedText } from '@offscreen/text-versioning/db';
 import { usageOperation } from '@offscreen/usage/db';
-import { agentTurn } from './agent.table.js';
 import { inList, ts } from './column.table.js';
 
 export const STEP_KINDS = ['opening', 'continuation'] as const;

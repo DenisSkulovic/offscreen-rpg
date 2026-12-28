@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TOOL_CALL_STATES } from '../../db/tables/agent.table.js';
+import { TOOL_CALL_STATES } from '@offscreen/agents/db';
 import { captureSchema } from '../../story/stored.schema.js';
 import { contentState, type TextRead } from '../../story/stored-text.rules.js';
 import type { Coverage, InspectionStep, Records } from './inspection.types.js';
