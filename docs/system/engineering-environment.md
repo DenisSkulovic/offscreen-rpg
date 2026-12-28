@@ -22,7 +22,7 @@ Let a small team and its coding agents change any part of the workspace concurre
 - **Every file is checked.** Each check covers every file of its kind in the repository: production source, tests, tools, scripts, configuration and infrastructure code. Only generated output, vendored code and throwaway prototypes are excluded, and each exclusion is written in the check's configuration.
 - **Architecture laws are enforced.** The [architecture laws](../../.agents/rules/architecture-boundaries.md) are checked mechanically and blocking. Each law has one enforcing tool and is written once per package family or path convention, not as a list of per-package exceptions; a package narrows what it offers through its declared `exports`. The limits that review owns instead are stated with the laws.
 - **No hidden debt.** No check carries a record of tolerated violations, and every existing violation is reported by the ordinary command until it is fixed. A rule is introduced at full strength even when the code does not yet meet it. An inline exception names its rule and its reason, covers the smallest site, and is reported when it no longer suppresses anything. It cannot disable a correctness-boundary check (`any`, a non-null assertion, an unsafe typed operation, a `@ts-` suppression, a deprecated API, or an unsupported Node builtin): those findings are fixed in the code or decided in the linter configuration. The structure limits, cognitive complexity and duplicated code apply to tools, scripts and infrastructure code as to application source; their existing violations are reported by the gate and a candidate may not add one. A candidate never adds a violation, so work that reduces existing violations stays admissible while others remain. An unused-code finding is a lead, never permission to delete.
-- **Quality admission by the target.** A candidate is admitted by its target's own quality controls, which the candidate cannot change. CI runs every check over the whole repository on every push to `main`. On a pull request it leaves out the integration and end-to-end tests that the change cannot reach: those whose [inputs](#invariants) are the same as on `main`. When that cannot be told, it runs them all. One failing check never hides independent results.
+- **Quality admission by the target.** A candidate is admitted by its target's own quality controls, which the candidate cannot change. What CI runs, and when, is in [What CI runs](#what-ci-runs). One failing check never hides independent results.
 - **Only the owner lands on `main`.** A change reaches `main` only through a pull request on GitHub that the owner merges by hand. GitHub refuses every direct push, force-push and deletion of `main`, from administrators too. An agent opens the pull request and never merges it, enables auto-merge or changes the protection. (inspection: `gh api repos/{owner}/{repo}/branches/main/protection`)
 - **A person can follow what lands.** Every pull request to `main` is one change of one kind, small enough for the owner to understand by scrolling through it, and leaves `main` working. Its description says what changed where, what to read first, what could break and what was not verified. Work that is larger lands as a planned sequence of such pull requests. The [pull request rule](../../.agents/rules/pull-requests.md) owns the kinds, the limits and the form. (inspection)
 - **`main` stays green.** A revision is **green** when the local admission checks passed on that exact commit and CI passed on its pull request. The push of a branch runs the local checks and is refused when any fails, or when it pushes a commit other than the checked-out one or from a checkout with uncommitted changes. They stop at the first failure: the structure gate; the documentation checks; the lockfile matching every manifest; formatting of the changed files, and of every file when the formatter's configuration or version changes; every unit's build, typecheck, lint and unit tests on the shared task cache; every unit's dependency rules, also from that cache, after the tests; and coverage, when this workstation holds the numbers of the commit `main` is at. CI then runs on the pull request, as merged with `main`: the integration and end-to-end tests that the change can reach, and coverage against the numbers of `main`, are verified there, before landing. A pull request is ready for the owner only when its CI is green. CI runs again on `main` after the merge; a red run there is fixed forward before anything else lands.
@@ -53,6 +53,54 @@ Let a small team and its coding agents change any part of the workspace concurre
 - **Enforcement changes carry proof.** A change to an enforcement mechanism shows a case that passes and a case that is refused. A durable automated witness is kept only where a material guarantee needs repeated proof.
 - **Concurrent construction.** Every check and task runs correctly from any checkout against a named target revision and never reads or changes another checkout's state; shared content-addressed stores are allowed. Integration into a target happens one candidate at a time.
 - **Discoverable commands.** Every check a contributor is expected to run has a root command with a plain name and one stable meaning, runs the same way locally and in CI, and states its prerequisites.
+
+### What CI runs
+
+- **Always the quick checks.** Every pull request and every push runs formatting, the structure gate, the documentation checks, the static checks (build, types, lint, dependency rules) and the unit tests. For the static checks and unit tests the task cache replays each result whose inputs did not change.
+- **Only the tests a change can reach.** On a pull request, an integration or end-to-end suite starts only when one of its [inputs](#invariants) differs from `main`. A job without a suite to run does not start.
+- **Everything, when it cannot be told.** Every suite runs on a push to `main`, when a pull request changes what decides this (`.github/`, `turbo.json`, `scripts/repo-tools/ci-scope.ts`), and when the comparison with `main` fails.
+- **Several changes add up.** A pull request starts the suites that any of its files reaches. Taking in the newest `main` adds none.
+- **A new unit is safe by default.** Its suite counts the database migrations and the test services as inputs until its own `turbo.json` says that it uses none.
+
+This table is exact. [ci-scope.check.ts](../../scripts/repo-tools/ci-scope.check.ts) reads each row, and fails when a change of the example file would start another set of suites. `application` is the browser tests of the whole application, `local Admin` the test of its launcher.
+
+| A change of | For example | Integration tests | Other suites |
+| --- | --- | --- | --- |
+| A rule, guide or requirement | [.agents/rules/testing.md](../../.agents/rules/testing.md) | none | none |
+| A unit's own document | [packages/commerce/billing/REQUIREMENTS.md](../../packages/commerce/billing/REQUIREMENTS.md) | none | none |
+| An editor or formatter setting | `.prettierrc.json` | none | none |
+| A unit test of a package | `packages/commerce/billing/src/checkout/checkout.service.spec.ts` | none | none |
+| A unit test of the Web application | `apps/web/proxy.spec.ts` | none | none |
+| An integration test | `packages/commerce/billing/test/integration/pages.integration.ts` | billing | none |
+| A browser test | `apps/web/e2e/journeys/first-story.spec.ts` | none | application |
+| A component of the design system | `packages/web/design-system/src/components/button.tsx` | design-system, web | application, local Admin |
+| A story of a component | `packages/web/design-system/stories/button.stories.tsx` | design-system | none |
+| A browser test of a component | `packages/web/design-system/test/browser/button.integration.tsx` | design-system | none |
+| A screen | `packages/web/story-play/src/screens/journal-screen.tsx` | web | application, local Admin |
+| The Web application | `apps/web/proxy.ts` | web | application, local Admin |
+| The API | `apps/api/src/main.ts` | api | application, infrastructure, local Admin |
+| The Worker | `apps/worker/src/main.ts` | worker | application |
+| A package that few use | `packages/commerce/billing/src/checkout/checkout.service.ts` | api, billing, db-migrations, web | application, infrastructure, local Admin |
+| The core of a story | `packages/domain/story-play/src/attempts/attempt.service.ts` | api, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
+| The database package | `packages/foundation/db/src/index.ts` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
+| A database migration | `tools/db-migrations/migrations/meta/_journal.json` | all but cache, config, content-packages, design-system, object-storage, observability, storyteller-publish, temporal-payloads | application, infrastructure, local Admin |
+| A built-in storyteller | `content/storyteller/profiles/chronicler/profile.json` | api, story-play, storyteller-publish | application |
+| A starter story | `content/starter/releases.json` | api | application |
+| The shape of telemetry | `infra/platform/observability/dev/collector.yaml` | model-execution, story-play | infrastructure |
+| The operator of test accounts | `infra/development/usage-administration.ts` | web | application, infrastructure, local Admin |
+| The models that tests and development imitate | `infra/development/scripted-model.ts` | web | application, infrastructure, local Admin |
+| The test support of Story Play | `packages/domain/story-play/test/fixtures/harness.ts` | api, story-play | none |
+| The fake Stripe | `packages/commerce/billing/test/fixtures/fake-stripe.ts` | billing | application |
+| The databases that tests start | `scripts/test-services.sh` | all but config, content-packages, design-system, storyteller-publish | application, infrastructure, repository tools |
+| Local development | `scripts/dev-actions.sh` | none | infrastructure, local Admin |
+| Kubernetes and other infrastructure | `infra/kubernetes/base/chart/Chart.yaml` | none | infrastructure |
+| The rules of allowance rights | `infra/development/admin-allowance-grants.sql` | admin, api | application, infrastructure, local Admin |
+| A repository tool or lint rule | `scripts/repo-tools/check-trace.ts` | none | repository tools |
+| The shared build and test setup | `packages/foundation/config/vitest/setup.ts` | all | all |
+| The Node version | `.node-version` | all | all |
+| CI itself | `.github/workflows/code.yml` | all | all |
+
+A new version of an outside package starts the suites of the units that use it.
 
 ### Verification
 
