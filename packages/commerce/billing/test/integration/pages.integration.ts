@@ -1,10 +1,101 @@
 // Calls that meet on one checkout while Stripe is slow: the account never gets a second payment page.
 import { sql } from 'drizzle-orm';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { ago, newUser, openWorld } from '../fixtures/billing-world.js';
+import { CheckoutRepository } from '../../src/checkout/checkout.repository.js';
+import {
+  ago,
+  newUser,
+  openWorld,
+  sessionId,
+} from '../fixtures/billing-world.js';
+import { PRICE } from '../fixtures/facts.js';
+import { must } from '../fixtures/must.js';
 
 const SESSIONS = '/v1/checkout/sessions';
 const MINUTE_MS = 60_000;
+const LISTING = '/v1/subscriptions';
+const SUBSCRIPTION = '/v1/subscriptions/';
+
+/** A call whose listing of the subscriptions, taken before any payment, is still on its way while another gets a page and pays. */
+async function paidMeanwhile() {
+  const world = await openWorld();
+  const userId = newUser();
+  const listing = world.fake.hold(LISTING);
+  const late = world.startCheckout(userId);
+  await listing.read;
+  const url = await world.redirect(userId);
+  world.fake.completeCheckout(sessionId(url), { priceId: PRICE });
+  const session = must(world.fake.sessions.get(sessionId(url)));
+  return { world, userId, url, session, late, listing };
+}
+
+test('BIL-173 a call whose listing arrives while the paid subscription is still being read starts no second page', async () => {
+  const { world, userId, url, session, late, listing } = await paidMeanwhile();
+  const reading = world.fake.hold(SUBSCRIPTION);
+  const delivered = world.deliver('checkout.session.completed', session);
+  await reading.read;
+  listing.release();
+
+  const answer = await late;
+
+  reading.release();
+  await delivered;
+  expect(answer).toStrictEqual({ kind: 'redirect', url });
+  expect(world.fake.sessions.size).toBe(1);
+  expect(await world.listOperations(userId)).toMatchObject([
+    { state: 'succeeded' },
+  ]);
+});
+
+test('BIL-173 a call whose listing arrives after the payment was recorded starts no second page', async () => {
+  const { world, session, late, listing } = await paidMeanwhile();
+  await world.deliver('checkout.session.completed', session);
+  listing.release();
+
+  const answer = await late;
+
+  expect(answer).toStrictEqual({ kind: 'already_subscribed' });
+  expect(world.fake.sessions.size).toBe(1);
+});
+
+test('BIL-173 a paid checkout whose subscription cannot be read stays open until its message is processed again', async () => {
+  const { world, userId, url, session, late, listing } = await paidMeanwhile();
+  world.fake.fail(SUBSCRIPTION, 'server_error');
+  const eventId = await world.store('checkout.session.completed', session);
+  await world.stripeEvents.processEvent(eventId);
+  const unfinished = await world.listOperations(userId);
+  listing.release();
+  const answer = await late;
+
+  await world.stripeEvents.processEvent(eventId);
+
+  expect(unfinished).toMatchObject([{ state: 'open' }]);
+  expect(answer).toStrictEqual({ kind: 'redirect', url });
+  expect(world.fake.sessions.size).toBe(1);
+  expect(await world.listOperations(userId)).toMatchObject([
+    { state: 'succeeded' },
+  ]);
+});
+
+test.each(['pending', 'open'] as const)(
+  'BIL-171 a change that starts from %s leaves a finished operation as it is',
+  async (from) => {
+    const world = await openWorld();
+    const { userId, session } = await world.subscribe();
+    await world.deliver('checkout.session.completed', session);
+    const finished = await world.listOperations(userId);
+
+    const moved = await new CheckoutRepository().setState(
+      world.database.db,
+      must(finished[0]).id,
+      { from, state: 'expired' },
+    );
+
+    expect(finished).toMatchObject([{ state: 'succeeded' }]);
+    expect(moved).toBe(false);
+    expect(await world.listOperations(userId)).toStrictEqual(finished);
+  },
+);
 
 test('BIL-171 BIL-172 a page that arrives after its operation was given up is not handed out, and the call gets the newer page', async () => {
   const world = await openWorld();

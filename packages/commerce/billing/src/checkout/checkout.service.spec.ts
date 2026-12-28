@@ -310,9 +310,9 @@ test('BIL-136 after three operations that settled without a session the checkout
   expect(started).toStrictEqual([ANSWER.retryLater]);
 });
 
-test('BIL-68 BIL-69 BIL-146 a completed session succeeds, its subscription is synced and no other starts', async () => {
+test('BIL-68 BIL-69 BIL-146 BIL-173 a completed session succeeds once its subscription is synced, and no other starts', async () => {
   const reads = [...given.OPENED, given.SESSION_OPERATION, ticket];
-  const script = [...reads, moves('succeeded', 'op_old'), ...given.SYNCING];
+  const script = [...reads, ...given.SYNCING, moves('succeeded', 'op_old')];
   const fake = given.makeStripeWithSession();
   fake.completeCheckout('cs_old', { priceId: PRICE });
 
