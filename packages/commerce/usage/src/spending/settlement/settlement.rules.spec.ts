@@ -13,6 +13,7 @@ const MOST_USD = '9223372036854.775807';
 const TOO_MUCH_USD = '9223372036854.7758071';
 const KEPT = { kind: 'kept', learnedEffectId: null, warnings: [] };
 const IGNORED = { ...KEPT, warnings: ['report_ignored'] };
+const ESTIMATE = makeSettled('estimated', 'gen-1');
 
 /** An authorized attempt that reserved 1,000 micro-USD. */
 function makeAttempt(changes: Partial<SettlingAttempt> = {}): SettlingAttempt {
@@ -333,12 +334,12 @@ test.each([{ state: 'reserved' }, { state: 'released' }] as const)(
 );
 
 test.each([
-  { of: 'a call', attempt: makeAttempt() },
-  { of: 'an estimate', attempt: makeSettled('estimated', 'gen-1') },
-])('USG-265 USG-269 a larger cost of $of is refused', ({ attempt }) => {
-  const outcome = makeReport({ costUsd: TOO_MUCH_USD });
+  { of: 'a call', attempt: makeAttempt(), costUsd: TOO_MUCH_USD },
+  { of: 'an estimate', attempt: ESTIMATE, costUsd: '1000000000.000001' },
+])('USG-265 USG-269 USG-279 a larger cost of $of is refused', (row) => {
+  const outcome = makeReport({ costUsd: row.costUsd });
 
-  const decided = decideSettlement(attempt, outcome, false);
+  const decided = decideSettlement(row.attempt, outcome, false);
 
   expect(decided).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
 });
@@ -389,8 +390,11 @@ test.each([
   },
 );
 
-test('USG-265 USG-269 a correction beyond the largest amount is refused', () => {
-  const decided = decideCorrection(makeSettled('estimated', null), '1e13');
+test('USG-269 USG-279 a correction is taken at one billion USD and refused above it', () => {
+  const decided = ['1000000000', '1000000000.000001'].map((costUsd) =>
+    decideCorrection(ESTIMATE, costUsd),
+  );
 
-  expect(decided).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+  expect(decided).toHaveProperty('0.costMicrousd', 10n ** 15n);
+  expect(decided).toHaveProperty('1.code', 'invalid_input');
 });
