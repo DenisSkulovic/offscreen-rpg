@@ -429,7 +429,7 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 - **BIL-41** **Limit:** the client of `createStripeClient` retries a request at most 2 times over the network. (for BIL-P9)
 - **BIL-42** **Limit:** the client of `createStripeClient` gives up an attempt after 20 seconds without a word from Stripe; calls under BIL-175 have less. (for BIL-P9)
 - **BIL-175** **Limit:** one call of `startCheckout`, `openPortal` or `refreshAccount` waits for Stripe no longer than until 10 seconds after it began, all its Stripe calls together.
-  Without it, the page gives up first, after 15 seconds, and cannot say what happened. (for BIL-P9)
+  The page gives up after 15; 10 leave 5 for our database and the network. Without it, the page cannot say what happened. (for BIL-P9)
 - **BIL-178** **Limit:** `refreshAccount` spends at most 5 of those 10 seconds on settling the checkout.
   Without it, one slow answer would keep the subscriptions from being listed (BIL-106), and a payment unseen. (for BIL-P6)
 - **BIL-54** **Limit:** a Checkout Session expires one hour after its operation was created.
@@ -498,6 +498,8 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** when a person deletes their account, nothing is deleted, here or at Stripe, and nothing ends their membership. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the records of payments stay for 5 years, or longer where the law requires it, and the rest follows from the table. Decides: the periods are settled; the tech lead, how the membership ends, and which rows beside subscriptions and invoices are records of payments. Waits: account deletion, and the retention of every table.
 - **Defect:** when two calls send the create of a Customer at once, the one that got no answer can overwrite, with nothing, the server error the other recorded. The next call then sends the create again instead of searching. The key is the same, so no second Customer is made. Target: the recorded error stays. Decides: the tech lead. Waits: BIL-46, BIL-151.
 - **Defect:** a listing that began before a payment and ended after the payment page opened counts as a sync of that page. A refresh within 10 seconds then says `not_member`, and not that this is unconfirmed. Target: only a listing that began after the page opened counts (BIL-109). A later refresh shows the membership. Decides: the tech lead. Waits: BIL-108, BIL-109.
+- **Defect:** processing one message can take longer than its claim of one minute (BIL-14), 61 seconds for each call to Stripe, so a second processor may take it meanwhile. Each reads Stripe again, a later sync is not overwritten (BIL-18) and a settled checkout is not moved (BIL-171); only the attempts are counted twice. Target: a claim outlasts its processing. Decides: the tech lead. Waits: BIL-14, BIL-83.
+- **Defect:** an event that a sweep starts near its 3 minutes (BIL-163) can run into the time limit at which the release stops the run ([WL-23](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)). What was reported stays (BIL-165), and the event is taken again once its claim ends (BIL-14). Target: a sweep ends by itself. Decides: the tech lead. Waits: BIL-163.
 
 ### Questions for the owner
 
