@@ -174,6 +174,7 @@ function ageRows({ owner }: TestDatabase) {
       age: {
         readonly createdAt?: SQL;
         readonly updatedAt?: SQL;
+        readonly sessionReadAt?: SQL;
         readonly expiresAt?: SQL;
       },
     ) => {

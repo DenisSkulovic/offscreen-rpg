@@ -307,17 +307,12 @@ test.each([
   },
 );
 
-test('BIL-186 BIL-190 BIL-191 a return from the payment page asks for the session, not more than every 10 seconds', async () => {
+test('BIL-186 BIL-190 BIL-191 a payment on a page opened a moment ago shows at the first refresh', async () => {
   const world = await openWorld();
   const { userId, link } = await pay(world);
 
-  const early = await world.membership.refreshAccount(userId);
-  const askedEarly = world.fake.count('GET', SESSIONS);
-  await world.ageOperations(userId, { updatedAt: ago('1 minute') });
   const view = await world.membership.refreshAccount(userId);
 
-  expect(early).toMatchObject({ membership: 'not_member', unconfirmed: true });
-  expect(askedEarly).toBe(0);
   expect(view).toMatchObject({ membership: 'member', unconfirmed: false });
   expect(await world.listMappings()).toStrictEqual([link]);
 });
@@ -405,11 +400,10 @@ test('BIL-192 a subscription that has ended moves no link', async () => {
   expect(await world.listMappings()).toStrictEqual(linked);
 });
 
-test('BIL-191 BIL-194 refreshes that meet ask for the open session once, and not again within 10 seconds', async () => {
+test('BIL-191 BIL-194 refreshes that meet ask for the open session once, and again only after 10 seconds', async () => {
   const world = await openWorld();
   const userId = newUser();
   await world.redirect(userId);
-  await world.ageOperations(userId, { updatedAt: ago('1 minute') });
   const refresh = () => world.membership.refreshAccount(userId);
   // Holds both calls where each would claim the read.
   const operationRow = sql`
@@ -423,9 +417,14 @@ test('BIL-191 BIL-194 refreshes that meet ask for the open session once, and not
   `;
 
   await world.race(operationRow, refresh);
+  const soon = await refresh();
+  const asked = world.fake.count('GET', SESSIONS);
+  await world.ageOperations(userId, { sessionReadAt: ago('1 minute') });
   await refresh();
 
-  expect(world.fake.count('GET', SESSIONS)).toBe(1);
+  expect(soon).toMatchObject({ unconfirmed: true });
+  expect(asked).toBe(1);
+  expect(world.fake.count('GET', SESSIONS)).toBe(2);
 });
 
 test('BIL-43 BIL-188 a Customer of one account is not linked to another that a subscription names', async () => {
