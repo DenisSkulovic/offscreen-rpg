@@ -1,5 +1,5 @@
+import { readDatabaseFailure } from '@offscreen/db';
 import type { Db, Tx } from '@offscreen/db';
-import { isSerializationFailure } from './serialization.rules.js';
 
 /** The one consistent snapshot a read that opens its own transaction runs in (DC-77). */
 export class SnapshotService {
@@ -11,7 +11,7 @@ export class SnapshotService {
     try {
       return await this.openSnapshot(db, read);
     } catch (error) {
-      if (!isSerializationFailure(error)) {
+      if (readDatabaseFailure(error)?.kind !== 'serialization') {
         throw error;
       }
       return await this.openSnapshot(db, read);

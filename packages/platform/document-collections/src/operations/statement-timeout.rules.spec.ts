@@ -1,22 +1,21 @@
 import { expect, test } from 'vitest';
 import { errorField, isStatementTimeout } from './statement-timeout.rules.js';
 
-const canceled = { code: '57014' };
+const canceled = { code: '57014', severity: 'ERROR' };
 
 test.each([
   { name: 'a canceled statement', error: canceled, timeout: true },
   { name: 'its wrapper', error: { cause: canceled }, timeout: true },
   {
-    name: 'its fourth wrapper',
-    error: { cause: { cause: { cause: { cause: canceled } } } },
-    timeout: true,
-  },
-  {
-    name: 'its fifth wrapper',
-    error: { cause: { cause: { cause: { cause: { cause: canceled } } } } },
+    name: 'a code that the server did not give',
+    error: { code: '57014' },
     timeout: false,
   },
-  { name: 'SQLSTATE 40001', error: { code: '40001' }, timeout: false },
+  {
+    name: 'SQLSTATE 40001',
+    error: { code: '40001', severity: 'ERROR' },
+    timeout: false,
+  },
   { name: 'an error without a code', error: new Error('x'), timeout: false },
   { name: 'null', error: null, timeout: false },
   { name: 'a text', error: '57014', timeout: false },

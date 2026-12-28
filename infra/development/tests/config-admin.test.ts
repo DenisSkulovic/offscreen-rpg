@@ -359,3 +359,26 @@ test('setup never prints database errors, only their code', () => {
   );
   assert.equal(safeMessage(new Error('sign up first')), 'sign up first');
 });
+
+test('setup names the reason why no database connection could be had', () => {
+  // As db throws it: the failed query, over NO_CONNECTION, over the reason.
+  const none = (reason: Error) =>
+    new Error('Failed query: select ...', {
+      cause: Object.assign(
+        new Error('no database connection', { cause: reason }),
+        { code: 'NO_CONNECTION' },
+      ),
+    });
+  const refused = Object.assign(new Error('database error 28P01'), {
+    code: '28P01',
+  });
+
+  assert.equal(
+    safeMessage(none(refused)),
+    'a database, file or process step failed (28P01)',
+  );
+  assert.equal(
+    safeMessage(none(new Error('timeout'))),
+    'a database, file or process step failed (NO_CONNECTION)',
+  );
+});

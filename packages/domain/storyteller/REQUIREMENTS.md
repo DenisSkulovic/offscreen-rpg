@@ -57,7 +57,6 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 | `builtins`: `readRelease`, `resolveRelease`; `builtinReleaseDigest`            | methods  | STL-23, STL-27                                   |
 | `builtinManifestSchema`                                                        | schema   | STL-25                                           |
 | `profileBodySchema`, `profilePinSchema`, `PROFILE_LIMITS`, also in `./schemas` | schemas  | STL-1, STL-84, STL-85                            |
-| `sqlstateOf`                                                                   | function | STL-73                                           |
 | `./db`: the six tables                                                         | tables   | STL-1, STL-79                                    |
 
 ### Errors
@@ -240,7 +239,7 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 
 ### Public surface
 
-- **STL-1** `@offscreen/storyteller` exports at runtime exactly `PROFILE_LIMITS`, `builtinManifestSchema`, `builtinReleaseDigest`, `composeOrientation`, `createStorytellerServices`, `profileBodySchema`, `profilePinSchema` and `sqlstateOf`; `./db` exactly the tables under [Owned data](#owned-data); and `./schemas`, which runs in a browser, exactly `PROFILE_LIMITS`, `profileBodySchema` and `profilePinSchema`.
+- **STL-1** `@offscreen/storyteller` exports at runtime exactly `PROFILE_LIMITS`, `builtinManifestSchema`, `builtinReleaseDigest`, `composeOrientation`, `createStorytellerServices`, `profileBodySchema` and `profilePinSchema`; `./db` exactly the tables under [Owned data](#owned-data); and `./schemas`, which runs in a browser, exactly `PROFILE_LIMITS`, `profileBodySchema` and `profilePinSchema`.
   The created services are `reading`, `creation`, `changes`, `pins` and `builtins`; none holds a database, and `pins` works in the caller's own transaction. (for STL-P12)
 
 ## Services

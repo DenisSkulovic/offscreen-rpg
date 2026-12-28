@@ -51,10 +51,9 @@ test('USG-260 something thrown that is no error is no database failure', () => {
   expect(decideFailure('gone', IN_BODY)).toBeUndefined();
 });
 
-test('USG-258 the driver’s error is looked for on the error and three causes below it, and no deeper', () => {
+test('USG-258 the server’s error is found wherever db finds it, also below four causes', () => {
   expect(decideFailure(makeWrapped(0), IN_BODY)).toStrictEqual(FAILED);
-  expect(decideFailure(makeWrapped(3), IN_BODY)).toStrictEqual(FAILED);
-  expect(decideFailure(makeWrapped(4), IN_BODY)).toBeUndefined();
+  expect(decideFailure(makeWrapped(4), IN_BODY)).toStrictEqual(FAILED);
 });
 
 test('USG-48 USG-257 a lock timeout is busy while it waits for Usage’s lock and transaction_failed inside the body', () => {

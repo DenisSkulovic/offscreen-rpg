@@ -1,7 +1,10 @@
 import { Client } from 'pg';
 import type { ClientConfig } from 'pg';
 
-import { cleanStatementError } from './statement-error.rules.js';
+import {
+  cleanStatementError,
+  markConnectionLost,
+} from './statement-error.rules.js';
 
 /** A function of pg's or of its caller's, whose parameters this file only passes on. */
 type Listener = (...args: unknown[]) => unknown;
@@ -15,6 +18,14 @@ export class CleaningClient extends Client {
     super(config);
     // Set on the client, not overridden: an override cannot declare all forms of pg's `query`.
     Reflect.set(this, 'query', (...args: unknown[]) => this.runQuery(args));
+  }
+
+  /** pg tells of a connection that ended by itself in an `error` event (DB-71). */
+  override emit(event: string | symbol, ...args: unknown[]): boolean {
+    if (event === 'error') {
+      markConnectionLost(args[0]);
+    }
+    return super.emit(event, ...args);
   }
 
   /** pg's `query`, read at each call, so that instrumentation that wraps it still runs. */

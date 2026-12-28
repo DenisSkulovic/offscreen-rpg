@@ -25,12 +25,13 @@ import {
   isolation,
   storedChains,
 } from '../../../test/fixtures/statements.js';
+import { makeServerError } from '../../../test/fixtures/server-error.js';
 import type { GrepEditionOptions } from './grep-options.mapper.js';
 import { BoundedMatchStopped } from './grep.errors.js';
 import { GrepService } from './grep.service.js';
 
 const DOCUMENT = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const TIMEOUT = Object.assign(new Error('canceled'), { code: '57014' });
+const TIMEOUT = makeServerError('canceled', '57014');
 
 function setup(given: GivenPages = {}) {
   const { dependencies, db, ...asked } = makeGrepDependencies(given);

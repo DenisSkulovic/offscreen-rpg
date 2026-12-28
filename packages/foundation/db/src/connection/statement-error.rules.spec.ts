@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest';
 
 import { allOf, serverRefusal } from '../../test/fixtures/server-refusal.js';
-import { cleanStatementError } from './statement-error.rules.js';
+import {
+  cleanStatementError,
+  toNoConnectionError,
+} from './statement-error.rules.js';
 
 const PRIVATE = 'private words';
 
@@ -51,3 +54,47 @@ test.each([
     expect(allOf(clean)).not.toContain('Failing row');
   },
 );
+
+test.each([
+  ['Query read timeout', 'NO_ANSWER'],
+  ['Connection terminated', 'CONNECTION_LOST'],
+  ['Connection terminated unexpectedly', 'CONNECTION_LOST'],
+  [
+    'Client has encountered a connection error and is not queryable',
+    'CONNECTION_LOST',
+  ],
+  ['Client was closed and is not queryable', 'CONNECTION_LOST'],
+])('DB-71 the driver’s "%s" carries %s', (message, code) => {
+  const clean = cleanStatementError(new Error(message), false);
+
+  expect(clean).toMatchObject({ message, code });
+});
+
+test('DB-67 DB-71 a checkout the server refuses keeps its code and none of its words', () => {
+  const failure = toNoConnectionError(serverRefusal(PRIVATE, '28P01'));
+
+  expect(failure).toMatchObject({
+    message: 'no database connection',
+    code: 'NO_CONNECTION',
+    cause: { code: '28P01', severity: 'ERROR' },
+  });
+  expect(allOf(failure)).not.toContain(PRIVATE);
+});
+
+test('DB-67 DB-71 a socket that was refused keeps its system code and none of its words', () => {
+  const refused = Object.assign(new Error(`connect ${PRIVATE}`), {
+    code: 'ECONNREFUSED',
+  });
+
+  const failure = toNoConnectionError(refused);
+
+  expect(failure.cause).toMatchObject({ code: 'ECONNREFUSED' });
+  expect(allOf(failure)).not.toContain(PRIVATE);
+});
+
+test.each([
+  'timeout exceeded when trying to connect',
+  'Cannot use a pool after calling end on the pool',
+])('DB-67 DB-71 the pool’s fixed words stay: %s', (message) => {
+  expect(toNoConnectionError(new Error(message)).message).toBe(message);
+});

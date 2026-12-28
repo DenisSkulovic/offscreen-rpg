@@ -1,3 +1,4 @@
+import { readDatabaseFailure } from '@offscreen/db';
 import { refused } from './refusal.rules.js';
 import type { CommitUnknown, Refusal } from './refusal.rules.js';
 
@@ -6,9 +7,6 @@ export interface TransactionProgress {
   readonly locked: boolean;
   readonly finished: boolean;
 }
-
-/** How deep in a `cause` chain the driver's error is looked for. */
-const MAX_CAUSES = 4;
 
 /**
  * What a failed finance transaction answers. A wait for Usage's lock over its limit is `busy`
@@ -23,36 +21,12 @@ export function decideFailure(
   if (finished) {
     return { kind: 'commit_unknown' };
   }
-  const code = findDatabaseCode(error);
-  if (code === '55P03' && !locked) {
+  const failure = readDatabaseFailure(error);
+  if (failure?.kind === 'lock_timeout' && !locked) {
     return refused('busy');
   }
-  return code === undefined ? undefined : refused('transaction_failed');
-}
-
-/**
- * The SQLSTATE of a database failure: a five-character `code` on an error that also has the
- * driver's `severity`, on the error or its `cause` chain (USG-258). The driver's class is not
- * tested, because duplicate copies of the driver would defeat `instanceof`.
- */
-function findDatabaseCode(error: unknown): string | undefined {
-  for (let layer = error, depth = 0; depth < MAX_CAUSES; depth += 1) {
-    if (typeof layer !== 'object' || layer === null) {
-      return undefined;
-    }
-    const { code, severity, cause } = layer as {
-      readonly code?: unknown;
-      readonly severity?: unknown;
-      readonly cause?: unknown;
-    };
-    if (
-      typeof code === 'string' &&
-      code.length === 5 &&
-      typeof severity === 'string'
-    ) {
-      return code;
-    }
-    layer = cause;
-  }
-  return undefined;
+  // A database failure is one that the server answered with a code (USG-258).
+  return failure?.sqlstate === undefined
+    ? undefined
+    : refused('transaction_failed');
 }

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { SnapshotService } from './snapshot.service.js';
 
@@ -16,7 +16,9 @@ function makeRead(...codes: string[]): {
       return code === undefined
         ? Promise.resolve('answer')
         : Promise.reject(
-            Object.assign(new Error('Failed query'), { cause: { code } }),
+            Object.assign(new Error('Failed query'), {
+              cause: { code, severity: 'ERROR' },
+            }),
           );
     },
   };
@@ -59,3 +61,17 @@ test.each([
     expect(calls()).toBe(runs);
   },
 );
+
+test('DC-77 an error that only carries the code, and not from the server, is not read again', async () => {
+  const { db } = scriptedDatabase();
+  const read = vi.fn(() =>
+    Promise.reject(
+      Object.assign(new Error('not the server'), { code: '40001' }),
+    ),
+  );
+
+  const reading = new SnapshotService().readSnapshot(db, read);
+
+  await expect(reading).rejects.toThrow('not the server');
+  expect(read).toHaveBeenCalledOnce();
+});

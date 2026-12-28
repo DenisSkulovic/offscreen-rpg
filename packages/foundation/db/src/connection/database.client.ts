@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import type { QueryConfig } from 'pg';
 import { CleaningClient } from './cleaning.client.js';
 import type { DatabaseConfig } from './database-config.schema.js';
+import { toNoConnectionError } from './statement-error.rules.js';
 
 export type Database = DatabaseClient;
 /** The native Drizzle client and its native transaction; no wrapper. */
@@ -42,6 +43,10 @@ export class DatabaseClient {
       }
     });
     this.pool = pool;
+    // Every query and transaction asks the pool for its connection here.
+    Reflect.set(pool, 'connect', (callback?: unknown) =>
+      this.checkOut(callback),
+    );
     this.db = drizzle(pool, { logger: false });
   }
 
@@ -59,4 +64,27 @@ export class DatabaseClient {
     this.closing ??= this.pool.end();
     return this.closing;
   };
+
+  /** pg-pool's `connect`, read at each call, so that instrumentation that wraps it still runs. */
+  private checkOut(callback: unknown): unknown {
+    const connect: unknown = Reflect.get(Pool.prototype, 'connect');
+    if (typeof connect !== 'function') {
+      throw new TypeError('pg has no connect');
+    }
+    if (typeof callback !== 'function') {
+      const connected: unknown = Reflect.apply(connect, this.pool, []);
+      return Promise.resolve(connected).catch((error: unknown) => {
+        throw toNoConnectionError(error);
+      });
+    }
+    const answer = (error: unknown, ...rest: unknown[]): void => {
+      Reflect.apply(callback, undefined, [
+        error === null || error === undefined
+          ? error
+          : toNoConnectionError(error),
+        ...rest,
+      ]);
+    };
+    return Reflect.apply(connect, this.pool, [answer]) as unknown;
+  }
 }

@@ -222,8 +222,13 @@ test('API-67 an ordinary login that is not as expected stops startup before the 
   assert.deepEqual(pool.configs, []);
 });
 
-test('API-67 a login that cannot be checked is refused and closed, without the driver message', async () => {
-  const failure = Object.assign(new Error('SECRET-CANARY'), { code: '28P01' });
+test('API-67 AD-72 a login that cannot be checked is refused and closed, without the driver message', async () => {
+  // As db throws it, which the client wraps in its failed query: NO_CONNECTION over the refusal.
+  const refusal = Object.assign(new Error('SECRET-CANARY'), { code: '28P01' });
+  const failure = Object.assign(
+    new Error('no database connection', { cause: refusal }),
+    { code: 'NO_CONNECTION' },
+  );
   const pool = await open({ allowanceFailure: failure });
   assert.match(
     pool.error?.message ?? '',

@@ -223,13 +223,19 @@ test('AD-21 AD-31 an unavailable session is reported as its step, the others are
   }
 });
 
-test('AD-26 Fail closed: a session recheck that throws refuses as unavailable, reports only the step, and releases nothing', async () => {
+test('AD-26 AD-72 Fail closed: a session recheck that throws refuses as unavailable, reports only the step, and releases nothing', async () => {
   const stack = adminStack();
   const throwing: AdminCaller = {
     actorId: 'staff',
+    // As db throws it: NO_CONNECTION over the reason.
     recheckSession: () =>
       Promise.reject(
-        Object.assign(new Error('secret'), { code: 'ECONNREFUSED' }),
+        Object.assign(
+          new Error('no database connection', {
+            cause: Object.assign(new Error('secret'), { code: 'ECONNREFUSED' }),
+          }),
+          { code: 'NO_CONNECTION' },
+        ),
       ),
   };
   assert.deepEqual(

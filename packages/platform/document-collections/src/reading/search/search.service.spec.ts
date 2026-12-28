@@ -17,6 +17,7 @@ import {
   isolation,
   ranking,
 } from '../../../test/fixtures/statements.js';
+import { makeServerError } from '../../../test/fixtures/server-error.js';
 import { makeTextService } from '../../../test/fixtures/text-service.js';
 import { SnapshotService } from '../../operations/snapshot.service.js';
 import { EditionRepository } from '../../versions/edition.repository.js';
@@ -174,7 +175,7 @@ test('DC-76 DC-146 search text that does not match its body fails the search', a
 
 test('DC-78 DC-89 a search that runs out of time says so, and its transaction commits', async () => {
   const { search, statements } = setup(
-    metadataSearch(Object.assign(new Error('canceled'), { code: '57014' })),
+    metadataSearch(makeServerError('canceled', '57014')),
   );
 
   const result = await search();
@@ -184,9 +185,7 @@ test('DC-78 DC-89 a search that runs out of time says so, and its transaction co
 });
 
 test('DC-78 any other failure of a search reaches the caller', async () => {
-  const { search } = setup(
-    metadataSearch(Object.assign(new Error('broken'), { code: 'XX000' })),
-  );
+  const { search } = setup(metadataSearch(makeServerError('broken', 'XX000')));
 
   const searching = search();
 
@@ -194,7 +193,7 @@ test('DC-78 any other failure of a search reaches the caller', async () => {
 });
 
 test('DC-77 a search that cannot be serialized is tried again once', async () => {
-  const conflict = Object.assign(new Error('conflict'), { code: '40001' });
+  const conflict = makeServerError('conflict', '40001');
   const { search, database } = setup([
     { statement: /^begin\b/i, times: 2, answer: conflict },
   ]);

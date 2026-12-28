@@ -15,7 +15,6 @@ test('STL-1 the root exposes exactly the one service factory, the pure functions
     'createStorytellerServices',
     'profileBodySchema',
     'profilePinSchema',
-    'sqlstateOf',
   ]);
 });
 

@@ -271,7 +271,7 @@ export class GrepService {
     try {
       return await fetchPage(after, scan.pageSize, scan.pageMaxBytes);
     } catch (error) {
-      if (isStatementTimeout(error)) {
+      if (error instanceof DecodeDeadlineError || isStatementTimeout(error)) {
         return this.isAborted(scan.signal) ? 'aborted' : 'statement_timeout';
       }
       throw error;
