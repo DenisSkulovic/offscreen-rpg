@@ -1,6 +1,6 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
-import { billingEvent } from '../db/tables/billing.table.js';
+import { billingEvent } from '../db/tables/index.js';
 import type { EventOutcome } from './event.types.js';
 
 export type StoredEvent = typeof billingEvent.$inferSelect;

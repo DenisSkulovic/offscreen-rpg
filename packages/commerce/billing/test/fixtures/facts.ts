@@ -4,15 +4,12 @@ import type Stripe from 'stripe';
 import type { Table } from 'drizzle-orm';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { ExpectedStatement } from '@offscreen/db/testing';
-import {
-  billingEvent,
-  billingOperation,
-} from '../../src/db/tables/billing.table.js';
+import { billingEvent, billingOperation } from '../../src/db/tables/index.js';
 import { CheckoutRepository } from '../../src/checkout/checkout.repository.js';
 import { CheckoutService } from '../../src/checkout/checkout.service.js';
 import type { Operation } from '../../src/checkout/checkout.types.js';
-import { ProjectionRepository } from '../../src/projection/projection.repository.js';
-import { ProjectionService } from '../../src/projection/projection.service.js';
+import { ProjectionRepository } from '../../src/subscriptions/projection.repository.js';
+import { ProjectionService } from '../../src/subscriptions/projection.service.js';
 import { BillingStripeClient } from '../../src/stripe/stripe.client.js';
 import { FakeStripe } from './fake-stripe.js';
 

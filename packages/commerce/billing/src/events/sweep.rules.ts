@@ -1,4 +1,4 @@
-import type { ProcessResult } from '../events/event.types.js';
+import type { ProcessResult } from './event.types.js';
 
 /** What a sweep has done until now (BIL-117). */
 export interface SweepReport {

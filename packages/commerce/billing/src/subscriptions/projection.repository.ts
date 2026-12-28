@@ -4,7 +4,7 @@ import {
   billingCustomer,
   billingInvoice,
   billingSubscription,
-} from '../db/tables/billing.table.js';
+} from '../db/tables/index.js';
 import { ENDED_STATUSES } from './projection.types.js';
 
 export type SubscriptionRow = typeof billingSubscription.$inferSelect;

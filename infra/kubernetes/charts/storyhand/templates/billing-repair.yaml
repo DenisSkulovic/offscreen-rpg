@@ -33,7 +33,7 @@ spec:
             - name: reconcile
               image: {{ include "storyhand.image" (dict "name" "api" "root" .) }}
               workingDir: /app
-              command: [node, packages/commerce/billing/dist/src/reconciling/reconcile.entry.js]
+              command: [node, packages/commerce/billing/dist/src/reconcile.entry.js]
               env:
                 - {name: NODE_ENV, value: production}
                 - name: DATABASE_URL

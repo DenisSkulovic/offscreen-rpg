@@ -122,7 +122,7 @@ test('BIL-126 the reconcile command is the one bin, and no entry offers the swee
   const manifest = readManifest();
 
   expect(manifest.bin).toStrictEqual({
-    'storyhand-billing-reconcile': './dist/src/reconciling/reconcile.entry.js',
+    'storyhand-billing-reconcile': './dist/src/reconcile.entry.js',
   });
   expect(Object.keys(manifest.exports)).toStrictEqual([
     '.',
