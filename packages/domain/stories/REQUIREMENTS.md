@@ -100,7 +100,7 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-29** When an actor who still may (STY-31) repeats a creation or a save under its client key, they get the first story and revision again, marked as replayed, and nothing changes.
   Neither a newer default, edition or revision nor a lost right to a source prevents that.
   The same key of another actor, or for the other action, is another request. (for STY-P2)
-- **STY-30** Whether a request is the same is decided on the whole request as the caller made it, and never on a digest alone.
+- **STY-30** Whether a request is the same is decided by one fingerprint of the whole request as the caller made it, with its action and actor.
   Which versions Stories resolved from it is not compared.
   Without it, a newer default profile would turn a repeated start into a conflict. (for STY-P2)
 - **STY-52** If a client key arrives again with a different request, the answer is `operation-conflict` and nothing changes, also when the two run at the same moment. (for STY-P2)
@@ -109,6 +109,9 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-4** When a caller gives an actor and a client key, `readCreation` answers `replayed` with the story if the actor began one under that key and is still a member, and otherwise `none`.
   It resolves and writes nothing. (for STY-P2)
 - **STY-53** A request recorded in the present format, or in a later one, keeps its answer after any change to how requests are compared: what replayed still replays, and what conflicted still conflicts. (for STY-P2)
+- **STY-73** The record of a request keeps none of its text: no title, direction, storyteller prompt or name of a reference.
+  Of the text of a request it keeps only the client key, and the fingerprint.
+  Without it, an erasure would have to reach a second copy of the words. (for STY-P8)
 
 ### A story's settings
 
@@ -179,7 +182,7 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 ### Erasure
 
-- **STY-49** When a story or a draft is erased, no word of it stays here, in any revision or recorded request: title, direction, storyteller prompt, note, names of references.
+- **STY-49** When a story or a draft is erased, no word of it stays here, in any revision: title, direction, storyteller prompt, note, names of references.
   Nothing gives an erased word back later.
   Only identities, digests, states and the like may remain, and the answer names them.
   Stories does this itself and does not depend on Story Play. (not built) (for STY-P8)
@@ -197,16 +200,16 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 Stories is these seven services, and an eighth when drafts are built ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because different consumers call them in different transactions: Story Play's launch creates a story inside its own transaction (`StoryCreationService`), its start asks about an earlier creation before anything is resolved (`RequestReceiptService`), admission captures settings while it holds the story (`AdmissionCaptureService`), every command and read checks membership (`MembershipService`) and reads or locks the story (`StoryReadingService`), and a settings save has a transaction of its own (`ConfigurationService`) and shares the choice of exact versions with creation (`ConfigurationChoiceService`).
 
-| Service                      | Responsible for                                                               | Statements                                       | May call                                              | Not its job                   |
-| ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------- | ----------------------------- |
-| `StoryCreationService`       | Creating a story, all or nothing                                              | STY-11 to STY-14                                 | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
-| `RequestReceiptService`      | Recognising a repeated request and returning its first result                 | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53  | none                                                  | Writing a story or a revision |
-| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included           | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56  | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
-| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions                 | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45    | none                                                  | Writing the revision          |
-| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                                 | STY-23                                           | none                                                  | Choosing or changing settings |
-| `MembershipService`          | Who may administer, read or play                                              | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-70 | none                                                  | Invitations                   |
-| `StoryReadingService`        | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63, STY-65             | none                                                  | Deciding who may read         |
-| `DraftService` (not built)   | Unfinished Story Prompts                                                      | STY-33, STY-34, STY-36, STY-37                   | none                                                  | Started stories               |
+| Service                      | Responsible for                                                               | Statements                                              | May call                                              | Not its job                   |
+| ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| `StoryCreationService`       | Creating a story, all or nothing                                              | STY-11 to STY-14                                        | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
+| `RequestReceiptService`      | Recognising a repeated request and returning its first result                 | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53, STY-73 | none                                                  | Writing a story or a revision |
+| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included           | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56         | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
+| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions                 | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45           | none                                                  | Writing the revision          |
+| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                                 | STY-23                                                  | none                                                  | Choosing or changing settings |
+| `MembershipService`          | Who may administer, read or play                                              | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-70        | none                                                  | Invitations                   |
+| `StoryReadingService`        | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63, STY-65                    | none                                                  | Deciding who may read         |
+| `DraftService` (not built)   | Unfinished Story Prompts                                                      | STY-33, STY-34, STY-36, STY-37                          | none                                                  | Started stories               |
 
 Every other statement holds for the package as a whole.
 
@@ -246,9 +249,9 @@ Stories is exactly these files ([what this section is](../../../.agents/rules/se
 | `members/member.rules.ts`                       | Whether a member row grants a capability                                                                                  | Locking the row, which is `members/membership.service.ts`                               |
 | `members/participant.errors.ts`                 | `AuthorityDenied`                                                                                                         | Result values, which are `members/membership.service.ts`                                |
 | `members/participant.schema.ts`                 | The accepted shapes of a capability check and a member change                                                             | Creation and save shapes, which are `story/operation.schema.ts`                         |
-| `receipts/request-receipt.service.ts`           | `RequestReceiptService`: replay or conflict of a creation or a save after current authority, and writing its receipt      | Building the intent of a new request, which the operation's own service does            |
-| `receipts/receipt.repository.ts`                | Reads and writes of receipt rows                                                                                          | Comparing intents, which is `receipts/identity.rules.ts`                                |
-| `receipts/identity.rules.ts`                    | Derived identifiers, canonical intent, digest and intent equality                                                         | Reading or writing receipts, which is `receipts/receipt.repository.ts`                  |
+| `receipts/request-receipt.service.ts`           | `RequestReceiptService`: replay or conflict of a creation or a save after current authority, and writing its receipt      | Fingerprinting a new request, which the operation's own service does                    |
+| `receipts/receipt.repository.ts`                | Reads and writes of receipt rows                                                                                          | Comparing fingerprints, which is `receipts/request-receipt.service.ts`                  |
+| `receipts/identity.rules.ts`                    | Derived identifiers and the fingerprint of a request                                                                      | Reading or writing receipts, which is `receipts/receipt.repository.ts`                  |
 | `configuration/configuration.service.ts`        | `ConfigurationService`: a save as one transaction, the next revision and a story's first                                  | Resolving profiles or sources, which is `configuration/configuration-choice.service.ts` |
 | `configuration/configuration.repository.ts`     | Revision and reference rows                                                                                               | The story's current revision, which is `story/story.repository.ts`                      |
 | `configuration/configuration-choice.service.ts` | `ConfigurationChoiceService`: the profile pin and reference editions a choice means, admitted for the actor               | Writing revisions, which is `configuration/configuration.service.ts`                    |
@@ -269,7 +272,7 @@ The columns are in [the table declarations](src/db/stories.table.ts); the migrat
 | `story_member`                  | The member is removed | `members.remove`               | STY-26, STY-67                 |
 | `story_configuration`           | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-8, STY-40, STY-49          |
 | `story_configuration_reference` | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-40, STY-45, STY-49, STY-71 |
-| `story_receipt`                 | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-29, STY-40, STY-49         |
+| `story_receipt`                 | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-29, STY-40, STY-73         |
 
 - **STY-40** A configuration revision, its references and the record of a request are never changed and never removed, except by an erasure (STY-49) or a removal that the law or safety requires (STY-71).
   Without it, work under way would be written from other settings, and a repeated request would lose its first answer. (for STY-P2, STY-P5)
@@ -317,7 +320,7 @@ None: nothing is attempted that may be lost; every operation either commits or f
 | ------------------------- | ---------------------------------------------------------------------------- |
 | Authorization             | STY-6, STY-7, STY-15, STY-25, STY-26, STY-31, STY-44, STY-61                 |
 | Untrusted input           | STY-8, STY-47, STY-54, STY-62, STY-63, STY-68, STY-70                        |
-| Secrets and personal data | STY-31, STY-33, STY-48                                                       |
+| Secrets and personal data | STY-31, STY-33, STY-48, STY-73                                               |
 | Concurrent calls          | STY-17, STY-32, STY-41, STY-52, STY-61                                       |
 | Repetition and retry      | STY-17, STY-29 to STY-31, STY-52, STY-53                                     |
 | A dependency fails        | STY-13, STY-17, STY-29, STY-58                                               |
@@ -347,7 +350,7 @@ None: nothing is attempted that may be lost; every operation either commits or f
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** nothing here can be erased. The title, the Story Prompt and the storyteller prompt stay for good, in every revision and once more in the recorded request, and the names of references are made from the titles of collections. [Story Play's erasure](../story-play/REQUIREMENTS.md#erasure) does not reach them, and the applications' database role may change neither a revision nor a recorded request. Target: they go with the story, [30 days after its account was deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what others take part in stays. Decides: the tech lead, how. Waits: STY-P8, STY-49, STY-67.
+- **Defect:** nothing here can be erased. The title, the Story Prompt and the storyteller prompt stay for good, in every revision, and the names of references are made from the titles of collections. [Story Play's erasure](../story-play/REQUIREMENTS.md#erasure) does not reach them, and the applications' database role may not change a revision. Target: they go with the story, [30 days after its account was deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what others take part in stays. Decides: the tech lead, how. Waits: STY-P8, STY-49, STY-67.
 - **Defect:** a save can replace a story's Story Prompt and its collections, although [a participant cannot rewrite them during the story](../../../docs/product/story/configuration.md#changing-the-configuration). No screen or route offers a save yet. A collection that a save adds, or takes at another edition, is admitted only if the actor may use it at that moment. Target: a save changes the profile and the note of guidance only. Decides: the tech lead, how. Waits: STY-P5, STY-56.
 - **Defect:** a note of guidance cannot be kept, although it is [one of the two adjustments a participant has](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story), and the [erasure rules](../../../docs/system/privacy-and-data-lifecycle.md#erasure) count it among the settings. The other one, choosing another profile, works here and has no route. Decides: the tech lead, together with Story Play, where adjustments are held for a later increment. Waits: STY-55.
 - **Defect:** nothing records that a right was taken away. When it is given back before Story Play's next check, the work that ran at that time goes on, although [it never revives](../../../docs/system/identity-and-access.md#story-membership). No route changes a right yet. Decides: the tech lead, how, before a story can have two members. Waits: STY-43.

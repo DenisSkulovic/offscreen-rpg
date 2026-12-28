@@ -265,17 +265,18 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     'story_receipt',
     'INSERT',
     await attempt(
-      `insert into story_receipt (actor_user_id, key, action, intent, digest, story_id)
-     values ('alice', $1, 'save-configuration', 'probe', repeat('a', 64), $2)`,
+      `insert into story_receipt (actor_user_id, key, action, digest, story_id)
+     values ('alice', $1, 'save-configuration', repeat('a', 64), $2)`,
       [rkey, storyId],
     ),
   );
   note(
     'story_receipt',
     'UPDATE',
-    await attempt(`update story_receipt set intent = 'x' where key = $1`, [
-      rkey,
-    ]),
+    await attempt(
+      `update story_receipt set digest = repeat('b', 64) where key = $1`,
+      [rkey],
+    ),
   );
   note(
     'story_receipt',

@@ -49,28 +49,16 @@ export function canonicalJson(value: unknown): string {
   return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
 }
 
-/** Canonical intent text of an operation (sorted keys), scoped by action and actor. */
-export function requestIntent(
+/**
+ * The fingerprint of a request: SHA-256 hex of its canonical text (sorted keys), scoped by action
+ * and actor. A receipt holds it and nothing else of the request, so the text and its version must
+ * keep giving every recorded request the value it has.
+ */
+export function requestDigest(
   action: 'create-story' | 'save-configuration',
   actor: Actor,
   input: unknown,
 ): string {
-  return canonicalJson({ v: 2, action, actor: actor.userId, input });
+  const text = canonicalJson({ v: 2, action, actor: actor.userId, input });
+  return createHash('sha256').update(text, 'utf8').digest('hex');
 }
-
-/** Digest of the canonical intent: the replay fast path; intent equality is authoritative. */
-export const intentDigest = (intent: string): string =>
-  createHash('sha256').update(intent, 'utf8').digest('hex');
-
-/** An operation's intent and its digest, as a receipt keeps them. */
-export interface ReceiptIntent {
-  readonly intent: string;
-  readonly digest: string;
-}
-
-/** Same operation: the digest is a fast path, exact intent equality decides. */
-export const sameIntent = (
-  receipt: ReceiptIntent,
-  request: ReceiptIntent,
-): boolean =>
-  receipt.digest === request.digest && receipt.intent === request.intent;

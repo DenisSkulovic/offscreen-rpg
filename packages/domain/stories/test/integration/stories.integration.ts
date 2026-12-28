@@ -229,6 +229,31 @@ test('STY-17 two identical creations at once converge on one story', async () =>
   });
 });
 
+test('STY-73 no column of the record of a start or of a save holds a word of the request', async () => {
+  const pin = await newProfile('alice');
+  const src = await newSource(alice, 'Quetzal atlas');
+  const words = {
+    title: 'The quetzal',
+    direction: 'A quetzal wakes.',
+    storytellerPrompt: 'Speak of the quetzal.',
+    references: [src],
+  };
+  const story = await made(alice, input(pin, words));
+  const saved = await save(alice, story.storyId, 1, {
+    direction: 'The quetzal sleeps.',
+    references: [src],
+  });
+  assert.equal(saved.kind, 'saved');
+  const records = await rows<{ whole: string }>(
+    'select record::text as whole from story_receipt as record where story_id = $1',
+    [story.storyId],
+  );
+  assert.equal(records.length, 2);
+  for (const { whole } of records) {
+    assert.doesNotMatch(whole, /quetzal/i);
+  }
+});
+
 test('STY-52 of two different creations at once under one key one is an operation-conflict, and no collection is left over', async () => {
   const src = await newSource();
   const j = input(await newProfile('alice'), { references: [src] });

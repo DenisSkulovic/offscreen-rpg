@@ -91,7 +91,7 @@ test('STY-18 STY-41 a save writes the revision, then the current pointer, then t
   ]);
 });
 
-test('STY-29 the receipt of a save keeps the whole request, so its repeat replays and writes nothing', async () => {
+test('STY-29 STY-30 STY-73 the receipt of a save keeps the fingerprint of the whole request and no word of it, so its repeat replays and writes nothing', async () => {
   const request = { ...save, profilePin: chosen, references: [carried] };
   const first = scriptedDatabase([
     ...current,
@@ -104,19 +104,21 @@ test('STY-29 the receipt of a save keeps the whole request, so its repeat replay
   ]);
   await service.save(first.db, alice, request);
   const written = first.statements.at(-2)?.values ?? [];
-  const intent = written.find((value) => String(value).startsWith('{'));
-  assert.deepEqual(JSON.parse(String(intent)), {
-    v: 2,
-    action: 'save-configuration',
-    actor: 'alice',
-    input: {
-      storyId,
-      expectedRevision: 1,
-      profilePin: chosen,
-      direction: 'Begin.',
-      references: [carried],
-    },
-  });
+  // `printf '%s' '<text>' | sha256sum` of this canonical text, on one line:
+  // {"action":"save-configuration","actor":"alice","input":{"direction":"Begin.","expectedRevision":1,
+  // "profilePin":{"profileId":"00000000-0000-4000-8000-000000000007","revisionId":"00000000-0000-4000-8000-000000000008"},
+  // "references":[{"collectionId":"00000000-0000-4000-8000-000000000009","edition":3}],
+  // "storyId":"00000000-0000-4000-8000-000000000001"},"v":2}
+  const digest =
+    'aa93834efbc8a88c5ae5a156e25d28b1faf8af67dd61b9d7ffd9ac61165c1827';
+  assert.deepEqual(written, [
+    'alice',
+    'k',
+    'save-configuration',
+    digest,
+    storyId,
+    2,
+  ]);
   const repeat = scriptedDatabase([
     root(2),
     current[1] ?? member('alice'),
@@ -124,8 +126,7 @@ test('STY-29 the receipt of a save keeps the whole request, so its repeat replay
       statement: 'from "story_receipt"',
       answer: [
         {
-          intent,
-          digest: written.find((value) => /^[0-9a-f]{64}$/.test(String(value))),
+          digest,
           storyId,
           resultConfigurationRevision: 2,
         },
