@@ -294,7 +294,8 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-107** If the account has no Customer and no `checkout` operation in flight, `refreshAccount` returns its view without calling Stripe. (for BIL-P6)
 - **BIL-190** For an account without a Customer, `refreshAccount` reads the session of its open checkout from Stripe however far from its expiry, and applies it (BIL-20, BIL-70, BIL-146).
   There are no subscriptions to list yet, and the payment may have no message yet. (for BIL-P6)
-- **BIL-191** While that checkout opened or was read so in the last 10 seconds, `refreshAccount` does not read it and returns the view as unconfirmed.
+- **BIL-191** While a refresh read that session in the last 10 seconds, `refreshAccount` does not read it again and returns the view as unconfirmed.
+  Opening the checkout holds no read back.
   Without it, reloading could use up the requests that Stripe allows for everybody. (for BIL-P9)
 - **BIL-194** Of calls of `refreshAccount` that meet on such a checkout, one reads its session.
   Without it, parallel requests would each ask Stripe. (for BIL-P9)
@@ -401,7 +402,7 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 | Data                               | Kept until                                                                                                                                           | Erased by                      | Statements                              |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------- |
 | `billing_customer`                 | [Not settled](#open-questions) after account deletion                                                                                                | [Not settled](#open-questions) | BIL-3, BIL-29, BIL-30, BIL-43           |
-| `billing_operation`                | [Not settled](#open-questions) after account deletion                                                                                                | [Not settled](#open-questions) | BIL-7, BIL-29, BIL-55                   |
+| `billing_operation`                | [Not settled](#open-questions) after account deletion                                                                                                | [Not settled](#open-questions) | BIL-7, BIL-29, BIL-55, BIL-191          |
 | `billing_event`                    | [Not settled](#open-questions)                                                                                                                       | [Not settled](#open-questions) | BIL-29, BIL-30, BIL-31, BIL-79, BIL-147 |
 | `billing_subscription`             | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-16, BIL-30                          |
 | `billing_invoice`                  | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-19, BIL-30, BIL-145                 |
