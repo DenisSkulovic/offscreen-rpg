@@ -135,9 +135,12 @@ it('SP-354 a stop from outside is no end of the description: the submission is t
   );
 });
 
-it('SP-354 an answer that arrived is used although the Worker stops', async () => {
+it('SP-354 an answer that arrives while the Worker stops is left to the next try: the image could not be sent any more', async () => {
   const run = describerOver(accepted('A ferry.'));
-  assert.ok(await run.describe(AbortSignal.abort()));
+  await assert.rejects(
+    run.describe(AbortSignal.abort(new Error('the Worker stops'))),
+    /the Worker stops/,
+  );
 });
 
 it('SP-350 a mode this Worker has no model for is a defect, and nothing is read', async () => {

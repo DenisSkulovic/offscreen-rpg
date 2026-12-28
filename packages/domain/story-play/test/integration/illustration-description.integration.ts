@@ -132,6 +132,23 @@ it('SP-354 a submission that failed after the description uses the stored answer
   ]);
 });
 
+it('SP-212 SP-354 a call proven unsent is sent by a later try, twice if need be, and only the one that was sent is paid', async () => {
+  const run = await authorized();
+  run.describer.unsent = 2;
+  await assert.rejects(run.submit(), /released/);
+  await assert.rejects(run.submit(), /released/);
+  assert.equal((await run.submit()).next, 'poll');
+  assert.equal(run.describer.requests.length, 1);
+  assert.equal(run.imagesSent(), 1);
+  const { attempts } = await run.end();
+  assert.deepEqual(
+    attempts
+      .map(({ source, state }) => `${String(source)} ${String(state)}`)
+      .sort(),
+    ['image authorized', 'llm released', 'llm released', 'llm settled'],
+  );
+});
+
 it('SP-354 a call that was cut off by a stop is never sent again: the next try settles it and the picture fails', async () => {
   const run = await authorized();
   const stop = new AbortController();

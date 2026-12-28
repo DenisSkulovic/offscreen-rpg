@@ -1,6 +1,9 @@
 // The model that describes a scene, behind Models' real scripted transport: every answer is a real
 // prepared wire, one permit and one send.
-import { createModelServices } from '@offscreen/models/execution';
+import {
+  createModelServices,
+  type ModelServices,
+} from '@offscreen/models/execution';
 import { decodeWire } from './scripted-model.js';
 import type { ModelRequest } from './harness.js';
 import type { WriterModels } from '../../src/story/writer-model.types.js';
@@ -18,6 +21,8 @@ export interface Describer {
   /** Every request that was sent, in order. */
   readonly requests: readonly ModelRequest[];
   reply: DescriberReply;
+  /** How many of the next calls end before anything is sent. */
+  unsent: number;
   /** Runs when a request has arrived, before it is answered. */
   onRequest: () => void;
 }
@@ -55,30 +60,51 @@ function answer(text: string, model: string): Response {
   });
 }
 
+/** The model's steps, of which the first ones are proven unsent while the describer says so. */
+const stepsOf = (
+  steps: ModelServices['steps'],
+  describer: () => Describer,
+): Pick<ModelServices['steps'], 'prepareWire' | 'invoke'> => ({
+  prepareWire: (request) => steps.prepareWire(request),
+  invoke: (request, context) => {
+    if (describer().unsent === 0) {
+      return steps.invoke(request, context);
+    }
+    describer().unsent -= 1;
+    return Promise.resolve({
+      result: { kind: 'refused', code: 'not_sent' },
+      possiblySent: false,
+      cleanup: 'confirmed',
+    });
+  },
+});
+
 /** The scripted mode's describer on this route. */
 export function describerOn(route: WriterRoute): Describer {
   const requests: ModelRequest[] = [];
+  const model = createModelServices({
+    settings: toDescriberSettings(route),
+    transport: {
+      kind: 'scripted',
+      script: (wire) => {
+        requests.push(decodeWire(wire));
+        describer.onRequest();
+        const { reply } = describer;
+        return reply === 'refuses'
+          ? new Response('upstream error', { status: 500 })
+          : answer(reply.text, route.modelId);
+      },
+      generation: () => new Response('unavailable', { status: 500 }),
+    },
+    cleanupMs: 300,
+  });
   const describer: Describer = {
     models: {
-      scripted: createModelServices({
-        settings: toDescriberSettings(route),
-        transport: {
-          kind: 'scripted',
-          script: (wire) => {
-            requests.push(decodeWire(wire));
-            const { reply } = describer;
-            describer.onRequest();
-            return reply === 'refuses'
-              ? new Response('upstream error', { status: 500 })
-              : answer(reply.text, route.modelId);
-          },
-          generation: () => new Response('unavailable', { status: 500 }),
-        },
-        cleanupMs: 300,
-      }),
+      scripted: { ...model, steps: stepsOf(model.steps, () => describer) },
     },
     requests,
     reply: { text: 'A lamp on a wooden table at dusk.' },
+    unsent: 0,
     onRequest: () => undefined,
   };
   return describer;
