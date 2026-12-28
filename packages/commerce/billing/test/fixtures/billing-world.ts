@@ -4,6 +4,7 @@ import type { TestDatabase } from '@offscreen/db/test-database';
 import { findMembershipOffer } from '@offscreen/pricing';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
+import type Stripe from 'stripe';
 import { onTestFinished } from 'vitest';
 import { createBillingParts } from '../../src/billing.module.js';
 import type { CheckoutResult } from '../../src/checkout/checkout.types.js';
@@ -43,7 +44,10 @@ export function newUser(): string {
  * Billing over a database of its own and a Stripe of its own, until the case ends. Each case
  * opens one, because a sweep takes what is due for every account.
  */
-export async function openWorld() {
+export async function openWorld(
+  connect: (fake: FakeStripe) => Promise<Stripe> | Stripe = (fake) =>
+    fake.client(),
+) {
   const database = await createTestDatabase();
   onTestFinished(database.close);
   const fake = new FakeStripe();
@@ -52,7 +56,7 @@ export async function openWorld() {
   );
   const parts = createBillingParts({
     db: database.db,
-    stripe: fake.client(),
+    stripe: await connect(fake),
     config: { secretKey: 'sk_test_fake', webhookSecret: SECRET, offer },
     logger: undefined,
   });

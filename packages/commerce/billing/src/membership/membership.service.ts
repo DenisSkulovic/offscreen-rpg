@@ -3,6 +3,8 @@ import type { CheckoutService } from '../checkout/checkout.service.js';
 import type { Operation } from '../checkout/checkout.types.js';
 import type { StripeEventService } from '../events/stripe-event.service.js';
 import type { ProjectionService } from '../projection/projection.service.js';
+import { PERSON_LIMIT_MS } from '../stripe/stripe.client.js';
+import type { BillingStripeClient } from '../stripe/stripe.client.js';
 import { checkoutFailure } from '../checkout/checkout.rules.js';
 import { currentSubscription } from '../projection/projection.rules.js';
 import { errorCode, stripeFailure } from '../stripe/stripe-error.rules.js';
@@ -19,6 +21,9 @@ import {
 } from './sweep.rules.js';
 import type { SweepReport } from './sweep.rules.js';
 
+/** Of the time for Stripe in a refresh, how much settling the checkout may take (BIL-178). */
+const SETTLE_LIMIT_MS = 5000;
+
 /**
  * What the account sees (BIL-21), and the recovery of lost responses and missed events
  * from Stripe's objects (BIL-23, BIL-24).
@@ -30,6 +35,7 @@ export class MembershipService {
     private readonly stripeEvents: StripeEventService,
     private readonly clock: () => Date,
     private readonly logger: Pick<Logger, 'warn'> | undefined,
+    private readonly stripe: BillingStripeClient,
   ) {}
 
   /** The account's own view from the projection alone; never calls Stripe (BIL-21, BIL-98). */
@@ -55,6 +61,23 @@ export class MembershipService {
    * (BIL-23).
    */
   async refreshAccount(userId: string): Promise<BillingView> {
+    return await this.stripe.withinTimeLimit(
+      PERSON_LIMIT_MS,
+      async () => await this.confirmAccount(userId),
+    );
+  }
+
+  /** One bounded sweep: what Stripe could not deliver is stored, then what is stored is worked off (BIL-24). */
+  async reconcileBilling(
+    report: (soFar: SweepReport) => void,
+  ): Promise<SweepReport> {
+    const startedAt = this.clock();
+    const listed = await this.storeUndelivered(startedAt, report);
+    report(listed);
+    return await this.processStored(startedAt, listed, report);
+  }
+
+  private async confirmAccount(userId: string): Promise<BillingView> {
     const customer = await this.checkout.findCustomerId(userId);
     if (customer === undefined) {
       return await this.readBilling(userId);
@@ -70,16 +93,6 @@ export class MembershipService {
     return { ...(await this.readBilling(userId)), unconfirmed };
   }
 
-  /** One bounded sweep: what Stripe could not deliver is stored, then what is stored is worked off (BIL-24). */
-  async reconcileBilling(
-    report: (soFar: SweepReport) => void,
-  ): Promise<SweepReport> {
-    const startedAt = this.clock();
-    const listed = await this.storeUndelivered(startedAt, report);
-    report(listed);
-    return await this.processStored(startedAt, listed, report);
-  }
-
   /**
    * Whether the subscriptions were synced. The checkout is settled first, so the listing holds
    * what a payment just made, and however Stripe fails it the listing follows (BIL-106). Every
@@ -91,7 +104,9 @@ export class MembershipService {
   ): Promise<boolean> {
     try {
       if (checkout !== undefined) {
-        await this.trySettling(checkout);
+        await this.stripe.withinTimeLimit(SETTLE_LIMIT_MS, async () => {
+          await this.trySettling(checkout);
+        });
       }
       await this.projection.syncCustomer(customerId);
       return true;

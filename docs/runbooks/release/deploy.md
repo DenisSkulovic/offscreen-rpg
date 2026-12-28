@@ -42,6 +42,8 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    If a migration is not compatible with the running version, drain first (step 3).
 
+   When the database holds migrations that this revision lacks (the `diff` shows them as deleted), stop: the migration Job does not refuse such a revision, it succeeds and the older applications are rolled out. Bringing an earlier version back is [roll back](roll-back.md), with its check that the later migrations only added something.
+
 **Stop conditions.** Stop and escalate if any check fails or is ambiguous, or when `diff` shows a change to a release this runbook does not expect.
 
 ## Steps
@@ -98,7 +100,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    kubectl --context kind-storyhand-local -n storyhand logs job/migrate-${API:7:12}
    ```
 
-   Expected: the migrations applied, or no pending migration.
+   Expected: `Database migrations applied.`, also when none was pending. `The database is ahead of this version by <number> migration(s). Nothing was changed.` means that an older version was deployed: stop and check.
 
 3. The Gateway serves the version over HTTPS and redirects HTTP. The local CA is not trusted by the workstation, hence `--insecure` here.
 

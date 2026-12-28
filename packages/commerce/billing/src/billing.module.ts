@@ -14,7 +14,10 @@ import { ProjectionRepository } from './projection/projection.repository.js';
 import { ProjectionService } from './projection/projection.service.js';
 import { BillingStripeClient } from './stripe/stripe.client.js';
 
-/** The account's operations. */
+/**
+ * The account's operations. One added here that a person waits for and that calls Stripe runs
+ * in `BillingStripeClient.withinTimeLimit` (BIL-175).
+ */
 export interface BillingServices {
   readonly checkout: Pick<CheckoutService, 'startCheckout' | 'openPortal'>;
   readonly stripeEvents: Pick<
@@ -103,6 +106,7 @@ export function createBillingParts({
     stripeEvents,
     clock,
     logger,
+    client,
   );
   return { checkout, stripeEvents, membership };
 }
