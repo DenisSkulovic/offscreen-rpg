@@ -33,6 +33,9 @@ function publishEntryProblems(
   const passageFile =
     'file' in proposal.passage ? proposal.passage.file : undefined;
   return proposal.publish.flatMap(({ file, path }, i) => {
+    if (file === undefined) {
+      return [];
+    }
     const text = texts.files.get(file);
     if (text === undefined) {
       const held = [file, path].find((p) => live.has(p));
@@ -95,7 +98,9 @@ export function omitMissingFiles(
     readable: {
       ...proposal,
       passage: absent ? { text: '-' } : passage,
-      publish: proposal.publish.filter((p) => held(p.file)),
+      publish: proposal.publish.filter(
+        (p) => p.file === undefined || held(p.file),
+      ),
     },
     missing: absent ? [`${passage.file}: the workspace has no such file`] : [],
   };

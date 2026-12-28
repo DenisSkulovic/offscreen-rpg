@@ -18,11 +18,16 @@ export interface ManagedLibrary {
   readonly manager: ManagerContext;
 }
 
-/** What somebody asks of a Library: documents to publish, by path and text, and paths to remove. */
+/**
+ * What somebody asks of a Library: documents to publish, by path and text, and paths to remove.
+ * Earlier and removed paths name documents as they were before the changes.
+ */
 export interface LibraryChanges {
   readonly publish: readonly {
     readonly path: string;
-    /** None when the caller has no text for the path; no edition is made of such changes. */
+    /** The path the document had before: a move, which keeps the document. */
+    readonly from?: string | undefined;
+    /** A move without one keeps its text. Without either, no edition is made of the changes. */
     readonly text: string | undefined;
   }[];
   readonly remove: readonly string[];
@@ -46,7 +51,7 @@ export interface ProposedCommit extends LibraryCommit {
 export type ChangeProblem =
   | {
       readonly code: 'invalid_path';
-      readonly field: 'publish' | 'remove' | 'expected';
+      readonly field: 'publish' | 'from' | 'remove' | 'expected';
       readonly index: number;
       readonly path: string;
       readonly violation: NonNullable<ReturnType<typeof pathViolation>>;
@@ -56,6 +61,10 @@ export type ChangeProblem =
         | 'published_twice'
         | 'removed_twice'
         | 'also_published'
+        | 'also_moved'
+        | 'moved_twice'
+        | 'nothing_to_move'
+        | 'occupied'
         | 'nothing_to_remove'
         | 'expected_absent';
       readonly index: number;
