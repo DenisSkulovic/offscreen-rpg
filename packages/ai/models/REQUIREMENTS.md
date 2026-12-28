@@ -51,7 +51,7 @@ The entries are `@offscreen/models/execution` and `@offscreen/models/package.jso
 | `charges.supplier`        | value    | MOD-38                                                   |
 | `quoteMicrousd`           | function | MOD-39, MOD-63, MOD-64, MOD-157, MOD-158                 |
 | `buildOpenRouterRouting`  | function | MOD-40, MOD-65, MOD-159, MOD-160                         |
-| `decideCharge`            | function | MOD-42, MOD-66 to MOD-70                                 |
+| `decideCharge`            | function | MOD-42, MOD-66, MOD-67, MOD-69, MOD-70, MOD-178          |
 | `TransportRefusedError`   | class    | MOD-2, MOD-43, MOD-148, MOD-149                          |
 | `ModelServicesConfig`     | type     | MOD-1, MOD-9                                             |
 | `ModelServices`           | type     | MOD-78                                                   |
@@ -302,15 +302,14 @@ The caller chooses the route, its prices and its bounds; Models only computes fr
   Without it, an account would pay for a request that the supplier refused. (for MOD-P5)
 - **MOD-162** The basis of a cost of MOD-66 is `estimated` when an effect id was seen and `reported` otherwise.
   Without it, a refusal that was charged after all would never be corrected. (for MOD-P5)
-- **MOD-67** For any other status, a stated cost that is a positive USD decimal (MOD-167) and at most the reservation is taken as `reported`. (for MOD-P5)
+- **MOD-67** For any other status, a stated cost that is a positive USD decimal (MOD-167) within the largest amount (MOD-178) is taken as `reported`, in full, also above the reservation.
+  Without it, an account would have used more than its allowance shows. (for MOD-P5)
 - **MOD-163** For any other status, a stated cost of zero is taken as `reported` only where every given price is zero, the price of cached input included.
   Without it, a supplier that fills in zero for a cost it does not know would make the call free. (for MOD-P5)
-- **MOD-68** For any other status, a stated cost above the reservation costs the whole reservation, `estimated`. (no reason found)
-- **MOD-69** For any other status, without a cost that MOD-67, MOD-163 or MOD-68 takes and with both token counts, the cost is the tokens at the prices, `estimated`. (for MOD-P5)
+- **MOD-69** For any other status, without a cost that MOD-67 or MOD-163 takes and with both token counts, the cost is the tokens at the prices, in full, `estimated`, where that is within the largest amount (MOD-178). (for MOD-P5)
 - **MOD-164** In an estimate, cached input costs its own price, or the input price when none is given. (for MOD-P5)
 - **MOD-165** An estimate never counts more cached input than input. (for MOD-P5)
-- **MOD-166** An estimate is never above the reservation. (no reason found)
-- **MOD-70** For any other status, without a cost that MOD-67, MOD-163 or MOD-68 takes and with a token count missing, the cost is the whole reservation, `estimated`.
+- **MOD-70** For any other status, where none of MOD-67, MOD-163 and MOD-69 gives a cost, the cost is the whole reservation, `estimated`.
   Without it, a call whose size nobody knows would count as a small one. (for MOD-P5)
 
 ### Supplier evidence
@@ -382,7 +381,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 | `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-95, MOD-97 to MOD-128, MOD-168 to MOD-177 | none     | Money: reserving, settling or stating a charge |
 | `ChargeRecordService`   | Reading what the supplier recorded a call cost               | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133                                                                                                                      | none     | Deciding what to charge                        |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-70, MOD-78, MOD-93 and MOD-142 to MOD-167.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-93, MOD-142 to MOD-165, MOD-167 and MOD-178.
 
 ## Files
 
@@ -426,7 +425,7 @@ Models is exactly these files ([what this section is](../../../.agents/rules/ser
 | `execution/step/routing.rules.ts`                 | OpenRouter routing for one provider and the strict-routing refusal (MOD-9, MOD-40, MOD-65, MOD-153 to MOD-156, MOD-159, MOD-160)                                                                     | Price arithmetic for a reservation, which is `execution/step/quote.rules.ts`                |
 | `execution/step/step.types.ts`                    | What a caller asks of a step, its ports and what it answers                                                                                                                                          | The native result's shape, which is `execution/step/step-result.types.ts`                   |
 | `execution/step/step-result.types.ts`             | The SDK's completed step, the native result, the verdict and the observation as the rules read them                                                                                                  | The caller's request and ports, which are `execution/step/step.types.ts`                    |
-| `execution/charge/charge.rules.ts`                | The cost of a possibly sent step, stated at once (MOD-42, MOD-66 to MOD-70, MOD-162 to MOD-166)                                                                                                      | The reservation quote, which is `execution/step/quote.rules.ts`                             |
+| `execution/charge/charge.rules.ts`                | The cost of a possibly sent step, stated at once (MOD-42, MOD-66, MOD-67, MOD-69, MOD-70, MOD-162 to MOD-165, MOD-178)                                                                               | The reservation quote, which is `execution/step/quote.rules.ts`                             |
 | `execution/charge/charge-record.service.ts`       | `ChargeRecordService`: one bounded read of an earlier call's record (MOD-24, MOD-31, MOD-74, MOD-81, MOD-133)                                                                                        | What the record means, which is `execution/charge/charge-record.rules.ts`                   |
 | `execution/charge/charge-record.rules.ts`         | What a record says of a call, its cost as exact text (MOD-22, MOD-72 to MOD-74, MOD-130, MOD-132, MOD-133)                                                                                           | Reading it, which is `execution/charge/charge-record.service.ts`                            |
 | `execution/charge/charge-record.types.ts`         | The call asked about and the answers to it                                                                                                                                                           | The charge stated at once, which is `execution/charge/charge.rules.ts`                      |
@@ -459,6 +458,8 @@ None: the package stores nothing; its consumers keep what it answers.
 - **MOD-81** **Limit:** a record larger than the record bound is not taken, and its read answers `unavailable` with `too_large`. (for MOD-P8)
 - **MOD-167** **Limit:** a USD decimal is digits with an optional fraction and exponent, of at most 64 characters, 32 digits before the exponent and an exponent between -18 and 18.
   Without it, a damaged figure could be taken for a cost. (for MOD-P5)
+- **MOD-178** **Limit:** a cost is taken, stated or worked out, only where it is at most 9223372036854775807 micro-USD, the largest amount a signed 64-bit integer holds.
+  Without it, a figure that no account can hold would leave the call without a settlement. (for MOD-P5)
 
 | Policy value                                               | Value                                                                                          | Serves                 |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------- |
@@ -466,6 +467,7 @@ None: the package stores nothing; its consumers keep what it answers.
 | `CLEANUP_MS`, the default of `cleanupMs`                   | [`models.module.ts`](src/execution/models.module.ts)                                           | MOD-30, MOD-80         |
 | `REQUEST_MS`, `RECORD_BYTES`                               | [`charge-record.service.ts`](src/execution/charge/charge-record.service.ts)                    | MOD-31, MOD-81         |
 | `MAX_LEXEME_LENGTH`, `MAX_MANTISSA_DIGITS`, `MAX_EXPONENT` | [`usd-decimal.rules.ts`](src/execution/charge/usd-decimal.rules.ts)                            | MOD-167                |
+| `MAX_AMOUNT_MICROUSD`                                      | [`charge.rules.ts`](src/execution/charge/charge.rules.ts)                                      | MOD-178                |
 | `PREVIEW`: waiting chunks, waiting bytes, drain            | [`step-invocation.service.ts`](src/execution/step/step-invocation.service.ts)                  | MOD-84, MOD-87         |
 
 ## Best effort
@@ -484,18 +486,18 @@ None: the package stores nothing; its consumers keep what it answers.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                           |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | MOD-3, MOD-43: the package knows no user; who may send is decided by the caller's permit.                                        |
-| Untrusted input           | MOD-5, MOD-13 to MOD-15, MOD-29, MOD-53, MOD-55, MOD-73, MOD-74, MOD-100 to MOD-103, MOD-107, MOD-109, MOD-167, MOD-170, MOD-171 |
-| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155                                                                                  |
-| Concurrent calls          | None: every step makes its own guard, cutoff, send record and preview, and the services keep none.                               |
-| Repetition and retry      | MOD-11, MOD-24, MOD-48                                                                                                           |
-| A dependency fails        | MOD-18, MOD-21, MOD-74, MOD-115, MOD-116, MOD-121                                                                                |
-| Atomicity                 | None: nothing is written.                                                                                                        |
-| Retention and erasure     | None: nothing is stored.                                                                                                         |
-| Telemetry                 | MOD-91; what a span may contain is another unit's ([Not required](#not-required)).                                               |
-| Paid or external calls    | MOD-3, MOD-11, MOD-24, MOD-43, MOD-47                                                                                            |
+| Concern                   | Answer                                                                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Authorization             | MOD-3, MOD-43: the package knows no user; who may send is decided by the caller's permit.                                                 |
+| Untrusted input           | MOD-5, MOD-13 to MOD-15, MOD-29, MOD-53, MOD-55, MOD-73, MOD-74, MOD-100 to MOD-103, MOD-107, MOD-109, MOD-167, MOD-170, MOD-171, MOD-178 |
+| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155                                                                                           |
+| Concurrent calls          | None: every step makes its own guard, cutoff, send record and preview, and the services keep none.                                        |
+| Repetition and retry      | MOD-11, MOD-24, MOD-48                                                                                                                    |
+| A dependency fails        | MOD-18, MOD-21, MOD-74, MOD-115, MOD-116, MOD-121                                                                                         |
+| Atomicity                 | None: nothing is written.                                                                                                                 |
+| Retention and erasure     | None: nothing is stored.                                                                                                                  |
+| Telemetry                 | MOD-91; what a span may contain is another unit's ([Not required](#not-required)).                                                        |
+| Paid or external calls    | MOD-3, MOD-11, MOD-24, MOD-43, MOD-47                                                                                                     |
 
 ## Not required
 
@@ -515,7 +517,6 @@ None: the package stores nothing; its consumers keep what it answers.
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** nothing refuses a message that is longer than the input limit it is priced at; that is safe only where this limit is the most the model accepts at all. An account can otherwise go [beyond its allowance](../../../docs/product/policies/charges-and-spending.md#invariants), and at first only the amount held is counted. Target: what is sent never holds more than was priced. Decides: the tech lead, in which unit; the limit comes from Story Play's route. Waits: MOD-P4, MOD-39, MOD-63, MOD-158.
-- **Defect:** a call that cost more than was held is counted only up to the amount held, as an estimate, whether the supplier states the higher cost or it follows from the tokens it counted. The rest is added when the supplier's record is read; when it cannot be read within a day, the account has used more than its allowance shows. The [system](../../../docs/system/financial-integrity.md#invariants) never clips an amount and books such a charge in full, and Usage can take it (USG-25). MOD-67, MOD-68 and MOD-166 describe today's build and conflict with that. Target: a stated cost, or one worked out from the tokens, counts in full at once. Decides: the tech lead, how. Waits: MOD-P5, MOD-67, MOD-68, MOD-69, MOD-166.
 - **Defect:** a tool can be more than a description. One that brings its own function is run by the library during the call, and one of the supplier's own kind is passed on for the supplier to run, both before anybody has admitted the call. MOD-10 is then not kept. No caller sends such a tool today. The [system](../../../docs/system/security-boundaries.md#trust-boundaries) makes a tool call a proposal, never an effect. Target: Models refuses anything more than a description and schemas before the send, and [Agents](../agents/REQUIREMENTS.md#defects-to-fix) passes on nothing more. Decides: the tech lead, how. Waits: MOD-P6, MOD-10.
 - **Defect:** the cost of an answer passes through a rounded number before it is booked, where the [system](../../../docs/system/financial-integrity.md#invariants) wants the supplier's exact figure. The library that reads the reply turns it into one ([README](README.md#known-gaps)). Decides: the tech lead, how. Waits: MOD-26.
 - **Defect:** a complete answer whose block of token counts cannot be read is thrown away and counted as an estimate ([README](README.md#known-gaps)). No supplier is known to send one. Decides: the tech lead, how. Waits: MOD-173.
@@ -523,6 +524,8 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 ### Questions for the owner
 
 - **Needs clarification:** what do we tell people about the companies that receive their text? To answer, the text goes to OpenRouter and from there to the company that runs the model. Every request demands that the company running the model neither keeps nor collects the text; it demands nothing of OpenRouter itself. The [privacy page](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story) says only that no one else can read what a person made, and the [stakeholders page](../../../docs/product/foundations/stakeholders.md#affected-parties) that model providers act under their own terms. For pictures the same question is [already open](../../../docs/system/privacy-and-data-lifecycle.md#erasure). Choices: say on the privacy page that the text is sent, to whom and on which demand, or leave it unsaid. Recommended: say it, and make the demand a promise of the product. Decides: the owner. Waits: MOD-P3, MOD-154, MOD-155.
+
+- **Needs clarification:** how large a stated cost is still believed? Any well-formed figure up to MOD-178 is booked in full as `reported`, also one a thousand times the amount held. A reported cost is never corrected (USG-183), so a supplier's mistake would stay, with only a warning. Choices: book every such figure, or past a set multiple of the amount held take an estimate that the supplier's record later corrects. Recommended: book it, as [financial integrity](../../../docs/system/financial-integrity.md#invariants) says today. Decides: the owner. Waits: MOD-67, MOD-69.
 
 ### For the tech lead to find out
 
