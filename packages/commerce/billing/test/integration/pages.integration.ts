@@ -168,3 +168,24 @@ test('BIL-171 a failure that arrives after the page was handed out does not give
     { state: 'open', url },
   ]);
 });
+
+test('BIL-57 BIL-173 a paid checkout whose subscription Stripe no longer has succeeds, and the next call lists the subscriptions and starts afresh', async () => {
+  const world = await openWorld();
+  const { userId, subscription, session } = await world.subscribe();
+  world.fake.subscriptions.delete(subscription.id);
+  await world.deliver('checkout.session.completed', session);
+  const before = world.fake.requests.length;
+
+  const url = await world.redirect(userId);
+
+  expect(sessionId(url)).not.toBe(session.id);
+  expect(
+    world.fake.requests
+      .slice(before)
+      .map(({ method, path }) => `${method} ${path}`),
+  ).toStrictEqual([`GET ${LISTING}`, `POST ${SESSIONS}`]);
+  expect(await world.listOperations(userId)).toMatchObject([
+    { state: 'open', url },
+    { state: 'succeeded' },
+  ]);
+});
