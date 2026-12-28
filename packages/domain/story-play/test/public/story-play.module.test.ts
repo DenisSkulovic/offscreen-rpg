@@ -72,7 +72,7 @@ it('SP-217 an illustration without a valid address is not found', async () => {
   });
 });
 
-it('SP-342 what Model Execution logs is written through the logger the host gives', async () => {
+it('SP-344 what Model Execution logs is written through the logger the host gives', async () => {
   const logger = { warn: vi.fn(), error: vi.fn() };
   const { modelExecution } = createSharedServices(
     configOver(scriptedDatabase([]).db, { logger }).config,

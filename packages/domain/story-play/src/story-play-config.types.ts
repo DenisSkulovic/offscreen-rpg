@@ -12,7 +12,7 @@ import type { ExecutionPolicy, Mode } from './story/story-play.types.js';
 export interface StoryPlayEnvironment extends StoryHost {
   readonly db: Db;
   readonly deployment: 'development' | 'release';
-  /** The logger of the process, which Model Execution writes to (SP-342). */
+  /** The logger of the process, which Model Execution writes to (SP-344). */
   readonly logger: Pick<Logger, 'warn' | 'error'>;
   /** The writer routes; admission declares the Usage route derived from the mode's route (SP-202). */
   readonly routes: WriterRoutes;

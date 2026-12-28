@@ -307,7 +307,7 @@ Constrained by [Storyteller attempts are observable in development](../../docs/s
   Written during a unit, it is in the unit's trace and carries the identity of the span it was written under. (for WRK-P6)
 - **WRK-78** The role declares two scopes for export (WRK-63): `offscreen.story-play` ([SP-223](../../packages/domain/story-play/REQUIREMENTS.md)) and `offscreen.model-execution` ([MEX-53](../../packages/ai/model-execution/REQUIREMENTS.md#best-effort)).
   Without it, a developer would see that an attempt took minutes and not in which call. (for WRK-P6)
-- **WRK-89** The role gives Story Play the process's logger, so that what its packages log ([SP-342](../../packages/domain/story-play/REQUIREMENTS.md)) is a record of the process. (for WRK-P6)
+- **WRK-90** The role gives Story Play the process's logger, so that what its packages log ([SP-344](../../packages/domain/story-play/REQUIREMENTS.md)) is a record of the process. (for WRK-P6)
 
 ### Copies of an erased story
 
@@ -373,7 +373,7 @@ Paths are relative to `src/`. A service used by one other service sits inside th
 | `host/queue/observation/unit.types.ts`               | A unit's identity and end, a source's labels and probes, the Worker's instrumentation scope and the duration buckets                                                                                   | A role's or a transport's types                                                                                                            |
 | `host/queue/observation/unit-record.mapper.ts`       | A unit's start or end as one log record: its level, message and fields (WRK-37)                                                                                                                        | Writing the record: `host/queue/observation/unit-observation.service.ts`                                                                   |
 | `roles/story-play.module.ts`                         | `createStoryPlayRole`: the role's connections, model services and Story Play's services, their readiness check and the order in which they close                                                       | What a setting means or whether it is accepted: `roles/story-play-settings.rules.ts` and `config/`; Redis: `roles/story-notices.client.ts` |
-| `roles/story-play-config.mapper.ts`                  | The role's connections and settings as Story Play's configuration (WRK-53, WRK-64, WRK-66, WRK-89)                                                                                                     | Opening or closing a connection: `roles/story-play.module.ts`                                                                              |
+| `roles/story-play-config.mapper.ts`                  | The role's connections and settings as Story Play's configuration (WRK-53, WRK-64, WRK-66, WRK-90)                                                                                                     | Opening or closing a connection: `roles/story-play.module.ts`                                                                              |
 | `roles/story-play-workload.module.ts`                | `createStoryPlayWorkload`: the Workflows file and Activities the role registers, and its recovery schedule at start (WRK-60, WRK-62)                                                                   | Opening a connection: `roles/story-play.module.ts`                                                                                         |
 | `roles/history-retention.client.ts`                  | `HistoryRetentionClient`: asks Temporal how long the namespace keeps a history (WRK-70)                                                                                                                | The refusal of a start: `roles/history-retention.rules.ts`                                                                                 |
 | `roles/history-retention.rules.ts`                   | Whether the retention that Temporal reports is the declared one, and the refusal when it is not (WRK-70)                                                                                               | Asking Temporal: `roles/history-retention.client.ts`                                                                                       |
@@ -428,7 +428,7 @@ The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.sc
 | A dependency fails        | WRK-14, WRK-15, WRK-84, WRK-25, WRK-28, WRK-31, WRK-54, WRK-70, WRK-79                                            |
 | Atomicity                 | None: it writes no record of the work; WRK-7 says when a unit counts as done.                                     |
 | Retention and erasure     | WRK-67 to WRK-70: nothing is stored here; the copies in Temporal and beside it lapse in time                      |
-| Telemetry                 | WRK-33 to WRK-37, WRK-39 to WRK-42, WRK-59, WRK-63, WRK-64, WRK-74, WRK-75, WRK-78 to WRK-80, WRK-85, WRK-89      |
+| Telemetry                 | WRK-33 to WRK-37, WRK-39 to WRK-42, WRK-59, WRK-63, WRK-64, WRK-74, WRK-75, WRK-78 to WRK-80, WRK-85, WRK-90      |
 | Paid or external calls    | WRK-3, WRK-50, WRK-51, WRK-65: the app calls no provider itself; its role's packages hold a paid call to once     |
 
 ## Not required

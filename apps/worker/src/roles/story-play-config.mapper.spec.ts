@@ -114,7 +114,7 @@ test('SP-316: costs are corrected from the suppliers of the role, and images kep
   assert.equal(config.illustrations?.storage, storage);
 });
 
-test('WRK-89: Story Play writes to the logger of the role', () => {
+test('WRK-90: Story Play writes to the logger of the role', () => {
   const { config, logger } = configured();
   assert.equal(config.logger, logger);
 });

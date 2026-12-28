@@ -539,7 +539,7 @@ test('WRK-36: declared role messages keep their text and others become worker di
   assert.doesNotMatch(h.log.lines.join(''), /secret-/);
 });
 
-test('WRK-89: the role is given the logger of the process', async () => {
+test('WRK-90: the role is given the logger of the process', async () => {
   printed();
   const h = host({
     compose: (_log, _ended, logger) => {
