@@ -12,7 +12,7 @@ Consumers: the Web application (the pages and the scope around them), and every 
 
 ## Promises
 
-- **AW-P1** **Signing in leads where the visitor was going.** There is one way in, GitHub, and after it comes the page they were heading for, never one of another site. When it fails or is given up, they are back on the sign-in page, which says so and lets them try again. It still knows where they were going, unless the sign-in that failed is no longer known.
+- **AW-P1** **Signing in leads where the visitor was going.** There is one way in, GitHub, and after it comes the page they were heading for, never one of another site. When it fails or is given up, they are back on the sign-in page, which says so and lets them try again. After giving up at GitHub it still knows where they were going; after some failures it does not, which is a defect.
   For: [signing in](../../../docs/product/experience/first-contact.md#signing-in), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-15, WEB-57, WEB-58).
 - **AW-P2** **Signed out only when it is so.** The page says that somebody is signed out only after the server has confirmed it. Otherwise it says that they may still be signed in. The page they signed out from shows nothing private when the browser's Back button returns to it.
   For: [authentication](../../../docs/system/identity-and-access.md#authentication), [Authn](../../platform/authn/REQUIREMENTS.md) (AN-P4).
@@ -64,7 +64,7 @@ Constrained by [signing in](../../../docs/product/experience/first-contact.md#si
   Without the last, the first could fail: the browser remembers only the newest sign-in. (for AW-P1, AW-P6)
 - **AW-3** If a sign-in cannot start, the screen stays, says so in an alert and lets the visitor try again. (for AW-P1)
 - **AW-4** When a sign-in fails at GitHub or is given up there, the visitor comes back to the sign-in page with `error=signin`, and the page says in an alert that signing in was not completed. (for AW-P1)
-- **AW-33** When a sign-in whose start is still known fails or is given up, the sign-in page keeps the destination, so that a further attempt still leads there. (for AW-P1)
+- **AW-33** When the callback knows how a failed or given-up sign-in began and answers it itself, the sign-in page keeps the destination, so that a further attempt still leads there. (for AW-P1)
 - **AW-5** A sign-in returns to a given destination only when that is a path on Web's own origin in every decoding: one leading `/`, no second `/` or `\` after it, no scheme, no dot segment, no control character.
   Any other value, several or none lead home.
   Without it, a sign-in could end on a stranger's page. (for AW-P1)
@@ -213,6 +213,8 @@ None: every command reports what became of it, and the scope's end does not depe
 ### Defects to fix
 
 Here a page above this set says one thing and the build does another. The target is settled; only the way there is open.
+
+- **Defect:** some failed sign-ins lose the destination and lead home, although the [product](../../../docs/product/experience/first-contact.md#signing-in) returns the visitor to where they were: a spent or unknown state, a callback that breaks off, and one that our server does not take. Decides: the tech lead, how. Waits: AW-P1.
 
 - **Defect:** signing out from an old page ends the session of whoever has signed in since ([Authn](../../platform/authn/REQUIREMENTS.md#defects-to-fix)). Decides: the tech lead, how. Waits: AW-P3, AW-29.
 - **Defect:** when a session changes underneath an open page, that page goes on showing what is private until it next asks the server; the account page never asks by itself. The [system](../../../docs/system/identity-and-access.md#authentication) says that it stops. Recommended: pages of one browser tell each other that a session has ended or begun. Decides: the tech lead, how. Waits: AW-P3, AW-31.

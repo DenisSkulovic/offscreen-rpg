@@ -40,20 +40,20 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 ### Offers
 
-| Name                                                                                                     | Kind      | Statements                                                                                                  |
-| -------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------- |
-| `readAuthConfig`, `AuthConfig`                                                                           | function  | AN-1 to AN-5, AN-61 to AN-64, AN-88                                                                         |
-| `createAuthnServices`, `AuthnServices`, `Auth`                                                           | function  | AN-78                                                                                                       |
-| `auth.handler`: `POST /sign-in/social`, `GET /callback/github`, `POST /sign-out`, all under `/api/auth`  | operation | AN-6 to AN-16, AN-26 to AN-30, AN-65 to AN-68, AN-92 to AN-94, AN-96, AN-99, AN-100, AN-102, AN-104, AN-105 |
-| `sessions.resolveSession`, `SessionService`, `SessionResolution`                                         | method    | AN-17 to AN-21, AN-41, AN-95                                                                                |
-| `users.listSummaries`, `users.findSummary`, `users.findUserIdByEmail`, `UserDirectoryService`            | method    | AN-31 to AN-34, AN-77                                                                                       |
-| `createUserDirectory`, `UserSummaryForAdmin`                                                             | function  | AN-85                                                                                                       |
-| `checkOwnerTag`, `OwnerTagRefusal`, `OWNER_TAG_HEADER`                                                   | function  | AN-25, AN-74 to AN-76                                                                                       |
-| `deriveOwnerTag`, `deriveOwnerTagKey`                                                                    | function  | AN-23, AN-24, AN-73                                                                                         |
-| `authOptions`: the options of the instance, for schema generation and test fixtures                      | function  | AN-86                                                                                                       |
-| `APIError`, `parseCookies`, `toNodeHandler`: Better Auth's own, so that a host loads one copy of the SDK | re-export | AN-58                                                                                                       |
-| `./schemas`: `currentUserSchema`, `CurrentUser`, `OWNER_TAG_PATTERN`                                     | schema    | AN-22, AN-59, AN-71                                                                                         |
-| `./db`: the four identity tables and their relations                                                     | tables    | AN-35, AN-60                                                                                                |
+| Name                                                                                                     | Kind      | Statements                                                                                                    |
+| -------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `readAuthConfig`, `AuthConfig`                                                                           | function  | AN-1 to AN-5, AN-61 to AN-64, AN-88                                                                           |
+| `createAuthnServices`, `AuthnServices`, `Auth`                                                           | function  | AN-78                                                                                                         |
+| `auth.handler`: `POST /sign-in/social`, `GET /callback/github`, `POST /sign-out`, all under `/api/auth`  | operation | AN-6 to AN-16, AN-26 to AN-30, AN-65 to AN-68, AN-92 to AN-94, AN-96, AN-99, AN-100, AN-102, AN-104 to AN-107 |
+| `sessions.resolveSession`, `SessionService`, `SessionResolution`                                         | method    | AN-17 to AN-21, AN-41, AN-95                                                                                  |
+| `users.listSummaries`, `users.findSummary`, `users.findUserIdByEmail`, `UserDirectoryService`            | method    | AN-31 to AN-34, AN-77                                                                                         |
+| `createUserDirectory`, `UserSummaryForAdmin`                                                             | function  | AN-85                                                                                                         |
+| `checkOwnerTag`, `OwnerTagRefusal`, `OWNER_TAG_HEADER`                                                   | function  | AN-25, AN-74 to AN-76                                                                                         |
+| `deriveOwnerTag`, `deriveOwnerTagKey`                                                                    | function  | AN-23, AN-24, AN-73                                                                                           |
+| `authOptions`: the options of the instance, for schema generation and test fixtures                      | function  | AN-86                                                                                                         |
+| `APIError`, `parseCookies`, `toNodeHandler`: Better Auth's own, so that a host loads one copy of the SDK | re-export | AN-58                                                                                                         |
+| `./schemas`: `currentUserSchema`, `CurrentUser`, `OWNER_TAG_PATTERN`                                     | schema    | AN-22, AN-59, AN-71                                                                                           |
+| `./db`: the four identity tables and their relations                                                     | tables    | AN-35, AN-60                                                                                                  |
 
 ### Errors
 
@@ -113,7 +113,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-8** If a start request carries scopes, authorization parameters, a login hint, an ID token or additional data, it is refused with 400 `SIGN_IN_PARAMETER_REFUSED`.
   No OAuth state is stored and GitHub is not contacted.
   Without it, a caller could make us ask GitHub for more rights than we need. (for AN-P6)
-- **AN-9** If the callback, new-user or error URL of a start request is outside the trusted origin, or cannot be matched against it, the request is refused with 403.
+- **AN-9** If the callback, new-user or error URL of a start request is not, once resolved, an address on the trusted origin whose path begins with a single `/`, or cannot be matched against that origin, the request is refused with 403.
   No OAuth state is stored.
   Without it, a sign-in could end on the page of a stranger that looks like ours. (for AN-P1, AN-P3)
 - **AN-66** If the callback, new-user or error URL of a start request passes AN-9 and cannot be sent as a `Location` header, the request is refused with 400 `INVALID_REDIRECT_URL`.
@@ -137,8 +137,12 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
   Without it, a stranger could send somebody a link that signs them in to the account of the stranger. (for AN-P1)
 - **AN-93** If a callback knows no error URL of its start, because the state is missing, unknown or already used, it redirects to a page of the application that can report the failure.
   Without it, a person who goes back in the browser ends on raw text; one who waits long at GitHub may. (for AN-P3)
-- **AN-104** A callback that redirects for a failure does so with exactly one `error`, `signin` unless AN-96 names another, and no `error_description`; the rest of the address stays.
+- **AN-104** A callback that redirects for a failure does so with exactly one `error`, `signin` unless AN-96 names another, and no `error_description`; the rest of the address stays, as far as AN-106 allows.
   Without it, the page would not learn that the sign-in failed, and words of GitHub would stand in the address. (for AN-P3, AN-P6)
+- **AN-106** No callback redirects away from the trusted origin, also not for an address that an earlier start stored; a failed one then leads to the sign-in page.
+  Without it, a sign-in could end on another site. (for AN-P1, AN-P3)
+- **AN-107** A callback whose `state` holds a character that no started sign-in has in its state is answered like one with an unknown state, without asking the store.
+  Without it, a request that no sign-in made could read as a failure of the store. (for AN-P10)
 - **AN-14** If provisioning fails, the callback leaves no user and no association, and redirects to the error URL without a session.
   Without it, an account that nobody can enter would keep its email address taken. (for AN-P2)
 - **AN-105** When a callback redirects because a new user could not be stored, the host's logger receives one error that holds nothing of the person or of the failure.
@@ -272,7 +276,7 @@ The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-9
 | `users/user.repository.ts`              | Reads id, name and sign-up time by id, and an id by email                                                    | The shape Admin receives (`users/user-summary.mapper.ts`)                     |
 | `users/user-summary.mapper.ts`          | A user's row as the summary Admin receives                                                                   | Selecting columns (`users/user.repository.ts`)                                |
 | `better-auth/better-auth.client.ts`     | `BetterAuthClient`: the options and hooks of the instance (AN-6, AN-42, AN-50, AN-90, AN-91, AN-93)          | What refuses a sign-in input (`better-auth/sign-in.rules.ts`)                 |
-| `better-auth/sign-in.rules.ts`          | Refuses OAuth inputs a caller chose, and a redirect URL that no header can carry (AN-8, AN-66)               | Ending a session at sign-out (`session/session.service.ts`)                   |
+| `better-auth/sign-in.rules.ts`          | Refuses chosen OAuth inputs and unfit redirect URLs; which state can be ours (AN-8, AN-9, AN-66, AN-107)     | Ending a session at sign-out (`session/session.service.ts`)                   |
 | `better-auth/failed-callback.client.ts` | `FailedCallbackClient`: what a failed callback answers, rejects and tells the host (AN-16, AN-104, AN-105)   | Setting up the instance (`better-auth/better-auth.client.ts`)                 |
 
 ## Owned data
@@ -340,7 +344,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 | Concern                   | Answer                                                                                                                       |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Authorization             | None: the package says who is asking. Admin decides who may use the identity reads, and the API which operations are served. |
-| Untrusted input           | AN-8, AN-9, AN-18, AN-30, AN-41, AN-66, AN-74, AN-94, AN-99                                                                  |
+| Untrusted input           | AN-8, AN-9, AN-18, AN-30, AN-41, AN-66, AN-74, AN-94, AN-99, AN-106, AN-107                                                  |
 | Secrets and personal data | AN-22, AN-24, AN-43, AN-44, AN-50, AN-64, AN-80                                                                              |
 | Concurrent calls          | AN-29, AN-38                                                                                                                 |
 | Repetition and retry      | AN-13, AN-15, AN-27, AN-28                                                                                                   |
