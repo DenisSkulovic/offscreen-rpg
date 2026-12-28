@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import { findMembershipOffer } from '@offscreen/pricing';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { onTestFinished } from 'vitest';
@@ -131,20 +131,12 @@ function callBilling(
 
 function readRows({ owner }: TestDatabase) {
   return {
-    /** The account's operations of the kind, by state. */
-    listOperations: async (
-      userId: string,
-      kind: 'customer' | 'checkout' = 'checkout',
-    ) =>
+    /** The account's operations, by state. */
+    listOperations: async (userId: string) =>
       await owner
         .select()
         .from(billingOperation)
-        .where(
-          and(
-            eq(billingOperation.userId, userId),
-            eq(billingOperation.kind, kind),
-          ),
-        )
+        .where(eq(billingOperation.userId, userId))
         .orderBy(asc(billingOperation.state)),
     listMappings: async () =>
       await owner
@@ -179,12 +171,21 @@ function ageRows({ owner }: TestDatabase) {
     },
     ageOperations: async (
       userId: string,
-      age: { readonly createdAt?: SQL; readonly expiresAt?: SQL },
+      age: {
+        readonly createdAt?: SQL;
+        readonly updatedAt?: SQL;
+        readonly sessionReadAt?: SQL;
+        readonly expiresAt?: SQL;
+      },
     ) => {
       await owner
         .update(billingOperation)
         .set(age)
         .where(eq(billingOperation.userId, userId));
+    },
+    /** A Customer that an earlier payment linked. */
+    link: async (userId: string, stripeCustomerId: string) => {
+      await owner.insert(billingCustomer).values({ userId, stripeCustomerId });
     },
     ageCustomer: async (userId: string, syncedAt: SQL | null) => {
       await owner

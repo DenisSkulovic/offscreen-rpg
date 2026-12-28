@@ -1,20 +1,15 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import {
   billingCustomer,
   billingOperation,
 } from '../db/tables/billing.table.js';
-import type { Kind, Operation, OperationOutcome } from './checkout.types.js';
+import type { Operation, OperationOutcome } from './checkout.types.js';
 
 /** What a failed call records on its operation; `pending` leaves it in flight (BIL-8). */
 export interface FailureRecord {
   readonly state: 'pending' | 'failed' | 'abandoned';
   readonly errorCode: string | null;
-}
-
-export interface CustomerMapping {
-  readonly userId: string;
-  readonly customerId: string;
 }
 
 interface StateChange extends OperationOutcome {
@@ -26,8 +21,8 @@ interface StateChange extends OperationOutcome {
 const IN_FLIGHT: Operation['state'][] = ['pending', 'open'];
 
 /**
- * The account's one Stripe Customer (BIL-3) and the operations that create it and its
- * Checkout Sessions.
+ * The account's linked Stripe Customer (BIL-3) and the operations that create its Checkout
+ * Sessions.
  */
 export class CheckoutRepository {
   async findCustomerId(
@@ -49,11 +44,10 @@ export class CheckoutRepository {
     `);
   }
 
-  /** At most one is in flight for an account and kind (BIL-7). */
+  /** The account's checkout in flight; at most one is (BIL-7). */
   async findInFlight(
     db: Executor,
     userId: string,
-    kind: Kind,
   ): Promise<Operation | undefined> {
     const [operation] = await db
       .select()
@@ -61,22 +55,11 @@ export class CheckoutRepository {
       .where(
         and(
           eq(billingOperation.userId, userId),
-          eq(billingOperation.kind, kind),
+          eq(billingOperation.kind, 'checkout'),
           inArray(billingOperation.state, IN_FLIGHT),
         ),
       );
     return operation;
-  }
-
-  /** A mapping that already exists stays (BIL-3, BIL-43). */
-  async insertMapping(
-    tx: Tx,
-    { userId, customerId }: CustomerMapping,
-  ): Promise<void> {
-    await tx
-      .insert(billingCustomer)
-      .values({ userId, stripeCustomerId: customerId })
-      .onConflictDoNothing();
   }
 
   async insert(
@@ -107,12 +90,20 @@ export class CheckoutRepository {
     return moved.length > 0;
   }
 
-  /** The attempt's outcome is unknown: a still pending operation stays, its time and error are noted. */
-  async recordAttempt(
+  /** After a failed call: one whose outcome is unknown stays pending, its time noted (BIL-8). */
+  async recordFailure(
     db: Executor,
     id: string,
-    errorCode: string | null,
+    { state, errorCode }: FailureRecord,
   ): Promise<void> {
+    if (state !== 'pending') {
+      await this.setState(db, id, {
+        from: 'pending',
+        state,
+        ...(errorCode !== null && { errorCode }),
+      });
+      return;
+    }
     await db
       .update(billingOperation)
       .set({ errorCode, updatedAt: sql`now()` })
@@ -121,20 +112,26 @@ export class CheckoutRepository {
       );
   }
 
-  async recordFailure(
-    db: Executor,
-    id: string,
-    { state, errorCode }: FailureRecord,
-  ): Promise<void> {
-    if (state === 'pending') {
-      await this.recordAttempt(db, id, errorCode);
-      return;
-    }
-    await this.setState(db, id, {
-      from: 'pending',
-      state,
-      ...(errorCode !== null && { errorCode }),
-    });
+  /** Notes that the open session is read now, unless a call read it in the last 10 seconds. */
+  async claimSessionRead(db: Executor, id: string): Promise<boolean> {
+    const claimed = await db
+      .update(billingOperation)
+      .set({ sessionReadAt: sql`now()` })
+      .where(
+        and(
+          eq(billingOperation.id, id),
+          eq(billingOperation.state, 'open'),
+          or(
+            isNull(billingOperation.sessionReadAt),
+            lt(
+              billingOperation.sessionReadAt,
+              sql`now() - interval '10 seconds'`,
+            ),
+          ),
+        ),
+      )
+      .returning({ id: billingOperation.id });
+    return claimed.length > 0;
   }
 
   /** The id of the checkout operation that made the session. */

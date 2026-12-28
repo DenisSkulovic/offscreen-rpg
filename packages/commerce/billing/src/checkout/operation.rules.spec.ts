@@ -4,16 +4,16 @@ import { operationFailure, pendingOperation } from './operation.rules.js';
 
 const RETRY_LATER = { kind: 'retry_later' };
 
-test('BIL-45 BIL-55 BIL-129 a new operation is pending, with a key fixed by its id', () => {
+test('BIL-55 BIL-129 a new operation is pending, with a key fixed by its id', () => {
   const createdAt = new Date('2026-12-22T12:00:00Z');
-  const request = { customer: { metadata: { storyhand_user_id: 'user_1' } } };
+  const request = { checkout: { mode: 'subscription' as const } };
   const input = { id: 'op_1', userId: 'user_1', createdAt, request };
 
-  const operation = pendingOperation({ ...input, kind: 'customer' });
+  const operation = pendingOperation(input);
 
   expect(operation).toStrictEqual({
     ...input,
-    kind: 'customer',
+    kind: 'checkout',
     state: 'pending',
     idempotencyKey: 'storyhand-billing-op_1',
     updatedAt: createdAt,
@@ -29,7 +29,7 @@ test.each([
   ({ statusCode }) => {
     const error = makeStripeError({ rawType: 'api_error', statusCode });
 
-    expect(operationFailure('checkout', error)).toStrictEqual({
+    expect(operationFailure(error)).toStrictEqual({
       state: 'abandoned',
       errorCode: null,
       result: RETRY_LATER,
@@ -37,25 +37,13 @@ test.each([
   },
 );
 
-test('BIL-8 BIL-46 an api_error keeps a Customer create pending, and is noted on it', () => {
-  const error = makeStripeError({ rawType: 'api_error', statusCode: 500 });
-
-  expect(operationFailure('customer', error)).toStrictEqual({
-    state: 'pending',
-    errorCode: 'api_error',
-    result: RETRY_LATER,
-  });
-});
-
 test.each([
-  { kind: 'customer', error: new TypeError('fetch failed') },
-  { kind: 'checkout', error: new TypeError('fetch failed') },
-  { kind: 'customer', error: makeStripeError({ statusCode: 503 }) },
-  { kind: 'checkout', error: makeStripeError({ statusCode: 503 }) },
-] as const)(
-  'BIL-8 a $kind create whose outcome is unknown after "$error.message" stays pending',
-  ({ kind, error }) => {
-    expect(operationFailure(kind, error)).toStrictEqual({
+  { error: new TypeError('fetch failed') },
+  { error: makeStripeError({ statusCode: 503 }) },
+])(
+  'BIL-8 a create whose outcome is unknown after "$error.message" stays pending',
+  ({ error }) => {
+    expect(operationFailure(error)).toStrictEqual({
       state: 'pending',
       errorCode: null,
       result: RETRY_LATER,
@@ -63,16 +51,13 @@ test.each([
   },
 );
 
-test.each([{ kind: 'customer' }, { kind: 'checkout' }] as const)(
-  "BIL-66 BIL-67 any other error fails a $kind create with Stripe's code",
-  ({ kind }) => {
-    const code = 'parameter_missing';
-    const error = makeStripeError({ statusCode: 400, code });
+test("BIL-66 BIL-67 any other error fails a create with Stripe's code", () => {
+  const code = 'parameter_missing';
+  const error = makeStripeError({ statusCode: 400, code });
 
-    expect(operationFailure(kind, error)).toStrictEqual({
-      state: 'failed',
-      errorCode: code,
-      result: { kind: 'failed', code },
-    });
-  },
-);
+  expect(operationFailure(error)).toStrictEqual({
+    state: 'failed',
+    errorCode: code,
+    result: { kind: 'failed', code },
+  });
+});

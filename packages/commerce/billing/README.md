@@ -10,12 +10,13 @@
 startCheckout ─► billing_operation (key + exact request, committed) ─► Stripe create ─► operation open, URL
 Stripe webhook ─► receiveEvent: verify signature on raw bytes ─► billing_event (committed) ─► 200
                └► processEvent: claim ─► re-read object from Stripe ─► billing_subscription / billing_invoice
-refreshAccount ─► list the Customer's subscriptions from Stripe ─► same projection
+refreshAccount ─► list the Customer's subscriptions, or before there is one read the open session ─► same projection
 reconcileBilling ─► list the events Stripe could not deliver ─► billing_event ─► processEvent
 readBilling ─► projection only
 ```
 
-- **Idempotency.** Every create that can lose its response (Customer, Checkout Session) is a `billing_operation` row whose key, `storyhand-billing-<operation id>`, and exact request are committed before the first send. A retry replays both. A Customer operation is replayed for 23 hours (Stripe keeps keys at least 24); after that Billing searches Stripe for the Customer by `storyhand_user_id`. A checkout operation is replayed for 25 minutes, then abandoned. Stripe saves a server error (`api_error`) under the key like any result, so replaying it is pointless: a checkout is abandoned at once and a Customer is searched for, with "not found" trusted only 5 minutes later because search lags. Only `startCheckout` starts a Customer operation or sends a pending one again.
+- **Idempotency.** A Checkout Session create is a `billing_operation` row whose key, `storyhand-billing-<operation id>`, and exact request are committed before the first send. A retry replays both, for 25 minutes; then the operation is abandoned. Stripe saves a server error (`api_error`) under the key like any result, so such a checkout is abandoned at once.
+- **The Customer.** Billing creates none. Checkout makes one when the person pays, and Billing links it to the account from `storyhand_user_id` on the subscription. A payment on another Customer takes the link over while the linked one has no subscription; otherwise the checkout stays open and the event records `unmapped_customer`.
 - **One in flight.** A partial unique index allows one pending or open operation per account and kind, and an advisory lock per account serializes their creation, so concurrent submits share one key and one session.
 - **Ordering.** A projection write carries a ticket from `billing_sync_ticket`, taken before its Stripe read, and never replaces a row with a higher ticket.
 - **No Stripe call inside a transaction.** Each step commits the intent, calls Stripe, then commits the outcome.

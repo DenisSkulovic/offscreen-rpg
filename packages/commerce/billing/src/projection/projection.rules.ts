@@ -46,6 +46,19 @@ export function projectionOwner(
     : { userId: mappedUserId };
 }
 
+/** The link a subscription asks for, if it may make one: never a live-mode one (BIL-186, BIL-187). */
+export function linkClaim(subscription: {
+  readonly livemode: boolean;
+  readonly customer: string | { readonly id: string } | null;
+  readonly metadata?: Stripe.Metadata | null;
+}): { readonly userId: string; readonly customerId: string } | undefined {
+  const userId = subscription.metadata?.storyhand_user_id;
+  const customerId = idOf(subscription.customer);
+  return subscription.livemode || userId === undefined || customerId === null
+    ? undefined
+    : { userId, customerId };
+}
+
 /** What a failed read of the offer's Price is thrown as: a missing one is no missing object of an event (BIL-158). */
 export function offerPriceError(error: unknown): unknown {
   return isMissing(error)

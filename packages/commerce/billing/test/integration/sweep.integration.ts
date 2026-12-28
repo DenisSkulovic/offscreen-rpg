@@ -133,6 +133,7 @@ test('BIL-161 a message that came to the webhook and is listed too is stored and
 test('BIL-121 BIL-154 a message that always fails does not hold up the others', async () => {
   const world = await openWorld();
   const { userId, subscription } = await world.subscribe();
+  await world.link(userId, subscription.customer);
   // Its subscription is at another Price, whose product the key may never read.
   const other = world.fake.subscription({
     customer: subscription.customer,

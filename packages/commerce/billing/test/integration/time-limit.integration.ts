@@ -6,7 +6,6 @@ import { PRICE, RETURN_URL } from '../fixtures/facts.js';
 import { must } from '../fixtures/must.js';
 import { cutOff, SlowStripe } from '../fixtures/slow-stripe.js';
 
-const CUSTOMERS = '/v1/customers';
 const SESSIONS = '/v1/checkout/sessions';
 const SUBSCRIPTIONS = '/v1/subscriptions';
 const MANNERS = [
@@ -24,7 +23,7 @@ test.each(MANNERS)(
   'BIL-175 BIL-60 startCheckout ends after 10 seconds when Stripe $manner',
   async ({ manner }) => {
     const { world, stripe } = await setup();
-    const slow = stripe.slow(CUSTOMERS, manner);
+    const slow = stripe.slow(SESSIONS, manner);
 
     const cut = await cutOff(slow.taken, () => world.startCheckout(newUser()));
 
@@ -41,6 +40,7 @@ test.each(MANNERS)(
   async ({ manner }) => {
     const { world, stripe } = await setup();
     const userId = newUser();
+    await world.link(userId, `cus_${userId}`);
     await world.redirect(userId);
     const slow = stripe.slow('/v1/billing_portal', manner);
 
@@ -61,6 +61,7 @@ test.each(MANNERS)(
   async ({ manner }) => {
     const { world, stripe } = await setup();
     const userId = newUser();
+    await world.link(userId, 'cus_linked');
     await world.redirect(userId);
     const slow = stripe.slow(SUBSCRIPTIONS, manner);
 
@@ -76,16 +77,13 @@ test.each(MANNERS)(
   },
 );
 
-test.each([
-  { step: 'the Customer is created', prefix: CUSTOMERS },
-  { step: 'the session is created', prefix: SESSIONS },
-  { step: 'the subscriptions are listed', prefix: SUBSCRIPTIONS },
-])(
-  'BIL-176 BIL-8 BIL-171 after a cut-off while $step, the next press gives one Customer, one page and one subscription',
+test.each([{ step: 'the session is created', prefix: SESSIONS }])(
+  'BIL-176 BIL-8 BIL-171 after a cut-off while $step, the next press gives one page and one subscription',
   async ({ prefix }) => {
     const { world, stripe } = await setup();
     const { fake } = world;
     const userId = newUser();
+    await world.link(userId, `cus_${userId}`);
     const slow = stripe.slow(prefix);
     const cut = await cutOff(slow.taken, () => world.startCheckout(userId));
 
@@ -93,11 +91,10 @@ test.each([
 
     fake.completeCheckout(sessionId(url), { priceId: PRICE });
     expect(cut.answer).toStrictEqual({ kind: 'retry_later' });
-    expect(fake.customers.size).toBe(1);
     expect(fake.sessions.size).toBe(1);
     expect(fake.subscriptions.size).toBe(1);
     const creates = fake.requests.filter(({ method }) => method === 'POST');
-    expect(new Set(creates.map(({ key }) => key)).size).toBe(2);
+    expect(new Set(creates.map(({ key }) => key)).size).toBe(1);
     expect(await world.listOperations(userId)).toMatchObject([
       { state: 'open', url, idempotencyKey: must(creates.at(-1)?.key) },
     ]);

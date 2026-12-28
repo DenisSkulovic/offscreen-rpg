@@ -3,20 +3,18 @@ import {
   errorCode,
   isAmbiguous,
   isSavedServerError,
-  SAVED_SERVER_ERROR,
 } from '../stripe/stripe-error.rules.js';
 import type { Failure } from '../stripe/stripe-error.rules.js';
-import type { Kind } from './checkout.types.js';
 
 export interface NewOperation {
   readonly id: string;
   readonly userId: string;
-  readonly kind: Kind;
   readonly createdAt: Date;
   readonly request: OperationRequest;
 }
 
 export interface PendingOperation extends NewOperation {
+  readonly kind: 'checkout';
   readonly state: 'pending';
   readonly idempotencyKey: string;
   readonly updatedAt: Date;
@@ -31,11 +29,12 @@ export interface OperationFailure {
 
 /**
  * A new operation's row. Its idempotency key is derived from its id, so it is fixed the
- * moment the row commits (BIL-45, BIL-55, BIL-129).
+ * moment the row commits (BIL-55, BIL-129).
  */
 export function pendingOperation(input: NewOperation): PendingOperation {
   return {
     ...input,
+    kind: 'checkout',
     state: 'pending',
     idempotencyKey: `storyhand-billing-${input.id}`,
     updatedAt: input.createdAt,
@@ -44,22 +43,17 @@ export function pendingOperation(input: NewOperation): PendingOperation {
 
 /**
  * An operation whose outcome is unknown stays pending for a replay with the same key (BIL-8),
- * except a checkout whose server error Stripe saved under that key (BIL-62). Anything else is
- * Stripe's final refusal (BIL-66).
+ * except one whose server error Stripe saved under that key (BIL-62). Anything else is Stripe's
+ * final refusal (BIL-66).
  */
-export function operationFailure(kind: Kind, error: unknown): OperationFailure {
-  const saved = isSavedServerError(error);
+export function operationFailure(error: unknown): OperationFailure {
   const result = { kind: 'retry_later' } as const;
-  if (saved && kind === 'checkout') {
+  if (isSavedServerError(error)) {
     // Replaying the key would return the same error; the session, if any, was never handed out.
     return { state: 'abandoned', errorCode: null, result };
   }
   if (isAmbiguous(error)) {
-    return {
-      state: 'pending',
-      errorCode: saved ? SAVED_SERVER_ERROR : null,
-      result,
-    };
+    return { state: 'pending', errorCode: null, result };
   }
   const code = errorCode(error);
   return {

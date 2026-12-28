@@ -12,9 +12,9 @@ interface StripeFailure {
 
 /**
  * A server error Stripe answered, rather than a lost connection. Stripe saves it under the
- * idempotency key and replays it unchanged, so replaying the key cannot help (BIL-46, BIL-62).
+ * idempotency key and replays it unchanged, so replaying the key cannot help (BIL-62).
  */
-export const SAVED_SERVER_ERROR = 'api_error';
+const SAVED_SERVER_ERROR = 'api_error';
 
 /** A Stripe SDK error, recognized by its `type` (the SDK's class name), not by class identity. */
 export function stripeFailure(error: unknown): StripeFailure | undefined {

@@ -80,7 +80,7 @@ export class MembershipService {
   private async confirmAccount(userId: string): Promise<BillingView> {
     const customer = await this.checkout.findCustomerId(userId);
     if (customer === undefined) {
-      return await this.readBilling(userId);
+      return await this.confirmFirstPayment(userId);
     }
     const syncedAt = await this.projection.findSyncedAt(userId);
     const checkout = await this.checkout.findCheckoutInFlight(userId);
@@ -91,6 +91,43 @@ export class MembershipService {
       !isRecentlySynced({ syncedAt, checkoutOpenedAt }, this.clock()) &&
       !(await this.syncFromStripe(customer, checkout));
     return { ...(await this.readBilling(userId)), unconfirmed };
+  }
+
+  /**
+   * Without a Customer there is nothing to list: the checkout in flight tells whether it was
+   * paid (BIL-107, BIL-190, BIL-191).
+   */
+  private async confirmFirstPayment(userId: string): Promise<BillingView> {
+    const checkout = await this.checkout.findCheckoutInFlight(userId);
+    const unconfirmed =
+      checkout !== undefined && !(await this.confirmCheckout(checkout));
+    return { ...(await this.readBilling(userId)), unconfirmed };
+  }
+
+  /** Whether the view is confirmed: a pending checkout was never shown to anyone (BIL-169). */
+  private async confirmCheckout(checkout: Operation): Promise<boolean> {
+    if (checkout.state === 'pending') {
+      await this.stripe.withinTimeLimit(SETTLE_LIMIT_MS, async () => {
+        await this.trySettling(checkout);
+      });
+      return true;
+    }
+    try {
+      if (!(await this.checkout.claimSessionRead(checkout))) {
+        return false;
+      }
+      const failed = await this.checkout.confirmSession(checkout);
+      if (failed !== undefined) {
+        this.warnNotRefreshed(failed);
+      }
+      return failed === undefined;
+    } catch (error) {
+      this.warnNotRefreshed(errorCode(error));
+      if (stripeFailure(error) === undefined) {
+        throw error;
+      }
+      return false;
+    }
   }
 
   /**

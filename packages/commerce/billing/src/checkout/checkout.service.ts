@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type Stripe from 'stripe';
-import type { Db, Tx } from '@offscreen/db';
+import type { Db } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
-import type { OperationRequest } from '../db/tables/billing.table.js';
 import type { ProjectionService } from '../projection/projection.service.js';
 import {
   isMissing,
@@ -14,6 +13,7 @@ import { PERSON_LIMIT_MS } from '../stripe/stripe.client.js';
 import type { BillingStripeClient } from '../stripe/stripe.client.js';
 import type { CheckoutRepository } from './checkout.repository.js';
 import {
+  checkoutFailure,
   checkoutRequest,
   createdSession,
   decideCheckoutStep,
@@ -28,27 +28,11 @@ import type {
   AppliedSession,
   CheckoutInput,
   CheckoutResult,
-  CustomerResult,
   ExpiredSession,
-  Kind,
   Operation,
   PortalResult,
-  UnsettledCustomer,
 } from './checkout.types.js';
-import {
-  customerNotFound,
-  decideCustomerStep,
-  ownCustomer,
-} from './customer.rules.js';
 import { operationFailure, pendingOperation } from './operation.rules.js';
-
-/** How a new operation is made, once nothing is in flight. */
-interface OperationPlan {
-  readonly userId: string;
-  readonly kind: Kind;
-  readonly isNeedless: (tx: Tx) => Promise<boolean>;
-  readonly toRequest: (createdAt: Date) => OperationRequest;
-}
 
 /** Each round looks at the account once (BIL-136). */
 const MAX_ROUNDS = 3;
@@ -89,50 +73,7 @@ export class CheckoutService {
   }
 
   async findCheckoutInFlight(userId: string): Promise<Operation | undefined> {
-    return await this.records.findInFlight(this.db, userId, 'checkout');
-  }
-
-  /** The account's one Customer, created with only our user id when it has none (BIL-3, BIL-44, BIL-150). */
-  async ensureCustomer(userId: string): Promise<CustomerResult> {
-    const mapped = await this.findCustomerId(userId);
-    if (mapped !== undefined) {
-      return { kind: 'customer', customerId: mapped };
-    }
-    const operation = await this.findOrCreateOperation({
-      userId,
-      kind: 'customer',
-      isNeedless: async (tx) =>
-        (await this.records.findCustomerId(tx, userId)) !== undefined,
-      toRequest: () => ({
-        customer: { metadata: { storyhand_user_id: userId } },
-      }),
-    });
-    if (operation === undefined) {
-      return await this.ensureCustomer(userId);
-    }
-    const resumed = await this.resumeCustomer(operation);
-    switch (resumed.kind) {
-      // Only a caller that needs a Customer starts a new operation after an abandoned one (BIL-50).
-      case 'abandoned':
-        return await this.ensureCustomer(userId);
-      case 'awaiting_search':
-        return { kind: 'retry_later' };
-      case 'customer':
-      case 'failed':
-      case 'retry_later':
-        return resumed;
-    }
-  }
-
-  /** Replays a pending Customer create with its key, or searches; never starts another operation (BIL-4, BIL-46 to BIL-50, BIL-151). */
-  async resumeCustomer(
-    operation: Operation,
-  ): Promise<CustomerResult | UnsettledCustomer> {
-    const { request } = operation;
-    return decideCustomerStep(operation, this.clock()) === 'replay' &&
-      'customer' in request
-      ? await this.sendCustomer(operation, request.customer)
-      : await this.searchCustomer(operation);
+    return await this.records.findInFlight(this.db, userId);
   }
 
   /**
@@ -160,6 +101,20 @@ export class CheckoutService {
     }
   }
 
+  /** Whether this call reads the session: of those that meet, one does (BIL-191, BIL-194). */
+  async claimSessionRead(operation: Operation): Promise<boolean> {
+    return await this.records.claimSessionRead(this.db, operation.id);
+  }
+
+  /**
+   * Reads the session of an open checkout however far from its expiry, and applies it (BIL-190).
+   * Answers with the code of a failure.
+   */
+  async confirmSession(operation: Operation): Promise<string | undefined> {
+    const resolved = await this.resolveSession(operation);
+    return resolved.kind === 'expired' ? undefined : checkoutFailure(resolved);
+  }
+
   /** What a Checkout Session read from Stripe does to its operation in flight (BIL-20, BIL-68, BIL-91, BIL-92, BIL-146). */
   async applySession(
     session: Stripe.Checkout.Session,
@@ -176,8 +131,10 @@ export class CheckoutService {
       subscriptionId === null
         ? 'synced'
         : await this.syncPaid(subscriptionId, operationId);
-    // Only now: once the operation leaves flight, the subscription must already refuse a new one (BIL-173).
-    await this.settleSession(operationId, settled);
+    // Only now, and only once projected: out of flight, the subscription must refuse a new one (BIL-173).
+    if (outcome === 'synced') {
+      await this.settleSession(operationId, settled);
+    }
     return { state, outcome };
   }
 
@@ -221,10 +178,6 @@ export class CheckoutService {
   }
 
   private async reachCheckout(input: CheckoutInput): Promise<CheckoutResult> {
-    const customer = await this.ensureCustomer(input.userId);
-    if (customer.kind !== 'customer') {
-      return customer;
-    }
     for (let round = 0; round < MAX_ROUNDS; round += 1) {
       if (await this.projection.hasUnendedSubscription(this.db, input.userId)) {
         return ALREADY_SUBSCRIBED;
@@ -232,7 +185,7 @@ export class CheckoutService {
       const operation = await this.findCheckoutInFlight(input.userId);
       const result =
         operation === undefined
-          ? await this.createCheckout(input, customer.customerId)
+          ? await this.createCheckout(input)
           : await this.settleForStart(operation);
       if (result !== 'settled') {
         return result;
@@ -282,20 +235,36 @@ export class CheckoutService {
     }
   }
 
-  /** Under the account lock: the one in flight, else a new one unless none is needed (BIL-7, BIL-45, BIL-55). */
-  private async findOrCreateOperation({
-    userId,
-    kind,
-    isNeedless,
-    toRequest,
-  }: OperationPlan): Promise<Operation | undefined> {
+  /** Nothing in flight: ask Stripe first, so a subscription whose events lag still refuses (BIL-57). */
+  private async createCheckout(
+    input: CheckoutInput,
+  ): Promise<CheckoutResult | 'settled'> {
+    const customerId = await this.findCustomerId(input.userId);
+    if (customerId !== undefined) {
+      try {
+        await this.projection.syncCustomer(customerId);
+      } catch (error) {
+        return toFailure(error);
+      }
+    }
+    const operation = await this.findOrCreateCheckout(input, customerId);
+    return operation === undefined
+      ? ALREADY_SUBSCRIBED
+      : await this.sendCheckout(operation);
+  }
+
+  /** Under the account lock: the one in flight, else a new one unless none is needed (BIL-7, BIL-55). */
+  private async findOrCreateCheckout(
+    { userId, returnUrl }: CheckoutInput,
+    customerId: string | undefined,
+  ): Promise<Operation | undefined> {
     return await this.db.transaction(async (tx) => {
       await this.records.lockAccount(tx, userId);
-      const existing = await this.records.findInFlight(tx, userId, kind);
+      const existing = await this.records.findInFlight(tx, userId);
       if (existing !== undefined) {
         return existing;
       }
-      if (await isNeedless(tx)) {
+      if (await this.projection.hasUnendedSubscription(tx, userId)) {
         return undefined;
       }
       // Whole seconds, because Stripe's expiry has no smaller part (BIL-54).
@@ -307,126 +276,19 @@ export class CheckoutService {
         pendingOperation({
           id: randomUUID(),
           userId,
-          kind,
           createdAt,
-          request: toRequest(createdAt),
+          request: {
+            checkout: checkoutRequest({
+              userId,
+              returnUrl,
+              customerId,
+              priceId: this.projection.offerPriceId,
+              createdAt,
+            }),
+          },
         }),
       );
     });
-  }
-
-  private async sendCustomer(
-    operation: Operation,
-    request: Stripe.CustomerCreateParams,
-  ): Promise<CustomerResult> {
-    let created: Stripe.Customer;
-    try {
-      created = await this.stripe.createCustomer(
-        request,
-        operation.idempotencyKey,
-      );
-    } catch (error) {
-      return await this.recordFailure(operation, error);
-    }
-    return await this.recordCustomer(operation, created);
-  }
-
-  private async searchCustomer(
-    operation: Operation,
-  ): Promise<CustomerResult | UnsettledCustomer> {
-    const { id, userId, errorCode } = operation;
-    let found: Stripe.Customer | undefined;
-    try {
-      const result = await this.stripe.searchCustomersByUser(userId);
-      found = ownCustomer(result, userId);
-    } catch (error) {
-      // The create's saved error is kept, so that the create is not sent again (BIL-142).
-      await this.records.recordAttempt(this.db, id, errorCode);
-      return toFailure(error);
-    }
-    if (found !== undefined) {
-      return await this.recordCustomer(operation, found);
-    }
-    const kind = customerNotFound(operation, this.clock());
-    if (kind === 'abandoned') {
-      await this.records.setState(this.db, id, {
-        from: 'pending',
-        state: 'abandoned',
-      });
-    }
-    return { kind };
-  }
-
-  /** Only a test-mode Customer is mapped (BIL-134). */
-  private async recordCustomer(
-    operation: Operation,
-    customer: Stripe.Customer,
-  ): Promise<CustomerResult> {
-    if (customer.livemode) {
-      await this.records.setState(this.db, operation.id, {
-        from: 'pending',
-        state: 'failed',
-        errorCode: 'livemode_refused',
-      });
-      return { kind: 'failed', code: 'livemode_refused' };
-    }
-    return await this.mapCustomer(operation, customer.id);
-  }
-
-  /** The mapping that holds is the account's Customer, whichever resume wrote it first (BIL-3, BIL-47). */
-  private async mapCustomer(
-    { id, userId }: Operation,
-    customerId: string,
-  ): Promise<CustomerResult> {
-    return await this.db.transaction(async (tx) => {
-      await this.records.insertMapping(tx, { userId, customerId });
-      const mapped = await this.records.findCustomerId(tx, userId);
-      if (mapped === undefined) {
-        const code = 'customer_of_another_account';
-        await this.records.setState(tx, id, {
-          from: 'pending',
-          state: 'failed',
-          errorCode: code,
-        });
-        return { kind: 'failed', code };
-      }
-      await this.records.setState(tx, id, {
-        from: 'pending',
-        state: 'succeeded',
-        stripeObjectId: customerId,
-      });
-      return { kind: 'customer', customerId: mapped };
-    });
-  }
-
-  /** Nothing in flight: ask Stripe first, so a subscription whose events lag still refuses (BIL-57). */
-  private async createCheckout(
-    input: CheckoutInput,
-    customerId: string,
-  ): Promise<CheckoutResult | 'settled'> {
-    try {
-      await this.projection.syncCustomer(customerId);
-    } catch (error) {
-      return toFailure(error);
-    }
-    const { userId, returnUrl } = input;
-    const created = await this.findOrCreateOperation({
-      userId,
-      kind: 'checkout',
-      isNeedless: (tx) => this.projection.hasUnendedSubscription(tx, userId),
-      toRequest: (createdAt) => ({
-        checkout: checkoutRequest({
-          userId,
-          returnUrl,
-          customerId,
-          priceId: this.projection.offerPriceId,
-          createdAt,
-        }),
-      }),
-    });
-    return created === undefined
-      ? ALREADY_SUBSCRIBED
-      : await this.sendCheckout(created);
   }
 
   /**
@@ -436,9 +298,6 @@ export class CheckoutService {
   private async sendCheckout(
     operation: Operation,
   ): Promise<CheckoutResult | 'settled'> {
-    if (!('checkout' in operation.request)) {
-      throw new Error('not a checkout operation');
-    }
     const request = operation.request.checkout;
     let session: Stripe.Checkout.Session;
     try {
@@ -462,7 +321,7 @@ export class CheckoutService {
     operation: Operation,
     error: unknown,
   ): Promise<Failure> {
-    const failure = operationFailure(operation.kind, error);
+    const failure = operationFailure(error);
     await this.records.recordFailure(this.db, operation.id, failure);
     return failure.result;
   }

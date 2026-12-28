@@ -10,6 +10,11 @@ import { ENDED_STATUSES } from './projection.types.js';
 export type SubscriptionRow = typeof billingSubscription.$inferSelect;
 export type InvoiceRow = typeof billingInvoice.$inferSelect;
 
+export interface CustomerLink {
+  readonly userId: string;
+  readonly customerId: string;
+}
+
 export interface InvoiceKey {
   readonly userId: string;
   readonly invoiceId: string;
@@ -109,6 +114,84 @@ export class ProjectionRepository {
       .from(billingCustomer)
       .where(eq(billingCustomer.stripeCustomerId, customerId));
     return row?.userId;
+  }
+
+  /**
+   * Links the Customer to an account that has started a checkout; a link that exists stays
+   * (BIL-3, BIL-43, BIL-186, BIL-188).
+   */
+  async linkCustomer(
+    db: Executor,
+    { userId, customerId }: CustomerLink,
+  ): Promise<void> {
+    await db.execute(sql`
+      INSERT INTO
+        billing_customer (user_id, stripe_customer_id)
+      SELECT
+        ${userId},
+        ${customerId}
+      WHERE
+        EXISTS (
+          SELECT
+          FROM
+            billing_operation
+          WHERE
+            user_id = ${userId}
+            AND kind = 'checkout'
+        )
+      ON CONFLICT DO NOTHING
+    `);
+  }
+
+  async findCustomerId(
+    db: Executor,
+    userId: string,
+  ): Promise<string | undefined> {
+    const [row] = await db
+      .select({ id: billingCustomer.stripeCustomerId })
+      .from(billingCustomer)
+      .where(eq(billingCustomer.userId, userId));
+    return row?.id;
+  }
+
+  /**
+   * Moves the account's link, only while its Customer has no subscription at all and the new one
+   * is linked to no account (BIL-188, BIL-192). The new one was never listed (BIL-108).
+   */
+  async moveLink(
+    db: Executor,
+    { userId, customerId }: CustomerLink,
+  ): Promise<void> {
+    await db.execute(sql`
+      UPDATE billing_customer AS linked
+      SET
+        stripe_customer_id = ${customerId},
+        synced_at = NULL
+      WHERE
+        linked.user_id = ${userId}
+        AND EXISTS (
+          SELECT
+          FROM
+            billing_operation
+          WHERE
+            user_id = ${userId}
+            AND kind = 'checkout'
+        )
+        AND NOT EXISTS (
+          SELECT
+          FROM
+            billing_subscription
+          WHERE
+            stripe_customer_id = linked.stripe_customer_id
+        )
+        AND NOT EXISTS (
+          SELECT
+          FROM
+            billing_customer
+          WHERE
+            stripe_customer_id = ${customerId}
+        )
+    `);
   }
 
   async findSyncedAt(db: Executor, userId: string): Promise<Date | undefined> {

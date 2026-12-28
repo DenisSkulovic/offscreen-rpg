@@ -27,10 +27,10 @@ type StripeObject = Record<string, unknown>;
 interface Subscription extends StripeObject {
   status: string;
   cancel_at_period_end: boolean;
+  metadata: Record<string, string>;
 }
 
 interface FakeStripe {
-  readonly customers: ReadonlyMap<string, StripeObject>;
   readonly sessions: ReadonlyMap<string, StripeObject>;
   readonly subscriptions: ReadonlyMap<string, Subscription>;
   completeCheckout(sessionId: string, input: { priceId: string }): Subscription;
@@ -44,7 +44,6 @@ interface FakeStripe {
 
 interface BillingFixture {
   readonly FakeStripe: new () => FakeStripe;
-  readonly ownerOf: (customer: StripeObject) => unknown;
 }
 
 const portalSchema = z.object({
@@ -65,7 +64,7 @@ class StripeStandIn {
   private readonly portals = new Map<string, z.infer<typeof portalSchema>>();
 
   constructor(
-    private readonly fixture: BillingFixture,
+    fixture: BillingFixture,
     private readonly origin: string,
     private readonly webhook: string,
   ) {
@@ -124,28 +123,30 @@ class StripeStandIn {
 
   /** The membership ends with its period; the person is still on Stripe's page. */
   private async cancel(id: string): Promise<string> {
-    const subscription = this.subscriptionOf(this.portals.get(id)?.customer);
+    const managed = this.portals.get(id)?.customer;
+    const subscription = this.findSubscription(
+      ({ customer }) => customer === managed,
+    );
     subscription.cancel_at_period_end = true;
     await this.notify('customer.subscription.updated', subscription);
     return link(this.portals.get(id)?.return_url);
   }
 
   private async failRenewal(userId: string): Promise<string> {
-    const customer = [...this.stripe.customers.values()].find(
-      (candidate) => this.fixture.ownerOf(candidate) === userId,
+    const subscription = this.findSubscription(
+      ({ metadata }) => metadata.storyhand_user_id === userId,
     );
-    const subscription = this.subscriptionOf(customer?.id);
     subscription.status = 'past_due';
     await this.notify('customer.subscription.updated', subscription);
     return '';
   }
 
-  private subscriptionOf(customer: unknown): Subscription {
-    const found = [...this.stripe.subscriptions.values()].find(
-      (candidate) => candidate.customer === customer,
-    );
+  private findSubscription(
+    isWanted: (subscription: Subscription) => boolean,
+  ): Subscription {
+    const found = [...this.stripe.subscriptions.values()].find(isWanted);
     if (!found) {
-      throw new Error(`no subscription of ${String(customer)}`);
+      throw new Error('no such subscription');
     }
     return found;
   }
@@ -173,7 +174,7 @@ export async function startStripe(
   const fixture = await loadFrom<BillingFixture>(
     BILLING,
     './build/test/fixtures/fake-stripe.js',
-    ['FakeStripe', 'ownerOf'],
+    ['FakeStripe'],
   );
   const stripe = new StripeStandIn(
     fixture,

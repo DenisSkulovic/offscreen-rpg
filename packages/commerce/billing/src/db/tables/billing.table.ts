@@ -16,10 +16,13 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-/** Which Stripe create an operation sends, with its exact parameters (BIL-45, BIL-55). */
-export type OperationRequest =
-  | { readonly customer: Stripe.CustomerCreateParams }
-  | { readonly checkout: Stripe.Checkout.SessionCreateParams };
+/**
+ * The Checkout Session create an operation sends, with its exact parameters (BIL-55). Rows of the
+ * kind 'customer' from an earlier build hold another shape; nothing reads them.
+ */
+export interface OperationRequest {
+  readonly checkout: Stripe.Checkout.SessionCreateParams;
+}
 
 /** Orders projection writes: a sync that started earlier never overwrites a later one (BIL-18). */
 export const billingSyncTicket = pgSequence('billing_sync_ticket');
@@ -40,7 +43,7 @@ export const billingCustomer = pgTable(
 
 /**
  * One Stripe mutation whose outcome can be lost, committed with its key and exact request
- * before it is sent (BIL-45, BIL-55). At most one in flight per account and kind (BIL-7).
+ * before it is sent (BIL-55). At most one in flight per account and kind (BIL-7).
  */
 export const billingOperation = pgTable(
   'billing_operation',
@@ -57,7 +60,9 @@ export const billingOperation = pgTable(
     stripeObjectId: text('stripe_object_id'),
     url: text('url'),
     expiresAt: ts('expires_at'),
-    /** Stripe's code for a failed operation; `api_error` on a pending one means its key holds a saved server error (BIL-46). */
+    /** When a refresh last read its session from Stripe (BIL-191). */
+    sessionReadAt: ts('session_read_at'),
+    /** Stripe's code for a failed operation; `api_error` on a pending one is left by an earlier build. */
     errorCode: text('error_code'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),

@@ -26,7 +26,7 @@ test('BIL-51 the configured Price is the one a checkout sells', async () => {
     ticket,
     synced,
     lock,
-    stored(operationRow('checkout')),
+    stored(operationRow()),
     moves('open', 'cs_test_1'),
   ]);
   const offer = must(

@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { AT, CUSTOMER, SECRET, USER } from '../../test/fixtures/facts.js';
+import { AT, CUSTOMER, SECRET } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { watch } from '../../test/fixtures/watch.js';
 import { BillingStripeClient } from './stripe.client.js';
@@ -93,38 +93,19 @@ test("BIL-77 a signature older than Stripe's five minutes is refused", () => {
   );
 });
 
-test('BIL-45 BIL-55 a create is sent with the given key and request', async () => {
+test('BIL-55 a create is sent with the given key and request', async () => {
   const { billingStripeClient, fake } = setup();
 
-  await billingStripeClient.createCustomer(
-    { metadata: { storyhand_user_id: USER } },
-    'key_1',
-  );
   await billingStripeClient.createCheckoutSession(
     { customer: CUSTOMER, expires_at: SIGNED_AT + 3600 },
     'key_2',
   );
 
   expect(fake.requests).toStrictEqual([
-    { method: 'POST', path: '/v1/customers', key: 'key_1' },
     { method: 'POST', path: '/v1/checkout/sessions', key: 'key_2' },
   ]);
   expect(fake.sent).toStrictEqual([
-    { 'metadata[storyhand_user_id]': USER },
     { customer: CUSTOMER, expires_at: '1797944400' },
-  ]);
-});
-
-test('BIL-46 the search is for the account as one quoted value, whatever it holds', async () => {
-  const { billingStripeClient, fake } = setup();
-
-  await billingStripeClient.searchCustomersByUser("a'b\\c");
-
-  expect(fake.requests).toStrictEqual([
-    { method: 'GET', path: '/v1/customers/search', key: undefined },
-  ]);
-  expect(fake.sent).toStrictEqual([
-    { query: "metadata['storyhand_user_id']:'a\\'b\\\\c'" },
   ]);
 });
 

@@ -13,6 +13,10 @@ import {
   USER,
 } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
+import {
+  INVOICE_OF_FIRST_PAYMENT,
+  LINK_MOVES,
+} from '../../test/fixtures/first-payment-cases.js';
 import { ProjectionRepository } from './projection.repository.js';
 import { ProjectionService } from './projection.service.js';
 
@@ -142,8 +146,8 @@ test('BIL-16 BIL-145 a subscription Stripe has not invoiced yet is written witho
 test('BIL-17 a subscription and an invoice of an unmapped Customer are not projected', async () => {
   const { projectionService, paths } = setup(
     [
-      { ...ticket, times: 2 },
-      { ...owner(null), times: 2 },
+      { ...ticket, times: 3 },
+      { ...owner(null), times: 3 },
     ],
     makeStripe(),
   );
@@ -157,12 +161,38 @@ test('BIL-17 a subscription and an invoice of an unmapped Customer are not proje
   expect(paths()).toStrictEqual([
     '/v1/subscriptions/sub_1',
     '/v1/invoices/in_2',
+    '/v1/subscriptions/sub_1',
   ]);
 });
 
+test('BIL-186 BIL-189 the invoice of a first payment is projected once its subscription has linked the Customer', async () => {
+  const fake = makeStripe({ metadata: { storyhand_user_id: USER } });
+  const { projectionService } = setup(INVOICE_OF_FIRST_PAYMENT, fake);
+
+  const outcome = await projectionService.syncInvoice('in_2');
+
+  expect(outcome).toBe('synced');
+});
+
+test.each(LINK_MOVES)(
+  'BIL-192 BIL-193 with a subscription that is $subscription the link $link',
+  async ({ subscription: status, facts, outcome, asked }) => {
+    const fake = makeStripe({ status, metadata: { storyhand_user_id: USER } });
+    const { projectionService, paths } = setup(facts, fake);
+
+    const result = await projectionService.syncSubscription('sub_1');
+
+    expect(result).toBe(outcome);
+    expect(paths()).toStrictEqual(asked);
+  },
+);
+
 test('BIL-17 an invoice that names no Customer is not projected', async () => {
   const fake = makeStripe();
-  Object.assign(fake.invoices.get('in_2') ?? {}, { customer: null });
+  Object.assign(fake.invoices.get('in_2') ?? {}, {
+    customer: null,
+    parent: null,
+  });
   const { projectionService } = setup([ticket], fake);
 
   const outcome = await projectionService.syncInvoice('in_2');

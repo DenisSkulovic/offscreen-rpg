@@ -1,0 +1,1 @@
+ALTER TABLE "billing_operation" ADD COLUMN "session_read_at" timestamp with time zone;

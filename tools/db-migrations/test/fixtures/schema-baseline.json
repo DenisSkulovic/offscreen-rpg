@@ -752,6 +752,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "session_read_at": {
+          "name": "session_read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "error_code": {
           "name": "error_code",
           "type": "text",
