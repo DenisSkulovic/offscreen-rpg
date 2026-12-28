@@ -132,7 +132,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-105** The consumer's `admit` returns false when its subject no longer exists. (inspection)
   Without it, a call could go out for something that was erased. (for MEX-P2, MEX-P7)
 - **MEX-190** The consumer's `admit` only reads and makes no Usage call. (inspection)
-  Without it, a Usage change from inside would run on a second transaction and always be refused `busy` after one second (USG-48), with the platform's one finance lock held all that second, and a write would be committed with a release that it has nothing to do with. (for MEX-P2, MEX-P11)
+  Without it, a Usage change from inside would hold the platform's one finance lock for a second and then be refused `busy` (USG-48), and a write would be committed with an unrelated release. (for MEX-P2, MEX-P11)
 - **MEX-8** A call is sent at most once per authorization, through Models with a one-use permit bound to the sha256 of the exact wire.
   A request whose bytes are not those priced in this run is not sent, and its reservation is released. (for MEX-P1, MEX-P2)
 - **MEX-106** Every stop before the send (deadline, cancellation, a refused authorization) leaves the call unsent and releases its reservation exactly once; a refused input (MEX-206) releases nothing. (for MEX-P2)
