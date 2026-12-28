@@ -1,17 +1,14 @@
-// The illustration Activities: the image job's steps, with the Activity's cancellation signal
-// supplied. The job's rules are model execution's (its set, Image jobs); this file holds none.
+// The image job's Activities: its steps, with the Activity's cancellation signal supplied
+// (MEX-200). The job's rules are its services'; this file holds none.
 import { Context } from '@temporalio/activity';
-import type {
-  ImageJobEnd,
-  ImageJobServices,
-  ImageJobStep,
-} from '@offscreen/model-execution';
+import type { ImageJobServices } from '../model-execution.module.js';
+import type { ImageJobEnd, ImageJobStep } from '../images/image-job.types.js';
 
 interface Job {
   readonly jobId: string;
 }
 
-export interface IllustrationActivities {
+export interface ImageJobActivities {
   imageJobAuthorize(input: Job): Promise<ImageJobStep>;
   imageJobSubmit(input: Job): Promise<ImageJobStep>;
   imageJobStatus(input: Job): Promise<ImageJobStep>;
@@ -21,10 +18,19 @@ export interface IllustrationActivities {
 
 const signal = (): AbortSignal => Context.current().cancellationSignal;
 
-export function createIllustrationActivities({
+export function createImageJobActivities({
   submission,
   completion,
-}: ImageJobServices): IllustrationActivities {
+}: {
+  readonly submission: Pick<
+    ImageJobServices['submission'],
+    'authorize' | 'submit' | 'status'
+  >;
+  readonly completion: Pick<
+    ImageJobServices['completion'],
+    'cancel' | 'finish'
+  >;
+}): ImageJobActivities {
   return {
     imageJobAuthorize: ({ jobId }) => submission.authorize(jobId),
     imageJobSubmit: ({ jobId }) => submission.submit(jobId, signal()),

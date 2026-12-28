@@ -19,9 +19,4 @@ export {
   DISPOSAL_BUDGET_MS,
   IMAGE_JOB_LIFETIME_MS,
 } from './images/image-job-policy.rules.js';
-export type {
-  Admission,
-  ImageJobConsumer,
-  ImageJobEnd,
-  ImageJobStep,
-} from './images/image-job.types.js';
+export type { Admission, ImageJobConsumer } from './images/image-job.types.js';

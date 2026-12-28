@@ -4,7 +4,7 @@ import {
   WorkflowNotFoundError,
   type Client,
 } from '@temporalio/client';
-import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/model-execution';
+import { ImageJobWorkflowClient } from '@offscreen/model-execution/worker';
 import type {
   IllustrationStart,
   StoryHost,
@@ -28,10 +28,18 @@ type LookupExecution = NonNullable<StoryHost['lookupExecution']>;
 
 /** Temporal for Story Play: starts its Workflows, looks an execution up and keeps the recovery schedule. */
 export class StoryWorkflowClient {
+  private readonly imageJobs: ImageJobWorkflowClient;
+
   constructor(
     private readonly temporal: Pick<Client, 'workflow' | 'schedule'>,
     private readonly taskQueue: string,
-  ) {}
+  ) {
+    this.imageJobs = new ImageJobWorkflowClient(
+      temporal,
+      taskQueue,
+      ILLUSTRATION_WORKFLOW_TYPE,
+    );
+  }
 
   /**
    * `StoryHost.startAttempt`. The committed attempt row is the start intent; a repeated start is
@@ -47,18 +55,14 @@ export class StoryWorkflowClient {
     });
   }
 
-  /**
-   * `StoryHost.startIllustration`. The committed job row is the start intent; a repeated start
-   * finds the job's own submission guard and sends nothing twice (SP-215).
-   */
+  /** `StoryHost.startIllustration`: the job's Workflow under the illustration's id (SP-338). */
   async startIllustration({
     illustrationId,
     jobId,
   }: IllustrationStart): Promise<void> {
-    await this.startOnce(ILLUSTRATION_WORKFLOW_TYPE, {
+    await this.imageJobs.start({
       workflowId: `illustration/${illustrationId}`,
-      args: [{ jobId }],
-      workflowRunTimeout: IMAGE_JOB_LIFETIME_MS,
+      jobId,
     });
   }
 

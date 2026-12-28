@@ -63,7 +63,7 @@ export class IllustrationService {
     >,
     private readonly jobs: Pick<
       ModelExecutionServices['imageJobs'],
-      'quote' | 'open' | 'read' | 'listPending' | 'queueDisposals'
+      'quote' | 'open' | 'read' | 'startPending' | 'queueDisposals'
     >,
     private readonly host: Pick<
       StoryHostClient,
@@ -159,32 +159,19 @@ export class IllustrationService {
   }
 
   /**
-   * SP-221: the jobs still pending are started again, oldest first up to the row limit. A running
-   * Workflow is left alone and a lost start is made good; a restart sends nothing a second time
-   * because the job's record guards the submission (SP-215).
+   * SP-221: model execution starts the pending jobs again, oldest first up to the row limit, each
+   * under its illustration's Workflow id.
    */
   async recover(
     limits: { readonly rows: number },
     signal: AbortSignal,
   ): Promise<void> {
-    const pending = await this.jobs.listPending(
+    await this.jobs.startPending(
       ILLUSTRATION_CONSUMER,
-      limits.rows,
+      { rows: limits.rows, signal },
+      ({ jobId, subject }) =>
+        this.host.startIllustration({ illustrationId: subject, jobId }),
     );
-    const errors: unknown[] = [];
-    for (const { jobId, subject } of pending) {
-      if (signal.aborted) {
-        break;
-      }
-      try {
-        await this.host.startIllustration({ illustrationId: subject, jobId });
-      } catch (error) {
-        errors.push(error);
-      }
-    }
-    if (errors.length > 0) {
-      throw new AggregateError(errors, 'recovery of some illustrations failed');
-    }
   }
 
   /**

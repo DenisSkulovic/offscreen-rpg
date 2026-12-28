@@ -249,3 +249,59 @@ it.each([
     ]);
   },
 );
+
+const PENDING = ['one', 'two'].map((subject, at) =>
+  rowOf(modelImageJob, { id: `${JOB.slice(0, -1)}${String(at + 7)}`, subject }),
+);
+const [FIRST, SECOND] = ['7', '8'].map((end) => `${JOB.slice(0, -1)}${end}`);
+
+/** Starts the pending jobs of the key `tests`, up to 7 of them, and records what was started. */
+async function startPending(
+  start: (subject: string) => Promise<void> = () => Promise.resolve(),
+  signal = new AbortController().signal,
+) {
+  const { db } = serverOf({}, [
+    listing('from "model_image_job"', ['tests', 'pending', 7], PENDING),
+  ]);
+  const started: unknown[] = [];
+  const outcome = await recordsWith(db)
+    .startPending('tests', { rows: 7, signal }, (job) => {
+      started.push(job);
+      return start(job.subject);
+    })
+    .then(
+      () => 'done',
+      (error: unknown) => error,
+    );
+  return { started, outcome };
+}
+
+const BOTH = [
+  { jobId: FIRST, subject: 'one' },
+  { jobId: SECOND, subject: 'two' },
+];
+
+it('MEX-195: each pending job of the consumer is given to the start, oldest first, up to the row limit', async () => {
+  const run = await startPending();
+  assert.equal(run.outcome, 'done');
+  assert.deepEqual(run.started, BOTH);
+});
+
+it('MEX-196: a start that fails holds back no other, and the failures are reported together', async () => {
+  const down = new Error('down');
+  const run = await startPending((subject) =>
+    subject === 'one' ? Promise.reject(down) : Promise.resolve(),
+  );
+  assert.ok(run.outcome instanceof AggregateError);
+  assert.deepEqual(run.outcome.errors, [down]);
+  assert.deepEqual(run.started, BOTH);
+});
+
+it('MEX-197: once the signal aborts, no further job is started', async () => {
+  const controller = new AbortController();
+  const run = await startPending(() => {
+    controller.abort();
+    return Promise.resolve();
+  }, controller.signal);
+  assert.deepEqual(run.started, BOTH.slice(0, 1));
+});
