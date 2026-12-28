@@ -20,6 +20,7 @@ export function callParts(deps: {
     deps.usage ?? createUsageServices(),
     rows,
     new CallTelemetryClient(),
+    texts,
   );
   return { texts, rows, budget };
 }

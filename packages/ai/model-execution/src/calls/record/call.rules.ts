@@ -16,6 +16,10 @@ export const digestBytes = (bytes: Uint8Array) =>
 export const isSendable = (row: Row) =>
   row.state === 'recorded' || row.state === 'reserved';
 
+/** Nothing of the call has been sent: it may be sent now, or again after its release (MEX-62). */
+export const isUnsent = (row: Row) =>
+  isSendable(row) || row.state === 'released';
+
 /** The cutoff is fixed with the record; reaching it is past it (MEX-9). */
 export const isPastCutoff = (row: Row, now: Date): boolean =>
   now.getTime() >= Date.parse(row.deadline);
