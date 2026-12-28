@@ -47,3 +47,9 @@ test('OBS-55 the planned-span entry exports exactly createPlannedSpans', async (
 
   await expect(names).resolves.toStrictEqual(['createPlannedSpans']);
 });
+
+test('OBS-36 the testing entry exports exactly grpcReceiver', async () => {
+  const names = import('@offscreen/observability/testing').then(Object.keys);
+
+  await expect(names).resolves.toStrictEqual(['grpcReceiver']);
+});

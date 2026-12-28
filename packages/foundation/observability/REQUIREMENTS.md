@@ -13,7 +13,7 @@ Give every Node application process one way to write local structured logs and, 
 
 - **OBS-P1** **Every process says what it does, in one form.** Each process writes its log lines in the same form to its own output, also when export is off or fails. Once export is on, it also sends those lines and the figures of its own health. Each names the process that it comes from, and a line written while a request is traced leads to that trace.
   For: [every application takes part](../../../docs/system/observability-and-operability.md#telemetry), [one writer per producer identity](../../../docs/system/observability-and-operability.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md) (API-52), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-42).
-- **OBS-P2** **Watching never gets in the way.** A receiver that is slow or gone, a full queue, a blocked output or a measurement that fails neither stops nor changes what a process does for people, and what waits to be sent has a limit. What does not fit or arrive is lost. A process that ends waits a few seconds at most to send the rest.
+- **OBS-P2** **Watching never gets in the way.** A receiver that is slow or gone, a full queue, a blocked output or a measurement that fails neither stops nor changes what a process does for people. Observing adds little to its start and its memory, and what waits to be sent has a limit. What does not fit or arrive is lost. A process that ends waits a few seconds at most to send the rest.
   For: [telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants), [telemetry cannot exhaust resources](../../../docs/system/performance-and-capacity.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md) (API-58).
 - **OBS-P3** **Off until it is switched on, and never half right.** Nothing is sent until the settings say so. A wrong setting is refused at the start, and the refusal says what is wrong without repeating the value. Only what the application hands over counts, which is not yet true of every setting that the library below knows.
   For: [optional activation](../../../docs/system/observability-and-operability.md#telemetry), [settings only from the process's own configuration](../../../docs/system/security-boundaries.md#secrets-and-credentials), [the release](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-12).
@@ -30,26 +30,27 @@ Give every Node application process one way to write local structured logs and, 
 
 ### Offers
 
-| Name                          | Kind     | Statements                                   |
-| ----------------------------- | -------- | -------------------------------------------- |
-| `createLogger`                | function | OBS-1, OBS-2, OBS-36, OBS-41, OBS-56, OBS-61 |
-| `createStdoutDestination`     | function | OBS-2, OBS-36                                |
-| `Logger`, `LoggerOptions`     | types    | OBS-1                                        |
-| `readTelemetryConfig`         | function | OBS-3, OBS-4, OBS-36, OBS-42                 |
-| `InvalidTelemetryConfigError` | class    | OBS-4, OBS-36, OBS-43                        |
-| `TelemetryConfig`             | type     | OBS-3                                        |
-| `startTelemetry`              | function | OBS-6 to OBS-15, OBS-36, OBS-57, OBS-60      |
-| `Telemetry`                   | type     | OBS-14                                       |
-| `TelemetryOptions`            | type     | OBS-6 to OBS-12, OBS-34, OBS-35              |
-| `ReadableSpan`                | type     | OBS-11                                       |
-| `withPoolMetrics`             | function | OBS-18 to OBS-21, OBS-36, OBS-47, OBS-58     |
-| `PoolCounts`, `PoolName`      | types    | OBS-18                                       |
-| `startAgentTracing`           | function | OBS-22 to OBS-24, OBS-36                     |
-| `AgentTracing`                | type     | OBS-25 to OBS-28, OBS-50                     |
-| `StartAgentTracingOptions`    | type     | OBS-22, OBS-49                               |
-| `createPlannedSpans`          | function | OBS-51 to OBS-55                             |
-| `PlannedSpanClient`           | type     | OBS-51 to OBS-54                             |
-| `PlannedSpan`                 | type     | OBS-51                                       |
+| Name                          | Kind     | Statements                                      |
+| ----------------------------- | -------- | ----------------------------------------------- |
+| `createLogger`                | function | OBS-1, OBS-2, OBS-36, OBS-41, OBS-56, OBS-61    |
+| `createStdoutDestination`     | function | OBS-2, OBS-36                                   |
+| `Logger`, `LoggerOptions`     | types    | OBS-1                                           |
+| `readTelemetryConfig`         | function | OBS-3, OBS-4, OBS-36, OBS-42                    |
+| `InvalidTelemetryConfigError` | class    | OBS-4, OBS-36, OBS-43                           |
+| `TelemetryConfig`             | type     | OBS-3                                           |
+| `startTelemetry`              | function | OBS-6 to OBS-15, OBS-36, OBS-57, OBS-60, OBS-62 |
+| `Telemetry`                   | type     | OBS-14                                          |
+| `TelemetryOptions`            | type     | OBS-6 to OBS-12, OBS-34, OBS-35                 |
+| `ReadableSpan`                | type     | OBS-11                                          |
+| `withPoolMetrics`             | function | OBS-18 to OBS-21, OBS-36, OBS-47, OBS-58        |
+| `PoolCounts`, `PoolName`      | types    | OBS-18                                          |
+| `startAgentTracing`           | function | OBS-22 to OBS-24, OBS-36                        |
+| `AgentTracing`                | type     | OBS-25 to OBS-28, OBS-50                        |
+| `StartAgentTracingOptions`    | type     | OBS-22, OBS-49                                  |
+| `createPlannedSpans`          | function | OBS-51 to OBS-55                                |
+| `PlannedSpanClient`           | type     | OBS-51 to OBS-54                                |
+| `PlannedSpan`                 | type     | OBS-51                                          |
+| `grpcReceiver`                | function | OBS-36, OBS-63, OBS-64                          |
 
 ### Errors
 
@@ -104,6 +105,8 @@ Constrained by [optional activation](../../../docs/system/observability-and-oper
 - **OBS-6** Unless `enabled` is `true`, `startTelemetry` starts nothing: no exporter, instrumentation, global provider or connection. (for OBS-P3)
 - **OBS-7** If telemetry is enabled with a missing endpoint, an endpoint that is not an `http` or `https` URL, or a `sampleRatio` outside 0 to 1, `startTelemetry` throws an error that names the fault and contains none of the values, and starts nothing. (for OBS-P3, OBS-P4)
 - **OBS-8** Enabled, the process exports over OTLP/gRPC to the endpoint: the records written through `createLogger` after the start, each carrying the trace and span id when written inside an active span, and the Node runtime metrics (event loop, heap and garbage collection) at every metric interval. (for OBS-P1)
+- **OBS-62** A module that a process imports as an ES module is prepared for instrumentation only if an instrumentation of this start names it.
+  Without it, every module would be wrapped, and a process would start later and hold more memory. (for OBS-P2)
 - **OBS-9** Every signal that `startTelemetry` exports carries exactly these resource attributes: `service.name` (the given service name), `service.instance.id` (a new random UUID at each start) and, when given, `deployment.environment.name`.
   No host, process, container or environment attribute is detected or added.
   Without it, the figures of two processes would run together, and names from the machine would go along. (for OBS-P1, OBS-P4)
@@ -175,11 +178,20 @@ For work that no single process lives as long as, such as a turn of an agent (to
 - **OBS-54** A planned span is recorded, reduced and exported as every other span of the process (OBS-10 to OBS-12, OBS-34, OBS-57).
   Without it, it could carry an attribute that nobody admitted. (for OBS-P4, OBS-P6)
 
+### The test collector
+
+`grpcReceiver()` of `./testing` stands in for the collector in the tests of this package, the API and the Worker, under the [testing standard](../../../.agents/rules/testing.md#stubs). This package's own tests also use an OTLP/HTTP one.
+
+- **OBS-63** A test collector listens on loopback, accepts every export and gives back what arrived, the OTLP/gRPC one as the text of each signal apart.
+  Without it, a test could pass though nothing, or the wrong signal, arrived. (for OBS-P1)
+- **OBS-64** `close()` of a test collector also ends the connections that are still open.
+  Without it, a test whose sender still holds a connection would not end. (for OBS-P1)
+
 ### Public surface
 
 The entries are those of the export map in [`package.json`](package.json).
 
-- **OBS-36** The entries export at runtime: `.` `createLogger` and `createStdoutDestination`; `./config` `readTelemetryConfig` and `InvalidTelemetryConfigError`; `./startup` `startTelemetry`; `./pool-metrics` `withPoolMetrics`; `./agent-tracing` `startAgentTracing`; and nothing else.
+- **OBS-36** The entries export at runtime: `.` `createLogger` and `createStdoutDestination`; `./config` `readTelemetryConfig` and `InvalidTelemetryConfigError`; `./startup` `startTelemetry`; `./pool-metrics` `withPoolMetrics`; `./agent-tracing` `startAgentTracing`; `./testing` `grpcReceiver`; and nothing else.
   Settings and start stand apart from the logger: loaded together, the logger would come before the start, and its lines would not be exported. (for OBS-P1, OBS-P3)
 - **OBS-55** `@offscreen/observability/planned-span` exports `createPlannedSpans`.
   Without it, no application could have such a span. (for OBS-P6)
@@ -199,34 +211,38 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 | `agent-tracing/` | The metadata tracer, the `./agent-tracing` export                              | `shutdown/`           |
 | `spans/`         | Spans that are written later than they began, the `./planned-span` export      | none                  |
 | `shutdown/`      | The bound of a telemetry shutdown, shared by both providers                    | none                  |
+| `testing/`       | The collector that tests export to, the `./testing` export                     | none                  |
 
-| File                                        | Its job                                                                                                                                                                           | Must not hold                                                                                       |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `index.ts`                                  | The `.` export (OBS-36)                                                                                                                                                           | Behavior: `logging/`                                                                                |
-| `logging/logger.module.ts`                  | `createLogger` and `createStdoutDestination` (OBS-1, OBS-56, OBS-61)                                                                                                              | Dropping lines: `logging/stdout-destination.client.ts`                                              |
-| `logging/stdout-destination.client.ts`      | `StdoutDestination`: writing to stdout or dropping the line (OBS-2, OBS-32, OBS-41)                                                                                               | The record's shape: `logging/logger.module.ts`                                                      |
-| `telemetry/telemetry.module.ts`             | `startTelemetry`: starts the SDK client for accepted options, or a telemetry that does nothing; registered before what it patches loads (OBS-6)                                   | Deciding (the options rules); importing Pino, `pg` or a framework                                   |
-| `telemetry/telemetry-config.schema.ts`      | The variables `readTelemetryConfig` accepts                                                                                                                                       | Reading them: `telemetry/telemetry-config.rules.ts`                                                 |
-| `telemetry/telemetry-config.errors.ts`      | `InvalidTelemetryConfigError`: the names of the invalid variables (OBS-4)                                                                                                         | Finding them: `telemetry/telemetry-config.rules.ts`                                                 |
-| `telemetry/telemetry-config.rules.ts`       | `readTelemetryConfig`, the `./config` export (OBS-3, OBS-4, OBS-42, OBS-43)                                                                                                       | Starting anything: `telemetry/telemetry.module.ts`                                                  |
-| `telemetry/telemetry-options.rules.ts`      | Whether telemetry is off, refused or started, and the endpoint origin and sample ratio it starts with (OBS-6, OBS-7, OBS-12, OBS-57)                                              | Reading the environment: `telemetry/telemetry-config.rules.ts`                                      |
-| `telemetry/telemetry.types.ts`              | `TelemetryOptions`, `Telemetry` and the export batch bounds                                                                                                                       | Behavior: the files beside it                                                                       |
-| `telemetry/node-sdk.client.ts`              | `NodeSdkClient`: the native `NodeSDK`, its exporters, instrumentations, resource, import hook, start and bounded stop (OBS-8 to OBS-10, OBS-12 to OBS-14, OBS-35, OBS-45, OBS-60) | Which span is exported: `telemetry/span-export.client.ts`                                           |
-| `telemetry/span-export.client.ts`           | `SpanExportClient`, the span processor: admitted spans into the batch queue (OBS-11, OBS-31)                                                                                      | Removing attributes: `telemetry/span.mapper.ts`                                                     |
-| `telemetry/span.mapper.ts`                  | A span reduced to the listed attribute keys (OBS-34, OBS-44)                                                                                                                      | Deciding admission: `telemetry/span-export.client.ts`                                               |
-| `telemetry/postgres-metrics.client.ts`      | `PostgresMetricsClient`: the `pg` instrumentation reduced to one histogram and no spans (OBS-15, OBS-46)                                                                          | The pool's counts: `pool-metrics/pool-report.client.ts`                                             |
-| `pool-metrics/pool-metrics.module.ts`       | `withPoolMetrics`: the same database with its report stopped on close (OBS-18, OBS-20, OBS-21)                                                                                    | Reading counts: `pool-metrics/pool-report.client.ts`                                                |
-| `pool-metrics/pool-report.client.ts`        | The observed instruments that read one pool at each export, and their removal (OBS-19, OBS-47, OBS-58)                                                                            | Anything of the database besides its pool counts                                                    |
-| `agent-tracing/agent-tracing.module.ts`     | `startAgentTracing`: the tracer with its private provider and batch bounds, or none with its diagnostic (OBS-22, OBS-24, OBS-25)                                                  | Deciding: `agent-tracing/agent-tracing.rules.ts`; recording: `agent-tracing/agent-tracer.client.ts` |
-| `agent-tracing/agent-tracer.client.ts`      | `AgentTracer`: one span per admitted record, the first refusal and the shutdown report (OBS-25, OBS-27, OBS-28, OBS-50)                                                           | What the vocabulary admits: `agent-tracing/vocabulary.rules.ts`                                     |
-| `agent-tracing/observed-exporter.client.ts` | The exporter that remembers a failed export                                                                                                                                       | Reporting it: `agent-tracing/agent-tracer.client.ts`                                                |
-| `agent-tracing/agent-tracing.rules.ts`      | Whether tracing is off, refused with its diagnostic or started, from the endpoint, key and ambient headers (OBS-22, OBS-23, OBS-48)                                               | Records: `agent-tracing/vocabulary.rules.ts`                                                        |
-| `agent-tracing/vocabulary.rules.ts`         | The attributes of a record the vocabulary admits, or none (OBS-26, OBS-49)                                                                                                        | Spans and providers: `agent-tracing/agent-tracer.client.ts`                                         |
-| `agent-tracing/agent-tracing.types.ts`      | The vocabulary, record, option and diagnostic types                                                                                                                               | Behavior: the files beside it                                                                       |
-| `spans/planned-span.module.ts`              | `createPlannedSpans`, the `./planned-span` export (OBS-55)                                                                                                                        | Anything a span does: `spans/planned-span.client.ts`                                                |
-| `spans/planned-span.client.ts`              | `PlannedSpanClient`: plans a span, runs work under it and writes it at its end (OBS-51 to OBS-54)                                                                                 | Starting the SDK: `telemetry/node-sdk.client.ts`                                                    |
-| `spans/planned-span-ids.client.ts`          | `PlannedSpanIds`: the SDK's id generator, with random numbers, or those of the planned span that is being written (OBS-53)                                                        | Planning and writing a span: `spans/planned-span.client.ts`                                         |
-| `shutdown/bounded-shutdown.state.ts`        | One stop, settled within the shutdown bound (OBS-14, OBS-28)                                                                                                                      | What is stopped: its callers                                                                        |
+| File                                        | Its job                                                                                                                                                                                   | Must not hold                                                                                       |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `index.ts`                                  | The `.` export (OBS-36)                                                                                                                                                                   | Behavior: `logging/`                                                                                |
+| `logging/logger.module.ts`                  | `createLogger` and `createStdoutDestination` (OBS-1, OBS-56, OBS-61)                                                                                                                      | Dropping lines: `logging/stdout-destination.client.ts`                                              |
+| `logging/stdout-destination.client.ts`      | `StdoutDestination`: writing to stdout or dropping the line (OBS-2, OBS-32, OBS-41)                                                                                                       | The record's shape: `logging/logger.module.ts`                                                      |
+| `telemetry/telemetry.module.ts`             | `startTelemetry`: starts the SDK client for accepted options, or a telemetry that does nothing; registered before what it patches loads (OBS-6)                                           | Deciding (the options rules); importing Pino, `pg` or a framework                                   |
+| `telemetry/telemetry-config.schema.ts`      | The variables `readTelemetryConfig` accepts                                                                                                                                               | Reading them: `telemetry/telemetry-config.rules.ts`                                                 |
+| `telemetry/telemetry-config.errors.ts`      | `InvalidTelemetryConfigError`: the names of the invalid variables (OBS-4)                                                                                                                 | Finding them: `telemetry/telemetry-config.rules.ts`                                                 |
+| `telemetry/telemetry-config.rules.ts`       | `readTelemetryConfig`, the `./config` export (OBS-3, OBS-4, OBS-42, OBS-43)                                                                                                               | Starting anything: `telemetry/telemetry.module.ts`                                                  |
+| `telemetry/telemetry-options.rules.ts`      | Whether telemetry is off, refused or started, and the endpoint origin and sample ratio it starts with (OBS-6, OBS-7, OBS-12, OBS-57)                                                      | Reading the environment: `telemetry/telemetry-config.rules.ts`                                      |
+| `telemetry/telemetry.types.ts`              | `TelemetryOptions`, `Telemetry` and the export batch bounds                                                                                                                               | Behavior: the files beside it                                                                       |
+| `telemetry/node-sdk.client.ts`              | `NodeSdkClient`: the native `NodeSDK`, its exporters, instrumentations, resource, import hook, start and bounded stop (OBS-8 to OBS-10, OBS-12 to OBS-14, OBS-35, OBS-45, OBS-60, OBS-62) | Which span is exported: `telemetry/span-export.client.ts`                                           |
+| `telemetry/span-export.client.ts`           | `SpanExportClient`, the span processor: admitted spans into the batch queue (OBS-11, OBS-31)                                                                                              | Removing attributes: `telemetry/span.mapper.ts`                                                     |
+| `telemetry/span.mapper.ts`                  | A span reduced to the listed attribute keys (OBS-34, OBS-44)                                                                                                                              | Deciding admission: `telemetry/span-export.client.ts`                                               |
+| `telemetry/postgres-metrics.client.ts`      | `PostgresMetricsClient`: the `pg` instrumentation reduced to one histogram and no spans (OBS-15, OBS-46)                                                                                  | The pool's counts: `pool-metrics/pool-report.client.ts`                                             |
+| `pool-metrics/pool-metrics.module.ts`       | `withPoolMetrics`: the same database with its report stopped on close (OBS-18, OBS-20, OBS-21)                                                                                            | Reading counts: `pool-metrics/pool-report.client.ts`                                                |
+| `pool-metrics/pool-report.client.ts`        | The observed instruments that read one pool at each export, and their removal (OBS-19, OBS-47, OBS-58)                                                                                    | Anything of the database besides its pool counts                                                    |
+| `agent-tracing/agent-tracing.module.ts`     | `startAgentTracing`: the tracer with its private provider and batch bounds, or none with its diagnostic (OBS-22, OBS-24, OBS-25)                                                          | Deciding: `agent-tracing/agent-tracing.rules.ts`; recording: `agent-tracing/agent-tracer.client.ts` |
+| `agent-tracing/agent-tracer.client.ts`      | `AgentTracer`: one span per admitted record, the first refusal and the shutdown report (OBS-25, OBS-27, OBS-28, OBS-50)                                                                   | What the vocabulary admits: `agent-tracing/vocabulary.rules.ts`                                     |
+| `agent-tracing/observed-exporter.client.ts` | The exporter that remembers a failed export                                                                                                                                               | Reporting it: `agent-tracing/agent-tracer.client.ts`                                                |
+| `agent-tracing/agent-tracing.rules.ts`      | Whether tracing is off, refused with its diagnostic or started, from the endpoint, key and ambient headers (OBS-22, OBS-23, OBS-48)                                                       | Records: `agent-tracing/vocabulary.rules.ts`                                                        |
+| `agent-tracing/vocabulary.rules.ts`         | The attributes of a record the vocabulary admits, or none (OBS-26, OBS-49)                                                                                                                | Spans and providers: `agent-tracing/agent-tracer.client.ts`                                         |
+| `agent-tracing/agent-tracing.types.ts`      | The vocabulary, record, option and diagnostic types                                                                                                                                       | Behavior: the files beside it                                                                       |
+| `spans/planned-span.module.ts`              | `createPlannedSpans`, the `./planned-span` export (OBS-55)                                                                                                                                | Anything a span does: `spans/planned-span.client.ts`                                                |
+| `spans/planned-span.client.ts`              | `PlannedSpanClient`: plans a span, runs work under it and writes it at its end (OBS-51 to OBS-54)                                                                                         | Starting the SDK: `telemetry/node-sdk.client.ts`                                                    |
+| `spans/planned-span-ids.client.ts`          | `PlannedSpanIds`: the SDK's id generator, with random numbers, or those of the planned span that is being written (OBS-53)                                                                | Planning and writing a span: `spans/planned-span.client.ts`                                         |
+| `shutdown/bounded-shutdown.state.ts`        | One stop, settled within the shutdown bound (OBS-14, OBS-28)                                                                                                                              | What is stopped: its callers                                                                        |
+| `testing/index.ts`                          | The `./testing` export (OBS-36)                                                                                                                                                           | Behavior: the file beside it                                                                        |
+| `testing/otlp-receiver.client.ts`           | `OtlpReceiverClient`: OTLP/gRPC and OTLP/HTTP receivers on loopback that keep what arrives (OBS-63, OBS-64)                                                                               | Anything that a running process loads                                                               |
+| `testing/otlp-receiver.module.ts`           | `grpcReceiver` (OBS-36), and what only this package's tests use beside it                                                                                                                 | Receiving: `testing/otlp-receiver.client.ts`                                                        |
 
 ## Owned data
 
@@ -293,4 +309,4 @@ None was found.
 - **Needs clarification:** who learns that nothing arrives? A process whose Collector cannot be reached says nothing about it, and neither a dropped line nor a dropped signal is counted. Recommended: one fixed line in the process's own output when export begins to fail and one when it works again, because no count can arrive while the Collector is away. The library's own counts are experimental and would have to be connected to each queue. Decides: the tech lead. Waits: OBS-P2, OBS-33.
 - **Needs clarification:** how large may one record be? The queues count records, not bytes: a field of a million characters is exported whole, while the same line is dropped from the output without a word. The library has no limit by default, and its limit would leave the message itself out. Recommended: the logger cuts long values and messages, for both ways at once. Decides: the tech lead. Waits: OBS-P2, OBS-31, OBS-32.
 - **Needs clarification:** who needs only a share of the traces, or a log destination of their own? No application sets `sampleRatio` below 1, and none uses `createStdoutDestination`. Recommended: keep the first for the first real load, and find the second a user. Decides: the tech lead. Waits: OBS-12, OBS-36.
-- **Needs clarification:** how much may telemetry cost the application in processor time, memory and delay? Nothing was measured. Recommended: measure it with the first load test and set the objective from that. Decides: the tech lead. Waits: nothing.
+- **Needs clarification:** how much may telemetry cost the application in processor time, memory and delay? Start and memory of a ready process have been measured, processor time and delay under load have not, and no objective is set. Recommended: measure the rest with the first load test and set the objectives from that. Decides: the tech lead. Waits: nothing.

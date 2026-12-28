@@ -2,7 +2,11 @@ import http from 'node:http';
 import { context, trace } from '@opentelemetry/api';
 import { expect, test } from 'vitest';
 import { startTelemetry } from '../../src/telemetry/telemetry.module.js';
-import { close, grpcReceiver, listen } from '../otlp-receivers.js';
+import {
+  close,
+  grpcReceiver,
+  listen,
+} from '../../src/testing/otlp-receiver.module.js';
 
 // Own process (Vitest starts one for each file): telemetry is process-global.
 

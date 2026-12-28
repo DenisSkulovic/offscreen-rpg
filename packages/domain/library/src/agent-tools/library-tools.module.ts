@@ -15,7 +15,10 @@ import type {
 export function createLibraryTools(
   documents: LibraryDocumentReading,
   search: LibrarySearch,
-  reading: Pick<LibraryReadingService, 'findDocument' | 'findEditionVersions'>,
+  reading: Pick<
+    LibraryReadingService,
+    'findDocument' | 'readVersion' | 'listVersions'
+  >,
   snapshot: LibrarySnapshot,
 ): readonly LibraryTool[] {
   const tools = new LibraryToolsService(documents, search, reading, snapshot);

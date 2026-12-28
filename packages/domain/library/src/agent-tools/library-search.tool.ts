@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { libraryArgument } from './library-list.tool.js';
 import type { LibraryToolsService } from './library-tools.service.js';
 import {
+  ANSWER_BYTES,
   CALL_INPUT_BYTES,
   type LibraryTool,
   type LibraryToolScope,
@@ -35,7 +36,7 @@ export class LibrarySearchTool implements LibraryTool {
         {
           name: 'library_search',
           description:
-            'Lexical search of the Library documents. Each match names the document path, its version and the line. No matches is an empty list, which does not prove the fact is absent.',
+            'Lexical search of the Library documents. Each match names the document path, its version and the line. No matches is an empty list, which does not prove the fact is absent. With incomplete: some matches are missing; search for more specific words.',
           kind: 'read',
           inputSchema: z.strictObject({
             query: z
@@ -47,7 +48,7 @@ export class LibrarySearchTool implements LibraryTool {
           }),
           outputSchema: searchOutput,
           maxInputBytes: CALL_INPUT_BYTES,
-          maxOutputBytes: 32 * 1024,
+          maxOutputBytes: ANSWER_BYTES,
         },
         (input) => this.library.searchDocuments(scope, input),
       ),

@@ -29,7 +29,11 @@ import {
 } from '@offscreen/usage/composition';
 import { REPO_ROOT } from './repo-root.js';
 import { createDriver, type LostProcess } from './attempt-driver.js';
-import { seedLibrary, type SeededDocument } from './seed-library.js';
+import {
+  seedLibrary,
+  seedRevisions,
+  type SeededDocument,
+} from './seed-library.js';
 import type { StoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import { type WriterRoute } from '../../src/schemas/writer-routes.schema.js';
@@ -264,6 +268,13 @@ export interface Harness {
     owner: Participant,
     storyId: string,
     documents: readonly SeededDocument[],
+  ): Promise<void>;
+  /** Revises one document of a story's Library once for each text, without running attempts. */
+  seedRevisions(
+    owner: Participant,
+    storyId: string,
+    path: string,
+    texts: readonly string[],
   ): Promise<void>;
   /** Changes the policy cap for future admissions (SP-16, SP-22, SP-31). */
   setCap(kind: 'opening' | 'continuation', mode: Mode, cap: Microusd): void;
@@ -1011,6 +1022,8 @@ export async function provision(
       },
       seedLibrary: (owner, storyId, documents) =>
         seedLibrary(fixture.db, owner, storyId, documents),
+      seedRevisions: (owner, storyId, path, texts) =>
+        seedRevisions(fixture.db, owner, storyId, path, texts),
       setCap(kind, mode, cap) {
         (policy[kind][mode] as { cap: Microusd }).cap = cap;
       },

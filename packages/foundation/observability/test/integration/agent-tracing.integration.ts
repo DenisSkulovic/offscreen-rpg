@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, onTestFinished, test } from 'vitest';
 import { KEY, start } from '../agent-tracing-support.js';
 import { step } from '../fixtures/agent-tracing.js';
-import { httpReceiver } from '../otlp-receivers.js';
+import { httpReceiver } from '../../src/testing/otlp-receiver.module.js';
 import { passTheBound } from '../shutdown-bound.js';
 
 // OTLP protobuf: Span.status (field 15, length 2) holding only Status.code (field 3) = ERROR (2).

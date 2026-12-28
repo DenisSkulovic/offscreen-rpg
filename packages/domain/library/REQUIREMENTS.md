@@ -27,19 +27,19 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 
 ### Offers
 
-| Name                                                                                    | Kind     | Statements       |
-| --------------------------------------------------------------------------------------- | -------- | ---------------- |
-| `.`: `createLibraryServices`                                                            | function | LIB-14           |
-| `reading.listPage`, `reading.listLive`                                                  | methods  | LIB-4 to LIB-8   |
-| `reading.readVersion`, `findEditionVersions`                                            | methods  | LIB-9, LIB-10    |
-| `reading.findDocument`, `reading.readText`                                              | methods  | LIB-11, LIB-12   |
-| `reading.readChanges`                                                                   | method   | LIB-13           |
-| `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41 |
-| `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32   |
-| `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36 |
-| `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13    |
-| `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29   |
-| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44 |
+| Name                                                                                    | Kind     | Statements            |
+| --------------------------------------------------------------------------------------- | -------- | --------------------- |
+| `.`: `createLibraryServices`                                                            | function | LIB-14                |
+| `reading.listPage`, `reading.listLive`                                                  | methods  | LIB-4 to LIB-8        |
+| `reading.readVersion`, `listVersions`, `findEditionVersions`                            | methods  | LIB-9, LIB-10, LIB-22 |
+| `reading.findDocument`, `reading.readText`                                              | methods  | LIB-11, LIB-12        |
+| `reading.readChanges`                                                                   | method   | LIB-13                |
+| `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41      |
+| `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32        |
+| `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36      |
+| `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13         |
+| `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29        |
+| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44      |
 
 ### Errors
 
@@ -51,6 +51,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | `Library edition refused`, `Library edition not committed` | Document Collections refused a commit                                   | Nothing         | LIB-40        |
 | A tool refusal, `unknown-library`                          | The call names no Library of its scope                                  | Nothing: a read | LIB-18        |
 | A tool refusal, `not-found`                                | No path, version or edition of that name is there                       | Nothing: a read | LIB-23        |
+| A tool refusal, `invalid_cursor`                           | The cursor of a history is not one that a history gave                  | Nothing: a read | LIB-22        |
 | A tool refusal of a search                                 | The search refused the query                                            | Nothing: a read | LIB-24        |
 
 ### Configuration
@@ -83,6 +84,8 @@ None: the package reads no setting; what it reads arrives with each call.
 - **LIB-9** A document is read by its id at the newest version it had by the edition, or at an earlier one that is named.
   A later version, and a document the Library had not held by then, are answered as none. (for LIB-P1, LIB-P2)
 - **LIB-10** The versions of a document up to the edition are all given, oldest first; of a document or an edition that is not there, none are. (for LIB-P1, LIB-P3)
+- **LIB-46** **Limit:** a read of a document's newest version takes the same number of queries however many versions it has.
+  Without it, each read of a document that is revised often would cost as much as its whole history. (for LIB-P3)
 - **LIB-11** The document at an exact path as of the edition is found, or none where no document is there. (for LIB-P1)
 - **LIB-12** The text at an exact path as of the edition is given; no document there and a text that cannot be read are answered apart. (for LIB-P3)
 
@@ -121,7 +124,7 @@ None: the package reads no setting; what it reads arrives with each call.
   Without it, each package that tests over a Library would write its own reads, and they would drift apart. (for LIB-P1)
 - **LIB-43** `MemoryLibraryReading` answers the reads of an edition over the documents a test names, as Document Collections would: an edition holds what was saved by it, nothing removed by then, and what is not there or has no readable text is `not_available`.
   Without it, a test could pass over reads that the real ones would not give. (for LIB-P1, LIB-P3)
-- **LIB-44** A list of `MemoryLibraryReading` is by path in pages of at most what the caller asks, two documents where it asks no number, and never more than the test allows.
+- **LIB-44** `MemoryLibraryReading` pages a list by path and a history newest first, at most what the caller asks and the test allows; asked no number, two documents or one version.
   Without it, a read of all could pass without ever following a page. (for LIB-P3)
 
 ### The Storyteller's tools
@@ -135,7 +138,8 @@ The **scope** of a tool is the Libraries it is bound to: one of its own, and ref
 - **LIB-20** `library_list` lists the documents by path, at most 50 a page, each with its path and version; a prefix narrows the listing, and while more remain the answer names the last path, which the next call gives as its cursor.
   That list is not the one of LIB-4: the model reads paths anyway. (for LIB-P3, LIB-P4)
 - **LIB-21** `library_read` gives the document at an exact path, its text and version; a version from its history reads that earlier one. (for LIB-P4)
-- **LIB-22** `library_history` gives the versions of the document at an exact path, oldest first, each with the edition it began at, its path and title. (for LIB-P4)
+- **LIB-22** `library_history` gives the versions of the document at an exact path, newest first, at most 50 a page, each with its first edition, path and title.
+  While more remain, `next` is the last shown edition, the cursor of the next call; what is no edition number is refused `invalid_cursor`. (for LIB-P3, LIB-P4)
 - **LIB-23** A path, a version or an edition that is not there is refused `not-found`, never answered as empty. (for LIB-P2, LIB-P3)
 - **LIB-24** `library_search` compares words; each result names the document, its version, the place and an excerpt, at most 20 in all.
   Finding nothing is told as finding nothing, never as proof that something is not so, and a search that stopped early says that it is incomplete. (for LIB-P3, LIB-P4)
@@ -147,13 +151,13 @@ The **scope** of a tool is the Libraries it is bound to: one of its own, and ref
 
 Library is three services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). One serves every reader inside the caller's transaction, one a model, in words and in a snapshot of its own, and one whoever changes a Library.
 
-| Service                 | Responsible for                                       | Statements                     | May call         | Not its job                                                             |
-| ----------------------- | ----------------------------------------------------- | ------------------------------ | ---------------- | ----------------------------------------------------------------------- |
-| `LibraryReadingService` | Reads a Library as it stood at an edition             | LIB-1, LIB-4 to LIB-13, LIB-15 | none             | Who may read, and which edition a reader is at                          |
-| `LibraryToolsService`   | Answers the Storyteller's four tools over a scope     | LIB-18 to LIB-24, LIB-26       | `LibraryReading` | Which editions are in the scope                                         |
-| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41               | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
+| Service                 | Responsible for                                       | Statements                             | May call         | Not its job                                                             |
+| ----------------------- | ----------------------------------------------------- | -------------------------------------- | ---------------- | ----------------------------------------------------------------------- |
+| `LibraryReadingService` | Reads a Library as it stood at an edition             | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46 | none             | Who may read, and which edition a reader is at                          |
+| `LibraryToolsService`   | Answers the Storyteller's four tools over a scope     | LIB-18 to LIB-24, LIB-26, LIB-45       | `LibraryReading` | Which editions are in the scope                                         |
+| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41                       | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
 
-`LibraryToolsService` has four constructor dependencies: `documents` lists and reads for a model, `search` compares words, `reading` finds a document and its history, and `snapshot` gives each call one state.
+`LibraryToolsService` has four constructor dependencies: `documents` lists for a model, `search` compares words, `reading` finds a document, reads a version of it and pages its history, and `snapshot` gives each call one state.
 
 These statements hold for the package as a whole: LIB-2 (the transaction of every call), LIB-16 (what every read does), LIB-3 (who decides a right), LIB-14, LIB-29 and LIB-42 (the public surfaces), LIB-43 and LIB-44 (the reads in memory), and LIB-17, LIB-25, LIB-27 and LIB-28 (what the tools are, which `agent-tools/` declares).
 
@@ -169,28 +173,28 @@ Library is exactly these files ([what this section is](../../../.agents/rules/se
 | `testing/`     | The reads in memory, the `./testing` export | `reading/`             |
 | `./`           | The main entry and wiring                   | `reading/`, `changes/` |
 
-| File                                       | Its job                                                                                                                                         | Must not hold                                                     |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `index.ts`                                 | The public surface of `.` (LIB-14).                                                                                                             | Any logic, and anything of `agent-tools/`                         |
-| `library.module.ts`                        | Creates the reading and change services over the Document Collections operations it is given.                                                   | The tools (`agent-tools/library-tools.module.ts`)                 |
-| `reading/library-reading.service.ts`       | `LibraryReadingService`: the pages, documents, versions, texts and changes of an edition.                                                       | Which edition a reader is at (Story Play)                         |
-| `reading/library-reading.rules.ts`         | The version a read asks for, whether a version is live at an edition, a page of changes, the pass of a read and the error of a missing edition. | Reading anything (`reading/library-reading.service.ts`)           |
-| `reading/library-reading.types.ts`         | Declares what is read of Document Collections and what the reads answer.                                                                        | Shapes a browser parses (Story Play's `schemas/reads.schema.ts`)  |
-| `changes/library-change.service.ts`        | `LibraryChangeService`: the current edition of a Library, the check of changes against it and their commit.                                     | Words about a proposal (Story Play)                               |
-| `changes/library-change.rules.ts`          | What a check finds wrong, as codes, and the prepared edition a check judges and a commit saves.                                                 | Reading or writing anything (`changes/library-change.service.ts`) |
-| `changes/library-change.mapper.ts`         | Changes as the edition changes of Document Collections, against the live documents.                                                             | Committing them (`changes/library-change.service.ts`)             |
-| `changes/library-change.types.ts`          | Declares a managed Library, its changes, a check and the problems of one, and what is asked of Document Collections to save.                    | What the reads answer (`reading/library-reading.types.ts`)        |
-| `agent-tools/index.ts`                     | The public surface of `./agent-tools` (LIB-29).                                                                                                 | Any logic                                                         |
-| `agent-tools/library-tools.module.ts`      | Creates the tools service and the four tools over it, in their order (LIB-17).                                                                  | What a tool says (the `*.tool.ts` files)                          |
-| `agent-tools/library-tools.service.ts`     | `LibraryToolsService`: the list, read, history and search the tools ask for, refused in words the model can act on.                             | A second walk of a history (`reading/library-reading.service.ts`) |
-| `agent-tools/library-tools.rules.ts`       | The Library a call names, and what each refusal tells the model to do (LIB-18, LIB-26).                                                         | Reading anything (`agent-tools/library-tools.service.ts`)         |
-| `agent-tools/library-tools.types.ts`       | Declares a tool, its scope, the snapshot it is given, what it reads of Document Collections and the bounds of a call.                           | Argument and result shapes of one tool (that `*.tool.ts`)         |
-| `agent-tools/library-list.tool.ts`         | The `library_list` tool: its description, input and output, and the call of `LibraryToolsService`; the `library` argument of all.               | The read itself (`agent-tools/library-tools.service.ts`)          |
-| `agent-tools/library-search.tool.ts`       | The `library_search` tool: its description, input and output, and the call of `LibraryToolsService`.                                            | The read itself (`agent-tools/library-tools.service.ts`)          |
-| `agent-tools/library-read.tool.ts`         | The `library_read` tool: its description, input, output and pages, and the call of `LibraryToolsService`; the `path` argument.                  | The read itself (`agent-tools/library-tools.service.ts`)          |
-| `agent-tools/library-history.tool.ts`      | The `library_history` tool: its description, input and output, and the call of `LibraryToolsService`.                                           | The read itself (`agent-tools/library-tools.service.ts`)          |
-| `testing/index.ts`                         | The `./testing` export (LIB-42).                                                                                                                | Behavior: the file beside it                                      |
-| `testing/memory-library-reading.client.ts` | `MemoryLibraryReading`: the reads Library asks of Document Collections, over documents a test names (LIB-43, LIB-44).                           | Documents of any test, and anything a host that runs needs        |
+| File                                       | Its job                                                                                                                                                | Must not hold                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `index.ts`                                 | The public surface of `.` (LIB-14).                                                                                                                    | Any logic, and anything of `agent-tools/`                         |
+| `library.module.ts`                        | Creates the reading and change services over the Document Collections operations it is given.                                                          | The tools (`agent-tools/library-tools.module.ts`)                 |
+| `reading/library-reading.service.ts`       | `LibraryReadingService`: the pages, documents, versions and their history, texts and changes of an edition.                                            | Which edition a reader is at (Story Play)                         |
+| `reading/library-reading.rules.ts`         | The version a read asks for, whether a version is live at an edition, a page of changes, the pass of a read and the error of a missing edition.        | Reading anything (`reading/library-reading.service.ts`)           |
+| `reading/library-reading.types.ts`         | Declares what is read of Document Collections and what the reads answer.                                                                               | Shapes a browser parses (Story Play's `schemas/reads.schema.ts`)  |
+| `changes/library-change.service.ts`        | `LibraryChangeService`: the current edition of a Library, the check of changes against it and their commit.                                            | Words about a proposal (Story Play)                               |
+| `changes/library-change.rules.ts`          | What a check finds wrong, as codes, and the prepared edition a check judges and a commit saves.                                                        | Reading or writing anything (`changes/library-change.service.ts`) |
+| `changes/library-change.mapper.ts`         | Changes as the edition changes of Document Collections, against the live documents.                                                                    | Committing them (`changes/library-change.service.ts`)             |
+| `changes/library-change.types.ts`          | Declares a managed Library, its changes, a check and the problems of one, and what is asked of Document Collections to save.                           | What the reads answer (`reading/library-reading.types.ts`)        |
+| `agent-tools/index.ts`                     | The public surface of `./agent-tools` (LIB-29).                                                                                                        | Any logic                                                         |
+| `agent-tools/library-tools.module.ts`      | Creates the tools service and the four tools over it, in their order (LIB-17).                                                                         | What a tool says (the `*.tool.ts` files)                          |
+| `agent-tools/library-tools.service.ts`     | `LibraryToolsService`: the list, read, history and search the tools ask for, refused in words the model can act on.                                    | A second walk of a history (`reading/library-reading.service.ts`) |
+| `agent-tools/library-tools.rules.ts`       | The Library a call names, what each refusal tells the model to do, the cursor of a history and what one answer holds (LIB-18, LIB-22, LIB-26, LIB-45). | Reading anything (`agent-tools/library-tools.service.ts`)         |
+| `agent-tools/library-tools.types.ts`       | Declares a tool, its scope, the snapshot it is given, what it reads of Document Collections and the bounds of a call.                                  | Argument and result shapes of one tool (that `*.tool.ts`)         |
+| `agent-tools/library-list.tool.ts`         | The `library_list` tool: its description, input and output, and the call of `LibraryToolsService`; the `library` argument of all.                      | The read itself (`agent-tools/library-tools.service.ts`)          |
+| `agent-tools/library-search.tool.ts`       | The `library_search` tool: its description, input and output, and the call of `LibraryToolsService`.                                                   | The read itself (`agent-tools/library-tools.service.ts`)          |
+| `agent-tools/library-read.tool.ts`         | The `library_read` tool: its description, input, output and pages, and the call of `LibraryToolsService`; the `path` argument.                         | The read itself (`agent-tools/library-tools.service.ts`)          |
+| `agent-tools/library-history.tool.ts`      | The `library_history` tool: its description, input and output, and the call of `LibraryToolsService`.                                                  | The read itself (`agent-tools/library-tools.service.ts`)          |
+| `testing/index.ts`                         | The `./testing` export (LIB-42).                                                                                                                       | Behavior: the file beside it                                      |
+| `testing/memory-library-reading.client.ts` | `MemoryLibraryReading`: the reads Library asks of Document Collections, over documents a test names (LIB-43, LIB-44).                                  | Documents of any test, and anything a host that runs needs        |
 
 ## Owned data
 
@@ -205,6 +209,9 @@ None: the package has no table; the documents belong to Document Collections.
 - **LIB-15** **Limit:** a page of the document list and a page of changes each hold at most 50 documents. (for LIB-P3)
 - **LIB-27** `library_read` gives at most 10,000 UTF-16 units of a text in one call, never half a character, and says where the rest begins, which a further call can ask for.
   Without it, a long document could not be read to its end. (for LIB-P3)
+- **LIB-45** **Limit:** a `library_list`, `library_search` or `library_history` answer has at most 32 KiB of JSON.
+  A page holds fewer entries and `next` goes on; a search gives the first matches that fit, as incomplete.
+  Without it, the Storyteller would get a note instead and reach no entry. (for LIB-P3)
 - **LIB-28** **Limit:** a call of a Library tool takes at most 16 KiB, which holds each of its arguments at its own limit.
   Without it, a document could be named that no call could read. (for LIB-P3)
 
@@ -217,7 +224,7 @@ None: every call gives its whole answer or says that it cannot.
 | Concern                   | Answer                                                                                                              |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Authorization             | LIB-3, LIB-18                                                                                                       |
-| Untrusted input           | LIB-6, LIB-9, LIB-18, LIB-28, LIB-34, LIB-36                                                                        |
+| Untrusted input           | LIB-6, LIB-9, LIB-18, LIB-22, LIB-28, LIB-34, LIB-36                                                                |
 | Secrets and personal data | LIB-5, LIB-13                                                                                                       |
 | Concurrent calls          | LIB-2, LIB-19, LIB-40                                                                                               |
 | Repetition and retry      | LIB-37, LIB-39: a read repeated at the same edition answers the same; a commit belongs to its caller's transaction. |

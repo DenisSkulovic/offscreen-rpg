@@ -2,7 +2,7 @@
 // MEX-10).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { callRow } from '../../../test/fixtures/call-world.js';
+import { callRow } from '../../test/fixtures/call-world.js';
 import {
   readAttemptNumber,
   digestBytes,

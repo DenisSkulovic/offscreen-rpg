@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { z } from 'zod';
-import { grpcReceiver } from '../otlp-receivers.js';
+import { grpcReceiver } from '../../src/testing/otlp-receiver.module.js';
 
 const CHILD = fileURLToPath(new URL('../export-child.ts', import.meta.url));
 const UUID =

@@ -26,10 +26,10 @@ import {
   sentOutcome,
   unsentOutcome,
   unstated,
-} from '../../test/fixtures/call-world.js';
-import { callParts } from '../../test/fixtures/call-parts.js';
-import type { ModelCallDeps } from '../../test/fixtures/services.js';
-import { exporter, onlySpan } from '../../test/fixtures/spans.js';
+} from '../test/fixtures/call-world.js';
+import { callParts } from '../test/fixtures/call-parts.js';
+import type { ModelCallDeps } from '../test/fixtures/services.js';
+import { exporter, onlySpan } from '../test/fixtures/spans.js';
 import { ModelCallService } from './model-call.service.js';
 import {
   ModelCallUnacknowledged,
@@ -37,7 +37,7 @@ import {
 } from './record/model-call.errors.js';
 import { CallTraceState } from './record/call-trace.state.js';
 import type { ModelCallInput, Row } from './record/model-call.types.js';
-import type { StepSource } from './step.types.js';
+import type { StepSource } from './steps/step.types.js';
 
 function callsOf(deps: ModelCallDeps) {
   const { texts, rows, budget } = callParts(deps);

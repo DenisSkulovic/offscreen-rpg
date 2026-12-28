@@ -11,7 +11,7 @@ import {
 } from './library-reading.rules.js';
 
 it('LIB-9 the newest version is read unless a read names one of the history', () => {
-  const versions = [{ versionId: 'a' }, { versionId: 'b' }];
+  const versions = [{ versionId: 'b' }, { versionId: 'a' }];
   assert.equal(chooseVersion(versions)?.versionId, 'b');
   assert.equal(chooseVersion(versions, 'a')?.versionId, 'a');
   assert.equal(chooseVersion(versions, 'c'), undefined);

@@ -43,12 +43,9 @@ const argumentsOf = z.object({
 /** The bindings of the four tools; building them reads nothing. */
 const bindTools = async () => {
   const tools = agentTools.createLibraryTools(
-    {
-      listDocumentsByPathAt: unasked,
-      readDocumentAt: unasked,
-    },
+    { listDocumentsByPathAt: unasked },
     { searchDocumentsAt: unasked },
-    { findDocument: unasked, findEditionVersions: unasked },
+    { findDocument: unasked, readVersion: unasked, listVersions: unasked },
     { inSnapshot: unasked },
   );
   const scope = {
@@ -81,7 +78,7 @@ test('LIB-25 every field of every tool is described', async () => {
       argumentsOf.parse(z.toJSONSchema(definition.inputSchema)).properties,
     ).map(([field, { description }]) => [`${name}.${field}`, description]),
   );
-  assert.equal(fields.length, 11);
+  assert.equal(fields.length, 12);
   assert.deepEqual(
     fields.filter(([, description]) => !description),
     [],
