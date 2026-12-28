@@ -18,6 +18,7 @@ import {
   isUnsent,
   toReservationKey,
   toAuthorizationRefusal,
+  toInputRefusalLog,
 } from './record/call.rules.js';
 import { CallTraceState } from './record/call-trace.state.js';
 import {
@@ -184,9 +185,7 @@ export class ModelCallService {
     ) {
       return undefined;
     }
-    console.error(
-      `model call: operation ${input.operationId} call ${String(input.ordinal)} was run with another input than it recorded`,
-    );
+    console.error(toInputRefusalLog(input, recorded));
     return { kind: 'failed', reason: 'model_failure' };
   }
 
@@ -261,7 +260,7 @@ export class ModelCallService {
       if (error instanceof ScopeErased || error instanceof ScopeMismatch) {
         throw error;
       }
-      throw new ModelCallUnacknowledged(what);
+      throw new ModelCallUnacknowledged(what, error);
     }
   }
 
