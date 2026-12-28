@@ -135,57 +135,61 @@ test('WEB-68 WEB-30 a page that fails keeps the participant header, and recovers
   await expect(heading(page, 'My stories')).toBeVisible();
 });
 
-test('WEB-68 WEB-28 WEB-30 WEB-42 WEB-43 a page that fails after its header was sent keeps it, shows the recorded reference and recovers', async ({
-  page,
-}) => {
-  const receiver = await startOtlpReceiver();
-  const losing = await startWebServer(api.port, {
-    OFFSCREEN_TEST_LOSE_API: '1',
-    OTEL_SDK_DISABLED: 'false',
-    OTEL_EXPORTER_OTLP_ENDPOINT: receiver.endpoint,
-    DEPLOYMENT_ENVIRONMENT: 'development',
-  });
-  const changes = () => losing.output().split('API address changed').length;
-  const toggleAddress = async () => {
-    const earlier = changes();
-    losing.process.kill('SIGUSR2');
-    await expect.poll(changes).toBeGreaterThan(earlier);
-  };
-  try {
-    // The layout has asked for the session when the address goes; the page's own read then fails.
-    const release = api.holdMe();
-    const earlier = api.traceparents.length;
-    const answered = page.goto(`${losing.origin}/stories`);
-    await expect.poll(() => api.traceparents.length).toBeGreaterThan(earlier);
-    await toggleAddress();
-    release();
-    const response = await answered;
-    expect(response?.status()).toBe(200);
-    await expect(heading(page, 'Something went wrong')).toBeVisible();
-    await expect(primary(page)).toBeVisible();
-    expect(await response?.text()).not.toContain('Identity service');
-
-    const shown = await page.getByText(/^Reference: /).textContent();
-    const records = () =>
-      losing
-        .output()
-        .split('\n')
-        .filter((line) => line.includes('request failed'));
-    await expect.poll(records).toHaveLength(1);
-    expect(JSON.parse(records()[0] ?? '{}')).toMatchObject({
-      route: '/stories',
-      errorClass: 'SessionBackendError',
-      reference: shown?.replace('Reference: ', ''),
+for (const exporting of [true, false]) {
+  test(`WEB-68 WEB-28 WEB-30 WEB-42 WEB-43 WEB-76 a page that fails after its header was sent keeps it, shows the recorded reference and recovers, with export ${exporting ? 'on' : 'off'}`, async ({
+    page,
+  }) => {
+    const receiver = await startOtlpReceiver();
+    const losing = await startWebServer(api.port, {
+      OFFSCREEN_TEST_LOSE_API: '1',
+      ...(exporting && {
+        OTEL_SDK_DISABLED: 'false',
+        OTEL_EXPORTER_OTLP_ENDPOINT: receiver.endpoint,
+        DEPLOYMENT_ENVIRONMENT: 'development',
+      }),
     });
+    const changes = () => losing.output().split('API address changed').length;
+    const toggleAddress = async () => {
+      const earlier = changes();
+      losing.process.kill('SIGUSR2');
+      await expect.poll(changes).toBeGreaterThan(earlier);
+    };
+    try {
+      // The layout has asked for the session when the address goes; the page's own read then fails.
+      const release = api.holdMe();
+      const earlier = api.traceparents.length;
+      const answered = page.goto(`${losing.origin}/stories`);
+      await expect.poll(() => api.traceparents.length).toBeGreaterThan(earlier);
+      await toggleAddress();
+      release();
+      const response = await answered;
+      expect(response?.status()).toBe(200);
+      await expect(heading(page, 'Something went wrong')).toBeVisible();
+      await expect(primary(page)).toBeVisible();
+      expect(await response?.text()).not.toContain('Identity service');
 
-    await toggleAddress();
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(heading(page, 'My stories')).toBeVisible();
-  } finally {
-    await losing.stop();
-    await receiver.close();
-  }
-});
+      const shown = await page.getByText(/^Reference: /).textContent();
+      const records = () =>
+        losing
+          .output()
+          .split('\n')
+          .filter((line) => line.includes('request failed'));
+      await expect.poll(records).toHaveLength(1);
+      expect(JSON.parse(records()[0] ?? '{}')).toMatchObject({
+        route: '/stories',
+        errorClass: 'SessionBackendError',
+        reference: shown?.replace('Reference: ', ''),
+      });
+
+      await toggleAddress();
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(heading(page, 'My stories')).toBeVisible();
+    } finally {
+      await losing.stop();
+      await receiver.close();
+    }
+  });
+}
 
 test('WEB-18 an operator page whose admission cannot be checked answers 200 and says only that', async ({
   page,

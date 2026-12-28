@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   holdSteps,
   inspectionApi,
@@ -30,6 +30,10 @@ function panel(name: string) {
   const element = document.createElement('aside');
   element.setAttribute('aria-label', name);
   document.body.append(element);
+  // Files share one page, and the cleanup only removes what was rendered.
+  onTestFinished(() => {
+    element.remove();
+  });
   return element;
 }
 
