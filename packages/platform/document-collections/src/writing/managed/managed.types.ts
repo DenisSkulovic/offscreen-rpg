@@ -1,5 +1,5 @@
 import type { RootClaim } from '../../collections/collection.types.js';
-import type { PreparedBatch } from '../editions/changes.types.js';
+import type { PreparedBatch, ChangeIssue } from '../editions/changes.types.js';
 import type { NotAvailable } from '../../operations/operation.types.js';
 
 /**
@@ -28,7 +28,7 @@ export interface PreparedManagedEdition {
 
 export type PrepareManagedResult =
   | { readonly kind: 'ok'; readonly prepared: PreparedManagedEdition }
-  | { readonly kind: 'invalid_input'; readonly issues: readonly string[] };
+  | { readonly kind: 'invalid_input'; readonly issues: readonly ChangeIssue[] };
 
 export interface ManagedEdition {
   readonly edition: number;

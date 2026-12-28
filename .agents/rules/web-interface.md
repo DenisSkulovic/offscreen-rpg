@@ -32,12 +32,26 @@
 - **(D)** Set `name`, `autoComplete` and `inputMode` where they apply. Do not ask again for what was already given.
 - **(D)** Long text a person wrote survives a reload where the product promises drafts; until it does, warn before leaving.
 
+## What a screen says
+
+A screen first works, then speaks. Text that explains how our system works, or asks people to do what the page could do itself, is a design fault, not a wording question.
+
+- **(D)** Prevent a problem before you write about it: a good default, input that is kept, undo, or a check that the page makes itself ([heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)).
+- **(D)** Say only what a person needs now to decide, to act or to understand what they see. Remove what changes neither ([minimalist design](https://www.nngroup.com/articles/aesthetic-minimalist-design/)).
+- **(D)** Never explain records, keys, sessions or why repeating is safe. Name the effect, and let the button name the action.
+- **(D)** A warning appears only when it is true for this person now, never as "if you just did…".
+- **(D)** Success that the page already shows gets no visible message; a screen reader still hears it through `status`. A payment is confirmed in words ([feedback](https://developer.apple.com/design/human-interface-guidelines/feedback)).
+- **(B)** Shortening never removes the label or instruction that an input needs ([WCAG 3.3.2](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html)), or a consequence that a person must know before paying or deleting.
+- **(D)** Help at a field is one short sentence that most people need ([GOV.UK](https://design-system.service.gov.uk/components/text-input/)).
+
+These bind the interface, not the story: nobody shortens a passage by them.
+
 ## Loading, empty, failure
 
-- **(D)** Use a skeleton the size of the content for a region whose shape is known, a spinner inside a control, a sentence for long generation. Show nothing for the first moment of a wait that is normally short.
+- **(D)** Use a skeleton the size of the content for a region whose shape is known, a spinner inside a control. A long generation names the step under way and lets the person leave ([response times](https://www.nngroup.com/articles/response-times-3-important-limits/)). Show nothing for the first moment of a wait that is normally short.
 - **(B)** A failed read says what could not be shown and offers "Try again". A failed refresh keeps the content and adds a notice.
 - **(D)** Feedback appears where it happened: beside the control, or in an `Alert` at the top of the section. No toasts: they vanish, and are missed by magnification and screen readers.
-- **(D)** Ask for confirmation only when an action is destructive or cannot be undone, and name the action on the button ("Freeze account", not "Yes").
+- **(D)** Offer undo where it is possible. Ask for confirmation only before a serious action that cannot be undone ([confirmation](https://www.nngroup.com/articles/confirmation-dialog/)), and name the action on the button ("Freeze account", not "Yes").
 
 ## Accessibility
 
@@ -54,7 +68,7 @@ The target is WCAG 2.2 AA.
 ## Dates, numbers and wording
 
 - **(B)** An instant is shown only through the shared local-time component. Server and browser are in different zones, and formatting in render makes React discard the page it was sent. Format with `Intl` and the interface language, never the default locale; money stays exact and is never converted to a floating-point number.
-- **(D)** Sentence case. A button is a verb and its object. An error says what happened, what it means and what to do, without codes or blame: "The story could not be loaded." Where money is involved, say that it was started, that nothing was started, or that this is not yet known; never guess.
+- **(D)** Sentence case. A button is a verb and its object. An error says what went wrong and what to do, in as few words as that takes, without codes, blame, "please" or "sorry" ([error messages](https://design-system.service.gov.uk/components/error-message/)): "The story could not be loaded." Where money is involved, say that it was started, that nothing was started, or that this is not yet known; never guess.
 - **(D)** The interface is in English, without a translation library. Keep it translatable: whole sentences, plurals through one helper, wording in topic files.
 
 ## Untrusted content and the browser

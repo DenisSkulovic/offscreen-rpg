@@ -57,7 +57,9 @@ export class LibraryChangeService {
       live,
     );
     if (prepared.kind !== 'ok') {
-      throw new Error(`Library edition refused: ${prepared.issues.join('; ')}`);
+      throw new Error(
+        `Library edition refused: ${JSON.stringify(prepared.issues)}`,
+      );
     }
     const committed = await this.managed.commitEdition(
       tx,

@@ -1,9 +1,13 @@
-import { toInvalidInput } from '../../operations/invalid-input.mapper.js';
+import type { z } from 'zod';
 import { prepareBody } from '../../texts/body.rules.js';
 import type { PreparedBody } from '../../texts/body.rules.js';
 import { batchSchema } from './changes.schema.js';
 import type { BatchInput, ChangeInput } from './changes.schema.js';
-import type { PreparedChange, PrepareResult } from './changes.types.js';
+import type {
+  PreparedChange,
+  PrepareResult,
+  ChangeIssue,
+} from './changes.types.js';
 import { pathViolation } from './path.rules.js';
 
 /** One change with its body hashed; a create whose body is refused has no prepared form. */
@@ -28,13 +32,13 @@ export function prepareBatch(
 ): PrepareResult {
   const parsed = batchSchema.safeParse(input);
   if (!parsed.success) {
-    return toInvalidInput(parsed.error);
+    return { kind: 'invalid_input', issues: toSchemaIssues(parsed.error) };
   }
   const data = parsed.data;
   const issues = countIssues(data.changes.length, options.allowEmpty === true);
   const checked = checkChanges(data.changes, issues);
   if (totalBytes(checked) > MAX_BATCH_BYTES) {
-    issues.push(`changes: bodies exceed ${String(MAX_BATCH_BYTES)} bytes`);
+    issues.push({ reason: 'too_many_bytes' });
   }
   if (issues.length > 0) {
     return { kind: 'invalid_input', issues };
@@ -42,14 +46,39 @@ export function prepareBatch(
   return { kind: 'ok', batch: toPreparedBatch(data, checked) };
 }
 
+/** What a schema refuses, as data; `about` names what was checked when not the input itself. */
+export function toSchemaIssues(
+  error: z.ZodError,
+  about: readonly string[] = [],
+): ChangeIssue[] {
+  return error.issues.map(({ path, code }) => ({
+    ...toPlace([...about, ...path]),
+    // The only custom check of these schemas is the bounded text (DC-86).
+    reason: code === 'custom' ? 'text_bounds' : 'malformed',
+  }));
+}
+
+function toPlace(
+  path: readonly PropertyKey[],
+): Pick<ChangeIssue, 'change' | 'part'> {
+  const [head, index, ...rest] = path;
+  const change =
+    head === 'changes' && typeof index === 'number' ? index : undefined;
+  const part = (change === undefined ? path : rest).map(String).join('.');
+  return {
+    ...(change === undefined ? {} : { change }),
+    ...(part === '' ? {} : { part }),
+  };
+}
+
 /** Only a managed checkpoint may publish an intentionally empty edition. */
-function countIssues(changes: number, allowEmpty: boolean): string[] {
-  const issues: string[] = [];
+function countIssues(changes: number, allowEmpty: boolean): ChangeIssue[] {
+  const issues: ChangeIssue[] = [];
   if (changes === 0 && !allowEmpty) {
-    issues.push('changes: at least one change is required');
+    issues.push({ reason: 'no_change' });
   }
   if (changes > MAX_BATCH_CHANGES) {
-    issues.push(`changes: more than ${String(MAX_BATCH_CHANGES)}`);
+    issues.push({ reason: 'too_many_changes' });
   }
   return issues;
 }
@@ -57,38 +86,37 @@ function countIssues(changes: number, allowEmpty: boolean): string[] {
 /** Adds each change's issues, in change order. */
 function checkChanges(
   changes: readonly ChangeInput[],
-  issues: string[],
+  issues: ChangeIssue[],
 ): CheckedChange[] {
   const seen = new Set<string>();
   return changes.map((change, index) => {
-    const at = `changes.${String(index)}`;
     if (change.kind !== 'create') {
       if (seen.has(change.documentId)) {
-        issues.push(`${at}: second change to one document`);
+        issues.push({ change: index, reason: 'second_change' });
       }
       seen.add(change.documentId);
     }
     if ('path' in change && change.path !== undefined) {
       const violation = pathViolation(change.path);
       if (violation !== undefined) {
-        issues.push(`${at}.path: ${violation}`);
+        issues.push({ change: index, part: 'path', reason: violation });
       }
     }
-    return { change, body: checkBody(change, at, issues) };
+    return { change, body: checkBody(change, index, issues) };
   });
 }
 
 function checkBody(
   change: ChangeInput,
-  at: string,
-  issues: string[],
+  index: number,
+  issues: ChangeIssue[],
 ): PreparedBody | undefined {
   if (!('body' in change) || change.body === undefined) {
     return undefined;
   }
   const checked = prepareBody(change.body);
   if (checked.kind === 'invalid') {
-    issues.push(`${at}.body: ${checked.reason}`);
+    issues.push({ change: index, part: 'body', reason: checked.reason });
     return undefined;
   }
   return checked.body;

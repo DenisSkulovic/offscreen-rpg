@@ -1,4 +1,8 @@
 // SP-62: what the Library finds wrong in a proposal's changes, in words the Storyteller can act on.
+import {
+  MAX_BATCH_BYTES,
+  MAX_BATCH_CHANGES,
+} from '@offscreen/document-collections';
 import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import type { ChangeProblem, EditionProblem } from '@offscreen/library';
 import type { Proposal } from '../../schemas/proposal.schema.js';
@@ -91,25 +95,45 @@ export function toChangeWords(
   return ENTRY_WORDS[problem.code](problem.index, problem.path, publish);
 }
 
+/** Every reason of an edition's refusal in words. */
+const REASON_WORDS: Record<
+  Extract<EditionProblem, { code: 'refused_change' }>['reason'],
+  string
+> = {
+  ...PATH_WORDS,
+  text_bounds: `1..${String(DOCUMENT_LIMITS.titleCharacters)} characters without NUL`,
+  too_many_changes: `more than ${String(MAX_BATCH_CHANGES)}`,
+  too_many_bytes: `bodies exceed ${String(MAX_BATCH_BYTES)} bytes`,
+  too_large: 'is too large',
+  nul: 'holds a NUL character',
+  // A publication makes none of these: its changes are built here and checked before.
+  malformed: 'is not accepted',
+  second_change: 'second change to one document',
+  no_change: 'at least one change is required',
+  base_edition_required: 'an exact base edition is required',
+};
+
 /** What to do about each refusal of a published file's text. */
-const BODY_WORDS = {
+const BODY_WORDS: Partial<typeof REASON_WORDS> = {
   nul: 'holds a NUL character; write the file again without it',
   ill_formed: 'holds a broken character; write the file again',
   too_large: 'is too large for one document; split it into several',
-} as const;
+};
 
 /** A refusal of the edition's own rules, named by the proposal field it came from. */
 export function toEditionWords(problem: EditionProblem): string {
+  const words = REASON_WORDS[problem.reason];
   if (problem.code === 'refused_edition') {
-    return problem.issue;
+    const { change, part } = problem;
+    const at = ['changes', change, part].filter((p) => p !== undefined);
+    return `${at.join('.')}: ${words}`;
   }
-  const { index, part, reason, detail } = problem;
+  const { index, part, reason } = problem;
   const entry = `publish.${String(index)}`;
   if (part === 'body') {
-    const words = reason === undefined ? '' : `: ${BODY_WORDS[reason]}`;
-    return `${entry}.file${words}${detail}`;
+    return `${entry}.file: ${BODY_WORDS[reason] ?? words}`;
   }
   return part === 'title'
-    ? `${entry}.path: the title, the last part of the path${detail}`
-    : `${entry}.path${detail}`;
+    ? `${entry}.path: the title, the last part of the path: ${words}`
+    : `${entry}.path: ${words}`;
 }

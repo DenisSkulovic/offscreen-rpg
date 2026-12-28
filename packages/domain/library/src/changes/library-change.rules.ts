@@ -5,6 +5,7 @@ import {
   pathViolation,
   prepareManagedEdition,
   type ManagerContext,
+  type ChangeIssue,
 } from '@offscreen/document-collections';
 import { calculateDigest } from '@offscreen/text-versioning';
 import type { LiveDocument } from '../reading/library-reading.types.js';
@@ -193,26 +194,19 @@ function findChangeProblems(changes: Asked, live: Library): ChangeProblem[] {
   ];
 }
 
-const CHANGE_ISSUE =
-  /^changes\.(\d+)\.(title|body|path)(?:: (nul|ill_formed|too_large)$)?(.*)$/s;
-
 const PARTS = ['title', 'body', 'path'] as const;
-const REASONS = ['nul', 'ill_formed', 'too_large'] as const;
 
-function toEditionProblem(issue: string): EditionProblem {
-  const match = CHANGE_ISSUE.exec(issue);
-  const part = PARTS.find((p) => p === match?.[2]);
-  if (match === null || part === undefined) {
-    return { code: 'refused_edition', issue };
-  }
-  const reason = REASONS.find((r) => r === match[3]);
-  return {
-    code: 'refused_change',
-    index: Number(match[1]),
-    part,
-    ...(reason !== undefined && { reason }),
-    detail: match[4] ?? '',
-  };
+/** An issue of an entry's title, text or path is told of that entry; any other as it is. */
+function toEditionProblem(issue: ChangeIssue): EditionProblem {
+  const part = PARTS.find((p) => p === issue.part);
+  return issue.change === undefined || part === undefined
+    ? { code: 'refused_edition', ...issue }
+    : {
+        code: 'refused_change',
+        index: issue.change,
+        part,
+        reason: issue.reason,
+      };
 }
 
 /** Where an edition is made: on which edition of which collection, by which operation. */

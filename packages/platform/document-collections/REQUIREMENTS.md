@@ -56,6 +56,7 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 | `grep`: `grepEdition`, `boundedMatch`                                                                        | methods   | DC-39, DC-54 to DC-56, DC-137                        |
 | `mountEdition`: a read-only filesystem over one edition                                                      | function  | DC-60 to DC-62, DC-120                               |
 | `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES`                                  | functions | DC-85, DC-103                                        |
+| `ChangeIssue`, `ChangeRefusalReason`: why a change is refused                                                | types     | DC-171                                               |
 | `windowUtf16`, `encodePathCursor`, `decodePathCursor`                                                        | functions | DC-40, DC-92                                         |
 | `./schemas`: the request and response shapes of the collection routes, `DOCUMENT_LIMITS`                     | schemas   | DC-84, DC-86, DC-96, DC-163, DC-164                  |
 | `./db`: the nine tables and their value lists                                                                | tables    | DC-71, DC-97                                         |
@@ -399,11 +400,11 @@ A statement no row names holds for the package as a whole.
 | `writing/editions/edition-write.repository.ts`          | Reads of the head and open versions and writes of editions, documents and intervals                                                | Exact reads (`versions/document-version.repository.ts`)                                               |
 | `writing/editions/write-admission.rules.ts`             | What a receipt answers and why a fresh write is refused                                                                            | Locking (`writing/editions/edition-writing.service.ts`)                                               |
 | `writing/editions/edit-plan.rules.ts`                   | The intervals each change closes and opens, collisions, no-ops and the committed result                                            | Batch validation (`writing/editions/batch.rules.ts`)                                                  |
-| `writing/editions/batch.rules.ts`                       | A batch validated, normalized and limited                                                                                          | Path rules (`writing/editions/path.rules.ts`)                                                         |
+| `writing/editions/batch.rules.ts`                       | A batch validated, normalized and limited, or its issues                                                                           | Path rules (`writing/editions/path.rules.ts`)                                                         |
 | `writing/editions/path.rules.ts`                        | Which paths and path sets are allowed                                                                                              | Applying changes (`writing/editions/edit-plan.rules.ts`)                                              |
 | `writing/editions/changes.schema.ts`                    | The accepted shapes of a batch and a single edit                                                                                   | Cross-change checks (`writing/editions/batch.rules.ts`)                                               |
 | `writing/editions/field.rules.ts`                       | The schema of one bounded text field (DC-86)                                                                                       | The batch shapes (`writing/editions/changes.schema.ts`)                                               |
-| `writing/editions/changes.types.ts`                     | The shapes of a prepared batch                                                                                                     | The plan it becomes (`writing/editions/edit.types.ts`)                                                |
+| `writing/editions/changes.types.ts`                     | The shapes of a prepared batch and of the issues that refuse one                                                                   | The plan it becomes (`writing/editions/edit.types.ts`)                                                |
 | `writing/editions/edit.types.ts`                        | The shapes of a write: plan, operation and result                                                                                  | Input shapes (`writing/editions/changes.schema.ts`)                                                   |
 | `writing/managed/managed-collection.service.ts`         | `ManagedCollectionService`: creating, committing to and reading a manager's collection                                             | The edition commit (`writing/editions/edition-writing.service.ts`)                                    |
 | `writing/managed/managed.repository.ts`                 | What a manager's read needs of a managed collection                                                                                | Creating the root (`collections/collection.service.ts`)                                               |
@@ -498,7 +499,8 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 - **DC-83** Refusals and the package's own errors name fields, rules and identifiers, never the text of a document. (for DC-P5)
 - **DC-159** A continuation that stands in the address of a request holds no title, path or other written text. (not built)
   Without it, the words of a private collection stand in the address of a request. (for DC-P5)
-- **DC-149** Each issue of an `invalid_input` begins with its field, with `(input)` for the input as a whole, or with `manager` for the manager a trusted caller names. (for DC-P12)
+- **DC-149** Each issue of an `invalid_input`, other than of an edition (DC-171), begins with its field, with `(input)` for the input as a whole, or with `manager` for the manager a trusted caller names. (for DC-P12)
+- **DC-171** Each issue of an `invalid_input` of a batch, a single edit or a prepared managed edition is data: a `ChangeRefusalReason` of a closed list, with the change's place in the batch and the part, where it concerns one. (for DC-P12)
 
 ## Bounds
 
@@ -544,7 +546,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 | Concern                   | Answer                                                                                                           |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Authorization             | DC-5, DC-46, DC-47, DC-73, DC-74, DC-143, DC-144                                                                 |
-| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-149, DC-165                                 |
+| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-149, DC-165, DC-171                         |
 | Secrets and personal data | DC-72, DC-83, DC-159                                                                                             |
 | Concurrent calls          | DC-23, DC-75, DC-77, DC-101, DC-148                                                                              |
 | Repetition and retry      | DC-30, DC-31, DC-80, DC-105, DC-161                                                                              |
