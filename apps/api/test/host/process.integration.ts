@@ -262,9 +262,9 @@ describe.each([
   });
 });
 
-/** How a process ended, or that it was still running after a limit far inside the drain's 20 s. */
-const endedInTime = (ended: Promise<unknown[]>) =>
-  Promise.race([ended, setTimeout(5000, 'still running', { ref: false })]);
+/** How a process ended, or that it was still running after a limit inside the drain's 20 s. */
+const endedInTime = (ended: Promise<unknown[]>, limitMs = 5000) =>
+  Promise.race([ended, setTimeout(limitMs, 'still running', { ref: false })]);
 
 describe('with story settings and a Redis that never answers', () => {
   // A frozen Redis: it accepts the connection and says nothing.
@@ -324,3 +324,73 @@ describe('with story settings and a Redis that never answers', () => {
     assert.deepEqual(result, [1, null], output());
   });
 });
+
+/** The record of API-108, and how often a process wrote it. */
+const UNREACHED = 'temporal cannot be reached';
+const unreachedRecords = (output: string) => output.split(UNREACHED).length - 1;
+
+// Each case may sit out the look at Temporal (API-108), which is a limit of the product.
+describe.each(['gone', 'silent'] as const)(
+  'with story settings and a Temporal that is %s',
+  { timeout: 30_000 },
+  (temporal) => {
+    // Accepts a connection and says nothing: Temporal that does not answer, and Redis.
+    const silent = createServer((socket) =>
+      socket.on('error', () => undefined).resume(),
+    );
+    let env: Record<string, string> = {};
+    beforeAll(async () => {
+      const port = await listening(silent);
+      env = {
+        ...STORY_ENV,
+        STARTER_CONTENT_DIR: fileURLToPath(
+          new URL('../../../../content/starter', import.meta.url),
+        ),
+        WRITER_ROUTES: JSON.stringify({ live: scriptedRoute }),
+        REDIS_URL: `redis://cache:pw@127.0.0.1:${String(port)}`,
+        TEMPORAL_ADDRESS: `127.0.0.1:${String(temporal === 'gone' ? await freePort() : port)}`,
+      };
+    });
+    afterAll(() => {
+      silent.close();
+    });
+
+    test('API-107 API-108 the API starts, answers and says once that Temporal cannot be reached', async () => {
+      const { url, child, output } = await startProcess(env, {
+        reported: UNREACHED,
+      });
+
+      const alive = await fetch(`${url}/healthz/live`);
+      child.kill('SIGKILL');
+
+      assert.equal(alive.status, 200);
+      assert.equal(unreachedRecords(output()), 1, output());
+    });
+
+    test('API-109 a stop right after the start ends with status zero', async () => {
+      const { child, ended, output } = await startProcess(env);
+
+      child.kill('SIGTERM');
+      const result = await endedInTime(ended, 15_000);
+      child.kill('SIGKILL');
+
+      assert.deepEqual(result, [0, null], output());
+      assert.equal(unreachedRecords(output()), 1, output());
+    });
+
+    test('API-109 a start that fails still exits nonzero', async () => {
+      const taken = createServer();
+      const port = String(await listening(taken));
+      const { child, ended, output } = await startProcess(
+        { ...env, API_PORT: port },
+        { reported: 'api startup failed' },
+      );
+
+      const result = await endedInTime(ended, 15_000);
+      child.kill('SIGKILL');
+      taken.close();
+
+      assert.deepEqual(result, [1, null], output());
+    });
+  },
+);

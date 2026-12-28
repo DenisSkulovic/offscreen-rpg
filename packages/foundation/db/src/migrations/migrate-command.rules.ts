@@ -2,6 +2,7 @@ import {
   MigrationRefusedError,
   MigrationUnconfirmedError,
 } from './migration.errors.js';
+import { RAISED, textOf } from '../connection/statement-error.rules.js';
 import type { MigrationTarget } from './migration.types.js';
 
 /** What one run of the migrate command did, and the one line it prints. */
@@ -63,17 +64,52 @@ export function describeMigrationSuccess(ahead: number): MigrateOutcome {
   };
 }
 
-/** One line for the operator: never SQL, a URL, a database identifier or a driver message. */
+/** One line for the operator: never a URL, a database identifier, a driver message or a value. */
 export function describeMigrationFailure(error: unknown): string {
   if (error instanceof MigrationRefusedError) {
     return `${error.message}. Nothing was changed.`;
   }
   if (error instanceof MigrationUnconfirmedError) {
-    return error.message;
+    return `${error.message}${describeRefusedStatement(error.cause)}`;
   }
-  return 'Migration failed before applying anything: the database could not be reached, did not answer or refused a check.';
+  return `Migration failed before applying anything: the database could not be reached, did not answer or refused a check.${describeRefusedStatement(error)}`;
 }
 
 function isSet(value: string | undefined): value is string {
   return value !== undefined && value !== '';
+}
+
+/**
+ * The server's refusal of a statement, as far as the error holds one (DB-82): the code, the names
+ * of what refused it, what the migration raised and the statement. Never a value or a detail.
+ */
+function describeRefusedStatement(error: unknown): string {
+  let statement: string | undefined;
+  let layer = error;
+  for (let depth = 0; depth < 4; depth += 1) {
+    statement ??= textOf(layer, 'query');
+    if (textOf(layer, 'severity') !== undefined) {
+      return ` The server refused: ${describeRefusal(layer, statement)}`;
+    }
+    layer = layer instanceof Error ? layer.cause : undefined;
+  }
+  return '';
+}
+
+function describeRefusal(
+  refusal: unknown,
+  statement: string | undefined,
+): string {
+  const code = textOf(refusal, 'code');
+  const parts = [
+    ['code', code],
+    ['constraint', textOf(refusal, 'constraint')],
+    ['table', textOf(refusal, 'table')],
+    ['raised:', code === RAISED ? textOf(refusal, 'message') : undefined],
+    ['statement:', statement?.replace(/\s+/g, ' ').trim()],
+  ];
+  return parts
+    .filter(([, value]) => value !== undefined)
+    .map(([name, value]) => `${String(name)} ${String(value)}`)
+    .join(', ');
 }
