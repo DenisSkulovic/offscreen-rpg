@@ -233,7 +233,10 @@ test.each([
     await vi.advanceTimersByTimeAsync(1);
 
     expect(before).toBe('waiting');
-    expect(call.error()).toMatchObject({ type: 'StripeConnectionError' });
+    expect(call.error()).toMatchObject({
+      type: 'StripeConnectionError',
+      rawType: undefined,
+    });
   },
 );
 

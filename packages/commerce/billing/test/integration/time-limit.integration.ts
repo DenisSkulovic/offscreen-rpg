@@ -101,6 +101,7 @@ test.each([
     expect(await world.listOperations(userId)).toMatchObject([
       { state: 'open', url, idempotencyKey: must(creates.at(-1)?.key) },
     ]);
+    await world.membership.refreshAccount(userId);
     expect(await world.startCheckout(userId)).toStrictEqual({
       kind: 'already_subscribed',
     });
