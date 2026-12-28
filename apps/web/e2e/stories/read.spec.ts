@@ -22,6 +22,22 @@ test('the Archive opens a document the story wrote', async ({ page, go }) => {
   await expect(archive.document).toContainText('Revision');
 });
 
+test('on a phone an Archive document takes the place of the list', async ({
+  page,
+  go,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const archive = await go.toArchive();
+  const tapped = archive.documents.first();
+  await tapped.click();
+  await expect(archive.heading).toBeInViewport();
+  await expect(archive.heading).toBeFocused();
+  await expect(archive.list).toBeHidden();
+  await archive.back.click();
+  await expect(tapped).toBeInViewport();
+  await expect(tapped).toBeFocused();
+});
+
 test('a story of someone else is not available', async ({ go, visit }) => {
   const { story } = await go.toStory();
   const other = await visit({ name: 'Someone else' });
