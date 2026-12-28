@@ -25,6 +25,7 @@ export type {
 export { toStoryScope } from './story/story-scope.rules.js';
 export { StoryCreationRefused } from './story/story.errors.js';
 export type {
+  ChangeDirectionResult,
   CreateStoryResult,
   NotAvailableSubject,
   SaveConfigurationResult,

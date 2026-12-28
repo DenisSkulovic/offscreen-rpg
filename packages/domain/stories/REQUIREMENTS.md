@@ -143,11 +143,11 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 ### Changing the Story Prompt before the story begins
 
-- **STY-74** A caller that holds the story's lock can save another Story Prompt in its own transaction, naming the revision it is based on; it becomes the next revision, with all else unchanged. (not built)
+- **STY-74** A caller that holds the story's lock can save another Story Prompt in its own transaction, naming the revision it is based on; it becomes the next revision, with all else unchanged.
   Whether the actor may, and whether the story has begun, [Story Play](../story-play/REQUIREMENTS.md) has decided under that lock. (for STY-P1, STY-P5)
-- **STY-76** A Story Prompt that a creation would refuse is refused here as well, and nothing changes. (not built) (for STY-P3, STY-P10)
+- **STY-76** A Story Prompt that a creation would refuse is refused here as well, and nothing changes. (for STY-P3, STY-P10)
 - **STY-75** If the current revision already has exactly that Story Prompt, that revision is the answer, whichever one was named, and nothing changes; otherwise STY-32 applies.
-  Without it, a change sent again after a lost answer would be told that it is out of date. (not built) (for STY-P2)
+  Without it, a change sent again after a lost answer would be told that it is out of date. (for STY-P2)
 
 ### The settings a passage is written with
 

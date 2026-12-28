@@ -5,13 +5,16 @@ import type { RequestReceiptService } from '../receipts/request-receipt.service.
 import { issuesOf } from '../story/invalid-input.mapper.js';
 import {
   actorSchema,
+  changeDirectionSchema,
   saveConfigurationSchema,
+  type ChangeDirectionInput,
   type SaveConfigurationInput,
 } from '../story/operation.schema.js';
 import type { StoryRepository } from '../story/story.repository.js';
 import {
   NOT_AVAILABLE,
   OPERATION_CONFLICT,
+  type ChangeDirectionResult,
   type CopyFirst,
   type NotAvailable,
   type SaveConfigurationResult,
@@ -20,8 +23,12 @@ import type {
   ConfigurationChoiceService,
   CreationChoices,
 } from './configuration-choice.service.js';
+import { decodeDirection } from './direction.mapper.js';
 import { SaveRefused } from './configuration.errors.js';
-import type { ConfigurationRepository } from './configuration.repository.js';
+import type {
+  ConfigurationRepository,
+  NewConfiguration,
+} from './configuration.repository.js';
 
 /** A new story's first configuration: the actor's choices and the text it begins with. */
 export interface FirstConfiguration extends CreationChoices {
@@ -49,9 +56,12 @@ export class ConfigurationService {
     >,
     private readonly configurations: Pick<
       ConfigurationRepository,
-      'find' | 'findCarriedReferences' | 'insert'
+      'find' | 'findCarriedReferences' | 'listReferences' | 'insert'
     >,
-    private readonly stories: Pick<StoryRepository, 'setCurrentRevision'>,
+    private readonly stories: Pick<
+      StoryRepository,
+      'find' | 'setCurrentRevision'
+    >,
   ) {}
 
   /**
@@ -94,6 +104,21 @@ export class ConfigurationService {
   }
 
   /**
+   * Another Story Prompt as the story's next revision, inside the caller's transaction, which
+   * holds the story's lock. The caller has decided the right to change it.
+   */
+  async changeDirection(
+    tx: Tx,
+    input: unknown,
+  ): Promise<ChangeDirectionResult> {
+    const parsed = changeDirectionSchema.safeParse(input);
+    if (!parsed.success) {
+      return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
+    }
+    return await this.replaceDirection(tx, parsed.data);
+  }
+
+  /**
    * Revision 1 of a story whose root and owner the caller has written, inside the caller's
    * savepoint: a refused choice throws `StoryCreationRefused`.
    */
@@ -116,6 +141,54 @@ export class ConfigurationService {
       storytellerPrompt: first.storytellerPrompt,
       references,
     });
+  }
+
+  /** A text that is current already is answered before the named revision is compared. */
+  private async replaceDirection(
+    tx: Tx,
+    { storyId, expectedRevision, direction }: ChangeDirectionInput,
+  ): Promise<ChangeDirectionResult> {
+    const story = await this.stories.find(tx, storyId);
+    if (!story) {
+      throw new Error('story does not exist');
+    }
+    const current = story.currentConfigurationRevision;
+    const previous = await this.findCurrent(tx, storyId, current);
+    if (decodeDirection(previous.direction) === direction) {
+      return { kind: 'saved', storyId, configurationRevision: current };
+    }
+    if (current !== expectedRevision) {
+      return { kind: 'stale-revision', currentRevision: current };
+    }
+    const next = await this.appendNext(tx, {
+      storyId,
+      revision: current + 1,
+      profileId: previous.profileId,
+      profileRevisionId: previous.profileRevisionId,
+      direction,
+      storytellerPrompt: previous.storytellerPrompt,
+      references: await this.configurations.listReferences(
+        tx,
+        storyId,
+        current,
+      ),
+    });
+    return { kind: 'saved', storyId, configurationRevision: next };
+  }
+
+  private async findCurrent(tx: Tx, storyId: string, revision: number) {
+    const row = await this.configurations.find(tx, storyId, revision);
+    if (!row) {
+      throw new Error('story has no current configuration');
+    }
+    return row;
+  }
+
+  /** The revision, then the pointer to it. */
+  private async appendNext(tx: Tx, next: NewConfiguration): Promise<number> {
+    await this.configurations.insert(tx, next);
+    await this.stories.setCurrentRevision(tx, next.storyId, next.revision);
+    return next.revision;
   }
 
   private async saveRevision(
@@ -162,10 +235,7 @@ export class ConfigurationService {
     current: number,
   ): Promise<AppendedRevision | CopyFirst | NotAvailable> {
     const { storyId } = save;
-    const previous = await this.configurations.find(tx, storyId, current);
-    if (!previous) {
-      throw new Error('story has no current configuration');
-    }
+    const previous = await this.findCurrent(tx, storyId, current);
     const pin = await this.choices.choosePin(tx, actor, save.profilePin, {
       profileId: previous.profileId,
       revisionId: previous.profileRevisionId,
@@ -185,10 +255,9 @@ export class ConfigurationService {
       throw new SaveRefused(NOT_AVAILABLE);
     }
 
-    const next = current + 1;
-    await this.configurations.insert(tx, {
+    const next = await this.appendNext(tx, {
       storyId,
-      revision: next,
+      revision: current + 1,
       profileId: pin.profileId,
       profileRevisionId: pin.revisionId,
       direction: save.direction,
@@ -199,7 +268,6 @@ export class ConfigurationService {
           : null,
       references: resolved,
     });
-    await this.stories.setCurrentRevision(tx, storyId, next);
     return { kind: 'appended', revision: next };
   }
 
