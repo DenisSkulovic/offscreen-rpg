@@ -329,13 +329,10 @@ async function behindProxy(address = url) {
   const notices: string[] = [];
   const redis = new CommandClient(
     through.href,
-    (word: unknown) => void commands.push(String(word)),
+    (word) => void commands.push(word),
     LIMITS,
   ).createDisconnected();
-  const listening = createSubscriber(
-    redis,
-    (word: unknown) => void notices.push(String(word)),
-  );
+  const listening = createSubscriber(redis, (word) => void notices.push(word));
   onTestFinished(async () => {
     listening.close();
     if (redis.isOpen) {

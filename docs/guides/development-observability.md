@@ -132,7 +132,7 @@ Two API warnings concern story writing:
 | Warning | Meaning |
 | --- | --- |
 | `story play attempt start failed; left to recovery` | The command was admitted but its Workflow did not start; the Worker's recovery pass retries. Look for the Worker's `activity` records |
-| `redis connection error` | An API connection to Redis failed; it repeats on every reconnect. Live progress hints may stop; reload to read the current state |
+| `redis commands connection`, `redis story notices connection`, `redis previews connection` | A connection of the API to Redis: `report` says why an outage began (`unreachable`, `rejected`, `silent`, `lost`), once, and `restored` (at info level) when it is over. Meanwhile live progress hints may stop; reload to read the current state |
 
 ## Troubleshooting
 

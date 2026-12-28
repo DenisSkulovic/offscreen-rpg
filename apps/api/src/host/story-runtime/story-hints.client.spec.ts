@@ -45,12 +45,14 @@ function fail(connection: RedisClient): void {
 test('API-83 notices are received on their own connection, which close ends', async () => {
   const { redis, done } = redisWithSubscriber();
   const { lines, logger: log } = logger();
-  const subscriber = new StoryHintsClient(redis, log).openSubscriber();
-  await subscriber.receive((notices: RedisSubscriber) => {
-    assert.ok(notices);
-    done.push('receiving');
-    return Promise.resolve();
-  });
+  const subscriber = new StoryHintsClient(redis, log).openSubscriber(
+    (notices: RedisSubscriber) => {
+      assert.ok(notices);
+      done.push('receiving');
+      return Promise.resolve();
+    },
+  );
+  await turn();
   subscriber.close();
   assert.deepEqual(done, ['connected', 'receiving', 'destroyed']);
   assert.deepEqual(lines, []);
@@ -60,26 +62,28 @@ test('API-96 close ends the notices of a Redis that has not answered, without wa
   const never = () => new Promise<void>(() => undefined);
   const { redis, done } = redisWithSubscriber({ connect: never });
   const { lines, logger: log } = logger();
-  const subscriber = new StoryHintsClient(redis, log).openSubscriber();
-  subscriber.receive(never).catch(() => undefined);
-  subscriber.close();
+  new StoryHintsClient(redis, log).openSubscriber(never).close();
   assert.deepEqual(done, ['destroyed']);
   assert.deepEqual(lines, []);
 });
 
-test.each(['connect', 'receive'])(
-  'API-94 API-105 a subscriber that cannot %s is recorded and never rejects, and its report names the connection',
-  async (failing) => {
+test.each([
+  { failing: 'connect', done: ['destroyed'] },
+  { failing: 'receive', done: ['connected', 'destroyed'] },
+])(
+  'API-94 API-105 a subscriber that cannot $failing is recorded, ended and never rejects, and its report names the connection',
+  async ({ failing, done: expected }) => {
     const reject = () => Promise.reject(new Error('SECRET-CANARY'));
-    const { redis, connection } = redisWithSubscriber(
+    const { redis, connection, done } = redisWithSubscriber(
       failing === 'connect' ? { connect: reject } : {},
     );
     const { lines, logger: log } = logger();
-    const subscriber = new StoryHintsClient(redis, log).openSubscriber();
-    await subscriber.receive(
+    new StoryHintsClient(redis, log).openSubscriber(
       failing === 'receive' ? reject : () => Promise.resolve(),
     );
+    await turn();
     fail(connection);
+    assert.deepEqual(done, expected);
     assert.deepEqual(lines, [
       'story notices unavailable',
       [{ report: 'unreachable' }, 'redis story notices connection'],
@@ -102,7 +106,7 @@ const PREVIEWS = 'redis://preview:x@127.0.0.1:1';
 test('API-74 API-105 previews are received on a client of their own, which close ends with them', async () => {
   const { done, connection } = previewWire();
   const { lines, logger: log } = logger();
-  const previews: Readonly<{ close?: () => void }> = new StoryHintsClient(
+  const previews = new StoryHintsClient(
     unconnectedRedis(),
     log,
   ).receivePreviews(PREVIEWS, () => {
@@ -111,7 +115,7 @@ test('API-74 API-105 previews are received on a client of their own, which close
   });
   await turn();
   fail(connection);
-  previews.close?.();
+  previews.close();
   assert.deepEqual(done, [
     'connected',
     'receiving',

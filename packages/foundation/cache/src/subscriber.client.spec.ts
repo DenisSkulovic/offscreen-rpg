@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { expect, test, vi } from 'vitest';
 
 import { createRedisClient } from './command.module.js';
+import type { RedisReport } from './connection-report.state.js';
 import { SubscriberClient } from './subscriber.client.js';
 import { createSubscriber } from './subscriber.module.js';
 
@@ -76,7 +77,7 @@ class StubConnection extends EventEmitter {
 /** A subscriber over a stubbed connection, and the client it was made from. */
 function setup({
   report = () => undefined,
-}: { report?: () => undefined } = {}) {
+}: { report?: (word: RedisReport) => undefined } = {}) {
   const client = createRedisClient('redis://cache:pw@redis.test', report);
   const connection = new StubConnection();
   const duplicate = vi.fn((_options: unknown) => connection);
@@ -90,7 +91,9 @@ function setup({
 }
 
 /** The same, connected. */
-async function setupConnected(given?: { report?: () => undefined }) {
+async function setupConnected(given?: {
+  report?: (word: RedisReport) => undefined;
+}) {
   const made = setup(given);
   await made.subscriber.connect();
   return made;
@@ -246,7 +249,7 @@ test('CA-18 after close the connection is closed and no listener is called', asy
 });
 
 test('CA-9 CA-60 an error while ready reports nothing; a lost connection is reported once, and its return', async () => {
-  const report = vi.fn((_word: unknown): undefined => undefined);
+  const report = vi.fn((_word: RedisReport): undefined => undefined);
   const { connection } = await setupConnected({ report });
 
   connection.emit('error', new Error('one reply failed'));

@@ -1,4 +1,4 @@
-import { createRedisClient } from '@offscreen/cache';
+import { createRedisClient, type RedisReport } from '@offscreen/cache';
 import { toNoticeChannel } from '@offscreen/story-play/worker';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { RoleLog } from '../host/worker-host.types.js';
@@ -9,7 +9,10 @@ interface NoticeRedis {
   publish(channel: string, message: string): Promise<unknown>;
   destroy(): void;
 }
-type CreateRedis = (url: string, onError: () => undefined) => NoticeRedis;
+type CreateRedis = (
+  url: string,
+  report: (word: RedisReport) => undefined,
+) => NoticeRedis;
 
 /**
  * The role's optional Redis connections, each connecting in the background: story hints travel on
@@ -25,8 +28,8 @@ export class StoryNoticesClient {
     private readonly log: RoleLog,
     private readonly createRedis: CreateRedis = createRedisClient,
   ) {
-    this.cache = this.open(config.REDIS_URL);
-    this.previews = this.open(config.PREVIEW_REDIS_URL);
+    this.cache = this.open('commands', config.REDIS_URL);
+    this.previews = this.open('previews', config.PREVIEW_REDIS_URL);
   }
 
   /** Content-free and best effort (SP-180). */
@@ -42,17 +45,19 @@ export class StoryNoticesClient {
     this.previews?.destroy();
   }
 
-  private open(url: string | undefined): NoticeRedis | undefined {
+  private open(
+    connection: 'commands' | 'previews',
+    url: string | undefined,
+  ): NoticeRedis | undefined {
     if (url === undefined) {
       return undefined;
     }
-    const redis = this.createRedis(url, () => {
-      this.log('redis error');
-      return undefined;
+    // One record for each report of a connection (WRK-89).
+    const redis = this.createRedis(url, (report) => {
+      this.log(`redis ${connection} connection ${report}`);
     });
-    redis.connect().catch(() => {
-      this.log('redis connection error');
-    });
+    // Rejects only when close() ends the client.
+    redis.connect().catch(() => undefined);
     return redis;
   }
 }

@@ -32,7 +32,7 @@ type StoryConfig = NonNullable<ReturnType<typeof readStoryConfig>>;
 type Inspectors = NonNullable<
   ReturnType<typeof readInspectionConfig>['DEV_INSPECTORS']
 >;
-type Stop = (() => Promise<void>) | undefined;
+type Closable = Readonly<{ close: () => void }>;
 
 /** The connections one open holds. */
 type Connections = Readonly<{
@@ -43,9 +43,8 @@ type Connections = Readonly<{
 
 /** What closing has to end, in this order. */
 type Held = Readonly<{
-  notices: Promise<Stop>;
-  previews: Promise<Stop>;
-  subscriber: Readonly<{ close: () => void }>;
+  previews: Closable | undefined;
+  notices: Closable;
 }> &
   Connections;
 
@@ -79,8 +78,7 @@ export class StoryRuntimeService {
     // Connected before Redis, so a failure here leaves nothing open.
     const connections = await this.connectTemporal(config);
     const hints = new StoryHintsClient(redis, this.logger);
-    const subscriber = hints.openSubscriber();
-    const storyPlay = this.composeStoryPlay(env, config, {
+    const storyPlay = await this.composeOrDisconnect(env, config, {
       db,
       inspectors,
       hints,
@@ -89,15 +87,17 @@ export class StoryRuntimeService {
     const { inspection } = storyPlay;
     const held: Held = {
       ...connections,
-      subscriber,
       // Worker notices reach this process's readers.
-      notices: subscriber.receive((notices) =>
-        storyPlay.receiveNotices(notices),
+      notices: hints.openSubscriber((source) =>
+        storyPlay.receiveNotices(source),
       ),
       // The Worker's previews, on the dedicated user: only with inspection and its own setting.
-      previews: inspection
-        ? this.openPreviews(previewUrl, hints, inspection)
-        : Promise.resolve(undefined),
+      previews:
+        inspection && previewUrl !== undefined
+          ? hints.receivePreviews(previewUrl, (source) =>
+              inspection.receivePreviews(source),
+            )
+          : undefined,
     };
     return {
       release,
@@ -127,6 +127,20 @@ export class StoryRuntimeService {
       connection,
       workflows: createStoryWorkflowClient(client, taskQueue),
     };
+  }
+
+  /** A composition that fails leaves no connection open, so that the failed start exits (API-96). */
+  private async composeOrDisconnect(
+    env: Environment,
+    config: StoryConfig,
+    parts: Parameters<StoryRuntimeService['composeStoryPlay']>[2],
+  ): Promise<StoryPlay> {
+    try {
+      return this.composeStoryPlay(env, config, parts);
+    } catch (error) {
+      await this.disconnect(parts);
+      throw error;
+    }
   }
 
   private composeStoryPlay(
@@ -179,30 +193,24 @@ export class StoryRuntimeService {
     };
   }
 
-  private async openPreviews(
-    url: string | undefined,
-    hints: StoryHintsClient,
-    inspection: NonNullable<StoryPlay['inspection']>,
-  ): Promise<Stop> {
-    if (url === undefined) {
-      return undefined;
-    }
-    return hints.receivePreviews(url, (previews) =>
-      inspection.receivePreviews(previews),
-    );
-  }
-
   /** Idempotent: a failed startup and the app's shutdown may both close. */
   private closeOnce(held: Held): () => Promise<void> {
     let closed: Promise<void> | undefined;
     return () => (closed ??= this.close(held));
   }
 
+  /** Waits for nothing from Redis (API-96). */
   private async close(held: Held): Promise<void> {
-    await (await held.notices)?.().catch(() => undefined);
-    await (await held.previews)?.().catch(() => undefined);
-    held.subscriber.close();
-    held.objects.destroy();
-    await held.connection.close();
+    held.previews?.close();
+    held.notices.close();
+    await this.disconnect(held);
+  }
+
+  private async disconnect({
+    objects,
+    connection,
+  }: Connections): Promise<void> {
+    objects.destroy();
+    await connection.close();
   }
 }

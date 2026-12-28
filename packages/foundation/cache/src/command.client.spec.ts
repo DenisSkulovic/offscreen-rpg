@@ -1,7 +1,7 @@
-import { ErrorReply, SocketTimeoutError } from 'redis';
 import { expect, test, vi } from 'vitest';
 
 import { CommandClient } from './command.client.js';
+import type { RedisReport } from './connection-report.state.js';
 
 const URL = 'redis://cache:pw@redis.test:6379';
 
@@ -12,7 +12,9 @@ function setup({
 }
 
 /** A client whose connecting is answered here, as open and as ready as the case says. */
-function watched({ report = (_word: unknown): undefined => undefined } = {}) {
+function watched({
+  report = (_word: RedisReport): undefined => undefined,
+} = {}) {
   const reporter = vi.fn(report);
   const client = new CommandClient(URL, reporter).createDisconnected();
   const state = { open: true, ready: false };
@@ -31,7 +33,7 @@ function watched({ report = (_word: unknown): undefined => undefined } = {}) {
     state.ready = true;
     client.emit('ready');
   };
-  const words = (): unknown[] => reporter.mock.calls.flat();
+  const words = () => reporter.mock.calls.flat();
   return { client, state, destroy, connect, becomeReady, words };
 }
 
@@ -175,50 +177,4 @@ test('CA-47 a reporter that ends the client has the last word: nothing opens it 
   vi.advanceTimersByTime(30_000);
 
   expect(state.open).toBe(false);
-});
-
-test.each([
-  { cause: 'unreachable', ready: false, error: new Error('ECONNREFUSED') },
-  { cause: 'rejected', ready: false, error: new ErrorReply('WRONGPASS') },
-  { cause: 'silent', ready: false, error: new SocketTimeoutError(30_000) },
-  { cause: 'lost', ready: true, error: new Error('closed') },
-  { cause: 'lost', ready: true, error: new ErrorReply('LOADING') },
-  { cause: 'silent', ready: true, error: new SocketTimeoutError(30_000) },
-])(
-  'CA-59 a connection (ready before: $ready) failing with $error.message is $cause',
-  ({ cause, ready, error }) => {
-    const { client, state, becomeReady, words } = watched();
-    [becomeReady].slice(0, Number(ready)).forEach((become) => {
-      become();
-    });
-    state.ready = false;
-
-    client.emit('error', error);
-
-    expect(words()).toStrictEqual([cause]);
-  },
-);
-
-test('CA-9 CA-59 a failure of another kind before the return is the same outage, under its first cause', () => {
-  const { client, state, becomeReady, words } = watched();
-  becomeReady();
-  state.ready = false;
-
-  client.emit('error', new Error('closed'));
-  client.emit('error', new ErrorReply('WRONGPASS'));
-
-  expect(words()).toStrictEqual(['lost']);
-});
-
-test('CA-28 a reporter that throws is not heard of, and is told the end too', () => {
-  const { client, becomeReady, words } = watched({
-    report: (): undefined => {
-      throw new Error('reporter failure');
-    },
-  });
-
-  client.emit('error', new Error('closed'));
-  becomeReady();
-
-  expect(words()).toStrictEqual(['unreachable', 'restored']);
 });

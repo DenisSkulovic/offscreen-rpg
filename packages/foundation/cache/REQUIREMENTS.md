@@ -98,7 +98,7 @@ The client's type is the official SDK's own, exported from [`src/command.client.
 - **CA-8** If the connection drops, the commands waiting on it reject and none of them is sent again.
   Without it, one request of a person could count twice against their limit. (for CA-P2)
 - **CA-27** When the connection drops, the client reconnects by itself until it is destroyed. (for CA-P1)
-- **CA-47** If Redis answers nothing on a connection for the idle limit, not even a regular ping, the connection counts as dropped (CA-8, CA-13, CA-27), whatever is sent on it meanwhile. (not built)
+- **CA-47** If Redis answers nothing on a connection for the idle limit, not even a regular ping, the connection counts as dropped (CA-8, CA-13, CA-27), whatever is sent on it meanwhile.
   Without it, every command waits for its deadline and listeners hear nothing, for as long as the silence lasts. (for CA-P1, CA-P3)
 
 ### Outage report
@@ -212,7 +212,7 @@ Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, C
 | `redis-config.rules.ts`             | `findRedisConfig`: whether the setting names an acceptable Redis (CA-1, CA-2, CA-4)                                                                          | Connecting (`command.client.ts`)                                    |
 | `command.client.ts`                 | `CommandClient`: the SDK client with the fail-fast policy values, the end of a silent connection (CA-47) and `RedisClient`                                   | Anything of the subscriber connection (`subscriber.client.ts`)      |
 | `command.module.ts`                 | `createRedisClient` (CA-5)                                                                                                                                   | Client behavior (`command.client.ts`)                               |
-| `connection-report.state.ts`        | `ConnectionReport`: whether one connection is in an outage, its cause, and the two calls of `report` (CA-9, CA-28, CA-59, CA-60)                             | What a host writes about it (the consumer)                          |
+| `connection-report.state.ts`        | `ConnectionReport`: follows one connection: whether it is in an outage, its cause, and the two calls of `report` (CA-9, CA-28, CA-59, CA-60)                 | What a host writes about it (the consumer)                          |
 | `subscriber.client.ts`              | `SubscriberClient`: the one publish-and-subscribe connection, its listeners, their return and release                                                        | The command policy (`command.client.ts`)                            |
 | `subscriber.module.ts`              | `createSubscriber` (CA-10)                                                                                                                                   | Listener behavior (`subscriber.client.ts`)                          |
 | `memory-cache.service.ts`           | `MemoryCacheService`: find, keep, the size of a value, its lifetime and the counts                                                                           | Creating its instruments' provider (`@offscreen/observability`)     |
@@ -272,15 +272,6 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
 - Connection pools for blocking commands or `WATCH` transactions: the consumer that needs one uses the SDK's own.
 
 ## Open questions
-
-### Defects to fix
-
-Here a promise of this set, or of a unit that uses it, says one thing and the build does another. The target is settled; only the way there is open.
-
-- **Defect:** a connection that stays open but answers nothing is not given up, as when the server hangs. There are two causes. On the client, sending counts as activity: each ping or command restarts the idle socket timeout, so it never ends the connection. The subscriber has no idle socket timeout, and its first unanswered ping stays open, so no other is sent and nothing is reported. Meanwhile every command waits for its full deadline, and the listeners are not told. The screen of a story then reads by itself ([Story Play Web](../../web/story-play/REQUIREMENTS.md), SPW-26), so a new passage appears seconds later. Recommended: give the subscriber the idle socket timeout, which a quiet channel survives because of its pings; the client needs a way of its own, because every write restarts that timer. Decides: the tech lead, how. Waits: CA-P3, CA-47.
-- **Defect:** an outage is reported again with every attempt to connect, every second or two, with no cause and no end, although [an outage is logged once](../../../.agents/rules/caching.md#when-the-cache-fails). Decides: the tech lead, how. Waits: CA-9, CA-59, CA-60.
-- **Defect:** the API cannot stop cleanly while Redis has not answered, or has fallen silent ([the API](../../../apps/api/REQUIREMENTS.md#open-questions)). For this set it means only that `connect()` waits (CA-48), and that a release waits on a silent connection (CA-47).
-- **Defect:** a release that fails leaves its listener to be called again once the connection is back. Decides: the tech lead, how. Waits: CA-14.
 
 ### Questions for the owner
 
