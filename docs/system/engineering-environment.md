@@ -129,21 +129,21 @@ This table is exact, and every file of the repository has its row: the last one 
 
 Turbo reads the lockfile by package, which the check does not repeat: a new version of an outside package also starts the suites of the units that use it. One that the root itself installs, which is a tool of the whole repository, starts everything, and so does another `engines`.
 
-These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.check.ts) compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, command or trigger fails it. Each workflow starts on a pull request, on a push to `main` and by hand.
+These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.check.ts) compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, command, time limit or trigger fails it. Each workflow starts on a pull request, on a push to `main` and by hand.
 
-| Job | Runs | Suites | Command |
-| --- | --- | --- | --- |
-| `docs` | always | none | `pnpm docs:check` |
-| `structure` | always | none | the [structure gate](../../.agents/rules/code-quality.md#structure-gate) of the base |
-| `Which tests the change can reach` | always | none | `ci-scope.ts` |
-| `Static checks` | always | none | `pnpm exec turbo run build typecheck typecheck:root lint lint:root --continue=dependencies-successful --concurrency=4`, `pnpm --filter @offscreen/design-system storybook:build`, `pnpm -s lint:deps` |
-| `Static checks (formatting)` | always | none | `pnpm format:check` |
-| `Unit tests` | always | none | `pnpm test:unit`, `pnpm test:unit:root` |
-| `Integration tests (${{ matrix.units }})` | when reached | every unit but design-system | `pnpm test:integration ${{ matrix.filters }}` |
-| `Integration tests (components)` | when reached | design-system | `pnpm --filter @offscreen/design-system test:integration` |
-| `Integration tests (infrastructure)` | when reached | infrastructure | `pnpm exec turbo run test:integration:infra` |
-| `Integration tests (repository tools)` | when reached | repository tools | `pnpm exec turbo run test:integration:tools` |
-| `End-to-end tests (${{ matrix.journeys }})` | when reached | application, local Admin | `pnpm test:e2e:coverage`, `pnpm exec turbo run test:e2e:root` |
+| Job | Runs | Stopped after | Suites | Command |
+| --- | --- | --- | --- | --- |
+| `docs` | always | 3 minutes | none | `pnpm docs:check` |
+| `structure` | always | 3 minutes | none | the [structure gate](../../.agents/rules/code-quality.md#structure-gate) of the base |
+| `Which tests the change can reach` | always | 2 minutes | none | `ci-scope.ts` |
+| `Static checks` | always | 7 minutes | none | `pnpm exec turbo run build typecheck typecheck:root lint lint:root --continue=dependencies-successful --concurrency=4`, `pnpm --filter @offscreen/design-system storybook:build`, `pnpm -s lint:deps` |
+| `Static checks (formatting)` | always | 3 minutes | none | `pnpm format:check` |
+| `Unit tests` | always | 7 minutes | none | `pnpm test:unit`, `pnpm test:unit:root` |
+| `Integration tests (${{ matrix.units }})` | when reached | 10 minutes | every unit but design-system | `pnpm test:integration ${{ matrix.filters }}` |
+| `Integration tests (components)` | when reached | 5 minutes | design-system | `pnpm --filter @offscreen/design-system test:integration` |
+| `Integration tests (infrastructure)` | when reached | 8 minutes | infrastructure | `pnpm exec turbo run test:integration:infra` |
+| `Integration tests (repository tools)` | when reached | 5 minutes | repository tools | `pnpm exec turbo run test:integration:tools` |
+| `End-to-end tests (${{ matrix.journeys }})` | when reached | 8 minutes | application, local Admin | `pnpm test:e2e:coverage`, `pnpm exec turbo run test:e2e:root` |
 
 Which test commands a job may hold is listed by [test-kinds.check.ts](../../scripts/repo-tools/test-kinds.check.ts), so a job cannot run a kind of test that is not its own.
 
@@ -185,6 +185,10 @@ Which test commands a job may hold is listed by [test-kinds.check.ts](../../scri
 - **One owner per fact.** Each threshold, rule and covered scope has one configuration owner. Several tools enforce the same law only when each serves a distinct purpose.
 
 ## Bounds
+
+**Limit:** a job of CI is stopped, and so does not pass, after the time in [the list of jobs](#what-ci-runs). Each limit is above the slowest run of the job without a cache, a stalled download excepted: that is to be stopped. A job that needs more is made faster; its limit is raised only with the owner's yes.
+
+**Objective:** CI answers a change of documents within 2 minutes and a change that reaches everything within 7, from the start of its first job. No check compares this.
 
 **Objective:** when the shared task cache holds the target's results, the local admission checks of a change that touches one or two units finish in about 3 minutes on a workstation, and those of a documentation-only change in about a minute. A cold run of every check may take longer. No limit is set for local resource use. Heavy repository-wide runs belong at qualification boundaries, not after each edit. Structural thresholds are policy owned by [code quality](../../.agents/rules/code-quality.md#structure-gate); toolchain versions are policy owned by the pinned manifests.
 

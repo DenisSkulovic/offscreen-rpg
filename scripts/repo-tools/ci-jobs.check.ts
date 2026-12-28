@@ -28,6 +28,7 @@ const workflowSchema = z.object({
     z.object({
       name: z.string().optional(),
       if: z.string().optional(),
+      'timeout-minutes': z.number().optional(),
       needs: z.union([z.string(), z.array(z.string())]).optional(),
       outputs: z.record(z.string(), z.string()).optional(),
       strategy: z
@@ -78,8 +79,11 @@ const suitesOf = (job: Job) =>
     .sort();
 
 const listed = jobTable.map((line) => {
-  const [name = '', runs = '', names = '', commands = ''] = toCells(line, 4);
-  return { name: toCode(name, true).join(), runs, names, commands };
+  const [name = '', runs = '', limit = '', names = '', commands = ''] = toCells(
+    line,
+    5,
+  );
+  return { name: toCode(name, true).join(), runs, limit, names, commands };
 });
 
 test('every suite has exactly one job, which runs when the suite is reached', () => {
@@ -101,6 +105,7 @@ test('the jobs are the listed ones', () => {
 test.each(listed)('$name runs when its row says, what its row says', (row) => {
   const job = jobs.find(({ name }) => name === row.name);
   assert.ok(job);
+  assert.equal(`${String(job['timeout-minutes'])} minutes`, row.limit);
   if (row.runs === 'always') {
     assert.deepEqual(conditionOf(job), {
       needs: undefined,

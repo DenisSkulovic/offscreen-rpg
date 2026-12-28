@@ -19,7 +19,7 @@ jobs:
   scope:
     name: Which tests the change can reach
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     outputs:
       integration: ${{ steps.scope.outputs.integration }}
       infrastructure: ${{ steps.scope.outputs.infrastructure }}
@@ -41,7 +41,7 @@ jobs:
   static:
     name: Static checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 7
     env:
       TURBO_RUN_SUMMARY: 'true'
     steps:
@@ -68,7 +68,7 @@ jobs:
   format:
     name: Static checks (formatting)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,7 +86,7 @@ jobs:
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 7
     env:
       TURBO_RUN_SUMMARY: 'true'
     steps:
@@ -132,7 +132,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.integration != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -145,9 +145,10 @@ jobs:
       - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
         shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
+      # Without --with-deps: the runner has the libraries, and the fonts it would add once took 12 minutes.
       - name: Install Chromium
         if: ${{ matrix.browser }}
-        run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
+        run: pnpm --filter @offscreen/web exec playwright install chromium
       # Side by side; the suites after it run two at a time, and find every build in the cache.
       - name: Build the units and what they need
         run: pnpm exec turbo run build ${{ matrix.filters }} --concurrency=4 --continue=dependencies-successful --output-logs=errors-only
@@ -160,7 +161,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.infrastructure == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -186,7 +187,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.tools == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -201,7 +202,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.components == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
@@ -222,7 +223,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.journeys != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
@@ -232,9 +233,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      # Without --with-deps: the runner has the libraries, and the fonts it would add once took 12 minutes.
       - name: Install Chromium
         if: ${{ matrix.journeys != 'local Admin' }}
-        run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
+        run: pnpm --filter @offscreen/web exec playwright install chromium
       # Each journey starts its own services and the whole application with a scripted model; no
       # provider is called.
       - name: Journeys of participants and operators
