@@ -9,7 +9,6 @@ export type {
   PublishFailure,
   SetBuiltinAvailabilityResult,
 } from './builtins/builtin.types.js';
-export { sqlstateOf } from './builtins/transaction-outcome.rules.js';
 export { createStorytellerServices } from './storyteller.module.js';
 export type { StorytellerServices } from './storyteller.module.js';
 export type { ProfileReadingService } from './reading-a-profile/profile-reading.service.js';
