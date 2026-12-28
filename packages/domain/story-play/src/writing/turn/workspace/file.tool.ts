@@ -8,8 +8,8 @@ import {
   type ObserveEffect,
   type SkillSource,
 } from '@offscreen/agents/composition';
+import type { SkillService } from '@offscreen/agents/skills';
 import type { Db } from '@offscreen/db';
-import type { ProfilePinService } from '@offscreen/storyteller';
 import {
   CALL_INPUT_BYTES,
   CALL_INPUT_COUNTS,
@@ -28,7 +28,7 @@ import type { WorkspaceService } from './workspace.service.js';
 export class FileTool implements StoryTool {
   constructor(
     private readonly workspace: Pick<WorkspaceService, keyof WorkspaceService>,
-    private readonly profiles: Pick<ProfilePinService, 'openSkills'>,
+    private readonly skills: Pick<SkillService, 'openSkills'>,
     private readonly db: Db,
   ) {}
 
@@ -38,7 +38,7 @@ export class FileTool implements StoryTool {
     const skillSource =
       skillVersionIds.length === 0
         ? undefined
-        : await this.profiles.openSkills(this.db, skillVersionIds);
+        : await this.skills.openSkills(this.db, skillVersionIds);
     const workspaceFor = this.composeWorkspaces(scope, skillSource);
     const base = workspaceFor({
       effectKey: `${attempt.attemptId}:base`,

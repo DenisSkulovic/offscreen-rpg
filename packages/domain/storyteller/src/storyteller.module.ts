@@ -49,7 +49,6 @@ export function createStorytellerServices({
       profiles,
       revisions,
       catalogue,
-      skills,
       cacheBuiltins
         ? createMemoryCache<ProfileRevisionCapture>(BUILTIN_CACHE)
         : undefined,

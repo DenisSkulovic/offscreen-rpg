@@ -1,4 +1,5 @@
 import { createToolCallRuns } from '@offscreen/agents/persistence';
+import { createSkillService } from '@offscreen/agents/skills';
 import {
   createImageJobServices,
   type ImageJobServices,
@@ -178,7 +179,7 @@ function createToolCalls(
   db: StoryPlayConfig['db'],
   { attempts, publication, submission, workspace, host }: WritingParts,
 ) {
-  const { access, content, libraryReading, profiles, texts, turns } = shared;
+  const { access, content, libraryReading, texts, turns } = shared;
   const runs = createToolCallRuns({
     db,
     texts,
@@ -198,7 +199,7 @@ function createToolCalls(
         access,
       ),
       new PassageReadTool(publication),
-      new FileTool(workspace, profiles, db),
+      new FileTool(workspace, createSkillService(), db),
       new SubmitTool(submission, attempts),
     ],
     runs,

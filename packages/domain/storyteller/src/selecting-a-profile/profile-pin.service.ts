@@ -1,4 +1,3 @@
-import type { SkillService } from '@offscreen/agents/skills';
 import type { MemoryCache } from '@offscreen/cache';
 import type { Executor, Tx } from '@offscreen/db';
 import { builtinRootId } from '../builtins/builtin-identity.rules.js';
@@ -55,7 +54,6 @@ export class ProfilePinService {
       | 'listSkillIds'
     >,
     private readonly catalogue: Pick<CatalogueRepository, 'findBuiltinHead'>,
-    private readonly skills: Pick<SkillService, 'openSkills'>,
     /** Absent when the cache is off (STL-48). */
     private readonly builtins?: MemoryCache<ProfileRevisionCapture>,
   ) {}
@@ -171,13 +169,5 @@ export class ProfilePinService {
       DEFAULT_BUILTIN_KEY,
     );
     return decideDefaultProfile(row);
-  }
-
-  /** The skills of these versions, which a story kept with its revision (STL-74). */
-  async openSkills(
-    db: Executor,
-    skillVersionIds: readonly string[],
-  ): ReturnType<SkillService['openSkills']> {
-    return this.skills.openSkills(db, skillVersionIds);
   }
 }
