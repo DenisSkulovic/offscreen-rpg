@@ -6,7 +6,7 @@ import { it, onTestFinished } from 'vitest';
 import type { Db } from '@offscreen/db';
 import { ObjectStorageError } from '@offscreen/object-storage';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
-import { modelImageJob } from '../db/index.js';
+import { modelImageJob } from './db/tables/index.js';
 import {
   JOB,
   NOW,
@@ -17,8 +17,8 @@ import {
   rowOf,
   serverOf,
   writes,
-} from '../../test/fixtures/image-job.js';
-import { captureLog } from '../../test/fixtures/statements.js';
+} from '../test/fixtures/image-job.js';
+import { captureLog } from '../test/fixtures/statements.js';
 import { ImageJobRecordsService } from './image-job-records.service.js';
 import { ImageJobRepository } from './image-job.repository.js';
 import type { ImageGenerators } from './image-job.types.js';

@@ -3,7 +3,7 @@
 // IMJ-64). The queries themselves are proven on PostgreSQL by the integration tests.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { modelImageJob } from '../db/index.js';
+import { modelImageJob } from './db/tables/index.js';
 import {
   JOB,
   NOW,
@@ -11,7 +11,7 @@ import {
   listing,
   rowOf,
   serverOf,
-} from '../../test/fixtures/image-job.js';
+} from '../test/fixtures/image-job.js';
 import { ImageJobRepository } from './image-job.repository.js';
 
 const jobsOf = (db: ConstructorParameters<typeof ImageJobRepository>[0]) =>
