@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { createSkillService } from '@offscreen/agents/skills';
 import {
   scriptedDatabase,
   type ExpectedStatement,
@@ -28,6 +29,7 @@ const creation = new ProfileCreationService(
   new ProfileRepository(),
   new RevisionRepository(),
   new ReceiptRepository(),
+  createSkillService(),
 );
 const content = {
   name: 'Dry wit',

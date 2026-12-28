@@ -2,14 +2,14 @@
 
 - **ID prefix:** `AGT`
 - **Kind:** server package
-- **Owns:** one bounded task given to a model, from its admission to its outcome: the order of the steps, which tool calls are run, the limits of the work, what the model is shown and what counts as finished; the composition of tools into an agent; the account of what a tool call changed; and the record of an agent's turns and tool calls, with the one answer each call gets.
-- **Does not own:** calls to a provider ([Models](../models/REQUIREMENTS.md)), the record and the payment of a step ([Model Execution](../model-execution/REQUIREMENTS.md)), money ([Usage](../../commerce/usage/REQUIREMENTS.md)), rights and recovery of what a tool does, and the scope that a turn belongs to: who may act in it, how it is locked and when it is erased ([Story Play](../../domain/story-play/REQUIREMENTS.md)).
+- **Owns:** one bounded task given to a model, from its admission to its outcome: the order of the steps, which tool calls are run, the limits of the work, what the model is shown and what counts as finished; the composition of tools into an agent; the account of what a tool call changed; the versions of the skills that a task can be given: what a valid skill is, and how it is stored, verified, opened and named; and the record of an agent's turns and tool calls, with the one answer each call gets.
+- **Does not own:** which skills a task is given, and who may read them (whoever gives the task), calls to a provider ([Models](../models/REQUIREMENTS.md)), the record and the payment of a step ([Model Execution](../model-execution/REQUIREMENTS.md)), money ([Usage](../../commerce/usage/REQUIREMENTS.md)), rights and recovery of what a tool does, and the scope that a turn belongs to: who may act in it, how it is locked and when it is erased ([Story Play](../../domain/story-play/REQUIREMENTS.md)).
 
 ## Purpose
 
 Agents lets a package give a model a bounded task: steps of the model take turns with calls of the tools that the package allows, within limits that it sets, until the work is finished or stopped, and the package gets a truthful outcome.
 It keeps the record of each tool call, so that a call that comes again gets the same answer.
-Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the record of its calls and the size of its next input), `@offscreen/library` (the Library's tools) `@offscreen/model-execution` (the form of a step's request and answer) and `tools/db-migrations` (`./db`).
+Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skills they open, the record of its calls and the size of its next input), `@offscreen/library` (the Library's tools), `@offscreen/model-execution` (the form of a step's request and answer), `@offscreen/storyteller` (keeping and naming skills, `./skills` and `./db`), `tools/storyteller-publish` (preparing skills) and `tools/db-migrations` (`./db`).
 
 ## Promises
 
@@ -29,10 +29,10 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the recor
   For: [both texts reach the Storyteller word for word](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [model output is untrusted](../../../docs/system/security-boundaries.md#trust-boundaries), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-53).
 - **AGT-P8** **A mistake can be put right.** When the model proposes too many calls, calls a tool that it was not offered, sends a tool a wrong input, asks for a result that is too large, or meets a file that is missing or in the way, it is told what was wrong and what to do, and can go on. A model that repeats its mistake reaches the limits of the work.
   For: [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-62, SP-230, SP-340).
-- **AGT-P9** **Files and skills are at hand.** The model can find, read, write, move and delete the files of the workspace that it is given, and read the skills that it is given. It overwrites no file that it has not read.
-  For: [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace), [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-43, SP-54).
-- **AGT-P10** **Nothing private leaks.** The words of the instructions, the input and the answers go to nobody but the caller and the tools, no log or trace gets them from here, and what is handed on holds no secret.
-  For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
+- **AGT-P9** **Files and skills are at hand.** The model can find, read, write, move and delete the files of the workspace that it is given, and read the skills that it is given. It overwrites no file that it has not read. A skill is inert text that stays as it was stored, unless the law or safety requires it to go.
+  For: [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace), [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-43, SP-54), [Storyteller](../../domain/storyteller/REQUIREMENTS.md) (STL-P3, STL-P6).
+- **AGT-P10** **Nothing private leaks or lingers.** The words of the instructions, the input and the answers go to nobody but the caller and the tools, no log or trace gets them from here, and what is handed on holds no secret. What the law or safety requires to go from a stored skill is gone wherever it is kept.
+  For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [what must go, goes everywhere](../../../docs/product/policies/privacy-and-data.md#invariants), [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 - **AGT-P11** **The work can be followed.** Whoever looks into a piece of work can learn which tool calls ran, which were refused or never ran, and why the work ended. Looking changes nothing.
   For: [what the Storyteller did in order](../../../docs/product/experience/operator-investigation.md#required-behavior), [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-223, SP-226).
 - **AGT-P12** **One way to give a model work.** Any server-side package can do it with the same few operations, and brings only its instructions, its tools and its limits. A task that is set up wrongly is refused before anything is paid.
@@ -44,19 +44,21 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the recor
 
 `@offscreen/agents/turn`:
 
-| Name                                                                                      | Kind     | Statements                                     |
-| ----------------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
-| `createTurnService`                                                                       | function | AGT-1, AGT-5, AGT-68, AGT-77                   |
-| `takeTurn`                                                                                | method   | AGT-1, AGT-2, AGT-46, AGT-86                   |
-| `assembleModelContext`                                                                    | function | AGT-25, AGT-74                                 |
-| `CONTEXT_CAPS`                                                                            | value    | AGT-3, AGT-74                                  |
-| `TurnService`, `TurnPorts`                                                                | type     | AGT-1, AGT-5, AGT-18, AGT-80                   |
-| `TurnDefinition`, `AdmittedTurn`, `TurnLimits`                                            | type     | AGT-2, AGT-3, AGT-83, AGT-84                   |
-| `TurnOutcome`, `TurnCode`                                                                 | type     | AGT-1, AGT-19, AGT-20, AGT-45, AGT-46, AGT-130 |
-| `StepRequest`, `StepObservation`, `StepUsage`                                             | type     | AGT-6, AGT-7, AGT-37, AGT-87 to AGT-89         |
-| `ProposedCall`, `ToolInvocation`, `ToolOutcome`                                           | type     | AGT-10, AGT-15, AGT-16, AGT-94                 |
-| `ContextCaps`, `ContextRefusalCode`, `ContextResult`, `ModelContext`, `ModelContextInput` | type     | AGT-3, AGT-25, AGT-74                          |
-| `AgentLimits`, `ExecutionDefinition`, `Terminal`, `ToolDescriptor`                        | type     | AGT-3, AGT-40, AGT-42, AGT-75, AGT-124         |
+| Name                                                                                      | Kind                                                                                        | Statements                                     |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `createTurnService`                                                                       | function                                                                                    | AGT-1, AGT-5, AGT-68, AGT-77                   |
+| `takeTurn`                                                                                | method                                                                                      | AGT-1, AGT-2, AGT-46, AGT-86                   |
+| `assembleModelContext`                                                                    | function                                                                                    | AGT-25, AGT-74                                 |
+| `SKILL_LIMITS`, sizes                                                                     | 32 files, 256 KiB in all, 64 KiB for `SKILL.md`, 32 KiB for another file                    | AGT-197                                        |
+| `SKILL_LIMITS`, names                                                                     | A path of 256 characters and 4 segments, a name of 64 and a description of 1,024 characters | AGT-197                                        |
+| `CONTEXT_CAPS`                                                                            | value                                                                                       | AGT-3, AGT-74                                  |
+| `TurnService`, `TurnPorts`                                                                | type                                                                                        | AGT-1, AGT-5, AGT-18, AGT-80                   |
+| `TurnDefinition`, `AdmittedTurn`, `TurnLimits`                                            | type                                                                                        | AGT-2, AGT-3, AGT-83, AGT-84                   |
+| `TurnOutcome`, `TurnCode`                                                                 | type                                                                                        | AGT-1, AGT-19, AGT-20, AGT-45, AGT-46, AGT-130 |
+| `StepRequest`, `StepObservation`, `StepUsage`                                             | type                                                                                        | AGT-6, AGT-7, AGT-37, AGT-87 to AGT-89         |
+| `ProposedCall`, `ToolInvocation`, `ToolOutcome`                                           | type                                                                                        | AGT-10, AGT-15, AGT-16, AGT-94                 |
+| `ContextCaps`, `ContextRefusalCode`, `ContextResult`, `ModelContext`, `ModelContextInput` | type                                                                                        | AGT-3, AGT-25, AGT-74                          |
+| `AgentLimits`, `ExecutionDefinition`, `Terminal`, `ToolDescriptor`                        | type                                                                                        | AGT-3, AGT-40, AGT-42, AGT-75, AGT-124         |
 
 `@offscreen/agents/composition`:
 
@@ -87,12 +89,24 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the recor
 | `EffectFact`, `ObserveEffect`                                                                      | type     | AGT-50, AGT-51                            |
 | `InvocationContext`, `InvocationResult`, `InvocationCustody`                                       | type     | AGT-49, AGT-57, AGT-62, AGT-159           |
 
+`@offscreen/agents/skills`:
+
+| Name                                                              | Kind     | Statements       |
+| ----------------------------------------------------------------- | -------- | ---------------- |
+| `createSkillService`                                              | function | AGT-190, AGT-191 |
+| `prepare`, `persist`, `publish`                                   | methods  | AGT-190, AGT-191 |
+| `openSkills`, `listNames`                                         | methods  | AGT-193, AGT-194 |
+| `SKILL_NAME_PATTERN`                                              | value    | AGT-191          |
+| `SkillService`                                                    | type     | AGT-190          |
+| `PreparedSkill`, `PrepareResult`, `PublishResult`, `SkillRefusal` | type     | AGT-190, AGT-191 |
+
 `@offscreen/agents/db`:
 
 | Name                         | Kind   | Statements                |
 | ---------------------------- | ------ | ------------------------- |
 | `agentTurn`, `agentToolCall` | tables | AGT-174, AGT-176, AGT-177 |
 | `TOOL_CALL_STATES`           | value  | AGT-170, AGT-175          |
+| `skillVersion`, `skillBlob`  | tables | AGT-192                   |
 
 A consumer declares foreign keys to their keys, and may read both tables, read-only, through this entry.
 Only Agents writes them.
@@ -147,6 +161,9 @@ What a port of the turn throws is thrown on as it was (AGT-18).
 | `failed` `operation-error`, `projection-failed`, `operation-refused-after-effect` | The operation broke, its output is unusable, or it refused too late                           | The effect stands beside the code                        | AGT-52, AGT-137, AGT-138                  |
 | `failed` `permission-error`, `workspace-config-mismatch`                          | The storage or the workspace of the call is not usable                                        | The effect stands beside the code                        | AGT-145, AGT-150                          |
 | `Error` of an erased scope                                                        | The store gave no id for a result of a scope that was live a moment before                    | Nothing of the call is recorded                          | AGT-173                                   |
+| Refusal `integrity-mismatch` of `persist`                                         | A skill, or a stored file of it, is not what its digest says                                  | Nothing of that skill                                    | AGT-191                                   |
+| The other codes of `SkillRefusal`                                                 | A skill has a file, a name, a description or a size it may not have                           | Nothing                                                  | AGT-191, AGT-197                          |
+| An error of `openSkills`                                                          | A skill version is missing, or two have one name                                              | Nothing                                                  | AGT-193                                   |
 
 ### Configuration
 
@@ -455,6 +472,24 @@ The tools are those of Mastra's workspace ([decision](../../../docs/decisions/00
   Without it, every listing would fail, since Mastra first looks for a `.gitignore` that is seldom there. (for AGT-P9)
 - **AGT-66** `MASTRA_TOOL_VERSION` equals the installed version of `@mastra/core`. (no reason found)
 
+### Skills
+
+Constrained by [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants).
+A skill is `SKILL.md` with documents beside it; each stored set of files is one version of it, numbered under its name.
+
+- **AGT-190** The digest of its files is the identity of a skill version: publishing the same files again gives the same version.
+  Without it, whoever publishes a skill again would get a new version in which nothing changed. (for AGT-P9)
+- **AGT-191** If a skill holds anything but text files (`.md`, `.txt`, `.json`) under its permitted paths, or lacks a valid name or description, or if its files or those already stored for it are not what their digests say, it is refused with the reason and nothing of it is kept. (for AGT-P4, AGT-P9)
+- **AGT-192** A skill version and its files never change and are never deleted, except by an erasure (AGT-196); the database role of the applications can do neither. (for AGT-P9)
+- **AGT-193** Opening skill versions gives exactly those that are asked for, each under its skill's name, and nothing else; if one is missing, or two have one name, it throws. (for AGT-P4, AGT-P9)
+- **AGT-194** Asked about some versions, the package answers with the skill's name for each of them that is stored, and with nothing for one that is not.
+  Without it, whoever chooses a set of skills could not tell whether it can be opened together. (for AGT-P9)
+- **AGT-195** A stored version can be read: its skill's name, description and files. (not built)
+  Without it, a skill would shape the work out of sight. (for AGT-P9)
+- **AGT-196** A file, name or description of a skill that has to go because of the law or for safety is erased wherever it is kept: from every version that holds it and from the memory of every process. (not built) (for AGT-P10)
+- **AGT-198** If a stored file of a skill does not match its digest, reading it through the opened skills does not pass it on, and it is reported as damaged. (not built)
+  Without it, a damaged text would reach the model as sound. (for AGT-P9)
+
 ### Public surface
 
 The entries of the package's export map are the contract that consumers import.
@@ -463,7 +498,7 @@ The entries of the package's export map are the contract that consumers import.
 
 ## Services
 
-Agents is these six services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
+Agents is these seven services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
 | Service                       | Responsible for                                                                | Statements                                                                                                                 | May call                      | Not its job                                 |
 | ----------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------- |
@@ -473,8 +508,9 @@ Agents is these six services ([what this section is](../../../.agents/rules/serv
 | `AgentBindingsService`        | Which local tools a composed agent exposes, and invoking them                  | AGT-39 to AGT-43, AGT-47, AGT-48, AGT-119 to AGT-124, AGT-126, AGT-127, AGT-131 to AGT-134                                 | none                          | Running the turn                            |
 | `TurnRecordService`           | Writing what a turn did where no call is run                                   | AGT-165, AGT-175                                                                                                           | none                          | Running or answering a call                 |
 | `ToolCallRunService`          | Running one permitted call once, and giving every copy of it one answer        | AGT-166 to AGT-174                                                                                                         | none                          | Deciding whether a call may run             |
+| `SkillService`                | What a valid skill is, and storing, opening and naming its versions            | AGT-190 to AGT-196, AGT-198                                                                                                | none                          | Which skills a task is given                |
 
-Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-155, AGT-158, AGT-160 to AGT-164, AGT-176 to AGT-179.
+Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-155, AGT-158, AGT-160 to AGT-164, AGT-176 to AGT-179, and the limit AGT-197.
 
 `ToolCallRunService` takes four: `db` opens the transaction of a record, `calls` reads and writes it, `texts` stores its result, and `scopes` is all that the consumer supplies: the lock of a scope and who is told.
 
@@ -482,18 +518,19 @@ Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-15
 
 Agents is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
 
-| Folder         | Holds                                            | May import from                           |
-| -------------- | ------------------------------------------------ | ----------------------------------------- |
-| `./`           | Canonical JSON                                   | none                                      |
-| `definition/`  | The execution definition                         | none                                      |
-| `ports/`       | What crosses a turn's ports                      | `definition/`                             |
-| `context/`     | The task's model context                         | `./`, `ports/`                            |
-| `turn/`        | Running one turn, and the Workflow-safe entry    | `./`, `definition/`, `ports/`, `context/` |
-| `tools/`       | Bound tools and the invocation contract          | `./`, `ports/`, `context/`                |
-| `composition/` | A composed agent, and the Node-side entry        | `definition/`, `tools/`                   |
-| `db/tables/`   | The tables of turns and calls; the `./db` entry  | none                                      |
-| `tool-calls/`  | The record of tool calls                         | `db/tables/`, `ports/`, `tools/`          |
-| `public/`      | Re-exporting entries with no folder of their own | `tool-calls/`                             |
+| Folder         | Holds                                                                        | May import from                           |
+| -------------- | ---------------------------------------------------------------------------- | ----------------------------------------- |
+| `./`           | Canonical JSON                                                               | none                                      |
+| `definition/`  | The execution definition                                                     | none                                      |
+| `ports/`       | What crosses a turn's ports                                                  | `definition/`                             |
+| `context/`     | The task's model context                                                     | `./`, `ports/`                            |
+| `turn/`        | Running one turn, and the Workflow-safe entry                                | `./`, `definition/`, `ports/`, `context/` |
+| `tools/`       | Bound tools and the invocation contract                                      | `./`, `ports/`, `context/`                |
+| `composition/` | A composed agent, and the Node-side entry                                    | `definition/`, `tools/`                   |
+| `skills/`      | Writing skills: preparing, storing and verifying one version, and opening it | `./`, `db/tables/`                        |
+| `db/tables/`   | The tables of turns, calls and skills; the `./db` entry                      | none                                      |
+| `tool-calls/`  | The record of tool calls                                                     | `db/tables/`, `ports/`, `tools/`          |
+| `public/`      | Re-exporting entries with no folder of their own                             | `skills/`, `tool-calls/`                  |
 
 | File                                     | Its job                                                                                                                                                      | Must not hold                                                                         |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
@@ -547,7 +584,19 @@ Agents is exactly these files ([what this section is](../../../.agents/rules/ser
 | `db/tables/index.ts`                     | The `./db` entry                                                                                                                                             | Declarations, which are the table files beside it                                     |
 | `db/tables/agent-turn.table.ts`          | Declares a turn and the scope it belongs to                                                                                                                  | A call of a turn (`db/tables/agent-tool-call.table.ts`)                               |
 | `db/tables/agent-tool-call.table.ts`     | Declares a tool call of a turn, with its states and its keys (AGT-176, AGT-177)                                                                              | A word or key of a consumer, which declares its own keys to these                     |
+| `db/tables/skill-version.table.ts`       | Declares a version of a skill with its tree (AGT-190, AGT-192)                                                                                               | Stored files (`db/tables/skill-blob.table.ts`)                                        |
+| `db/tables/skill-blob.table.ts`          | Declares the stored bytes of a file, by their digest                                                                                                         | Which files a version holds (`db/tables/skill-version.table.ts`)                      |
+| `db/tables/columns.table.ts`             | The column types the skill tables share                                                                                                                      | A table (the files beside it)                                                         |
 | `public/persistence.index.ts`            | The `./persistence` entry                                                                                                                                    | Wiring, which is `tool-calls/tool-call.module.ts`                                     |
+| `public/skills.index.ts`                 | The `./skills` entry                                                                                                                                         | Wiring (`skills/skill.module.ts`)                                                     |
+| `skills/skill.module.ts`                 | `createSkillService`                                                                                                                                         | Operations (`skills/skill.service.ts`)                                                |
+| `skills/skill.service.ts`                | `SkillService`: prepares a skill, records its version with verified files, opens versions and says their names (AGT-190, AGT-191, AGT-193, AGT-194)          | SQL (`skills/skill.repository.ts`)                                                    |
+| `skills/skill.repository.ts`             | Skill version and skill blob rows and the lock of a name                                                                                                     | Verifying bytes (`skills/skill-tree.rules.ts`)                                        |
+| `skills/skill-blob-store.repository.ts`  | Mastra's `BlobStore` over the skill blobs on one client, refusing deletion                                                                                   | SQL (`skills/skill.repository.ts`)                                                    |
+| `skills/skill-profile.rules.ts`          | The strict file set and frontmatter of a skill (AGT-191, AGT-197)                                                                                            | Tree and blob digests (`skills/skill-tree.rules.ts`)                                  |
+| `skills/skill-tree.rules.ts`             | The digest of a tree, and whether a tree and its blobs are exactly what their digests say (AGT-190, AGT-191)                                                 | Which files are allowed (`skills/skill-profile.rules.ts`)                             |
+| `skills/skill-tree.schema.ts`            | The stored tree of a version, checked as it is read                                                                                                          | Digest checks (`skills/skill-tree.rules.ts`)                                          |
+| `skills/skill.types.ts`                  | A prepared skill and the refusals and results of publication                                                                                                 | Row shapes (`db/tables/skill-version.table.ts`)                                       |
 | `tool-calls/tool-call.module.ts`         | `createTurnRecords` and `createToolCallRuns`                                                                                                                 | Operations, which are the two services beside it                                      |
 | `tool-calls/turn-record.service.ts`      | `TurnRecordService`: opens a turn, records a call whose change is committed elsewhere, and records the calls that never ran (AGT-165, AGT-175)               | Running or answering a call (`tool-calls/tool-call-run.service.ts`)                   |
 | `tool-calls/tool-call-run.service.ts`    | `ToolCallRunService`: finds a record, answers a permitted call from it or runs its tool, and records what it came to, once (AGT-166 to AGT-174)              | Whether a call may run, which the consumer decides                                    |
@@ -565,6 +614,8 @@ Model Execution keeps the steps, and the consumer of a tool what the tool change
 | Data                            | Kept until                                | Erased by                                            | Statements       |
 | ------------------------------- | ----------------------------------------- | ---------------------------------------------------- | ---------------- |
 | `agent_turn`, `agent_tool_call` | As long as the consumer keeps their scope | The consumer erases the texts of the scope (AGT-173) | AGT-176, AGT-178 |
+| `skill_version`                 | Nothing that uses it names it any more    | [Nothing yet](#defects-to-fix)                       | AGT-190, AGT-192 |
+| `skill_blob`                    | No skill version holds it                 | [Nothing yet](#defects-to-fix)                       | AGT-191, AGT-192 |
 
 - **AGT-176** The order in which the calls were recorded is stored with them.
   Without it, a clock that steps back would change what is shown as done first. (for AGT-P11)
@@ -593,6 +644,7 @@ The limits of a task come with it, never from the model. The limits that Usage s
 
 - **AGT-158** **Limit:** a binding that names no limit for its input or output has the default of its kind.
   Without it, a limit that was forgotten would be no limit. (for AGT-P2)
+- **AGT-197** **Limit:** a skill keeps to `SKILL_LIMITS`: the number of its files, their sizes, and the lengths of a path, a name and a description. (for AGT-P2)
 - **AGT-74** **Limit:** the context: the bytes of the instructions, of the input, of each step's whole context and of a call id, and the depth and number of nodes of each JSON value. (for AGT-P2)
 - **AGT-75** **Limit:** a definition: the number of its tools, the size of each, the value of each ceiling and its whole serialized size.
   The size of a tool is the bytes of all that the model sees of it, and its descriptor carries it. (for AGT-P2, AGT-P12)
@@ -611,18 +663,18 @@ None: every outcome is given whole, and what a tool may lose is for its owner to
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                   |
-| ------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Authorization             | AGT-8, AGT-9, AGT-67. The package knows no user: what a call may do is decided by the owner of the tool. |
-| Untrusted input           | AGT-9 to AGT-11, AGT-22, AGT-30, AGT-42, AGT-48, AGT-61, AGT-103, AGT-104, AGT-131, AGT-180 to AGT-182   |
-| Secrets and personal data | AGT-70, AGT-155                                                                                          |
-| Concurrent calls          | AGT-14, AGT-167, AGT-168, AGT-174. Each turn keeps its own state, and the services keep none.            |
-| Repetition and retry      | AGT-5, AGT-13, AGT-39, AGT-44, AGT-68, AGT-166, AGT-169, AGT-170, AGT-171                                |
-| A dependency fails        | AGT-7, AGT-18, AGT-51, AGT-87, AGT-138, AGT-150                                                          |
-| Atomicity                 | AGT-139, AGT-165, AGT-174. Everything else that a call changes is kept whole by the owner of the tool.   |
-| Retention and erasure     | AGT-173, AGT-178                                                                                         |
-| Telemetry                 | AGT-19, AGT-45, AGT-80, AGT-155                                                                          |
-| Paid or external calls    | AGT-5, AGT-86. The caller sends each step and holds the money for it.                                    |
+| Concern                   | Answer                                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Authorization             | AGT-8, AGT-9, AGT-67. The package knows no user: what a call may do is decided by the owner of the tool.        |
+| Untrusted input           | AGT-9 to AGT-11, AGT-22, AGT-30, AGT-42, AGT-48, AGT-61, AGT-103, AGT-104, AGT-131, AGT-180 to AGT-182, AGT-191 |
+| Secrets and personal data | AGT-70, AGT-155                                                                                                 |
+| Concurrent calls          | AGT-14, AGT-167, AGT-168, AGT-174. Each turn keeps its own state, and the services keep none.                   |
+| Repetition and retry      | AGT-5, AGT-13, AGT-39, AGT-44, AGT-68, AGT-166, AGT-169, AGT-170, AGT-171, AGT-190                              |
+| A dependency fails        | AGT-7, AGT-18, AGT-51, AGT-87, AGT-138, AGT-150, AGT-193                                                        |
+| Atomicity                 | AGT-139, AGT-165, AGT-174, AGT-191. Everything else that a call changes is kept whole by the owner of the tool. |
+| Retention and erasure     | AGT-173, AGT-178, AGT-192, AGT-196                                                                              |
+| Telemetry                 | AGT-19, AGT-45, AGT-80, AGT-155                                                                                 |
+| Paid or external calls    | AGT-5, AGT-86. The caller sends each step and holds the money for it.                                           |
 
 ## Not required
 
@@ -645,6 +697,8 @@ Here a page above this set, a promise of it or the set of a consumer says one th
 
 - **Defect:** a tool can reach the model as more than a description. AGT-125 holds for the tools that Agents binds. What a package hands in as a binding of its own, a function included, is passed on as it is, and the library that sends the step would run it before anybody has admitted the call. No package does so today. Target: Agents passes on only the description and the schemas, and [Models](../models/REQUIREMENTS.md#open-questions) refuses anything more. Decides: the tech lead, how. Waits: AGT-P4, AGT-43, AGT-125.
 - **Defect:** nobody compares the tools of a task with those that were admitted ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P4, AGT-40.
+- **Defect:** reading a file of an opened skill does not compare it with its digest, so a damaged text would reach the model as sound. The harm is small today: nobody but the owner of the database can change a stored file. Decides: the tech lead, how. Waits: AGT-P9, AGT-198.
+- **Defect:** no skill can be erased: nothing removes a version or a file, and the applications' database role may not. Target: what has to go goes everywhere. Decides: the tech lead, how, with the erasure of the packages that use skills. Waits: AGT-196.
 
 ### Questions for the owner
 

@@ -11,17 +11,17 @@ The makers must be able to decide which accounts hold a product feature, and to 
 ### Features
 
 - An account holds a feature or does not. A feature may also carry configuration for that account; no feature does today.
-- An account holds a feature because an operator granted it, or because every account holds it by default. An operator can revoke a feature from one account, even one every account holds by default.
-- **Live writing**, which is writing with real models, is the one feature listed today. Every account holds it by default; how much it may use is decided by its allowance alone. No product step asks for it, or for any other feature: holding or lacking it changes nothing.
+- An account holds a feature because an operator granted it, or because every account holds it by default. An operator can revoke a feature from one account, even one every account holds by default. (not built, [issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160))
+- There is no feature yet. A feature is added together with the first step that asks for it.
 
 ### Operators
 
-- An operator sees, for an account, each feature, whether it holds it, its configuration and who last changed it, when and why ([operator accounts and spending](../experience/operator-accounts-and-spending.md)).
-- An operator grants or revokes one account's feature, or changes its configuration, as a recorded change with its reason. A change shows its outcome as it actually is: saved, refused or unknown.
+- An operator sees, for an account, each feature, whether it holds it, its configuration and who last changed it, when and why ([operator accounts and spending](../experience/operator-accounts-and-spending.md)). (not built, [issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160))
+- An operator grants or revokes one account's feature, or changes its configuration, as a recorded change with its reason. A change shows its outcome as it actually is: saved, refused or unknown. (not built, [issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160))
 
 ### Participants
 
-- When a feature stops a step, the step is not taken, the choice is not shown as accepted, and the participant is told which reason applies ([reading and choosing](../experience/reading-and-choosing.md#states)). It is not presented as a failure or as an exhausted allowance.
+- When a feature stops a step, the step is not taken, the choice is not shown as accepted, and the participant is told which reason applies ([reading and choosing](../experience/reading-and-choosing.md#states)). It is not presented as a failure or as an exhausted allowance. (not built, [issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160))
 
 ## Invariants
 

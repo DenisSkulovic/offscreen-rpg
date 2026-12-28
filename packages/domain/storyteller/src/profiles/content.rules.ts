@@ -17,7 +17,7 @@ export const isSameContent = (a: ProfileContent, b: ProfileContent): boolean =>
 
 /**
  * A captured skill set must exist and mount: stored versions with distinct
- * names, the rule `ProfilePinService.openSkills` enforces. `names` are the stored names of
+ * names, the rule `SkillService.openSkills` of Agents enforces. `names` are the stored names of
  * the selected unique ids.
  */
 export function decideSkillSetRefusal(

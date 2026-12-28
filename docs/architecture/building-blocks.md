@@ -84,6 +84,7 @@ flowchart TB
     StoryPlay --> Stories & Storyteller & Content & Library & Collections & Agents & Models & Usage
     Library --> Collections & Agents
     Stories --> Storyteller & Collections
+    Storyteller --> Agents
     Content --> Stories
     Admin --> Authn & Usage
 ```
@@ -94,17 +95,17 @@ Arrows point from a package to the packages it depends on. Dependencies on `foun
 |---|---|---|---|
 |[story-play](../../packages/domain/story-play/README.md)|Domain package|TypeScript, Drizzle, Temporal workflows, Mastra|Starting and continuing a story: commands and consent, the Storyteller's writing execution, private working changes, publication of passages and story history. Depends on db, cache, text-versioning.|
 |[stories](../../packages/domain/stories/README.md)|Domain package|TypeScript, Drizzle|A story's identity, ownership and configuration, and its Library collection. Depends on db.|
-|[storyteller](../../packages/domain/storyteller/README.md)|Domain package|TypeScript, Drizzle, Mastra|Storyteller profiles and the writing skills they pin: revisions, sharing, built-in publication. Depends on db.|
+|[storyteller](../../packages/domain/storyteller/README.md)|Domain package|TypeScript, Drizzle|Storyteller profiles and which writing skills they pin: revisions, sharing, built-in publication. Depends on agents, db.|
 |[library](../../packages/domain/library/README.md)|Domain package|TypeScript|Reads a Library as it stood at an edition, checks and saves changes to it, and gives the Storyteller its tools for it. Stores nothing. Depends on db.|
 |[content-packages](../../packages/domain/content-packages/README.md)|Domain package|TypeScript|Turns the reviewed starter release (prompt templates) into validated values. Stores nothing.|
 |[admin](../../packages/domain/admin/README.md)|Domain package|TypeScript, Drizzle|Operator administration: which operator may see or change which account, with its audit. Depends on db.|
 |[document-collections](../../packages/platform/document-collections/README.md)|Platform package|TypeScript, Drizzle|Versioned document collections: stable identities, immutable versions and editions, collaboration, search and exact reads. Knows nothing of stories. Depends on db, text-versioning.|
 |[authn](../../packages/platform/authn/README.md)|Platform package|Better Auth, Drizzle|Sign-in through GitHub and database-backed cookie sessions.|
-|[agents](../../packages/ai/agents/README.md)|AI package|Drizzle, Mastra|Generic bounded agent execution: turns, tools, budgets and the record of tool calls. Knows nothing of stories. Depends on db, text-versioning.|
+|[agents](../../packages/ai/agents/README.md)|AI package|Drizzle, Mastra|Generic bounded agent execution: turns, tools, budgets, writing skills and the record of tool calls. Knows nothing of stories. Depends on db, text-versioning.|
 |[models](../../packages/ai/models/README.md)|AI package|AI SDK, OpenRouter provider|Guarded model inference through OpenRouter.|
 |[image-jobs](../../packages/ai/image-jobs/README.md)|AI package|TypeScript, Drizzle, Temporal|One paid image job from its record to its stored or deleted picture, with the Workflow that runs it. Depends on db, images, object-storage and usage.|
 |[usage](../../packages/commerce/usage/README.md)|Commerce package|TypeScript, Drizzle|The sole authority over provider expense: envelopes, reservations, one-use send permits, settlement and correction. Depends on db.|
-|[entitlements](../../packages/commerce/entitlements/README.md)|Commerce package|TypeScript|Which product features an account holds. No unit asks it today.|
+|[entitlements](../../packages/commerce/entitlements/README.md)|Commerce package|TypeScript|Whether an account holds a product feature. None exists yet.|
 |[db](../../packages/foundation/db/README.md)|Foundation package|node-postgres, Drizzle|The connection pool, the Drizzle client and the migration runner. Declares no domain tables.|
 |[text-versioning](../../packages/foundation/text-versioning/README.md)|Foundation package|TypeScript, zstd, Drizzle|Versioned text: a storage-free codec with full and delta encoding, and the PostgreSQL store of scoped, immutable, erasable texts that Document Collections and Story Play share.|
 |[object-storage](../../packages/foundation/object-storage/README.md)|Foundation package|AWS SDK S3 client|Byte transport to a private bucket: bounded reads, write-once puts, deletes.|

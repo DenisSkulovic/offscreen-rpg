@@ -1,11 +1,15 @@
 import { TransactionRollbackError } from 'drizzle-orm';
 import type { SkillVersionTree } from '@mastra/core/storage';
 import type { SkillSource } from '@mastra/core/workspace';
-import { collectSkillForPublish } from '@mastra/core/workspace';
-import type { Db, Tx } from '@offscreen/db';
-import { canonicalDigest } from '../canonical.rules.js';
+import {
+  collectSkillForPublish,
+  CompositeVersionedSkillSource,
+} from '@mastra/core/workspace';
+import type { Db, Executor, Tx } from '@offscreen/db';
+import { PostgresBlobStore } from './skill-blob-store.repository.js';
 import { findFileSetRefusal, readFrontmatter } from './skill-profile.rules.js';
 import {
+  digestTree,
   hasTreeDigest,
   isPreparedSkillIntact,
   listBlobHashes,
@@ -20,13 +24,13 @@ import type {
 } from './skill.types.js';
 
 /**
- * Prepares and publishes one skill version: blobs and version in one
- * transaction. The digest is the identity, so republishing identical content
+ * What a valid skill is, and its versions: prepared, recorded, opened and named.
+ * A version is published with its blobs in one transaction. The digest is the identity, so republishing identical content
  * returns the existing version. A version is recorded only when the prepared
  * tree has its claimed digest and the stored blobs, including any reused from
  * earlier versions, are exactly its bytes; stored blobs are never rewritten.
  */
-export class SkillPublishingService {
+export class SkillService {
   constructor(private readonly skills: SkillRepository) {}
 
   async publish(
@@ -69,7 +73,7 @@ export class SkillPublishingService {
       return { status: 'refused', ...fileSet };
     }
     // Identity is the canonical tree; absent optional fields are dropped.
-    const digest = canonicalDigest(tree);
+    const digest = digestTree(tree);
     return {
       status: 'prepared',
       skill: { name: front.name, digest, tree, blobs },
@@ -97,6 +101,42 @@ export class SkillPublishingService {
       }
       throw error;
     }
+  }
+
+  /**
+   * A skill source over exactly these versions and nothing else. Each version is
+   * mounted under its skill name. A missing id, or two versions with one name,
+   * is an integrity failure, never a silent subset.
+   */
+  async openSkills(
+    db: Executor,
+    skillVersionIds: readonly string[],
+  ): Promise<CompositeVersionedSkillSource> {
+    const wanted = [...new Set(skillVersionIds)];
+    const rows = await this.skills.listByIds(db, wanted);
+    if (rows.length !== wanted.length) {
+      throw new Error('skill version missing');
+    }
+    const names = new Set(rows.map((row) => row.name));
+    if (names.size !== rows.length) {
+      throw new Error('two skill versions share one skill name');
+    }
+    const entries = rows
+      .sort((a, b) => (a.name < b.name ? -1 : 1))
+      .map((row) => ({
+        dirName: row.name,
+        tree: skillTreeSchema.parse(row.tree),
+        versionCreatedAt: new Date(row.createdAt),
+      }));
+    return new CompositeVersionedSkillSource(
+      entries,
+      new PostgresBlobStore(db, this.skills),
+    );
+  }
+
+  /** The skill name of each stored version among `ids`. */
+  async listNames(tx: Tx, ids: readonly string[]): Promise<string[]> {
+    return this.skills.listNames(tx, ids);
   }
 
   private async recordVersion(

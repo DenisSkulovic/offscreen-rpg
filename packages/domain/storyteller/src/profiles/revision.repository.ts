@@ -1,7 +1,6 @@
 import { and, desc, eq, getTableColumns, inArray, lt } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import {
-  skillVersion,
   storytellerProfile,
   storytellerProfileRevision,
   storytellerProfileRevisionSkill,
@@ -155,18 +154,6 @@ export class RevisionRepository {
       ids.sort();
     }
     return grouped;
-  }
-
-  /** The names of the stored skill versions among `ids`; no read for none. */
-  async listSkillNames(tx: Tx, ids: readonly string[]): Promise<string[]> {
-    if (ids.length === 0) {
-      return [];
-    }
-    const rows = await tx
-      .select({ name: skillVersion.name })
-      .from(skillVersion)
-      .where(inArray(skillVersion.id, [...ids]));
-    return rows.map((row) => row.name);
   }
 
   /** Append `content` as the revision after `head` (or revision 1); returns its id. */

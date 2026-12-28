@@ -267,3 +267,58 @@ export function toOperationRow(operation: Operation): Row {
     updatedAt: operation.updatedAt.toISOString(),
   });
 }
+
+/** Unix seconds, as Stripe counts. */
+export const SIGNED_AT = 1_800_000_000;
+
+/** The claim of the event, answered with its row. */
+export function makeClaim(
+  values: Parameters<typeof eventRow>[0] = {},
+): ExpectedStatement {
+  return {
+    statement: /^update "billing_event" set "claimed_at" = now\(\).*returning/,
+    values: ['evt_1'],
+    answer: [eventRow(values)],
+  };
+}
+
+export function makeFinish(outcome: string): ExpectedStatement {
+  return {
+    statement:
+      /^update "billing_event" set "claimed_at" = \$1, "processed_at" = now\(\), "outcome"/,
+    values: [outcome],
+  };
+}
+
+export function makeInsert(
+  answer: ExpectedStatement['answer'] = [{ stripe_event_id: 'evt_1' }],
+): ExpectedStatement {
+  return {
+    statement: /^insert into "billing_event".*on conflict do nothing/,
+    answer,
+  };
+}
+
+/** A delivery of `evt_1` as Stripe signs it at `SIGNED_AT`. */
+export function makeDelivery({
+  livemode = false,
+  secret = SECRET,
+}: { readonly livemode?: boolean; readonly secret?: string } = {}) {
+  const body = JSON.stringify({
+    id: 'evt_1',
+    object: 'event',
+    type: 'customer.subscription.updated',
+    created: 1_799_999_000,
+    livemode,
+    data: { object: { id: 'sub_1', object: 'subscription', status: 'due' } },
+  });
+  return { body, signature: signBody(body, secret) };
+}
+
+export function signBody(payload: string, secret = SECRET): string {
+  return new FakeStripe().client().webhooks.generateTestHeaderString({
+    payload,
+    secret,
+    timestamp: SIGNED_AT,
+  });
+}

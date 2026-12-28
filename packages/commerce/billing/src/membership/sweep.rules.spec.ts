@@ -1,40 +1,17 @@
 import { expect, test } from 'vitest';
-import { failureCode, readSweepLimit } from './sweep.rules.js';
+import {
+  countFailure,
+  failureCode,
+  hasTime,
+  startReport,
+} from './sweep.rules.js';
 
-test.each([{ limit: 1 }, { limit: 25 }, { limit: 500 }])(
-  'BIL-35 a sweep takes a limit of $limit',
-  ({ limit }) => {
-    const read = readSweepLimit(limit);
+const STARTED = new Date('2026-12-22T12:00:00Z');
 
-    expect(read).toBe(limit);
-  },
-);
-
-test.each([
-  { limit: 0 },
-  { limit: -1 },
-  { limit: 501 },
-  { limit: 1.5 },
-  { limit: Number.NaN },
-  { limit: Number.POSITIVE_INFINITY },
-])('BIL-35 BIL-132 a limit of $limit is a RangeError', ({ limit }) => {
-  const read = () => readSweepLimit(limit);
-
-  expect(read).toThrow(
-    new RangeError('limit must be a whole number from 1 to 500'),
-  );
-});
-
-test("BIL-118 an item Stripe refused failed with the error's code", () => {
+test("BIL-118 an event that failed has the error's code", () => {
   const code = failureCode({ kind: 'failed', code: 'no_such' });
 
   expect(code).toBe('no_such');
-});
-
-test('BIL-118 an item without a final answer of Stripe failed with retry_later', () => {
-  const code = failureCode({ kind: 'retry_later' });
-
-  expect(code).toBe('retry_later');
 });
 
 test('BIL-119 an event given up failed with event_given_up', () => {
@@ -43,21 +20,46 @@ test('BIL-119 an event given up failed with event_given_up', () => {
   expect(code).toBe('event_given_up');
 });
 
-test("BIL-120 an operation that waits for Stripe's search index has not failed", () => {
-  const code = failureCode({ kind: 'awaiting_search' });
-
-  expect(code).toBeUndefined();
-});
-
 test.each([
-  { answer: undefined },
-  { answer: 'settled' },
-  { answer: { kind: 'abandoned' } },
-  { answer: { kind: 'skipped' } },
-  { answer: { kind: 'processed', outcome: 'synced' } },
-  { answer: { kind: 'redirect', url: 'https://example.com' } },
-])('BIL-117 an item that answered $answer has not failed', ({ answer }) => {
+  { answer: { kind: 'skipped' } as const },
+  { answer: { kind: 'processed', outcome: 'synced' } as const },
+])('BIL-117 an event that answered $answer has not failed', ({ answer }) => {
   const code = failureCode(answer);
 
   expect(code).toBeUndefined();
 });
+
+test('BIL-117 failures are counted by their code', () => {
+  const failures = countFailure(
+    countFailure(countFailure({}, 'api_error'), 'x'),
+    'api_error',
+  );
+
+  expect(failures).toStrictEqual({ api_error: 2, x: 1 });
+});
+
+test('BIL-117 a sweep starts with nothing listed, nothing taken and both running', () => {
+  const report = startReport();
+
+  expect(report).toStrictEqual({
+    listed: 0,
+    stored: 0,
+    listing: 'running',
+    due: 0,
+    taken: 0,
+    failures: {},
+    sweep: 'running',
+  });
+});
+
+test.each([
+  { after: 119_999, has: true },
+  { after: 120_000, has: false },
+])(
+  'BIL-162 BIL-163 $after ms after its start a sweep limited to 2 minutes has time left: $has',
+  ({ after, has }) => {
+    const left = hasTime(STARTED, new Date(STARTED.getTime() + after), 120_000);
+
+    expect(left).toBe(has);
+  },
+);

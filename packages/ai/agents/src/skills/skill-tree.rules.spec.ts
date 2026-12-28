@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
-import { canonicalDigest } from '../canonical.rules.js';
 import {
+  digestTree,
   hasTreeDigest,
   isPreparedSkillIntact,
   listBlobHashes,
@@ -29,18 +29,18 @@ const tree: SkillVersionTree = {
 };
 const skill: PreparedSkill = {
   name: 'pacing',
-  digest: canonicalDigest(tree),
+  digest: digestTree(tree),
   tree,
   blobs: [skillMd, beats],
 };
 const stored = (...blobs: StorageBlobEntry[]) =>
   new Map(blobs.map((each) => [each.hash, each]));
 
-test('STL-30 a tree names each distinct blob once', () => {
+test('AGT-190 a tree names each distinct blob once', () => {
   assert.deepEqual(listBlobHashes(tree), [skillMd.hash, beats.hash]);
 });
 
-test('STL-44 an intact tree matches its digest and blobs; a tampered blob or tree does not', () => {
+test('AGT-191 an intact tree matches its digest and blobs; a tampered blob or tree does not', () => {
   assert.equal(hasTreeDigest(tree, skill.digest), true);
   assert.equal(matchesTreeBlobs(tree, stored(skillMd, beats)), true);
   const wrongTree = {
@@ -63,7 +63,7 @@ test('STL-44 an intact tree matches its digest and blobs; a tampered blob or tre
   assert.equal(matchesTreeBlobs(tree, stored(skillMd)), false);
 });
 
-test('STL-44 a prepared skill whose digest or bytes are not the tree is not intact', () => {
+test('AGT-191 a prepared skill whose digest or bytes are not the tree is not intact', () => {
   assert.equal(isPreparedSkillIntact(skill), true);
   // A declared size that is not the UTF-8 length, consistent everywhere else.
   const resized: SkillVersionTree = {
@@ -82,7 +82,7 @@ test('STL-44 a prepared skill whose digest or bytes are not the tree is not inta
     resized: {
       ...skill,
       tree: resized,
-      digest: canonicalDigest(resized),
+      digest: digestTree(resized),
       blobs: [{ ...skillMd, size: skillMd.size + 1 }, beats],
     },
     missing: { ...skill, blobs: [beats] },

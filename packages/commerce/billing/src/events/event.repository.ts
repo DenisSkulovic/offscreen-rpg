@@ -80,7 +80,7 @@ export class EventRepository {
       .where(eq(billingEvent.stripeEventId, eventId));
   }
 
-  /** Those stored at least a minute ago, least recently attempted first (BIL-114, BIL-154). */
+  /** Every unprocessed one, least recently attempted first (BIL-114, BIL-154). */
   async listUnprocessed(
     db: Executor,
     limit: number,
@@ -88,12 +88,7 @@ export class EventRepository {
     return await db
       .select({ id: billingEvent.stripeEventId })
       .from(billingEvent)
-      .where(
-        and(
-          isNull(billingEvent.processedAt),
-          lt(billingEvent.receivedAt, sql`now() - interval '1 minute'`),
-        ),
-      )
+      .where(isNull(billingEvent.processedAt))
       .orderBy(sql`${billingEvent.lastAttemptAt} ASC NULLS FIRST`)
       .limit(limit);
   }
