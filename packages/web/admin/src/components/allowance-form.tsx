@@ -57,7 +57,7 @@ export function AllowanceForm({
       notSavedReason,
     });
   const [mode, setMode] = useState<Mode>('scripted');
-  const { target, countedMicrousd } = changeTarget(usage, mode);
+  const { target, limit } = changeTarget(usage, mode);
 
   return (
     <ControlSection title="Set the account's lifetime limit" level={3}>
@@ -71,7 +71,7 @@ export function AllowanceForm({
       <AllowanceDraft
         key={`${target.accountId ?? 'none'} ${mode} ${target.expectedVersion ?? 'not set'}`}
         target={target}
-        countedMicrousd={countedMicrousd}
+        current={limit}
         availability={availability}
         isLocked={isLocked}
         onSubmit={send}
@@ -117,5 +117,5 @@ function changeTarget(usage: AccountUsage, mode: Mode) {
     accountId: account?.accountId ?? null,
     expectedVersion: limit?.version ?? null,
   };
-  return { target, countedMicrousd: limit?.countedMicrousd };
+  return { target, limit: limit ?? undefined };
 }
