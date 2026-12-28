@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -30,6 +31,18 @@ describe('UnresolvedStart', () => {
     );
     await userEvent.keyboard('{Enter}');
     expect(onSendAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it('STW-89 cannot be sent again without a connection', () => {
+    onlineManager.setOnline(false);
+    try {
+      show('idle');
+      expect(
+        screen.getByRole('button', { name: 'Send the same start again' }),
+      ).toBeDisabled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('STW-16 STW-30 while it is sent again the button keeps the focus and ignores a press', async () => {

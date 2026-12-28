@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -71,6 +72,32 @@ describe('StartControl', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(offer.refetch).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['known', {}],
+    ['not yet read', { ready: false, offer: catalogueRead(undefined) }],
+  ])(
+    'STW-89 offline with the offer %s, Begin cannot be pressed and says why, until the connection is back',
+    (_name, patch) => {
+      onlineManager.setOnline(false);
+      try {
+        const { begin } = show(patch);
+        expect(begin).toBeDisabled();
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          'There is no connection. What you wrote stays here.',
+        );
+        expect(
+          screen.queryByText('Checking whether a story can be started.'),
+        ).not.toBeInTheDocument();
+        act(() => {
+          onlineManager.setOnline(true);
+        });
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    },
+  );
 
   it('STW-34 a failed refresh of the offer changes nothing while a maximum is known', () => {
     show({ offer: catalogueRead({ maximum: '1' }, true) });
