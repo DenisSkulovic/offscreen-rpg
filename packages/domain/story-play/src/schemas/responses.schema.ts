@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  illustrationSchema,
+  type Illustration,
+} from '../illustrations/passage-illustration/illustration.schema.js';
+import {
   microusdSchema,
   optionSchema,
   stepStateSchema,
@@ -9,20 +13,7 @@ import {
 
 export const contentStateSchema = z.enum(['present', 'erased', 'corrupt']);
 
-/** SP-213: what a passage's illustration offers or shows; absent when the story's mode has no generator. */
-export const illustrationSchema = z.discriminatedUnion('state', [
-  z.strictObject({
-    state: z.enum(['none', 'failed']),
-    maximum: microusdSchema,
-  }),
-  z.strictObject({ state: z.literal('pending') }),
-  z.strictObject({
-    state: z.literal('shown'),
-    width: z.int().min(1),
-    height: z.int().min(1),
-  }),
-]);
-export type Illustration = z.infer<typeof illustrationSchema>;
+export { illustrationSchema, type Illustration };
 
 export const passageSchema = z.strictObject({
   number: z.int().min(1),

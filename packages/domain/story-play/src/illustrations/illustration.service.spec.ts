@@ -11,6 +11,7 @@ import {
   OPERATION,
   PASSAGE,
   STORY,
+  TEXT,
   USER,
   erasedScope,
   rowOf,
@@ -27,11 +28,13 @@ import {
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { Db } from '@offscreen/db';
 import { IllustrationService } from './illustration.service.js';
+import { IllustrationRecordsService } from './passage-illustration/records/illustration-records.service.js';
 import { SpendingService } from '../spending/spending.service.js';
 import {
   fakeAccess,
   fakeJobs,
   hostOver,
+  passagesOver,
   recordsOver,
   type AccessOptions,
   type HostOptions,
@@ -60,15 +63,20 @@ function serviceOver(db: Db, options: ServiceOptions = {}) {
     }),
     access,
   );
+  const records = new IllustrationRecordsService(
+    recordsOver(db),
+    usage.services.operations,
+    jobs,
+  );
   const service = new IllustrationService(
     access,
-    recordsOver(db),
+    records,
+    passagesOver(),
     createTextStore(),
     spending,
-    jobs,
     host.client,
   );
-  return { service, usage, access, jobs, host };
+  return { service, records, usage, access, jobs, host };
 }
 
 const actor = { userId: USER };
@@ -76,7 +84,7 @@ const actor = { userId: USER };
 const INPUT = { storyId: STORY, passage: PASSAGE, maximum: '40000' };
 
 const base = (): Tables => ({
-  story_passage: [{ number: PASSAGE }],
+  story_passage: [{ number: PASSAGE, text_id: TEXT }],
   story_setting: [settingRow()],
   story_illustration: [],
 });
@@ -107,6 +115,11 @@ async function requestOver(
   const over = serviceOver(db, options);
   const result = await over.service.request(actor, options.input ?? INPUT);
   return { ...over, result, statements };
+}
+
+/** A refusal is thrown inside the finance transaction, so whatever it did is rolled back. */
+function rolledBack({ statements }: Awaited<ReturnType<typeof requestOver>>) {
+  assert.equal(statements.at(-1)?.text.toLowerCase(), 'rollback');
 }
 
 function nothingOpened({
@@ -173,6 +186,7 @@ it('SP-211: a mode without a generator offers no illustration: writing_unavailab
   const run = await requestOver({ jobs: { offered: false } });
   assert.deepEqual(run.result, { refused: 'writing_unavailable' });
   nothingOpened(run);
+  rolledBack(run);
 });
 
 it('SP-209: a maximum other than the current quote is refused with the quote, and nothing is opened', async () => {
@@ -182,6 +196,7 @@ it('SP-209: a maximum other than the current quote is refused with the quote, an
     maximum: '40000',
   });
   nothingOpened(run);
+  rolledBack(run);
   // A higher maximum is no consent to this quote either.
   const higher = await requestOver({ input: { ...INPUT, maximum: '40001' } });
   assert.deepEqual(higher.result, run.result);
@@ -270,6 +285,7 @@ it('SP-36: a payer with no allowance is allowance_used_up and nothing is opened'
   });
   assert.deepEqual(run.result, { refused: 'allowance_used_up' });
   assert.deepEqual(run.jobs.opened, []);
+  rolledBack(run);
 });
 
 it('SP-36: any other answer of Usage to an illustration is a defect, never a refusal', async () => {
@@ -397,7 +413,9 @@ const PENDING = [
 it('SP-221: Model Execution is asked to start the pending jobs of Story Play up to the row limit, each under its illustration', async () => {
   const over = serviceOver(serverOf({}).db, { jobs: { pending: PENDING } });
   const { signal } = new AbortController();
-  await over.service.recover({ rows: 7 }, signal);
+  await over.records.startPending({ rows: 7, signal }, (job) =>
+    over.host.client.startIllustration(job),
+  );
   assert.deepEqual(over.jobs.restarts, [['story-illustration', 7, signal]]);
   assert.deepEqual(over.host.started, ['one job-one', 'two job-two']);
 });
@@ -405,7 +423,7 @@ it('SP-221: Model Execution is asked to start the pending jobs of Story Play up 
 async function eraseOver(rows: readonly Record<string, unknown>[]) {
   const { db, statements } = serverOf({ story_illustration: rows });
   const over = serviceOver(db);
-  await db.transaction((tx) => over.service.eraseScope(tx, STORY));
+  await db.transaction((tx) => over.records.eraseScope(tx, STORY));
   return { ...over, statements };
 }
 

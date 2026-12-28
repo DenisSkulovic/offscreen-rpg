@@ -10,13 +10,11 @@ import {
   type CreateStoryResult,
   type SaveConfigurationResult,
 } from '../story/story.types.js';
-import { agrees, type CreationRequest } from './creation.rules.js';
 import { sameIntent, type ReceiptIntent } from './identity.rules.js';
 import type { NewReceipt, ReceiptRepository } from './receipt.repository.js';
 
 export type CreationRead =
   | { readonly kind: 'replayed'; readonly storyId: string }
-  | { readonly kind: 'conflict' }
   | { readonly kind: 'none' };
 
 /** The save may append after `currentRevision`. */
@@ -39,15 +37,10 @@ export class RequestReceiptService {
   ) {}
 
   /**
-   * STY-4, STY-51: whether the actor's creation under `key` exists and agrees with `request`. It
-   * resolves and writes nothing. A removed member, an invalid key and an unused key are `none`.
+   * STY-4: whether the actor began a story under `key`. It resolves and writes nothing. A removed
+   * member, an invalid key and an unused key are `none`.
    */
-  async readCreation(
-    tx: Tx,
-    actor: Actor,
-    key: string,
-    request?: CreationRequest,
-  ): Promise<CreationRead> {
+  async readCreation(tx: Tx, actor: Actor, key: string): Promise<CreationRead> {
     if (
       !actorSchema.safeParse(actor).success ||
       !keySchema.safeParse(key).success
@@ -62,9 +55,7 @@ export class RequestReceiptService {
     if (member === undefined) {
       return NONE;
     }
-    return request === undefined || agrees(request, receipt.intent)
-      ? { kind: 'replayed', storyId: receipt.storyId }
-      : { kind: 'conflict' };
+    return { kind: 'replayed', storyId: receipt.storyId };
   }
 
   /** The stored result of a creation under `key`, or `undefined` when the key is unused. */

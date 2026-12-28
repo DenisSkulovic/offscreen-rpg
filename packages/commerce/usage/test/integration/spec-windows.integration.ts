@@ -290,3 +290,30 @@ test('USG-6 USG-108 a calendar limit counts the settled cost admitted in its cur
   // That hold counts on every later day.
   assert.deepEqual(await openAt('2026-06-18T10:00:00Z', 1n), refused);
 });
+
+test.each(['lifetime', 'day'])(
+  'USG-97 USG-108 a %s limit that is set again counts what was spent while it was retired',
+  async (window) => {
+    const { accountId } = await fundedAccount(t, { account: 100_000n });
+    // One kind of usage: the account's allowance itself stays, so it may spend meanwhile.
+    const limit = {
+      accountId,
+      scope: { source: ROUTE.source },
+      window,
+      amountMicrousd: 1000n,
+    };
+    await setScoped(t.owner, limit);
+    await retireScoped(t.owner, { ...limit, expectedVersion: 1 });
+    await spend(t.db, accountId, ROUTE, 600n, T0);
+    const again = await setScoped(t.owner, { ...limit, expectedVersion: 2 });
+    assert.deepEqual(again, { kind: 'set', version: 3 });
+
+    const openLater = (cap: bigint) =>
+      open(t.db, opening(accountId, [alloc(ROUTE, cap)]), later(T0, 10));
+    assert.deepEqual(await openLater(401n), {
+      kind: 'refused',
+      code: 'account_limit_exceeded',
+    });
+    assert.equal((await openLater(400n)).kind, 'opened');
+  },
+);

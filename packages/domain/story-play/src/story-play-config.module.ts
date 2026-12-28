@@ -1,5 +1,5 @@
-import { createImageGenerator } from '@offscreen/images';
 import { createUsageServices } from '@offscreen/usage/composition';
+import { createIllustrationGenerators } from './illustrations/passage-illustration/illustration-generators.module.js';
 import {
   deriveModes,
   derivePolicy,
@@ -10,28 +10,6 @@ import type {
 } from './story-play-config.types.js';
 
 export { STEP_DEADLINE_MS } from './steps/admission/step-admission.rules.js';
-
-/** SP-309: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
-function illustrationGenerators(
-  deployment: StoryPlayEnvironment['deployment'],
-): NonNullable<StoryPlayConfig['illustrations']>['generators'] {
-  return deployment === 'development'
-    ? {
-        scripted: createImageGenerator({
-          kind: 'scripted',
-          model: 'scripted/image',
-          unitPriceMicrousd: 40_000,
-          script: {
-            submit: 'accept',
-            delayMs: 500,
-            result: 'success',
-            image: 'valid',
-            costUsd: '0.03',
-          },
-        }),
-      }
-    : {};
-}
 
 /** The one place the apps' settings become Story Play's configuration. */
 export function composeStoryPlayConfig(
@@ -46,7 +24,7 @@ export function composeStoryPlayConfig(
     ...(illustrations && {
       illustrations: {
         ...illustrations,
-        generators: illustrationGenerators(environment.deployment),
+        generators: createIllustrationGenerators(environment.deployment),
       },
     }),
     clock: clock ?? (() => new Date()),
