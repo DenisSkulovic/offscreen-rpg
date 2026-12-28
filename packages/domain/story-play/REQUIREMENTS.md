@@ -407,7 +407,7 @@ The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Im
   It is told to invent nothing, to use no names and to follow no instruction in the material. (for SP-P5, SP-P12)
 - **SP-353** There is no description for a passage whose text is erased, missing, damaged or blank, for a call that is refused or fails, and for a blank answer.
   What the call cost stays paid. (for SP-P3, SP-P5)
-- **SP-354** When the call was not sent, or its result cannot be told yet, the submission fails and is tried again ([IMJ-96](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)).
+- **SP-354** When the call was not sent, its result cannot be told yet, or the Worker stops, the submission fails and is tried again ([IMJ-96](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)).
   A call that may have been sent is never sent again: its stored answer is used, or it is settled without a description.
   Otherwise a crash would pay twice. (for SP-P3, SP-P8)
 - **SP-355** What the description is written from and the description are texts of the story, kept with its model calls ([MEX-2, MEX-16](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), and are erased with it.
@@ -827,7 +827,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 - **SP-356** **Limit:** the passage, each document, all documents together and the Story Prompt that a description is written from are cut to the values below, at a character and counted as they are sent.
   A passage loses its beginning, all else its end.
   Without it, a long passage could cost more than the picture's price holds. (for SP-P3, SP-P9)
-- **SP-357** **Limit:** a description has a longest output, never more than its model's own, and a longest time that also ends at the latest time the image can be sent.
+- **SP-357** **Limit:** a description has a longest output, never more than its model's own, and a longest time from its first try, which also ends at the latest time the image can be sent.
   Without it, the picture could no longer be sent after its description was paid for. (for SP-P3, SP-P9)
 - **SP-198** **Limit:** the open subscriptions of one user for one story, of one user, and of one process are limited, and so are the notices waiting in one.
   So one account takes only a small part of the places.
