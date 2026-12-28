@@ -13,7 +13,7 @@ import {
 import {
   assertAllowedUrl,
   assertExpectedIdentity,
-  assertLedgerPrefix,
+  countEntriesAhead,
   assertOrderedHistory,
 } from './migration.rules.js';
 import type { MigrationTarget } from './migration.types.js';
@@ -70,7 +70,7 @@ export class MigrationService {
       const ahead = await this.applyMigrations(read.target, read.folder);
       return describeMigrationSuccess(ahead);
     } catch (error) {
-      return { applied: false, line: describeMigrationFailure(error) };
+      return { succeeded: false, line: describeMigrationFailure(error) };
     }
   }
 
@@ -107,7 +107,7 @@ export class MigrationService {
     history: readonly MigrationMeta[],
   ): Promise<number> {
     const applied = await this.target.readLedger(connection);
-    const ahead = assertLedgerPrefix(history, applied);
+    const ahead = countEntriesAhead(history, applied);
     if (applied.length === 0 && (await this.target.isOccupied(connection))) {
       // A missing ledger is not permission to adopt unrelated objects.
       throw new MigrationRefusedError('occupied-without-ledger');
@@ -124,7 +124,7 @@ export class MigrationService {
     try {
       await this.migrator.applyPending(connection, migrationsFolder);
       const recorded = await this.target.readLedger(connection);
-      assertLedgerPrefix(history, recorded);
+      countEntriesAhead(history, recorded);
       if (recorded.length !== history.length) {
         throw new MigrationRefusedError('ledger-mismatch', recorded.length);
       }

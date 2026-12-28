@@ -6,7 +6,7 @@ import type { MigrationTarget } from './migration.types.js';
 
 /** What one run of the migrate command did, and the one line it prints. */
 export interface MigrateOutcome {
-  readonly applied: boolean;
+  readonly succeeded: boolean;
   readonly line: string;
 }
 
@@ -41,7 +41,7 @@ export function readMigrationTarget(
     ];
     return {
       refused: {
-        applied: false,
+        succeeded: false,
         line: `Migration not started: ${missing.join(', ')} not set.`,
       },
     };
@@ -55,7 +55,7 @@ export function readMigrationTarget(
 /** The line of a run that succeeded, `ahead` entries behind what the database holds. */
 export function describeMigrationSuccess(ahead: number): MigrateOutcome {
   return {
-    applied: true,
+    succeeded: true,
     line:
       ahead === 0
         ? 'Database migrations applied.'

@@ -221,7 +221,7 @@ test('DB-31 DB-32 on a database that is ahead the command succeeds and says so w
   const run = await migrations.migrateFromEnvironment(ENV, FIXTURE);
 
   expect(run).toStrictEqual({
-    applied: true,
+    succeeded: true,
     line: 'The database is ahead of this version by 1 migration(s). Nothing was changed.',
   });
 });
@@ -316,7 +316,7 @@ test('DB-31 DB-32 the command applies the history to the target its three variab
   const run = await migrations.migrateFromEnvironment(ENV, FIXTURE);
 
   expect(run).toStrictEqual({
-    applied: true,
+    succeeded: true,
     line: 'Database migrations applied.',
   });
   expect(connected).toHaveLength(1);
@@ -340,7 +340,7 @@ test('DB-31 a missing variable fails the command before connecting and is named'
   );
 
   expect(run).toStrictEqual({
-    applied: false,
+    succeeded: false,
     line: 'Migration not started: DB_MIGRATE_EXPECTED_DATABASE, DB_MIGRATE_EXPECTED_ROLE not set.',
   });
   expect(connect.mock.calls).toStrictEqual([]);
@@ -361,7 +361,7 @@ test.each([
     );
 
     expect(run).toStrictEqual({
-      applied: false,
+      succeeded: false,
       line: `Migration not started: migrations folder argument${also} not set.`,
     });
     expect(connect.mock.calls).toStrictEqual([]);
@@ -378,7 +378,7 @@ test('DB-31 DB-32 a failed command says so in one line that carries no URL, cred
   const run = await migrations.migrateFromEnvironment(ENV, FIXTURE);
 
   expect(run).toStrictEqual({
-    applied: false,
+    succeeded: false,
     line: 'Migration failed before applying anything: the database could not be reached, did not answer or refused a check.',
   });
 });
@@ -392,7 +392,7 @@ test('DB-31 DB-32 a refused command says the reason', async () => {
   );
 
   expect(run).toStrictEqual({
-    applied: false,
+    succeeded: false,
     line: 'Migration refused: url-option. Nothing was changed.',
   });
 });

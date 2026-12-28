@@ -74,7 +74,7 @@ export function assertExpectedIdentity(
  * Wherever the history and the ledger both have an entry, it is the same one. Returns how many
  * further entries a ledger that holds the whole history records: the database is then ahead.
  */
-export function assertLedgerPrefix(
+export function countEntriesAhead(
   history: readonly MigrationMeta[],
   ledger: readonly LedgerRow[],
 ): number {

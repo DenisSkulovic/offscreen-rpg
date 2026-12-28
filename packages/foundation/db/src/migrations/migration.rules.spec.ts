@@ -5,7 +5,7 @@ import { refusal } from '../../test/fixtures/refusal.js';
 import {
   assertAllowedUrl,
   assertExpectedIdentity,
-  assertLedgerPrefix,
+  countEntriesAhead,
   assertOrderedHistory,
 } from './migration.rules.js';
 
@@ -125,7 +125,7 @@ test.each([
 ])('DB-26 a $name exact prefix of the history is accepted', ({ ledger }) => {
   const history = [makeEntry(1), makeEntry(2)];
 
-  const check = vi.fn(assertLedgerPrefix);
+  const check = vi.fn(countEntriesAhead);
 
   check(history, ledger);
 
@@ -147,7 +147,7 @@ test.each([
   ({ further, by }) => {
     const history = [makeEntry(1), makeEntry(2)];
 
-    const check = vi.fn(assertLedgerPrefix);
+    const check = vi.fn(countEntriesAhead);
 
     check(history, [FIRST, SECOND, ...further]);
 
@@ -177,7 +177,7 @@ test.each([
   const history = [makeEntry(1), makeEntry(2)];
 
   const checking = () => {
-    assertLedgerPrefix(history, ledger);
+    countEntriesAhead(history, ledger);
   };
 
   expect(checking).toThrow(refusal('ledger-mismatch', at));
@@ -185,7 +185,7 @@ test.each([
 
 test('DB-26 a ledger with entries is refused when the history has none', () => {
   const checking = () => {
-    assertLedgerPrefix([], [FIRST]);
+    countEntriesAhead([], [FIRST]);
   };
 
   expect(checking).toThrow(refusal('ledger-mismatch', 0));
