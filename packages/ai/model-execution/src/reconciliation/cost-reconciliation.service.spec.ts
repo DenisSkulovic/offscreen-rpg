@@ -20,6 +20,7 @@ import {
   RECONCILIATION_BUDGET_MS,
   type CostSupplier,
 } from './reconciliation.types.js';
+import { CallLogClient } from '../telemetry/call-log.client.js';
 
 const exporter = new InMemorySpanExporter();
 trace.setGlobalTracerProvider(
@@ -115,7 +116,7 @@ function setup(
       db,
       usage.services,
       over.suppliers ?? [supplier],
-      logger,
+      new CallLogClient(logger),
     ).reconcileCosts(
       {
         rows: over.rows ?? 10,

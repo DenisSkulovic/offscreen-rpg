@@ -21,6 +21,7 @@ import {
   type Options,
 } from '../../test/fixtures/call-world.js';
 import { CallBudgetService } from './call-budget.service.js';
+import { CallLogClient } from '../telemetry/call-log.client.js';
 import { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { CallTraceState } from '../record/call-trace.state.js';
@@ -39,7 +40,7 @@ async function setup(options: Options = {}) {
     new ModelCallRepository(s.deps.db),
     new CallTelemetryClient(),
     createTextStore(),
-    s.log,
+    new CallLogClient(s.log),
   );
   const row = s.world.row ?? callRow();
   const call = {

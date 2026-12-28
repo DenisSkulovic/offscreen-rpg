@@ -8,6 +8,7 @@ import {
 } from '@offscreen/usage/composition';
 import { CallBudgetService } from '../../src/budget/call-budget.service.js';
 import { ModelCallRepository } from '../../src/record/model-call.repository.js';
+import { CallLogClient } from '../../src/telemetry/call-log.client.js';
 import { CallTelemetryClient } from '../../src/telemetry/call-telemetry.client.js';
 import { recordingLogger } from './call-world.js';
 
@@ -17,6 +18,7 @@ export function callParts(deps: {
   readonly logger?: Pick<Logger, 'warn' | 'error'> | undefined;
 }) {
   const texts = createTextStore();
+  const log = new CallLogClient(deps.logger ?? recordingLogger());
   const rows = new ModelCallRepository(deps.db);
   const budget = new CallBudgetService(
     deps.db,
@@ -24,7 +26,7 @@ export function callParts(deps: {
     rows,
     new CallTelemetryClient(),
     texts,
-    deps.logger ?? recordingLogger(),
+    log,
   );
-  return { texts, rows, budget };
+  return { texts, rows, budget, log };
 }

@@ -19,7 +19,6 @@ import {
   field,
   issued,
   refusal,
-  recordingLogger,
   reported,
   scenario,
   seededAttempt,
@@ -41,15 +40,8 @@ import type { ModelCallInput, Row } from './record/model-call.types.js';
 import type { StepSource } from './steps/step.types.js';
 
 function callsOf(deps: ModelCallDeps) {
-  const { texts, rows, budget } = callParts(deps);
-  return new ModelCallService(
-    deps.db,
-    rows,
-    budget,
-    deps.clock,
-    texts,
-    deps.logger ?? recordingLogger(),
-  );
+  const { texts, rows, budget, log } = callParts(deps);
+  return new ModelCallService(deps.db, rows, budget, deps.clock, texts, log);
 }
 
 const runModelCall = (deps: ModelCallDeps, input: ModelCallInput) =>
@@ -210,14 +202,14 @@ describe('the call and its record', () => {
       isScopeErased: () => Promise.resolve(true),
       readText: () => Promise.resolve(undefined),
     };
-    const { rows, budget } = callParts(s.deps);
+    const { rows, budget, log } = callParts(s.deps);
     const calls = new ModelCallService(
       s.deps.db,
       rows,
       budget,
       s.deps.clock,
       texts,
-      s.log,
+      log,
     );
 
     const result = await calls.runModelCall(s.deps.invoker, s.input);
@@ -598,14 +590,14 @@ describe('the answer from the record', () => {
         return Promise.resolve('kept');
       },
     };
-    const { rows, budget } = callParts(s.deps);
+    const { rows, budget, log } = callParts(s.deps);
     const calls = new ModelCallService(
       s.deps.db,
       rows,
       budget,
       s.deps.clock,
       texts,
-      s.log,
+      log,
     );
 
     const result = await calls.recover(s.input, new CallTraceState(s.input));
