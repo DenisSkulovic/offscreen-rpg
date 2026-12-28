@@ -1,4 +1,4 @@
-import type { SyncOutcome } from '../projection/projection.types.js';
+import type { SyncOutcome } from '../subscriptions/projection.types.js';
 
 export type ReceiveResult =
   | {

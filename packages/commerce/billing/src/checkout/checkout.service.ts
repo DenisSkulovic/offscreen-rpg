@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type Stripe from 'stripe';
 import type { Db } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
-import type { ProjectionService } from '../projection/projection.service.js';
+import type { ProjectionService } from '../subscriptions/projection.service.js';
 import {
   isMissing,
   stripeFailure,
@@ -22,7 +22,7 @@ import {
   toReturnedUrl,
 } from './checkout.rules.js';
 import type { SessionReading } from './checkout.rules.js';
-import type { SyncOutcome } from '../projection/projection.types.js';
+import type { SyncOutcome } from '../subscriptions/projection.types.js';
 import { ALREADY_SUBSCRIBED } from './checkout.types.js';
 import type {
   AppliedSession,

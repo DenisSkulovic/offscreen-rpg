@@ -2,11 +2,11 @@ import type { Logger } from '@offscreen/observability';
 import type { CheckoutService } from '../checkout/checkout.service.js';
 import type { Operation } from '../checkout/checkout.types.js';
 import type { StripeEventService } from '../events/stripe-event.service.js';
-import type { ProjectionService } from '../projection/projection.service.js';
+import type { ProjectionService } from '../subscriptions/projection.service.js';
 import { PERSON_LIMIT_MS } from '../stripe/stripe.client.js';
 import type { BillingStripeClient } from '../stripe/stripe.client.js';
 import { checkoutFailure } from '../checkout/checkout.rules.js';
-import { currentSubscription } from '../projection/projection.rules.js';
+import { currentSubscription } from '../subscriptions/projection.rules.js';
 import { errorCode, stripeFailure } from '../stripe/stripe-error.rules.js';
 import type { BillingView } from '../schemas/billing-view.schema.js';
 import { accountView, isRecentlySynced } from './membership-view.rules.js';
@@ -18,8 +18,8 @@ import {
   MAX_EVENTS,
   startReport,
   WORK_TIME_MS,
-} from './sweep.rules.js';
-import type { SweepReport } from './sweep.rules.js';
+} from '../events/sweep.rules.js';
+import type { SweepReport } from '../events/sweep.rules.js';
 
 /** Of the time for Stripe in a refresh, how much settling the checkout may take (BIL-178). */
 const SETTLE_LIMIT_MS = 5000;
