@@ -1,3 +1,8 @@
+/** What a subscriber is told: the story, and nothing else (SP-100). */
+export interface ChangeNotice {
+  readonly storyId: string;
+}
+
 /** Every story's notice channel (SP-180); the payload is not read. */
 export const NOTICE_PATTERN = 'story:*:hint';
 
