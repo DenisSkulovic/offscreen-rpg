@@ -18,7 +18,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 
 The SDK's own `externalStorage` (1.24) does what the claim check does but is marked experimental. Revisit when it is stable: a driver over `ObjectStorage` could then replace `claim-check.codec.ts`.
 
-A decode error is non-retryable because the key ring is fixed for the life of a process: retrying the same bytes with the same keys cannot succeed. A missing object is permanent; any other storage failure is retried.
+Decoding refuses every payload that the encryption did not write, so a Client or Worker built without the converter is noticed. A decode error is non-retryable because the key ring is fixed for the life of a process: retrying the same bytes with the same keys cannot succeed. A missing object is permanent; any other storage failure is retried.
 
 ## Tests
 
