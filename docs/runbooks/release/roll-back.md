@@ -17,13 +17,13 @@ Rolling back is a live operation on the environment. It needs the owner's author
 
 ## Impact
 
-The Web and API Pods are replaced by the previous version's images. The schema and data do not change: the previous API image's migration Job finds no pending migration ([invariants](../../system/compatibility-and-delivery.md#invariants)). Duration: not measured.
+The Web and API Pods are replaced by the previous version's images. The schema and data do not change, and no migration is ever undone ([invariants](../../system/compatibility-and-delivery.md#invariants)): where the database holds later migrations than the previous version knows, its migration Job changes nothing, succeeds and says that the database is ahead ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)). The Job refuses, and the applications are not replaced, when a migration that both know differs. Duration: not measured.
 
 ## Preconditions
 
 1. The previous digests are known: `helm --kube-context kind-storyhand-local -n storyhand history storyhand`, then `helm ... get values storyhand --revision <revision>` for the last revision that ran correctly. Set `API` and `WEB` to its `images.api` and `images.web`.
 2. Both images are still in the registry: `docker pull localhost:5001/storyhand-api@$API` succeeds, and likewise for Web.
-3. The migrations applied since that version are expand-only, as their review record confirms ([rollout](../../system/compatibility-and-delivery.md#rollout)).
+3. The migrations applied since that version only added something (expand-only), as their review record confirms ([rollout](../../system/compatibility-and-delivery.md#rollout)). A person confirms this: the previous version cannot tell what a later migration did, and its migration Job succeeds either way.
 
 **Stop conditions.** Stop and escalate when the previous digests are unknown, an image is missing, or compatibility is unproven.
 
@@ -41,7 +41,7 @@ The Web and API Pods are replaced by the previous version's images. The schema a
 
 ## Verification
 
-Run the verification of [deploy](deploy.md#verification), expecting the digests of step 1.
+Run the verification of [deploy](deploy.md#verification), expecting the digests of step 1. The migration Job's log (step 2 there, with the digest of the previous API image) reads `The database is ahead of this version by <number> migration(s). Nothing was changed.` when the replaced version added migrations, and `Database migrations applied.` when it added none.
 
 ## Back out
 
@@ -51,4 +51,4 @@ Deploy the rolled-back version again through [deploy](deploy.md) from step 2, wi
 
 Escalate to the owner when the rollback fails, a Pod runs an unexpected digest, or the previous version shows schema errors. Record the digests and the observed state in the issue that authorized the rollback.
 
-**Exercised:** Not exercised
+**Exercised:** Not exercised. The way back, with a database that is ahead included, was never run on a cluster (NOT RUN).

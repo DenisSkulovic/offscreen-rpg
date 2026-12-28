@@ -70,15 +70,15 @@ export function assertExpectedIdentity(
   }
 }
 
-/** The ledger must be the history's first entries, in order, with the same hashes and timestamps. */
+/**
+ * Wherever the history and the ledger both have an entry, it is the same one. Returns how many
+ * further entries a ledger that holds the whole history records: the database is then ahead.
+ */
 export function assertLedgerPrefix(
   history: readonly MigrationMeta[],
   ledger: readonly LedgerRow[],
-): void {
-  if (ledger.length > history.length) {
-    throw new MigrationRefusedError('ledger-mismatch', history.length);
-  }
-  ledger.forEach((row, entry) => {
+): number {
+  ledger.slice(0, history.length).forEach((row, entry) => {
     const expected = history[entry];
     if (
       expected === undefined ||
@@ -88,4 +88,9 @@ export function assertLedgerPrefix(
       throw new MigrationRefusedError('ledger-mismatch', entry);
     }
   });
+  // A history that shares no entry with the ledger is no earlier version of what made it.
+  if (history.length === 0 && ledger.length > 0) {
+    throw new MigrationRefusedError('ledger-mismatch', 0);
+  }
+  return Math.max(0, ledger.length - history.length);
 }

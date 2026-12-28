@@ -52,6 +52,17 @@ export function readMigrationTarget(
   };
 }
 
+/** The line of a run that succeeded, `ahead` entries behind what the database holds. */
+export function describeMigrationSuccess(ahead: number): MigrateOutcome {
+  return {
+    applied: true,
+    line:
+      ahead === 0
+        ? 'Database migrations applied.'
+        : `The database is ahead of this version by ${String(ahead)} migration(s). Nothing was changed.`,
+  };
+}
+
 /** One line for the operator: never SQL, a URL, a database identifier or a driver message. */
 export function describeMigrationFailure(error: unknown): string {
   if (error instanceof MigrationRefusedError) {
