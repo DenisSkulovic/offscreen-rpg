@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type Stripe from 'stripe';
 import type { Db, Tx } from '@offscreen/db';
+import type { Logger } from '@offscreen/observability';
 import type { OperationRequest } from '../db/tables/billing.table.js';
 import type { ProjectionService } from '../projection/projection.service.js';
 import {
@@ -46,7 +47,7 @@ interface OperationPlan {
   readonly toRequest: (createdAt: Date) => OperationRequest;
 }
 
-/** Each round settles one stale operation (BIL-136). */
+/** Each round looks at the account once (BIL-136). */
 const MAX_ROUNDS = 3;
 
 /** Sends an account to Stripe's Checkout and Customer Portal; no Stripe call runs inside a transaction (BIL-33). */
@@ -59,27 +60,16 @@ export class CheckoutService {
     /** The Price a checkout sells (BIL-51). */
     private readonly offerPriceId: string,
     private readonly clock: () => Date,
+    private readonly logger: Pick<Logger, 'warn'> | undefined,
   ) {}
 
   async startCheckout(input: CheckoutInput): Promise<CheckoutResult> {
-    const customer = await this.ensureCustomer(input.userId);
-    if (customer.kind !== 'customer') {
-      return customer;
+    const result = await this.reachCheckout(input);
+    // Here, not where Stripe answers: a refresh logs its own failures (BIL-111, BIL-174).
+    if (result.kind === 'failed') {
+      this.logger?.warn({ code: result.code }, 'checkout failed');
     }
-    for (let round = 0; round < MAX_ROUNDS; round += 1) {
-      if (await this.projection.hasUnendedSubscription(this.db, input.userId)) {
-        return ALREADY_SUBSCRIBED;
-      }
-      const operation = await this.findCheckoutInFlight(input.userId);
-      const result =
-        operation === undefined
-          ? await this.createCheckout(input, customer.customerId)
-          : await this.settleForStart(operation);
-      if (result !== 'settled') {
-        return result;
-      }
-    }
-    return { kind: 'retry_later' };
+    return result;
   }
 
   /** A Stripe-hosted Customer Portal session for the account's own Customer (BIL-10). */
@@ -222,6 +212,27 @@ export class CheckoutService {
     }
     const { state } = await this.applySession(session);
     return resolvedSession(state, session.url);
+  }
+
+  private async reachCheckout(input: CheckoutInput): Promise<CheckoutResult> {
+    const customer = await this.ensureCustomer(input.userId);
+    if (customer.kind !== 'customer') {
+      return customer;
+    }
+    for (let round = 0; round < MAX_ROUNDS; round += 1) {
+      if (await this.projection.hasUnendedSubscription(this.db, input.userId)) {
+        return ALREADY_SUBSCRIBED;
+      }
+      const operation = await this.findCheckoutInFlight(input.userId);
+      const result =
+        operation === undefined
+          ? await this.createCheckout(input, customer.customerId)
+          : await this.settleForStart(operation);
+      if (result !== 'settled') {
+        return result;
+      }
+    }
+    return { kind: 'retry_later' };
   }
 
   /** As `settleCheckout`, with a failure of Stripe as the answer to the account (BIL-60, BIL-67). */

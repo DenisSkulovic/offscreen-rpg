@@ -89,6 +89,7 @@ export function createBillingParts({
     projection,
     config.offer.stripePriceId,
     clock,
+    logger,
   );
   const stripeEvents = new StripeEventService(
     db,

@@ -55,6 +55,7 @@ export function billing(
     projection,
     PRICE,
     clock,
+    undefined,
   );
   return {
     db,
