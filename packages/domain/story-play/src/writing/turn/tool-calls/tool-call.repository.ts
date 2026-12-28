@@ -1,6 +1,6 @@
 import { and, eq, isNull, or } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { storyToolCall } from '../../../db/tables/record.table.js';
+import { agentToolCall } from '../../../db/tables/agent.table.js';
 
 /** A call that was never run. */
 export interface NotInvokedRow {
@@ -29,11 +29,11 @@ export class ToolCallRepository {
   ) {
     const [row] = await executor
       .select()
-      .from(storyToolCall)
+      .from(agentToolCall)
       .where(
         and(
-          eq(storyToolCall.attemptId, attemptId),
-          eq(storyToolCall.effectKey, effectKey),
+          eq(agentToolCall.turnId, attemptId),
+          eq(agentToolCall.effectKey, effectKey),
         ),
       );
     return row;
@@ -46,11 +46,11 @@ export class ToolCallRepository {
   ): Promise<void> {
     const { storyId, attemptId } = scope;
     await this.db
-      .insert(storyToolCall)
+      .insert(agentToolCall)
       .values(
         calls.map((c) => ({
-          storyId,
-          attemptId,
+          scopeId: storyId,
+          turnId: attemptId,
           effectKey: c.effectKey,
           tool: c.tool,
           inputDigest: c.inputDigest,
@@ -60,8 +60,13 @@ export class ToolCallRepository {
       .onConflictDoNothing();
   }
 
-  async save(tx: Tx, record: CallRecord): Promise<void> {
-    await tx.insert(storyToolCall).values(record);
+  async save(
+    tx: Tx,
+    { storyId, attemptId, ...record }: CallRecord,
+  ): Promise<void> {
+    await tx
+      .insert(agentToolCall)
+      .values({ ...record, scopeId: storyId, turnId: attemptId });
   }
 
   /**
@@ -74,15 +79,15 @@ export class ToolCallRepository {
     resultTextId: string | null,
   ): Promise<void> {
     await tx
-      .update(storyToolCall)
+      .update(agentToolCall)
       .set({ state: 'applied', resultTextId })
       .where(
         and(
-          eq(storyToolCall.attemptId, attemptId),
-          eq(storyToolCall.effectKey, effectKey),
+          eq(agentToolCall.turnId, attemptId),
+          eq(agentToolCall.effectKey, effectKey),
           or(
-            isNull(storyToolCall.resultTextId),
-            eq(storyToolCall.state, 'not_invoked'),
+            isNull(agentToolCall.resultTextId),
+            eq(agentToolCall.state, 'not_invoked'),
           ),
         ),
       );

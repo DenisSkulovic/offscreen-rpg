@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint,
   boolean,
   check,
   foreignKey,
@@ -13,51 +12,9 @@ import {
 } from 'drizzle-orm/pg-core';
 import { story } from '@offscreen/stories/db';
 import { storedText } from '@offscreen/text-versioning/db';
-import { hex64, inList, ts } from './column.table.js';
+import { agentToolCall } from './agent.table.js';
+import { ts } from './column.table.js';
 import { storyAttempt, storyStep } from './progression.table.js';
-
-export const TOOL_CALL_STATES = ['applied', 'not_invoked', 'unknown'] as const;
-
-/** One tool call of an attempt, identified by its effect key. */
-export const storyToolCall = pgTable(
-  'story_tool_call',
-  {
-    storyId: uuid('story_id').notNull(),
-    attemptId: uuid('attempt_id').notNull(),
-    effectKey: text('effect_key').notNull(),
-    tool: text('tool').notNull(),
-    inputDigest: text('input_digest').notNull(),
-    state: text('state').notNull(),
-    resultTextId: uuid('result_text_id'),
-    createdAt: ts('created_at').notNull().defaultNow(),
-    /** The order the calls were recorded in (SP-163); `created_at` follows the clock, which can step back. */
-    sequence: bigint('sequence', { mode: 'number' })
-      .notNull()
-      .generatedByDefaultAsIdentity(),
-  },
-  (t) => [
-    primaryKey({
-      name: 'story_tool_call_pkey',
-      columns: [t.attemptId, t.effectKey],
-    }),
-    foreignKey({
-      name: 'story_tool_call_story_id_attempt_id_fkey',
-      columns: [t.storyId, t.attemptId],
-      foreignColumns: [storyAttempt.storyId, storyAttempt.id],
-    }).onDelete('restrict'),
-    foreignKey({
-      name: 'story_tool_call_story_id_result_text_id_fkey',
-      columns: [t.storyId, t.resultTextId],
-      foreignColumns: [storedText.scopeId, storedText.id],
-    }).onDelete('restrict'),
-    check('story_tool_call_input_digest_check', hex64('input_digest')),
-    check('story_tool_call_state_check', inList('state', TOOL_CALL_STATES)),
-    check(
-      'story_tool_call_tool_check',
-      sql`char_length(tool) between 1 and 64`,
-    ),
-  ],
-);
 
 /** One revision of one workspace file of a step; a deletion has no text. */
 export const storyWorkspaceRevision = pgTable(
@@ -96,7 +53,7 @@ export const storyWorkspaceRevision = pgTable(
     foreignKey({
       name: 'story_workspace_revision_tool_call_fkey',
       columns: [t.attemptId, t.toolCallKey],
-      foreignColumns: [storyToolCall.attemptId, storyToolCall.effectKey],
+      foreignColumns: [agentToolCall.turnId, agentToolCall.effectKey],
     }).onDelete('restrict'),
     index('story_workspace_revision_step_id_revision_idx').on(
       t.stepId,

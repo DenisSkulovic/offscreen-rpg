@@ -219,7 +219,7 @@ it('SP-280 a call whose first copy failed before its effect leaves no record and
     );
     await assert.rejects(failing, /failed before it had any effect/);
     assert.deepEqual(
-      await h.rows('select 1 from story_tool_call where attempt_id = $1', [
+      await h.rows('select 1 from agent_tool_call where turn_id = $1', [
         attempt.attemptId,
       ]),
       [],
@@ -254,7 +254,7 @@ it('SP-250 calls that never ran are kept once, however often they are recorded',
   await calls.saveNotInvoked(attempt, unrun);
   assert.deepEqual(
     await h.rows(
-      'select effect_key, state from story_tool_call where attempt_id = $1',
+      'select effect_key, state from agent_tool_call where turn_id = $1',
       [attempt.attemptId],
     ),
     [{ effect_key: 's1:c0', state: 'not_invoked' }],

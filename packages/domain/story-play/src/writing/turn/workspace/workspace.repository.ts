@@ -1,10 +1,8 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { storyStep } from '../../../db/tables/progression.table.js';
-import {
-  storyToolCall,
-  storyWorkspaceRevision,
-} from '../../../db/tables/record.table.js';
+import { agentToolCall } from '../../../db/tables/agent.table.js';
+import { storyWorkspaceRevision } from '../../../db/tables/record.table.js';
 import type { CurrentFile, WriteCall } from './workspace.types.js';
 
 /** The live files of a step, and the revisions a call writes, by text id. */
@@ -51,9 +49,9 @@ export class WorkspaceRepository {
 
   async saveCall(tx: Tx, call: WriteCall): Promise<void> {
     const { storyId, attemptId, effectKey, tool, inputDigest } = call;
-    await tx.insert(storyToolCall).values({
-      storyId,
-      attemptId,
+    await tx.insert(agentToolCall).values({
+      scopeId: storyId,
+      turnId: attemptId,
       effectKey,
       tool,
       inputDigest,

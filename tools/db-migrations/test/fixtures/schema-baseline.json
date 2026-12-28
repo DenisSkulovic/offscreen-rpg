@@ -1,6 +1,6 @@
 {
-  "id": "a9b91af7-9eae-4969-87a1-e32632d10f3c",
-  "prevId": "435063e9-9d28-4276-aec0-68b21da2ee26",
+  "id": "da266ad0-5ea9-4c4a-8313-5863f173e55f",
+  "prevId": "a9b91af7-9eae-4969-87a1-e32632d10f3c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -281,6 +281,153 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.agent_tool_call": {
+      "name": "agent_tool_call",
+      "schema": "",
+      "columns": {
+        "scope_id": {
+          "name": "scope_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "turn_id": {
+          "name": "turn_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effect_key": {
+          "name": "effect_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tool": {
+          "name": "tool",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_digest": {
+          "name": "input_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result_text_id": {
+          "name": "result_text_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "type": "byDefault",
+            "name": "agent_tool_call_sequence_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "agent_tool_call_scope_id_turn_id_fkey": {
+          "name": "agent_tool_call_scope_id_turn_id_fkey",
+          "tableFrom": "agent_tool_call",
+          "tableTo": "agent_turn",
+          "columnsFrom": ["scope_id", "turn_id"],
+          "columnsTo": ["scope_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "agent_tool_call_scope_id_result_text_id_fkey": {
+          "name": "agent_tool_call_scope_id_result_text_id_fkey",
+          "tableFrom": "agent_tool_call",
+          "tableTo": "stored_text",
+          "columnsFrom": ["scope_id", "result_text_id"],
+          "columnsTo": ["scope_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "agent_tool_call_pkey": {
+          "name": "agent_tool_call_pkey",
+          "columns": ["turn_id", "effect_key"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "agent_tool_call_input_digest_check": {
+          "name": "agent_tool_call_input_digest_check",
+          "value": "input_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "agent_tool_call_state_check": {
+          "name": "agent_tool_call_state_check",
+          "value": "state in ('applied', 'not_invoked', 'unknown')"
+        },
+        "agent_tool_call_tool_check": {
+          "name": "agent_tool_call_tool_check",
+          "value": "char_length(tool) between 1 and 64"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.agent_turn": {
+      "name": "agent_turn",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "scope_id": {
+          "name": "scope_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "agent_turn_scope_id_id_key": {
+          "name": "agent_turn_scope_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["scope_id", "id"]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2875,6 +3022,15 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
+        "story_attempt_story_id_id_fkey": {
+          "name": "story_attempt_story_id_id_fkey",
+          "tableFrom": "story_attempt",
+          "tableTo": "agent_turn",
+          "columnsFrom": ["story_id", "id"],
+          "columnsTo": ["scope_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "story_attempt_operation_id_fkey": {
           "name": "story_attempt_operation_id_fkey",
           "tableFrom": "story_attempt",
@@ -3979,122 +4135,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.story_tool_call": {
-      "name": "story_tool_call",
-      "schema": "",
-      "columns": {
-        "story_id": {
-          "name": "story_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempt_id": {
-          "name": "attempt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "effect_key": {
-          "name": "effect_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tool": {
-          "name": "tool",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "input_digest": {
-          "name": "input_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "result_text_id": {
-          "name": "result_text_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sequence": {
-          "name": "sequence",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "identity": {
-            "type": "byDefault",
-            "name": "story_tool_call_sequence_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "story_tool_call_story_id_attempt_id_fkey": {
-          "name": "story_tool_call_story_id_attempt_id_fkey",
-          "tableFrom": "story_tool_call",
-          "tableTo": "story_attempt",
-          "columnsFrom": ["story_id", "attempt_id"],
-          "columnsTo": ["story_id", "id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "story_tool_call_story_id_result_text_id_fkey": {
-          "name": "story_tool_call_story_id_result_text_id_fkey",
-          "tableFrom": "story_tool_call",
-          "tableTo": "stored_text",
-          "columnsFrom": ["story_id", "result_text_id"],
-          "columnsTo": ["scope_id", "id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "story_tool_call_pkey": {
-          "name": "story_tool_call_pkey",
-          "columns": ["attempt_id", "effect_key"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "story_tool_call_input_digest_check": {
-          "name": "story_tool_call_input_digest_check",
-          "value": "input_digest ~ '^[0-9a-f]{64}$'"
-        },
-        "story_tool_call_state_check": {
-          "name": "story_tool_call_state_check",
-          "value": "state in ('applied', 'not_invoked', 'unknown')"
-        },
-        "story_tool_call_tool_check": {
-          "name": "story_tool_call_tool_check",
-          "value": "char_length(tool) between 1 and 64"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.story_workspace_revision": {
       "name": "story_workspace_revision",
       "schema": "",
@@ -4210,9 +4250,9 @@
         "story_workspace_revision_tool_call_fkey": {
           "name": "story_workspace_revision_tool_call_fkey",
           "tableFrom": "story_workspace_revision",
-          "tableTo": "story_tool_call",
+          "tableTo": "agent_tool_call",
           "columnsFrom": ["attempt_id", "tool_call_key"],
-          "columnsTo": ["attempt_id", "effect_key"],
+          "columnsTo": ["turn_id", "effect_key"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }

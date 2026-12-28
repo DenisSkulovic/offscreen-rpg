@@ -3,10 +3,8 @@ import type {
   storyAttempt,
   storyStep,
 } from '../../db/tables/progression.table.js';
-import type {
-  storyToolCall,
-  storyWorkspaceRevision,
-} from '../../db/tables/record.table.js';
+import type { agentToolCall } from '../../db/tables/agent.table.js';
+import type { storyWorkspaceRevision } from '../../db/tables/record.table.js';
 import type { InspectionSteps } from '../../schemas/reads.schema.js';
 
 /** A story's records and each attempt's expense, which is its operation's settled total (USG-35). */
@@ -18,7 +16,7 @@ export interface Records {
     readonly inputTextId: string;
     readonly resultTextId: string | null;
   }[];
-  readonly tools: readonly (typeof storyToolCall.$inferSelect)[];
+  readonly tools: readonly (typeof agentToolCall.$inferSelect)[];
   readonly revisions: readonly (typeof storyWorkspaceRevision.$inferSelect)[];
   readonly passages: readonly {
     readonly number: number;

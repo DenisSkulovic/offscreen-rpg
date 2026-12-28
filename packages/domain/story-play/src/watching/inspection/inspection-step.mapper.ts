@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TOOL_CALL_STATES } from '../../db/tables/record.table.js';
+import { TOOL_CALL_STATES } from '../../db/tables/agent.table.js';
 import { captureSchema } from '../../story/stored.schema.js';
 import { contentState, type TextRead } from '../../story/stored-text.rules.js';
 import type { Coverage, InspectionStep, Records } from './inspection.types.js';
@@ -114,7 +114,7 @@ function toAttempts(
                 : contentState(texts.get(c.resultTextId)),
           })),
         toolCalls: records.tools
-          .filter((t) => t.attemptId === attempt.id)
+          .filter((t) => t.turnId === attempt.id)
           .map((t) => ({ name: t.tool, state: toolState(t.state) })),
         published:
           proposal.success && version !== undefined && version !== null

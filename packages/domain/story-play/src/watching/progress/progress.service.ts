@@ -13,6 +13,7 @@ import { SubscriptionLimitReached } from './progress.errors.js';
 /** SP-198: the limits of progress subscriptions (policy, not caller input). */
 const SUBSCRIPTION_LIMITS = {
   perUserStory: 2,
+  perUser: 4,
   perProcess: 20,
   queuedNotices: 16,
   recheckMs: 15_000,
@@ -86,6 +87,7 @@ export class ProgressService implements StoryListener {
   private requireRoom(actor: Actor, storyId: string): void {
     if (
       this.listeners.size >= SUBSCRIPTION_LIMITS.perProcess ||
+      this.listeners.count(actor.userId) >= SUBSCRIPTION_LIMITS.perUser ||
       this.listeners.count(actor.userId, storyId) >=
         SUBSCRIPTION_LIMITS.perUserStory
     ) {

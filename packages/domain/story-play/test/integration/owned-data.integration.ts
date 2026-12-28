@@ -288,7 +288,7 @@ async function refusedAcrossStories(
 }
 
 describe('scope integrity of the stored records', () => {
-  it('SP-205 a tool call or workspace revision naming an attempt or step of another story, and an attempt keyed outside its step, are refused by the database', async () => {
+  it('SP-205 a tool call or workspace revision naming a turn, attempt or step of another story, and an attempt keyed outside its step or without its turn, are refused by the database', async () => {
     // An attempt cannot be copied (its Usage operation is unique), so the key is read from the catalogue.
     const keys = await h.rows<{ definition: string }>(
       `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
@@ -302,22 +302,32 @@ describe('scope integrity of the stored records', () => {
       ),
       JSON.stringify(keys),
     );
+    assert.ok(
+      keys.some((k) =>
+        k.definition.includes(
+          'FOREIGN KEY (story_id, id) REFERENCES agent_turn(scope_id, id)',
+        ),
+      ),
+      JSON.stringify(keys),
+    );
     const owner = await h.participant();
     const a = await h.startedStory(owner, 2);
     const b = await h.startedStory(owner, 2);
     const theirs = await recordsOf(b.storyId);
     const mine = await recordsOf(a.storyId);
     const fresh = () => randomUUID();
-    const call = `attempt_id = '${mine.attempt_id}'`;
-    await refusedAcrossStories('story_tool_call', call, {
-      effect_key: fresh(),
-      attempt_id: theirs.attempt_id,
-    });
+    const call = `turn_id = '${mine.attempt_id}'`;
+    await refusedAcrossStories(
+      'agent_tool_call',
+      call,
+      { effect_key: fresh(), turn_id: theirs.attempt_id },
+      /scope_id/,
+    );
     // The other story's attempt gets a tool call of its own, so only the story key can refuse the revision.
     const otherKey = fresh();
     await h.db.execute(
       sql.raw(
-        `INSERT INTO story_tool_call SELECT (jsonb_populate_record(NULL::story_tool_call, to_jsonb(t) || '${JSON.stringify({ story_id: b.storyId, attempt_id: theirs.attempt_id, effect_key: otherKey, result_text_id: null })}'::jsonb)).* FROM story_tool_call t WHERE ${call} LIMIT 1`,
+        `INSERT INTO agent_tool_call SELECT (jsonb_populate_record(NULL::agent_tool_call, to_jsonb(t) || '${JSON.stringify({ scope_id: b.storyId, turn_id: theirs.attempt_id, effect_key: otherKey, result_text_id: null })}'::jsonb)).* FROM agent_tool_call t WHERE ${call} LIMIT 1`,
       ),
     );
     const revision = `step_id = '${mine.step_id}'`;
@@ -344,7 +354,7 @@ describe('scope integrity of the stored records', () => {
       number: 99,
       text_id: theirs.text_id,
     });
-    const call = `attempt_id = '${mine.attempt_id}'`;
+    const call = `turn_id = '${mine.attempt_id}'`;
     const modelCall = `operation_id = (SELECT operation_id FROM story_attempt WHERE id = '${mine.attempt_id}')`;
     for (const patch of [
       {
@@ -362,10 +372,12 @@ describe('scope integrity of the stored records', () => {
     ]) {
       await refusedAcrossStories('model_call', modelCall, patch, /scope_id/);
     }
-    await refusedAcrossStories('story_tool_call', call, {
-      effect_key: fresh(),
-      result_text_id: theirs.text_id,
-    });
+    await refusedAcrossStories(
+      'agent_tool_call',
+      call,
+      { effect_key: fresh(), result_text_id: theirs.text_id },
+      /scope_id/,
+    );
     await refusedAcrossStories(
       'story_workspace_revision',
       `step_id = '${mine.step_id}'`,

@@ -18,6 +18,7 @@ import {
 import { story, storyConfiguration } from '@offscreen/stories/db';
 import { storedText } from '@offscreen/text-versioning/db';
 import { usageOperation } from '@offscreen/usage/db';
+import { agentTurn } from './agent.table.js';
 import { inList, ts } from './column.table.js';
 
 export const STEP_KINDS = ['opening', 'continuation'] as const;
@@ -216,6 +217,11 @@ export const storyAttempt = pgTable(
       name: 'story_attempt_story_id_step_id_fkey',
       columns: [t.storyId, t.stepId],
       foreignColumns: [storyStep.storyId, storyStep.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'story_attempt_story_id_id_fkey',
+      columns: [t.storyId, t.id],
+      foreignColumns: [agentTurn.scopeId, agentTurn.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_attempt_operation_id_fkey',

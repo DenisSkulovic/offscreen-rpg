@@ -368,7 +368,7 @@ describe('the workspace', () => {
     assert.deepEqual(after.workspace, before.workspace);
     assert.deepEqual(
       await h.rows(
-        `select 1 from story_tool_call where attempt_id = $1 and effect_key = 'late'`,
+        `select 1 from agent_tool_call where turn_id = $1 and effect_key = 'late'`,
         [attemptId],
       ),
       [],
