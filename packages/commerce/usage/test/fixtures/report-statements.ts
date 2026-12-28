@@ -105,6 +105,22 @@ export function makeFreezeRead(
   );
 }
 
+/** The latest freeze change of each listed account that has one, read at once. */
+export function makeLatestFreezesRead(
+  frozenByAccount: Readonly<Record<string, boolean>>,
+): ExpectedStatement {
+  return {
+    statement:
+      /^select distinct on \("usage_freeze_change"."account_id"\) .* where "usage_freeze_change"."account_id" in \(.*\) order by "usage_freeze_change"."account_id" desc, "usage_freeze_change"."version" desc$/,
+    values: Object.keys(frozenByAccount),
+    answer: Object.entries(frozenByAccount).map(([accountId, frozen]) => ({
+      accountId,
+      frozen,
+    })),
+    times: 1,
+  };
+}
+
 /** The estimates of these accounts whose record is still to be read, summed by account and mode. */
 export function makeProvisionalRead(
   accountIds: readonly string[],
@@ -194,7 +210,7 @@ export function makeStoredScope(): Row {
   });
 }
 
-/** The totals of no account. */
+/** The totals and the freezes of no account. */
 export const EMPTY_TOTALS: readonly ExpectedStatement[] = [
   { statement: /from "usage_limit" where \(false and/, times: 1 },
   { statement: /from "usage_meter" where \(false and/, times: 1 },
@@ -202,6 +218,7 @@ export const EMPTY_TOTALS: readonly ExpectedStatement[] = [
     statement: /from "usage_attempt" inner join .* where \(false and/,
     times: 1,
   },
+  { statement: /from "usage_freeze_change" where false/, times: 1 },
 ];
 
 /** The operation found by its id. */
