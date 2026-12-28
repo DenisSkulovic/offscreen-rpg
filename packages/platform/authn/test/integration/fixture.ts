@@ -223,7 +223,9 @@ export function runtimeStore(): Database {
 }
 
 /** A further instance over its own pool of the same database, as another replica. */
-export function instance(logger: Warns = { warn: () => undefined }) {
+export function instance(
+  logger: Warns = { warn: () => undefined, error: () => undefined },
+) {
   return instanceOver(runtimeStore().db, CONFIG, logger);
 }
 

@@ -7,6 +7,7 @@ export interface Answer {
   type?: string;
   headers: Record<string, unknown>;
   body?: unknown;
+  location?: string;
   ended?: true;
 }
 
@@ -34,6 +35,10 @@ export function recordingResponse(
     send(body: unknown) {
       answer.body = JSON.parse(String(body));
       return response;
+    },
+    redirect(status: number, location: string) {
+      answer.status = status;
+      answer.location = location;
     },
     end() {
       answer.ended = true;

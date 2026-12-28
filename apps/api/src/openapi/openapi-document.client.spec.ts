@@ -203,3 +203,7 @@ test('API-81 openapi.json is the description of this source: run `pnpm --filter 
   const kept: unknown = JSON.parse(readFileSync('openapi.json', 'utf8'));
   assert.deepEqual(JSON.parse(JSON.stringify(document)), kept);
 });
+
+test('API-80 API-88 the sign-in callback states no refusal, since it answers none', () => {
+  assert.deepEqual(codesOf('get /api/auth/callback/github'), []);
+});

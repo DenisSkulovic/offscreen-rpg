@@ -14,7 +14,7 @@ export const CONFIG = {
   githubClientId: 'client-id',
   githubClientSecret: 'client-secret',
 };
-export const SILENT = { warn: () => undefined };
+export const SILENT = { warn: () => undefined, error: () => undefined };
 const TOKEN = 'unknown-session-token';
 
 /** Each lookup of a state also removes the expired ones, without waiting for it. */
@@ -48,9 +48,12 @@ export function makeSessionCookie(secret = CONFIG.secret): string {
  * Requests through an instance's own handler, as its host passes them. The store
  * answers `script` and refuses any other statement.
  */
-export function makeRequests(script: readonly ExpectedStatement[] = []) {
+export function makeRequests(
+  script: readonly ExpectedStatement[] = [],
+  logger = SILENT as Parameters<typeof createAuthnServices>[2],
+) {
   const { db, queries } = scriptedDatabase(script);
-  const { auth } = createAuthnServices(db, CONFIG, SILENT);
+  const { auth } = createAuthnServices(db, CONFIG, logger);
   const send = async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers);
     headers.set('x-offscreen-client-ip', '127.0.0.1');
