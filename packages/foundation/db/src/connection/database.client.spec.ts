@@ -9,7 +9,7 @@ import { readDatabaseConfig } from './database-config.rules.js';
 import { DatabaseClient } from './database.client.js';
 import type { Db } from './database.client.js';
 import { createDatabase } from './database.module.js';
-import { readDatabaseFailure } from '../index.js';
+import { readDatabaseFailure } from './database-failure.rules.js';
 
 // Port 1 refuses connections at once: nothing here reaches a database.
 const URL = 'postgresql://u:p@127.0.0.1:1/x';

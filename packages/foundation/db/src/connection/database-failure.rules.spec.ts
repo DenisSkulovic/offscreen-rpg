@@ -2,7 +2,7 @@ import { TransactionRollbackError } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 
 import { serverRefusal } from '../../test/fixtures/server-refusal.js';
-import { readDatabaseFailure } from '../index.js';
+import { readDatabaseFailure } from './database-failure.rules.js';
 
 /** A refusal of the server with `code`, as the client hands it on. */
 function refusal(code: string, severity = 'ERROR'): Error {
