@@ -115,6 +115,10 @@ test.each([
   'https://provider.invalid/v1/completions',
   'https://provider.invalid/v1/chat/completions/x',
   'https://provider.invalid/v1/chat/completions/',
+  // The words stand in the host, the query or the fragment, not at the end of the path.
+  'http://chat/completions',
+  'https://provider.invalid/v1?q=/chat/completions',
+  'https://provider.invalid/v1#/chat/completions',
 ])('MOD-143 the endpoint %s is refused', (endpoint) => {
   expect(accepts({ endpoint })).toBe(false);
 });

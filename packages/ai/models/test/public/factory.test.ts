@@ -122,6 +122,25 @@ function makeText(units: number): Response {
   return makeStream(`${makeFrame('a'.repeat(units), 'stop')}data: [DONE]\n\n`);
 }
 
+const RESPONSE_BOUND = 8_388_608;
+
+/** A whole reply of exactly `bytes` bytes of body, filled with comment lines, which carry nothing. */
+function makeBody(bytes: number): Response {
+  const reply = `${makeFrame('hello', 'stop')}data: [DONE]\n\n`;
+  const rest = bytes - reply.length;
+  const line = `:${'a'.repeat(1022)}\n`;
+  const lines = line.repeat(Math.floor(rest / line.length) - 1);
+  const last = `:${'a'.repeat(rest - lines.length - 2)}\n`;
+  return makeStream(`${lines}${last}${reply}`);
+}
+
+/** A whole reply under a response header of the given length, which counts as metadata. */
+function makeHeader(length: number): Response {
+  const response = makeHello();
+  response.headers.set('x-filler', 'a'.repeat(length));
+  return response;
+}
+
 test.each([
   {
     id: 'an unknown transport kind',
@@ -316,5 +335,35 @@ test.each([
     await settle();
 
     expect(kinds).toStrictEqual(ends);
+  },
+);
+
+test.each([
+  { bytes: RESPONSE_BOUND, kind: 'answer' },
+  { bytes: RESPONSE_BOUND + 1, kind: 'unknown' },
+])(
+  'MOD-5 MOD-29 a response body of $bytes bytes, against a bound of 8388608, ends as $kind',
+  async ({ bytes, kind }) => {
+    const transport = makeScripted({ script: () => makeBody(bytes) });
+    const { steps } = create({ transport });
+
+    const outcome = await steps.invoke(makeRequest(), makeContext());
+
+    expect(outcome.result.kind).toBe(kind);
+  },
+);
+
+test.each([
+  { length: 2_097_152 - 4096, kind: 'answer' },
+  { length: 2_097_152, kind: 'unknown' },
+])(
+  'MOD-29 a reply under a header of $length characters, against a metadata cap of 2097152 bytes, ends as $kind',
+  async ({ length, kind }) => {
+    const transport = makeScripted({ script: () => makeHeader(length) });
+    const { steps } = create({ transport });
+
+    const outcome = await steps.invoke(makeRequest(), makeContext());
+
+    expect(outcome.result.kind).toBe(kind);
   },
 );
