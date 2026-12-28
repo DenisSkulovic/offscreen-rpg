@@ -22,18 +22,13 @@ export const modelSettingsSchema = z.object({
   /** The host the requests are pinned to (MOD-40). */
   providerId: z.string().min(1),
   modelId: z.string().min(1),
-  // The text is what a request is sent to, so both it and the path read from it end there.
+  // A request is sent to the text, so both it and the path in it end there: a host or a query may not.
   endpoint: z
     .url({ protocol: /^https?$/ })
     .endsWith(SEND_PATH)
-    .refine(hasSendPath),
+    .refine((text) => URL.parse(text)?.pathname.endsWith(SEND_PATH) === true),
   unitPrices,
   maxOutputTokensPerStep: z.int().positive(),
   /** The most input tokens that the host accepts; without it the wire's bytes bound the input (MOD-183). */
   maxInputTokensPerStep: z.int().positive().optional(),
 });
-
-/** An address whose host, query or fragment ends in the words has another path (MOD-143). */
-function hasSendPath(endpoint: string): boolean {
-  return URL.parse(endpoint)?.pathname.endsWith(SEND_PATH) === true;
-}
