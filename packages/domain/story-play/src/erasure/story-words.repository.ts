@@ -20,10 +20,12 @@ export class StoryWordsRepository implements StoryContent {
     await tx.execute(sql`
       with files as materialized (
         select step_id, path, gen_random_uuid()::text as id
-        from story_workspace_revision where story_id = ${storyId}
+        from story_workspace_revision
+        where step_id in (select id from story_step where story_id = ${storyId})
         group by step_id, path)
       update story_workspace_revision r set path = files.id from files
-      where r.step_id = files.step_id and r.path = files.path`);
+      where r.step_id in (select id from story_step where story_id = ${storyId})
+        and r.step_id = files.step_id and r.path = files.path`);
     // Emptied, not removed: that a proposal was sealed stays known (SP-248).
     await tx.execute(sql`
       update story_attempt set proposal = '{}'
