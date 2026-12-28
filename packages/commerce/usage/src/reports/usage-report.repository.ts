@@ -1,8 +1,19 @@
-import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
 import {
   usageAllocation,
   usageAttempt,
+  usageFreezeChange,
   usageLimit,
   usageMeter,
   usageOperation,
@@ -159,6 +170,21 @@ export class UsageReportRepository {
           isNull(usageMeter.item),
         ),
       );
+  }
+
+  /** The latest freeze change of each of the accounts that has one (USG-225). */
+  async listLatestFreezes(
+    db: Executor,
+    accountIds: readonly string[],
+  ): Promise<
+    readonly { readonly accountId: string | null; readonly frozen: boolean }[]
+  > {
+    const { accountId, frozen, version } = usageFreezeChange;
+    return await db
+      .selectDistinctOn([accountId], { accountId, frozen })
+      .from(usageFreezeChange)
+      .where(inArray(accountId, [...accountIds]))
+      .orderBy(desc(accountId), desc(version));
   }
 
   /**
