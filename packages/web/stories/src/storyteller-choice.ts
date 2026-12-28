@@ -61,7 +61,8 @@ export function readDraft(
 ): StorytellerChoice {
   const draft = drafts[profile.profileId];
   if (draft) {
-    return draft;
+    // A text restored to the own one is no edit, so it follows the listed profile.
+    return isEdited(draft) ? draft : { profile, prompt: profile.instructions };
   }
   return value?.profile.profileId === profile.profileId && isEdited(value)
     ? value
