@@ -11,7 +11,7 @@ The makers must be able to decide which accounts hold a product feature, and to 
 ### Features
 
 - An account holds a feature or does not. A feature may also carry configuration for that account; no feature does today.
-- An account holds a feature because an operator granted it, or because every account holds it by default. An operator can revoke a feature from one account, even one every account holds by default.
+- An account holds a feature because an operator granted it, or because every account holds it by default. An operator can revoke a feature from one account, even one every account holds by default. (not built, [issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160))
 - There is no feature yet. A feature is added together with the first step that asks for it.
 
 ### Operators
@@ -21,7 +21,7 @@ The makers must be able to decide which accounts hold a product feature, and to 
 
 ### Participants
 
-- When a feature stops a step, the step is not taken, the choice is not shown as accepted, and the participant is told which reason applies ([reading and choosing](../experience/reading-and-choosing.md#states)). It is not presented as a failure or as an exhausted allowance.
+- When a feature stops a step, the step is not taken, the choice is not shown as accepted, and the participant is told which reason applies ([reading and choosing](../experience/reading-and-choosing.md#states)). It is not presented as a failure or as an exhausted allowance. (not built, [issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160))
 
 ## Invariants
 

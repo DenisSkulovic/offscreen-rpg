@@ -46,7 +46,7 @@ None: the package reads no setting.
 ### The catalog
 
 - **ENT-38** The catalog holds no feature ([features](../../../docs/product/policies/access-and-entitlements.md#features)).
-  Without it, a feature would be listed that no step asks for. (for ENT-P7)
+  Without it, a feature would be listed whose holders nothing records, so a check of it could not be answered. (for ENT-P3)
 - **ENT-22** If a call names a feature outside the catalog, it is refused with `invalid_input` and changes nothing.
   Without it, a misspelled name could pass for a feature the account holds. (for ENT-P3)
 
@@ -79,8 +79,8 @@ A statement the row does not name holds for the package as a whole.
 | File                     | Its job                                                         | Must not hold                               |
 | ------------------------ | --------------------------------------------------------------- | ------------------------------------------- |
 | `index.ts`               | The `.` entry: the names of ENT-19 and their types              | Construction (`entitlements.module.ts`)     |
-| `entitlements.module.ts` | Creates the service with the catalog (ENT-31)                   | Any call or decision (`feature.service.ts`) |
-| `feature.service.ts`     | `FeatureService`: refuses a name the catalog does not hold      | The list of features (`feature.types.ts`)   |
+| `entitlements.module.ts` | Creates the service (ENT-31)                                    | Any call or decision (`feature.service.ts`) |
+| `feature.service.ts`     | `FeatureService`: refuses every name while the catalog is empty | The list of features (`feature.types.ts`)   |
 | `feature.types.ts`       | The feature catalog (ENT-38) and the shapes several files share | A decision (`feature.service.ts`)           |
 
 ## Owned data
