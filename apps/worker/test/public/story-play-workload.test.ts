@@ -1,7 +1,10 @@
 // What the Story Play workload module registers (WRK-60, WRK-62).
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { StoryWorkflowClient } from '@offscreen/story-play/worker';
+import {
+  createStoryWorkflowClient,
+  type StoryWorkflowClient,
+} from '@offscreen/story-play/worker';
 import { createStoryPlayWorkload } from '../../src/roles/story-play-workload.module.js';
 import { stub } from '../fixtures/stub.js';
 
@@ -33,7 +36,7 @@ function setup(create?: () => Promise<void>) {
     }),
   });
   const workload = createStoryPlayWorkload({
-    workflows: new StoryWorkflowClient(client, 'story-play'),
+    workflows: createStoryWorkflowClient(client, 'story-play'),
     services: services(),
   });
   return { workload, created };

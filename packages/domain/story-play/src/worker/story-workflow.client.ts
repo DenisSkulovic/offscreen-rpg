@@ -4,7 +4,7 @@ import {
   WorkflowNotFoundError,
   type Client,
 } from '@temporalio/client';
-import { ImageJobWorkflowClient } from '@offscreen/model-execution/worker';
+import type { ImageJobWorkflowClient } from '@offscreen/model-execution/worker';
 import type {
   IllustrationStart,
   StoryHost,
@@ -22,24 +22,16 @@ export const STORY_RECOVERY_SCHEDULE_ID = 'story-play-recovery';
 
 /** The Workflow's type and id: one Workflow per attempt, started at most once. */
 const WORKFLOW_TYPE = 'storyAttemptWorkflow';
-const ILLUSTRATION_WORKFLOW_TYPE = 'storyIllustrationWorkflow';
 
 type LookupExecution = NonNullable<StoryHost['lookupExecution']>;
 
 /** Temporal for Story Play: starts its Workflows, looks an execution up and keeps the recovery schedule. */
 export class StoryWorkflowClient {
-  private readonly imageJobs: ImageJobWorkflowClient;
-
   constructor(
     private readonly temporal: Pick<Client, 'workflow' | 'schedule'>,
     private readonly taskQueue: string,
-  ) {
-    this.imageJobs = new ImageJobWorkflowClient(
-      temporal,
-      taskQueue,
-      ILLUSTRATION_WORKFLOW_TYPE,
-    );
-  }
+    private readonly imageJobs: Pick<ImageJobWorkflowClient, 'start'>,
+  ) {}
 
   /**
    * `StoryHost.startAttempt`. The committed attempt row is the start intent; a repeated start is

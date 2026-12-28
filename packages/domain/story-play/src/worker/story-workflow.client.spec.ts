@@ -123,7 +123,16 @@ function clientOver(
       return Promise.resolve();
     },
   }));
-  return { calls, client: new StoryWorkflowClient(client, 'queue') };
+  const imageJobs = {
+    start: (job: Readonly<{ workflowId: string; jobId: string }>) => {
+      calls.push(['image job', job]);
+      return Promise.resolve();
+    },
+  };
+  return {
+    calls,
+    client: new StoryWorkflowClient(client, 'queue', imageJobs),
+  };
 }
 
 const started = () =>
@@ -144,37 +153,16 @@ it('SP-50 an attempt is one Workflow under its own id, and may start again only 
   });
 });
 
-it('SP-215 SP-338 an illustration is one Workflow under its own id, given its job', async () => {
+it('SP-338 an illustration’s job is started by the image jobs it was given, under the illustration’s id', async () => {
   const { calls, client } = clientOver();
   await client.startIllustration({ illustrationId: 'i1', jobId: 'j1' });
-  const [[, type, options] = []] = calls;
-  assert.equal(type, 'storyIllustrationWorkflow');
-  const { workflowId, args } = startOptions.parse(options);
-  assert.deepEqual([workflowId, args], ['illustration/i1', [{ jobId: 'j1' }]]);
+  assert.deepEqual(calls, [
+    ['image job', { workflowId: 'illustration/i1', jobId: 'j1' }],
+  ]);
 });
 
-it('SP-338 an illustration’s job is started by the image jobs it was given, under the illustration’s id', async () => {
-  const asked: unknown[] = [];
-  const temporal = new Client({ connection: Connection.lazy() });
-  vi.spyOn(temporal.workflow, 'start').mockRejectedValue(
-    new Error('the client started the Workflow itself'),
-  );
-  const workflows = new StoryWorkflowClient(temporal, 'queue', {
-    start: (job) => {
-      asked.push(job);
-      return Promise.resolve();
-    },
-  });
-  await workflows.startIllustration({ illustrationId: 'i1', jobId: 'j1' });
-  assert.deepEqual(asked, [{ workflowId: 'illustration/i1', jobId: 'j1' }]);
-});
-
-it('SP-50 SP-215 a repeated start is harmless, and any other failure is raised', async () => {
+it('SP-50 a repeated start is harmless, and any other failure is raised', async () => {
   await clientOver({ start: started() }).client.startAttempt('a1');
-  await clientOver({ start: started() }).client.startIllustration({
-    illustrationId: 'i1',
-    jobId: 'j1',
-  });
   const down = clientOver({ start: new Error('down') }).client;
   await assert.rejects(down.startAttempt('a1'), /down/);
 });

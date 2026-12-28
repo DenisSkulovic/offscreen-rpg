@@ -9,6 +9,7 @@ export {
   STORY_RECOVERY_SCHEDULE_ID,
   StoryWorkflowClient,
 } from './story-workflow.client.js';
+export { createStoryWorkflowClient } from './story-workflow.module.js';
 export {
   LONGEST_STORY_EXECUTION_MS,
   storyAttemptWorkflowId,
