@@ -3,6 +3,7 @@
 // consumer supplies are stubs.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
+import { z } from 'zod';
 import type { LocalToolBinding } from '@offscreen/agents/composition';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
@@ -87,7 +88,7 @@ const binding = (
 ): LocalToolBinding => ({
   name: 'echo',
   kind,
-  definition: { description: 'Echoes.', inputSchema: {} },
+  definition: { description: 'Echoes.', inputSchema: z.object({}) },
   invoke: () => {
     done.push('ran');
     return Promise.resolve({
@@ -182,7 +183,7 @@ it('SP-279 a lost call that left no row is recorded unknown, without a result', 
     kind: 'write',
     result: {
       outcome: { kind: 'unknown', recoveryRef: 'turn:e0' },
-      disposition: { kind: 'unknown', recoveryRef: 'turn:e0' },
+      disposition: { kind: 'unresolved', recoveryRef: 'turn:e0' },
     },
   });
   assert.ok(done.includes('row unknown null'));

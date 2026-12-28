@@ -1,4 +1,6 @@
+import { and, eq, isNull, or } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
+import { agentToolCall, agentTurn } from '../db/tables/agent.table.js';
 import type { RecordedCall, TurnRef } from './tool-call.types.js';
 
 /** A call that was never run. */
@@ -18,34 +20,73 @@ export interface CallRecord extends NotInvokedRow, TurnRef {
 export class ToolCallRepository {
   constructor(private readonly db: Db) {}
 
-  find(
-    _turnId: string,
-    _effectKey: string,
-    _executor: Db | Tx = this.db,
+  /** One tool call's recorded row, read by its effect key `(turn, key)` (SP-57). */
+  async find(
+    turnId: string,
+    effectKey: string,
+    executor: Db | Tx = this.db,
   ): Promise<RecordedCall | undefined> {
-    return Promise.reject(new Error('not built'));
+    const [row] = await executor
+      .select()
+      .from(agentToolCall)
+      .where(
+        and(
+          eq(agentToolCall.turnId, turnId),
+          eq(agentToolCall.effectKey, effectKey),
+        ),
+      );
+    return row;
   }
 
-  saveTurn(_tx: Tx, _turn: TurnRef): Promise<void> {
-    return Promise.reject(new Error('not built'));
+  async saveTurn(tx: Tx, { scopeId, turnId }: TurnRef): Promise<void> {
+    await tx.insert(agentTurn).values({ id: turnId, scopeId });
   }
 
-  saveNotInvoked(
-    _turn: TurnRef,
-    _calls: readonly NotInvokedRow[],
+  /** A call that is recorded already stays as it is, so the end of a turn can be repeated (SP-250). */
+  async saveNotInvoked(
+    { scopeId, turnId }: TurnRef,
+    calls: readonly NotInvokedRow[],
   ): Promise<void> {
-    return Promise.reject(new Error('not built'));
+    await this.db
+      .insert(agentToolCall)
+      .values(
+        calls.map((c) => ({
+          scopeId,
+          turnId,
+          effectKey: c.effectKey,
+          tool: c.tool,
+          inputDigest: c.inputDigest,
+          state: 'not_invoked',
+        })),
+      )
+      .onConflictDoNothing();
   }
 
-  save(_tx: Tx, _record: CallRecord): Promise<void> {
-    return Promise.reject(new Error('not built'));
+  async save(tx: Tx, record: CallRecord): Promise<void> {
+    await tx.insert(agentToolCall).values(record);
   }
 
-  attachResult(
-    _tx: Tx,
-    _identity: Pick<CallRecord, 'turnId' | 'effectKey'>,
-    _resultTextId: string | null,
+  /**
+   * The result of the copy whose change was committed (SP-249): for a row that has none, or that a
+   * copy which changed nothing made; with none to keep, the other copy's refusal goes.
+   */
+  async attachResult(
+    tx: Tx,
+    { turnId, effectKey }: Pick<CallRecord, 'turnId' | 'effectKey'>,
+    resultTextId: string | null,
   ): Promise<void> {
-    return Promise.reject(new Error('not built'));
+    await tx
+      .update(agentToolCall)
+      .set({ state: 'applied', resultTextId })
+      .where(
+        and(
+          eq(agentToolCall.turnId, turnId),
+          eq(agentToolCall.effectKey, effectKey),
+          or(
+            isNull(agentToolCall.resultTextId),
+            eq(agentToolCall.state, 'not_invoked'),
+          ),
+        ),
+      );
   }
 }

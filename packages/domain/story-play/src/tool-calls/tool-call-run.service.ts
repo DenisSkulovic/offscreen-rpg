@@ -1,7 +1,22 @@
-import type { ToolInvocation } from '@offscreen/agents/turn';
+import type {
+  InvocationResult,
+  LocalToolBinding,
+} from '@offscreen/agents/composition';
+import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { Db } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
+import { ErasedScope } from './tool-call.errors.js';
 import type { ToolCallRepository } from './tool-call.repository.js';
+import {
+  decideErasedAnswer,
+  decideRecordedAnswer,
+  describeResult,
+  digestCall,
+  isAbandoned,
+  isUnanswered,
+  parseStoredOutcome,
+  type StoredOutcome,
+} from './tool-call.rules.js';
 import type {
   CallAnswer,
   CallDone,
@@ -11,35 +26,231 @@ import type {
   TurnRef,
 } from './tool-call.types.js';
 
-/** Runs one permitted call once and gives every copy of it one answer. */
+/** What one call came to, to be recorded. */
+interface CallResult {
+  readonly state: 'applied' | 'not_invoked' | 'unknown';
+  readonly inputDigest: string;
+  readonly outcome: ToolOutcome | undefined;
+  /** This copy of the call committed the change (SP-249). */
+  readonly committed: boolean;
+  /** The kind of the tool that ran; absent where none did. */
+  readonly kind?: LocalToolBinding['kind'];
+  /** This copy was cancelled or failed before it did anything, and makes no record (SP-280). */
+  readonly abandoned?: boolean;
+}
+
+/**
+ * Runs one permitted call once and gives every copy of it one answer (SP-57, SP-249). A redelivered
+ * call answers its recorded result and never runs again, and two copies that both ran are answered
+ * from one record; a write whose commit is recorded but whose result was not stored answers a
+ * success, while a read without one runs again; a call whose acknowledgement was lost and that left
+ * no row is recorded `unknown`, which only a copy that committed changes. Every call that ran to an
+ * end, reads included, has a row. Whether a call may run is its caller's decision, made first.
+ */
 export class ToolCallRunService {
   constructor(
-    readonly db: Pick<Db, 'transaction'>,
-    readonly calls: Pick<ToolCallRepository, keyof ToolCallRepository>,
-    readonly texts: Pick<
+    private readonly db: Pick<Db, 'transaction'>,
+    private readonly calls: Pick<ToolCallRepository, keyof ToolCallRepository>,
+    private readonly texts: Pick<
       TextStoreService,
       'prepareText' | 'putText' | 'readText' | 'isScopeErased'
     >,
-    readonly scopes: ToolCallScopes,
+    private readonly scopes: ToolCallScopes,
   ) {}
 
-  find(_turn: TurnRef, _effectKey: string): Promise<RecordedCall | undefined> {
-    return Promise.reject(new Error('not built'));
+  /** The call's record, if one is there, read outside any transaction. */
+  async find(
+    turn: TurnRef,
+    effectKey: string,
+  ): Promise<RecordedCall | undefined> {
+    return await this.calls.find(turn.turnId, effectKey);
   }
 
-  answer(
-    _turn: TurnRef,
-    _call: ToolInvocation,
-    _given: RunGiven,
+  /** From the record where it has an answer; else the tool runs and what it came to is recorded. */
+  async answer(
+    turn: TurnRef,
+    call: ToolInvocation,
+    { recorded, binding, signal, withdrawn }: RunGiven,
   ): Promise<CallAnswer> {
-    return Promise.reject(new Error('not built'));
+    if (recorded !== undefined && !isUnanswered(binding?.kind, recorded)) {
+      return { outcome: await this.answerRecorded(turn.scopeId, recorded) };
+    }
+    if (binding === undefined) {
+      return this.refuseUnknown(turn, call);
+    }
+    const result = await binding.invoke(call.input, {
+      effectKey: call.effectKey,
+      signal,
+    });
+    return this.settle(turn, call, {
+      kind: binding.kind,
+      result,
+      abandoned: isAbandoned(result.outcome, withdrawn),
+    });
   }
 
-  record(
-    _turn: TurnRef,
-    _call: ToolInvocation,
-    _done: CallDone,
+  /** Records what a call that needs no run came to, and answers it. */
+  async record(
+    turn: TurnRef,
+    call: ToolInvocation,
+    done: CallDone,
   ): Promise<CallAnswer> {
-    return Promise.reject(new Error('not built'));
+    return await this.settle(turn, call, done);
+  }
+
+  private async answerRecorded(
+    scopeId: string,
+    row: RecordedCall,
+  ): Promise<ToolOutcome> {
+    if (row.state === 'unknown') {
+      return { kind: 'unknown', recoveryRef: row.effectKey };
+    }
+    const kept = await this.readKept(scopeId, row.resultTextId);
+    return decideRecordedAnswer(row.state, kept);
+  }
+
+  private async readKept(
+    scopeId: string,
+    textId: string | null,
+  ): Promise<StoredOutcome | undefined> {
+    if (textId === null) {
+      return undefined;
+    }
+    const text = await this.db.transaction((tx) =>
+      this.texts.readText(tx, scopeId, textId),
+    );
+    return text === undefined ? undefined : parseStoredOutcome(text);
+  }
+
+  private async refuseUnknown(
+    turn: TurnRef,
+    call: ToolInvocation,
+  ): Promise<CallAnswer> {
+    const refused: CallResult = {
+      state: 'not_invoked',
+      inputDigest: digestCall(call.toolName, call.input),
+      outcome: undefined,
+      committed: false,
+    };
+    return this.answerAfterSaving(turn, call, {
+      result: refused,
+      answer: { kind: 'recoverable', code: 'unknown-tool' },
+    });
+  }
+
+  /** A commit whose acknowledgement was lost left its row, which is then answered from. */
+  private async settle(
+    turn: TurnRef,
+    call: ToolInvocation,
+    {
+      kind,
+      result,
+      abandoned = false,
+    }: CallDone & { readonly abandoned?: boolean },
+  ): Promise<CallAnswer> {
+    const { outcome, disposition, custody, cause }: InvocationResult = result;
+    const described =
+      outcome.kind === 'unknown'
+        ? { state: 'unknown' as const, outcome: undefined }
+        : describeResult(kind, result);
+    const answered = await this.answerAfterSaving(turn, call, {
+      result: {
+        ...described,
+        inputDigest:
+          custody?.intentSha256 ?? digestCall(call.toolName, call.input),
+        committed: kind === 'write' && disposition.kind === 'known-applied',
+        kind,
+        abandoned,
+      },
+      answer: outcome,
+    });
+    return { ...answered, cause };
+  }
+
+  /**
+   * Records the call and answers it: with `answer`, or from the record another copy of it left
+   * (SP-249), or, when the scope is erased, with no result (SP-204).
+   */
+  private async answerAfterSaving(
+    turn: TurnRef,
+    call: ToolInvocation,
+    {
+      result,
+      answer,
+    }: { readonly result: CallResult; readonly answer: ToolOutcome },
+  ): Promise<CallAnswer> {
+    const { erased, standing } = await this.save(turn, call, result);
+    const state = standing?.state ?? result.state;
+    const abandoned = result.abandoned === true && standing === undefined;
+    if (state !== 'not_invoked' && !abandoned) {
+      // The activity readers see comes from the calls that ran (SP-92, SP-180).
+      await this.scopes.callRecorded(turn.scopeId);
+    }
+    if (erased && state !== 'unknown') {
+      const effect = state === 'applied' ? state : 'not_invoked';
+      return { outcome: decideErasedAnswer(effect) };
+    }
+    return standing === undefined
+      ? { outcome: answer, toRunAgain: abandoned }
+      : { outcome: await this.answerRecorded(turn.scopeId, standing) };
+  }
+
+  /**
+   * Stores the call's row and result under the scope's lock. A row that is there is changed by the
+   * copy that committed the change, and a read's row without a result by the copy that has one; any
+   * other copy gets it back as `standing`. An erased scope keeps the row without its result text
+   * (SP-204).
+   */
+  private async save(
+    { scopeId, turnId }: TurnRef,
+    call: ToolInvocation,
+    result: CallResult,
+  ): Promise<{ readonly erased: boolean; readonly standing?: RecordedCall }> {
+    const { state, inputDigest, outcome, committed } = result;
+    const prepared =
+      outcome === undefined
+        ? undefined
+        : await this.texts.prepareText(JSON.stringify(outcome));
+    return await this.db.transaction(async (tx) => {
+      await this.scopes.lock(tx, scopeId);
+      const erased = await this.texts.isScopeErased(tx, scopeId);
+      const identity = { turnId, effectKey: call.effectKey };
+      const row = await this.calls.find(turnId, call.effectKey, tx);
+      if (row === undefined && result.abandoned) {
+        return { erased };
+      }
+      const unanswered = row !== undefined && isUnanswered(result.kind, row);
+      if (row !== undefined && !committed && !unanswered) {
+        return { erased, standing: row };
+      }
+      const resultTextId =
+        prepared === undefined || erased
+          ? null
+          : this.requireStored(
+              scopeId,
+              await this.texts.putText(tx, scopeId, prepared),
+            );
+      if (row === undefined) {
+        await this.calls.save(tx, {
+          ...identity,
+          scopeId,
+          tool: call.toolName,
+          inputDigest,
+          state,
+          resultTextId,
+        });
+      } else {
+        await this.calls.attachResult(tx, identity, resultTextId);
+      }
+      return { erased };
+    });
+  }
+
+  /** The id of the text just saved; the store gives none for an erased scope (SP-204). */
+  private requireStored(scopeId: string, textId: string | undefined): string {
+    if (textId === undefined) {
+      throw new ErasedScope(scopeId);
+    }
+    return textId;
   }
 }
