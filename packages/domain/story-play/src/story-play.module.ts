@@ -17,8 +17,10 @@ import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from './attempts/attempt.repository.js';
 import { AttemptService } from './attempts/attempt.service.js';
 import { StoryErasureService } from './erasure/story-erasure.service.js';
-import { IllustrationRepository } from './illustrations/illustration.repository.js';
+import { IllustrationPassageRepository } from './illustrations/illustration-passage.repository.js';
 import { IllustrationService } from './illustrations/illustration.service.js';
+import { IllustrationRepository } from './illustrations/passage-illustration/illustration.repository.js';
+import { IllustrationRecordsService } from './illustrations/passage-illustration/records/illustration-records.service.js';
 import { LibraryRepository } from './library/library.repository.js';
 import { LibraryService } from './library/library.service.js';
 import { StoryReadingRepository } from './reading/story-reading.repository.js';
@@ -52,7 +54,8 @@ export interface SharedServices {
   readonly libraryChanges: LibraryChangeService;
   /** A participant's reads of a story's Libraries, and the documents at hand. */
   readonly library: LibraryService;
-  readonly illustrationRecords: IllustrationRepository;
+  readonly illustrationRecords: IllustrationRecordsService;
+  readonly illustrationPassages: IllustrationPassageRepository;
 }
 
 export function createSharedServices(config: StoryPlayConfig): SharedServices {
@@ -96,7 +99,12 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
       new LibraryRepository(),
       access,
     ),
-    illustrationRecords: new IllustrationRepository(db, clock),
+    illustrationRecords: new IllustrationRecordsService(
+      new IllustrationRepository(db, clock),
+      usage.operations,
+      modelExecution.imageJobs,
+    ),
+    illustrationPassages: new IllustrationPassageRepository(),
   };
 }
 
@@ -138,9 +146,9 @@ export function createAttemptServices(
   const illustrations = new IllustrationService(
     access,
     shared.illustrationRecords,
+    shared.illustrationPassages,
     texts,
     spending,
-    shared.modelExecution.imageJobs,
     host,
   );
   return { host, attempts, admission, illustrations };
@@ -194,7 +202,7 @@ export function createStoryPlay(config: StoryPlayConfig) {
     /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
     erasure: new StoryErasureService(access, attempts, host, [
       texts,
-      illustrations,
+      shared.illustrationRecords,
     ]),
     /** Null unless the deployment is development (SP-140). */
     inspection,

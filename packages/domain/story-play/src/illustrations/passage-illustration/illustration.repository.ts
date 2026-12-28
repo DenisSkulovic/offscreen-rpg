@@ -2,9 +2,8 @@ import { and, desc, eq, ne } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { modelImageJob } from '@offscreen/model-execution/db';
 import { storyIllustration } from '../../db/tables/illustration.table.js';
-import { storyPassage } from '../../db/tables/progression.table.js';
 
-/** An illustration record and the published passage it illustrates. */
+/** The illustration records. */
 export class IllustrationRepository {
   constructor(
     private readonly db: Db,
@@ -13,31 +12,6 @@ export class IllustrationRepository {
 
   now(): Date {
     return this.clock();
-  }
-
-  async isPublished(
-    tx: Tx,
-    storyId: string,
-    passage: number,
-  ): Promise<boolean> {
-    const [row] = await tx
-      .select({ number: storyPassage.number })
-      .from(storyPassage)
-      .where(this.matchPassage(storyId, passage));
-    return row !== undefined;
-  }
-
-  /** The text id of a published passage; none when there is no such passage. */
-  async findPassageTextId(
-    tx: Tx,
-    storyId: string,
-    passage: number,
-  ): Promise<string | undefined> {
-    const [row] = await tx
-      .select({ textId: storyPassage.textId })
-      .from(storyPassage)
-      .where(this.matchPassage(storyId, passage));
-    return row?.textId;
   }
 
   async find(tx: Tx, illustrationId: string) {
@@ -138,12 +112,5 @@ export class IllustrationRepository {
       .where(eq(storyIllustration.storyId, storyId))
       .returning({ jobId: storyIllustration.jobId });
     return deleted.map(({ jobId }) => jobId);
-  }
-
-  private matchPassage(storyId: string, passage: number) {
-    return and(
-      eq(storyPassage.storyId, storyId),
-      eq(storyPassage.number, passage),
-    );
   }
 }

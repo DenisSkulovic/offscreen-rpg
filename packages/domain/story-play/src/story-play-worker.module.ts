@@ -9,7 +9,9 @@ import {
 import { createLibraryTools } from '@offscreen/library/agent-tools';
 import type { AttemptService } from './attempts/attempt.service.js';
 import { IllustrationAnswerService } from './illustrations/illustration-answer.service.js';
-import type { IllustrationService } from './illustrations/illustration.service.js';
+import { IllustrationRepository } from './illustrations/passage-illustration/illustration.repository.js';
+import { IllustrationJobService } from './illustrations/passage-illustration/jobs/illustration-job.service.js';
+import type { IllustrationRecordsService } from './illustrations/passage-illustration/records/illustration-records.service.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import type { StoryHostClient } from './story/story-host.client.js';
 import { BriefingRepository } from './writing/briefing/briefing.repository.js';
@@ -46,11 +48,7 @@ export function createStoryPlayWorkerServices(
 ) {
   const { db, clock } = config;
   const shared = createSharedServices(config);
-  const { host, attempts, illustrations } = createAttemptServices(
-    config,
-    shared,
-    [],
-  );
+  const { host, attempts } = createAttemptServices(config, shared, []);
   const { workspace, submission, publication } = createPublication(
     config,
     shared,
@@ -65,11 +63,14 @@ export function createStoryPlayWorkerServices(
       clock,
       generators: config.illustrations.generators,
       storage: config.illustrations.storage,
-      consumer: new IllustrationAnswerService(
-        shared.access,
-        shared.illustrationRecords,
-        shared.texts,
-        host,
+      consumer: new IllustrationJobService(
+        new IllustrationRepository(db, clock),
+        new IllustrationAnswerService(
+          shared.access,
+          shared.illustrationPassages,
+          shared.texts,
+          host,
+        ),
       ),
     });
   return {
@@ -85,7 +86,12 @@ export function createStoryPlayWorkerServices(
       attempts,
       publication,
       host,
-      createUpkeep(config, shared.modelExecution, illustrations),
+      createUpkeep(
+        config,
+        shared.modelExecution,
+        shared.illustrationRecords,
+        host,
+      ),
       config.policy,
       clock,
     ),
@@ -195,7 +201,8 @@ function createToolCalls(
 function createUpkeep(
   config: StoryPlayConfig,
   { reconciliation }: ModelExecutionServices,
-  illustration: IllustrationService,
+  records: IllustrationRecordsService,
+  host: StoryHostClient,
 ): UpkeepTask[] {
   const { db, illustrations } = config;
   const correctCosts: UpkeepTask = ({ rows }, signal) =>
@@ -212,7 +219,11 @@ function createUpkeep(
     storage: illustrations.storage,
   });
   return [
-    (limits, signal) => illustration.recover(limits, signal),
+    // SP-221: a lost start is made good under the same id as at first.
+    ({ rows }, signal) =>
+      records.startPending({ rows, signal }, (job) =>
+        host.startIllustration(job),
+      ),
     // SP-218: disposed jobs' stored images and provider jobs are deleted.
     async ({ rows }, signal) => {
       await images.drain({ rows, budgetMs: DISPOSAL_BUDGET_MS }, signal);

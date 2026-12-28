@@ -1,39 +1,59 @@
 import type { Tx } from '@offscreen/db';
 import type { Admission, ImageJobConsumer } from '@offscreen/model-execution';
 import type { IllustrationRepository } from '../illustration.repository.js';
+import { toEnded, toPrompt, type JobOutcome } from '../illustration.rules.js';
 import type { IllustratedStory } from '../illustration.types.js';
 
-/** Answers the image job for an illustration. Not built. */
+/**
+ * Answers the image job for an illustration (SP-215, SP-216); the subject is the illustration's id.
+ * A record that is gone is a subject that is gone. The job's own rules are model execution's (its
+ * set, Image jobs).
+ */
 export class IllustrationJobService implements ImageJobConsumer {
   constructor(
-    readonly records: Pick<
+    private readonly records: Pick<
       IllustrationRepository,
       'find' | 'findStoryId' | 'finish'
     >,
-    readonly story: IllustratedStory,
+    private readonly story: IllustratedStory,
   ) {}
 
-  lock(_tx: Tx, _subject: string): Promise<void> {
-    throw new Error('not built');
+  async lock(tx: Tx, subject: string): Promise<void> {
+    const record = await this.records.find(tx, subject);
+    if (record !== undefined) {
+      await this.story.lock(tx, record.storyId);
+    }
   }
 
-  admit(_tx: Tx, _subject: string): Promise<Admission> {
-    throw new Error('not built');
+  async admit(tx: Tx, subject: string): Promise<Admission> {
+    const record = await this.records.find(tx, subject);
+    if (record === undefined) {
+      return 'gone';
+    }
+    const { storyId, passageNumber: passage, actorId } = record;
+    return await this.story.admit(tx, { storyId, passage, actorId });
   }
 
-  prompt(_tx: Tx, _subject: string): Promise<string | undefined> {
-    throw new Error('not built');
+  async prompt(tx: Tx, subject: string): Promise<string | undefined> {
+    const record = await this.records.find(tx, subject);
+    return toPrompt(
+      record &&
+        (await this.story.readPassageText(
+          tx,
+          record.storyId,
+          record.passageNumber,
+        )),
+    );
   }
 
-  finish(
-    _tx: Tx,
-    _subject: string,
-    _outcome: Parameters<ImageJobConsumer['finish']>[2],
-  ): Promise<void> {
-    throw new Error('not built');
+  async finish(tx: Tx, subject: string, outcome: JobOutcome): Promise<void> {
+    await this.records.finish(tx, subject, toEnded(outcome));
   }
 
-  notify(_subject: string): Promise<void> {
-    throw new Error('not built');
+  async notify(subject: string): Promise<void> {
+    const storyId = await this.records.findStoryId(subject);
+    if (storyId !== undefined) {
+      await this.story.notify(storyId);
+    }
   }
 }

@@ -1,12 +1,24 @@
+import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
+import { storyPassage } from '../db/tables/progression.table.js';
 
-/** The published passage an illustration is of. Not built. */
+/** The published passage an illustration is of. */
 export class IllustrationPassageRepository {
-  findPassageTextId(
-    _tx: Tx,
-    _storyId: string,
-    _passage: number,
+  /** The text id of a published passage, which every one has; none when there is no such passage. */
+  async findPassageTextId(
+    tx: Tx,
+    storyId: string,
+    passage: number,
   ): Promise<string | undefined> {
-    throw new Error('not built');
+    const [row] = await tx
+      .select({ textId: storyPassage.textId })
+      .from(storyPassage)
+      .where(
+        and(
+          eq(storyPassage.storyId, storyId),
+          eq(storyPassage.number, passage),
+        ),
+      );
+    return row?.textId;
   }
 }
