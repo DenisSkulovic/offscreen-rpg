@@ -43,11 +43,11 @@ export class IllustrationDescriptionService implements PassageDescriber {
       call,
       signal,
     });
+    // A stop from outside says nothing of the description, and no image can be sent any more.
+    signal.throwIfAborted();
     if (result.kind === 'accepted') {
       return toIllustrationPrompt(result.resultText);
     }
-    // A stop from outside says nothing of the description.
-    signal.throwIfAborted();
     if (result.kind === 'failed') {
       return undefined;
     }
