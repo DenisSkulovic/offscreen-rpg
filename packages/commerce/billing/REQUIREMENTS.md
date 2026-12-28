@@ -52,7 +52,7 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 | `stripeEvents.receiveEvent`                                   | method              | BIL-11 to BIL-13, BIL-77 to BIL-80, BIL-147                                                                           |
 | `stripeEvents.processEvent`                                   | method              | BIL-14, BIL-15, BIL-20, BIL-81 to BIL-92, BIL-139, BIL-153                                                            |
 | `membership.readBilling`                                      | method              | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144                                                                   |
-| `membership.refreshAccount`                                   | method              | BIL-23, BIL-106 to BIL-112, BIL-169, BIL-170, BIL-175 to BIL-179, BIL-190, BIL-191                                    |
+| `membership.refreshAccount`                                   | method              | BIL-23, BIL-106 to BIL-112, BIL-169, BIL-170, BIL-175 to BIL-179, BIL-190, BIL-191, BIL-194                           |
 | `BillingConfig`, `BillingServices`                            | types               | BIL-1, BIL-125                                                                                                        |
 | `CheckoutResult`, `PortalResult`                              | types               | BIL-5, BIL-6, BIL-10, BIL-60, BIL-67, BIL-73 to BIL-75                                                                |
 | `./db`: the five tables and `billingSyncTicket`               | tables and sequence | BIL-27                                                                                                                |
@@ -108,7 +108,7 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 
 ### Customers
 
-- **BIL-3** An account has at most one Stripe Customer ([only your own](../../../docs/product/policies/membership-and-payments.md#invariants)).
+- **BIL-3** An account has at most one linked Stripe Customer ([only your own](../../../docs/product/policies/membership-and-payments.md#invariants)).
   Without it, a membership under a second Customer would not be found, and could be paid for again. (for BIL-P1)
 - **BIL-43** A Stripe Customer belongs to at most one account. (for BIL-P3)
 
@@ -171,8 +171,8 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
   Without it, an account whose membership has ended would still be answered `already_subscribed`. (for BIL-P5)
 - **BIL-146** When the session read is `complete`, its subscription is synced (BIL-16).
   Without it, a payment whose messages were lost would not show. (for BIL-P4)
-- **BIL-173** The operation of a `complete` session is marked `succeeded` only after the sync of its subscription; if that sync fails, it stays `open`, unless Stripe no longer has the subscription (`resource_missing`).
-  Without it, a call that listed the subscriptions before the payment could find no operation in flight and no subscription, and start a second page. (for BIL-P1)
+- **BIL-173** The operation of a `complete` session is marked `succeeded` only once its subscription is projected, or Stripe no longer has it (`resource_missing`); else it stays `open`.
+  Without it, a call could find no operation in flight and no subscription, and start a second page. (for BIL-P1)
 - **BIL-69** When the session read is `complete`, `startCheckout` returns `already_subscribed`. (for BIL-P1)
 - **BIL-70** When the session read is `expired`, the operation is marked `expired`. (for BIL-P5)
 - **BIL-138** If Stripe no longer has the session (`resource_missing`), the operation is marked `expired`; for a linked Customer, BIL-57 still finds a subscription that was paid for. (for BIL-P5)
@@ -250,7 +250,11 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-186** When a synced subscription's Customer is linked to no account, and its `storyhand_user_id` names an account that has a `checkout` operation, the Customer is linked to that account first.
   Without it, a first payment would never show, whichever message arrives first. (for BIL-P2, BIL-P4)
 - **BIL-187** A live-mode subscription links no Customer. (for BIL-P8)
-- **BIL-188** A link is never changed: a subscription whose account or Customer is linked elsewhere makes no link. (for BIL-P1, BIL-P3)
+- **BIL-188** A Customer linked to one account is never linked to another, and an account's link changes only as BIL-192 says. (for BIL-P1, BIL-P3)
+- **BIL-192** The link moves to the Customer of a subscription that has not ended, naming an account with a `checkout` operation, when the linked Customer has no subscription at all.
+  Without it, a payment on another Customer would never show. (for BIL-P1, BIL-P2)
+- **BIL-193** Before a link moves, the linked Customer's subscriptions are listed from Stripe and synced.
+  Else one that our copy lacks would be hidden, and paid for again. (for BIL-P1)
 - **BIL-189** When an invoice's Customer is linked to no account, its subscription is synced and the invoice is then projected.
   An invoice's message may arrive first. (for BIL-P4)
 - **BIL-95** If the `storyhand_user_id` metadata of a subscription or an invoice names an account other than the Customer's, the object is not projected, with the outcome `owner_mismatch`. (for BIL-P3)
@@ -292,6 +296,8 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
   There are no subscriptions to list yet, and the payment may have no message yet. (for BIL-P6)
 - **BIL-191** While that checkout opened or was read so in the last 10 seconds, `refreshAccount` does not read it and returns the view as unconfirmed.
   Without it, reloading could use up the requests that Stripe allows for everybody. (for BIL-P9)
+- **BIL-194** Of calls of `refreshAccount` that meet on such a checkout, one reads its session.
+  Without it, parallel requests would each ask Stripe. (for BIL-P9)
 - **BIL-108** While the account's Customer was synced in the last 10 seconds, `refreshAccount` returns its view without calling Stripe.
   Without it, one person who reloads the page could use up the requests that Stripe allows for everybody. (for BIL-P9)
 - **BIL-109** A sync from before the account's open checkout opened does not count for BIL-108, because the payment may have come since. (for BIL-P6)
@@ -337,12 +343,12 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 
 A statement no row names holds for the package as a whole.
 
-| Service              | Responsible for                                                                    | Statements                                                                                                                      | May call                                                     | Not its job               |
-| -------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------- |
-| `ProjectionService`  | Keeping our copy of subscriptions and invoices the way Stripe has them             | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189                                    | none                                                         | Deciding when to sync     |
-| `CheckoutService`    | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43, BIL-51 to BIL-76, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-174           | `ProjectionService`                                          | Webhooks                  |
-| `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it          | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161                                         | `ProjectionService`, `CheckoutService`                       | Showing the membership    |
-| `MembershipService`  | What the account sees, and catching up on missed events                            | BIL-21 to BIL-25, BIL-98 to BIL-124, BIL-143, BIL-144, BIL-154, BIL-162 to BIL-165, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191 | `ProjectionService`, `CheckoutService`, `StripeEventService` | Starting a first checkout |
+| Service              | Responsible for                                                                    | Statements                                                                                                                               | May call                                                     | Not its job               |
+| -------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------- |
+| `ProjectionService`  | Keeping our copy of subscriptions and invoices the way Stripe has them             | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193                           | none                                                         | Deciding when to sync     |
+| `CheckoutService`    | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43, BIL-51 to BIL-76, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-174                    | `ProjectionService`                                          | Webhooks                  |
+| `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it          | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161                                                  | `ProjectionService`, `CheckoutService`                       | Showing the membership    |
+| `MembershipService`  | What the account sees, and catching up on missed events                            | BIL-21 to BIL-25, BIL-98 to BIL-124, BIL-143, BIL-144, BIL-154, BIL-162 to BIL-165, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194 | `ProjectionService`, `CheckoutService`, `StripeEventService` | Starting a first checkout |
 
 ## Files
 
@@ -370,7 +376,7 @@ A statement no row names holds for the package as a whole.
 | `stripe/stripe-error.rules.ts`          | What a failed Stripe call means: known or unknown outcome, saved server error, missing object, the code to record                                                                           | What a failure does to an operation (`checkout/operation.rules.ts`)                                |
 | `stripe/stripe-object.rules.ts`         | Reads the id of an expandable Stripe field                                                                                                                                                  | What Billing keeps of an object (`projection/projection.rules.ts`)                                 |
 | `projection/projection.service.ts`      | `ProjectionService`: syncs subscriptions and invoices from Stripe under the ordering ticket, reads the offer's product once, and offers the Price that is sold (BIL-51, BIL-156 to BIL-159) | When to sync (the other services)                                                                  |
-| `projection/projection.repository.ts`   | The ticket, the subscription and invoice rows, and the Customer's link, owner and last sync (BIL-186, BIL-188)                                                                              | Which account may be linked (`projection/projection.rules.ts`)                                     |
+| `projection/projection.repository.ts`   | The ticket, the subscription and invoice rows, and the Customer's link, owner and last sync (BIL-186, BIL-188, BIL-192)                                                                     | Which account may be linked (`projection/projection.rules.ts`)                                     |
 | `projection/projection.rules.ts`        | Who an object is projected for, what Billing keeps of a subscription, whether it has ended and which one an account sees (BIL-17, BIL-56, BIL-93 to BIL-96, BIL-100, BIL-101, BIL-187)      | Building the stored row (`projection/projection.mapper.ts`)                                        |
 | `projection/projection.mapper.ts`       | A Stripe subscription or invoice as the row Billing writes, with its owner and ticket (BIL-18, BIL-19)                                                                                      | Which facts of a subscription are kept (`projection/projection.rules.ts`)                          |
 | `projection/projection.types.ts`        | The outcome of a sync and the ended and paid-up statuses                                                                                                                                    | Stripe's own types                                                                                 |
