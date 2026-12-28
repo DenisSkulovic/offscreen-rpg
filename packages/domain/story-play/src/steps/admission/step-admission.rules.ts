@@ -1,5 +1,5 @@
+import { toModelRoute } from '@offscreen/models/schemas';
 import { MODES } from '../../schemas/shapes.schema.js';
-import { toUsageRoute } from '../../schemas/writer-route.rules.js';
 import { type WriterRoutes } from '../../schemas/writer-routes.schema.js';
 import type {
   ExecutionPolicy,
@@ -86,7 +86,8 @@ export function toUsageAllocation(
   if (route === undefined) {
     throw new Error(`no ${mode} writer route is configured`);
   }
-  return { ...toUsageRoute(route).usageRoute, maxMicrousd: cap };
+  const { source, provider, item } = toModelRoute(route);
+  return { source, provider, item, maxMicrousd: cap };
 }
 
 /** Per mode and step kind: the route's cap and the package's work limits. */

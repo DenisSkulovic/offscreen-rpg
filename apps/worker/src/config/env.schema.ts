@@ -67,8 +67,6 @@ const payloadKeyRing = z.string().transform((value, context) => {
   }
 });
 
-export const SEND_PATH = '/chat/completions';
-
 export const schema = z.object({
   WORKER_ROLE: z.enum(['story-play']),
   OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
@@ -90,15 +88,7 @@ export const schema = z.object({
   WORKER_BUILD_ID: text,
   WORKFLOW_BUNDLE_PATH: text.optional(),
   PAYLOAD_CODEC_KEYS: payloadKeyRing,
-  WRITER_ROUTES: json.pipe(
-    writerRoutesSchema.superRefine((routes, context) => {
-      for (const route of [routes.live, routes.scripted]) {
-        if (route && !route.endpoint.endsWith(SEND_PATH)) {
-          context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
-        }
-      }
-    }),
-  ),
+  WRITER_ROUTES: json.pipe(writerRoutesSchema),
   // The off switch of the memory of built-in storytellers (WRK-66).
   STORYTELLER_REVISION_CACHE: z.enum(['on', 'off']).default('on'),
   MODELS_API_KEY: text.optional(),

@@ -1,29 +1,35 @@
 import { setImmediate } from 'node:timers/promises';
-import { createModelServices } from '@offscreen/models/execution';
+import {
+  createModelServices,
+  TransportRefusedError,
+} from '@offscreen/models/execution';
 import type {
   InvokeContext,
-  LiveTransportConfig,
   ModelServices,
   ModelServicesConfig,
-  ScriptedTransportConfig,
   StepRequest,
-  TransportBounds,
 } from '@offscreen/models/execution';
+import type { ModelSettings } from '@offscreen/models/schemas';
 import { expect, test, vi } from 'vitest';
 
 const NOW = 1_000_000;
-const BOUNDS: TransportBounds = {
-  baseURL: 'https://provider.invalid/api/v1',
-  endpointPath: '/chat/completions',
-  maxRequestBytes: 64 * 1024,
-  maxResponseBytes: 1024 * 1024,
-  effectIdHeaders: ['x-generation-id'],
+type Transport = ModelServicesConfig['transport'];
+type Scripted = Extract<Transport, { kind: 'scripted' }>;
+
+const LIVE: Transport = { kind: 'live', apiKey: 'dummy-key' };
+const SETTINGS: ModelSettings = {
+  supplier: 'scripted',
+  providerId: 'openai',
+  modelId: 'openai/gpt-4o-mini',
+  endpoint: 'https://provider.invalid/api/v1/chat/completions',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '3000000',
+    outputMicrousdPerMillionTokens: '15000000',
+  },
+  maxOutputTokensPerStep: 333,
+  maxInputTokensPerStep: 1000,
 };
-const LIVE: LiveTransportConfig = {
-  kind: 'live',
-  apiKey: 'dummy-key',
-  ...BOUNDS,
-};
+const LIVE_SETTINGS: ModelSettings = { ...SETTINGS, supplier: 'openrouter' };
 const ROUTING = {
   only: ['openai'],
   allow_fallbacks: false,
@@ -31,15 +37,9 @@ const ROUTING = {
   data_collection: 'deny',
   zdr: true,
 };
-const CAPS = {
-  events: 64,
-  textUnits: 64,
-  metadataBytes: 4096,
-  rawBytes: 8192,
-};
 /** Every method an application may call: the compiler refuses one too many and one too few. */
 const METHODS: {
-  readonly [S in keyof ModelServices]: Readonly<
+  readonly [S in 'steps' | 'charges']: Readonly<
     Record<Exclude<keyof ModelServices[S], 'supplier'>, 'function'>
   >;
 } = {
@@ -75,20 +75,21 @@ function makeStalled(): Response {
   );
 }
 
-function makeScripted(
-  changes: Partial<ScriptedTransportConfig> = {},
-): ScriptedTransportConfig {
-  return { kind: 'scripted', script: makeHello, ...BOUNDS, ...changes };
+function makeScripted(changes: Partial<Scripted> = {}): Scripted {
+  return { kind: 'scripted', script: makeHello, ...changes };
 }
 
 function create(changes: Partial<ModelServicesConfig> = {}): ModelServices {
   return createModelServices({
+    settings: SETTINGS,
     transport: makeScripted(),
-    model: 'openai/gpt-4o-mini',
-    routing: ROUTING,
-    caps: CAPS,
     ...changes,
   });
+}
+
+/** Services over the live transport, with the settings of a live model. */
+function createLive(): ModelServices {
+  return create({ settings: LIVE_SETTINGS, transport: LIVE });
 }
 
 function makeRequest(): StepRequest {
@@ -116,60 +117,50 @@ async function settle(): Promise<void> {
   }
 }
 
+/** A whole reply of one text of the given length. */
+function makeText(units: number): Response {
+  return makeStream(`${makeFrame('a'.repeat(units), 'stop')}data: [DONE]\n\n`);
+}
+
+const RESPONSE_BOUND = 8_388_608;
+
+/** A whole reply of exactly `bytes` bytes of body, filled with comment lines, which carry nothing. */
+function makeBody(bytes: number): Response {
+  const reply = `${makeFrame('hello', 'stop')}data: [DONE]\n\n`;
+  const rest = bytes - reply.length;
+  const line = `:${'a'.repeat(1022)}\n`;
+  const lines = line.repeat(Math.floor(rest / line.length) - 1);
+  const last = `:${'a'.repeat(rest - lines.length - 2)}\n`;
+  return makeStream(`${lines}${last}${reply}`);
+}
+
+/** A whole reply under a response header of the given length, which counts as metadata. */
+function makeHeader(length: number): Response {
+  const response = makeHello();
+  response.headers.set('x-filler', 'a'.repeat(length));
+  return response;
+}
+
 test.each([
   {
-    id: 'transport kind',
+    id: 'an unknown transport kind',
     message: 'unknown transport kind',
     changes: { transport: Object.assign({ ...LIVE }, { kind: 'mock' }) },
   },
   {
-    id: 'base URL',
-    message: 'invalid transport baseURL',
-    changes: { transport: { ...LIVE, baseURL: 'file:///x' } },
-  },
-  {
-    id: 'endpoint path',
-    message: 'invalid transport config',
-    changes: {
-      transport: Object.assign({ ...LIVE }, { endpointPath: '/other' }),
-    },
-  },
-  {
-    id: 'request bound',
-    message: 'invalid transport config',
-    changes: { transport: { ...LIVE, maxRequestBytes: 0 } },
-  },
-  {
-    id: 'routing',
+    id: 'scripted settings over the live transport',
     message:
-      'step invoker routing must set allow_fallbacks: false, require_parameters: true, data_collection: deny, zdr: true and a non-empty only list',
-    changes: {
-      transport: LIVE,
-      routing: { ...ROUTING, allow_fallbacks: true },
-    },
+      'the model names supplier scripted, which its transport does not bill through',
+    changes: { transport: LIVE },
   },
   {
-    id: 'event cap',
-    message: 'events must be a positive safe integer',
-    changes: { transport: LIVE, caps: { ...CAPS, events: 0 } },
-  },
-  {
-    id: 'text cap',
-    message: 'textUnits must be a positive safe integer',
-    changes: { transport: LIVE, caps: { ...CAPS, textUnits: 1.5 } },
-  },
-  {
-    id: 'raw body cap',
-    message: 'rawBytes must be a positive safe integer',
-    changes: { transport: LIVE, caps: { ...CAPS, rawBytes: Number.NaN } },
-  },
-  {
-    id: 'raw body cap below another',
-    message: 'rawBytes must cover events, textUnits and metadataBytes',
-    changes: { transport: LIVE, caps: { ...CAPS, rawBytes: 4095 } },
+    id: 'live settings over a scripted transport',
+    message:
+      'the model names supplier openrouter, which its transport does not bill through',
+    changes: { settings: LIVE_SETTINGS },
   },
 ])(
-  'MOD-1 MOD-9 MOD-93 an invalid $id throws when the services are made, before any request',
+  'MOD-1 MOD-181 $id throws when the services are made, before any request',
   ({ message, changes }) => {
     const fetch = vi.spyOn(globalThis, 'fetch');
 
@@ -187,8 +178,9 @@ test('MOD-146 a scripted transport without a script function throws when the ser
   );
 });
 
-test('MOD-78 MOD-79 a route is its steps, only prepared or invoked, and its charges', () => {
-  const { steps, charges, ...others } = create({ transport: LIVE });
+test('MOD-78 MOD-79 MOD-182 the services of a model are its steps, only prepared or invoked, its charges, its quote and what its settings say', () => {
+  const { steps, charges, quote, route, prices, maxOutputTokens, ...others } =
+    createLive();
 
   expect(others).toStrictEqual({});
   expect({
@@ -198,31 +190,37 @@ test('MOD-78 MOD-79 a route is its steps, only prepared or invoked, and its char
     },
     charges: { resolveCharge: typeof charges.resolveCharge },
   }).toStrictEqual(METHODS);
+  expect({ route, prices, maxOutputTokens }).toStrictEqual({
+    route: {
+      source: 'llm',
+      provider: 'openrouter',
+      item: 'openai/gpt-4o-mini',
+      host: 'openai',
+    },
+    prices: LIVE_SETTINGS.unitPrices,
+    maxOutputTokens: 333,
+  });
+  // 1000 input tokens at 3 micro-USD and 333 output tokens at 15.
+  expect(quote({ bytes: new Uint8Array(5000) })).toBe(7995n);
 });
 
 test.each([
-  {
-    supplier: 'openrouter',
-    transport: { ...LIVE, baseURL: 'https://other.invalid/api/v1' },
-  },
-  {
-    supplier: 'scripted',
-    transport: makeScripted({ baseURL: 'https://openrouter.ai/api/v1' }),
-  },
+  { supplier: 'openrouter', settings: LIVE_SETTINGS, transport: LIVE },
+  { supplier: 'scripted', settings: SETTINGS, transport: makeScripted() },
 ])(
-  'MOD-38 a $transport.kind transport to $transport.baseURL bills as $supplier',
-  ({ supplier, transport }) => {
-    const { charges } = create({ transport });
+  'MOD-38 a $transport.kind transport bills as $supplier',
+  ({ supplier, settings, transport }) => {
+    const { charges } = create({ settings, transport });
 
     expect(charges.supplier).toBe(supplier);
   },
 );
 
-test('MOD-8 MOD-45 MOD-95 MOD-152 a step is answered by the script, given the configured model and routing, with no network', async () => {
+test('MOD-8 MOD-40 MOD-45 MOD-152 MOD-184 a step is answered by the script, given the model and host of the settings and no highest price, with no network', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch');
   const script = vi.fn((_wire: Uint8Array) => makeHello());
   const { steps } = create({
-    model: 'some/model',
+    settings: { ...SETTINGS, modelId: 'some/model' },
     transport: makeScripted({ script }),
   });
 
@@ -239,7 +237,20 @@ test('MOD-8 MOD-45 MOD-95 MOD-152 a step is answered by the script, given the co
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test('MOD-6 a live step carries the credential in its Authorization header and nowhere else', async () => {
+test('MOD-65 MOD-160 a request of a live model carries the prices of its settings as the highest', async () => {
+  const { steps } = createLive();
+
+  const { bytes } = await steps.prepareWire(makeRequest());
+
+  expect(JSON.parse(Buffer.from(bytes).toString())).toMatchObject({
+    provider: {
+      ...ROUTING,
+      max_price: { prompt: 3, completion: 15, request: 0 },
+    },
+  });
+});
+
+test('MOD-2 MOD-6 a live step goes to the endpoint of the settings, with the credential in its Authorization header and nowhere else', async () => {
   const sent: { url: string; headers: [string, string][]; body: string }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
@@ -250,7 +261,7 @@ test('MOD-6 a live step carries the credential in its Authorization header and n
     });
     return makeHello();
   });
-  const { steps } = create({ transport: LIVE });
+  const { steps } = createLive();
 
   await steps.invoke(makeRequest(), makeContext());
 
@@ -280,18 +291,28 @@ test('MOD-22 MOD-78 the records are read over the same transport', async () => {
 });
 
 test.each([
-  { textUnits: 5, kind: 'answer' },
-  { textUnits: 4, kind: 'unknown' },
+  { units: 1_048_576, kind: 'answer' },
+  { units: 1_048_577, kind: 'unknown' },
 ])(
-  'MOD-29 MOD-125 a reply of 5 text units under a cap of $textUnits ends as $kind',
-  async ({ textUnits, kind }) => {
-    const { steps } = create({ caps: { ...CAPS, textUnits } });
+  'MOD-29 MOD-125 a reply of $units text units, against a cap of 1048576, ends as $kind',
+  async ({ units, kind }) => {
+    const transport = makeScripted({ script: () => makeText(units) });
+    const { steps } = create({ transport });
 
     const outcome = await steps.invoke(makeRequest(), makeContext());
 
     expect(outcome.result.kind).toBe(kind);
   },
 );
+
+test('MOD-149 a request of more than 2 MiB is not prepared', async () => {
+  const { steps } = create();
+  const request = { ...makeRequest(), instructions: 'a'.repeat(2_097_152) };
+
+  await expect(steps.prepareWire(request)).rejects.toThrow(
+    TransportRefusedError,
+  );
+});
 
 test.each([
   { waitedMs: 499, ends: [] },
@@ -314,5 +335,35 @@ test.each([
     await settle();
 
     expect(kinds).toStrictEqual(ends);
+  },
+);
+
+test.each([
+  { bytes: RESPONSE_BOUND, kind: 'answer' },
+  { bytes: RESPONSE_BOUND + 1, kind: 'unknown' },
+])(
+  'MOD-5 MOD-29 a response body of $bytes bytes, against a bound of 8388608, ends as $kind',
+  async ({ bytes, kind }) => {
+    const transport = makeScripted({ script: () => makeBody(bytes) });
+    const { steps } = create({ transport });
+
+    const outcome = await steps.invoke(makeRequest(), makeContext());
+
+    expect(outcome.result.kind).toBe(kind);
+  },
+);
+
+test.each([
+  { length: 2_097_152 - 4096, kind: 'answer' },
+  { length: 2_097_152, kind: 'unknown' },
+])(
+  'MOD-29 a reply under a header of $length characters, against a metadata cap of 2097152 bytes, ends as $kind',
+  async ({ length, kind }) => {
+    const transport = makeScripted({ script: () => makeHeader(length) });
+    const { steps } = create({ transport });
+
+    const outcome = await steps.invoke(makeRequest(), makeContext());
+
+    expect(outcome.result.kind).toBe(kind);
   },
 );

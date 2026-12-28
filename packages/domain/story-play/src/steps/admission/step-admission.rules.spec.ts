@@ -92,6 +92,15 @@ it('SP-122 SP-142 SP-32 an opening refused for several reasons names the mode, t
   }
 });
 
+it('SP-202 a step’s cap is set aside for the one route that Models names for its mode’s model', () => {
+  assert.deepEqual(toUsageAllocation(routes, 'scripted', 500n), {
+    source: 'llm',
+    provider: 'scripted',
+    item: 'scripted/model',
+    maxMicrousd: 500n,
+  });
+});
+
 it('SP-202 an attempt in a mode with no writer route is a defect, never a refusal', () => {
   assert.throws(
     () => toUsageAllocation({}, 'live', 1n),

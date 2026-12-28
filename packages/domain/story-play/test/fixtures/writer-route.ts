@@ -1,7 +1,8 @@
 export const route = (over: Record<string, unknown> = {}) => ({
+  supplier: 'scripted',
   providerId: 'openai',
   modelId: 'openai/gpt-4o-mini',
-  endpoint: 'https://openrouter.invalid/api/v1',
+  endpoint: 'https://openrouter.invalid/api/v1/chat/completions',
   unitPrices: {
     inputMicrousdPerMillionTokens: '150000',
     outputMicrousdPerMillionTokens: '600000',
