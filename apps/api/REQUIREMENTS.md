@@ -342,10 +342,12 @@ Constrained by [durability and recovery](../../docs/system/durability-and-recove
 - **API-59** A failed start writes one record under a fixed text, closes whatever it had opened, sends its telemetry and exits nonzero. (for API-P9)
 - **API-95** That record also names the cause: every invalid setting by its name, or what could not be opened or read.
   It holds no value of a setting, nothing that a file holds and no text of a foreign error. (not built) (for API-P9)
-- **API-96** While Redis has not answered yet, or has fallen silent, a failed start still exits, and a stop still ends with the admitted work. (not built)
+- **API-96** While Redis has not answered yet, or has fallen silent, no failed start and no stop waits for it: a failed start still exits, and a stop still ends with the admitted work.
   Without it, a start that failed looks as if it were still going on. (for API-P9, API-P12)
 - **API-60** An unhandled rejection or an uncaught exception writes one fixed record and ends the process with a nonzero exit; nothing is restarted inside the process.
   Without it, a process that is damaged would go on answering. (for API-P12)
+- **API-105** Each report of a Redis connection ([CA-9, CA-60](../../packages/foundation/cache/REQUIREMENTS.md#outage-report)) writes one record, under a fixed text that names the connection, with the reported word and nothing else of the trouble.
+  Without it, an operator could not tell what failed, or that it is over. (for API-P10)
 
 ### Compatibility and description
 
@@ -559,7 +561,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | A dependency fails        | API-4, API-18, API-29, API-33, API-39, API-55, API-71, API-87, API-94, API-96, API-97, API-102, API-107 to API-110 |
 | Atomicity                 | None: it opens no transaction; `202` and `200` say what their owner has committed (API-32, API-71).                |
 | Retention and erasure     | API-29: only counts, for one minute. What a person owns is kept and erased by its package.                         |
-| Telemetry                 | API-47 to API-53, API-62, API-63, API-69, API-91, API-95, API-108                                                  |
+| Telemetry                 | API-47 to API-53, API-62, API-63, API-69, API-91, API-95, API-105, API-108                                         |
 | Paid or external calls    | API-1, API-31 to API-33, API-92: the API calls no provider itself, and starts stored work under its one identity.  |
 
 ## Not required
@@ -580,7 +582,6 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** a failed start does not say why. The error is dropped where it is caught, so an operator sees neither the settings that API-6 names nor which [ready-made prompt](../../packages/domain/content-packages/REQUIREMENTS.md#errors) was refused; only the local staff entry names its reason. Of several wrong settings, the error itself names only the first that is found. An invalid setting of telemetry fails before there is a log at all, and leaves the raw error of the runtime. Decides: the tech lead, how. Waits: API-P9, API-59, API-95.
-- **Defect:** the API cannot stop cleanly while Redis has not answered, or has fallen silent. Closing the story services first waits for the subscriptions to notices and previews and for their release, and both wait for Redis ([CA-47, CA-48](../../packages/foundation/cache/REQUIREMENTS.md#command-client)). A stop then runs into the drain deadline and exits nonzero, and a failed start never exits. Decides: the tech lead, how. Waits: API-P9, API-P12, API-96.
 - **Defect:** when Stripe does not answer a refresh, the API answers `200` with the old state, as if it had just been confirmed. It is a [defect of Billing](../../packages/commerce/billing/REQUIREMENTS.md#open-questions), whose view does not say it; the answer here follows. Waits: API-P4, API-97.
 - **Defect:** an old page can sign out whoever has signed in since. The page does not send its tag ([AW-29](../../packages/web/authn/REQUIREMENTS.md)) and AuthN does not ask for it ([AN-94](../../packages/platform/authn/REQUIREMENTS.md)). Both together are not enough: of a refusal by AuthN only the status is kept, so the page would read `409` `invalid_request` and stay open. Decides: the tech lead, how. Waits: API-P2, API-100.
 - **Defect:** an encoded body is unpacked at three addresses, a sign-in, a sign-out and Stripe's webhook, where the other routes refuse it. Decides: the tech lead, how. Waits: API-12, API-77, API-98.
@@ -591,6 +592,9 @@ None was found: nothing open here is for the owner to decide.
 
 ### For the tech lead to find out
 
+- **Needs clarification:** is a notice that cannot be sent to be recorded each time? While Redis is gone, `story notice not sent` is written for every publish, beside the one record of the outage (API-105). Recommended: count it, or drop it while the outage is reported. Decides: the tech lead. Waits: API-105.
+- **Needs clarification:** should an operator find the API's records of hints and previews that fail? It writes `story notice not sent`, `story notices unavailable` and `story previews unavailable`, and the development Collector drops all three, because none is among its declared messages. Recommended: declare the last two, and settle the first with the question above. Decides: the tech lead. Waits: API-74, API-94.
+- **Needs clarification:** are notices and previews to come back by themselves after a first subscription that failed? The API closes the connection and writes one record, and they stay off until a restart. Recommended: try again. Decides: the tech lead. Waits: API-74, API-94.
 - **Needs clarification:** is a request that is refused with `401` to be counted? Today no limit applies to it, and the Gateway [has none either](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md#not-required). An invented cookie costs little: AuthN refuses its signature without asking the database. A cookie that we once gave out and that has ended costs one read of the database for each request. Recommended: count a request without a valid session per client address, as on a public route. Decides: the tech lead. Waits: API-P6, API-28.
 - **Needs clarification:** who needs the client address that AuthN is given? No limit uses it: this application counts by the address itself (API-30), and AuthN's own limits are off. It is stored with the session, and [nobody was found who reads it there](../../packages/platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out) (AN-91). Recommended: settle both together. Decides: the tech lead. Waits: API-84.
 - **Needs clarification:** what goes wrong when an answer names the software that made it? The source is public. Recommended: go on leaving it out, which the library for safe headers does by itself, and drop the statement. Decides: the tech lead. Waits: API-93.

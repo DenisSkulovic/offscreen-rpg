@@ -8,6 +8,7 @@ const RANGES = [
   { name: 'DB_CONNECT_TIMEOUT_MS', most: 60_000 },
   { name: 'DB_STATEMENT_TIMEOUT_MS', most: 300_000 },
   { name: 'DB_IDLE_TRANSACTION_TIMEOUT_MS', most: 300_000 },
+  { name: 'DB_TRANSACTION_TIMEOUT_MS', most: 300_000 },
 ] as const;
 const WITHIN = RANGES.flatMap(({ name, most }) =>
   [1, most].map((value) => ({ name, value })),

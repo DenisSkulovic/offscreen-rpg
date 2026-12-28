@@ -6,18 +6,29 @@ import { spyOnConnect, spyOnEnd } from '../../test/fixtures/pg-calls.js';
 import { MigratorClient } from './migrator.client.js';
 
 const URL = 'postgresql://game_migrate:x@127.0.0.1:1/game';
+const SETTINGS = {
+  connectionTimeoutMillis: 5000,
+  statement_timeout: 60_000,
+  idle_in_transaction_session_timeout: 60_000,
+  query_timeout: 61_000,
+};
 
 /** pg's connection calls, answered without a server; `seen` is each client that connected. */
 function setup({
   connect = () => Promise.resolve(),
   end = () => Promise.resolve(),
+  settings = SETTINGS,
 } = {}) {
   const seen: Client[] = [];
   spyOnConnect(function (this: Client) {
     seen.push(this);
     return connect();
   });
-  return { MigratorClient: new MigratorClient(), seen, end: spyOnEnd(end) };
+  return {
+    MigratorClient: new MigratorClient(settings),
+    seen,
+    end: spyOnEnd(end),
+  };
 }
 
 test('DB-41 the run works on a connection of its own, which ends only after the work', async () => {
@@ -35,16 +46,19 @@ test('DB-41 the run works on a connection of its own, which ends only after the 
   expect(end.mock.calls).toHaveLength(1);
 });
 
-test('DB-41 the connection goes to the target, bounded in connecting, statements and idle time', async () => {
-  const { MigratorClient: migrator, seen } = setup();
+test('DB-41 DB-70 the connection goes to the target, bounded in connecting, statements, idle time and waiting for an answer', async () => {
+  const { seen } = setup();
 
-  await migrator.onDedicatedConnection(URL, () => Promise.resolve());
+  await new MigratorClient().onDedicatedConnection(URL, () =>
+    Promise.resolve(),
+  );
 
   const client: object = must(seen[0]);
   expect(Reflect.get(client, 'connectionParameters')).toMatchObject({
     database: 'game',
     statement_timeout: 60_000,
     idle_in_transaction_session_timeout: 60_000,
+    query_timeout: 61_000,
   });
   expect(Reflect.get(client, '_connectionTimeoutMillis')).toBe(5000);
 });
@@ -71,6 +85,23 @@ test('DB-30 a connection that fails to end does not fail work that succeeded', a
   const run = migrator.onDedicatedConnection(URL, () => Promise.resolve());
 
   await expect(run).resolves.toBeUndefined();
+});
+
+test('DB-79 a connection whose end is never answered is cut, and the outcome stands', async () => {
+  const { MigratorClient: migrator, seen } = setup({
+    end: () => new Promise<void>(() => undefined),
+    settings: { ...SETTINGS, connectionTimeoutMillis: 20 },
+  });
+
+  const outcome = await Promise.race([
+    migrator
+      .onDedicatedConnection(URL, () => Promise.resolve())
+      .then(() => 'settled'),
+    new Promise((resolve) => setTimeout(resolve, 200, 'still waiting')),
+  ]);
+
+  expect(outcome).toBe('settled');
+  expect(must(seen[0]).connection.stream.destroyed).toBe(true);
 });
 
 test('DB-20 a connection that cannot be made rejects without running the work', async () => {
@@ -100,8 +131,3 @@ test('DB-30 a connection error between queries does not crash the process', asyn
 
   await expect(run).resolves.toBeUndefined();
 });
-
-// (not built)
-test.todo(
-  'DB-70 a run whose server stops answering ends by a deadline of its own',
-);

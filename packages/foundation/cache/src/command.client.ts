@@ -1,7 +1,32 @@
-import { createClient } from 'redis';
+import {
+  createClient,
+  SocketTimeoutError,
+  TimeoutError,
+  TimeoutReadError,
+} from 'redis';
+import { ConnectionReport } from './connection-report.state.js';
+import type { RedisReport } from './connection-report.state.js';
 
 /** The official SDK's client type, as configured here; callers use its commands directly. */
 export type RedisClient = ReturnType<CommandClient['createDisconnected']>;
+
+/** The time between two pings, and how long a connection may answer nothing (CA-58). */
+interface SilenceLimits {
+  readonly heartbeatMs: number;
+  readonly idleMs: number;
+}
+
+/** What ending a silent connection needs of an SDK client. */
+interface Droppable {
+  readonly isReady: boolean;
+  readonly on: (event: string, listener: () => void) => unknown;
+  readonly destroy: () => void;
+  readonly connect: () => Promise<unknown>;
+  readonly withCommandOptions: (options: {
+    readonly timeout: number;
+    readonly rejectInFlight: boolean;
+  }) => { readonly ping: () => Promise<unknown> };
+}
 
 const COMMAND_DEADLINE_MS = 100;
 const QUEUE_LIMIT = 256;
@@ -16,7 +41,11 @@ const IDLE_SOCKET_TIMEOUT_MS = 30_000;
 export class CommandClient {
   constructor(
     private readonly url: string,
-    private readonly report: () => undefined,
+    private readonly report: (word: RedisReport) => undefined,
+    private readonly limits: SilenceLimits = {
+      heartbeatMs: HEARTBEAT_MS,
+      idleMs: IDLE_SOCKET_TIMEOUT_MS,
+    },
   ) {}
 
   /** A disconnected SDK client: the host connects it, checks `isReady` and destroys it. */
@@ -30,21 +59,74 @@ export class CommandClient {
       RESP: 2,
       // `rejectInFlight` extends the deadline to commands already sent (node-redis 6.4).
       commandOptions: { timeout: COMMAND_DEADLINE_MS, rejectInFlight: true },
-      pingInterval: HEARTBEAT_MS,
+      pingInterval: this.limits.heartbeatMs,
       socket: {
         connectTimeout: CONNECT_TIMEOUT_MS,
-        socketTimeout: IDLE_SOCKET_TIMEOUT_MS,
+        socketTimeout: this.limits.idleMs,
         reconnectStrategy: (retries) => this.toReconnectDelay(retries),
       },
     });
-    client.on('error', () => {
-      try {
-        this.report();
-      } catch {
-        // A failing reporter must never escape into the SDK event loop.
-      }
-    });
+    const report = new ConnectionReport(this.report);
+    report.follow(client);
+    this.endWhenSilent(client, report);
     return client;
+  }
+
+  /**
+   * The SDK's socket timeout starts anew with every write, so commands that get no answer keep a
+   * silent connection alive. A ping of our own, one at a time, may wait the whole idle limit for its
+   * answer (CA-47); the SDK's ping has the deadline of a command, which a slow Redis misses.
+   */
+  private endWhenSilent(client: Droppable, report: ConnectionReport): void {
+    let beat: NodeJS.Timeout | undefined;
+    const stop = (): void => {
+      clearTimeout(beat);
+    };
+    const next = (): void => {
+      stop();
+      beat = setTimeout(() => {
+        this.ping(client).then(goOn, (error: unknown) => {
+          if (
+            error instanceof TimeoutError ||
+            error instanceof TimeoutReadError
+          ) {
+            this.drop(client, report, stop);
+          } else {
+            // Redis answered with a refusal, or the client had no room: not silence.
+            goOn();
+          }
+        });
+      }, this.limits.heartbeatMs).unref();
+    };
+    // A ping that the loss of its connection rejected is not followed by another.
+    const goOn = (): void => {
+      if (client.isReady) {
+        next();
+      }
+    };
+    client.on('ready', next);
+    client.on('reconnecting', stop);
+    client.on('end', stop);
+  }
+
+  private async ping(client: Droppable): Promise<unknown> {
+    const patient = { timeout: this.limits.idleMs, rejectInFlight: true };
+    return await client.withCommandOptions(patient).ping();
+  }
+
+  private drop(
+    client: Droppable,
+    report: ConnectionReport,
+    stop: () => void,
+  ): void {
+    if (!client.isReady) {
+      return;
+    }
+    client.destroy();
+    // Rejects only when the caller ends the client (CA-48): no ping of it follows.
+    client.connect().catch(stop);
+    // Last, so that a reporter which ends the client is not overruled.
+    report.fail(new SocketTimeoutError(this.limits.idleMs));
   }
 
   private toReconnectDelay(retries: number): number {

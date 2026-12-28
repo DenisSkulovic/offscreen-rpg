@@ -14,19 +14,28 @@ type FreezeInput = Parameters<
 >[2];
 type LimitInput = Parameters<AdministrationServices['limits']['setLimit']>[2];
 
+/** How long the transaction of one change may take (AD-65). */
+const CHANGE_LIMIT_MS = 5000;
+
 /** Every call Admin makes to Usage, through the `game_admin_allowance` login. */
 export class UsageClient {
   constructor(
     private readonly usageDb: Db,
     private readonly usage: AdministrationServices,
+    private readonly changeLimitMs: number = CHANGE_LIMIT_MS,
   ) {}
 
-  /** Usage's finance transaction, bounded to Admin's 5 s before the body runs. */
+  /** Usage's finance transaction, bounded to Admin's limit before the body runs. */
   transact<T>(body: (tx: Tx, fin: FinanceLock) => Promise<T>) {
     return this.usage.finance.financeTransaction(
       this.usageDb,
       async (tx, fin) => {
-        await tx.execute(sql`set local transaction_timeout = '5s'`);
+        // The connection has a longer limit already, and the server ignores a shorter one set
+        // over it until it is lifted.
+        await tx.execute(sql`set local transaction_timeout = 0`);
+        await tx.execute(
+          sql`select set_config('transaction_timeout', ${this.changeLimitMs.toString()}, true)`,
+        );
         return body(tx, fin);
       },
     );

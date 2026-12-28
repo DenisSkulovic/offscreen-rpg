@@ -149,7 +149,7 @@ test('API-4 API-59 API-83 an open serves the starter release and Story Play, and
   await opened.close?.();
   assert.deepEqual(
     done.filter((step) => step !== 'subscribed' && step !== 'connected'),
-    ['unsubscribed', 'destroyed', 'object storage closed', 'temporal closed'],
+    ['destroyed', 'object storage closed', 'temporal closed'],
   );
   assert.deepEqual(lines, []);
 });
@@ -349,8 +349,6 @@ test('API-74 with its own Redis user the previews are received too, and ended be
   assert.deepEqual(
     done.filter((step) => step !== 'subscribed' && step !== 'connected'),
     [
-      'unsubscribed',
-      'unsubscribed',
       'destroyed',
       'preview client destroyed',
       'destroyed',
@@ -368,14 +366,50 @@ test('API-94 an unavailable Redis subscriber never stops the open or the close',
   const { lines, logger } = recordingLogger();
   const opened = await new StoryRuntimeService(logger).open(ENV, redis, db);
   assert.ok(opened.storyPlay);
+  await new Promise((resolve) => setImmediate(resolve));
   await opened.close?.();
-  assert.deepEqual(lines, [
-    'redis connection error',
-    'story notices unavailable',
-  ]);
+  assert.deepEqual(lines, ['story notices unavailable']);
   assert.equal(done.at(-1), 'temporal closed');
 });
 
-test.todo(
-  'API-96 the story services close while Redis has not answered or has fallen silent',
+/** Whether a close ended without anything further arriving. */
+const ended = (closing: Promise<void> | undefined) =>
+  Promise.race([
+    Promise.resolve(closing).then(() => true),
+    new Promise<boolean>((resolve) => {
+      setImmediate(() => {
+        resolve(false);
+      });
+    }),
+  ]);
+
+const never = () => new Promise<void>(() => undefined);
+
+test.each([
+  { redis: 'has not answered yet', connect: never },
+  { redis: 'has fallen silent', connect: () => Promise.resolve() },
+])(
+  'API-96 the story services close while Redis $redis',
+  async ({ connect }) => {
+    const { done, redis, connection } = dependencies();
+    vi.spyOn(connection, 'connect').mockImplementation(async () => {
+      await connect();
+      return connection;
+    });
+    // A release that a silent Redis never confirms.
+    vi.spyOn(connection, 'pUnsubscribe').mockImplementation(never);
+    answerDuplicate(redisPrototype('duplicate'), connection);
+    vi.spyOn(redisPrototype('destroy'), 'destroy').mockImplementation(
+      () => undefined,
+    );
+    const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+      { ...ENV, PREVIEW_SUBSCRIBER_REDIS_URL: PREVIEW },
+      redis,
+      db,
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(await ended(opened.close?.()), true);
+    assert.equal(done.at(-1), 'temporal closed');
+  },
 );
