@@ -20,13 +20,14 @@ export interface Charge {
   readonly basis: 'reported' | 'estimated';
 }
 
-type Standing = 'within' | 'above' | 'unusable';
-
 /** Statuses with which the supplier refuses a request before doing any work (MOD-66). */
 const REFUSED = new Set([400, 401, 402, 403, 404, 413, 422, 429]);
 
 /** Prices are micro-USD per million tokens, so tokens times price counts 10^-12 USD. */
 const SCALE = 12;
+
+/** The largest amount a signed 64-bit integer holds (MOD-178). */
+const MAX_AMOUNT_MICROUSD = 9_223_372_036_854_775_807n;
 
 /** What a possibly sent step cost, stated at once; an estimate is corrected later from the supplier's record (MOD-42). */
 export function decideCharge(
@@ -40,15 +41,14 @@ export function decideCharge(
       basis: supplier.effectId === undefined ? 'reported' : 'estimated',
     };
   }
-  const rated = rateTokens(prices, supplier.usage);
-  const stated =
-    supplier.cost === undefined
-      ? 'unusable'
-      : judgeCost(supplier.cost, reservedMicrousd, isFree(prices));
-  if (supplier.cost !== undefined && stated === 'within') {
+  if (supplier.cost !== undefined && isTaken(supplier.cost, isFree(prices))) {
     return { costUsd: supplier.cost, basis: 'reported' };
   }
-  const costUsd = estimateCost(rated, reservedMicrousd, stated);
+  const rated = rateTokens(prices, supplier.usage);
+  const costUsd =
+    rated !== undefined && isTaken(rated, true)
+      ? rated
+      : toUsd(reservedMicrousd * 1_000_000n);
   return { costUsd, basis: 'estimated' };
 }
 
@@ -62,32 +62,25 @@ function isFree(prices: UnitPrices): boolean {
 }
 
 /**
- * Where a stated cost stands against the reservation: `unusable` when it is not a USD decimal, or
- * is zero while the prices are not.
+ * Whether a cost is booked as it is: a USD decimal within the largest amount, and zero only where
+ * that is free (MOD-67, MOD-163, MOD-178). The reservation does not limit it.
  */
-function judgeCost(
-  cost: string,
-  reservedMicrousd: bigint,
-  free: boolean,
-): Standing {
+function isTaken(cost: string, free: boolean): boolean {
   try {
     validateUsdDecimalLexeme(cost);
   } catch {
-    return 'unusable';
+    return false;
   }
   const [mantissa = '', exponent = '0'] = cost.toLowerCase().split('e');
   const [whole = '', fraction = ''] = mantissa.split('.');
   const coefficient = BigInt(whole + fraction);
   // coefficient * 10^shift micro-USD
   const shift = BigInt(exponent) - BigInt(fraction.length) + 6n;
-  const within =
+  const held =
     shift >= 0n
-      ? coefficient * 10n ** shift <= reservedMicrousd
-      : coefficient <= reservedMicrousd * 10n ** -shift;
-  if (!within) {
-    return 'above';
-  }
-  return coefficient > 0n || free ? 'within' : 'unusable';
+      ? coefficient * 10n ** shift <= MAX_AMOUNT_MICROUSD
+      : coefficient <= MAX_AMOUNT_MICROUSD * 10n ** -shift;
+  return held && (coefficient > 0n || free);
 }
 
 /** The tokens at the prices, or undefined when a count is missing (MOD-69, MOD-164, MOD-165). */
@@ -109,19 +102,6 @@ function rateTokens(
       cached * cachedPrice +
       BigInt(output) * BigInt(prices.outputMicrousdPerMillionTokens),
   );
-}
-
-/** The estimate where no stated cost is taken; it never exceeds what was reserved (MOD-68, MOD-70, MOD-166). */
-function estimateCost(
-  rated: string | undefined,
-  reservedMicrousd: bigint,
-  stated: Standing,
-): string {
-  return stated !== 'above' &&
-    rated !== undefined &&
-    judgeCost(rated, reservedMicrousd, true) === 'within'
-    ? rated
-    : toUsd(reservedMicrousd * 1_000_000n);
 }
 
 function toUsd(units: bigint): string {
