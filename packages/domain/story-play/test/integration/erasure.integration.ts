@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { AttemptRepository } from '../../src/attempts/attempt.repository.js';
 import * as storyPlayTables from '../../src/db/tables/index.js';
 import {
   call,
@@ -17,6 +16,8 @@ import {
   type Participant,
   type ScriptedStep,
 } from '../fixtures/harness.js';
+import { partsOf } from '../fixtures/parts.js';
+import { holdStory } from '../fixtures/story-lock.js';
 import { isRefusal, type Result } from '../fixtures/target.js';
 import { tablesContaining } from '../fixtures/stored-data.js';
 
@@ -124,6 +125,16 @@ function lastAttempt(): string {
   const id = h.started.at(-1);
   assert.ok(id !== undefined, 'no attempt was started');
   return id;
+}
+
+function proposalSaying(text: string) {
+  return {
+    passage: { text },
+    options: [{ label: 'Wait' }, { label: 'Go' }],
+    publish: [],
+    remove: [],
+    atHand: [],
+  };
 }
 
 function marker(name: string): string {
@@ -286,18 +297,67 @@ describe('erasing a story', () => {
     const storyteller = h.storyteller(submitting({ text: late }));
     await h.runAttempt(attemptId, storyteller, { at: 'before_send', call: 2 });
     await h.eraseWithoutRequest(storyId);
-    const attempts = new AttemptRepository(h.db, () => new Date());
+    const { attempts } = partsOf(h.internals.config);
 
-    const sealed = await attempts.seal(attemptId, {
-      passage: { text: late },
-      options: [{ label: 'Wait' }, { label: 'Go' }],
-      publish: [],
-      remove: [],
-      atHand: [],
-    });
+    const sealed = await attempts.seal(attemptId, proposalSaying(late));
 
     assert.equal(sealed, false);
     assert.deepEqual(await tablesContaining(h, late), []);
+  });
+
+  /**
+   * A seal and an erasure of one running attempt, each on a connection of its own, queued on the
+   * story's lock in this order.
+   */
+  async function sealAndErase(first: 'seal' | 'erasure') {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const attemptId = await chooseFirst(owner, storyId);
+    const late = marker('raced');
+    const storyteller = h.storyteller(submitting({ text: late }));
+    await h.runAttempt(attemptId, storyteller, { at: 'before_send', call: 2 });
+    const { attempts } = partsOf(h.internals.config);
+    const seal = () => attempts.seal(attemptId, proposalSaying(late));
+    const erase = () => h.play.eraseStory(storyId);
+    const held = await holdStory(h, storyId);
+    let sealed: Promise<boolean> | undefined;
+    let erased: Promise<void> | undefined;
+    try {
+      if (first === 'seal') {
+        sealed = seal();
+        await h.waitUntilBlocked(1);
+        erased = erase();
+      } else {
+        erased = erase();
+        await h.waitUntilBlocked(1);
+        sealed = seal();
+      }
+      await h.waitUntilBlocked(2);
+    } finally {
+      await held.finish();
+    }
+    const [answer] = await Promise.all([sealed, erased]);
+    const rows = await h.rows(
+      'select proposal from story_attempt where id = $1',
+      [attemptId],
+    );
+    return { sealed: answer, rows, left: await tablesContaining(h, late) };
+  }
+
+  it('SP-204 SP-318 a seal that waits behind the erasure stores nothing', async () => {
+    assert.deepEqual(await sealAndErase('erasure'), {
+      sealed: false,
+      rows: [{ proposal: null }],
+      left: [],
+    });
+  });
+
+  it('SP-204 SP-318 a proposal sealed just before the erasure is emptied by it', async () => {
+    assert.deepEqual(await sealAndErase('seal'), {
+      sealed: true,
+      rows: [{ proposal: {} }],
+      left: [],
+    });
   });
 
   it('SP-64 SP-319 a retry in an erased story sends nothing and fails as cancelled', async () => {
