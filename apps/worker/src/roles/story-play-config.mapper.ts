@@ -6,7 +6,7 @@ import {
 import { PreviewPublisherClient } from '@offscreen/story-play/inspection';
 import type { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import type { WorkerConfig } from '../config/env.schema.js';
-import type { AttemptEnded } from '../host/worker-host.types.js';
+import type { AttemptEnded, RoleReports } from '../host/worker-host.types.js';
 
 /** The role's connections, settings and sink, as its module opened them. */
 interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
@@ -25,6 +25,7 @@ interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
     publishHint(storyId: string): Promise<void>;
   };
   readonly attemptEnded: AttemptEnded;
+  readonly logger: RoleReports['logger'];
 }
 
 /** Story Play's settings over the role's connections. */
@@ -48,6 +49,7 @@ export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
         publisher.openStep(attemptId, step),
     }),
     attemptEnded: role.attemptEnded,
+    logger: role.logger,
     illustrations: {
       storage,
       startIllustration: (job) => workflows.startIllustration(job),

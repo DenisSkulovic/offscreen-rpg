@@ -14,6 +14,7 @@ function configured(over: Partial<Given> = {}) {
   const db = stub<Db>({});
   const storage = stub<ObjectStorage>({});
   const attemptEnded = () => undefined;
+  const logger = { warn: () => undefined, error: () => undefined };
   const config = toStoryPlayConfig({
     db,
     storage,
@@ -41,9 +42,10 @@ function configured(over: Partial<Given> = {}) {
     },
     suppliers: [],
     attemptEnded,
+    logger,
     ...over,
   });
-  return { config, calls, db, storage, attemptEnded };
+  return { config, calls, db, storage, attemptEnded, logger };
 }
 
 test('WRK-64 SP-180: Story Play is given the attempt-end sink, the hint and the starts of the role', async () => {
@@ -110,4 +112,9 @@ test('SP-316: costs are corrected from the suppliers of the role, and images kep
   const { config, storage } = configured({ suppliers });
   assert.equal(config.suppliers, suppliers);
   assert.equal(config.illustrations?.storage, storage);
+});
+
+test('WRK-90: Story Play writes to the logger of the role', () => {
+  const { config, logger } = configured();
+  assert.equal(config.logger, logger);
 });

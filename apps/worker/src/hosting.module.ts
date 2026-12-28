@@ -6,7 +6,7 @@ import { UnitObservationService } from './host/queue/observation/unit-observatio
 import { TaskQueueService } from './host/queue/task-queue.service.js';
 import type { HostedRole } from './host/queue/task-queue.types.js';
 import { TemporalWorkerClient } from './host/queue/temporal-worker.client.js';
-import type { AttemptEnded, RoleLog } from './host/worker-host.types.js';
+import type { RoleReports } from './host/worker-host.types.js';
 import { createStoryPlayRole } from './roles/story-play.module.js';
 
 export { readWorkerConfig as readSettings } from './config/env.rules.js';
@@ -23,10 +23,9 @@ export function createWorkerLogger(level: string): Logger {
 export function createRole(
   env: Record<string, string | undefined>,
   settings: WorkerConfig,
-  log: RoleLog,
-  attemptEnded: AttemptEnded,
+  reports: RoleReports,
 ): Promise<HostedRole> {
-  return roles[settings.WORKER_ROLE](env, settings, log, attemptEnded);
+  return roles[settings.WORKER_ROLE](env, settings, reports);
 }
 
 export function createTaskQueue(

@@ -448,17 +448,16 @@ export function inputOf(
   };
 }
 
-/** Silences and records what the package logs at one level. */
-export function captureLog(level: 'error' | 'warn') {
-  const log = vi.spyOn(console, level).mockImplementation(() => undefined);
-  return {
-    lines: () => log.mock.calls.map((call) => String(call[0])),
-    restore: () => {
-      log.mockRestore();
-    },
+/** The application's logger, keeping what is written to it. */
+export const recordingLogger = () => ({ warn: vi.fn(), error: vi.fn() });
+
+/** A logger whose every line fails. */
+export function throwingLogger() {
+  const fail = () => {
+    throw new Error('the line was not written');
   };
+  return { warn: vi.fn(fail), error: vi.fn(fail) };
 }
-export const captureErrors = () => captureLog('error');
 
 export interface Options {
   world?: Partial<World>;
@@ -467,6 +466,7 @@ export interface Options {
   script?: InvokerScript;
   input?: Partial<ModelCallInput>;
   clock?: () => Date;
+  logger?: ReturnType<typeof recordingLogger>;
 }
 
 /** One test's database, Usage, invoker and input. */
@@ -483,6 +483,7 @@ export async function scenario(options: Options = {}) {
   const { invoker, seen } = scriptedInvoker(
     options.script ?? { outcome: sentOutcome() },
   );
+  const log = options.logger ?? recordingLogger();
   return {
     events,
     world,
@@ -490,11 +491,13 @@ export async function scenario(options: Options = {}) {
     usage,
     seen,
     input,
+    log,
     deps: {
       db: database.db,
       usage: usage.services,
       invoker,
       clock: options.clock ?? (() => NOW),
+      logger: log,
     },
   };
 }

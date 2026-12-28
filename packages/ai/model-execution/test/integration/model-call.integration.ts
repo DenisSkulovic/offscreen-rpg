@@ -2,7 +2,7 @@
 // migration history and a scripted provider. Each test makes its own operation and scope.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { jsonSchema, tool } from 'ai';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import {
@@ -26,6 +26,7 @@ import {
   type TestDatabase,
 } from '@offscreen/db/test-database';
 import { rowsOf } from '../fixtures/rows.js';
+import { recordingLogger } from '../fixtures/call-world.js';
 import { scripted, type Step } from '../fixtures/scripted.js';
 
 const textStore = createTextStore();
@@ -286,9 +287,7 @@ describe('provider identity and settlement', () => {
   ])(
     'MEX-13 MOD-67 MOD-69 a cost above the reservation, $how, is booked in full at once and counted once',
     async ({ cost, basis }) => {
-      const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {
-        void 0;
-      });
+      const logger = recordingLogger();
       const f = await funded(fx, { cap: 2_000n, allowance: 3_000n });
       const provider = scripted([{ kind: 'answer', cost }, ANSWER]);
       // 4 input and 3 output tokens at these prices are 5,000 micro-USD, as the stated cost is.
@@ -298,11 +297,13 @@ describe('provider identity and settlement', () => {
           outputMicrousdPerMillionTokens: '1000000000',
         },
       });
-      const result = await runModelCall(deps(fx, provider.invoker), input);
+      const result = await runModelCall(
+        { ...deps(fx, provider.invoker), logger },
+        input,
+      );
       assert.equal(result.kind, 'accepted');
       assert.deepEqual(await costOf(f.operationId), { basis, cost: '5000' });
-      assert.match(String(warnings.mock.calls[0]?.[0]), /overrun/);
-      warnings.mockRestore();
+      assert.match(JSON.stringify(logger.warn.mock.calls), /overrun/);
 
       // Both are refused before any correction, so the first booking is what counts.
       const next = await runModelCall(deps(fx, provider.invoker), {

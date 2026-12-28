@@ -15,7 +15,7 @@ import { Client, Connection } from '@temporalio/client';
 import { isRelease } from '../config/env.rules.js';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { HostedRole } from '../host/queue/task-queue.types.js';
-import type { AttemptEnded, RoleLog } from '../host/worker-host.types.js';
+import type { RoleLog, RoleReports } from '../host/worker-host.types.js';
 import { HistoryRetentionClient } from './history-retention.client.js';
 import { checkHistoryRetention } from './history-retention.rules.js';
 import { ScriptModuleClient } from './script-module.client.js';
@@ -122,8 +122,7 @@ async function confirmHistoryRetention(
 export async function createStoryPlayRole(
   env: Record<string, string | undefined>,
   config: WorkerConfig,
-  log: RoleLog,
-  attemptEnded: AttemptEnded,
+  { log, attemptEnded, logger }: RoleReports,
 ): Promise<HostedRole> {
   const databaseConfig = readDatabaseSettings(env);
   const models = await createModels(config);
@@ -142,6 +141,7 @@ export async function createStoryPlayRole(
     notices: resources.notices,
     suppliers: Object.values(models).map((model) => model.charges),
     attemptEnded,
+    logger,
   });
   const services = createStoryPlayWorkerServices(storyPlay, models);
   return {

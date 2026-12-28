@@ -1,9 +1,5 @@
 import { createHash } from 'node:crypto';
-import type {
-  ModelCallInput,
-  ModelCallResult,
-  Row,
-} from './model-call.types.js';
+import type { ModelCallResult, Row } from './model-call.types.js';
 
 const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
 
@@ -24,16 +20,14 @@ export const isSendable = (row: Row) =>
 export const isUnsent = (row: Row) =>
   isSendable(row) || row.state === 'released';
 
-/** The line of a run refused for its input (MEX-206): which of the two it was, and no content. */
-export const toInputRefusalLog = (
-  { operationId, ordinal }: Pick<ModelCallInput, 'operationId' | 'ordinal'>,
-  recorded: string | undefined,
-): string =>
-  `model call: operation ${operationId} call ${String(ordinal)} ${
-    recorded === undefined
-      ? 'has a recorded input that is missing or damaged'
-      : 'was run with another input than it recorded'
-  }`;
+/**
+ * The message of a run refused for its input (MEX-206): which of the two it was, and no content.
+ * The development Collector lists both (`telemetry/call-log.client.ts`).
+ */
+export const toInputRefusalMessage = (recorded: string | undefined): string =>
+  recorded === undefined
+    ? 'model call recorded input is missing or damaged'
+    : 'model call run with another input than it recorded';
 
 /** The cutoff is fixed with the record; reaching it is past it (MEX-9). */
 export const isPastCutoff = (row: Row, now: Date): boolean =>

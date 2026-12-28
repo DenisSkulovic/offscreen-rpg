@@ -177,6 +177,15 @@ type Host = Readonly<{
 const isHost = (found: unknown): found is Host =>
   typeof found === 'object' && found !== null;
 
+type Execution = Readonly<{
+  budget: Readonly<{
+    recordEffect: (attemptId: string, effectId: string) => Promise<void>;
+  }>;
+}>;
+
+const isExecution = (found: unknown): found is Execution =>
+  typeof found === 'object' && found !== null;
+
 const isClient = (found: unknown): found is Client =>
   typeof found === 'object' && found !== null;
 
@@ -202,6 +211,32 @@ test('API-33 SP-221 a start the engine refuses is swallowed and logged as its fi
   assert.deepEqual(lines, [
     'story play attempt start failed; left to recovery',
     'story play illustration start failed; left to recovery',
+  ]);
+  await opened.close?.();
+});
+
+test("API-106 what Story Play's packages log is written to the API's logger", async () => {
+  const { redis } = dependencies();
+  const error = vi.fn();
+  const opened = await new StoryRuntimeService(stub<Logger>({ error })).open(
+    ENV,
+    redis,
+    db,
+  );
+  assert.ok(opened.storyPlay);
+  const isObject = (found: unknown): found is object =>
+    typeof found === 'object' && found !== null;
+  const spending = member(opened.storyPlay.illustrations, 'spending', isObject);
+  const execution = member(spending, 'modelExecution', isExecution);
+
+  // The database answers nothing, so the early record fails and is logged (MEX-108).
+  await execution.budget.recordEffect('attempt-1', 'gen-1');
+
+  assert.deepEqual(error.mock.calls, [
+    [
+      { usageAttemptId: 'attempt-1' },
+      'model call early provider id not recorded',
+    ],
   ]);
   await opened.close?.();
 });
