@@ -12,7 +12,7 @@ export function MembershipStatus({ view }: { view: BillingView }) {
     return subscription.cancelAtPeriodEnd ? (
       <p>Your membership is active. It ends on {day}.</p>
     ) : (
-      <p>Your membership is active. The current period ends on {day}.</p>
+      <p>Your membership is active. The next payment is on {day}.</p>
     );
   }
   if (subscription && NEEDS_ATTENTION.includes(subscription.status)) {

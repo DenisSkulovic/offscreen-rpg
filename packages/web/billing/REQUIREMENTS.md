@@ -2,7 +2,7 @@
 
 - **ID prefix:** `BLW`
 - **Kind:** web package
-- **Owns:** the [membership page](../../../docs/product/experience/membership.md): what it shows and says in every state, its two buttons, and its first read on the server.
+- **Owns:** the [membership page](../../../docs/product/experience/membership.md): what it shows and says in every state, its buttons, and its first read on the server.
 - **Does not own:** who may open the page ([Web](../../../apps/web/REQUIREMENTS.md)), whether somebody is a member and what may be started ([Billing](../../commerce/billing/REQUIREMENTS.md)), the routes ([the API](../../../apps/api/REQUIREMENTS.md)), the end of a session ([AuthN Web](../authn/REQUIREMENTS.md)).
 
 ## Purpose
@@ -12,11 +12,11 @@ Consumers: the page `/account/billing` of `apps/web`.
 
 ## Promises
 
-- **BLW-P1** **The page says where the membership stands, and never guesses.** It tells apart: not a member, a checkout in progress, active and until when, ending, needing attention, and ended. It says only what the application's server told it. When it could not learn that, or could not renew it, it says so and what the person can do.
+- **BLW-P1** **The page says where the membership stands, and never guesses.** It tells apart: not a member, a checkout in progress, active and when the next payment comes, ending, needing attention, and ended. It says only what the application's server told it. When it could not learn that, or could not renew it, it says so and what the person can do.
   For: [membership page](../../../docs/product/experience/membership.md#required-behavior), [Billing](../../commerce/billing/REQUIREMENTS.md) (BIL-P6).
 - **BLW-P2** **Coming back from the payment pages proves nothing.** When a payment page sends somebody back here, the page asks whether the membership changed, and until there is an answer says only that it is being confirmed. Somebody who may just have paid is not told then that they are no member, and is not offered to subscribe again, before that is known. Whoever comes by another way, such as the Back button, sees the page as on any visit.
   For: [only the payment service says it is paid](../../../docs/product/policies/membership-and-payments.md#invariants), [returning from the payment pages](../../../docs/product/experience/membership.md#required-behavior).
-- **BLW-P3** **One press leads to the right payment page.** The page offers to subscribe or to manage the membership, whichever is possible. One press asks once, and nothing is asked again or later by itself. Nobody who has gone elsewhere in the application meanwhile is pulled away.
+- **BLW-P3** **One press leads to the right payment page.** The page offers to subscribe or to manage the membership, whichever is possible, and after a membership ended also the way to its invoices. One press asks once, and nothing is asked again or later by itself. Nobody who has gone elsewhere in the application meanwhile is pulled away.
   For: [paying and managing, and never charged twice](../../../docs/product/policies/membership-and-payments.md#required-behavior), [unknown outcomes are never repeated](../../../docs/system/durability-and-recovery.md#required-behavior).
 - **BLW-P4** **When it does not work, nobody has to fear for their money.** If a payment page does not open, the person reads why, or that it is not known, and nothing about their money that might be false.
   For: [an unknown outcome is never shown as success or failure](../../../docs/system/durability-and-recovery.md#required-behavior), [membership and payments](../../../docs/product/policies/membership-and-payments.md#purpose).
@@ -33,7 +33,7 @@ Consumers: the page `/account/billing` of `apps/web`.
 
 | Name                      | Kind     | Statements                                                       |
 | ------------------------- | -------- | ---------------------------------------------------------------- |
-| `BillingScreen`           | screen   | BLW-2 to BLW-5, BLW-8 to BLW-30                                  |
+| `BillingScreen`           | screen   | BLW-2 to BLW-5, BLW-8 to BLW-30, BLW-35, BLW-36                  |
 | `readBillingAddress`      | function | BLW-32, BLW-33: whether the page was opened after a payment page |
 | `loadBilling`, `./server` | function | BLW-1, BLW-7: the membership for the first render                |
 
@@ -71,7 +71,7 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 
 ### Where it stands
 
-- **BLW-2** The screen says what the view says: not a member; a checkout in progress; active, with the end of the period, or that it ends then when it was cancelled; in need of attention (`past_due`, `unpaid`, `incomplete`); or ended. (for BLW-P1)
+- **BLW-2** The screen says what the view says: not a member; a checkout in progress; active, with the day of the next payment, which is the end of the period, or that it ends that day when it was cancelled; in need of attention (`past_due`, `unpaid`, `incomplete`); or ended. (for BLW-P1)
 - **BLW-10** If a membership that has not ended is none of these, the screen says that it is not active.
   Without it, somebody whom Stripe may still charge would read that they have no membership. (for BLW-P1)
 - **BLW-11** The end of the period is a date in the reader's own time zone ([DS-50](../design-system/REQUIREMENTS.md)), or "an unknown date" when the view has none.
@@ -81,12 +81,17 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 ### Subscribing and managing
 
 - **BLW-12** **Subscribe** is offered only when the view allows subscribing, and **Manage membership** only when it allows managing and not subscribing. (for BLW-P3)
-- **BLW-13** The two are one control, so that the keyboard focus stays when the view changes which of them it is. (for BLW-P6)
-- **BLW-4** Subscribe posts `/api/billing/checkout` and Manage membership `/api/billing/portal`, and on success the browser goes to the address in the answer. (for BLW-P3)
+- **BLW-35** When the view has a subscription and allows both subscribing and managing, a quieter second button, **See your invoices**, opens the management page.
+  Without it, somebody whose membership ended could not reach their invoices. (for BLW-P3)
+- **BLW-36** Before **Subscribe**, the screen says that the membership renews monthly by itself and can be cancelled at any time on this page.
+  That sentence describes the button, so that a screen reader reads it there.
+  Without it, somebody could pay without knowing that payments go on. (for BLW-P3)
+- **BLW-13** Subscribe and Manage membership are one control, so that the keyboard focus stays when the view changes which of them it is. (for BLW-P6)
+- **BLW-4** Subscribe posts `/api/billing/checkout`, Manage membership and See your invoices `/api/billing/portal`, and on success the browser goes to the address in the answer. (for BLW-P3)
 - **BLW-17** If the person has left the page meanwhile, the browser goes nowhere. (for BLW-P3)
 - **BLW-18** An answer whose address is not `https:` counts as a failure, and the browser does not go there ([input is checked](../../../docs/system/security-boundaries.md#trust-boundaries)).
   Without it, the person could land on something that is not the payment page, and not learn that it failed. (for BLW-P3, BLW-P4)
-- **BLW-19** While a request is under way, and while the browser is leaving for its address, the button ignores presses, so that one press sends one request. (for BLW-P3)
+- **BLW-19** While a request is under way, and while the browser is leaving for its address, every button of the page ignores presses, so that one press sends one request. (for BLW-P3)
 - **BLW-20** Meanwhile the button keeps the keyboard focus, and the wait is announced. (for BLW-P6)
 - **BLW-21** When the browser brings the page back as it was left, as its Back button can, the page reloads.
   Without it, the button would go on ignoring presses, and the page would show the membership from before. (for BLW-P1, BLW-P3)
@@ -128,21 +133,21 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `server/`     | The server-only read the membership route does first | `./`                |
 | `./`          | The public entry and the plain modules               | `screens/`          |
 
-| File                                | Its job                                                                                                                                                                  | Must not hold                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `index.ts`                          | The root entry: exports exactly `BillingScreen` and `readBillingAddress` (BLW-6).                                                                                        | Anything but exports                                                     |
-| `address.ts`                        | What the page's address says: whether the person comes back from the payment pages (BLW-32, BLW-33).                                                                     | What the page does then (`hooks/use-refresh-on-return.ts`)               |
-| `queries.ts`                        | The membership read with its key, and the requests of the three commands (BLW-4, BLW-5, BLW-8, BLW-9).                                                                   | When a command is sent and what follows (`hooks/`)                       |
-| `refusals.ts`                       | What is said when Subscribe or Manage membership fails, and which failed read means that payments are not set up (BLW-15, BLW-22, BLW-23).                               | What the page does after a failure (`hooks/use-membership-action.ts`)    |
-| `wire.ts`                           | The schema of the address that Checkout and the Portal answer (BLW-18).                                                                                                  | The membership view's schema (`@offscreen/billing/schemas`)              |
-| `components/membership-details.tsx` | The membership once it is read: the test-mode notice, the confirmation after a return and what may be shown until then (BLW-5, BLW-14, BLW-28 to BLW-30).                | The sentence for a membership state (`components/membership-status.tsx`) |
-| `components/membership-status.tsx`  | The one sentence that says where the membership stands (BLW-2, BLW-10, BLW-11).                                                                                          | Which actions the view offers (`components/membership-actions.tsx`)      |
-| `components/membership-actions.tsx` | The one control that is Subscribe or Manage membership, whichever the view allows, on the design system's ActionButton (BLW-12, BLW-13, BLW-20).                         | The request (`hooks/use-membership-action.ts`)                           |
-| `hooks/use-membership-action.ts`    | The command of the button: one at a time, leaving for the address, reading again after a failure, and reloading a page that comes back (BLW-17, BLW-19, BLW-21, BLW-24). | The wording of a refused action (`refusals.ts`)                          |
-| `hooks/use-refresh-on-return.ts`    | The one confirmation after a return, whose answer replaces the membership read before; an unconfirmed one counts as none (BLW-5, BLW-27, BLW-29).                        | Subscribe or Manage membership (`hooks/use-membership-action.ts`)        |
-| `screens/billing-screen.tsx`        | The membership page: loading, unavailable, failed, or the membership (BLW-3, BLW-15, BLW-16).                                                                            | What is shown of a membership (`components/membership-details.tsx`)      |
-| `server/billing-loader.ts`          | `loadBilling`: the server-only read that fills the first render (BLW-1, BLW-7).                                                                                          | What the page says after a failed read (`screens/billing-screen.tsx`)    |
-| `server/index.ts`                   | The `server` entry: exports exactly `loadBilling` (BLW-6).                                                                                                               | Anything but exports                                                     |
+| File                                | Its job                                                                                                                                                                   | Must not hold                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `index.ts`                          | The root entry: exports exactly `BillingScreen` and `readBillingAddress` (BLW-6).                                                                                         | Anything but exports                                                     |
+| `address.ts`                        | What the page's address says: whether the person comes back from the payment pages (BLW-32, BLW-33).                                                                      | What the page does then (`hooks/use-refresh-on-return.ts`)               |
+| `queries.ts`                        | The membership read with its key, and the requests of the three commands (BLW-4, BLW-5, BLW-8, BLW-9).                                                                    | When a command is sent and what follows (`hooks/`)                       |
+| `refusals.ts`                       | What is said when Subscribe or Manage membership fails, and which failed read means that payments are not set up (BLW-15, BLW-22, BLW-23).                                | What the page does after a failure (`hooks/use-membership-action.ts`)    |
+| `wire.ts`                           | The schema of the address that Checkout and the Portal answer (BLW-18).                                                                                                   | The membership view's schema (`@offscreen/billing/schemas`)              |
+| `components/membership-details.tsx` | The membership once it is read: the test-mode notice, the confirmation after a return and what may be shown until then (BLW-5, BLW-14, BLW-28 to BLW-30).                 | The sentence for a membership state (`components/membership-status.tsx`) |
+| `components/membership-status.tsx`  | The one sentence that says where the membership stands (BLW-2, BLW-10, BLW-11).                                                                                           | Which actions the view offers (`components/membership-actions.tsx`)      |
+| `components/membership-actions.tsx` | What can be pressed: Subscribe or Manage membership as one control, what is said before Subscribe, and the way to the invoices (BLW-12, BLW-13, BLW-20, BLW-35, BLW-36).  | The request (`hooks/use-membership-action.ts`)                           |
+| `hooks/use-membership-action.ts`    | The command of the buttons: one at a time, leaving for the address, reading again after a failure, and reloading a page that comes back (BLW-17, BLW-19, BLW-21, BLW-24). | The wording of a refused action (`refusals.ts`)                          |
+| `hooks/use-refresh-on-return.ts`    | The one confirmation after a return, whose answer replaces the membership read before; an unconfirmed one counts as none (BLW-5, BLW-27, BLW-29).                         | Subscribe or Manage membership (`hooks/use-membership-action.ts`)        |
+| `screens/billing-screen.tsx`        | The membership page: loading, unavailable, failed, or the membership (BLW-3, BLW-15, BLW-16).                                                                             | What is shown of a membership (`components/membership-details.tsx`)      |
+| `server/billing-loader.ts`          | `loadBilling`: the server-only read that fills the first render (BLW-1, BLW-7).                                                                                           | What the page says after a failed read (`screens/billing-screen.tsx`)    |
+| `server/index.ts`                   | The `server` entry: exports exactly `loadBilling` (BLW-6).                                                                                                                | Anything but exports                                                     |
 
 ## Owned data
 
@@ -185,10 +190,6 @@ None: whatever is not done is said on the page.
 - The link to this page: [AuthN Web](../authn/REQUIREMENTS.md), on the account page.
 
 ## Open questions
-
-### Defects to fix
-
-- **Defect:** the makers set a new price, and somebody who goes on paying the old one reads here that their membership is not active. It is a [defect of Billing](../../commerce/billing/REQUIREMENTS.md#defects-to-fix), which calls them no member; BLW-10 only shows what it says. Waits: BLW-P1, BLW-10.
 
 ### Questions for the owner
 

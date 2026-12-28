@@ -23,7 +23,7 @@ const sentences: [string, BillingView, string][] = [
   [
     'active',
     active,
-    'Your membership is active. The current period ends on Mar 17, 2030.',
+    'Your membership is active. The next payment is on Mar 17, 2030.',
   ],
   [
     'cancelled at period end',
@@ -39,7 +39,7 @@ const sentences: [string, BillingView, string][] = [
       ...active,
       subscription: { ...activeSubscription, currentPeriodEnd: null },
     },
-    'Your membership is active. The current period ends on an unknown date.',
+    'Your membership is active. The next payment is on an unknown date.',
   ],
   ['past due', unpaid('past_due'), attention],
   ['unpaid', unpaid('unpaid'), attention],

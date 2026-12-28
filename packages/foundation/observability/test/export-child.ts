@@ -22,7 +22,14 @@ createLogger(
       void 0;
     },
   },
-).info({ outcome: 'ok' }, 'probe record');
+).info(
+  {
+    outcome: 'ok',
+    err: new TypeError('PRIVATE-MESSAGE'),
+    long: 'v'.repeat(100_000),
+  },
+  'probe record',
+);
 trace.getTracer('probe').startSpan('probe-span').end();
 const recording = trace.getTracer('probe').startSpan('x').isRecording();
 await telemetry.shutdown();

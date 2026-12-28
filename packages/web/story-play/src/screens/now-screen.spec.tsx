@@ -445,7 +445,7 @@ describe('Now: choosing', () => {
     });
   });
 
-  it('SPW-7 SPW-13 SPW-16 a refused choice says why below the options, clears the record, and can be made again', async () => {
+  it('SPW-7 SPW-13 SPW-16 a refused choice says why at the option pressed, clears the record, and can be made again', async () => {
     serve();
     const sent = servePost(CHOICE, () => problem(409, 'maximum_changed'));
     renderNow();
@@ -454,12 +454,28 @@ describe('Now: choosing', () => {
     expect(refusal).toHaveTextContent(
       'Something changed, so nothing was started. Choose again.',
     );
-    expect(isAfter(refusal, option('Walk away'))).toBe(true);
+    expect(option().closest('li')).toContainElement(refusal);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(stored()).toBeNull();
     await press();
     await waitFor(() => {
       expect(sent).toHaveLength(2);
     });
+  });
+
+  it('SPW-16 SPW-23 a choice from a passage that the story has moved past says so once, at no option', async () => {
+    let current = view(first);
+    serve(() => current);
+    servePost(CHOICE, () => {
+      current = view(passage(2, 'The tide returns.'));
+      return problem(409, 'out_of_date');
+    });
+    renderNow();
+    await press();
+    expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
+    const refusal = await said();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(refusal.closest('li')).toBeNull();
   });
 
   it('SPW-13 SPW-12 SPW-85 keeps the record after a lost response, reads the story once and leaves the passage as it is', async () => {
