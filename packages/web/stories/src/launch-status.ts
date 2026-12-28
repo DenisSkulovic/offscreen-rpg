@@ -75,3 +75,27 @@ export function toTitle(
 export function offersCheck(state: StartState | undefined, failed: boolean) {
   return failed || !state || state.state === 'not_found';
 }
+
+/** What the reads of a start say of the watching itself (STW-82, STW-92). */
+export function toWatching(
+  read: {
+    data: StartState | undefined;
+    isFetching: boolean;
+    isError: boolean;
+    errorUpdateCount: number;
+  },
+  /** A read that failed is followed by another. */
+  followed: boolean,
+) {
+  const { data: state } = read;
+  // Until a first answer, a read that failed stays said while the next one is under way.
+  const unanswered = !state && read.errorUpdateCount > 0;
+  const writing = state?.state === 'being_started' ? state.storyId : undefined;
+  return {
+    failed: read.isError || unanswered,
+    checking: read.isFetching || (unanswered && followed),
+    isWriting: writing !== undefined,
+    /** The story whose changes are listened to. */
+    listenedStoryId: followed ? writing : undefined,
+  };
+}

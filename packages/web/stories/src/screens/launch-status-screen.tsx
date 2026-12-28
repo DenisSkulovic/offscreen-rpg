@@ -12,7 +12,12 @@ import { StoriesPage } from '../components/stories-page';
 import { useRecordRemoval } from '../hooks/use-record-removal';
 import { useRefusalLeftBehind } from '../hooks/use-start';
 import { useStartStream } from '../hooks/use-start-stream';
-import { offersCheck, toAnnouncement, toTitle } from '../launch-status';
+import {
+  offersCheck,
+  toAnnouncement,
+  toTitle,
+  toWatching,
+} from '../launch-status';
 import { isPassingFailure, startStateOptions } from '../queries';
 
 interface LaunchStatusScreenProps {
@@ -61,31 +66,17 @@ function StartProgress({
 }) {
   const state = read.data;
   const followed = !read.isError || isPassingFailure(read.error);
-  useStartStream(
-    ownerTag,
-    clientKey,
-    followed && state?.state === 'being_started' ? state.storyId : undefined,
-  );
-  // Until a first answer, a read that failed stays said while the next one is under way (STW-82).
-  const unanswered = !state && read.errorUpdateCount > 0;
-  const failed = read.isError || unanswered;
+  const watching = toWatching(read, followed);
   const title = toTitle(state, read.isError);
+  useStartStream(ownerTag, clientKey, watching.listenedStoryId);
   return (
     <>
       {title !== null && <title>{title}</title>}
       {/* One polite region whose text changes; an acknowledged start is not announced as started. */}
       <p role="status" className="text-lg">
-        {toAnnouncement(state, read.isFetching || (unanswered && followed))}
+        {toAnnouncement(state, watching.checking)}
       </p>
-      {state?.state === 'being_started' && (
-        <p>
-          You can leave this page. Your story is listed in{' '}
-          <TextLink render={<Link href={MY_STORIES_HREF} />}>
-            My stories
-          </TextLink>
-          .
-        </p>
-      )}
+      {watching.isWriting && <LeaveNote />}
       {state && (
         <OfferedActions
           state={state}
@@ -93,7 +84,7 @@ function StartProgress({
           clientKey={clientKey}
         />
       )}
-      {failed && (
+      {watching.failed && (
         <ReadFailure
           title="The status of this start could not be read."
           description={
@@ -104,7 +95,7 @@ function StartProgress({
         />
       )}
       {/* One button for every check, so it keeps the focus whatever the read answers. */}
-      {offersCheck(state, failed) && (
+      {offersCheck(state, watching.failed) && (
         <Button
           size="touch"
           pending={read.isFetching}
@@ -117,5 +108,15 @@ function StartProgress({
         </Button>
       )}
     </>
+  );
+}
+
+/** Said only of a start the server reports, which My stories lists (STW-94). */
+function LeaveNote() {
+  return (
+    <p>
+      You can leave this page. Your story is listed in{' '}
+      <TextLink render={<Link href={MY_STORIES_HREF} />}>My stories</TextLink>.
+    </p>
   );
 }
