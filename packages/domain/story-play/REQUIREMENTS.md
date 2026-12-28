@@ -147,7 +147,7 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
   Until then, and when the setup fails, the one before stays current. (not built) (for SP-P2)
 - **SP-362** A submission of a setup is checked against the same replacement that would be published, and refused if its documents at hand would not fit, with the Story Prompt, into what the first passage can be given (SP-231). (not built)
   Without it, an accepted setup could fail to publish, or leave a story that cannot begin. (for SP-P8, SP-P9)
-- **SP-363** Wherever a passage marks a step as finished, a published setup does so for its step: in a repeated publication, for writes to its workspace, in recovery and in every read. (not built)
+- **SP-363** Wherever a passage marks a step as finished, a published setup does so for its step: in a repeated publication, for writes to its workspace, in recovery and in every read.
   Without it, a finished setup would be shown as being written for ever. (for SP-P5, SP-P9)
 - **SP-364** Until the story begins, a participant who may play can ask for another setup, naming the latest setup step; it is written with the current revision. (not built) (for SP-P1, SP-P6)
 - **SP-365** Until the story begins, and while no setup is being written, a participant who may play can change the Story Prompt, within the bounds of a start, naming the revision they saw ([STY-74](../stories/REQUIREMENTS.md#changing-the-story-prompt-before-the-story-begins)).
@@ -162,7 +162,7 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
   Then the rules of [admitting a step](#admitting-a-step) apply. (not built) (for SP-P1, SP-P5)
 - **SP-369** A command of this section that was sent before is answered as SP-273 says: another setup with the step that followed the one named, the first passage with the opening step, a prompt that is current already with its revision, and a setup that is kept already as kept. (not built) (for SP-P1)
 - **SP-382** The commands of this section are decided under the story's lock, so that of those sent at the same time none acts on a state that another has changed. (not built) (for SP-P1)
-- **SP-370** A new retry of a setup step (SP-40) is refused with `out_of_date` once another setup step is the latest, the story has an opening step, or the Story Prompt is no longer that of the step. (not built)
+- **SP-370** A new retry of a setup step (SP-40) is refused with `out_of_date` once another setup step is the latest, the story has an opening step, or the Story Prompt is no longer that of the step.
   Without it, a page left open could replace the setup of a story that has begun. (for SP-P1, SP-P2)
 - **SP-371** Passage 0 stands for the current setup: the opening step has its documents at hand and its Library, and SP-96 reads it so. (not built) (for SP-P5, SP-P6)
 - **SP-372** Of the versions that a document had by the current setup, only the newest is given, with passage 0; what was left of an earlier setup is answered as not there, also when it is named. (not built)
