@@ -450,7 +450,7 @@ const idsIn = (
 
 test('AGT-181 every call in the context has an id of its own, and its result has the same', async () => {
   const r = await run({
-    admitted: { maxSteps: 6 },
+    admitted: { maxSteps: 6, maxToolAttempts: 6 },
     limits: { maxSteps: 6, maxToolCalls: 6 },
     generate: [
       proposals([read('c1')]),
@@ -480,7 +480,7 @@ test('AGT-181 AGT-187 an id that replaced another is used too, and never meets o
     return id;
   };
   const r = await run({
-    admitted: { maxSteps: 6 },
+    admitted: { maxSteps: 6, maxToolAttempts: 5 },
     limits: { maxSteps: 6, maxToolCalls: 5 },
     generate: [
       proposals([read('c1')]),
