@@ -12,20 +12,23 @@ export interface TransportBounds {
   readonly endpointPath: '/chat/completions';
   readonly maxRequestBytes: number;
   readonly maxResponseBytes: number;
-  /** Response header names, in order of preference, that may carry the provider generation id. */
-  readonly effectIdHeaders: readonly string[];
 }
-export interface LiveTransportConfig extends TransportBounds {
+
+export interface LiveTransport {
   readonly kind: 'live';
   readonly apiKey: string;
 }
-export interface ScriptedTransportConfig extends TransportBounds {
+export interface ScriptedTransport {
   readonly kind: 'scripted';
   readonly script: WireScript;
   /** The scripted provider's generation record for an effect id; without it there is no provider to ask (MOD-133). */
   readonly generation?: GenerationScript;
 }
-export type TransportConfig = LiveTransportConfig | ScriptedTransportConfig;
+/** What a caller gives as transport: who answers, and with which credential or script. */
+export type ModelTransport = LiveTransport | ScriptedTransport;
+
+export type LiveTransportConfig = TransportBounds & LiveTransport;
+export type ScriptedTransportConfig = TransportBounds & ScriptedTransport;
 
 export interface SendContext {
   /** Synchronous permit port: called with the exact request bytes; anything but `true` sends nothing (MOD-43). */

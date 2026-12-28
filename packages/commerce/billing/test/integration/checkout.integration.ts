@@ -291,3 +291,28 @@ test('BIL-170 a failure of settling that is not Stripe’s is thrown, and nothin
     name: 'membership_price_missing',
   });
 });
+
+test('BIL-60 a paid checkout whose subscription cannot be read is retry_later, and the next call says already subscribed', async () => {
+  const { world, userId, pay } = await atExpiry();
+  pay();
+  world.fake.fail(SUBSCRIPTION, 'server_error');
+
+  const first = await world.startCheckout(userId);
+  const second = await world.startCheckout(userId);
+
+  expect(first).toStrictEqual({ kind: 'retry_later' });
+  expect(second).toStrictEqual({ kind: 'already_subscribed' });
+});
+
+// The Errors table: an error that is not Stripe's is thrown.
+test('BIL-60 a failure of settling in a checkout that is not Stripe’s is thrown', async () => {
+  const { world, userId, id } = await atExpiry();
+  world.fake.completeCheckout(id, { priceId: 'price_earlier' });
+  world.fake.prices.set(PRICE, null);
+
+  const started = world.startCheckout(userId);
+
+  await expect(started).rejects.toMatchObject({
+    name: 'membership_price_missing',
+  });
+});

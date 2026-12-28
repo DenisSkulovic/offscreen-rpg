@@ -336,3 +336,15 @@ export function makeSearches() {
     },
   ];
 }
+
+export const REFUSAL_WARNING = [
+  { code: 'parameter_invalid_empty' },
+  'checkout failed',
+];
+
+/** A logger, and each warning it was given. */
+export function makeLogger() {
+  const warnings: unknown[] = [];
+  const warn = (...entry: readonly unknown[]) => void warnings.push(entry);
+  return { logger: { warn }, warnings };
+}

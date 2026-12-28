@@ -176,24 +176,20 @@ export class UsageReportService {
     size: number,
   ): Promise<readonly ListedAccount[]> {
     const accounts = await this.accounts.listAccounts(db, after, size);
-    const rows = await this.readTotalRows(
-      db,
-      accounts.map(({ id }) => id),
-    );
-    const listed: ListedAccount[] = [];
-    for (const account of accounts) {
-      const freeze = await this.accounts.findLatestFreeze(db, account.id);
-      listed.push({
-        userId: account.userId,
-        createdAt: account.createdAt,
-        frozen: freeze?.frozen ?? false,
-        modes: {
-          scripted: toModeTotals(rows, account.id, 'scripted'),
-          live: toModeTotals(rows, account.id, 'live'),
-        },
-      });
-    }
-    return listed;
+    const ids = accounts.map(({ id }) => id);
+    const rows = await this.readTotalRows(db, ids);
+    const freezes = await this.reports.listLatestFreezes(db, ids);
+    return accounts.map((account) => ({
+      userId: account.userId,
+      createdAt: account.createdAt,
+      frozen: freezes.some(
+        ({ accountId, frozen }) => accountId === account.id && frozen,
+      ),
+      modes: {
+        scripted: toModeTotals(rows, account.id, 'scripted'),
+        live: toModeTotals(rows, account.id, 'live'),
+      },
+    }));
   }
 
   private async readTotalRows(

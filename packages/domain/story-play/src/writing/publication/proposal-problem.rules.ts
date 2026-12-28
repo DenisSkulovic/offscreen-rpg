@@ -32,9 +32,17 @@ function publishEntryProblems(
 ): string[] {
   const passageFile =
     'file' in proposal.passage ? proposal.passage.file : undefined;
-  return proposal.publish.flatMap(({ file, path }, i) => {
+  return proposal.publish.flatMap(({ file, from, path }, i) => {
+    if (file === undefined) {
+      return [];
+    }
     const text = texts.files.get(file);
     if (text === undefined) {
+      if (from !== undefined) {
+        return [
+          `${file}: the workspace has no such file; leave out file to move the document with its text`,
+        ];
+      }
       const held = [file, path].find((p) => live.has(p));
       return [
         held === undefined
@@ -67,11 +75,15 @@ export function editionProblems(
   const { live, problems } = check;
   const copies = new Map(
     problems.flatMap((p) =>
-      p.code === 'copy' ? [[p.index, toChangeWords(p)] as const] : [],
+      p.code === 'copy'
+        ? [[p.index, toChangeWords(p, proposal.publish)] as const]
+        : [],
     ),
   );
   const found = [
-    ...problems.filter((p) => p.code !== 'copy').map(toChangeWords),
+    ...problems
+      .filter((p) => p.code !== 'copy')
+      .map((p) => toChangeWords(p, proposal.publish)),
     ...publishEntryProblems(live, proposal, texts, copies),
   ];
   // The edition's own rules are told only for changes that are otherwise sound.
@@ -95,7 +107,9 @@ export function omitMissingFiles(
     readable: {
       ...proposal,
       passage: absent ? { text: '-' } : passage,
-      publish: proposal.publish.filter((p) => held(p.file)),
+      publish: proposal.publish.filter(
+        (p) => p.file === undefined || held(p.file),
+      ),
     },
     missing: absent ? [`${passage.file}: the workspace has no such file`] : [],
   };

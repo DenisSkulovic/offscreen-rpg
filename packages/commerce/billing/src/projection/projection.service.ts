@@ -32,8 +32,8 @@ export class ProjectionService {
     private readonly db: Db,
     private readonly projections: ProjectionRepository,
     private readonly stripe: BillingStripeClient,
-    /** The Price the offer sells now; its product is the membership offer (BIL-93). */
-    private readonly offerPriceId: string,
+    /** The Price the offer sells now: a checkout sells it, and its product is the membership offer (BIL-51, BIL-93). */
+    readonly offerPriceId: string,
     private readonly clock: () => Date,
   ) {}
 

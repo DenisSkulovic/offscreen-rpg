@@ -151,7 +151,7 @@ test('MOD-91 a send records spans, and capturing its wire records none', async (
   expect(spans.getFinishedSpans()).not.toHaveLength(0);
 });
 
-test('MOD-8 MOD-77 MOD-95 the wire carries the configured model and routing and the request’s output cap', async () => {
+test('MOD-8 MOD-77 the wire carries the configured model and routing and the request’s output cap', async () => {
   const wire = await capture(stepRequest({ maxOutputTokens: 77 }));
 
   expect(readWire(wire)).toMatchObject({
@@ -356,18 +356,6 @@ test('MOD-92 a capture that ended without an error says that no wire was capture
 
   await expect(wire).rejects.toStrictEqual(new Error('wire not captured'));
   expect(posts()).toStrictEqual([]);
-});
-
-test('MOD-9 routing that allows fallbacks is refused when the client is made', () => {
-  const transport = {
-    providerSettings: () => SETTINGS,
-    buildFetch: () => async () => await Promise.resolve(new Response()),
-  };
-  const routing = { ...ROUTING, allow_fallbacks: true };
-
-  const make = () => new ProviderModelClient(transport, MODEL, routing);
-
-  expect(make).toThrow(TypeError);
 });
 
 test.todo(

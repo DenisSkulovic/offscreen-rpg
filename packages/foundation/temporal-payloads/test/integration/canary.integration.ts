@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { Client } from '@temporalio/client';
 import { Worker } from '@temporalio/worker';
 import type { DataConverter } from '@temporalio/common';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
+import { must } from '../fixtures/must.js';
 import * as activities from './fixtures/activities.js';
 import {
   observableSurfaces,
@@ -113,5 +114,71 @@ test(
       claimCheck,
     });
     await assert.rejects(replay(protectedRun.history, withoutA));
+  },
+);
+
+test(
+  'TP-7 TP-28 a Workflow started with a readable input is not worked on, and the refusal names no part of it',
+  { timeout: 30_000 },
+  async () => {
+    const env = await startServer(requireCli());
+    try {
+      const dataConverter = createDataConverter({
+        keyRing: new KeyRing({ current: ring('a') }),
+        claimCheck: { storage: new MemoryObjectStorage(), namespace: 'native' },
+      });
+      const worker = await Worker.create({
+        connection: env.nativeConnection,
+        taskQueue: 'readable',
+        workflowsPath,
+        activities,
+        dataConverter,
+      });
+
+      const events = await worker.runUntil(async () => {
+        // A program that was built without the converter.
+        const handle = await env.client.workflow.start('largeWorkflow', {
+          args: [canary],
+          taskQueue: 'readable',
+          workflowId: 'readable',
+        });
+        const seen = await vi.waitUntil(
+          async () => {
+            const history = must((await handle.fetchHistory()).events);
+            return history.some(
+              (event) =>
+                event.workflowTaskFailedEventAttributes ??
+                event.workflowTaskCompletedEventAttributes,
+            )
+              ? history
+              : undefined;
+          },
+          { timeout: 15_000, interval: 100 },
+        );
+        // One that was not refused has ended already.
+        await handle.terminate().catch(() => undefined);
+        return seen;
+      });
+
+      const failure = must(
+        events.find((event) => event.workflowTaskFailedEventAttributes)
+          ?.workflowTaskFailedEventAttributes?.failure,
+        'a failed Workflow task',
+      );
+      assert.equal(failure.applicationFailureInfo?.type, 'PayloadDecodeError');
+      const [attributes] = await must(dataConverter.payloadCodecs?.[0]).decode([
+        must(failure.encodedAttributes),
+      ]);
+      const said = Buffer.from(must(must(attributes).data)).toString('utf8');
+      assert.ok(
+        said.includes('Payload decode failed: payload is not encrypted'),
+      );
+      assert.ok(!said.includes(canary));
+      assert.ok(
+        !events.some((event) => event.activityTaskScheduledEventAttributes),
+      );
+    } finally {
+      await env.teardown();
+    }
   },
 );

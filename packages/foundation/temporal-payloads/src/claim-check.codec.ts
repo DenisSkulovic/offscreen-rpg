@@ -18,7 +18,8 @@ const claimEncoding = 'offscreen/claim-v1';
 const MISMATCH = 'claim check blob does not match its reference';
 
 const text = new TextEncoder();
-const namespacePattern = /^[A-Za-z0-9._-]{1,128}$/;
+// Not `.` or `..`: object storage refuses the keys that they make.
+const namespacePattern = /^(?!\.\.?$)[A-Za-z0-9._-]{1,128}$/;
 
 /**
  * Moves already-encrypted payloads larger than the threshold into object storage under
@@ -31,7 +32,7 @@ export class ClaimCheckCodec implements PayloadCodec {
   ) {
     if (!namespacePattern.test(namespace)) {
       throw new Error(
-        'Claim check namespace must be 1-128 characters of [A-Za-z0-9._-]',
+        'Claim check namespace must be 1-128 characters of [A-Za-z0-9._-], not "." or ".."',
       );
     }
   }

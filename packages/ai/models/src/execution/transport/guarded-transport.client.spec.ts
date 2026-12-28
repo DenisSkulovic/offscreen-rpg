@@ -34,7 +34,6 @@ function setup(answer: () => Response = () => new Response('ok')) {
       endpointPath: '/chat/completions',
       maxRequestBytes: 64,
       maxResponseBytes: 16,
-      effectIdHeaders: ['x-generation-id', 'x-request-id'],
     },
     provider,
   );
@@ -292,9 +291,9 @@ test.each([
   { port: 'never answers', answer: () => new Promise<void>(() => undefined) },
   { port: 'fails', answer: () => Promise.reject(new Error('port down')) },
 ])(
-  'MOD-20 MOD-60 MOD-62 the effect id of the first header that has one is reported once, though the port $port',
+  'MOD-20 MOD-60 MOD-62 the effect id of the generation header is reported once, though the port $port',
   async ({ answer }) => {
-    const headers = { 'x-generation-id': '  ', 'x-request-id': 'gen-1' };
+    const headers = { 'x-generation-id': 'gen-1', 'x-request-id': 'gen-2' };
     const { guardedTransportClient, makeContext } = setup(
       () => new Response('ok', { headers }),
     );
@@ -323,9 +322,9 @@ test('MOD-119 the effect id is reported before the body is read', async () => {
   expect(order.at(-1)).toBe('effect id gen-1');
 });
 
-test('MOD-60 a response without a configured header reports no effect id', async () => {
+test('MOD-60 a response without the generation header reports no effect id', async () => {
   const { guardedTransportClient, makeContext, order } = setup(
-    () => new Response('ok', { headers: { 'x-other': 'gen-1' } }),
+    () => new Response('ok', { headers: { 'x-request-id': 'gen-1' } }),
   );
   const send = guardedTransportClient.buildFetch(makeContext());
 
