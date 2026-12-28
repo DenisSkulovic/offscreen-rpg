@@ -1,3 +1,4 @@
+import { readDatabaseFailure } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
 import { APIError } from 'better-auth/api';
 
@@ -104,21 +105,10 @@ export class SessionService {
     this.logger.warn({ code: this.readFailureCode(error) }, 'session not read');
   }
 
-  /** The first code of the failure or of what it wraps: never a word of it (AN-108). */
+  /** Db's word for the failure (AN-108): never a message, a statement or a value of one. */
   private readFailureCode(error: unknown): string {
-    let layer = error;
-    // Bounded: a chain of causes may be a circle.
-    for (let depth = 0; depth < 5; depth += 1) {
-      if (typeof layer !== 'object' || layer === null) {
-        break;
-      }
-      const code: unknown = Reflect.get(layer, 'code');
-      if (typeof code === 'string') {
-        return code;
-      }
-      layer = Reflect.get(layer, 'cause');
-    }
-    return 'unknown';
+    const failure = readDatabaseFailure(error);
+    return failure?.sqlstate ?? failure?.code ?? failure?.kind ?? 'unknown';
   }
 
   private toCurrentUser({ user, session }: FoundSession): CurrentUser {
