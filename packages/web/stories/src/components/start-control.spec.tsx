@@ -103,7 +103,7 @@ describe('StartControl', () => {
     ['a start is on its way', { status: 'pending' }],
     ['another start blocks this one', { blocked: true }],
   ] as const)(
-    'STW-89 offline while %s, says only that nothing can be sent',
+    'STW-91 offline while %s, says only that nothing can be sent',
     (_name, patch) => {
       onlineManager.setOnline(false);
       try {

@@ -459,7 +459,7 @@ describe('useStart', () => {
     }
   });
 
-  it('STW-89 STW-20 an answer lost with the connection is uncertain at once, without waiting for it', async () => {
+  it('STW-90 STW-20 an answer lost with the connection is uncertain at once, without waiting for it', async () => {
     onPost(() => {
       onlineManager.setOnline(false);
       return lost();

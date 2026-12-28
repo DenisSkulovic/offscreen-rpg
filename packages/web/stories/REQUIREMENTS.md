@@ -43,14 +43,14 @@ The package exports TypeScript source through its export map; consumers import o
 
 ### Offers
 
-| Name                                                            | Kind      | Statements                                               |
-| --------------------------------------------------------------- | --------- | -------------------------------------------------------- |
-| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86           |
-| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84          |
-| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89        |
-| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85 |
-| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                    |
-| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                   |
+| Name                                                            | Kind      | Statements                                                  |
+| --------------------------------------------------------------- | --------- | ----------------------------------------------------------- |
+| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86              |
+| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84             |
+| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91 |
+| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85    |
+| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                       |
+| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                      |
 
 ### Errors
 
@@ -141,9 +141,11 @@ Presets, Storytellers and collections are each chosen in a window over the form.
 - **STW-14** If a start is refused before it is admitted, the screen names the reason, distinct from a failure: the allowance or a limit is exhausted, writing is paused, or another reason why it cannot be admitted.
   If a Begin is refused because its Storyteller is unavailable, the reason stands at that choice, until another is chosen. (for STW-P7)
 - **STW-89** While the browser is offline, Begin and New Story's Send the same start again cannot be pressed, and New Story says that there is no connection.
-  Only when nothing is on its way and no start blocks another does it also say that what was written stays and that the participant can begin when the connection is back; otherwise it says only that nothing can be sent now.
-  A read of a start by its client key never waits for the connection: without one it fails at once, and the start stays uncertain (STW-20).
-  Without the first, a press would leave an unresolved record that then blocks the tab; without the second, the screen could promise a Begin that stays blocked; without the third, the read would wait without end and nothing would be said. (for STW-P5, STW-P7)
+  Without it, a press would leave an unresolved record that then blocks the tab. (for STW-P5, STW-P7)
+- **STW-91** Without a connection, New Story promises that the text stays and that one can begin later only when nothing is on its way or blocked.
+  Without it, the screen could promise a Begin that stays blocked. (for STW-P7)
+- **STW-90** The read of a start by its client key never waits for the connection: without one it fails at once, and the start stays uncertain (STW-20).
+  Without it, the screen would say "starting" without end. (for STW-P7)
 - **STW-69** A `maximum_changed` refusal starts nothing and says that the start could not be taken because something changed; the next Begin sends the maximum that it reported.
   Without the last, the same refusal would come back each time. (for STW-P7)
 
@@ -253,7 +255,7 @@ Stories Web is exactly these files ([what this section is](../../../.agents/rule
 | `address.ts`                         | The addresses of the pages this package links to (STW-2, STW-6, STW-20, STW-22).                                                                                                       | API paths (`queries.ts`)                                                                                                      |
 | `launch-status.ts`                   | What the status screen says of a reported start, and when it offers a check (STW-20, STW-22, STW-25, STW-30, STW-85).                                                                  | React, or the actions (`components/offered-actions.tsx`)                                                                      |
 | `premise.ts`                         | The Story Prompt bound, read from Stories, and what is wrong with a prompt (STW-11).                                                                                                   | The field and its words (`components/premise-field.tsx`)                                                                      |
-| `queries.ts`                         | The query options, cache keys and requests, with the backing-off read of a start (STW-7, STW-16, STW-20, STW-24, STW-26, STW-44, STW-48, STW-82, STW-88, STW-89).                      | The policy of an ordinary read ([AW-20](../authn/REQUIREMENTS.md)), what a failure means (`refusals.ts`)                      |
+| `queries.ts`                         | The query options, cache keys and requests, with the backing-off read of a start (STW-7, STW-16, STW-20, STW-24, STW-26, STW-44, STW-48, STW-82, STW-88, STW-90).                      | The policy of an ordinary read ([AW-20](../authn/REQUIREMENTS.md)), what a failure means (`refusals.ts`)                      |
 | `refusals.ts`                        | Which failures are refusals made before admission, and the words for a start or a retry that did not go (STW-14, STW-17, STW-20, STW-21, STW-25, STW-69, STW-78, STW-80).              | Showing them (`components/start-problems.tsx`, `components/offered-actions.tsx`)                                              |
 | `start-record.ts`                    | The tab's record of a start: its key, reading and checking it, writing it before a send and removing it once resolved (STW-16 to STW-19).                                              | React, or when a start is sent (`hooks/use-start.ts`)                                                                         |
 | `start-request.ts`                   | The start that the form's choices make, if any, and what the last one still says of the chosen mode and Storyteller (STW-11, STW-14, STW-34, STW-47, STW-69, STW-72, STW-74).          | React, or sending the start (`hooks/use-start.ts`)                                                                            |
@@ -268,7 +270,7 @@ Stories Web is exactly these files ([what this section is](../../../.agents/rule
 | `components/premise-field.tsx`       | The Story Prompt field with its size against the bound and what is wrong with it (STW-11, STW-29, STW-53).                                                                             | The bound (`premise.ts`)                                                                                                      |
 | `components/reference-catalogue.tsx` | One catalogue of collections, each attached or detached at once, with its reading states and further pages (STW-7, STW-44, STW-55, STW-60).                                            | What is attached (`components/reference-picker.tsx`)                                                                          |
 | `components/reference-picker.tsx`    | The attached collections, and the window over both catalogues (STW-44).                                                                                                                | What is sent with the start (`start-request.ts`)                                                                              |
-| `components/start-control.tsx`       | The start button, its announced wait, and why it cannot be pressed yet (STW-30, STW-34, STW-72, STW-89).                                                                               | Whether a start may be sent (`screens/new-story-screen.tsx`)                                                                  |
+| `components/start-control.tsx`       | The start button, its announced wait, and why it cannot be pressed yet (STW-30, STW-34, STW-72, STW-89, STW-91).                                                                       | Whether a start may be sent (`screens/new-story-screen.tsx`)                                                                  |
 | `components/start-problems.tsx`      | The alert saying why the last start did not go, or that the record cannot be read (STW-14, STW-17, STW-18, STW-20, STW-25, STW-30).                                                    | The words for a refusal (`refusals.ts`)                                                                                       |
 | `components/stories-failure.tsx`     | Stories read before that could not be refreshed, with the retry (STW-1).                                                                                                               | When it is shown (`screens/`)                                                                                                 |
 | `components/stories-page.tsx`        | The frame of Home, My stories and a start's status, with New story in every state (STW-2).                                                                                             | Reading stories (`screens/`)                                                                                                  |
@@ -313,7 +315,7 @@ The limits of a Story Prompt and of the number of references are those of [Stori
 
 These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20):
 
-- the state of a start is always read afresh, also when the participant comes back to the window or the connection returns, a failed read is not tried once more at once, and it is tried also while the browser is offline (STW-26, STW-82, STW-89);
+- the state of a start is always read afresh, also when the participant comes back to the window or the connection returns, a failed read is not tried once more at once, and it is tried also while the browser is offline (STW-26, STW-82, STW-90);
 - the developer capabilities are never retried, because without an answer the developer's checkbox only stays away (STW-48).
 
 ## Best effort
@@ -330,7 +332,7 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 | Secrets and personal data | STW-19, STW-37, STW-51                                                                                                      |
 | Concurrent calls          | STW-16, STW-24, STW-49; two tabs that each start a story make two, as two starts do.                                        |
 | Repetition and retry      | STW-16, STW-24, STW-25                                                                                                      |
-| A dependency fails        | STW-1, STW-7, STW-20, STW-34, STW-60, STW-78, STW-89                                                                        |
+| A dependency fails        | STW-1, STW-7, STW-20, STW-34, STW-60, STW-78, STW-89 to STW-91                                                              |
 | Atomicity                 | STW-17: the record is written before the start is sent.                                                                     |
 | Retention and erasure     | STW-19 and an [open question](#for-the-tech-lead-to-find-out)                                                               |
 | Telemetry                 | None: the package records nothing; errors in the browser are reported by [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51). |
