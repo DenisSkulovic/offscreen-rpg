@@ -102,8 +102,9 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-39** If the Price ID is invalid ([PRC-3](../pricing/REQUIREMENTS.md)), `findBillingConfig` throws. (for BIL-P8)
 - **BIL-40** An error of `findBillingConfig` names the setting that is wrong. (for BIL-P8)
 - **BIL-149** An error of `findBillingConfig` never holds the value of a setting. (for BIL-P7)
-- **BIL-166** The `reconcile` command needs of Billing's settings only `STRIPE_SECRET_KEY` and `STRIPE_MEMBERSHIP_PRICE_ID`, and never reads `STRIPE_WEBHOOK_SECRET`: with neither of the two, billing is not configured, and one without the other, or one that BIL-37 or BIL-39 refuses, is refused as `findBillingConfig` refuses it (BIL-40, BIL-149).
-  Without it, the repair would hold the secret that proves a message comes from Stripe, and whoever broke into it could forge such messages. (for BIL-P7)
+- **BIL-166** The `reconcile` command takes `STRIPE_SECRET_KEY` and `STRIPE_MEMBERSHIP_PRICE_ID` and never reads `STRIPE_WEBHOOK_SECRET`.
+  With neither of the two set, billing is not configured; otherwise both are refused as `findBillingConfig` refuses them.
+  Without it, whoever broke into the repair could forge Stripe's messages. (for BIL-P7)
 - **BIL-2** `createStripeClient(config)` returns the official Stripe SDK client with the API version `2026-12-16.endive` stated explicitly.
   Without it, a new version at Stripe could change what its answers mean. (for BIL-P2)
 
@@ -294,8 +295,8 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 ### Reconciling
 
 - **BIL-24** `reconcileBilling(report)` runs one sweep: it first stores the messages Stripe could not deliver, then works off the stored events. (for BIL-P4, BIL-P9)
-- **BIL-160** A sweep asks Stripe for the events it lists as not delivered to a webhook endpoint, as far back as Stripe holds them (30 days), newest first, and stores each of an applied type (BIL-15) as BIL-13 does ([Stripe's recovery](https://docs.stripe.com/webhooks/process-undelivered-events)).
-  Every sweep reads the whole list again, because nothing records where one ended and Stripe goes on listing a message after it is worked off. (for BIL-P4)
+- **BIL-160** A sweep reads, newest first, every event Stripe lists as not delivered to a webhook endpoint, as far back as Stripe holds them (30 days), and stores each of an applied type (BIL-15) as BIL-13 does ([Stripe's recovery](https://docs.stripe.com/webhooks/process-undelivered-events)).
+  It reads them all again every time: Stripe goes on listing them. (for BIL-P4)
 - **BIL-161** A listed message that is stored already is left as it is, so one that also arrives at the webhook counts once. (for BIL-P4)
 - **BIL-162** A sweep asks for no further page of the list 2 minutes after it began, and reports the listing as cut off.
   Without it, a long list would leave no time to work any message off. (for BIL-P4, BIL-P9)
@@ -437,8 +438,8 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 
 - **BIL-97** A projection is guaranteed only to converge to Stripe's state at the next sync of it or of its Customer (BIL-23, BIL-57, BIL-81), because two reads can reach Stripe in the other order. (analysis)
   Until that sync, a membership may be shown as it was a moment earlier. (for BIL-P2)
-- **BIL-168** A sweep makes good only what Stripe lists (BIL-160) and it reaches (BIL-162): a message older than 30 days, one given up (BIL-88) and the oldest of a list too long to read in time are not made good by it. (analysis)
-  Then a membership is right again only with a later message about it or a refresh of its account. (for BIL-P4)
+- **BIL-168** A sweep does not make good a message older than 30 days, one given up (BIL-88), or the oldest of a list too long to read in time (BIL-162). (analysis)
+  Only a later message or a refresh of the account corrects the membership. (for BIL-P4)
 - **BIL-111** If a sync during `refreshAccount` fails, at Stripe or in the database, the failure's code is logged as a warning. (for BIL-P11)
 - **BIL-112** If a sync during `refreshAccount` fails, at Stripe or in the database, the view is returned from the projection as it stands. (for BIL-P6)
 
