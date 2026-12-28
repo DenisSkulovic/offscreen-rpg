@@ -53,10 +53,11 @@ test.each([
 );
 
 test.each(['NO_ANSWER', 'CONNECTION_LOST'])(
-  'DB-83 %s is unanswered, without a sqlstate',
+  'DB-80 DB-83 %s is unanswered, with its code and without a sqlstate',
   (code) => {
     expect(readDatabaseFailure(coded(code))).toStrictEqual({
       kind: 'unanswered',
+      code,
     });
   },
 );

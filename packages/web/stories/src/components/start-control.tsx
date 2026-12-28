@@ -5,7 +5,7 @@ import {
   ActionButton,
   Alert,
   AlertTitle,
-  ReadFailure,
+  FirstRead,
 } from '@offscreen/design-system';
 import { useOnline } from '../hooks/use-online';
 
@@ -40,19 +40,18 @@ export function StartControl({
           </AlertTitle>
         </Alert>
       )}
-      {online &&
-        !ready &&
-        (offer.isError ? (
-          <ReadFailure
-            title="A story cannot be started right now."
-            onRetry={offer.refetch}
-            retrying={offer.isFetching}
-          />
-        ) : (
+      {online && !ready && (
+        <FirstRead
+          failed={offer.isError}
+          title="A story cannot be started right now."
+          onRetry={offer.refetch}
+          retrying={offer.isFetching}
+        >
           <p className="text-sm text-muted-foreground">
             Checking whether a story can be started.
           </p>
-        ))}
+        </FirstRead>
+      )}
       <ActionButton
         type="submit"
         status={status}

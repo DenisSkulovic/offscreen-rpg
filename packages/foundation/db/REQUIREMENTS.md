@@ -149,7 +149,7 @@ Constrained by [no private content in ordinary telemetry](../../../docs/system/p
   Without it, a package could not tell a busy database from a wrong value. (for DB-P6)
 - **DB-71** When no connection can be had, free (DB-39) or new, when no answer comes (DB-10), or when a connection ends without one, the error carries `NO_CONNECTION`, `NO_ANSWER` or `CONNECTION_LOST` as its code.
   Without it, the API could not say that trying again later is right. (for DB-P6)
-- **DB-80** `readDatabaseFailure(error)` returns, for a database failure on the error or what it wraps, its kind, and the server's code as `sqlstate` where the server answered; for any other error, nothing.
+- **DB-80** `readDatabaseFailure(error)` returns, for a database failure on the error or what it wraps, its kind, the server's code as `sqlstate` where the server answered, and `NO_ANSWER` or `CONNECTION_LOST` as `code` where the error carries it (DB-71); for any other error, nothing.
   The kinds are `no_connection`, `lock_timeout`, `serialization`, `canceled`, `refused` and `unanswered`. (for DB-P6)
 - **DB-81** `no_connection`: none could be had, so nothing was sent.
   `lock_timeout`, `serialization`, `canceled`: SQLSTATE `55P03`, `40001`, `57014`.

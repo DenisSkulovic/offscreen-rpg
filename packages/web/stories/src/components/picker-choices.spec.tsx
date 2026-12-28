@@ -1,3 +1,4 @@
+import { Dialog } from '@offscreen/design-system';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
@@ -97,5 +98,33 @@ describe('PickerChoices', () => {
       'The things could not be refreshed.',
     );
     expect(button('Select')).toBeEnabled();
+  });
+
+  it('STW-60 STW-30 keeps "Try again" and its focus beside the items while they are read again', () => {
+    const choices = (failed: boolean) => (
+      <PickerChoices
+        label="Things"
+        read={{
+          ...catalogueRead(undefined, failed),
+          isFetching: !failed,
+        }}
+        wording={{
+          loading: 'Loading the things',
+          failed: 'The things could not be loaded.',
+          stale: 'The things could not be refreshed.',
+          empty: 'There are no things.',
+        }}
+        items={[item('a')]}
+        initialId={undefined}
+        onSelect={vi.fn()}
+      />
+    );
+    // Outside a window there is nothing for Select to close, and it is not pressed.
+    const { rerender } = render(<Dialog open>{choices(true)}</Dialog>);
+    const again = button('Try again');
+    again.focus();
+    rerender(<Dialog open>{choices(false)}</Dialog>);
+    expect(again).toHaveFocus();
+    expect(again).toHaveAttribute('aria-disabled', 'true');
   });
 });
