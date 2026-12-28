@@ -261,7 +261,8 @@ Constrained by [effect identity](../../docs/system/data-integrity.md#required-be
 Constrained by [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
 
 - **API-34** A success body carries only the fields of the route's public response schema; what else an operation returns, such as the kind of its result, is not sent. (for API-P3)
-- **API-35** Every response under `/api` carries `Cache-Control` with `no-store`; a route may add `private`. The one exception is API-111. (for API-P3)
+- **API-35** Every response under `/api` carries `Cache-Control` with `no-store`; a route may add `private`.
+  The one exception is API-111. (for API-P3)
 - **API-36** Every response carries `X-Content-Type-Options: nosniff`.
   Without it, one mistake in an answer would be enough to run somebody's text as a page of ours. (for API-P2)
 - **API-93** No response carries `X-Powered-By`. (no reason found)
@@ -269,8 +270,8 @@ Constrained by [what a response carries](../../docs/system/privacy-and-data-life
 - **API-37** No response carries CORS headers: the API serves only its own Web origin.
   Without it, a page at another address of our own domain could read a signed-in person's answers. (for API-P2)
 - **API-79** An illustration that is shown answers with its stored bytes and the content type that Story Play read ([SP-217](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)). (for API-P7)
-- **API-111** A shown illustration's `200` and `304` carry `Cache-Control: private, no-cache` and an `ETag` of the digest that Story Play read, not `no-store`. (for API-P3, API-P7)
-  Without it, a picture that the browser already has would be read from storage and sent again at every view.
+- **API-111** A shown illustration's `200` and `304` carry `Cache-Control: private, no-cache` and an `ETag` of the digest that Story Play read, not `no-store`.
+  Without it, a picture that the browser already has would be read from storage and sent again at every view. (for API-P3, API-P7)
 - **API-112** When `If-None-Match` names that tag, as HTTP compares it ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match)), the answer is `304` without the stored image being read. (for API-P7)
 - **API-113** A refused request for an illustration is checked and answered the same with `If-None-Match` as without it, with `no-store` and no `ETag`. (for API-P3)
 - **API-87** While the stored image cannot be read for now ([SP-240](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)), its route answers `503` `unavailable`, never `404`. (for API-P4)
