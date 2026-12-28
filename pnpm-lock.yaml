@@ -684,6 +684,9 @@ importers:
       '@offscreen/models':
         specifier: workspace:*
         version: link:../models
+      '@offscreen/observability':
+        specifier: workspace:*
+        version: link:../../foundation/observability
       '@offscreen/text-versioning':
         specifier: workspace:*
         version: link:../../foundation/text-versioning

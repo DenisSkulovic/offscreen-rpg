@@ -39,6 +39,7 @@ Consumers: `admin-web`, `authn-web`, `billing-web`, `library-web`, `stories-web`
 | `isOwnerRefusal`                | function | WH-23                                                          |
 | `retryTransientOnce`            | function | WH-27, WH-28                                                   |
 | `problemSchema`                 | schema   | WH-26                                                          |
+| `WRITE_DEADLINE_MS`             | constant | WH-14: the deadline of a command                               |
 | `keepStreamOpen`                | function | WH-1, WH-29 to WH-31, WH-34 to WH-36, WH-38                    |
 | `JsonParser`, from both entries | type     | WH-10: what a caller gives as a schema                         |
 
@@ -135,7 +136,7 @@ A browser reconnects a dropped `EventSource` itself. It gives up for good when t
 
 ### Public surface
 
-- **WH-24** `@offscreen/web-http` exports at runtime exactly `ApiError`, `isOwnerRefusal`, `keepStreamOpen`, `problemSchema`, `requestJson` and `retryTransientOnce`, and `@offscreen/web-http/server` exactly `ApiError` and `requestJson`. (for WH-P7)
+- **WH-24** `@offscreen/web-http` exports at runtime exactly `ApiError`, `isOwnerRefusal`, `keepStreamOpen`, `problemSchema`, `requestJson`, `retryTransientOnce` and `WRITE_DEADLINE_MS`, and `@offscreen/web-http/server` exactly `ApiError` and `requestJson`. (for WH-P7)
 
 ## Services
 

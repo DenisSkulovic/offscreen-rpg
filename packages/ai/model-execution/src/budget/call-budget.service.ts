@@ -23,11 +23,9 @@ import type {
   ModelCallResult,
   Row,
 } from '../record/model-call.types.js';
+import type { CallLogClient } from '../telemetry/call-log.client.js';
 import type { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
-import {
-  toReservationOutcome,
-  toSettlementWarning,
-} from './attempt-outcome.rules.js';
+import { toReservationOutcome } from './attempt-outcome.rules.js';
 
 /** The tries of a finance transaction that must not be left to a rerun (MEX-109). */
 const BUSY_TRIES = 5;
@@ -71,6 +69,7 @@ export class CallBudgetService {
     private readonly rows: ModelCallRepository,
     private readonly telemetry: CallTelemetryClient,
     private readonly texts: Pick<TextStoreService, 'isScopeErased' | 'putText'>,
+    private readonly log: CallLogClient,
   ) {}
 
   /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5, MEX-97). */
@@ -220,9 +219,7 @@ export class CallBudgetService {
    */
   async recordEffect(attemptId: string, effectId: string): Promise<void> {
     const dropped = () => {
-      console.error(
-        `model call: the early provider id of ${attemptId} was not recorded`,
-      );
+      this.log.earlyIdNotRecorded(attemptId);
     };
     await this.transaction((tx, fin) =>
       this.usage.settlement.recordEffect(tx, fin, { attemptId, effectId }),
@@ -246,7 +243,7 @@ export class CallBudgetService {
     );
     if (settled.kind === 'settled' && settled.warnings.length > 0) {
       const { attemptId, outcome } = settlement;
-      console.warn(toSettlementWarning(attemptId, outcome, settled.warnings));
+      this.log.settlementWarned(attemptId, outcome, settled.warnings);
     }
     return settled;
   }
@@ -380,9 +377,7 @@ export class CallBudgetService {
 
   /** The operation's allocation does not cover this route (MEX-99, MEX-100): a configuration fault, nothing is sent. */
   private failMisconfiguredRoute({ input }: Call): ModelCallResult {
-    console.error(
-      `model call: operation ${input.operationId} call ${String(input.ordinal)} configuration fault: the route ${input.route.source}/${input.route.provider}/${input.route.item} is not an allocation of its operation`,
-    );
+    this.log.routeNotAllocated(input);
     return { kind: 'failed', reason: 'model_failure' };
   }
 

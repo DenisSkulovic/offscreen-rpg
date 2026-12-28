@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { onTestFinished, test, vi } from 'vitest';
 import type { Server } from 'node:http';
+import type { Logger } from '@offscreen/observability';
 import { startTelemetry } from '@offscreen/observability/startup';
 import type { startTelemetry as StartTelemetry } from '@offscreen/observability/startup';
 import { status } from '../../test/fixtures/in-memory.js';
@@ -58,6 +59,7 @@ interface Scenario {
   readonly compose?: (
     log: RoleLog,
     ended: AttemptEnded,
+    logger: Pick<Logger, 'warn' | 'error'>,
   ) => void | Promise<void>;
   /** How the role starts; unset, it waits for `release`. */
   readonly start?: () => Promise<void>;
@@ -106,8 +108,20 @@ function host(scenario: Scenario = {}) {
       loaded.push(env);
       return config;
     },
-    createRole: async (_env, _settings, roleLog, ended) => {
-      await scenario.compose?.(roleLog, ended);
+    createRole: async (
+      _env,
+      _settings,
+      reports: {
+        readonly log: RoleLog;
+        readonly attemptEnded: AttemptEnded;
+        readonly logger: Pick<Logger, 'warn' | 'error'>;
+      },
+    ) => {
+      await scenario.compose?.(
+        reports.log,
+        reports.attemptEnded,
+        reports.logger,
+      );
       return role;
     },
     createTaskQueue: (given, logger) =>
@@ -523,6 +537,20 @@ test('WRK-36: declared role messages keep their text and others become worker di
     ['error', 'worker diagnostic'],
   ]);
   assert.doesNotMatch(h.log.lines.join(''), /secret-/);
+});
+
+test('WRK-90: the role is given the logger of the process', async () => {
+  printed();
+  const h = host({
+    compose: (_log, _ended, logger) => {
+      logger.warn({ attemptId: 'a-1' }, 'from the role');
+      throw new Error('stop here');
+    },
+  });
+  await h.run();
+  assert.deepEqual(levelsAndMessages(h.log.records().slice(1, -1)), [
+    ['warn', 'from the role'],
+  ]);
 });
 
 test('WRK-64: each attempt-end report is one record with exactly its fields, warn unless published', async () => {

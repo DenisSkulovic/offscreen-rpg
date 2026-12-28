@@ -35,7 +35,8 @@ export type ServerRequestOptions<T> = RequestOptions<T> & {
 };
 
 const GET_DEADLINE_MS = 10_000;
-const WRITE_DEADLINE_MS = 15_000;
+/** The deadline of a command, also for one that another client sends. */
+export const WRITE_DEADLINE_MS = 15_000;
 const RESPONSE_LIMIT_BYTES = 4 * 1024 * 1024;
 
 /** Where a call goes, with its validated header values. */

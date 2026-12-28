@@ -11,7 +11,11 @@ import { composeStoryPlayConfig } from '../../src/story-play-config.module.js';
 import { DEFAULT_RECOVERY_LIMITS } from '../../src/writing/recovery/recovery.rules.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import { createRecoveryActivities } from '../../src/worker/recovery.activities.js';
-import { configOver, routes } from '../fixtures/illustration-config.js';
+import {
+  configOver,
+  quietLogger,
+  routes,
+} from '../fixtures/illustration-config.js';
 
 const OPERATION = '00000000-0000-4000-8000-0000000000a1';
 const NOW = new Date('2026-06-01T01:00:00.000Z');
@@ -61,6 +65,7 @@ async function pass(
     routes,
     deployment: 'development',
     cacheBuiltinStorytellers: true,
+    logger: quietLogger,
     startAttempt: () => Promise.resolve(),
     notify: () => undefined,
     suppliers: given,

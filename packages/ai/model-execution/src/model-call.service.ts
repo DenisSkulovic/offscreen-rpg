@@ -18,7 +18,7 @@ import {
   isUnsent,
   toReservationKey,
   toAuthorizationRefusal,
-  toInputRefusalLog,
+  toInputRefusalMessage,
 } from './record/call.rules.js';
 import { CallTraceState } from './record/call-trace.state.js';
 import {
@@ -45,6 +45,7 @@ import {
 } from './settlement.rules.js';
 import { toCallInput, toCallObservation } from './steps/step.mapper.js';
 import type { StepSource } from './steps/step.types.js';
+import type { CallLogClient } from './telemetry/call-log.client.js';
 
 /** A call proven unsent is sent again at most this often within one step (MEX-81). */
 const MAX_UNSENT_RETRIES = 3;
@@ -62,6 +63,7 @@ export class ModelCallService {
       TextStoreService,
       'prepareText' | 'isScopeErased' | 'putText' | 'readText'
     >,
+    private readonly log: CallLogClient,
   ) {}
 
   /** MEX-1: the operation and ordinal identify the call, and running it again is its replay. */
@@ -185,7 +187,7 @@ export class ModelCallService {
     ) {
       return undefined;
     }
-    console.error(toInputRefusalLog(input, recorded));
+    this.log.inputRefused(input, toInputRefusalMessage(recorded));
     return { kind: 'failed', reason: 'model_failure' };
   }
 
@@ -396,7 +398,7 @@ export class ModelCallService {
     outcome: StepOutcome,
   ): Promise<ModelCallResult> {
     const { input, wire } = call;
-    this.warnOfSeveralIds(outcome);
+    this.warnOfSeveralIds(call, outcome);
     const charge = chargeFor(input.prices, input.quote(wire), outcome);
     const settled = await this.settle(call, {
       outcome,
@@ -469,12 +471,10 @@ export class ModelCallService {
     };
   }
 
-  private warnOfSeveralIds({ evidence }: StepOutcome): void {
-    const effectIds = evidence?.effectIds ?? [];
+  private warnOfSeveralIds(call: AuthorizedCall, sent: StepOutcome): void {
+    const effectIds = sent.evidence?.effectIds ?? [];
     if (effectIds.length > 1) {
-      console.warn(
-        `model call: the reply named several provider ids: ${effectIds.join(', ')}`,
-      );
+      this.log.severalProviderIds(call.input, call.usageAttemptId, effectIds);
     }
   }
 

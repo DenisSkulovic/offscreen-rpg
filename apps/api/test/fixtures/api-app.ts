@@ -48,7 +48,7 @@ export function authnOver(db: Database['db'], lookup?: Lookup): AuthnServices {
       githubClientId: 'test',
       githubClientSecret: 'test',
     },
-    { warn: () => undefined },
+    { warn: () => undefined, error: () => undefined },
   );
   if (lookup) {
     const sessions: {

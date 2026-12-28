@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { authOperation } from '../test/fixtures/auth-api';
 import { authClient } from './auth-client';
 
@@ -22,4 +22,38 @@ describe('authClient', () => {
     ]);
     expect(result.error?.status).toBe(403);
   });
+
+  it.each([
+    {
+      operation: 'sign-in/social' as const,
+      call: () => authClient.signIn.social({ provider: 'github' }),
+    },
+    {
+      // As the hook sends it: with the signal of its scope, which must not remove the deadline.
+      operation: 'sign-out' as const,
+      call: () =>
+        authClient.signOut({
+          fetchOptions: { signal: new AbortController().signal },
+        }),
+    },
+  ])(
+    'AW-38 a $operation that the server does not answer ends at the deadline of a command',
+    async ({ operation, call }) => {
+      const deadline = new AbortController();
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValue(deadline.signal);
+      const asked = authOperation(operation);
+      const pending = call();
+      pending.catch(() => undefined);
+      await vi.waitFor(() => {
+        expect(asked.sent).toHaveLength(1);
+      });
+
+      expect(timeout).toHaveBeenCalledWith(15_000);
+      deadline.abort(new DOMException('deadline', 'TimeoutError'));
+      await expect(pending).rejects.toMatchObject({ name: 'TimeoutError' });
+      timeout.mockRestore();
+    },
+  );
 });
