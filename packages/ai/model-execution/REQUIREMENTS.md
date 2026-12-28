@@ -217,8 +217,8 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-125** With no supplier, `reconcileCosts` does nothing.
   Without it, a process that has no supplier's key would fail at each pass. (for MEX-P10)
 - **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`.
-  When a write of the call's record fails, the error's cause has the database's message and code and none of the statement's values.
-  Without them nobody could tell what failed, and the values hold private text. (for MEX-P5, MEX-P8)
+  When a write of the call's record fails, the error's cause is that write's error from [db](../../foundation/db/REQUIREMENTS.md#errors), with the database's code and none of the statement's values (DB-67).
+  Without it nobody could tell what failed. (for MEX-P5, MEX-P8)
 
 **Agent steps.** For SP-58 and MEX-04.
 

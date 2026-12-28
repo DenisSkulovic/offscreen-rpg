@@ -46,7 +46,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------- |
 | `pnpm dev:setup`                                                                                                                       | command   | DEV-5, DEV-7, DEV-13, DEV-34                                                          |
 | `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status`                                                                                      | command   | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59                         |
-| `pnpm dev:db`, `pnpm dev:migrate`                                                                                                      | command   | DEV-3, DEV-9, DEV-10                                                                  |
+| `pnpm dev:db`, `pnpm dev:migrate`                                                                                                      | command   | DEV-3, DEV-9, DEV-10, DEV-66                                                          |
 | `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `temporal`, `objects`, `observability` and `phoenix` | command   | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59                                   |
 | `pnpm dev`                                                                                                                             | command   | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45                                                |
 | `pnpm dev:data query`, `map`, `connect`                                                                                                | command   | DEV-22 to DEV-25, DEV-38                                                              |
@@ -127,6 +127,8 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 - **DEV-9** When the database is empty, its first start creates two logins, one for changing the structure and one for the running applications.
   The second reads and writes rows and takes the next value of a sequence, sets none, and creates nothing, temporary tables included.
   Without it, a statement could work here that the release refuses. (for DEV-P5, DEV-P11)
+- **DEV-66** The database server writes to its log no line about a refused statement, as the release's does ([PG-18](../kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior)).
+  Without it, private text that the database refuses would be in the log. (for DEV-P11)
 - **DEV-10** Only `pnpm dev:migrate` changes the structure of the database ([schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes)). (inspection)
   Without it, starting an unfinished branch could change the data for good. (for DEV-P2)
 
