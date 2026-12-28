@@ -6,12 +6,19 @@ import {
 } from '@offscreen/story-play/schemas';
 import { z } from 'zod';
 
-export const numberParam = z.coerce.number().int().min(1);
+/** A passage's number, at most the largest that the database holds (API-14). */
+export const numberParam = z.coerce.number().int().min(1).max(2_147_483_647);
 /** A list's next page (API-90). */
 export const pageQuery = z.strictObject({
   cursor: z.string().min(1).max(512).optional(),
 });
 export type PageQuery = z.infer<typeof pageQuery>;
+/** The page mark of a list of passages is a passage number. */
+export const passagePageQuery = pageQuery.extend({
+  cursor: pageQuery.shape.cursor.refine(
+    (mark) => mark === undefined || numberParam.safeParse(mark).success,
+  ),
+});
 
 export const clientKeyParam = startInputSchema.shape.clientKey;
 export const offerQuery = z.strictObject({ mode: startInputSchema.shape.mode });
