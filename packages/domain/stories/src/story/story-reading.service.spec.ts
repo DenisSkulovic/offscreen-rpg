@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { scriptedDatabase } from '@offscreen/db/testing';
+import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import { must } from '../../test/fixtures/must.js';
 import { id, root, steps, storyId } from '../../test/fixtures/scripted.js';
-import { memberStorySchema } from '../schemas/stories.schema.js';
+import { story } from '../db/stories.table.js';
 import { encodeStoryCursor } from './list-cursor.rules.js';
 import { StoryReadingService } from './story-reading.service.js';
 import { StoryRepository } from './story.repository.js';
@@ -37,9 +37,6 @@ test('STY-28 STY-48 only the actor readable member rows; fallback title; DTO car
   assert.equal(result.kind, 'ok');
   assert.equal(result.nextCursor, undefined);
   assert.equal(must(result.items[1]).title, 'Untitled story');
-  for (const item of result.items) {
-    memberStorySchema.parse(item);
-  }
   assert.deepEqual(result.items[0], {
     storyId: id(1),
     title: 'Story 1',
@@ -84,6 +81,19 @@ test('STY-68 a page is 20 by default and at most 50, and a page exactly full at 
   }
 });
 
+test('STY-68 a cursor of 1 to 512 characters is read, and one outside that is refused before any query', async () => {
+  const untouched = scriptedDatabase();
+  const list = (cursor: string) =>
+    service.listForMember(untouched.db, { userId: 'u' }, { cursor });
+  for (const cursor of ['c', 'c'.repeat(512)]) {
+    assert.deepEqual(await list(cursor), { kind: 'invalid-cursor' });
+  }
+  for (const cursor of ['', 'c'.repeat(513)]) {
+    await assert.rejects(list(cursor));
+  }
+  assert.equal(untouched.statements.length, 0);
+});
+
 test('STY-63 a cursor of another actor or a malformed one is refused before any query', async () => {
   const untouched = scriptedDatabase();
   const foreign = encodeStoryCursor('other', { createdAt: at, storyId: id(1) });
@@ -102,7 +112,12 @@ test('STY-63 a cursor of another actor or a malformed one is refused before any 
 
 test('STY-47 STY-68 limit is bounded, unknown input keys and a malformed actor are refused before any query', async () => {
   const untouched = scriptedDatabase();
-  for (const input of [{ limit: 51 }, { limit: 0 }, { userId: 'x' }]) {
+  for (const input of [
+    { limit: 51 },
+    { limit: 0 },
+    { limit: 1.5 },
+    { userId: 'x' },
+  ]) {
     await assert.rejects(
       service.listForMember(untouched.db, { userId: 'u' }, input),
     );
@@ -111,38 +126,46 @@ test('STY-47 STY-68 limit is bounded, unknown input keys and a malformed actor a
   assert.equal(untouched.statements.length, 0);
 });
 
-/** The one query of a story's own row. */
-const ofStory = (answer: Record<string, unknown>[]) =>
-  scriptedDatabase([{ statement: 'from "story"', values: [id(1)], answer }]);
+/** The one query of a story's own row, or of no story. */
+const ofStory = (stored?: Record<string, unknown>) =>
+  scriptedDatabase([
+    {
+      statement: 'from "story"',
+      values: [id(1)],
+      answer: storedRows(
+        stored === undefined ? [] : [storedRow(story, stored)],
+      ),
+    },
+  ]);
 
 test('STY-6 the title of a story, the fallback for a blank one, and nothing for a missing story', async () => {
-  const title = async (answer: Record<string, unknown>[]) =>
-    service.readTitle(ofStory(answer).db, id(1));
-  assert.equal(await title([{ title: 'A lighthouse' }]), 'A lighthouse');
-  assert.equal(await title([{ title: '   ' }]), 'Untitled story');
-  assert.equal(await title([]), undefined);
+  const title = async (stored?: Record<string, unknown>) =>
+    service.readTitle(ofStory(stored).db, id(1));
+  assert.equal(await title({ title: 'A lighthouse' }), 'A lighthouse');
+  assert.equal(await title({ title: '   ' }), 'Untitled story');
+  assert.equal(await title(), undefined);
 });
 
 test('STY-7 the Library id of a story, and nothing for a missing story, without a lock', async () => {
-  const libraryId = async (answer: Record<string, unknown>[]) => {
-    const { db, statements } = ofStory(answer);
+  const libraryId = async (stored?: Record<string, unknown>) => {
+    const { db, statements } = ofStory(stored);
     const found = await service.readLibraryId(db, id(1));
     assert.deepEqual(steps(statements), ['select story']);
     return found;
   };
-  assert.equal(await libraryId([{ libraryId: id(2) }]), id(2));
-  assert.equal(await libraryId([]), undefined);
+  assert.equal(await libraryId({ managed_collection_id: id(2) }), id(2));
+  assert.equal(await libraryId(), undefined);
 });
 
 test('STY-7 the current configuration revision of a story, and nothing for a missing story, without a lock', async () => {
-  const revision = async (answer: Record<string, unknown>[]) => {
-    const { db, statements } = ofStory(answer);
+  const revision = async (stored?: Record<string, unknown>) => {
+    const { db, statements } = ofStory(stored);
     const found = await service.readConfigurationRevision(db, id(1));
     assert.deepEqual(steps(statements), ['select story']);
     return found;
   };
-  assert.equal(await revision([{ revision: 3 }]), 3);
-  assert.equal(await revision([]), undefined);
+  assert.equal(await revision({ current_configuration_revision: 3 }), 3);
+  assert.equal(await revision(), undefined);
 });
 
 test('STY-41 the story root is locked for no key update, and a missing story locks nothing', async () => {
