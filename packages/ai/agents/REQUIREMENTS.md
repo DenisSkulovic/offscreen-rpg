@@ -243,7 +243,7 @@ Constrained by [trust boundaries](../../../docs/system/security-boundaries.md#tr
   Nothing is wrapped around the input and nothing in it is changed. (for AGT-P7)
 - **AGT-102** After the input stand all responses and tool messages that the turn has accepted, in their order.
   None is dropped, summarized or shortened, and nothing in them is changed but what AGT-181 and AGT-182 say. (for AGT-P7)
-- **AGT-181** When a batch joins the context, a call id in it that repeats an earlier one of the task or of the batch is replaced, in the call and in its result, by an id that the task has not used.
+- **AGT-181** When a batch joins the context, a call id that repeats an earlier one of the task or the batch is replaced, in the call and its result, by one that the task has not used.
   Without it, the supplier could match a result to the wrong call, or refuse the next step. (for AGT-P6, AGT-P7)
 - **AGT-182** In a batch refused as a whole, the name of a tool that the definition does not have is replaced by `unknown`, in the call and in its result, and nothing else that is sent holds it.
   Without it, the supplier could refuse the next step, because it takes only names of a certain form. (for AGT-P7, AGT-P8)
