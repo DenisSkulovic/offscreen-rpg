@@ -415,7 +415,6 @@ async function dueEstimate(): Promise<string> {
 
 test('USG-279 a correction that would fill the platform’s total is refused, the estimate stands and another account still books', async () => {
   const attemptId = await dueEstimate();
-  const other = await dueEstimate();
   const before = await meterTotals();
 
   // All but the largest amount a total holds, in whole dollars.
@@ -439,9 +438,12 @@ test('USG-279 a correction that would fill the platform’s total is refused, th
   );
   // Still an estimate with a read due, so it is put off and ended as any unread one (USG-75).
   assert.ok((await claim(100)).includes(attemptId));
+  // An account that comes after it still opens, reserves and settles.
+  const other = await dueEstimate();
   assert.equal((await correct(other, '0.0003')).kind, 'corrected');
 });
 
+// Keep it last: it leaves the shared platform total far above its limit, so no later case could open.
 test('USG-279 USG-181 a correction below the bound, far above the estimate, is booked in full', async () => {
   const attemptId = await dueEstimate();
 
