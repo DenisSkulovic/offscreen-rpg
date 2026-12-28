@@ -48,3 +48,16 @@ export const RETRY_AFTER_SECONDS: Partial<Record<RefusalCode, number>> = {
 export function isRefusalCode(value: unknown): value is RefusalCode {
   return typeof value === 'string' && Object.hasOwn(REFUSAL_STATUS, value);
 }
+
+/** AuthN's refusals of a sign-out for its tag, under the codes of every other route (API-100). */
+const SIGN_OUT_TAG_CODES: Partial<Record<string, RefusalCode>> = {
+  OWNER_TAG_MISSING: 'web_owner_required',
+  OWNER_TAG_MALFORMED: 'web_owner_malformed',
+  OWNER_TAG_CHANGED: 'web_owner_changed',
+};
+
+export function signOutTagRefusal(code: unknown): RefusalCode | undefined {
+  return typeof code === 'string' && Object.hasOwn(SIGN_OUT_TAG_CODES, code)
+    ? SIGN_OUT_TAG_CODES[code]
+    : undefined;
+}

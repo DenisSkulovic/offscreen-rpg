@@ -2,6 +2,7 @@
 // for an unavailable store, the sanitized 500 of the raw mount and the drain of a callback. What the
 // authn instance itself guarantees is tested in packages/platform/authn. GitHub is a stand-in on the
 // global fetch.
+import { z } from 'zod';
 import assert from 'node:assert/strict';
 import { Console } from 'node:console';
 import { randomBytes } from 'node:crypto';
@@ -183,8 +184,17 @@ async function signIn(identity: Identity, jar = new Jar()) {
 
 const me = (jar: Jar) =>
   fetch(`${base}/api/me`, { headers: { cookie: jar.header() } });
-const signOut = (jar: Jar) =>
-  post('/api/auth/sign-out', {}, { cookie: jar.header() });
+/** As the page of the jar's session does: with the tag that `/api/me` gave it (API-100). */
+const signOut = async (jar: Jar) => {
+  const { ownerTag } = z
+    .object({ ownerTag: z.string() })
+    .parse(await (await me(jar)).json());
+  return post(
+    '/api/auth/sign-out',
+    {},
+    { cookie: jar.header(), 'x-offscreen-owner': ownerTag },
+  );
+};
 const count = async (query: string) =>
   Number((await rows(inspect, query))[0]?.n);
 const users = (email: string) =>
