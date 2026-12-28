@@ -58,12 +58,8 @@ test('AGT-10 a call id and an input are bounded in UTF-8 bytes, at the last acce
   assert.equal(refusal(input(`${'é'.repeat(6)}a`), bound), 'invalid-proposal');
 });
 
-test('AGT-11 a repeated call id is refused, whether in the batch or already proposed', () => {
-  assert.equal(refusal([read('c1'), read('c1')]), 'call-id-repeated');
-  assert.equal(
-    refusal([read('c2'), read('c1')], { seenCallIds: new Set(['c1']) }),
-    'call-id-repeated',
-  );
+test('AGT-11 a repeated call id refuses nothing', () => {
+  assert.equal(refusal([read('c1'), read('c1')]), undefined);
 });
 
 test('AGT-9 only a tool offered in the step may be called, also by an inherited name', () => {
@@ -72,12 +68,8 @@ test('AGT-9 only a tool offered in the step may be called, also by an inherited 
   }
 });
 
-test('AGT-180 a call where no tool was offered is an invalid proposal, also with a used id', () => {
+test('AGT-180 a call where no tool was offered is an invalid proposal', () => {
   assert.equal(refusal([read('c1')], { exposure: [] }), 'invalid-proposal');
-  assert.equal(
-    refusal([read('c1')], { exposure: [], seenCallIds: new Set(['c1']) }),
-    'invalid-proposal',
-  );
 });
 
 test('AGT-12 as many calls as the per-step limit are admitted and one more is too many', () => {
@@ -91,8 +83,7 @@ test('AGT-12 as many calls as there are attempts left are admitted and one more 
   assert.equal(refusal(two, { attemptsLeft: 1 }), 'tool-limit');
 });
 
-test('AGT-9 AGT-11 AGT-12 a batch with a wrong call is told of that first, not that it is too large', () => {
-  assert.equal(refusal([read('a'), read('a'), read('b')]), 'call-id-repeated');
+test('AGT-9 AGT-12 a batch with a wrong call is told of that first, not that it is too large', () => {
   assert.equal(
     refusal([read('a'), read('b'), call('c', 'other')]),
     'tool-not-offered',

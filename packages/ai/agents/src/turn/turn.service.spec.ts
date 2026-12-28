@@ -362,34 +362,62 @@ test('AGT-10 a structurally invalid batch ends with invalid-proposal and runs no
   }
 });
 
-test('AGT-11 a call id repeated in the batch or the task runs no call of the batch, and each call is told which is wrong', async () => {
-  const inBatch = await run({
-    generate: [proposals([read('c1'), read('c1')]), answer('done')],
-  });
-  assert.equal(inBatch.outcome.code, 'ok');
-  assert.equal(inBatch.log.invoke.length, 0);
-  const inTask = await run({
+test('AGT-11 AGT-94 a call whose id was used before runs like any other, under an effect key of its own, and the model is told of no mistake', async () => {
+  const r = await run({
     generate: [
       proposals([read('c1')]),
       proposals([read('c2'), read('c1')]),
       answer('done'),
     ],
-    invoke: [ok()],
+    invoke: [ok({ n: 1 }), ok({ n: 2 }), ok({ n: 3 })],
   });
-  assert.equal(inTask.outcome.code, 'ok');
-  assert.equal(inTask.log.invoke.length, 1);
-  for (const request of [
-    at(inBatch.log.generate, 1),
-    at(inTask.log.generate, 2),
-  ]) {
-    const results = outputs(request).map(errorValue);
-    assert.equal(results.length, 2);
-    for (const { code, detail } of results) {
-      assert.equal(code, 'call-id-repeated');
-      assert.match(detail, /call 2\b/);
-      assert.doesNotMatch(detail, /call 1\b/);
-    }
-  }
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(
+    r.log.invoke.map((c) => [c.toolCallId, c.effectKey]),
+    [
+      ['c1', 'turn-1:e0'],
+      ['c2', 'turn-1:e1'],
+      ['c1', 'turn-1:e2'],
+    ],
+  );
+  // Each result is that of its own call, not of the earlier one under the same id.
+  assert.deepEqual(
+    outputs(at(r.log.generate, 2)).map((o): unknown => Reflect.get(o, 'value')),
+    [{ n: 2 }, { n: 3 }],
+  );
+  assert.equal(r.outcome.usage.toolAttempts, 3);
+});
+
+test('AGT-11 AGT-181 the same id twice in one batch runs both calls, and each result stands under the id of its call', async () => {
+  const r = await run({
+    generate: [proposals([read('c1', 'A'), read('c1', 'B')]), answer('done')],
+    invoke: [ok({ n: 1 }), ok({ n: 2 })],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  assert.equal(r.log.invoke.length, 2);
+  const second = at(r.log.generate, 1);
+  const { calls, results } = labels(second);
+  assert.deepEqual(results, calls);
+  assert.deepEqual(calls[0], ['c1', 'read_doc']);
+  assert.notEqual(calls[1]?.[0], 'c1');
+  assert.deepEqual(
+    outputs(second).map((o): unknown => Reflect.get(o, 'value')),
+    [{ n: 1 }, { n: 2 }],
+  );
+});
+
+test('AGT-68 AGT-181 a replaced id is the same whenever the same answers are given', async () => {
+  const setup: Setup = {
+    generate: [
+      proposals([read('c1')]),
+      proposals([read('c1'), read('c1')]),
+      answer('done'),
+    ],
+    invoke: [ok(), ok(), ok()],
+  };
+  const first = await run(setup);
+  const again = await run(setup);
+  assert.deepEqual(again.log.generate, first.log.generate);
 });
 
 test('AGT-187 a call id of a batch refused for a limit counts as used', async () => {
@@ -399,13 +427,12 @@ test('AGT-187 a call id of a batch refused for a limit counts as used', async ()
       proposals([read('c3')]),
       answer('done'),
     ],
+    invoke: [ok()],
   });
   assert.equal(r.outcome.code, 'ok');
-  assert.equal(r.log.invoke.length, 0);
-  assert.equal(
-    errorValue(at(outputs(at(r.log.generate, 2)), 0)).code,
-    'call-id-repeated',
-  );
+  assert.equal(r.log.invoke.length, 1);
+  const ids = labels(at(r.log.generate, 2)).calls.map(([id]) => id);
+  assert.notEqual(ids[0], 'c3');
 });
 
 /** Every id of the calls and of the results that a request holds, in order. */
@@ -424,7 +451,7 @@ const idsIn = (
 test('AGT-181 every call in the context has an id of its own, and its result has the same', async () => {
   const r = await run({
     admitted: { maxSteps: 6 },
-    limits: { maxSteps: 6, maxToolCalls: 4 },
+    limits: { maxSteps: 6, maxToolCalls: 6 },
     generate: [
       proposals([read('c1')]),
       proposals([read('c2'), read('c1')]),
@@ -432,9 +459,10 @@ test('AGT-181 every call in the context has an id of its own, and its result has
       proposals([read('c3'), read('c3')]),
       answer('done'),
     ],
-    invoke: [ok()],
+    invoke: Array.from({ length: 6 }, () => ok()),
   });
   assert.equal(r.outcome.code, 'ok');
+  assert.equal(r.log.invoke.length, 6);
   const last = at(r.log.generate, 4);
   const ids = idsIn(last, 'tool-call');
   assert.equal(new Set(ids).size, 6);
@@ -453,7 +481,7 @@ test('AGT-181 AGT-187 an id that replaced another is used too, and never meets o
   };
   const r = await run({
     admitted: { maxSteps: 6 },
-    limits: { maxSteps: 6, maxToolCalls: 4 },
+    limits: { maxSteps: 6, maxToolCalls: 5 },
     generate: [
       proposals([read('c1')]),
       proposals([read('c1')]),
@@ -467,10 +495,10 @@ test('AGT-181 AGT-187 an id that replaced another is used too, and never meets o
       },
       answer('done'),
     ],
-    invoke: [ok()],
+    invoke: Array.from({ length: 5 }, () => ok()),
   });
   assert.equal(r.outcome.code, 'ok');
-  assert.equal(r.log.invoke.length, 1);
+  assert.equal(r.log.invoke.length, 5);
   const last = at(r.log.generate, 4);
   const ids = idsIn(last, 'tool-call');
   assert.equal(new Set(ids).size, 5);
@@ -537,29 +565,26 @@ test('AGT-23 AGT-181 AGT-182 a call that gets a new id and name keeps its input 
 });
 
 test('AGT-183 AGT-33 a model that repeats its mistake for ever ends at the step limit, and uses no tool attempt', async () => {
-  const mistakes = [
-    () => proposals([call('c1', 'made_up')]),
-    () => proposals([call('c1', 'submit'), call('c1', 'submit')]),
-  ];
-  for (const mistake of mistakes) {
-    const r = await run({
-      ...SUBMITTING,
-      admitted: { submissionAttempts: 2 },
-      generate: Array.from({ length: 5 }, () => mistake),
-    });
-    assert.equal(r.outcome.code, 'step-limit');
-    assert.deepEqual(portCalls(r), [4, 0]);
-    assert.deepEqual(
-      r.log.generate.map((g) => g.finalOnly),
-      [false, false, true, true],
-    );
-    assert.deepEqual(r.outcome.usage, {
-      steps: 4,
-      toolAttempts: 0,
-      inputTokens: 40,
-      outputTokens: 20,
-    });
-  }
+  const r = await run({
+    ...SUBMITTING,
+    admitted: { submissionAttempts: 2 },
+    generate: Array.from(
+      { length: 5 },
+      () => () => proposals([call('c1', 'made_up')]),
+    ),
+  });
+  assert.equal(r.outcome.code, 'step-limit');
+  assert.deepEqual(portCalls(r), [4, 0]);
+  assert.deepEqual(
+    r.log.generate.map((g) => g.finalOnly),
+    [false, false, true, true],
+  );
+  assert.deepEqual(r.outcome.usage, {
+    steps: 4,
+    toolAttempts: 0,
+    inputTokens: 40,
+    outputTokens: 20,
+  });
 });
 
 test('AGT-12 a batch that would pass the tool-attempt limit runs nothing, names what is left and the turn goes on', async () => {
@@ -1436,7 +1461,7 @@ test('AGT-12 AGT-80 each call of an oversized batch is told to the port', async 
   assert.equal(r.outcome.code, 'ok');
 });
 
-test('AGT-80 AGT-9 AGT-11 each call of a batch with a wrong name or a used id is told to the port', async () => {
+test('AGT-80 AGT-9 AGT-11 each call of a batch with a wrong name is told to the port, and a used id is told to nobody', async () => {
   const r = await refusals({
     generate: [
       proposals([read('c1')]),
@@ -1444,13 +1469,12 @@ test('AGT-80 AGT-9 AGT-11 each call of a batch with a wrong name or a used id is
       proposals([read('c1')]),
       answer('done'),
     ],
-    invoke: [ok()],
+    invoke: [ok(), ok()],
   });
   assert.equal(r.outcome.code, 'ok');
   assert.deepEqual(r.told, [
     [1, 'read_doc', 'tool-not-offered'],
     [2, 'made_up', 'tool-not-offered'],
-    [1, 'read_doc', 'call-id-repeated'],
   ]);
 });
 
