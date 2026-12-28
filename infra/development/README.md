@@ -71,7 +71,7 @@ Shell variables win over the env file, so a launcher must neutralize ambient `CO
 
 ## Host identity (`.offscreen-dev-runtime/host-tls/`, ignored)
 
-`cert.pem` (self-signed, 365 days, `127.0.0.1`), `key.pem` (mode `0600`) and an empty `trust-empty/`, created exclusively by setup or `host-identity`; never adopted or replaced by a normal launch. The API receives only the two derived paths; the Web dev server only trusts `cert.pem` and never sees the key. After expiry: stop hosts and run `bash scripts/dev.sh host-identity`, which replaces the certificate and key. After loss of a file: stop hosts, preserve the old directory privately and run the same command. No global CA, no shared certificate between checkouts.
+`cert.pem` (self-signed, 365 days, `127.0.0.1`), `key.pem` (mode `0600`) and an empty `trust-empty/`, created exclusively by setup or `host-identity`; never adopted or replaced by a normal launch. The API receives only the two derived paths; the Web dev server only trusts `cert.pem` and never sees the key. After expiry, or where the key does not match the certificate: stop hosts and run `bash scripts/dev.sh host-identity`, which replaces the certificate and key. After loss of a file: stop hosts, preserve the old directory privately and run the same command. No global CA, no shared certificate between checkouts.
 
 ## Looking at the data
 

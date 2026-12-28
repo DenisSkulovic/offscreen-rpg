@@ -82,7 +82,7 @@ The checkout's API certificate is valid for 365 days. When it has expired, the c
 bash scripts/dev.sh host-identity
 ```
 
-It replaces the certificate and its key and nothing else; a certificate that has not expired is kept. Never copy the key to another checkout.
+The same command repairs a key that does not match the certificate. It replaces the two files and nothing else; a matching pair that has not expired is kept. Never copy the key to another checkout.
 
 ## Result
 
