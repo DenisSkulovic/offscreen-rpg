@@ -17,7 +17,12 @@ import {
   type StoryWorkflowClient,
 } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
-import { Client, Connection } from '@temporalio/client';
+import {
+  Client,
+  Connection,
+  defaultGrpcRetryOptions,
+  makeGrpcRetryInterceptor,
+} from '@temporalio/client';
 import {
   readInspectionConfig,
   readPreviewSubscriberUrl,
@@ -40,6 +45,11 @@ const START_DEADLINE_MS = 2_000;
 const REACH_DEADLINE_MS = 5_000;
 /** Policy (API-110): the longest wait between two tries to connect; gRPC's own is 2 minutes. */
 const RECONNECT_WAIT_MS = 5_000;
+/**
+ * Policy (API-33, API-108): the longest pause before a call is tried again. A deadline does not cut
+ * a pause, and the SDK's own grow to 5 s and take no setting.
+ */
+const RETRY_WAIT_MS = 1_000;
 
 /**
  * All the API asks of Temporal. The Workflow client stays behind it, so that every call has a
@@ -136,6 +146,8 @@ export class StoryRuntimeService {
       address,
       connectTimeout: REACH_DEADLINE_MS,
       channelArgs: { 'grpc.max_reconnect_backoff_ms': RECONNECT_WAIT_MS },
+      // In place of the SDK's own retry, which these replace.
+      interceptors: [this.retryWithShortPauses()],
     });
     const client = new Client({
       connection,
@@ -145,6 +157,16 @@ export class StoryRuntimeService {
     });
     const workflows = createStoryWorkflowClient(client, taskQueue);
     return { objects, temporal: this.holdCalls(connection, workflows) };
+  }
+
+  /** The SDK's retry, with what it tries again and how often, and no pause over the limit. */
+  private retryWithShortPauses() {
+    const options = defaultGrpcRetryOptions();
+    return makeGrpcRetryInterceptor({
+      ...options,
+      delayFunction: (attempt, status) =>
+        Math.min(RETRY_WAIT_MS, options.delayFunction(attempt, status)),
+    });
   }
 
   private holdCalls(
@@ -168,7 +190,11 @@ export class StoryRuntimeService {
         start(() => workflows.startAttempt(attemptId)),
       startIllustration: (job) => start(() => workflows.startIllustration(job)),
       close: async () => {
-        await Promise.allSettled([look, ...inFlight]);
+        await look;
+        // Again while there are any: a start may begin while this waits.
+        while (inFlight.size > 0) {
+          await Promise.allSettled(inFlight);
+        }
         await connection.close();
       },
     };
