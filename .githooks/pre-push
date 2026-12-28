@@ -34,10 +34,9 @@ step() {
   name=$1
   shift
   start=$(date +%s)
-  "$@" || {
-    echo "pre-push: $name failed" >&2
-    return 1
-  }
+  echo "pre-push: $name"
+  # A plain call: behind `||`, `&&` or `if`, a function goes on after a command that fails.
+  "$@"
   echo "pre-push: $name took $(($(date +%s) - start)) s"
 }
 structure_gate() {
@@ -83,12 +82,14 @@ step 'lockfile' pnpm -s install --frozen-lockfile --lockfile-only --prefer-offli
 # nothing. The first one's report waits in a file of this checkout's Git folder, written anew each time.
 report=$(git rev-parse --git-path pre-push-structure.log)
 step 'structure gate' structure_gate >"$report" 2>&1 &
-documents=0
-step 'documentation' pnpm -s docs:check || documents=1
-structure=0
-wait "$!" || structure=1
+gate_job=$!
+step 'documentation' pnpm -s docs:check &
+documents_job=$!
+failed=0
+wait "$documents_job" || failed=1
+wait "$gate_job" || failed=1
 cat "$report"
-[ "$structure$documents" = 00 ] || exit 1
+[ "$failed" = 0 ] || exit 1
 step 'formatting' formatting
 step 'build' turbo build --concurrency=4
 step 'types and lint' turbo typecheck typecheck:root lint lint:root --concurrency=2
