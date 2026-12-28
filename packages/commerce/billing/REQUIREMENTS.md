@@ -440,9 +440,11 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
   Until that sync, a membership may be shown as it was a moment earlier. (for BIL-P2)
 - **BIL-168** A sweep does not make good a message older than 30 days, given up (BIL-88), beyond a cut-off list (BIL-162), or confirmed and then lost in a database restore; for a disabled endpoint this [is not known](#for-the-tech-lead-to-find-out). (analysis)
   Only a later message or asking Stripe (BIL-23, BIL-57) corrects the membership. (for BIL-P4)
-- **BIL-111** If a sync or the settling of the checkout during `refreshAccount` fails at Stripe, the failure's code is logged as a warning. (for BIL-P11)
-- **BIL-112** If Stripe does not give the Customer's subscriptions during `refreshAccount`, the view is returned from the projection as it stands and says that it is unconfirmed. (for BIL-P6)
-- **BIL-169** Every other view says that it is not unconfirmed: that of `readBilling`, and that of a `refreshAccount` which got the subscriptions or did not have to ask Stripe (BIL-107, BIL-108).
+- **BIL-111** If a sync or the settling of the checkout during `refreshAccount` fails, at Stripe or elsewhere, the failure's code is logged as a warning.
+  Without it, a wrong Price ID or a lost database would show only as a request that failed. (for BIL-P11)
+- **BIL-112** If a failure of Stripe stops `refreshAccount` while it syncs the Customer's subscriptions or settles the checkout, the view is returned from the projection as it stands and says that it is unconfirmed.
+  Without it, somebody who has just paid could read that they are no member. (for BIL-P6)
+- **BIL-169** Every other view says that it is not unconfirmed: that of `readBilling`, and of a `refreshAccount` that did not have to ask Stripe (BIL-107, BIL-108), or that got and synced the subscriptions and finished any settling, whatever it answered.
   Without it, a page would say after an ordinary visit that something could not be confirmed. (for BIL-P6)
 - **BIL-170** If a failure during `refreshAccount` is not Stripe's, such as one of the database, `refreshAccount` throws it.
   Without it, a fault of our own would pass for an answer that Stripe did not give. (for BIL-P11)
