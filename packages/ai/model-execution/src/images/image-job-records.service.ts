@@ -68,6 +68,18 @@ export class ImageJobRecordsService {
     return this.jobs.listPending(consumer, limit);
   }
 
+  /** Declared for its specification tests; nothing is built. */
+  startPending(
+    _consumer: string,
+    _pass: { readonly rows: number; readonly signal: AbortSignal },
+    _start: (job: {
+      readonly jobId: string;
+      readonly subject: string;
+    }) => Promise<void>,
+  ): Promise<void> {
+    return Promise.reject(new Error('not built'));
+  }
+
   /** MEX-47: queues the listed jobs that reached the provider, in the consumer's own transaction. */
   async queueDisposals(tx: Tx, jobIds: readonly string[]): Promise<void> {
     if (jobIds.length === 0) {

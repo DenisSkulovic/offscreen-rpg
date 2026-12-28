@@ -9,6 +9,7 @@ import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { fakeUsage } from '@offscreen/usage/testing';
 import { test } from 'vitest';
 import { consumerOf } from '../fixtures/image-job.js';
+import { createRequire } from 'node:module';
 
 test('MEX-22 MEX-170 MEX-171 the main entry exports the services of funded calls and the image job; ./db exports the tables', () => {
   assert.deepEqual(Object.keys(main).sort(), [
@@ -54,6 +55,7 @@ test('MEX-22 MEX-172 the services of funded calls are calls, their budget, recon
     'quote',
     'open',
     'listPending',
+    'startPending',
     'queueDisposals',
     'read',
   ]);
@@ -91,4 +93,20 @@ test('MEX-45 MEX-183 the failure reasons a job row accepts are the ones the requ
     [...db.modelImageJob.failure.enumValues].sort(),
     listed.sort(),
   );
+});
+
+const entry = (name: string): object => {
+  const loaded: unknown = createRequire(import.meta.url)(
+    `@offscreen/model-execution/${name}`,
+  );
+  assert.ok(typeof loaded === 'object' && loaded !== null);
+  return loaded;
+};
+
+test('MEX-205 ./workflows exports the image job’s Workflow alone, and ./worker its Activities and its start', () => {
+  assert.deepEqual(Object.keys(entry('workflows')), ['imageJobWorkflow']);
+  assert.deepEqual(Object.keys(entry('worker')).sort(), [
+    'ImageJobWorkflowClient',
+    'createImageJobActivities',
+  ]);
 });
