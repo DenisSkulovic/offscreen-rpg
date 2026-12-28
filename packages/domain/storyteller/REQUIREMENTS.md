@@ -52,7 +52,7 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 | `changes`: `save`, `restore`                                                   | methods  | STL-11, STL-12, STL-34, STL-75                   |
 | `changes`: `setMember`, `removeMember`, `setArchived`, `setVisibility`         | methods  | STL-14, STL-15, STL-17                           |
 | `pins`: `requireSelectable`, `findDefault`                                     | methods  | STL-19, STL-20, STL-67                           |
-| `pins`: `readRevision`, `readNames`, `findPin`                                 | methods  | STL-5, STL-21, STL-74                            |
+| `pins`: `readRevision`, `readNames`, `findPin`                                 | methods  | STL-5, STL-21                                    |
 | `builtins`: `publish`, `setArchived`                                           | methods  | STL-22 to STL-26, STL-28, STL-69, STL-71, STL-90 |
 | `builtins`: `readRelease`, `resolveRelease`; `builtinReleaseDigest`            | methods  | STL-23, STL-27                                   |
 | `builtinManifestSchema`                                                        | schema   | STL-25                                           |
