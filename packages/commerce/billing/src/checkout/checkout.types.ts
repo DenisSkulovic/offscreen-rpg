@@ -34,11 +34,6 @@ export interface AppliedSession {
   readonly outcome: SyncOutcome;
 }
 
-/** What a resumed Customer create came to, when it is not an answer to the account yet. */
-export interface UnsettledCustomer {
-  readonly kind: 'abandoned' | 'awaiting_search';
-}
-
 /** A session that Stripe ended, or no longer has. */
 export interface ExpiredSession {
   readonly kind: 'expired';

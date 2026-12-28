@@ -16,7 +16,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-/** Which Stripe create an operation sends, with its exact parameters (BIL-45, BIL-55). */
+/** Which Stripe create an operation sends, with its exact parameters (BIL-55). Only a checkout makes one; `customer` rows are old. */
 export type OperationRequest =
   | { readonly customer: Stripe.CustomerCreateParams }
   | { readonly checkout: Stripe.Checkout.SessionCreateParams };
@@ -40,7 +40,7 @@ export const billingCustomer = pgTable(
 
 /**
  * One Stripe mutation whose outcome can be lost, committed with its key and exact request
- * before it is sent (BIL-45, BIL-55). At most one in flight per account and kind (BIL-7).
+ * before it is sent (BIL-55). At most one in flight per account and kind (BIL-7).
  */
 export const billingOperation = pgTable(
   'billing_operation',
@@ -57,7 +57,7 @@ export const billingOperation = pgTable(
     stripeObjectId: text('stripe_object_id'),
     url: text('url'),
     expiresAt: ts('expires_at'),
-    /** Stripe's code for a failed operation; `api_error` on a pending one means its key holds a saved server error (BIL-46). */
+    /** Stripe's code for a failed operation. */
     errorCode: text('error_code'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),

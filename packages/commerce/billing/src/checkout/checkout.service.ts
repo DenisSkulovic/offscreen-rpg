@@ -6,6 +6,7 @@ import type { OperationRequest } from '../db/tables/billing.table.js';
 import type { ProjectionService } from '../projection/projection.service.js';
 import {
   isMissing,
+  isSavedServerError,
   stripeFailure,
   toFailure,
 } from '../stripe/stripe-error.rules.js';
@@ -22,6 +23,7 @@ import {
   toReturnedUrl,
 } from './checkout.rules.js';
 import type { SessionReading } from './checkout.rules.js';
+import { hasEnded } from '../projection/projection.rules.js';
 import type { SyncOutcome } from '../projection/projection.types.js';
 import { ALREADY_SUBSCRIBED } from './checkout.types.js';
 import type {
@@ -30,22 +32,15 @@ import type {
   CheckoutResult,
   CustomerResult,
   ExpiredSession,
-  Kind,
   Operation,
   PortalResult,
-  UnsettledCustomer,
 } from './checkout.types.js';
-import {
-  customerNotFound,
-  decideCustomerStep,
-  ownCustomer,
-} from './customer.rules.js';
+import { customerKey, ownCustomers } from './customer.rules.js';
 import { operationFailure, pendingOperation } from './operation.rules.js';
 
 /** How a new operation is made, once nothing is in flight. */
 interface OperationPlan {
   readonly userId: string;
-  readonly kind: Kind;
   readonly isNeedless: (tx: Tx) => Promise<boolean>;
   readonly toRequest: (createdAt: Date) => OperationRequest;
 }
@@ -92,47 +87,24 @@ export class CheckoutService {
     return await this.records.findInFlight(this.db, userId, 'checkout');
   }
 
-  /** The account's one Customer, created with only our user id when it has none (BIL-3, BIL-44, BIL-150). */
+  /**
+   * The account's one Customer: the linked one, else the one Stripe has for it, else a new one
+   * (BIL-3, BIL-47, BIL-182). Nothing is stored before Stripe has answered.
+   */
   async ensureCustomer(userId: string): Promise<CustomerResult> {
     const mapped = await this.findCustomerId(userId);
     if (mapped !== undefined) {
       return { kind: 'customer', customerId: mapped };
     }
-    const operation = await this.findOrCreateOperation({
-      userId,
-      kind: 'customer',
-      isNeedless: async (tx) =>
-        (await this.records.findCustomerId(tx, userId)) !== undefined,
-      toRequest: () => ({
-        customer: { metadata: { storyhand_user_id: userId } },
-      }),
-    });
-    if (operation === undefined) {
-      return await this.ensureCustomer(userId);
+    let customer: Stripe.Customer;
+    try {
+      customer =
+        (await this.findAtStripe(userId)) ??
+        (await this.createCustomer(userId));
+    } catch (error) {
+      return toFailure(error);
     }
-    const resumed = await this.resumeCustomer(operation);
-    switch (resumed.kind) {
-      // Only a caller that needs a Customer starts a new operation after an abandoned one (BIL-50).
-      case 'abandoned':
-        return await this.ensureCustomer(userId);
-      case 'awaiting_search':
-        return { kind: 'retry_later' };
-      case 'customer':
-      case 'failed':
-      case 'retry_later':
-        return resumed;
-    }
-  }
-
-  /** Replays a pending Customer create with its key, or searches; never starts another operation (BIL-4, BIL-46 to BIL-50, BIL-151). */
-  async resumeCustomer(
-    operation: Operation,
-  ): Promise<CustomerResult | UnsettledCustomer> {
-    const { request } = operation;
-    return decideCustomerStep(operation, this.clock()) === 'replay' &&
-      'customer' in request
-      ? await this.sendCustomer(operation, request.customer)
-      : await this.searchCustomer(operation);
+    return await this.mapCustomer(userId, customer);
   }
 
   /**
@@ -282,16 +254,15 @@ export class CheckoutService {
     }
   }
 
-  /** Under the account lock: the one in flight, else a new one unless none is needed (BIL-7, BIL-45, BIL-55). */
+  /** Under the account lock: the one in flight, else a new one unless none is needed (BIL-7, BIL-55). */
   private async findOrCreateOperation({
     userId,
-    kind,
     isNeedless,
     toRequest,
   }: OperationPlan): Promise<Operation | undefined> {
     return await this.db.transaction(async (tx) => {
       await this.records.lockAccount(tx, userId);
-      const existing = await this.records.findInFlight(tx, userId, kind);
+      const existing = await this.records.findInFlight(tx, userId, 'checkout');
       if (existing !== undefined) {
         return existing;
       }
@@ -307,7 +278,7 @@ export class CheckoutService {
         pendingOperation({
           id: randomUUID(),
           userId,
-          kind,
+          kind: 'checkout',
           createdAt,
           request: toRequest(createdAt),
         }),
@@ -315,87 +286,61 @@ export class CheckoutService {
     });
   }
 
-  private async sendCustomer(
-    operation: Operation,
-    request: Stripe.CustomerCreateParams,
-  ): Promise<CustomerResult> {
-    let created: Stripe.Customer;
+  /** Of several, the one with a membership, else the newest (BIL-183). */
+  private async findAtStripe(
+    userId: string,
+  ): Promise<Stripe.Customer | undefined> {
+    const found = await this.stripe.searchCustomersByUser(userId);
+    const own = ownCustomers(found, userId);
+    if (own.length > 1) {
+      for (const customer of own) {
+        const subscriptions = await this.stripe.listSubscriptions(customer.id);
+        if (!subscriptions.every(hasEnded)) {
+          return customer;
+        }
+      }
+    }
+    return own[0];
+  }
+
+  /**
+   * With the key of the account, so a repeat makes no second one (BIL-180). A server error saved
+   * under it would be replayed for a day, so then once more with a new key (BIL-181). Only the
+   * user id is sent (BIL-44, BIL-150).
+   */
+  private async createCustomer(userId: string): Promise<Stripe.Customer> {
+    const request = { metadata: { storyhand_user_id: userId } };
+    const key = customerKey(userId);
     try {
-      created = await this.stripe.createCustomer(
+      return await this.stripe.createCustomer(request, key);
+    } catch (error) {
+      if (!isSavedServerError(error)) {
+        throw error;
+      }
+      return await this.stripe.createCustomer(
         request,
-        operation.idempotencyKey,
+        `${key}-${randomUUID()}`,
       );
-    } catch (error) {
-      return await this.recordFailure(operation, error);
     }
-    return await this.recordCustomer(operation, created);
   }
 
-  private async searchCustomer(
-    operation: Operation,
-  ): Promise<CustomerResult | UnsettledCustomer> {
-    const { id, userId, errorCode } = operation;
-    let found: Stripe.Customer | undefined;
-    try {
-      const result = await this.stripe.searchCustomersByUser(userId);
-      found = ownCustomer(result, userId);
-    } catch (error) {
-      // The create's saved error is kept, so that the create is not sent again (BIL-142).
-      await this.records.recordAttempt(this.db, id, errorCode);
-      return toFailure(error);
-    }
-    if (found !== undefined) {
-      return await this.recordCustomer(operation, found);
-    }
-    const kind = customerNotFound(operation, this.clock());
-    if (kind === 'abandoned') {
-      await this.records.setState(this.db, id, {
-        from: 'pending',
-        state: 'abandoned',
-      });
-    }
-    return { kind };
-  }
-
-  /** Only a test-mode Customer is mapped (BIL-134). */
-  private async recordCustomer(
-    operation: Operation,
-    customer: Stripe.Customer,
+  /**
+   * Only a test-mode Customer is mapped (BIL-134). The mapping that holds is the account's
+   * Customer, whichever call wrote it first (BIL-3, BIL-141).
+   */
+  private async mapCustomer(
+    userId: string,
+    { id: customerId, livemode }: Stripe.Customer,
   ): Promise<CustomerResult> {
-    if (customer.livemode) {
-      await this.records.setState(this.db, operation.id, {
-        from: 'pending',
-        state: 'failed',
-        errorCode: 'livemode_refused',
-      });
+    if (livemode) {
       return { kind: 'failed', code: 'livemode_refused' };
     }
-    return await this.mapCustomer(operation, customer.id);
-  }
-
-  /** The mapping that holds is the account's Customer, whichever resume wrote it first (BIL-3, BIL-47). */
-  private async mapCustomer(
-    { id, userId }: Operation,
-    customerId: string,
-  ): Promise<CustomerResult> {
     return await this.db.transaction(async (tx) => {
       await this.records.insertMapping(tx, { userId, customerId });
       const mapped = await this.records.findCustomerId(tx, userId);
-      if (mapped === undefined) {
-        const code = 'customer_of_another_account';
-        await this.records.setState(tx, id, {
-          from: 'pending',
-          state: 'failed',
-          errorCode: code,
-        });
-        return { kind: 'failed', code };
-      }
-      await this.records.setState(tx, id, {
-        from: 'pending',
-        state: 'succeeded',
-        stripeObjectId: customerId,
-      });
-      return { kind: 'customer', customerId: mapped };
+      return mapped === undefined
+        ? { kind: 'failed', code: 'customer_of_another_account' }
+        : { kind: 'customer', customerId: mapped };
     });
   }
 
@@ -412,7 +357,6 @@ export class CheckoutService {
     const { userId, returnUrl } = input;
     const created = await this.findOrCreateOperation({
       userId,
-      kind: 'checkout',
       isNeedless: (tx) => this.projection.hasUnendedSubscription(tx, userId),
       toRequest: (createdAt) => ({
         checkout: checkoutRequest({
@@ -462,7 +406,7 @@ export class CheckoutService {
     operation: Operation,
     error: unknown,
   ): Promise<Failure> {
-    const failure = operationFailure(operation.kind, error);
+    const failure = operationFailure(error);
     await this.records.recordFailure(this.db, operation.id, failure);
     return failure.result;
   }

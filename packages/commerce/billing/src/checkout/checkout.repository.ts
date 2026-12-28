@@ -26,7 +26,7 @@ interface StateChange extends OperationOutcome {
 const IN_FLIGHT: Operation['state'][] = ['pending', 'open'];
 
 /**
- * The account's one Stripe Customer (BIL-3) and the operations that create it and its
+ * The account's one Stripe Customer (BIL-3) and the operations that create its
  * Checkout Sessions.
  */
 export class CheckoutRepository {

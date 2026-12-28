@@ -47,13 +47,26 @@ export class BillingStripeClient {
     );
   }
 
+  /** Every Customer Stripe's search finds for the account; the search lags a create (BIL-182). */
   async searchCustomersByUser(
     userId: string,
-  ): Promise<Stripe.ApiSearchResult<Stripe.Customer>> {
+  ): Promise<readonly Stripe.Customer[]> {
     const query = `metadata['storyhand_user_id']:'${userId.replaceAll(/['\\]/g, '\\$&')}'`;
-    return await this.send(
-      async (limited) => await this.stripe.customers.search({ query }, limited),
-    );
+    const customers: Stripe.Customer[] = [];
+    let next: string | undefined;
+    do {
+      const page = await this.send(
+        async (limited) =>
+          await this.stripe.customers.search(
+            { query, limit: 100, ...(next !== undefined && { page: next }) },
+            limited,
+          ),
+      );
+      this.assertWholePage(page);
+      customers.push(...page.data);
+      next = page.has_more ? (page.next_page ?? undefined) : undefined;
+    } while (next !== undefined);
+    return customers;
   }
 
   async createCheckoutSession(
@@ -149,12 +162,7 @@ export class BillingStripeClient {
             limited,
           ),
       );
-      // Else a list cut short would count as all of them (BIL-179).
-      if (page.has_more && page.data.length === 0) {
-        throw new Stripe.errors.StripeAPIError({
-          message: 'an empty page that says more follow',
-        });
-      }
+      this.assertWholePage(page);
       subscriptions.push(...page.data);
       after = page.has_more ? page.data.at(-1)?.id : undefined;
     } while (after !== undefined);
@@ -173,6 +181,21 @@ export class BillingStripeClient {
       async (limited) =>
         await this.stripe.invoices.retrieve(invoiceId, {}, limited),
     );
+  }
+
+  /** Else a list cut short would count as all of them (BIL-179). */
+  private assertWholePage({
+    has_more,
+    data,
+  }: {
+    readonly has_more: boolean;
+    readonly data: readonly unknown[];
+  }): void {
+    if (has_more && data.length === 0) {
+      throw new Stripe.errors.StripeAPIError({
+        message: 'an empty page that says more follow',
+      });
+    }
   }
 
   /**
