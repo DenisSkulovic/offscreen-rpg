@@ -33,7 +33,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 
 | Name                                                                   | Kind      | Statements                                                                   |
 | ---------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- |
-| `readDatabaseConfig`                                                   | function  | DB-1, DB-2, DB-42, DB-72                                                     |
+| `readDatabaseConfig`                                                   | function  | DB-1, DB-2, DB-42, DB-72, DB-78                                              |
 | `createDatabase`                                                       | function  | DB-3 to DB-6, DB-8 to DB-17, DB-43, DB-67, DB-68, DB-71, DB-74, DB-76, DB-77 |
 | `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                                 |
 | `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70                                          |
@@ -91,6 +91,8 @@ The interface specification is `DatabaseConfig` in [`src/connection/database-con
 - **DB-72** If `DATABASE_URL` carries a parameter other than `sslmode`, `sslrootcert`, `sslcert` or `sslkey`, the call throws the error of DB-2. (not built)
   Until it is built, DB-4, DB-10, DB-42 and DB-76 hold only for a URL without such a parameter.
   Without it, a parameter could change or switch off a time limit, or lead to another server. (for DB-P3, DB-P6)
+- **DB-78** The error of DB-72 names each such parameter and never a value.
+  Where a name is not plain letters and underscores, it names none, because that text may be a piece of the password. (for DB-P2, DB-P6)
 
 ### Connection pool
 
@@ -261,7 +263,7 @@ Paths are relative to `src/`.
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `index.ts`                                  | The package's public names (DB-45)                                                                                                                               | Anything of the other exports: `migrations/index.ts`, `testing/index.ts`, `test-database/index.ts`       |
 | `connection/database-config.schema.ts`      | The environment schema with defaults and ranges, and `DatabaseConfig`                                                                                            | Building the settings: `connection/database-config.rules.ts`                                             |
-| `connection/database-config.rules.ts`       | `readDatabaseConfig`: the settings from the environment, or the refusal that names variables (DB-1, DB-2, DB-42, DB-72, DB-76)                                   | The pool: `connection/database.client.ts`                                                                |
+| `connection/database-config.rules.ts`       | `readDatabaseConfig`: the settings from the environment, or the refusal that names variables (DB-1, DB-2, DB-42, DB-72, DB-76, DB-78)                            | The pool: `connection/database.client.ts`                                                                |
 | `connection/database.client.ts`             | `DatabaseClient`: the pool, the native client, the probe and the close; the types `Database`, `Db`, `Tx`, `Executor` (DB-3 to DB-17, DB-67, DB-68, DB-71, DB-74) | Reading the environment: `connection/database-config.rules.ts`                                           |
 | `connection/database.module.ts`             | `createDatabase`                                                                                                                                                 | Pool behavior: `connection/database.client.ts`                                                           |
 | `migrations/index.ts`                       | The `./migrate` export                                                                                                                                           | The wiring: `migrations/migration.module.ts`                                                             |
@@ -331,7 +333,7 @@ None: the package starts no work whose loss it hides from its caller.
 | ------------------------- | -------------------------------------------------------------------------- |
 | Authorization             | DB-23, DB-24, DB-52                                                        |
 | Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                                    |
-| Secrets and personal data | DB-2, DB-32, DB-38, DB-67                                                  |
+| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78                                           |
 | Concurrent calls          | DB-25, DB-39, DB-53                                                        |
 | Repetition and retry      | DB-8, DB-18, DB-37                                                         |
 | A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76 |
