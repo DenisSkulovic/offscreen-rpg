@@ -152,8 +152,8 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-57** Before `startCheckout` creates a new Checkout Session, it lists the Customer's subscriptions from Stripe and syncs them (BIL-16).
   A subscription whose events have not arrived yet therefore refuses too. (for BIL-P1)
 - **BIL-7** An account has at most one `checkout` operation that is `pending` or `open`, however many calls meet. (for BIL-P1)
-- **BIL-171** What a call records on an operation changes it only while the operation is still in the state it was read in: the answer of a create, a failed attempt and giving up only while it is `pending`, what its session came to only while it is `open`.
-  Without it, a late call would give up an operation whose payment page is out, or open one that was given up, and two pages could be paid. (for BIL-P1)
+- **BIL-171** A call changes an operation only while it is still in the state the call read: `pending` for a create's answer, a failed attempt and giving up, `open` for what its session came to.
+  Without it, a late call could leave two payment pages open. (for BIL-P1)
 - **BIL-172** If `startCheckout` gets the session of an operation that is no longer pending, it does not answer from it and looks at the account again.
   Without it, the page of an operation given up meanwhile would be handed out beside the newer one. (for BIL-P1)
 - **BIL-58** While the operation is open and more than one minute from its expiry, `startCheckout` returns its URL and creates no second Checkout Session. (for BIL-P1, BIL-P5)
