@@ -21,15 +21,11 @@ export class LiveListener<T> implements AsyncIterableIterator<T> {
   readonly holder: string;
   private closed = false;
   private checking = false;
-  /** A notice that arrived while permission was being asked; delivered when it is answered (SP-180). */
+  /** A notice that arrived while permission was being asked; delivered when it is answered (CA-53). */
   private noticeWaiting = false;
   private queued = 0;
   private wake: (() => void) | undefined;
   private readonly timer: NodeJS.Timeout | undefined;
-  private readonly abort = (): void => {
-    this.close();
-  };
-
   constructor(
     private readonly input: ListenerInput<T>,
     private readonly onClose: (listener: LiveListener<T>) => void,
@@ -80,14 +76,18 @@ export class LiveListener<T> implements AsyncIterableIterator<T> {
     return { done: false, value: this.input.notice };
   }
 
-  return(): Promise<IteratorResult<T>> {
+  async return(): Promise<IteratorResult<T>> {
     this.close();
-    return Promise.resolve({ done: true, value: undefined });
+    return await Promise.resolve({ done: true, value: undefined });
   }
 
   [Symbol.asyncIterator](): this {
     return this;
   }
+
+  private readonly abort = (): void => {
+    this.close();
+  };
 
   private async recheck(queue: boolean): Promise<void> {
     if (this.closed) {

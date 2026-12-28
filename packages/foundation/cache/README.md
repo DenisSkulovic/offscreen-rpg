@@ -1,8 +1,8 @@
-# `@offscreen/cache` — server-side caching and the Redis connection
+# `@offscreen/cache` — server-side caching, the Redis connection and live listeners
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-The home of caching on a server. Today it holds the cache in process memory, on [`lru-cache`](https://github.com/isaacs/node-lru-cache), and a thin layer over the official `redis` SDK (node-redis) for every process that uses Redis: the validated `REDIS_URL` setting, a command client that fails fast, and one dedicated publish-and-subscribe connection. What is cached, and under which key, belongs to the unit that owns the data, under the [caching rule](../../../.agents/rules/caching.md). The cache in Redis is not built yet. Today the API and Worker use Redis for the shared rate limits, Story Play's progress hints and development previews ([0009](../../../docs/decisions/0009-redis-progress-hints.md)).
+The home of caching on a server. Today it holds the cache in process memory, on [`lru-cache`](https://github.com/isaacs/node-lru-cache), and a thin layer over the official `redis` SDK (node-redis) for every process that uses Redis: the validated `REDIS_URL` setting, a command client that fails fast, and one dedicated publish-and-subscribe connection. What is cached, and under which key, belongs to the unit that owns the data, under the [caching rule](../../../.agents/rules/caching.md). It also holds the live listeners of a process (`LiveListeners`): a consumer opens one for a topic with its own permission function and reads a notice for each change, as Story Play does for its progress and inspection streams. The cache in Redis is not built yet. Today the API and Worker use Redis for the shared rate limits, Story Play's progress hints and development previews ([0009](../../../docs/decisions/0009-redis-progress-hints.md)).
 
 ## Source map
 

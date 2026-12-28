@@ -1,7 +1,7 @@
+import { LiveListeners } from '@offscreen/cache';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Result } from '../../story/story-play.types.js';
-import { LiveListeners } from '../listeners/live-listeners.state.js';
 import {
   NOTICE_PATTERN,
   readNoticeStory,
