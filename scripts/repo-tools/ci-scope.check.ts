@@ -194,12 +194,14 @@ test.each(rows.map(({ change }, index) => ({ change, index })))(
 );
 
 const workflowSchema = z.object({
+  name: z.string(),
   on: z.unknown(),
   jobs: z.record(
     z.string(),
     z.object({
       name: z.string().optional(),
       if: z.string().optional(),
+      needs: z.union([z.string(), z.array(z.string())]).optional(),
       'timeout-minutes': z.number().optional(),
       outputs: z.record(z.string(), z.string()).optional(),
     }),
@@ -223,10 +225,21 @@ const conditionsFor = (taskId: string) =>
     .filter(([, value]) => (Array.isArray(value) ? value.length > 0 : value))
     .map(([output, value]) => conditionOf(output, value));
 
+const LAST = 'Everything needed has passed';
+const ON_RED_MAIN =
+  "${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success' }}";
+const CONDITIONS = new Map([
+  [undefined, 'always'],
+  ['${{ always() }}', 'always'],
+  [ON_RED_MAIN, 'when `main` is red'],
+]);
+const whenItRuns = (condition: string | undefined) =>
+  CONDITIONS.get(condition) ?? 'when reached';
+
 test('the jobs are the listed ones, and each runs and stops when its row says', () => {
   const listed = lines.flatMap(
     (line) =>
-      /^\| `(.+?)` +\| (always|when reached) +\| .+ \| (\d+ minutes) +\|$/u
+      /^\| `(.+?)` +\| (always|when reached|when `main` is red) +\| .+ \| (\d+ minutes) +\|$/u
         .exec(line)
         ?.slice(1)
         .join(', ') ?? [],
@@ -234,11 +247,7 @@ test('the jobs are the listed ones, and each runs and stops when its row says', 
   assert.deepEqual(
     jobs
       .map(({ name, if: when, 'timeout-minutes': limit }) =>
-        [
-          name,
-          when ? 'when reached' : 'always',
-          `${String(limit)} minutes`,
-        ].join(', '),
+        [name, whenItRuns(when), `${String(limit)} minutes`].join(', '),
       )
       .sort(),
     listed.sort(),
@@ -263,7 +272,9 @@ test('a job that runs only when reached waits for a suite, and hears of it', () 
   );
   expectNone(
     jobs.flatMap(({ name, if: when }) =>
-      when === undefined || conditions.has(when) ? [] : `${name}: ${when}`,
+      whenItRuns(when) !== 'when reached' || conditions.has(when ?? '')
+        ? []
+        : `${name}: ${String(when)}`,
     ),
   );
   const outputs = Object.keys(jobsFor([])).map((output) => [
@@ -276,12 +287,35 @@ test('a job that runs only when reached waits for a suite, and hears of it', () 
   );
 });
 
-test('every workflow starts on a pull request, on a push to main and by hand', () => {
-  for (const workflow of workflows) {
+test('the last job waits for every other one of its workflow', () => {
+  const [workflow] = workflows.filter(({ jobs: own }) =>
+    Object.values(own).some(({ name }) => name === LAST),
+  );
+  const own = Object.entries(workflow?.jobs ?? {});
+  const last = own.find(([, { name }]) => name === LAST)?.[1];
+  assert.equal(last?.if, '${{ always() }}');
+  assert.deepEqual(
+    last.needs,
+    own.filter(([, { name }]) => name !== LAST).map(([id]) => id),
+  );
+});
+
+test('every workflow starts on a pull request, on a push to main and by hand, and one after them', () => {
+  const [last, ...others] = workflows.toSorted(
+    (a, b) => Number('red' in b.jobs) - Number('red' in a.jobs),
+  );
+  for (const workflow of others) {
     assert.deepEqual(workflow.on, {
       push: { branches: ['main'] },
       pull_request: null,
       workflow_dispatch: null,
     });
   }
+  assert.deepEqual(last?.on, {
+    workflow_run: {
+      workflows: others.map(({ name }) => name),
+      types: ['completed'],
+      branches: ['main'],
+    },
+  });
 });
