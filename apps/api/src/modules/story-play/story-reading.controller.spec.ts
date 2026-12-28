@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { StoryPlay } from '@offscreen/story-play';
 import { operations } from '../../../test/fixtures/controller-replies.js';
-import { declared } from '../../../test/fixtures/controller-route.js';
+import {
+  declared,
+  parameterSchema,
+} from '../../../test/fixtures/controller-route.js';
 import { stub } from '../../../test/fixtures/stub.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { StoryReadingController } from './story-reading.controller.js';
@@ -82,5 +85,16 @@ test('API-4 without Story Play every read answers unavailable', async () => {
       { code: 'unavailable' },
       name,
     );
+  }
+});
+
+test('API-14 a page mark of passages that the database cannot hold is not well formed', () => {
+  const query = parameterSchema(StoryReadingController, 'passages', 2);
+  assert.deepEqual(query.parse({ cursor: '2147483647' }), {
+    cursor: '2147483647',
+  });
+  assert.deepEqual(query.parse({}), {});
+  for (const cursor of ['2147483648', '-99999999999', '1e20', 'x', '']) {
+    assert.equal(query.safeParse({ cursor }).success, false, cursor);
   }
 });
