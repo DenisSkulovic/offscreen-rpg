@@ -162,9 +162,9 @@ test('BIL-83 an event that cannot be claimed is skipped and changes nothing', as
   expect(fake.requests).toStrictEqual([]);
 });
 
-test('BIL-89 an event claimed an eleventh time has failed and is not attempted', async () => {
+test('BIL-89 an event claimed a 901st time has failed and is not attempted', async () => {
   const { stripeEventService, fake } = setup([
-    makeClaim({ attempts: 11 }),
+    makeClaim({ attempts: 901 }),
     makeFinish('failed'),
   ]);
 
@@ -204,7 +204,7 @@ test('BIL-84 an event whose object Stripe no longer has is marked processed as g
   expect(result).toStrictEqual({ kind: 'processed', outcome: 'gone' });
 });
 
-test.each([{ attempts: 1 }, { attempts: 9 }])(
+test.each([{ attempts: 1 }, { attempts: 899 }])(
   'BIL-86 BIL-87 a failure on attempt $attempts records its code and leaves the event unprocessed',
   async ({ attempts }) => {
     const fake = new FakeStripe();
@@ -229,12 +229,12 @@ test.each([{ attempts: 1 }, { attempts: 9 }])(
   },
 );
 
-test('BIL-88 BIL-153 a failure on the tenth attempt marks the event processed as failed', async () => {
+test('BIL-88 BIL-153 a failure on the 900th attempt marks the event processed as failed', async () => {
   const fake = new FakeStripe();
   fake.fail('/v1/subscriptions/', 'server_error');
   const { stripeEventService } = setup(
     [
-      makeClaim({ attempts: 10 }),
+      makeClaim({ attempts: 900 }),
       ticket,
       {
         statement:

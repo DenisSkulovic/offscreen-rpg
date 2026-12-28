@@ -301,7 +301,7 @@ test('BIL-160 BIL-114 a sweep reads every page, then processes what is stored', 
 
   const { last, reports } = await sweep(membershipService);
 
-  expect(reports).toHaveLength(3);
+  expect(reports).toHaveLength(4);
   expect(last).toStrictEqual({
     ...NOTHING_DONE,
     listed: 101,
@@ -316,9 +316,10 @@ test('BIL-162 2 minutes after its start a sweep asks for no further page and rep
   fake.undeliveredMany(201, 'customer.created', { id: 'cus_1' });
   const { membershipService, requests } = setup([makeDue()], [], fake, 60_000);
 
-  const { last } = await sweep(membershipService);
+  const { last, reports } = await sweep(membershipService);
 
   expect(requests()).toStrictEqual(['GET /v1/events', 'GET /v1/events']);
+  expect(reports[2]).toMatchObject({ listing: 'cut_off', sweep: 'running' });
   expect(last).toMatchObject({
     listed: 200,
     listing: 'cut_off',
@@ -350,8 +351,9 @@ test('BIL-164 when Stripe does not give the list, the sweep reports the code and
     ['/v1/events'],
   );
 
-  const { last } = await sweep(membershipService);
+  const { last, reports } = await sweep(membershipService);
 
+  expect(reports[0]).toMatchObject({ listing: 'failed', sweep: 'running' });
   expect(last).toMatchObject({
     listing: 'failed',
     taken: 1,
@@ -365,7 +367,7 @@ test('BIL-117 BIL-118 BIL-119 BIL-121 a sweep goes on past an event that failed,
     [
       makeDue('evt_1', 'evt_2', 'evt_3'),
       ...makeWork('evt_1', 'retry'),
-      ...makeWork('evt_2', 'failed', 10),
+      ...makeWork('evt_2', 'failed', 900),
       ...makeWork('evt_3', 'gone'),
       { statement: /^update "billing_event" set .*"last_error"/, times: 2 },
     ],
@@ -381,18 +383,17 @@ test('BIL-117 BIL-118 BIL-119 BIL-121 a sweep goes on past an event that failed,
   });
 });
 
-test('BIL-165 a sweep reports after every 25 events', async () => {
-  const ids = Array.from({ length: 51 }, (_, i) => `evt_${String(i)}`);
-  const { membershipService } = setup([
-    makeDue(...ids),
-    {
-      statement: /^update "billing_event" set "claimed_at" = now\(\)/,
-      answer: [],
-      times: 51,
-    },
-  ]);
+test('BIL-165 a sweep reports when the listing ends, after each event and at its end', async () => {
+  const claim = /^update "billing_event" set "claimed_at" = now\(\)/;
+  const skipped = { statement: claim, answer: [], times: 2 };
+  const { membershipService } = setup([makeDue('evt_1', 'evt_2'), skipped]);
 
   const { reports } = await sweep(membershipService);
 
-  expect(reports.map(({ taken }) => taken)).toStrictEqual([0, 25, 50, 51]);
+  expect(reports.map(({ taken, sweep }) => [taken, sweep])).toStrictEqual([
+    [0, 'running'],
+    [1, 'running'],
+    [2, 'running'],
+    [2, 'complete'],
+  ]);
 });

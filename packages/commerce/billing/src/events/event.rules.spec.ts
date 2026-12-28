@@ -57,7 +57,7 @@ test.each([
   expect(id).toBeUndefined();
 });
 
-test.each([{ attempts: 1 }, { attempts: 9 }])(
+test.each([{ attempts: 1 }, { attempts: 899 }])(
   'BIL-86 an error on attempt $attempts leaves the event for another',
   ({ attempts }) => {
     const decision = afterEventError(attempts, FAILURE);
@@ -66,7 +66,7 @@ test.each([{ attempts: 1 }, { attempts: 9 }])(
   },
 );
 
-test.each([{ attempts: 10 }, { attempts: 11 }])(
+test.each([{ attempts: 900 }, { attempts: 901 }])(
   'BIL-88 an error on attempt $attempts is the last',
   ({ attempts }) => {
     const decision = afterEventError(attempts, FAILURE);

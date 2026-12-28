@@ -182,11 +182,11 @@ test('BIL-86 BIL-122 an event that failed in one sweep is taken again by the nex
   });
 });
 
-test('BIL-88 BIL-119 the tenth failure gives the event up: its row keeps the code of the error, the sweep reports event_given_up', async () => {
+test('BIL-88 BIL-119 the 900th failure gives the event up: its row keeps the code of the error, the sweep reports event_given_up', async () => {
   const world = await openWorld();
   const { subscription } = await world.subscribe();
   const id = await world.store(UPDATED, subscription);
-  await world.ageEvent(id, { attempts: 9 });
+  await world.ageEvent(id, { attempts: 899 });
   world.fake.fail('/v1/subscriptions/', 'server_error');
 
   const report = await sweep(world);
@@ -196,7 +196,7 @@ test('BIL-88 BIL-119 the tenth failure gives the event up: its row keeps the cod
     failures: { event_given_up: 1 },
   });
   expect(await world.readEvent(id)).toMatchObject({
-    attempts: 10,
+    attempts: 900,
     lastError: 'api_error',
     outcome: 'failed',
   });
@@ -243,10 +243,10 @@ test('BIL-25 BIL-123 BIL-165 BIL-166 the command prints a line for each report a
   });
 });
 
-test('BIL-89 BIL-124 the command exits 1 when an item failed: an event whose ten processes died', async () => {
+test('BIL-89 BIL-124 the command exits 1 when an item failed: an event whose 900 processes died', async () => {
   const world = await openWorld();
   const id = await world.store(UPDATED, { id: 'sub_dead' });
-  await world.ageEvent(id, { attempts: 10 });
+  await world.ageEvent(id, { attempts: 900 });
 
   const run = await reconcile(world);
 
