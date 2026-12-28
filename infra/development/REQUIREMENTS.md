@@ -155,7 +155,8 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 ### Applications
 
 - **DEV-12** `pnpm dev` starts the API and Web, and the Worker where story writing is set up, against this checkout's running services.
-  If one that they need does not run, it starts nothing and names `pnpm dev:up`. (for DEV-P1)
+  If one that they need does not run, it starts nothing and names `pnpm dev:up`.
+  A faulty Admin or Worker setting stops it too. (for DEV-P1)
 - **DEV-42** Each process gets only what it needs: Web no service credential, none a password or signing secret of Grafana or Phoenix.
   The API and the Worker get the database login of running applications and no stronger one, except the API that of local Admin while it is on.
   Only the Worker gets a live model's key and Phoenix's. (for DEV-P5)
@@ -180,9 +181,9 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Without it, the developer is sent to a command that refuses. (for DEV-P1, DEV-P5)
 - **DEV-64** A command that needs the API's certificate after it has expired says that it has, and names the command of DEV-65.
   `pnpm dev` then starts nothing. (for DEV-P1)
-- **DEV-65** `bash scripts/dev.sh host-identity` replaces an expired certificate of this checkout, and its key, and changes nothing else: settings, passwords, data and sign-ins stay.
-  A certificate that has not expired, or that is not this checkout's, it refuses and leaves as it is.
-  Without it, a year after the setup the developer has to move files by hand. (for DEV-P1, DEV-P2)
+- **DEV-65** `bash scripts/dev.sh host-identity` replaces this checkout's certificate and key where the certificate has expired or the key does not match it, and changes nothing else.
+  Anything else it refuses and leaves as it is.
+  Without it, after a year or an interrupted renewal, files are moved by hand. (for DEV-P1, DEV-P2)
 
 ### Paying with test money
 
