@@ -13,7 +13,6 @@ import type {
 const DEFINITION_CAPS = Object.freeze({
   tools: 128,
   descriptorBytes: 64 * 1024,
-  limitValue: 10_000,
   serializedBytes: 64 * 1024,
 });
 
@@ -108,7 +107,7 @@ function terminalOf(
 }
 
 function normalize(value: unknown): ExecutionDefinition {
-  const raw = record(value, ['tools', 'terminal', 'limits'], 'definition');
+  const raw = record(value, ['tools', 'terminal'], 'definition');
   if (!Array.isArray(raw.tools)) {
     return fail('malformed', 'tools');
   }
@@ -123,23 +122,7 @@ function normalize(value: unknown): ExecutionDefinition {
     }
     names.add(t.name);
   }
-  const limits = record(raw.limits, ['maxSteps', 'maxToolCalls'], 'limits');
-  return {
-    tools,
-    terminal: terminalOf(raw.terminal, tools),
-    limits: {
-      maxSteps: count(
-        limits.maxSteps,
-        DEFINITION_CAPS.limitValue,
-        'limits.maxSteps',
-      ),
-      maxToolCalls: count(
-        limits.maxToolCalls,
-        DEFINITION_CAPS.limitValue,
-        'limits.maxToolCalls',
-      ),
-    },
-  };
+  return { tools, terminal: terminalOf(raw.terminal, tools) };
 }
 
 /**

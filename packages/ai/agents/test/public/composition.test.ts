@@ -1,6 +1,7 @@
 // The composition entry as built: what composeAgent and createToolServices connect (AGT-39, AGT-76).
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
+import { z } from 'zod';
 import { createToolServices } from '../../dist/src/composition/index.js';
 import { groupToolName } from '../fixtures/local-tools/catalog.js';
 
@@ -14,7 +15,7 @@ test('AGT-39 the definition lists the tools in declared order as plain JSON, ide
     return result;
   };
   const { definition, bindings } = await compose();
-  assert.deepEqual(Object.keys(definition), ['tools', 'terminal', 'limits']);
+  assert.deepEqual(Object.keys(definition), ['tools', 'terminal']);
   assert.equal(definition.tools.length, 101);
   assert.equal(definition.tools[0]?.name, 'catalog_ping_v1');
   assert.equal(definition.tools[100]?.name, groupToolName(10, 10));
@@ -26,6 +27,40 @@ test('AGT-39 the definition lists the tools in declared order as plain JSON, ide
   // A fresh module instance composes the identical definition.
   const rebuilt = await compose();
   assert.equal(JSON.stringify(rebuilt.definition), JSON.stringify(definition));
+});
+
+test('AGT-121 AGT-124 AGT-75 a wrong definition is refused by composeAgent, which gives neither definition nor bindings', async () => {
+  const entry = await import('../../dist/src/composition/index.js');
+  const catalog = await import('../fixtures/local-tools/catalog.js');
+  const input = catalog.createCatalogInput();
+  const [first] = input.tools;
+  assert.ok(first);
+  const many = Array.from({ length: 129 }, (_, i) => ({
+    version: '1.0.0',
+    binding: entry.bindLocalTool(
+      {
+        name: `tool_${String(i)}`,
+        description: 'A tool.',
+        kind: 'read',
+        inputSchema: z.strictObject({}),
+        outputSchema: z.strictObject({}),
+      },
+      () => Promise.resolve({}),
+    ),
+  }));
+  const wrong = [
+    [{ terminal: { tool: first.binding.name } }, 'invalid-terminal'], // a read tool
+    [{ terminal: { tool: 'missing_tool' } }, 'invalid-terminal'],
+    [{ tools: [{ ...first, version: ' 1' }] }, 'malformed'],
+    [{ tools: [first, first] }, 'tool-collision'],
+    [{ tools: many }, 'oversized'],
+  ] as const;
+  for (const [over, code] of wrong) {
+    const result = entry.composeAgent({ ...input, ...over });
+    assert.ok(!result.ok, code);
+    assert.deepEqual(Object.keys(result), ['ok', 'code', 'detail']);
+    assert.equal(result.code, code);
+  }
 });
 
 test('AGT-76 createToolServices holds the workspace tools and the invocation settlement', async () => {

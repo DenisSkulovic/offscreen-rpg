@@ -120,7 +120,6 @@ export async function sentTools({ withSkills = false } = {}): Promise<
   const composed = composeAgent({
     tools: bindings.map((binding) => ({ binding, version: '1' })),
     terminal: { tool: 'submit' },
-    limits: { maxSteps: 2, maxToolCalls: 2 },
   });
   assert.ok(composed.ok);
   const { steps: invoker } = createModelServices({

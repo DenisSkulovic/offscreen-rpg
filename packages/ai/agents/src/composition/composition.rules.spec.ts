@@ -28,7 +28,6 @@ const compose = (over: Partial<ComposeInput> = {}) =>
   composeDefinition({
     tools: [tool('ping'), tool('read_doc'), tool('submit_text', 'write')],
     terminal: 'text',
-    limits: { maxSteps: 4, maxToolCalls: 4 },
     ...over,
   });
 function names(over: Partial<ComposeInput> = {}) {
@@ -45,14 +44,10 @@ const code = (over: Partial<ComposeInput>) => {
   return result.ok ? 'ok' : result.code;
 };
 
-test('AGT-39 the definition lists the tools in declared order with the terminal and ceilings', () => {
+test('AGT-39 the definition lists the tools in declared order with the terminal', () => {
   const result = compose();
   assert.ok(result.ok);
-  assert.deepEqual(Object.keys(result.definition), [
-    'tools',
-    'terminal',
-    'limits',
-  ]);
+  assert.deepEqual(Object.keys(result.definition), ['tools', 'terminal']);
   assert.deepEqual(names(), ['ping', 'read_doc', 'submit_text']);
   assert.deepEqual(
     JSON.parse(JSON.stringify(result.definition)),
@@ -83,10 +78,6 @@ test('AGT-119 the allowlist only removes tools, keeps declared order and refuses
 
 test("AGT-121 an invalid definition fails composition with the validation's code", () => {
   assert.equal(
-    code({ limits: { maxSteps: 10_001, maxToolCalls: 1 } }),
-    'malformed',
-  );
-  assert.equal(
     code({ tools: [{ ...tool('ping'), version: ' 1' }] }),
     'malformed',
   );
@@ -113,7 +104,6 @@ test('AGT-58 AGT-59 the file and skill tools compose into one definition with th
       binding,
       version: '1.82.0',
     })),
-    limits: { maxSteps: 8, maxToolCalls: 16 },
   });
   assert.ok(result.ok, JSON.stringify(result));
   assert.deepEqual(

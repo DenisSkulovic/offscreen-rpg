@@ -56,7 +56,6 @@ function preparedTurn(maxSteps: number, deadlineAt: number): PreparedTurn {
       version: '1',
     })),
     terminal: { tool: 'submit' },
-    limits: { maxSteps, maxToolCalls: 100 },
   });
   assert.ok(composed.ok);
   return {
