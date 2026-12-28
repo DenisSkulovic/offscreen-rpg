@@ -27,7 +27,7 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the recor
   For: [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [an unknown outcome is never made a known one](../../../docs/system/durability-and-recovery.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-172).
 - **AGT-P7** **The words arrive as they were written.** The instructions and the input reach the model unchanged, and so does everything that was said and done in the task before, in its order, with nothing left out and nothing made up. Agents adds only two things of its own: the instruction to finish, at the end of the instructions of a final step, and the reminder to call a tool. It changes only two labels of a call that it refused: an id that was used before, and the name of a tool that does not exist. In place of a result that is too large it puts a note that says so.
   For: [both texts reach the Storyteller word for word](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [model output is untrusted](../../../docs/system/security-boundaries.md#trust-boundaries), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-53).
-- **AGT-P8** **A mistake can be put right.** When the model proposes too many calls, calls a tool that it was not offered, uses the id of a call twice, sends a tool a wrong input, asks for a result that is too large, or meets a file that is missing or in the way, it is told what was wrong and what to do, and can go on. A model that repeats its mistake reaches the limits of the work.
+- **AGT-P8** **A mistake can be put right.** When the model proposes too many calls, calls a tool that it was not offered, sends a tool a wrong input, asks for a result that is too large, or meets a file that is missing or in the way, it is told what was wrong and what to do, and can go on. A model that repeats its mistake reaches the limits of the work.
   For: [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-62, SP-230, SP-340).
 - **AGT-P9** **Files and skills are at hand.** The model can find, read, write, move and delete the files of the workspace that it is given, and read the skills that it is given. It overwrites no file that it has not read.
   For: [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace), [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-43, SP-54).
@@ -137,7 +137,7 @@ What a port of the turn throws is thrown on as it was (AGT-18).
 | `tool-collision`, `allowlist-unknown-tool`                                        | `composeAgent`: two tools of one name, or an allowed tool that is not bound                   | Nothing                                                  | AGT-41, AGT-119                           |
 | `malformed`, `oversized`, `duplicate`, `invalid-terminal`                         | `composeAgent`: the definition is refused                                                     | Nothing                                                  | AGT-42, AGT-75, AGT-122 to AGT-124        |
 | `Error`                                                                           | A tool, a workspace or a schema cannot be bound, or a tool that is not composed is asked for  | Nothing                                                  | AGT-47, AGT-60, AGT-122, AGT-126, AGT-143 |
-| `recoverable` `tool-not-offered`, `call-id-repeated`                              | A call of the batch names a tool that the step did not offer, or repeats a call id            | Nothing; none of its calls ran                           | AGT-9, AGT-11                             |
+| `recoverable` `tool-not-offered`                                                  | A call of the batch names a tool that the step did not offer                                  | Nothing; none of its calls ran                           | AGT-9                                     |
 | `recoverable` `too-many-calls`, `tool-limit`                                      | The batch is too large                                                                        | Nothing; none of its calls ran                           | AGT-12                                    |
 | `ok` with a note `result-too-large`                                               | The call succeeded, and its result is too large to be shown                                   | What the call did stands; the note says so               | AGT-17, AGT-184, AGT-186                  |
 | `recoverable` `submission-not-run`, `several-submissions`                         | The submission was held back                                                                  | Nothing by the submission; the other calls ran           | AGT-107, AGT-108                          |
@@ -203,8 +203,8 @@ A batch is all the calls that one step proposes. It is admitted whole or not at 
 
 - **AGT-10** If a batch is empty, or one of its calls has an id that is missing, empty or too long, a tool name that is missing or empty, or an input that is no JSON or over the task's limit for one input, the turn ends with `invalid-proposal`.
   No call of the batch runs. (for AGT-P2, AGT-P4)
-- **AGT-11** If a call id repeats one of the same task, no call of the batch runs, and each gets the `recoverable` result `call-id-repeated`, whose detail says which calls of the batch are wrong, by their place.
-  Without it, the result of one call could be taken for that of another. (for AGT-P6, AGT-P8)
+- **AGT-11** A call whose id was used before is admitted, run and answered like any other, and the model is not told of a mistake.
+  Without it, a habit of a supplier would delay or lose work that has no mistake in it. (for AGT-P1)
 - **AGT-187** A call id counts as used once it was proposed, also in a batch that was refused, and so does an id that replaced another (AGT-181). (for AGT-P6)
 - **AGT-12** When an otherwise admissible batch has more calls than a step may propose, or than tool attempts are left, none of them runs or uses up an attempt.
   Each gets the `recoverable` result `too-many-calls` or `tool-limit`, whose detail names the number allowed or left and the number proposed. (for AGT-P2, AGT-P8)
@@ -218,7 +218,7 @@ A batch is all the calls that one step proposes. It is admitted whole or not at 
 
 - **AGT-14** The calls of an admitted batch run one at a time, in the order proposed, except for the submission (AGT-29).
   Without it, two changes of one file could end in another order than the model is told. (for AGT-P6)
-- **AGT-94** Each call reaches the tool port with its ordinal, its effect key, the tool name, the provider's call id and the input. (for AGT-P5, AGT-P11)
+- **AGT-94** Each call reaches the tool port with its ordinal, its effect key, the tool name, the call id as the provider gave it and the input. (for AGT-P5, AGT-P11)
 - **AGT-15** When every call of a batch has ended as `ok` or `recoverable`, the work goes on, unless AGT-28 has finished it.
   The step's response and one tool message with a result for each call, in the order proposed, join the context. (for AGT-P7, AGT-P8)
 - **AGT-96** The model sees an `ok` output as JSON, and a `recoverable` outcome as an error with its code and its detail.
@@ -232,7 +232,7 @@ A batch is all the calls that one step proposes. It is admitted whole or not at 
 - **AGT-185** If an `ok` output is no JSON, the turn ends with `effect-failed`. (for AGT-P1)
 - **AGT-18** If the port that generates a step or the one that runs a tool call throws, the turn calls no port again, and `takeTurn` rejects with what was thrown, unchanged.
   Without it, the caller would read an outcome for work whose fate only the caller can find out. (for AGT-P6)
-- **AGT-80** Each call that is answered with `tool-not-offered`, `call-id-repeated`, `too-many-calls`, `tool-limit`, `submission-not-run` or `several-submissions` is told to the caller's optional port `callRefused`, with its tool name, its code and the ordinal that it has or would have had.
+- **AGT-80** Each call that is answered with `tool-not-offered`, `too-many-calls`, `tool-limit`, `submission-not-run` or `several-submissions` is told to the caller's optional port `callRefused`, with its tool name, its code and the ordinal that it has or would have had.
   A throw of the port changes nothing. (for AGT-P11)
 
 ### What the model is shown
@@ -243,9 +243,9 @@ Constrained by [trust boundaries](../../../docs/system/security-boundaries.md#tr
   Nothing is wrapped around the input and nothing in it is changed. (for AGT-P7)
 - **AGT-102** After the input stand all responses and tool messages that the turn has accepted, in their order.
   None is dropped, summarized or shortened, and nothing in them is changed but what AGT-181 and AGT-182 say. (for AGT-P7)
-- **AGT-181** When a batch refused as a whole joins the context, a call id in it that repeats an earlier one is replaced, in the call and in its result, by an id that the task has not used.
-  Without it, the supplier could match a result to the wrong call, or refuse the next step. (for AGT-P7, AGT-P8)
-- **AGT-182** In such a batch, the name of a tool that the definition does not have is replaced by `unknown`, in the call and in its result, and nothing else that is sent holds it.
+- **AGT-181** When a batch joins the context, a call id in it that repeats an earlier one of the task or of the batch is replaced, in the call and in its result, by an id that the task has not used.
+  Without it, the supplier could match a result to the wrong call, or refuse the next step. (for AGT-P6, AGT-P7)
+- **AGT-182** In a batch refused as a whole, the name of a tool that the definition does not have is replaced by `unknown`, in the call and in its result, and nothing else that is sent holds it.
   Without it, the supplier could refuse the next step, because it takes only names of a certain form. (for AGT-P7, AGT-P8)
 - **AGT-22** If the tool calls in a step's response messages are not exactly the calls it proposes, in the same order, the turn ends with `context-incompatible`.
   Without it, the model would later be shown a call that never ran. (for AGT-P7)
@@ -506,7 +506,7 @@ Agents is exactly these files ([what this section is](../../../.agents/rules/ser
 | `context/context.errors.ts`              | The error that carries why messages are rejected                                                                                                             | Initial context refusals, which are returned values                                   |
 | `context/model-context.rules.ts`         | The context caps, byte and text checks and the initial context (AGT-3, AGT-21, AGT-25, AGT-74)                                                               | Reading of response messages, which is `context/response.rules.ts`                    |
 | `context/json-copy.rules.ts`             | Strict reading of untrusted message data: plain records and bounded JSON copies                                                                              | What a response may hold, which is `context/response.rules.ts`                        |
-| `context/response.rules.ts`              | Which response messages of a step join the context, and the labels of a refused batch in them (AGT-22, AGT-23, AGT-103, AGT-104, AGT-181, AGT-182)           | Tool results, which are `context/tool-result.mapper.ts`                               |
+| `context/response.rules.ts`              | Which response messages of a step join the context, and the ids and names of their calls there (AGT-22, AGT-23, AGT-103, AGT-104, AGT-181, AGT-182)          | Tool results, which are `context/tool-result.mapper.ts`                               |
 | `context/tool-result.mapper.ts`          | The tool message of one batch, the sentence for each refusal code and the note for a result that is too large (AGT-15, AGT-17, AGT-96, AGT-184)              | Which outcomes end a turn, which is `turn/effects.state.ts`                           |
 | `turn/index.ts`                          | The Workflow-safe public surface                                                                                                                             | Wiring, which is `turn/turn.module.ts`                                                |
 | `turn/turn.module.ts`                    | The one factory of the turn                                                                                                                                  | Operations, which are `turn/turn.service.ts`                                          |

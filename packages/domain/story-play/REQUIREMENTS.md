@@ -217,7 +217,7 @@ Documents **at hand** are those that the next step is given in full.
 - **SP-282** These are answers, and are recorded ([AGT-172](../../ai/agents/REQUIREMENTS.md#the-record-of-tool-calls)): a refusal, a call that found the attempt ended, a result that could not be shown to the model, and a call of a withdrawn attempt (SP-64). (for SP-P8, SP-P11)
 - **SP-285** Each refusal of a tool of Story Play's own says in words what to do, beside its code; the Library's tools do the same ([LIB-26](../library/REQUIREMENTS.md#the-storytellers-tools)).
   Without it, the Storyteller spends paid calls on guessing. (for SP-P8)
-- **SP-340** An attempt goes on after its Storyteller called a tool that it was not offered, used the id of a call twice, or asked for a result that is too large: the Storyteller is told what was wrong ([AGT-9, AGT-11, AGT-17](../../ai/agents/REQUIREMENTS.md#required-behavior)).
+- **SP-340** An attempt goes on after its Storyteller called a tool that it was not offered or asked for a result that is too large, and is told what was wrong ([AGT-9, AGT-17](../../ai/agents/REQUIREMENTS.md#required-behavior)); it also goes on after a call id that was used twice ([AGT-11](../../ai/agents/REQUIREMENTS.md#required-behavior)).
   Without it, one wrong name would lose a passage that was almost done. (for SP-P8)
 - **SP-229** Every field of every tool of Story Play is described, enough to use it; the Library's likewise ([LIB-25](../library/REQUIREMENTS.md#the-storytellers-tools)).
   `submit` says what each part of a proposal does, the form of a Library path, and each count and size a proposal is held to, taken from where it is enforced. (for SP-P8)
