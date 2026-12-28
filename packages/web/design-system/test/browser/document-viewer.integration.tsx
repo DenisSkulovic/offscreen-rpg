@@ -157,6 +157,17 @@ describe('a long line', () => {
   );
 });
 
+describe('a long word without spaces', () => {
+  it.each([
+    ['a code block', 'markdown', `\`\`\`\n${'a'.repeat(300)}\n\`\`\``],
+    ['a plain text', 'text', `one\n${'a'.repeat(300)}`],
+  ] as const)('DV-17 in %s wraps too', (...[, mode, body]) => {
+    view(body, mode);
+    const block = closest(/^a{300}/, 'pre');
+    expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
+  });
+});
+
 describe('the mark of a quote or an item', () => {
   it.each([
     ['a code block before Hebrew', '> ```\n> x = 1\n> ```\n>\n> שלום'],
@@ -178,6 +189,18 @@ describe('the mark of a quote or an item', () => {
     view('- ```\n  x = 1\n  ```\n\n  שלום');
     expect(styleOf(must(document.querySelector('li'))).direction).toBe('rtl');
   });
+
+  it.each([
+    ['item', '- ![](x) שלום', 'li'],
+    ['quote', '> ![](x) שלום', 'blockquote'],
+    ['paragraph', '![](x) שלום', 'p'],
+  ])(
+    'DV-19 the label of a picture does not decide the direction of its %s',
+    (...[, body, tag]) => {
+      view(body);
+      expect(styleOf(must(document.querySelector(tag))).direction).toBe('rtl');
+    },
+  );
 
   it.fails(
     'DV-24 a quote of Hebrew code alone has its bar on the right',
