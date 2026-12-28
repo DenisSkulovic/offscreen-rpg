@@ -1,6 +1,6 @@
 'use client';
 
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useState } from 'react';
 
 import { Alert, AlertDescription, AlertTitle } from './alert';
 import { Button } from './button';
@@ -13,7 +13,7 @@ type ReadFailureProps = Omit<ComponentProps<'div'>, 'title' | 'children'> & {
   retrying?: boolean;
 };
 
-/** A read that failed: what could not be shown, and "Try again" (DS-48). */
+/** A read that failed: what could not be shown, and "Try again" (DS-48, DS-70, DS-71). */
 function ReadFailure({
   title,
   description,
@@ -21,9 +21,20 @@ function ReadFailure({
   retrying = false,
   ...props
 }: ReadFailureProps) {
-  return (
+  // Only a read that a press started is announced: screens also read again on their own.
+  const [press, setPress] = useState<'none' | 'asked' | 'running'>('none');
+  const [failedAgain, setFailedAgain] = useState(0);
+  if (press === 'asked' && retrying) {
+    setPress('running');
+  }
+  if (press === 'running' && !retrying) {
+    setPress('none');
+    setFailedAgain(failedAgain + 1);
+  }
+  const alert = (
     <Alert role="alert" variant="destructive" {...props}>
-      <AlertTitle>{title}</AlertTitle>
+      {/* A new node with the same words is announced again. */}
+      <AlertTitle key={failedAgain}>{title}</AlertTitle>
       {description !== undefined && (
         <AlertDescription>{description}</AlertDescription>
       )}
@@ -33,6 +44,7 @@ function ReadFailure({
           className="mt-2 justify-self-start text-foreground"
           pending={retrying}
           onClick={() => {
+            setPress('asked');
             onRetry().catch(() => undefined);
           }}
         >
@@ -40,6 +52,18 @@ function ReadFailure({
         </Button>
       )}
     </Alert>
+  );
+  if (!onRetry) {
+    return alert;
+  }
+  return (
+    <>
+      {alert}
+      {/* No `status` role: a screen looks for that of its own wait. */}
+      <span aria-live="polite" className="sr-only">
+        {press === 'running' && 'Loading…'}
+      </span>
+    </>
   );
 }
 
