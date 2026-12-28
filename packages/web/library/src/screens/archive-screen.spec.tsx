@@ -365,3 +365,4 @@ describe('archive screen', () => {
 it.todo(
   'LW-41 the archive of a story with a setup opens at passage 0 and calls it the setup',
 );
+it.todo('LW-42 the setup is read again on return until the story begins');

@@ -781,22 +781,40 @@ it.todo(
   'SPW-88 a ready setup leads to its documents and offers the first passage',
 );
 it.todo(
-  'SPW-89 who may play changes the Story Prompt, which is sent only when saved',
+  'SPW-97 the page offers exactly the commands that the story view offers',
 );
 it.todo(
-  'SPW-90 a changed text that is not saved stays through reads, refusals and failures',
-);
-it.todo(
-  'SPW-91 a new setup says that it uses the allowance and takes the place of the present one',
+  'SPW-91 a new setup is offered wherever it is possible, also after a failed one, and says that it uses the allowance',
 );
 it.todo('SPW-92 an open decision offers to keep, to write anew and to undo');
 it.todo(
-  'SPW-93 the first passage cannot be pressed while it has to wait, and the reason is beside it',
+  'SPW-93 a command that has to wait cannot be pressed, stays reachable and names its reason',
 );
 it.todo(
   'SPW-94 the present setup stays while another is written and after it failed',
 );
 it.todo(
-  'SPW-95 each command goes out once, and its record never holds the Story Prompt',
+  'SPW-89 who may play changes the Story Prompt within the bounds of a start, and it is sent only when saved',
 );
-it.todo('SPW-96 a setup that is too large to be kept says what helps');
+it.todo('SPW-98 with a change that is not saved every other command waits');
+it.todo(
+  'SPW-90 a change that is not saved stays through reads and failures, and leaving asks first',
+);
+it.todo(
+  'SPW-99 a Story Prompt that was changed elsewhere is not overwritten, and both texts are shown',
+);
+it.todo(
+  'SPW-100 a save or a kept setup without an answer can be sent again and leaves no record',
+);
+it.todo(
+  'SPW-95 another setup and the first passage go out once, are recorded, and are settled by a later view',
+);
+it.todo(
+  'SPW-96 each refusal before the story begins says what is so and what helps',
+);
+it.todo(
+  'SPW-101 a setup being written is followed like a passage being written',
+);
+it.todo(
+  'SPW-102 a screen reader is told what became of a setup, and the focus is never lost',
+);

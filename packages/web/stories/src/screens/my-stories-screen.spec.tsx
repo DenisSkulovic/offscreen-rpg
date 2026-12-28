@@ -195,5 +195,5 @@ describe('My stories', () => {
 });
 
 it.todo(
-  'STW-96 a story being set up, one set up and a playable one are told apart, and each leads to its page',
+  'STW-96 the five states before and after a story begins are told apart, and each leads to its page',
 );

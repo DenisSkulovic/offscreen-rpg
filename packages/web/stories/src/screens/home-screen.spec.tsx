@@ -147,6 +147,4 @@ describe('Home', () => {
   );
 });
 
-it.todo(
-  'STW-97 the only story, set up and not begun, is said to wait for its first passage',
-);
+it.todo('STW-97 the only story that has not begun says how its setup stands');
