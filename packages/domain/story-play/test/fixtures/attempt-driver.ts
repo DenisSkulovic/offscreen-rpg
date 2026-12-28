@@ -117,10 +117,10 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
   await env.sql(
     `create or replace function harness_fault_fires() returns trigger language plpgsql as
        $$ begin
-            if tg_table_name = 'story_tool_call' then
+            if tg_table_name = 'agent_tool_call' then
               if exists (select 1 from harness_fault where kind = 'tool_unknown'
                   and new.state <> 'unknown'
-                  and call = (select count(*) from model_call c join story_attempt a on a.operation_id = c.operation_id where a.id = new.attempt_id)) then
+                  and call = (select count(*) from model_call c join story_attempt a on a.operation_id = c.operation_id where a.id = new.turn_id)) then
                 raise exception 'injected failure: recording the tool result';
               end if;
             elsif exists (select 1 from harness_fault where kind in ('before_publish_commit', 'after_seal')) then
@@ -130,10 +130,10 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
           end $$`,
   );
   await env.sql(
-    `drop trigger if exists harness_tool_result on story_tool_call`,
+    `drop trigger if exists harness_tool_result on agent_tool_call`,
   );
   await env.sql(
-    `create trigger harness_tool_result before insert on story_tool_call
+    `create trigger harness_tool_result before insert on agent_tool_call
        for each row execute function harness_fault_fires()`,
   );
   await env.sql(`drop trigger if exists harness_publish on story_passage`);

@@ -675,7 +675,7 @@ it('SP-115 SP-112 settling what an ended execution left open asks for its model 
     executionRef: 'run-1',
   });
   assert.ok(statements.some(({ text }) => text.includes('from "model_call"')));
-  assert.ok(!statements.some(({ text }) => text.includes('story_tool_call')));
+  assert.ok(!statements.some(({ text }) => text.includes('agent_tool_call')));
 });
 
 it('SP-116 the unfinished attempts are listed with a limit and marked examined', async () => {

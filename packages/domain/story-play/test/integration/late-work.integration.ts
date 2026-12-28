@@ -269,7 +269,7 @@ describe('late work after erasure', () => {
     );
     assert.deepEqual(outcome, { kind: 'cancelled', effect: 'applied' });
     const [row] = await h.rows<{ result_text_id: string | null }>(
-      'select result_text_id from story_tool_call where attempt_id = $1 and effect_key = $2',
+      'select result_text_id from agent_tool_call where turn_id = $1 and effect_key = $2',
       [attemptId, 'k3b'],
     );
     assert.equal(row?.result_text_id, null);

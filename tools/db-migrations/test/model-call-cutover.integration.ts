@@ -361,9 +361,10 @@ test('MIG-18 0046 refuses, and drops nothing, while a replaced Story Play table 
 
 test('SP-328 the migration keeps stored tool calls in the order they were shown in, and later ones follow them', async () => {
   const target = await clone('tool_calls');
+  const [storyId, attemptId] = [randomUUID(), randomUUID()];
   const call = (effectKey: string, createdAt: string) => ({
-    story_id: randomUUID(),
-    attempt_id: randomUUID(),
+    story_id: storyId,
+    attempt_id: attemptId,
     effect_key: effectKey,
     tool: 'write_file',
     input_digest: digestOf('input'),
@@ -372,6 +373,17 @@ test('SP-328 the migration keeps stored tool calls in the order they were shown 
   });
   await withClient(target.superUrl, async (client) => {
     await client.query('SET session_replication_role = replica');
+    await insert(client, 'story_attempt', {
+      id: attemptId,
+      story_id: storyId,
+      step_id: randomUUID(),
+      number: 1,
+      state: 'published',
+      actor_id: 'actor',
+      operation_id: randomUUID(),
+      cap_microusd: 1000,
+      start_deadline: DAY,
+    });
     await insert(client, 'story_tool_call', call('c', '2026-03-04T05:06:09Z'));
     await insert(client, 'story_tool_call', call('b', '2026-03-04T05:06:08Z'));
     await insert(client, 'story_tool_call', call('a', '2026-03-04T05:06:08Z'));
@@ -379,11 +391,19 @@ test('SP-328 the migration keeps stored tool calls in the order they were shown 
   await migrate(target, HISTORY);
   await withClient(target.superUrl, async (client) => {
     await client.query('SET session_replication_role = replica');
-    await insert(client, 'story_tool_call', call('d', '2026-03-04T05:06:07Z'));
+    const { story_id, attempt_id, ...later } = call(
+      'd',
+      '2026-03-04T05:06:07Z',
+    );
+    await insert(client, 'agent_tool_call', {
+      ...later,
+      scope_id: story_id,
+      turn_id: attempt_id,
+    });
   });
   const rows = await rowsOf(
     target.superUrl,
-    'SELECT effect_key FROM story_tool_call ORDER BY sequence',
+    'SELECT effect_key FROM agent_tool_call ORDER BY sequence',
   );
   assert.deepEqual(
     rows.map((row) => row.effect_key),

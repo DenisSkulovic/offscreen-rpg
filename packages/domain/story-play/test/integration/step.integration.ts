@@ -215,8 +215,8 @@ describe('the Storyteller step', () => {
       state: string;
       result_text_id: string | null;
     }>(
-      `select effect_key, tool, state, result_text_id from story_tool_call
-        where attempt_id = $1 and state = 'not_invoked' order by sequence`,
+      `select effect_key, tool, state, result_text_id from agent_tool_call
+        where turn_id = $1 and state = 'not_invoked' order by sequence`,
       [attemptId],
     );
 
@@ -280,7 +280,7 @@ describe('the Storyteller step', () => {
     ]);
     await h.runAttempt(attemptId, storyteller);
     const rows = await h.rows(
-      'select * from story_tool_call where attempt_id = $1',
+      'select * from agent_tool_call where turn_id = $1',
       [attemptId],
     );
     assert.deepEqual(
@@ -421,13 +421,13 @@ describe('the Storyteller step', () => {
          $$ begin raise exception 'injected failure: no record'; end $$`,
     );
     await h.exec(
-      `create trigger refuse_record before insert on story_tool_call
+      `create trigger refuse_record before insert on agent_tool_call
          for each row execute function refuse_record()`,
     );
     try {
       await assert.rejects(
         h.runAttempt(attemptId, storyteller),
-        /insert into "story_tool_call"/,
+        /insert into "agent_tool_call"/,
       );
     } finally {
       await h.exec(`drop function refuse_record() cascade`);

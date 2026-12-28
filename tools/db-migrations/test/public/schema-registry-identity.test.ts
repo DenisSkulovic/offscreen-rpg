@@ -168,13 +168,16 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'storySetting',
   'storyStep',
   'storyAttempt',
-  'storyToolCall',
+  'agentTurn',
+  'agentToolCall',
   'storyWorkspaceRevision',
   'storyInspectionAudit',
   'storyIllustration',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
+  'public.agent_tool_call',
+  'public.agent_turn',
   'public.story_attempt',
   'public.story_choice',
   'public.story_illustration',
@@ -182,7 +185,6 @@ const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_passage',
   'public.story_setting',
   'public.story_step',
-  'public.story_tool_call',
   'public.story_workspace_revision',
 ] as const;
 
@@ -529,7 +531,7 @@ test('MIG-1 stories tables in the registry are exactly the five story tables by 
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('MIG-1 story-play tables in the registry are exactly the nine story-play tables by object identity', () => {
+test('MIG-1 story-play tables in the registry are exactly the ten story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
