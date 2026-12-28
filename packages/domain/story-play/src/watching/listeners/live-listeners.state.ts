@@ -17,10 +17,11 @@ export class LiveListeners<T> {
     return opened;
   }
 
-  /** How many one holder has open on one topic. */
-  count(holder: string, topic: string): number {
+  /** How many one holder has open, on one topic when it is named. */
+  count(holder: string, topic?: string): number {
     return [...this.all].filter(
-      (one) => one.holder === holder && one.topic === topic,
+      (one) =>
+        one.holder === holder && (topic === undefined || one.topic === topic),
     ).length;
   }
 

@@ -197,3 +197,39 @@ it('SP-180 receiveNotices returns the source release', async () => {
   await stop();
   assert.equal(cache.released(), true);
 });
+
+/** Progress where everybody may read every story, and a way to open a stream of it. */
+function everybodyReads() {
+  const access = new StoryAccessService(
+    serverOf({}).db,
+    stories,
+    members,
+    captures,
+    receipts,
+    new StorySettingRepository(),
+  );
+  vi.spyOn(access, 'mayRead').mockResolvedValue(true);
+  const progress = new ProgressService(access);
+  const subscribe = async (userId: string, storyId: string) => {
+    const opened = await progress.subscribe(
+      { userId },
+      storyId,
+      new AbortController().signal,
+    );
+    assert.ok(!('refused' in opened));
+    return opened[Symbol.asyncIterator]();
+  };
+  return { subscribe };
+}
+
+it('SP-198 one user holds at most four streams over all their stories, and others still open theirs', async () => {
+  const { subscribe } = everybodyReads();
+  const first = await subscribe(USER, 'a');
+  await subscribe(USER, 'a');
+  await subscribe(USER, 'b');
+  await subscribe(USER, 'c');
+  await assert.rejects(subscribe(USER, 'd'), SubscriptionLimitReached);
+  await subscribe('another', 'd');
+  await first.return?.();
+  await subscribe(USER, 'd');
+});

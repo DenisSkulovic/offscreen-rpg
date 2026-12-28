@@ -9,6 +9,9 @@ import { Observable } from 'rxjs';
  */
 const STREAM_END: MessageEvent = { comment: '' };
 
+/** Policy (API-99): the time between two looks at the session of an open stream. */
+const SESSION_CHECK_MS = 15_000;
+
 /** One open event stream of one request, which its route has already authorized. */
 export class EventStream {
   constructor(
@@ -21,7 +24,10 @@ export class EventStream {
     }>,
   ) {}
 
-  /** Pulls only while the socket accepts bytes, so a slow reader never buffers here. */
+  /**
+   * Pulls only while the socket accepts bytes, so a slow reader never buffers here. The session is
+   * looked at before each item, and in intervals, so that a quiet stream ends with it too.
+   */
   messages<T>(
     items: AsyncIterable<T>,
     data: (item: T) => string | object,
@@ -41,6 +47,22 @@ export class EventStream {
         return;
       }
       drain.addEventListener('abort', end, { once: true });
+      const sessionCheck = setInterval(() => {
+        stillCurrent().then(
+          (current) => {
+            if (!current) {
+              end();
+            }
+          },
+          () => {
+            end();
+          },
+        );
+      }, SESSION_CHECK_MS);
+      sessionCheck.unref();
+      subscriber.add(() => {
+        clearInterval(sessionCheck);
+      });
       void (async () => {
         for await (const item of items) {
           if (!(await stillCurrent())) {
