@@ -83,7 +83,8 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 - **BLW-12** **Subscribe** is offered only when the view allows subscribing, and **Manage membership** only when it allows managing and not subscribing. (for BLW-P3)
 - **BLW-35** When the view has a subscription and allows both subscribing and managing, a quieter second button, **See your invoices**, opens the management page.
   Without it, somebody whose membership ended could not reach their invoices. (for BLW-P3)
-- **BLW-36** Before **Subscribe**, the screen says that the membership renews monthly by itself and can be cancelled at any time on this page. That sentence describes the button, so that a screen reader reads it there.
+- **BLW-36** Before **Subscribe**, the screen says that the membership renews monthly by itself and can be cancelled at any time on this page.
+  That sentence describes the button, so that a screen reader reads it there.
   Without it, somebody could pay without knowing that payments go on. (for BLW-P3)
 - **BLW-13** Subscribe and Manage membership are one control, so that the keyboard focus stays when the view changes which of them it is. (for BLW-P6)
 - **BLW-4** Subscribe posts `/api/billing/checkout`, Manage membership and See your invoices `/api/billing/portal`, and on success the browser goes to the address in the answer. (for BLW-P3)
