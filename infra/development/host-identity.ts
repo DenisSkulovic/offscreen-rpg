@@ -87,8 +87,6 @@ export function setupIdentity(
   mkdirSync(paths.trust, { mode: 0o700 });
   chmodSync(paths.trust, 0o700);
   makeCertificate(openssl, project, paths);
-  chmodSync(paths.key, 0o600);
-  chmodSync(paths.cert, 0o600);
   return validateIdentity(root, project, { key: true });
 }
 
@@ -141,6 +139,8 @@ function makeCertificate(
   } finally {
     process.umask(previous);
   }
+  chmodSync(paths.key, 0o600);
+  chmodSync(paths.cert, 0o600);
 }
 
 /** The one leaf in the text, made for this project and signed by itself, whatever its dates. */
@@ -164,15 +164,14 @@ function readOwnLeaf(certPem: string, project: string): X509Certificate {
   return cert;
 }
 
-const hasExpired = (cert: X509Certificate, now: number): boolean =>
-  now > Date.parse(cert.validTo);
-
-function assertStarted(cert: X509Certificate, now: number): void {
+/** Whether it has run out; one that has not begun yet is refused. */
+function isExpired(cert: X509Certificate, now: number): boolean {
   if (now < Date.parse(cert.validFrom)) {
     throw new Error(
       "the API's certificate is not valid yet; check this computer's clock",
     );
   }
+  return now > Date.parse(cert.validTo);
 }
 
 /** Node leaves the usage out for a certificate that states none, which its types do not say. */
@@ -216,8 +215,7 @@ export function validateIdentity(
   assertEmptyTrust(paths);
   const certPem = readPrivateFile(paths.cert, 'host certificate');
   const cert = readOwnLeaf(certPem, project);
-  assertStarted(cert, now);
-  if (hasExpired(cert, now)) {
+  if (isExpired(cert, now)) {
     throw new Error(
       "the API's certificate has expired; run: bash scripts/dev.sh host-identity, then start pnpm dev again",
     );
@@ -254,8 +252,7 @@ export function renewIdentity(
     readPrivateFile(paths.cert, 'host certificate'),
     project,
   );
-  assertStarted(cert, now);
-  if (!hasExpired(cert, now)) {
+  if (!isExpired(cert, now)) {
     throw new Error(
       'host identity already exists and its certificate has not expired; it is kept',
     );
@@ -270,8 +267,6 @@ export function renewIdentity(
       key: join(made, 'key.pem'),
     };
     makeCertificate(openssl, project, next);
-    chmodSync(next.key, 0o600);
-    chmodSync(next.cert, 0o600);
     renameSync(next.key, paths.key);
     renameSync(next.cert, paths.cert);
   } finally {

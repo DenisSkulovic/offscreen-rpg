@@ -83,14 +83,10 @@ export function privateDirectory(path: string, label: string): void {
   }
 }
 
-/**
- * Read one regular owned private file through a no-follow descriptor. The mode must be exactly
- * 0600 or 0400; the read is bounded and the descriptor is always closed.
- */
-export function readPrivateFile(path: string, label: string): string {
-  let fd: number;
+/** A no-follow descriptor to read the file through; a refusal says whether it is there at all. */
+function openPrivate(path: string, label: string): number {
   try {
-    fd = openSync(
+    return openSync(
       path,
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
     );
@@ -104,6 +100,14 @@ export function readPrivateFile(path: string, label: string): string {
       cause: error,
     });
   }
+}
+
+/**
+ * Read one regular owned private file through a no-follow descriptor. The mode must be exactly
+ * 0600 or 0400; the read is bounded and the descriptor is always closed.
+ */
+export function readPrivateFile(path: string, label: string): string {
+  const fd = openPrivate(path, label);
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile()) {
