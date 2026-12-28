@@ -29,7 +29,9 @@ async function readObjects() {
 test('BIL-16 BIL-145 a subscription row carries what Stripe says, its account, its Customer and the ticket of its read', async () => {
   const { subscription } = await readObjects();
 
-  const row = toSubscriptionRow(subscription, PROJECTED, 'price_1');
+  const row = toSubscriptionRow(subscription, PROJECTED, {
+    priceId: 'price_1',
+  });
 
   expect(row).toStrictEqual({
     stripePriceId: 'price_1',

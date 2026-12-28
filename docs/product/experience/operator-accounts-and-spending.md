@@ -24,7 +24,7 @@ An operator must be able to answer "why can't this participant continue?" and co
 
 - An operator can set an account's spending limit, as a recorded change with its reason. A user who has never had an allowance can be given one the same way.
 - A first limit on an account that has already spent counts that spending in its current period from the moment it is set; nothing has to be prepared first. A recurring period that has not started yet has spent nothing.
-- A limit that is removed and set again keeps its current period: removing and re-setting never gives an account a fresh allowance early. Spending made while it was removed is not counted under it.
+- A limit that is removed and set again keeps its current period: removing and re-setting never gives an account a fresh allowance early. Spending made while it was removed counts, so removing a limit never hides it: a lifetime, daily, weekly or monthly limit counts everything spent in its period. A recurring period starts with a step taken under the limit, so it counts only the steps taken while the limit was there.
 - A change shows its outcome as it actually is: saved, refused or unknown.
 
 ### Freezing spending

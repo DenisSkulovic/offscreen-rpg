@@ -5,6 +5,7 @@ import type {
 } from '../db/tables/billing.table.js';
 import { idOf } from '../stripe/stripe-object.rules.js';
 import { subscriptionFacts } from './projection.rules.js';
+import type { OfferAtStripe } from './projection.rules.js';
 
 /** The account, ticket and time a projected row is written with (BIL-17, BIL-18). */
 export interface Projected {
@@ -16,10 +17,10 @@ export interface Projected {
 export function toSubscriptionRow(
   subscription: Stripe.Subscription,
   { userId, ticket, syncedAt }: Projected,
-  offerPriceId: string,
+  offer: OfferAtStripe,
 ): typeof billingSubscription.$inferInsert {
   return {
-    ...subscriptionFacts(subscription, offerPriceId),
+    ...subscriptionFacts(subscription, offer),
     stripeSubscriptionId: subscription.id,
     userId,
     stripeCustomerId: idOf(subscription.customer) ?? '',

@@ -45,6 +45,32 @@ function setup(facts: readonly ExpectedStatement[], fake: FakeStripe) {
   };
 }
 
+/** A subscription bought at the Price the offer sold before, of the same product. */
+function makeEarlierStripe(): FakeStripe {
+  const fake = new FakeStripe();
+  fake.prices.set('price_earlier', fake.productOf(PRICE));
+  fake.subscription({
+    customer: CUSTOMER,
+    priceId: 'price_earlier',
+    status: 'active',
+  });
+  return fake;
+}
+
+/** The writes of one sync of that subscription, up to its invoice. */
+function writtenWithOffer(offerId: string | null): ExpectedStatement[] {
+  return [
+    ticket,
+    { ...owner(), times: 2 },
+    projected('sub_1', USER, 'price_earlier', offerId, 'active', 7n),
+    projectedInvoice('in_2', 7n),
+  ];
+}
+
+function priceReads(paths: readonly string[]): string[] {
+  return paths.filter((path) => path.startsWith('/v1/prices/'));
+}
+
 test('BIL-16 BIL-18 BIL-19 BIL-145 a subscription is written with its latest invoice under the ticket taken before the read', async () => {
   const { projectionService, statements } = setup(
     [
@@ -266,4 +292,77 @@ test('BIL-116 a Customer whose projection could not be written is not marked syn
   const syncing = projectionService.syncCustomer(CUSTOMER);
 
   await expect(syncing).rejects.toHaveProperty('cause', lost);
+});
+
+test("BIL-93 a subscription at an earlier Price of the offer's product is written with the offer", async () => {
+  const { projectionService } = setup(
+    writtenWithOffer('membership-monthly'),
+    makeEarlierStripe(),
+  );
+
+  const outcome = await projectionService.syncSubscription('sub_1');
+
+  expect(outcome).toBe('synced');
+});
+
+test("BIL-156 a subscription at the offer's own Price is written without asking for the product", async () => {
+  const fake = makeStripe();
+  fake.fail('/v1/prices', 'server_error');
+  const { projectionService, paths } = setup(
+    [
+      ticket,
+      { ...owner(), times: 2 },
+      projected('sub_1', USER, PRICE, 'membership-monthly', 'active', 7n),
+      projectedInvoice('in_2', 7n),
+    ],
+    fake,
+  );
+
+  await projectionService.syncSubscription('sub_1');
+
+  expect(priceReads(paths())).toStrictEqual([]);
+});
+
+test('BIL-157 a subscription at another Price is not written while the product cannot be read', async () => {
+  const fake = makeEarlierStripe();
+  fake.fail('/v1/prices', 'server_error');
+  const { projectionService, statements } = setup([ticket, owner()], fake);
+
+  const syncing = projectionService.syncSubscription('sub_1');
+
+  await expect(syncing).rejects.toHaveProperty('type', 'StripeAPIError');
+  expect(statements).toHaveLength(2);
+});
+
+test('BIL-158 a Price that Stripe does not have fails the sync under its own code', async () => {
+  const fake = makeEarlierStripe();
+  fake.prices.set(PRICE, null);
+  const { projectionService, statements } = setup([ticket, owner()], fake);
+
+  const syncing = projectionService.syncSubscription('sub_1');
+
+  await expect(syncing).rejects.toHaveProperty(
+    'name',
+    'membership_price_missing',
+  );
+  expect(statements).toHaveLength(2);
+});
+
+test('BIL-159 the product is read until Stripe answers, and then no more', async () => {
+  const fake = makeEarlierStripe();
+  fake.fail('/v1/prices', 'server_error');
+  const written = writtenWithOffer('membership-monthly');
+  const { projectionService, paths } = setup(
+    [ticket, owner(), ...written, ...written],
+    fake,
+  );
+
+  await Promise.allSettled([projectionService.syncSubscription('sub_1')]);
+  await projectionService.syncSubscription('sub_1');
+  await projectionService.syncSubscription('sub_1');
+
+  expect(priceReads(paths())).toStrictEqual([
+    `/v1/prices/${PRICE}`,
+    `/v1/prices/${PRICE}`,
+  ]);
 });

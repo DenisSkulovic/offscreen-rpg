@@ -33,7 +33,7 @@ export interface ConfigurationCapture {
 /** Captures a story's exact configuration for Play admission. */
 export class AdmissionCaptureService {
   constructor(
-    private readonly stories: Pick<StoryRepository, 'readRoot'>,
+    private readonly stories: Pick<StoryRepository, 'find'>,
     private readonly configurations: Pick<
       ConfigurationRepository,
       'find' | 'listReferences'
@@ -52,7 +52,7 @@ export class AdmissionCaptureService {
     /** An admitted revision; the current one when omitted. */
     revision?: number,
   ): Promise<ConfigurationCapture> {
-    const root = await this.stories.readRoot(tx, storyId);
+    const root = await this.stories.find(tx, storyId);
     if (!root) {
       throw new Error('story not found');
     }

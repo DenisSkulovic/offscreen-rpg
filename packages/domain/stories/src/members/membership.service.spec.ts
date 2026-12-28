@@ -23,23 +23,18 @@ const service = new MembershipService(
 );
 
 test('STY-25 STY-44 Participation: read and play each need their own capability, and an absent member is refused like one without it', async () => {
-  for (const check of [
-    service.requireCurrentLocked.bind(service),
-    service.requireCurrent.bind(service),
-  ]) {
-    for (const [can, capability, granted] of [
-      [[false, true, false], 'read', true],
-      [[false, false, true], 'play', true],
-      [[true, true, false], 'play', false],
-      [[true, false, true], 'read', false],
-      [undefined, 'read', false],
-    ] as const) {
-      const { db } = scriptedDatabase([member('bob', can)]);
-      const checked = db.transaction((tx) =>
-        check(tx, { storyId, userId: 'bob', capability }),
-      );
-      await (granted ? checked : assert.rejects(checked, AuthorityDenied));
-    }
+  for (const [can, capability, granted] of [
+    [[false, true, false], 'read', true],
+    [[false, false, true], 'play', true],
+    [[true, true, false], 'play', false],
+    [[true, false, true], 'read', false],
+    [undefined, 'read', false],
+  ] as const) {
+    const { db } = scriptedDatabase([member('bob', can)]);
+    const checked = db.transaction((tx) =>
+      service.requireCurrent(tx, { storyId, userId: 'bob', capability }),
+    );
+    await (granted ? checked : assert.rejects(checked, AuthorityDenied));
   }
 });
 
@@ -57,44 +52,43 @@ test('STY-61 a check reads the right anew each time, so one that was taken away 
   await assert.rejects(check(false), AuthorityDenied);
 });
 
-test('STY-61 the current check share-locks the member row, and the snapshot read locks nothing', async () => {
-  for (const [check, select] of [
-    [
-      service.requireCurrentLocked.bind(service),
-      'select story_member for share',
-    ],
-    [service.requireCurrent.bind(service), 'select story_member'],
-  ] as const) {
-    const { db, statements } = scriptedDatabase([
-      member('bob', [false, true, false]),
-    ]);
-    await db.transaction((tx) =>
-      check(tx, { storyId, userId: 'bob', capability: 'read' }),
-    );
-    assert.deepEqual(steps(statements), ['begin', select, 'commit']);
-  }
+test('STY-61 a check locks no row: the lock on the story that its caller holds orders it against a loss', async () => {
+  const { db, statements } = scriptedDatabase([
+    member('bob', [false, true, false]),
+  ]);
+  await db.transaction((tx) =>
+    service.requireCurrent(tx, {
+      storyId,
+      userId: 'bob',
+      capability: 'read',
+    }),
+  );
+  assert.deepEqual(steps(statements), [
+    'begin',
+    'select story_member',
+    'commit',
+  ]);
 });
 
-test('STY-25 the current check validates its input before any query', async () => {
+test('STY-25 a check validates its input before any query', async () => {
   const { db, statements } = scriptedDatabase();
   await db.transaction(async (tx) => {
-    for (const check of [
-      service.requireCurrentLocked.bind(service),
-      service.requireCurrent.bind(service),
-    ]) {
-      await assert.rejects(() =>
-        check(tx, { storyId: 'nope', userId: 'u', capability: 'read' }),
-      );
-      const unknownCapability: unknown = 'admin';
-      await assert.rejects(() =>
-        Promise.resolve(
-          Reflect.apply(check, undefined, [
-            tx,
-            { storyId: id(3), userId: 'u', capability: unknownCapability },
-          ]),
-        ),
-      );
-    }
+    await assert.rejects(() =>
+      service.requireCurrent(tx, {
+        storyId: 'nope',
+        userId: 'u',
+        capability: 'read',
+      }),
+    );
+    const unknownCapability: unknown = 'admin';
+    await assert.rejects(() =>
+      Promise.resolve(
+        Reflect.apply(service.requireCurrent.bind(service), undefined, [
+          tx,
+          { storyId: id(3), userId: 'u', capability: unknownCapability },
+        ]),
+      ),
+    );
   });
   assert.deepEqual(steps(statements), ['begin', 'commit']);
 });
