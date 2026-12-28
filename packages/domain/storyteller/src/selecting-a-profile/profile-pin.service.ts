@@ -1,4 +1,4 @@
-import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
+import type { SkillService } from '@offscreen/agents/skills';
 import type { MemoryCache } from '@offscreen/cache';
 import type { Executor, Tx } from '@offscreen/db';
 import { builtinRootId } from '../builtins/builtin-identity.rules.js';
@@ -12,9 +12,6 @@ import {
   profilePinSchema,
   type ProfilePin,
 } from '../schemas/storyteller.schema.js';
-import { PostgresBlobStore } from '../skills/skill-blob-store.repository.js';
-import { skillTreeSchema } from '../skills/skill-tree.schema.js';
-import type { SkillRepository } from '../skills/skill.repository.js';
 import {
   DEFAULT_BUILTIN_KEY,
   decideDefaultProfile,
@@ -58,10 +55,7 @@ export class ProfilePinService {
       | 'listSkillIds'
     >,
     private readonly catalogue: Pick<CatalogueRepository, 'findBuiltinHead'>,
-    private readonly skills: Pick<
-      SkillRepository,
-      'listByIds' | 'insertBlobs' | 'findBlobs'
-    >,
+    private readonly skills: Pick<SkillService, 'openSkills'>,
     /** Absent when the cache is off (STL-48). */
     private readonly builtins?: MemoryCache<ProfileRevisionCapture>,
   ) {}
@@ -179,34 +173,11 @@ export class ProfilePinService {
     return decideDefaultProfile(row);
   }
 
-  /**
-   * A skill source over exactly these versions and nothing else (PD-7). Each
-   * version is mounted under its skill name. A missing id, or two versions with
-   * one name, is an integrity failure, never a silent subset.
-   */
+  /** The skills of these versions, which a story kept with its revision (STL-74). */
   async openSkills(
     db: Executor,
     skillVersionIds: readonly string[],
-  ): Promise<CompositeVersionedSkillSource> {
-    const wanted = [...new Set(skillVersionIds)];
-    const rows = await this.skills.listByIds(db, wanted);
-    if (rows.length !== wanted.length) {
-      throw new Error('skill version missing');
-    }
-    const names = new Set(rows.map((row) => row.name));
-    if (names.size !== rows.length) {
-      throw new Error('two skill versions share one skill name');
-    }
-    const entries = rows
-      .sort((a, b) => (a.name < b.name ? -1 : 1))
-      .map((row) => ({
-        dirName: row.name,
-        tree: skillTreeSchema.parse(row.tree),
-        versionCreatedAt: new Date(row.createdAt),
-      }));
-    return new CompositeVersionedSkillSource(
-      entries,
-      new PostgresBlobStore(db, this.skills),
-    );
+  ): ReturnType<SkillService['openSkills']> {
+    return this.skills.openSkills(db, skillVersionIds);
   }
 }

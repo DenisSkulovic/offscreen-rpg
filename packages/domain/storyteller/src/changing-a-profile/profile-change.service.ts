@@ -1,3 +1,4 @@
+import type { SkillService } from '@offscreen/agents/skills';
 import type { Db, Tx } from '@offscreen/db';
 import type { MemberRole } from '../db/tables/index.js';
 import { toProfileContent } from '../profiles/content.mapper.js';
@@ -119,9 +120,10 @@ export class ProfileChangeService {
     >,
     private readonly revisions: Pick<
       RevisionRepository,
-      'findHead' | 'findExact' | 'listSkillIds' | 'listSkillNames' | 'append'
+      'findHead' | 'findExact' | 'listSkillIds' | 'append'
     >,
     private readonly receipts: ReceiptRepository,
+    private readonly skills: Pick<SkillService, 'listNames'>,
   ) {}
 
   async save(db: Db, input: SaveProfileInput): Promise<MutationResult> {
@@ -424,10 +426,7 @@ export class ProfileChangeService {
 
   private async findSkillSetRefusal(tx: Tx, content: ProfileContent) {
     const ids = content.skillVersionIds;
-    return decideSkillSetRefusal(
-      ids,
-      await this.revisions.listSkillNames(tx, ids),
-    );
+    return decideSkillSetRefusal(ids, await this.skills.listNames(tx, ids));
   }
 
   /** Callers hold the root lock. */
