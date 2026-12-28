@@ -1,5 +1,5 @@
 import { calculateDigest } from '@offscreen/text-versioning';
-import { MAX_BODY_BYTES } from '../db/index.js';
+import { DOCUMENT_LIMITS } from '../schemas/limits.types.js';
 
 export interface PreparedBody {
   readonly sha256: string;
@@ -38,12 +38,12 @@ const WHITESPACE: ReadonlySet<number> = new Set([
 ]);
 
 /**
- * Validates and hashes one body. Runs outside any transaction (hashing an 8 MiB body
+ * Validates and hashes one body. Runs outside any transaction (hashing a body
  * must not hold a lock). A body is never truncated or refused for search reasons.
  */
 export function prepareBody(text: string): BodyCheck {
   const utf8Bytes = Buffer.byteLength(text, 'utf8');
-  if (utf8Bytes > MAX_BODY_BYTES) {
+  if (utf8Bytes > DOCUMENT_LIMITS.bodyBytes) {
     return { kind: 'invalid', reason: 'too_large' };
   }
   if (!text.isWellFormed()) {
