@@ -30,6 +30,7 @@ const finishing = proxyActivities<ImageJobActivities>({
  * The image job's Activities in the order their answers name: authorize, submit once, poll on
  * durable timers, cancel past the deadline, then finish. Every answer says what comes next; the
  * rules are the job's (MEX-38) and this holds none.
+ * @public A consumer exports it from its own Workflows file under its own name.
  */
 export async function imageJobWorkflow({
   jobId,
