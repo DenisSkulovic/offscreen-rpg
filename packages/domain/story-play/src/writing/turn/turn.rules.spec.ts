@@ -14,12 +14,13 @@ const endOf = (code: TurnCode, submissionRefused = false) =>
 
 const failed = (reason: string) => ({ kind: 'failed', reason });
 
-it('SP-46 a turn that met its deadline, was cancelled or lost its model says so, whatever it last submitted', () => {
+it('SP-46 a turn that met its deadline, was cancelled, lost its model or proposed calls that cannot be read says so, whatever it last submitted', () => {
   for (const [code, reason] of [
     ['deadline', 'deadline'],
     ['cancelled', 'cancelled'],
     ['generation-failed', 'model_failure'],
     ['effect-failed', 'model_failure'],
+    ['invalid-proposal', 'invalid_proposal'],
   ] as const) {
     assert.deepEqual(endOf(code), failed(reason));
     assert.deepEqual(endOf(code, true), failed(reason));
@@ -32,7 +33,6 @@ it('SP-275 SP-60 work that ran out is a work limit, and an invalid proposal only
     'context-limit',
     'generation-limit',
     'capacity-limit',
-    'invalid-proposal',
   ] as const) {
     assert.deepEqual(endOf(code), failed('work_limit'));
     assert.deepEqual(endOf(code, true), failed('invalid_proposal'));
