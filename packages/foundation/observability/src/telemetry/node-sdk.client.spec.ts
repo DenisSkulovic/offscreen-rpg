@@ -118,9 +118,10 @@ test('OBS-62 the import hook prepares only the modules that the instrumentations
   setup({ esmHook: undefined });
   setup({ esmHook: undefined, traces: true, fetch: true, postgres: true });
 
-  expect(register.mock.calls.map((call) => call[2])).toStrictEqual([
-    { data: { include: ['pino'] } },
-    { data: { include: ['pino', 'pg', 'pg-pool'] } },
+  // The mock is typed by the two-argument form of `register`, so the options are read as the rest.
+  expect(register.mock.calls.map((call) => call.slice(2))).toStrictEqual([
+    [{ data: { include: ['pino'] } }],
+    [{ data: { include: ['pino', 'pg', 'pg-pool'] } }],
   ]);
 });
 
