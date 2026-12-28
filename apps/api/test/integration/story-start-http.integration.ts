@@ -31,12 +31,21 @@ const illustrating = (seen: unknown[] = []) =>
         seen.push(input);
         return Promise.resolve({ illustrationId: ID, replayed: false });
       },
-      readImage: (_actor, at) =>
-        Promise.resolve(
-          isDeepStrictEqual(at, { storyId: ID, passage: 1 })
-            ? { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' }
-            : { refused: 'not_found' },
-        ),
+      readImage: (_actor, at, holds) => {
+        if (!isDeepStrictEqual(at, { storyId: ID, passage: 1 })) {
+          return Promise.resolve({ refused: 'not_found' });
+        }
+        const digest = 'a'.repeat(64);
+        return Promise.resolve(
+          holds?.(digest) === true
+            ? { digest, unchanged: true }
+            : {
+                bytes: new Uint8Array([1, 2, 3]),
+                contentType: 'image/png',
+                digest,
+              },
+        );
+      },
     }),
   });
 
@@ -60,24 +69,36 @@ test('API-31 API-32 an illustration is requested with the maximum that the view 
   );
 });
 
-test('API-79 a picture is sent as its bytes, never stored; a missing one is not found', async () => {
+test('API-79 API-111 to API-113 a picture is sent as its bytes, then confirmed with 304; a refusal is never kept', async () => {
   await withApp(
     { story: { storyPlay: illustrating() } },
     async ({ owner, raw }) => {
       const image = await raw(`${PICTURE}?owner=${owner}`);
       assert.equal(image.status, 200);
       assert.equal(image.headers.get('content-type'), 'image/png');
-      assert.equal(image.headers.get('cache-control'), 'private, no-store');
+      assert.equal(image.headers.get('cache-control'), 'private, no-cache');
+      const tag = `"${'a'.repeat(64)}"`;
+      assert.equal(image.headers.get('etag'), tag);
       assert.equal(image.headers.get('x-content-type-options'), 'nosniff');
       assert.deepEqual(
         [...new Uint8Array(await image.arrayBuffer())],
         [1, 2, 3],
       );
 
+      const again = await raw(`${PICTURE}?owner=${owner}`, {
+        // Without its own Cache-Control, fetch adds no-cache: a forced reload.
+        headers: { 'if-none-match': `W/${tag}`, 'cache-control': 'max-age=0' },
+      });
+      assert.equal(again.status, 304);
+      assert.equal(again.headers.get('etag'), tag);
+      assert.equal(again.headers.get('cache-control'), 'private, no-cache');
+
       const missing = await raw(
         `stories/${ID}/passages/2/illustration?owner=${owner}`,
+        { headers: { 'if-none-match': tag } },
       );
       assert.equal(missing.status, 404);
+      assert.equal(missing.headers.get('cache-control'), 'no-store');
       assert.equal((await bodyOf(missing)).code, 'not_found');
     },
   );

@@ -36,7 +36,7 @@ function inheriting<T extends object>(prototype: object, own: T): T {
 function exchange(sent: Record<string, string> = {}) {
   const headers = new Map<string, string>();
   const response = stub<Response>(
-    inheriting(express.response, {
+    inheriting<object>(express.response, {
       statusCode: 200,
       setHeader: (name: string, value: string) =>
         headers.set(name.toLowerCase(), value),
@@ -45,7 +45,7 @@ function exchange(sent: Record<string, string> = {}) {
     }),
   );
   const request = stub<AuthenticatedRequest>(
-    inheriting(express.request, {
+    inheriting<object>(express.request, {
       method: 'GET',
       headers: sent,
       res: response,
