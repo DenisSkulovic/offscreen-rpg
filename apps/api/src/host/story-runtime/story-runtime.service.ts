@@ -78,7 +78,7 @@ export class StoryRuntimeService {
     // Connected before Redis, so a failure here leaves nothing open.
     const connections = await this.connectTemporal(config);
     const hints = new StoryHintsClient(redis, this.logger);
-    const storyPlay = await this.composeOrDisconnect(env, config, {
+    const storyPlay = this.composeStoryPlay(env, config, {
       db,
       inspectors,
       hints,
@@ -127,20 +127,6 @@ export class StoryRuntimeService {
       connection,
       workflows: createStoryWorkflowClient(client, taskQueue),
     };
-  }
-
-  /** A composition that fails leaves no connection open, so that the failed start exits (API-96). */
-  private async composeOrDisconnect(
-    env: Environment,
-    config: StoryConfig,
-    parts: Parameters<StoryRuntimeService['composeStoryPlay']>[2],
-  ): Promise<StoryPlay> {
-    try {
-      return this.composeStoryPlay(env, config, parts);
-    } catch (error) {
-      await this.disconnect(parts);
-      throw error;
-    }
   }
 
   private composeStoryPlay(
@@ -203,14 +189,7 @@ export class StoryRuntimeService {
   private async close(held: Held): Promise<void> {
     held.previews?.close();
     held.notices.close();
-    await this.disconnect(held);
-  }
-
-  private async disconnect({
-    objects,
-    connection,
-  }: Connections): Promise<void> {
-    objects.destroy();
-    await connection.close();
+    held.objects.destroy();
+    await held.connection.close();
   }
 }

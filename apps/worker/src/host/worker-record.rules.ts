@@ -29,6 +29,13 @@ export function roleDiagnosticMessage(message: string): string {
   return ROLE_DIAGNOSTICS.has(message) ? message : 'worker diagnostic';
 }
 
+/** A return is news, not trouble (WRK-89). */
+export function roleDiagnosticLevel(message: string): 'info' | 'error' {
+  return REDIS_RECORDS.includes(message) && message.endsWith(' restored')
+    ? 'info'
+    : 'error';
+}
+
 export function attemptEndLevel(outcome: string): 'info' | 'warn' {
   return outcome === 'published' ? 'info' : 'warn';
 }

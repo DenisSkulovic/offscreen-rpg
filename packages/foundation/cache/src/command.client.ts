@@ -1,4 +1,9 @@
-import { createClient, SocketTimeoutError } from 'redis';
+import {
+  createClient,
+  SocketTimeoutError,
+  TimeoutError,
+  TimeoutReadError,
+} from 'redis';
 import { ConnectionReport } from './connection-report.state.js';
 import type { RedisReport } from './connection-report.state.js';
 
@@ -17,6 +22,10 @@ interface Droppable {
   readonly on: (event: string, listener: () => void) => unknown;
   readonly destroy: () => void;
   readonly connect: () => Promise<unknown>;
+  readonly withCommandOptions: (options: {
+    readonly timeout: number;
+    readonly rejectInFlight: boolean;
+  }) => { readonly ping: () => Promise<unknown> };
 }
 
 const COMMAND_DEADLINE_MS = 100;
@@ -64,35 +73,58 @@ export class CommandClient {
   }
 
   /**
-   * The SDK's socket timeout starts anew with every write, so a ping or a command that gets no
-   * answer keeps a silent connection alive. Only an answered ping does so here (CA-47).
+   * The SDK's socket timeout starts anew with every write, so commands that get no answer keep a
+   * silent connection alive. A ping of our own, one at a time, may wait the whole idle limit for its
+   * answer (CA-47); the SDK's ping has the deadline of a command, which a slow Redis misses.
    */
   private endWhenSilent(client: Droppable, report: ConnectionReport): void {
-    let silence: NodeJS.Timeout | undefined;
+    let beat: NodeJS.Timeout | undefined;
     const stop = (): void => {
-      clearTimeout(silence);
+      clearTimeout(beat);
     };
-    const wait = (): void => {
+    const next = (): void => {
       stop();
-      silence = setTimeout(() => {
-        this.drop(client, report);
-      }, this.limits.idleMs).unref();
+      beat = setTimeout(() => {
+        this.ping(client).then(goOn, (error: unknown) => {
+          if (
+            error instanceof TimeoutError ||
+            error instanceof TimeoutReadError
+          ) {
+            this.drop(client, report, stop);
+          } else {
+            // Redis answered with a refusal, or the client had no room: not silence.
+            goOn();
+          }
+        });
+      }, this.limits.heartbeatMs).unref();
     };
-    client.on('ready', wait);
-    client.on('ping-interval', wait);
+    // A ping that the loss of its connection rejected is not followed by another.
+    const goOn = (): void => {
+      if (client.isReady) {
+        next();
+      }
+    };
+    client.on('ready', next);
     client.on('reconnecting', stop);
     client.on('end', stop);
   }
 
-  private drop(client: Droppable, report: ConnectionReport): void {
+  private async ping(client: Droppable): Promise<unknown> {
+    const patient = { timeout: this.limits.idleMs, rejectInFlight: true };
+    return await client.withCommandOptions(patient).ping();
+  }
+
+  private drop(
+    client: Droppable,
+    report: ConnectionReport,
+    stop: () => void,
+  ): void {
     if (!client.isReady) {
       return;
     }
     client.destroy();
-    // Rejects only when the caller ends the client (CA-48); the report below is then already made.
-    client.connect().catch((error: unknown) => {
-      report.fail(error);
-    });
+    // Rejects only when the caller ends the client (CA-48): no ping of it follows.
+    client.connect().catch(stop);
     // Last, so that a reporter which ends the client is not overruled.
     report.fail(new SocketTimeoutError(this.limits.idleMs));
   }
