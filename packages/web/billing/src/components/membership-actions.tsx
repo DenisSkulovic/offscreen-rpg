@@ -10,23 +10,54 @@ interface MembershipActionsProps {
   view: BillingView;
 }
 
-/** One control: Subscribe, or Manage membership once there is one, so focus survives the change (BLW-12, BLW-13). */
+/**
+ * Subscribe, or Manage membership once there is one, as one control, so focus survives the change (BLW-12, BLW-13).
+ * After a membership ended, a quieter second button leads to the invoices (BLW-35).
+ */
 export function MembershipActions({ ownerTag, view }: MembershipActionsProps) {
-  const { status, failure, open } = useMembershipAction(ownerTag);
+  // One command for both buttons, so that the page sends one request (BLW-19).
+  const { status, page, failure, open } = useMembershipAction(ownerTag);
   if (!view.canSubscribe && !view.canManage) {
     return null;
   }
+  const hasInvoices =
+    view.subscription !== null && view.canSubscribe && view.canManage;
+  const isForInvoices = hasInvoices && page === 'portal';
+  const outcome = {
+    status,
+    pendingLabel: 'Opening the payment page…',
+    failure: failure && refusalText(failure.page, failure.error),
+  };
   return (
-    <ActionButton
-      status={status}
-      pendingLabel="Opening the payment page…"
-      failure={failure && refusalText(failure.page, failure.error)}
-      variant={view.canSubscribe ? 'default' : 'outline'}
-      onClick={() => {
-        open(view.canSubscribe ? 'checkout' : 'portal');
-      }}
-    >
-      {view.canSubscribe ? 'Subscribe' : 'Manage membership'}
-    </ActionButton>
+    <>
+      {view.canSubscribe && (
+        <p>
+          The membership renews monthly by itself. You can cancel it at any
+          time.
+        </p>
+      )}
+      <ActionButton
+        {...outcome}
+        status={isForInvoices ? 'idle' : status}
+        variant={view.canSubscribe ? 'default' : 'outline'}
+        onClick={() => {
+          open(view.canSubscribe ? 'checkout' : 'portal');
+        }}
+      >
+        {view.canSubscribe ? 'Subscribe' : 'Manage membership'}
+      </ActionButton>
+      {hasInvoices && (
+        <ActionButton
+          {...outcome}
+          status={isForInvoices ? status : 'idle'}
+          variant="ghost"
+          onClick={() => {
+            open('portal');
+          }}
+        >
+          See your invoices
+        </ActionButton>
+      )}
+    </>
   );
 }
