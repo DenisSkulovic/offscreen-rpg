@@ -431,6 +431,51 @@ describe("the Storyteller's own Library", () => {
     const first = admitted(await h.play.readPassage(owner, storyId, 1));
     assert.ok(first.text && result(4).includes(first.text));
   });
+
+  it('SP-54 SP-55 the Storyteller goes on in a document history with the cursor and reads an earlier version it names', async () => {
+    const owner = await h.participant();
+    const storyId = await storyWithLibrary(h, owner);
+    const path = 'world/log.md';
+    const texts = Array.from(
+      { length: 51 },
+      (_, n) => `Entry ${String(n + 1)}.`,
+    );
+    await h.seedRevisions(owner, storyId, path, texts);
+    // The next passage takes the seeded editions into the base of the step after it.
+    await h.runAttempt(
+      await choose(h, owner, storyId, 1),
+      h.storyteller(submitting({})),
+    );
+    const saved = await h.rows<{ version_id: string; from_edition: number }>(
+      `select v.version_id, v.from_edition from story s
+         join collection_document_version v on v.collection_id = s.managed_collection_id
+        where s.id = $1 and v.path = $2 order by v.from_edition desc`,
+      [storyId, path],
+    );
+    const lastShown = saved[49];
+    const oldest = saved[50];
+    assert.ok(saved.length === 51 && lastShown && oldest);
+    const cursor = String(lastShown.from_edition);
+    const next = h.storyteller([
+      tools(call('library_history', { path })),
+      tools(call('library_history', { path, cursor })),
+      tools(call('library_read', { path, version: oldest.version_id })),
+      ...submitting({}),
+    ]);
+    await h.runAttempt(await choose(h, owner, storyId, 2), next);
+    const result = (index: number) =>
+      next.requests[index]?.messages.at(-1)?.content ?? '';
+    const versionsIn = (text: string) =>
+      [...text.matchAll(/"version":"([^"]+)"/g)].map((match) => match[1]);
+
+    assert.ok(result(1).includes(`"next":"${cursor}"`), result(1));
+    assert.ok(!result(2).includes('"next"'), result(2));
+    assert.deepEqual(
+      [...versionsIn(result(1)), ...versionsIn(result(2))],
+      saved.map((row) => row.version_id),
+    );
+    assert.ok(result(3).includes('"text":"Entry 1."'), result(3));
+  });
 });
 
 describe('documents already in the Library are not published again', () => {

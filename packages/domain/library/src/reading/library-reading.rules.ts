@@ -4,13 +4,13 @@ import type {
   PublishedChanges,
 } from './library-reading.types.js';
 
-/** The version a read asks for in a history, oldest first: the latest when it names none. */
+/** The version a read asks for in a history, newest first: the newest when it names none. */
 export function chooseVersion<V extends { readonly versionId: string }>(
   versions: readonly V[],
   versionId?: string,
 ): V | undefined {
   return versionId === undefined
-    ? versions.at(-1)
+    ? versions[0]
     : versions.find((v) => v.versionId === versionId);
 }
 

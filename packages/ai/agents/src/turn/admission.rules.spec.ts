@@ -1,4 +1,4 @@
-// Specification of turn admission (AGT-1 to AGT-4, AGT-42, AGT-75, AGT-83 to AGT-85): what may start a turn
+// Specification of turn admission (AGT-1 to AGT-4, AGT-83 to AGT-85, AGT-199): what may start a turn
 // and what it starts with.
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -7,7 +7,6 @@ import {
   SUBMIT_TOOLS,
   createAdmitted,
   createDefinition,
-  descriptor,
   malformedAdmissions,
   unusableAdmissions,
   type DefinitionOptions,
@@ -48,7 +47,7 @@ test('AGT-1 AGT-21 an admission holds the definition, the task id, its limits, t
   assert.equal(admitted({}, { caps: { stepBytes: 900 } }).caps.stepBytes, 900);
 });
 
-test('AGT-2 AGT-83 AGT-84 a malformed admission or definition is refused', () => {
+test('AGT-2 AGT-83 a malformed admission or instructions that are no text are refused', () => {
   for (const scenario of malformedAdmissions()) {
     assert.equal(
       admitRaw(scenario.definition, scenario.admitted),
@@ -93,7 +92,18 @@ test('AGT-2 each limit must be given, and is refused below its least value, neve
   }
 });
 
-test('AGT-85 lowered limits that leave no usable turn are refused', () => {
+test('AGT-84 a definition recorded with limits is admitted, and those limits are ignored', () => {
+  const recorded = {
+    ...createDefinition(),
+    limits: { maxSteps: 1, maxToolCalls: 0 },
+  };
+  const result = admit(recorded, createAdmitted());
+  assert.ok(typeof result !== 'string', JSON.stringify(result));
+  assert.deepEqual(result.limits, LIMITS);
+  assert.deepEqual(Object.keys(result.definition), ['tools', 'terminal']);
+});
+
+test('AGT-85 limits that leave no usable turn are refused', () => {
   for (const scenario of unusableAdmissions()) {
     assert.equal(
       admit(scenario.definition, scenario.admitted),
@@ -111,16 +121,15 @@ test('AGT-85 the output allowance must be larger than the final reserve by at le
   );
 });
 
-test('AGT-3 definition ceilings lower the admitted step and attempt limits and never raise them', () => {
-  const lowered = admitted({}, { limits: { maxSteps: 2, maxToolCalls: 1 } });
-  assert.equal(lowered.limits.maxSteps, 2);
-  assert.equal(lowered.limits.maxToolAttempts, 1);
-  const higher = admitted(
-    { maxSteps: 2, maxToolAttempts: 3 },
-    { limits: { maxSteps: 100, maxToolCalls: 100 } },
-  );
-  assert.equal(higher.limits.maxSteps, 2);
-  assert.equal(higher.limits.maxToolAttempts, 3);
+test('AGT-199 a task takes 10,000 steps and tool attempts, and no more of either', () => {
+  for (const key of ['maxSteps', 'maxToolAttempts'] as const) {
+    assert.equal(admitted({ [key]: 10_000 }).limits[key], 10_000, key);
+    assert.equal(
+      admit(createDefinition(), createAdmitted({ [key]: 10_001 })),
+      'invalid-admission',
+      key,
+    );
+  }
 });
 
 test('AGT-2 AGT-81 AGT-85 a tool terminal takes 1 to 3 submission attempts with one ordinary step and attempt more', () => {
@@ -159,58 +168,4 @@ test('AGT-4 AGT-84 an initial context over a cap is a context limit', () => {
     admitRaw(createDefinition({ caps: { stepBytes: -1 } }), createAdmitted()),
     'invalid-admission',
   );
-});
-
-test('AGT-42 AGT-75 AGT-84 a turn admits only a carried definition of the documented shape within the definition caps', () => {
-  const carried = () =>
-    createDefinition({ tools: SUBMIT_TOOLS, terminal: 'text' });
-  const run = (definition: unknown) => admitRaw(definition, createAdmitted());
-  assert.notEqual(run(carried()), 'invalid-admission');
-  const withTool = (patch: Readonly<Record<string, unknown>>) => {
-    const value = carried();
-    return {
-      ...value,
-      tools: [{ ...value.tools[0], ...patch }, ...value.tools.slice(1)],
-    };
-  };
-  const withoutDigest: Record<string, unknown> = {
-    ...descriptor('read_doc'),
-  };
-  delete withoutDigest.digest;
-  const many = Array.from({ length: 129 }, (_, i) =>
-    descriptor(`tool_${String(i)}`),
-  );
-  const invalid: unknown[] = [
-    { ...carried(), extra: 1 },
-    { tools: [], terminal: 'text' },
-    { ...carried(), tools: 'x' },
-    withTool({ attachment: 'base' }),
-    { ...carried(), tools: [withoutDigest] },
-    withTool({ name: 'Bad-Name' }),
-    withTool({ name: 'a'.repeat(65) }),
-    withTool({ name: 'constructor' }),
-    withTool({ name: 'prototype' }),
-    withTool({ version: ' 1' }),
-    withTool({ digest: 'F'.repeat(64) }),
-    withTool({ digest: 'f'.repeat(63) }),
-    withTool({ kind: 'admin' }),
-    withTool({ bytes: 64 * 1024 + 1 }), // over the descriptor-bytes cap (policy)
-    { ...carried(), terminal: 'stream' },
-    { ...carried(), terminal: { tool: 'constructor' } },
-    { ...carried(), terminal: { tool: 'read_doc' } }, // a read tool
-    { ...carried(), tools: [...carried().tools, descriptor('read_doc')] },
-    { ...carried(), tools: many }, // over the tool-count cap (policy)
-    { ...carried(), limits: { maxSteps: 4 } },
-    { ...carried(), limits: { maxSteps: 4, maxToolCalls: 4, extra: 1 } },
-    { ...carried(), limits: { maxSteps: -1, maxToolCalls: 1 } },
-    { ...carried(), limits: { maxSteps: 1.5, maxToolCalls: 1 } },
-    { ...carried(), limits: { maxSteps: 10_001, maxToolCalls: 1 } }, // over the ceiling cap (policy)
-  ];
-  for (const value of invalid) {
-    assert.equal(
-      run(value),
-      'invalid-admission',
-      JSON.stringify(value).slice(0, 200),
-    );
-  }
 });

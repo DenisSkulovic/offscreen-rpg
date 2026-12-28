@@ -58,7 +58,7 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skill
 | `StepRequest`, `StepObservation`, `StepUsage`                                             | type                                                                                        | AGT-6, AGT-7, AGT-37, AGT-87 to AGT-89         |
 | `ProposedCall`, `ToolInvocation`, `ToolOutcome`                                           | type                                                                                        | AGT-10, AGT-15, AGT-16, AGT-94                 |
 | `ContextCaps`, `ContextRefusalCode`, `ContextResult`, `ModelContext`, `ModelContextInput` | type                                                                                        | AGT-3, AGT-25, AGT-74                          |
-| `AgentLimits`, `ExecutionDefinition`, `Terminal`, `ToolDescriptor`                        | type                                                                                        | AGT-3, AGT-40, AGT-42, AGT-75, AGT-124         |
+| `ExecutionDefinition`, `Terminal`, `ToolDescriptor`                                       | type                                                                                        | AGT-39, AGT-40, AGT-42, AGT-75, AGT-124        |
 
 `@offscreen/agents/composition`:
 
@@ -131,7 +131,7 @@ What a port of the turn throws is thrown on as it was (AGT-18).
 
 | Error                                                                             | Means                                                                                         | What changed                                             | Statements                                |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------- |
-| Turn code `invalid-admission`                                                     | The definition, the task or its limits are refused                                            | Nothing; no port was called                              | AGT-2, AGT-83 to AGT-86                   |
+| Turn code `invalid-admission`                                                     | The task, its limits or the definition's instructions or caps are refused                     | Nothing; no port was called                              | AGT-2, AGT-83 to AGT-86                   |
 | Turn code `context-limit`                                                         | The context is over a cap, or the caller refused the step for it                              | What the calls before it did stands                      | AGT-4, AGT-24, AGT-88                     |
 | Turn code `invalid-proposal`                                                      | The batch is malformed, or came in a step that offered no tool                                | What the calls before it did stands                      | AGT-10, AGT-180                           |
 | Turn code `invalid-answer`                                                        | The answer does not have the form that the terminal asks for                                  | What the calls before it did stands                      | AGT-30                                    |
@@ -184,10 +184,11 @@ A turn is the work on one task. It goes in steps: in each, the model gives an an
   Only `textReminders` may be missing, and `submissionAttempts` is 1 to 3; both exist only under a tool terminal.
   Limits are refused, never set right. (for AGT-P2, AGT-P12)
 - **AGT-83** If the turn id is missing or empty, or the instructions or the input are missing, empty or not well-formed text, the turn ends with `invalid-admission`. (for AGT-P12)
-- **AGT-84** If a turn is given a definition that AGT-42 refuses, or a context cap that is unknown or no whole number, it ends with `invalid-admission`.
-  Without it, a definition that was changed on its way could offer a tool that nobody allowed. (for AGT-P4, AGT-P12)
-- **AGT-3** A definition can lower the admitted numbers of steps and tool attempts and the context caps, and never raises them. (for AGT-P2)
-- **AGT-85** If the lowered limits leave no step, no output beyond the final reserve, or under a tool terminal no step or attempt beyond the reserved submissions, the turn ends with `invalid-admission`. (for AGT-P3, AGT-P12)
+- **AGT-84** If a turn is given a context cap that is unknown or no whole number, it ends with `invalid-admission`.
+  Without it, a mistyped cap would bound nothing.
+  Any other unknown key of the definition is ignored, so that a task recorded with `limits` there still runs. (for AGT-P2, AGT-P12)
+- **AGT-3** A definition can lower the context caps, and never raises them. (for AGT-P2)
+- **AGT-85** If the task's limits leave no output beyond the final reserve, or under a tool terminal no step or attempt beyond the reserved submissions, the turn ends with `invalid-admission`. (for AGT-P3, AGT-P12)
 - **AGT-4** If the first context is over a context cap, the turn ends with `context-limit`. (for AGT-P2)
 - **AGT-86** A turn that is refused, or whose first context is too large, has called no port.
   Without it, money could be spent on work that is refused. (for AGT-P12)
@@ -346,7 +347,10 @@ A scope is whatever a consumer keeps its turns under, and locks and erases as on
 ### Composing an agent
 
 The interface specification is the types that [`src/composition/index.ts`](src/composition/index.ts) exports.
-A definition is the plain list of tools, the terminal and the ceilings. The bindings are the tools themselves and stay in the process.
+A definition is the plain list of tools and the terminal. The bindings are the tools themselves and stay in the process.
+A definition is checked once, when it is composed (AGT-121).
+`takeTurn` takes a definition that `composeAgent` gave, as it was or carried as plain data, with the instructions and caps of the task, and does not check its tools or terminal again.
+How much work a task may take is said only in its limits.
 
 - **AGT-39** `composeAgent` lists the tools in the order given, and the same input always gives an identical definition.
   Without it, work that is taken up again would ask the model something else. (for AGT-P5)
@@ -382,8 +386,10 @@ Consumers keep these: today [Story Play](../../domain/story-play/REQUIREMENTS.md
 - **AGT-46** The outcome holds an accepted text, object or submission output only with the code `ok`. (for AGT-P1)
 - **AGT-19** The outcome lists, in the order proposed, every call that a step proposed and that never reached the tool port, also of a batch of which no call ran, each with its key `<turnId>:s<n>:c<i>` (`i` counts from 0 in the batch), its tool name and its input.
   Without it, nobody could record that these calls never ran (SP-250). (for AGT-P11)
-- **AGT-20** The outcome lists the effect keys of the calls known to have changed something, which are a write that ended as `ok` and an outcome that says `applied`, and the recovery reference of every call that ended as `unknown`. (for AGT-P6)
-- **AGT-130** The outcome holds the number of steps sent and of tool attempts used up, and the tokens counted. (no reason found)
+- **AGT-20** The outcome lists the effect keys of the calls known to have changed something, which are a write that ended as `ok` and an outcome that says `applied`, and the recovery reference of every call that ended as `unknown`.
+  Story Play reads neither: they are for [other agents](https://github.com/DenisSkulovic/offscreen-rpg/issues/166) than the one that writes passages. (for AGT-P6)
+- **AGT-130** The outcome holds the number of steps sent and of tool attempts used up, and the tokens counted, without those of a last step that failed or whose outcome is unknown.
+  They are for agents other than the one that writes passages. (for AGT-P12)
 
 ### Tools whose work the domain writes
 
@@ -418,7 +424,8 @@ Consumers keep these: today [Story Play](../../domain/story-play/REQUIREMENTS.md
 - **AGT-57** The result of an invocation holds the reported effect beside the outcome that the model sees.
   Without it, the caller could not record that a call which failed did change something. (for AGT-P6)
 - **AGT-76** `invocationSettlement.settle` applies AGT-49 to AGT-53, AGT-55 to AGT-57, AGT-136 to AGT-138 and AGT-159 to an operation that checks its own input.
-  Without it, such a tool would tell what it changed by rules of its own. (for AGT-P6)
+  Without it, such a tool would tell what it changed by rules of its own.
+  It is for agents other than the one that writes passages. (for AGT-P6)
 
 ### Long texts in pages
 
@@ -470,7 +477,8 @@ The tools are those of Mastra's workspace ([decision](../../../docs/decisions/00
   Without it, the model would take a part of the files for all of them. (for AGT-P8)
 - **AGT-154** An error of Mastra's own that a read tool passes over leaves the result standing.
   Without it, every listing would fail, since Mastra first looks for a `.gitignore` that is seldom there. (for AGT-P9)
-- **AGT-66** `MASTRA_TOOL_VERSION` equals the installed version of `@mastra/core`. (no reason found)
+- **AGT-66** `MASTRA_TOOL_VERSION` equals the installed version of `@mastra/core`.
+  Without it, a change of Mastra would leave the version of its tools, and so their digests, as they were. (for AGT-P4)
 
 ### Skills
 
@@ -500,15 +508,15 @@ The entries of the package's export map are the contract that consumers import.
 
 Agents is these seven services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
-| Service                       | Responsible for                                                                | Statements                                                                                                                 | May call                      | Not its job                                 |
-| ----------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------- |
-| `TurnService`                 | Running one agent turn: its steps, tool batches and limits                     | AGT-1 to AGT-24, AGT-26 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-116, AGT-130, AGT-180 to AGT-185, AGT-187 | none                          | Calling a provider or running a tool itself |
-| `WorkspaceToolService`        | Binding the file and skill tools of a workspace                                | AGT-58 to AGT-66, AGT-139 to AGT-154                                                                                       | `InvocationSettlementService` | Classifying what an invocation did          |
-| `InvocationSettlementService` | Settling one invocation of any bound tool, a host's included, into its outcome | AGT-49 to AGT-57, AGT-76, AGT-136 to AGT-138, AGT-159, AGT-186                                                             | none                          | Validating a tool input or binding a tool   |
-| `AgentBindingsService`        | Which local tools a composed agent exposes, and invoking them                  | AGT-39 to AGT-43, AGT-47, AGT-48, AGT-119 to AGT-124, AGT-126, AGT-127, AGT-131 to AGT-134                                 | none                          | Running the turn                            |
-| `TurnRecordService`           | Writing what a turn did where no call is run                                   | AGT-165, AGT-175                                                                                                           | none                          | Running or answering a call                 |
-| `ToolCallRunService`          | Running one permitted call once, and giving every copy of it one answer        | AGT-166 to AGT-174                                                                                                         | none                          | Deciding whether a call may run             |
-| `SkillService`                | What a valid skill is, and storing, opening and naming its versions            | AGT-190 to AGT-196, AGT-198                                                                                                | none                          | Which skills a task is given                |
+| Service                       | Responsible for                                                                | Statements                                                                                                                          | May call                      | Not its job                                 |
+| ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------- |
+| `TurnService`                 | Running one agent turn: its steps, tool batches and limits                     | AGT-1 to AGT-24, AGT-26 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-116, AGT-130, AGT-180 to AGT-185, AGT-187, AGT-199 | none                          | Calling a provider or running a tool itself |
+| `WorkspaceToolService`        | Binding the file and skill tools of a workspace                                | AGT-58 to AGT-66, AGT-139 to AGT-154                                                                                                | `InvocationSettlementService` | Classifying what an invocation did          |
+| `InvocationSettlementService` | Settling one invocation of any bound tool, a host's included, into its outcome | AGT-49 to AGT-57, AGT-76, AGT-136 to AGT-138, AGT-159, AGT-186                                                                      | none                          | Validating a tool input or binding a tool   |
+| `AgentBindingsService`        | Which local tools a composed agent exposes, and invoking them                  | AGT-39 to AGT-43, AGT-47, AGT-48, AGT-119 to AGT-124, AGT-126, AGT-127, AGT-131 to AGT-134                                          | none                          | Running the turn                            |
+| `TurnRecordService`           | Writing what a turn did where no call is run                                   | AGT-165, AGT-175                                                                                                                    | none                          | Running or answering a call                 |
+| `ToolCallRunService`          | Running one permitted call once, and giving every copy of it one answer        | AGT-166 to AGT-174                                                                                                                  | none                          | Deciding whether a call may run             |
+| `SkillService`                | What a valid skill is, and storing, opening and naming its versions            | AGT-190 to AGT-196, AGT-198                                                                                                         | none                          | Which skills a task is given                |
 
 Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-155, AGT-158, AGT-160 to AGT-164, AGT-176 to AGT-179, and the limit AGT-197.
 
@@ -548,7 +556,7 @@ Agents is exactly these files ([what this section is](../../../.agents/rules/ser
 | `turn/index.ts`                          | The Workflow-safe public surface                                                                                                                             | Wiring, which is `turn/turn.module.ts`                                                |
 | `turn/turn.module.ts`                    | The one factory of the turn                                                                                                                                  | Operations, which are `turn/turn.service.ts`                                          |
 | `turn/turn.service.ts`                   | `TurnService`: the order of a turn, its steps and its batches, and every port call                                                                           | Decisions on an observation, which are `turn/step.rules.ts`                           |
-| `turn/admission.rules.ts`                | Whether a definition, task, limits and initial context may start a turn (AGT-2 to AGT-4, AGT-83 to AGT-85)                                                   | Planning a step within the limits, which is `turn/budget.state.ts`                    |
+| `turn/admission.rules.ts`                | Whether a task, its limits, the context caps and the initial context may start a turn (AGT-2 to AGT-4, AGT-83 to AGT-85, AGT-199)                            | Planning a step within the limits, which is `turn/budget.state.ts`                    |
 | `turn/admission.types.ts`                | What a turn is admitted with: the definition, the task, its limits and the admission                                                                         | The definition shapes, which are `definition/definition.types.ts`                     |
 | `turn/step.rules.ts`                     | Whether a batch is admitted, what an answer means and the code of an unsuccessful step                                                                       | Sentences written to the model, which are `turn/turn-wording.rules.ts`                |
 | `turn/turn-wording.rules.ts`             | Every sentence a turn itself writes to the model: final-step instructions, refusal details and the reminder                                                  | Sentences for a tool outcome code, which are `context/tool-result.mapper.ts`          |
@@ -646,14 +654,16 @@ The limits of a task come with it, never from the model. The limits that Usage s
   Without it, a limit that was forgotten would be no limit. (for AGT-P2)
 - **AGT-197** **Limit:** a skill keeps to `SKILL_LIMITS`: the number of its files, their sizes, and the lengths of a path, a name and a description. (for AGT-P2)
 - **AGT-74** **Limit:** the context: the bytes of the instructions, of the input, of each step's whole context and of a call id, and the depth and number of nodes of each JSON value. (for AGT-P2)
-- **AGT-75** **Limit:** a definition: the number of its tools, the size of each, the value of each ceiling and its whole serialized size.
+- **AGT-75** **Limit:** a definition: the number of its tools, the size of each, and its whole serialized size.
   The size of a tool is the bytes of all that the model sees of it, and its descriptor carries it. (for AGT-P2, AGT-P12)
+- **AGT-199** **Limit:** the limits of a task allow 1 to 10,000 steps and at most 10,000 tool attempts. (for AGT-P2)
 
 | Policy value                                                                    | Value                                                                               | Serves                                                                   |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | The limits of a task: steps, attempts, calls, sizes, tokens, reserves, deadline | The caller's ([Story Play](../../domain/story-play/src/writing/turn/turn.rules.ts)) | AGT-2, AGT-10, AGT-12, AGT-17, AGT-31, AGT-36, AGT-109, AGT-115, AGT-183 |
 | `CONTEXT_CAPS`                                                                  | [`model-context.rules.ts`](src/context/model-context.rules.ts)                      | AGT-74                                                                   |
 | `DEFINITION_CAPS`                                                               | [`definition.rules.ts`](src/definition/definition.rules.ts)                         | AGT-75                                                                   |
+| Most steps and tool attempts of a task                                          | 10,000, in [`admission.rules.ts`](src/turn/admission.rules.ts)                      | AGT-199                                                                  |
 | Default input and output limits of a local tool                                 | [`local.tool.ts`](src/tools/local.tool.ts)                                          | AGT-158                                                                  |
 | Default input and output limits of a file or skill tool                         | [`workspace-tool.service.ts`](src/tools/workspace-tool.service.ts)                  | AGT-158                                                                  |
 
@@ -706,7 +716,5 @@ No question about a person, money or the product was found that a product page d
 
 ### For the tech lead to find out
 
-- **Needs clarification:** who reads the rest of the outcome? Story Play reads the code and the calls that never ran. Nobody was found who reads the changes made, the steps and attempts used, or the tokens counted. The tokens leave out a last step that failed or whose outcome is unknown, although it may have been sent. Recommended: drop what stays unread. Decides: the tech lead. Waits: AGT-20, AGT-130.
-- **Needs clarification:** who needs the custody of a file call? The decision for Mastra's tools has [both inputs recorded](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#consequences). Story Play keeps only the digest of tool, version and input, and nobody was found who compares or reads it. Recommended: keep with the call what an operator needs to see, and drop the rest. Decides: the tech lead. Waits: AGT-62, AGT-66.
-- **Needs clarification:** who needs to settle a call from outside? `invocationSettlement` is offered for tools that check their own input, and nothing in production uses it. Decides: the tech lead. Waits: AGT-76.
+- **Needs clarification:** who needs the custody of a file call? The decision for Mastra's tools has [both inputs recorded](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#consequences). Story Play keeps only the digest of tool, version and input, and nobody was found who compares or reads it. Recommended: keep with the call what an operator needs to see, and drop the rest. Decides: the tech lead. Waits: AGT-62.
 - **Needs clarification:** how much of a file does the model see at once? Mastra cuts what `read_file` shows after about 2,000 tokens, and a file is read on by lines, so the rest of a single very long line cannot be read. This set does not say so, and Story Play counts on reading whatever was written (SP-288). A read that was cut, or whose result was too large to be shown, still counts as read, so the file can then be overwritten unseen. Recommended: set the bound in `WORKSPACE_TOOLS_CONFIG`, state it, and settle when a file counts as read. Decides: the tech lead. Waits: AGT-P9, AGT-58.

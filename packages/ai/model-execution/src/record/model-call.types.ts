@@ -9,7 +9,7 @@ import type {
 } from '@offscreen/models/execution';
 import type { PreparedText } from '@offscreen/text-versioning/store';
 import type { Outcome } from '@offscreen/usage/composition';
-import type { modelCall } from '../../db/index.js';
+import type { modelCall } from '../db/tables/index.js';
 import type { CallTraceState } from './call-trace.state.js';
 
 /** The consumer's text scope and the lock that serializes every write and erasure of it (TV-27). */

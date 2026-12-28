@@ -1,7 +1,5 @@
-// The Workflow-safe execution definition: the authorized tool descriptors, the terminal and the
-// ceilings. Pure data.
-
-export type AgentLimits = Readonly<{ maxSteps: number; maxToolCalls: number }>;
+// The Workflow-safe execution definition: the authorized tool descriptors and the terminal. Pure
+// data.
 
 export type Terminal = 'text' | 'object' | Readonly<{ tool: string }>;
 
@@ -20,7 +18,6 @@ export type ToolDescriptor = Readonly<{
 export type ExecutionDefinition = Readonly<{
   tools: readonly ToolDescriptor[];
   terminal: Terminal;
-  limits: AgentLimits;
 }>;
 
 export type DefinitionRefusal =

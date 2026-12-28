@@ -17,7 +17,6 @@ import type {
 } from '../../src/turn/admission.types.js';
 import type { ContextCaps } from '../../src/context/context.types.js';
 import type {
-  AgentLimits,
   Terminal,
   ToolDescriptor,
 } from '../../src/definition/definition.types.js';
@@ -68,7 +67,6 @@ export const descriptor = (
 export type DefinitionOptions = Readonly<{
   tools?: Tools | undefined;
   terminal?: Terminal | undefined;
-  limits?: AgentLimits | undefined;
   caps?: Partial<ContextCaps> | undefined;
 }>;
 
@@ -76,13 +74,11 @@ export type DefinitionOptions = Readonly<{
 export function createDefinition({
   tools = READ_TOOLS,
   terminal = 'text',
-  limits = { maxSteps: 4, maxToolCalls: 4 },
   caps,
 }: DefinitionOptions = {}): TurnDefinition {
   return {
     tools: tools.map(([name, kind]) => descriptor(name, kind)),
     terminal,
-    limits,
     instructions: 'You are a bounded research agent.',
     ...(caps === undefined ? {} : { caps }),
   };
@@ -278,11 +274,6 @@ export function malformedAdmissions(): readonly Readonly<{
     task({ limits: null }),
     task({ limits: missing }),
     {
-      label: 'definition with a bad tool',
-      definition: { ...createDefinition(), tools: [{ name: 'BAD' }] },
-      admitted: createAdmitted(),
-    },
-    {
       label: 'instructions not text',
       definition: { ...createDefinition(), instructions: 3 },
       admitted: createAdmitted(),
@@ -295,7 +286,7 @@ export function malformedAdmissions(): readonly Readonly<{
   ];
 }
 
-/** Lowered limits that leave no usable turn (AGT-85). */
+/** Limits that leave no usable turn (AGT-85). */
 export function unusableAdmissions(): readonly Readonly<{
   label: string;
   definition: TurnDefinition;
@@ -314,7 +305,6 @@ export function unusableAdmissions(): readonly Readonly<{
     terminal: { tool: 'submit' },
   };
   return [
-    scenario({ limits: { maxSteps: 0, maxToolCalls: 4 } }),
     scenario({}, { finalOutputTokens: 1024 }), // no ordinary output allowance
     scenario({}, { finalOutputTokens: 2000 }),
     scenario(submit, { submissionAttempts: 3, maxSteps: 3 }),
