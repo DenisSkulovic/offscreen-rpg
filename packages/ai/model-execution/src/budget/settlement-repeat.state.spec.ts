@@ -22,13 +22,12 @@ async function triesOf(repeat: SettlementRepeatState): Promise<number[]> {
   const at: number[] = [];
   for (;;) {
     const next = repeat.waitForNextTry();
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersToNextTimerAsync();
     if (!(await next)) {
       return at;
     }
     at.push(Date.now());
     assert.ok(at.length < 50, 'the tries do not end');
-    vi.setSystemTime(at.at(-1) ?? 0);
   }
 }
 

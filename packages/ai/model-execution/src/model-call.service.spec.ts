@@ -889,7 +889,7 @@ describe('a settlement that meets a short disturbance', () => {
     vi.restoreAllMocks();
   });
 
-  /** Lets the controlled clock pass until the call has ended. */
+  /** Moves the controlled clock only from one wait to the next, until the call has ended. */
   async function ended<T>(running: Promise<T>): Promise<T> {
     const state = { over: false };
     const done = running.finally(() => {
@@ -897,11 +897,12 @@ describe('a settlement that meets a short disturbance', () => {
     });
     done.catch(() => undefined);
     const isOver = () => state.over;
-    for (let step = 0; step < 500 && !isOver(); step += 1) {
+    while (!isOver()) {
       await new Promise(setImmediate);
-      await vi.advanceTimersByTimeAsync(500);
+      if (vi.getTimerCount() > 0) {
+        await vi.advanceTimersToNextTimerAsync();
+      }
     }
-    assert.ok(isOver(), 'the call did not end');
     return done;
   }
 
@@ -1053,7 +1054,7 @@ describe('a settlement that meets a short disturbance', () => {
   it('MEX-20 MEX-211 a settlement busy to the end fails the run, with nothing settled', async () => {
     const { s, run } = await disturbed({
       after: ({ usage }) => {
-        usage.answer('financeTransaction', refusal('busy'), Infinity);
+        usage.answer('financeTransaction', refusal('busy'));
       },
     });
     await assert.rejects(run(), ModelCallUnacknowledged);
@@ -1070,7 +1071,10 @@ describe('a settlement that meets a short disturbance', () => {
     });
     const timer = globalThis.setTimeout;
     vi.spyOn(globalThis, 'setTimeout').mockImplementation((...args) => {
-      waits.push(s.statements.at(-1)?.text ?? '');
+      // The first wait of the settlement; the scripted world sets timers of its own.
+      if (args[1] === 500) {
+        waits.push(s.statements.at(-1)?.text ?? '');
+      }
       return timer(...args);
     });
     await run();
