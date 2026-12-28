@@ -12,6 +12,10 @@ import {
 } from './objects.ts';
 import { containersOf, ofKind, podsOf, type NamedPod } from './render.ts';
 
+function assertTcp(protocol: string | undefined, owner: string) {
+  assert.equal(protocol ?? 'TCP', 'TCP', `${owner} has a port that is not TCP`);
+}
+
 /** A host and a port that one program is told to call. */
 export interface GivenAddress {
   readonly caller: NamedPod;
@@ -71,6 +75,7 @@ export class Network {
   }
 
   /** Every in-cluster address in an environment variable or an argument of any program. */
+  // Not seen: an address that comes from a Secret, and a host that is given without a port.
   addresses(): GivenAddress[] {
     return this.pods.flatMap((caller) =>
       containersOf(caller.pod)
@@ -97,6 +102,7 @@ export class Network {
         this.namespaceOf(metadata.namespace) === namespace,
     );
     const served = service?.spec.ports.find((entry) => entry.port === port);
+    assertTcp(served?.protocol, `Service ${host}`);
     if (!service || !served) {
       return [`${told}, which no rendered Service serves`];
     }
@@ -147,7 +153,19 @@ export class Network {
     target: NamedPod,
     port: number,
   ) {
-    const policies = ofKind(this.objects, NETWORK_POLICY).filter(
+    const rendered = ofKind(this.objects, NETWORK_POLICY);
+    for (const { metadata, spec } of rendered) {
+      assert.ok(
+        spec.policyTypes.length > 0,
+        `${metadata.name} names no policyTypes`,
+      );
+      for (const { ports = [] } of [...spec.ingress, ...spec.egress]) {
+        for (const { protocol } of ports) {
+          assertTcp(protocol, metadata.name);
+        }
+      }
+    }
+    const policies = rendered.filter(
       ({ metadata, spec }) =>
         this.namespaceOf(metadata.namespace) ===
           this.namespaceOf(selected.namespace) &&

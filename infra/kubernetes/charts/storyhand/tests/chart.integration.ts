@@ -199,7 +199,7 @@ test('WL-13 Web admits only the Gateway, the API also Web at its port; the Worke
   ]);
 });
 
-test('WL-13 WL-31 a program reaches every address of the cluster that the chart gives it', () => {
+test('WL-37 a program reaches every address of the cluster that the chart gives it', () => {
   const values = { ...WITH_WORKER, ...WITH_BILLING };
   const objects = render(values);
   const network = new Network(

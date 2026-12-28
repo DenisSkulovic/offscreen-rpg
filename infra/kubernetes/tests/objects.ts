@@ -173,6 +173,7 @@ export const SERVICE = {
           name: z.string().optional(),
           port: z.number(),
           targetPort: z.union([z.number(), z.string()]).optional(),
+          protocol: z.string().optional(),
         }),
       )
       .default([]),
@@ -204,7 +205,12 @@ const labelSelector = z.looseObject({
 });
 export type LabelSelector = z.infer<typeof labelSelector>;
 const rulePorts = z
-  .array(z.object({ port: z.union([z.number(), z.string()]).optional() }))
+  .array(
+    z.object({
+      port: z.union([z.number(), z.string()]).optional(),
+      protocol: z.string().optional(),
+    }),
+  )
   .optional();
 const rule = z.object({
   from: z.array(peer).optional(),
