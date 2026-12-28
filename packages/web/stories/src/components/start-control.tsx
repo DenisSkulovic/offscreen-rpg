@@ -34,8 +34,9 @@ export function StartControl({
       {!online && (
         <Alert role="alert">
           <AlertTitle>
-            There is no connection. What you wrote stays here. You can begin
-            when the connection is back.
+            {status === 'pending' || blocked
+              ? 'There is no connection, so nothing can be sent now.'
+              : 'There is no connection. What you wrote stays here. You can begin when the connection is back.'}
           </AlertTitle>
         </Alert>
       )}
