@@ -247,10 +247,10 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 A statement no row names is met by the Better Auth instance, which `BetterAuthClient` sets up.
 The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-95 to AN-98, AN-102, AN-103), all not built, are in no row either: building them needs its own decision on this list.
 
-| Service                | Responsible for                                                                                                          | Statements                                                                       | May call | Not its job                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
-| `SessionService`       | Who is asking: verifies the session, confirms its end before sign-out, removes the sessions and OAuth state that expired | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-51, AN-52, AN-73, AN-84, AN-94, AN-108 | none     | Setting up sign-in, which is the client's |
-| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email                                 | AN-31 to AN-34, AN-77                                                            | none     | Deciding who may ask, which is Admin's    |
+| Service                | Responsible for                                                                                                          | Statements                                                                               | May call | Not its job                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
+| `SessionService`       | Who is asking: verifies the session, confirms its end before sign-out, removes the sessions and OAuth state that expired | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-51, AN-52, AN-73, AN-84, AN-94, AN-108, AN-109 | none     | Setting up sign-in, which is the client's |
+| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email                                 | AN-31 to AN-34, AN-77                                                                    | none     | Deciding who may ask, which is Admin's    |
 
 ## Folders
 
@@ -272,12 +272,12 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 | -------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------- |
 | `user`         | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#defects-to-fix)            | AN-36, AN-37, AN-98, AN-101       |
 | `account`      | Its user is removed                                                                                             | The database, with the user               | AN-38, AN-39, AN-50, AN-79        |
-| `session`      | Sign-out, or the first sign-in after it expired                                                                 | Sign-out; the removal of what expired     | AN-26, AN-39, AN-51, AN-79, AN-89 |
-| `verification` | The callback, or the first sign-in after it expired                                                             | The callback; the removal of what expired | AN-13, AN-52                      |
+| `session`      | Sign-out, or a sign-in after it expired                                                                         | Sign-out; the removal of what expired     | AN-26, AN-39, AN-51, AN-79, AN-89 |
+| `verification` | The callback, or a sign-in after it expired                                                                     | The callback; the removal of what expired | AN-13, AN-52                      |
 
 - **AN-35** `@offscreen/authn/db` declares every table, column and constraint the instance uses. (inspection)
   Without it, a sign-in would fail on a column that no migration made. (for AN-P10)
-- **AN-36** The package is the only reader and writer of its tables, also for the local tools `(not built)`; no other unit joins or references them.
+- **AN-36** The package is the only reader and writer of its tables, also for the local tools; no other unit joins or references them.
   Without it, any package could read email addresses. (for AN-P6, AN-P10)
 - **AN-37** A local user is identified by an opaque id that never changes and depends on neither the email nor the display name. (for AN-P2)
 - **AN-38** A GitHub identity is associated with at most one local user, also after concurrent first sign-ins. (for AN-P2)
@@ -310,17 +310,20 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 - **AN-47** **Limit:** a session authenticates for at most seven days from its issue; no operation extends it. (for AN-P4)
 - **AN-49** **Limit:** each GitHub call of a callback ends within five seconds and is not repeated.
   A callback whose call reaches the deadline issues no session. (for AN-P9)
+- **AN-109** **Limit:** one sign-in deletes at most 100 expired sessions and 100 expired states, found by an index on their expiry, and waits for no row that another holds.
+  What is left goes with later sign-ins. (for AN-P9)
 
 | Policy value                                                                      | Value                                    | Serves |
 | --------------------------------------------------------------------------------- | ---------------------------------------- | ------ |
 | `SESSION_LIFETIME_SECONDS`                                                        | 7 days                                   | AN-47  |
+| `EXPIRED_REMOVAL_LIMIT`: expired rows one sign-in deletes, of each table          | 100                                      | AN-109 |
 | Provider deadline: the [patch](../../../patches/README.md) of `@better-auth/core` | 5 s                                      | AN-49  |
 | Registration                                                                      | Open: every GitHub identity may register | AN-10  |
 
 ## Best effort
 
-- **AN-51** Each sign-in deletes the sessions that have expired ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)). (for AN-P9)
-- **AN-52** Each sign-in deletes the OAuth state that has expired. (for AN-P9)
+- **AN-51** Each sign-in deletes sessions that have expired, as many as AN-109 allows ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)). (for AN-P9)
+- **AN-52** Each sign-in deletes OAuth state that has expired, as many as AN-109 allows. (for AN-P9)
 - **AN-84** If deleting what expired fails, the sign-in succeeds and the host's logger receives one warning.
   What expired stays until a later sign-in, and is accepted from nobody. (for AN-P9)
 
@@ -361,8 +364,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 - **Defect:** an account cannot be closed, restored or deleted. A person who asks for it stays signed in, can sign in again, and their name, email address and picture stay for good. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). Every other package waits for this one to say that an account is closed: running work, a membership and the data they keep depend on it. Decides: the tech lead, how, and how the others learn of it. Waits: AN-P7, AN-95 to AN-98, AN-102, AN-103.
 - **Defect:** an email address shuts people out. Whoever comes first with an address keeps it, also when GitHub never verified it or they have given it up, and its real holder then cannot sign in at all. A stranger can do that on purpose. Keeping the two apart needs no refusal: a user of their own would do. Recommended: people are identified by the number of their GitHub account, never by an address, so two users may have the same one, and `findUserIdByEmail` says when an address is not unique. Decides: the tech lead, how. Waits: AN-33, AN-100.
-- **Defect:** the local command `pnpm dev:play provision-live` reads the table of users itself instead of asking `findUserIdByEmail`. Decides: the tech lead. Waits: AN-36.
-- **Defect:** each sign-in looks through all stored sessions and all stored states to delete those that have expired, without an index and without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Decides: the tech lead, how. Waits: AN-P9, AN-51, AN-52.
 
 - **Defect:** a sign-in that fails because of GitHub or of our credentials there, such as a refused code or a profile that GitHub does not give, comes back to the sign-in page and leaves no line for an operator. Decides: the tech lead, which failures are recorded and how; the owner, whether a record may hold personal data ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)). Waits: AN-P10.
 
