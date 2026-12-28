@@ -1,6 +1,6 @@
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 import type { EditionRef } from '@offscreen/document-collections';
-import type { LibraryToolScope } from './library-tools.types.js';
+import { ANSWER_BYTES, type LibraryToolScope } from './library-tools.types.js';
 
 /** LIB-26: what to do about each refusal of a tool. */
 const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
@@ -35,3 +35,27 @@ export function chooseLibrary(
 export const refuse = (code: string): never => {
   throw new LocalToolRefusal('recoverable', code, WHAT_TO_DO.get(code));
 };
+
+/** The edition a history goes on before, given as the cursor of its previous page (LIB-22). */
+export function beforeEditionOf(cursor?: string): number | undefined {
+  if (cursor === undefined) {
+    return undefined;
+  }
+  return /^[1-9]\d{0,8}$/.test(cursor)
+    ? Number(cursor)
+    : refuse('invalid_cursor');
+}
+
+/** The answer over as many entries, from the first, as its bytes hold (LIB-45). */
+export function fitAnswer<Entry, Answer>(
+  entries: readonly Entry[],
+  answerOf: (shown: Entry[]) => Answer,
+): Answer {
+  let count = entries.length;
+  let answer = answerOf(entries.slice(0, count));
+  while (Buffer.byteLength(JSON.stringify(answer)) > ANSWER_BYTES) {
+    count -= 1;
+    answer = answerOf(entries.slice(0, count));
+  }
+  return answer;
+}

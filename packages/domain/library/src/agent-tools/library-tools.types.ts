@@ -21,10 +21,10 @@ export interface LibraryTool {
   bind(scope: LibraryToolScope): Promise<LocalToolBinding[]>;
 }
 
-/** What Document Collections lists and reads for the tools. */
+/** What Document Collections lists for the tools. */
 export type LibraryDocumentReading = Pick<
   DocumentCollectionServices['reading'],
-  'listDocumentsByPathAt' | 'readDocumentAt'
+  'listDocumentsByPathAt'
 >;
 
 /** What Document Collections searches for the tools. */
@@ -35,6 +35,9 @@ export type LibrarySearch = Pick<
 
 /** LIB-28: the most input of one call. */
 export const CALL_INPUT_BYTES = 16 * 1024;
+
+/** LIB-45: the most of an answer of a list, a search or a history, as JSON. */
+export const ANSWER_BYTES = 32 * 1024;
 
 /** LIB-27: the most of a document one read gives, in UTF-16 code units. */
 export const READ_PAGE_UNITS = 10_000;
