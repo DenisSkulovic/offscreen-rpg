@@ -10,6 +10,10 @@ const REFUSED_FIELDS = [
   'idToken',
   'additionalData',
 ];
+const INVALID_REDIRECT_URL = {
+  code: 'INVALID_REDIRECT_URL',
+  message: 'Redirect URL refused',
+};
 const REDIRECT_FIELDS = [
   'callbackURL',
   'newUserCallbackURL',
@@ -17,7 +21,7 @@ const REDIRECT_FIELDS = [
 ];
 
 /** Throws the refusal of a start request, before any state is stored. It never repeats the input. */
-export function refuseSignInInput(body: unknown): void {
+export function refuseSignInInput(body: unknown, origin: string): void {
   if (typeof body !== 'object' || body === null) {
     return;
   }
@@ -29,13 +33,30 @@ export function refuseSignInInput(body: unknown): void {
   }
   const redirects = REDIRECT_FIELDS.map((field): unknown =>
     Reflect.get(body, field),
-  );
-  if (redirects.some((url) => typeof url === 'string' && !fitsHeader(url))) {
-    throw new APIError('BAD_REQUEST', {
-      code: 'INVALID_REDIRECT_URL',
-      message: 'Redirect URL refused',
-    });
+  ).filter((url) => typeof url === 'string');
+  if (redirects.some((url) => !fitsHeader(url))) {
+    throw new APIError('BAD_REQUEST', INVALID_REDIRECT_URL);
   }
+  if (redirects.some((url) => !staysOn(url, origin))) {
+    throw new APIError('FORBIDDEN', INVALID_REDIRECT_URL);
+  }
+}
+
+/** Whether a `state` could be that of a started sign-in, which the SDK draws from these characters. */
+export function isPossibleState(state: string): boolean {
+  return /^[\w-]*$/.test(state);
+}
+
+/**
+ * Whether the address, resolved as a browser resolves it, is on `origin` and keeps a path that
+ * cannot be read as the name of a host when it is written without the origin.
+ */
+function staysOn(url: string, origin: string): boolean {
+  if (!URL.canParse(url, origin)) {
+    return false;
+  }
+  const resolved = new URL(url, origin);
+  return resolved.origin === origin && !resolved.pathname.startsWith('//');
 }
 
 /** Whether Node would send this value: a refusal at the redirect itself would answer a plain 500. */

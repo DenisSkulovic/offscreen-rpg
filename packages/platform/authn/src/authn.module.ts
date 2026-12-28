@@ -4,6 +4,7 @@ import type { BetterAuthOptions } from 'better-auth';
 
 import type { Auth } from './better-auth/better-auth.client.js';
 import { BetterAuthClient } from './better-auth/better-auth.client.js';
+import { FailedCallbackClient } from './better-auth/failed-callback.client.js';
 import type { AuthConfig } from './config/auth-config.rules.js';
 import { SessionRepository } from './session/session.repository.js';
 import { SessionService } from './session/session.service.js';
@@ -26,13 +27,14 @@ export function createUserDirectory(db: Db): UserDirectoryService {
 export function createAuthnServices(
   db: Db,
   config: AuthConfig,
-  logger: Pick<Logger, 'warn'>,
+  logger: Pick<Logger, 'warn' | 'error'>,
 ): AuthnServices {
   const sessions = createSessions(db, () => auth, logger);
   const auth: Auth = new BetterAuthClient(
     db,
     config,
     sessions,
+    new FailedCallbackClient(config.origin, logger),
   ).createInstance();
   return { auth, sessions, users: createUserDirectory(db) };
 }
@@ -41,14 +43,15 @@ export function createAuthnServices(
 export function authOptions(
   db: Db,
   config: AuthConfig,
-  logger: Pick<Logger, 'warn'>,
+  logger: Pick<Logger, 'warn' | 'error'>,
 ): BetterAuthOptions {
   const noInstance = () => {
     // Only the request hook asks for the instance, and the bare options have none.
     throw new Error('the bare options have no instance');
   };
   const sessions = createSessions(db, noInstance, logger);
-  return new BetterAuthClient(db, config, sessions).options();
+  const failedCallback = new FailedCallbackClient(config.origin, logger);
+  return new BetterAuthClient(db, config, sessions, failedCallback).options();
 }
 
 function createSessions(

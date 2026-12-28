@@ -18,7 +18,7 @@ const ORIGIN = 'http://localhost:3000';
 const SECRET = 'native-auth-placeholder-secret-1234567890';
 const SESSION_COOKIE = 'better-auth.session_token';
 const SENTINEL = 'sentinel-c4e1-do-not-print';
-const SILENT = { warn: () => undefined };
+const SILENT = { warn: () => undefined, error: () => undefined };
 
 type Sql = ReturnType<typeof createDatabase>;
 const connect = (url: string) =>
@@ -376,6 +376,49 @@ test('API-41 API-42 an unexpected SDK failure on the raw mount is a sanitized Pr
     await rows(inspect, 'DROP FUNCTION fail_verification CASCADE');
   }
 });
+
+test('AN-16 API-88 a store that cannot be read during the return leads the browser to the sign-in page', async () => {
+  const jar = new Jar();
+  const { callbackUrl } = await authorize(
+    { id: 120, email: 'a120@example.test' },
+    jar,
+  );
+  await rows(inspect, 'ALTER TABLE account RENAME TO account_gone');
+  try {
+    const { result, output } = await captureOutput(() =>
+      callback(jar, callbackUrl),
+    );
+    assert.equal(result.status, 302);
+    assert.equal(result.headers.get('location'), '/sign-in?error=signin');
+    assert.ok(!sessionCookieSet(result));
+    assert.ok(!output.includes('account_gone'), output);
+  } finally {
+    await rows(inspect, 'ALTER TABLE account_gone RENAME TO account');
+  }
+});
+
+test.each([
+  { error: 'internal_server_error' },
+  { error: 'unable_to_create_user' },
+])(
+  'AN-104 a stranger who sends `$error` to the callback is not answered with a failure of ours',
+  async ({ error }) => {
+    const jar = new Jar();
+    const { callbackUrl } = await authorize(
+      { id: 121, email: 'a121@example.test' },
+      jar,
+    );
+    const forged = `${callbackUrl}&error=${error}&errorCallbackURL=https://evil.example`;
+
+    const response = await callback(jar, forged);
+
+    assert.equal(response.status, 302);
+    assert.equal(
+      response.headers.get('location'),
+      `${ORIGIN}/sign-in?error=signin`,
+    );
+  },
+);
 
 test('AN-46 API-58 close waits for a callback GitHub leaves unanswered, also of a client that left, and gives no session', async () => {
   // The provider's own deadline, fifty times sooner.

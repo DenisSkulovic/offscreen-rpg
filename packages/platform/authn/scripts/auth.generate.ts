@@ -19,6 +19,6 @@ export const auth = betterAuth(
       githubClientId: 'offline',
       githubClientSecret: 'offline',
     },
-    { warn: () => undefined },
+    { warn: () => undefined, error: () => undefined },
   ),
 );
