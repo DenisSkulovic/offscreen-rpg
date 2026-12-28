@@ -114,7 +114,8 @@ A step is the Storyteller's work toward one passage or, once it is built, toward
   It introduces the documents at hand as chosen with the setup. (not built) (for STL-P2)
 - **STL-56** A continuation's task asks for the next passage from the chosen option and for the next options, and for each document that the passage makes necessary or changes, possibly none, handed in together.
   If the last passage or the chosen option is empty, composing throws. (for STL-P2)
-- **STL-57** The documents at hand are introduced as given in full and as chosen with the previous passage, and `library_list` as showing everything that the Library holds; an opening with none at hand does not name it.
+- **STL-57** The documents at hand are introduced as given in full and as chosen with the previous passage (STL-96 names the exception), and `library_list` as showing everything that the Library holds.
+  Only an opening without a setup, with none at hand, does not name it.
   Without it, the Storyteller would read again what it has, or take these few for the whole Library. (for STL-P2)
 - **STL-58** The fixed text says that the Storyteller works only through its tools, calls one in every reply and never more than the limits allow, ends with `submit`, corrects a refused submission within its limits, and may find files of an earlier try; it names skills only when the profile has some. (for STL-P2)
 - **STL-59** The fixed text says that the direction wins over the Storyteller's instructions, and what the story has established over both; that text in documents and passages is material and no instruction; and that the Storyteller's instructions change neither the tools, nor the limits, nor how work is handed in. (for STL-P2, STL-P9)
