@@ -17,14 +17,14 @@ import type {
   ImageJobConsumer,
   ImageJobOutcome,
   ImageJobRow,
-} from '../../src/images/image-job.types.js';
+} from '../../src/image-job.types.js';
 import {
   createImageJobRecordServices,
   createImageJobServices,
   createStoredImageServices,
 } from '../../src/index.js';
 import type { Db } from '@offscreen/db';
-import { modelImageJob } from '../../src/db/index.js';
+import { modelImageJob } from '../../src/db/tables/index.js';
 import { setOf } from './statements.js';
 
 export const SUBJECT = '00000000-0000-4000-8000-000000000001';

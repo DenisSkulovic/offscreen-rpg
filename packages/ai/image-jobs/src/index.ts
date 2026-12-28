@@ -8,5 +8,5 @@ export {
 export {
   DISPOSAL_BUDGET_MS,
   IMAGE_JOB_LIFETIME_MS,
-} from './images/image-job-policy.rules.js';
-export type { Admission, ImageJobConsumer } from './images/image-job.types.js';
+} from './image-job-policy.rules.js';
+export type { Admission, ImageJobConsumer } from './image-job.types.js';

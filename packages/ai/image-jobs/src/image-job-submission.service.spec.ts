@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { ImageGenerator } from '@offscreen/images';
-import { modelImageJob } from '../../db/index.js';
+import { modelImageJob } from './db/tables/index.js';
 import {
   ATTEMPT,
   AT_QUOTE,
@@ -29,19 +29,24 @@ import {
   written,
   type ConsumerOptions,
   type JobDeps,
-} from '../../../test/fixtures/image-job.js';
-import { setOf } from '../../../test/fixtures/statements.js';
-import { END, SUBMIT } from '../image-job-step.rules.js';
-import { ImageJobRepository } from '../image-job.repository.js';
-import { ImageJobService } from '../image-job.service.js';
-import type { ImageJobRow, ImageJobStatus } from '../image-job.types.js';
+} from '../test/fixtures/image-job.js';
+import { setOf } from '../test/fixtures/statements.js';
+import { END, SUBMIT } from './image-job-step.rules.js';
+import { ImageJobRepository } from './image-job.repository.js';
+import { ImageJobTransactionService } from './image-job-transaction.service.js';
+import type { ImageJobRow, ImageJobStatus } from './image-job.types.js';
 import { ImageJobSubmissionService } from './image-job-submission.service.js';
 
 function submissionOf(deps: JobDeps) {
   const jobs = new ImageJobRepository(deps.db, deps.clock);
-  const records = new ImageJobService(deps.db, deps.usage, deps.consumer, jobs);
+  const transactions = new ImageJobTransactionService(
+    deps.db,
+    deps.usage,
+    deps.consumer,
+    jobs,
+  );
   return new ImageJobSubmissionService(
-    records,
+    transactions,
     jobs,
     deps.generators,
     deps.clock,

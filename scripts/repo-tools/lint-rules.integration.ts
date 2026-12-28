@@ -143,8 +143,8 @@ describe.concurrent('settling an attempt in Image Jobs', () => {
     ]);
   });
 
-  test('images/image-job.service.ts may settle an attempt', async () => {
-    expect(await refusals('images/image-job.service.ts')).toEqual([]);
+  test('image-job-transaction.service.ts may settle an attempt', async () => {
+    expect(await refusals('image-job-transaction.service.ts')).toEqual([]);
   });
 });
 
