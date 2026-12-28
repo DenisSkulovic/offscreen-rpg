@@ -4,7 +4,7 @@ The **ai** family has three workspaces under `packages/ai/`. Family directories 
 
 | Workspace | Package | Role |
 | --- | --- | --- |
-| [agents](agents/README.md) | `@offscreen/agents` | Runs one admitted agent task (`./turn`, `./composition`). Domain consumers compose native SDK primitives. |
+| [agents](agents/README.md) | `@offscreen/agents` | Runs one admitted agent task (`./turn`, `./composition`) and keeps the record of its tool calls (`./persistence`, `./db`). Domain consumers compose native SDK primitives. |
 | [models](models/README.md) | `@offscreen/models` | Entry `./execution` only: guarded step, stream guard and step invoker over the native OpenRouter adapter. |
 | [model-execution](model-execution/README.md) | `@offscreen/model-execution` | One funded model call and its recovery over Models, Usage and Text Versioning; `generateStep` adapts an Agents step to it. One funded image job, with the Temporal Workflow and Activities that run it to its end. |
 
