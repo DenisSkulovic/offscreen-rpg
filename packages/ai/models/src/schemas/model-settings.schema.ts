@@ -15,18 +15,25 @@ const unitPrices = z.object({
   cachedInputMicrousdPerMillionTokens: price.exactOptional(),
 });
 
-/** The settings of one model (MOD-142, MOD-143, MOD-179, MOD-180). */
+/** The settings of one model (MOD-142, MOD-143, MOD-179, MOD-180, MOD-187). */
 export const modelSettingsSchema = z.object({
   /** The billing supplier of the model's transport (MOD-181). */
   supplier: z.string().min(1).max(256),
   /** The host the requests are pinned to (MOD-40). */
   providerId: z.string().min(1),
   modelId: z.string().min(1),
-  // A request is sent to the text, so both it and the path in it end there: a host or a query may not.
+  // A request is sent to the text, so both it and the path in it end there: a host may not. Nothing
+  // else stands in it that a send or a look-up of the cost record would fail on (MOD-187).
   endpoint: z
     .url({ protocol: /^https?$/ })
     .endsWith(SEND_PATH)
-    .refine((text) => URL.parse(text)?.pathname.endsWith(SEND_PATH) === true),
+    .refine((text) => {
+      const url = URL.parse(text);
+      return (
+        url?.pathname.endsWith(SEND_PATH) === true &&
+        `${url.username}${url.password}${url.search}${url.hash}` === ''
+      );
+    }),
   unitPrices,
   maxOutputTokensPerStep: z.int().positive(),
   /** The most input tokens that the host accepts; without it the wire's bytes bound the input (MOD-183). */
