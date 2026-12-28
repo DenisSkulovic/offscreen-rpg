@@ -72,6 +72,9 @@ test('MEX-208 the logger the application gives is the one the services write to'
   });
   await services.budget.recordEffect('attempt-1', 'gen-1');
   assert.deepEqual(logger.error.mock.calls, [
-    [{ attemptId: 'attempt-1' }, 'model call early provider id not recorded'],
+    [
+      { usageAttemptId: 'attempt-1' },
+      'model call early provider id not recorded',
+    ],
   ]);
 });

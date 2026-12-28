@@ -179,7 +179,7 @@ function sendWebReports(route: string): void {
 /** Every log record of Model Execution (MEX-208), with all the fields that any of them has. */
 function sendModelCallRecords(): void {
   const fields = {
-    attemptId: marker,
+    usageAttemptId: marker,
     operationId: marker,
     ordinal: 1,
     effectIds: ['gen-1', 'gen-2'],

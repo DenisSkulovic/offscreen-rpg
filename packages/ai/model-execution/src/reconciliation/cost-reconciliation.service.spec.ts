@@ -168,7 +168,7 @@ it('MEX-55 MEX-57 MEX-117 MEX-118 MEX-119 MEX-120 MEX-128 a pass commits its cla
   );
   assert.deepEqual(s.logger.warn.mock.calls, [
     [
-      { attemptId: estimate(3).attemptId },
+      { usageAttemptId: estimate(3).attemptId },
       'supplier record is of another model or host',
     ],
   ]);
@@ -226,7 +226,10 @@ it('MEX-122 MEX-128 a row that fails leaves its attempt, logs no error text and 
         [2, 'reconciled cost refused'],
         [2, 'reconciled answer not recorded'],
       ] as const
-    ).map(([n, message]) => [{ attemptId: estimate(n).attemptId }, message]),
+    ).map(([n, message]) => [
+      { usageAttemptId: estimate(n).attemptId },
+      message,
+    ]),
   );
 });
 
@@ -241,7 +244,7 @@ it('MEX-120 MEX-128 a cost Usage cannot hold is logged and postpones the reads',
   assert.deepEqual(s.costs(), [200n]);
   assert.deepEqual(counted(), counts({ claimed: 1, postponed: 1 }));
   assert.deepEqual(s.logger.warn.mock.calls, [
-    [{ attemptId: estimate(1).attemptId }, 'reconciled cost refused'],
+    [{ usageAttemptId: estimate(1).attemptId }, 'reconciled cost refused'],
   ]);
 });
 
@@ -269,10 +272,13 @@ it('MEX-128 a correction above the reservation and a contradicted cost are logge
   );
   assert.deepEqual(s.logger.warn.mock.calls, [
     [
-      { attemptId: estimate(1).attemptId },
+      { usageAttemptId: estimate(1).attemptId },
       'reconciled cost is above the reservation',
     ],
-    [{ attemptId: second }, 'supplier record contradicts the reported cost'],
+    [
+      { usageAttemptId: second },
+      'supplier record contradicts the reported cost',
+    ],
   ]);
 });
 

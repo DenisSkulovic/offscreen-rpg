@@ -26,7 +26,7 @@ it('MEX-208 MEX-100 MEX-108 MEX-128 MEX-169 MEX-191 each line is a fixed message
   writeAll(new CallLogClient(logger));
   assert.deepEqual(logger.error.mock.calls, [
     [call, 'why it was refused'],
-    [{ attemptId: 'a-1' }, 'model call early provider id not recorded'],
+    [{ usageAttemptId: 'a-1' }, 'model call early provider id not recorded'],
     [
       { ...call, ...route },
       'model call route is not an allocation of its operation',
@@ -34,19 +34,19 @@ it('MEX-208 MEX-100 MEX-108 MEX-128 MEX-169 MEX-191 each line is a fixed message
   ]);
   assert.deepEqual(logger.warn.mock.calls, [
     [
-      { ...call, attemptId: 'a-1', effectIds: ['gen-1', 'gen-2'] },
+      { ...call, usageAttemptId: 'a-1', effectIds: ['gen-1', 'gen-2'] },
       'model call reply named several provider ids',
     ],
     [
       {
-        attemptId: 'a-1',
+        usageAttemptId: 'a-1',
         warnings: ['overrun'],
         costUsd: '0.5',
         effectId: null,
       },
       'usage warned of a model call settlement',
     ],
-    [{ attemptId: 'a-1' }, 'what was wrong'],
+    [{ usageAttemptId: 'a-1' }, 'what was wrong'],
   ]);
 });
 

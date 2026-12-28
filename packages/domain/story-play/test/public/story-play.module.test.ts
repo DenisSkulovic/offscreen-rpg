@@ -82,7 +82,10 @@ it('SP-344 what Model Execution logs is written through the logger the host give
   await modelExecution.budget.recordEffect('attempt-1', 'gen-1');
 
   assert.deepEqual(logger.error.mock.calls, [
-    [{ attemptId: 'attempt-1' }, 'model call early provider id not recorded'],
+    [
+      { usageAttemptId: 'attempt-1' },
+      'model call early provider id not recorded',
+    ],
   ]);
 });
 

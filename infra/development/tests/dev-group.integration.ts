@@ -314,13 +314,13 @@ test.each(['game-api', 'game-worker'])(
   async (service) => {
     const marker = service === 'game-api' ? api : worker;
     const record = await group.arrived(
-      `{service_name="${service}"} |= "usage warned of a model call settlement" | attemptId="${marker}"`,
+      `{service_name="${service}"} |= "usage warned of a model call settlement" | usageAttemptId="${marker}"`,
     );
     assert.equal(record.costUsd, '0.5');
     assert.equal(record.operationId, marker);
     await eventually(async () => {
       const lines = await group.logs(
-        `{service_name="${service}"} |~ "^(model call|usage warned|reconciled|supplier record)" | attemptId="${marker}"`,
+        `{service_name="${service}"} |~ "^(model call|usage warned|reconciled|supplier record)" | usageAttemptId="${marker}"`,
       );
       const found = lines.flatMap(({ values }) =>
         values.map(([, line]) => line),

@@ -1456,14 +1456,17 @@ describe('the one send and its money', () => {
         {
           operationId: s.input.operationId,
           ordinal: 1,
-          attemptId: ATTEMPT,
+          usageAttemptId: ATTEMPT,
           effectIds: ['gen-1', 'gen-2'],
         },
         'model call reply named several provider ids',
       ],
     ]);
     assert.deepEqual(s.log.error.mock.calls, [
-      [{ attemptId: ATTEMPT }, 'model call early provider id not recorded'],
+      [
+        { usageAttemptId: ATTEMPT },
+        'model call early provider id not recorded',
+      ],
     ]);
     for (const spy of consoles) {
       assert.equal(spy.mock.calls.length, 0);

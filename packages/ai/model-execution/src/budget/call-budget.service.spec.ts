@@ -352,7 +352,10 @@ describe('the early provider id', () => {
     });
     await s.budget.recordEffect(ATTEMPT, 'gen-1');
     assert.deepEqual(s.log.error.mock.calls, [
-      [{ attemptId: ATTEMPT }, 'model call early provider id not recorded'],
+      [
+        { usageAttemptId: ATTEMPT },
+        'model call early provider id not recorded',
+      ],
     ]);
   });
 
@@ -364,7 +367,10 @@ describe('the early provider id', () => {
     });
     await s.budget.recordEffect(ATTEMPT, 'gen-1');
     assert.deepEqual(s.log.error.mock.calls, [
-      [{ attemptId: ATTEMPT }, 'model call early provider id not recorded'],
+      [
+        { usageAttemptId: ATTEMPT },
+        'model call early provider id not recorded',
+      ],
     ]);
   });
 
@@ -408,7 +414,7 @@ describe('the settlement', () => {
     assert.deepEqual(s.log.warn.mock.calls, [
       [
         {
-          attemptId: ATTEMPT,
+          usageAttemptId: ATTEMPT,
           warnings: ['effect_claimed'],
           costUsd: '0.000123',
           effectId: 'gen-1',
