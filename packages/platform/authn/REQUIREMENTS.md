@@ -162,7 +162,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-20** If any other failure occurs, or the session's user does not fit the projection, `resolveSession` rejects. (for AN-P1, AN-P10)
 - **AN-21** Every read verifies the session in the database, on whichever instance it runs; no cached session is used.
   Without it, a session that was ended would live on in another process. (for AN-P4)
-- **AN-108** If a read of a session fails, at `resolveSession` or at a sign-out, the host's logger receives one warning with one code and nothing else of the failure.
+- **AN-108** If the read that finds the session fails, at `resolveSession` or at a sign-out, the host's logger receives one warning with one code and nothing else of the failure.
   The code is the SQLSTATE, else `NO_ANSWER` or `CONNECTION_LOST`, else the database failure's kind ([DB-80](../../foundation/db/REQUIREMENTS.md#required-behavior)), else `unknown`.
   Without it, nobody could tell why the store could not be read. (for AN-P6, AN-P10)
 
@@ -384,6 +384,8 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** each sign-in looks through all stored sessions and all stored states to delete those that have expired, without an index and without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Decides: the tech lead, how. Waits: AN-P9, AN-51, AN-52.
 
 - **Defect:** a sign-in that fails because of GitHub or of our credentials there, such as a refused code or a profile that GitHub does not give, comes back to the sign-in page and leaves no line for an operator. Which failures are recorded is [issue 321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321). Decides: the tech lead, how. Waits: AN-P10.
+
+- **Defect:** when the store fails after a sign-out has found its session, the log says nothing: the SDK reads and deletes the session itself and drops part of the reasons. Recommended: log the reason where the SDK still gives one. Decides: the tech lead, when. Waits: AN-108.
 
 ### Questions for the owner
 
