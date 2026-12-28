@@ -104,6 +104,8 @@ export interface Case {
   readonly commit?: Awaited<ReturnType<Managed['commitEdition']>>;
   readonly undeliverable?: Error;
   readonly libraryText?: string;
+  /** The Library's texts by path, where the path matters; any other path has none. */
+  readonly libraryTexts?: ReadonlyMap<string, string>;
 }
 
 /** What the check and the publication are given. */
@@ -210,7 +212,12 @@ export function stubbed(given: Case = {}) {
     },
   };
   const library: Pick<LibraryReadingService, 'readText'> = {
-    readText: () => Promise.resolve(given.libraryText ?? ''),
+    readText: (_tx, _ref, path) =>
+      Promise.resolve(
+        given.libraryTexts === undefined
+          ? (given.libraryText ?? '')
+          : given.libraryTexts.get(path),
+      ),
   };
   // The Library's own check and commit, over the documents and editions given here.
   const { changes } = createLibraryServices({

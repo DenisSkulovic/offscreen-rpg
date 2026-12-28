@@ -522,3 +522,196 @@ describe('documents already in the Library are not published again', () => {
     assert.deepEqual(end, { state: 'published', passage: 2 });
   });
 });
+
+describe('a moved or renamed document', () => {
+  let h: Harness;
+  beforeAll(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  afterAll(async () => {
+    await h.cleanup();
+  });
+
+  /** A story whose first passage published each path with the text `<path> text.` */
+  async function storyHolding(...paths: readonly string[]) {
+    const owner = await h.participant();
+    const { storyId } = await openStory(
+      h,
+      owner,
+      proposalSteps(
+        Object.fromEntries(
+          paths.map((path, n) => [`${String(n)}.md`, `${path} text.`]),
+        ),
+        {
+          publish: paths.map((path, n) => ({ file: `${String(n)}.md`, path })),
+        },
+      ),
+    );
+    return { owner, storyId };
+  }
+
+  type Story = Awaited<ReturnType<typeof storyHolding>>;
+
+  async function publish(
+    { owner, storyId }: Story,
+    passage: number,
+    files: Readonly<Record<string, string>>,
+    submit: Partial<Proposal>,
+  ) {
+    const attemptId = await choose(h, owner, storyId, passage);
+    const storyteller = h.storyteller(
+      proposalSteps(files, submit, `After ${String(passage)}.`),
+    );
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'published',
+      passage: passage + 1,
+    });
+  }
+
+  /** Each document at the passage, by path: its id and its text. */
+  async function libraryAt({ owner, storyId }: Story, passage: number) {
+    const { items } = admitted(
+      await h.play.readLibrary(owner, { storyId, passage }),
+    );
+    const documents: Record<string, { id: string; text: string }> = {};
+    for (const { documentId, path } of items) {
+      const { text } = admitted(
+        await h.play.readLibraryDocument(owner, {
+          storyId,
+          passage,
+          documentId,
+        }),
+      );
+      documents[path] = { id: documentId, text };
+    }
+    return documents;
+  }
+
+  /** The path and text of each version the document has up to the passage, sorted by path. */
+  async function historyOf(
+    { owner, storyId }: Story,
+    passage: number,
+    documentId: string,
+  ) {
+    const at = { storyId, passage, documentId };
+    const versions = admitted(await h.play.readLibraryHistory(owner, at));
+    const read = [];
+    for (const { versionId } of versions) {
+      const { path, text } = admitted(
+        await h.play.readLibraryDocument(owner, { ...at, versionId }),
+      );
+      read.push(`${path}: ${text}`);
+    }
+    return read.sort();
+  }
+
+  it('SP-342 SP-96 a move with and without a new text keeps the document and every earlier version, each at its path', async () => {
+    const story = await storyHolding('people/keeper.md', 'people/smith.md');
+    const before = await libraryAt(story, 1);
+    const keeper = before['people/keeper.md']?.id ?? '';
+    const smith = before['people/smith.md']?.id ?? '';
+
+    await publish(
+      story,
+      1,
+      { 'new.md': 'The smith, revised.' },
+      {
+        publish: [
+          { from: 'people/keeper.md', path: 'dead/keeper.md' },
+          {
+            file: 'new.md',
+            from: 'people/smith.md',
+            path: 'people/mason.md',
+          },
+        ],
+        atHand: ['dead/keeper.md'],
+      },
+    );
+
+    assert.deepEqual(await libraryAt(story, 2), {
+      'dead/keeper.md': { id: keeper, text: 'people/keeper.md text.' },
+      'people/mason.md': { id: smith, text: 'The smith, revised.' },
+    });
+    assert.deepEqual(await historyOf(story, 2, keeper), [
+      'dead/keeper.md: people/keeper.md text.',
+      'people/keeper.md: people/keeper.md text.',
+    ]);
+    assert.deepEqual(await historyOf(story, 2, smith), [
+      'people/mason.md: The smith, revised.',
+      'people/smith.md: people/smith.md text.',
+    ]);
+  });
+
+  it('SP-342 one submission swaps two documents, and the next moves along a chain and puts a new document where one moved away', async () => {
+    const story = await storyHolding('a.md', 'b.md');
+    const before = await libraryAt(story, 1);
+    const a = before['a.md']?.id;
+    const b = before['b.md']?.id;
+
+    await publish(
+      story,
+      1,
+      {},
+      {
+        publish: [
+          { from: 'a.md', path: 'b.md' },
+          { from: 'b.md', path: 'a.md' },
+        ],
+      },
+    );
+    assert.deepEqual(await libraryAt(story, 2), {
+      'a.md': { id: b, text: 'b.md text.' },
+      'b.md': { id: a, text: 'a.md text.' },
+    });
+
+    await publish(
+      story,
+      2,
+      { 'fresh.md': 'A new beginning.' },
+      {
+        publish: [
+          { from: 'b.md', path: 'c.md' },
+          { from: 'a.md', path: 'b.md' },
+          { file: 'fresh.md', path: 'a.md' },
+        ],
+      },
+    );
+    const after = await libraryAt(story, 3);
+    assert.deepEqual(after['c.md'], { id: a, text: 'a.md text.' });
+    assert.deepEqual(after['b.md'], { id: b, text: 'b.md text.' });
+    assert.equal(after['a.md']?.text, 'A new beginning.');
+    assert.ok(after['a.md'].id !== a && after['a.md'].id !== b);
+  });
+
+  it('SP-82 a proposal sealed before moves existed publishes as it was sealed, a removal and a new document included', async () => {
+    const story = await storyHolding('a.md');
+    const before = await libraryAt(story, 1);
+    const attemptId = await choose(h, story.owner, story.storyId, 1);
+    const storyteller = h.storyteller(
+      proposalSteps(
+        { 'same.md': 'a.md text.' },
+        {
+          publish: [{ file: 'same.md', path: 'b.md' }],
+          remove: ['a.md'],
+        },
+      ),
+    );
+    assert.equal(
+      (await h.runAttempt(attemptId, storyteller, { at: 'after_seal' })).state,
+      'interrupted',
+    );
+    // The stored form of an earlier program: an entry is its file and path, with a field since gone.
+    await h.db.execute(
+      sql`update story_attempt set proposal = jsonb_set(proposal, '{publish,0,spoiler}', 'false') where id = ${attemptId}`,
+    );
+
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'published',
+      passage: 2,
+    });
+
+    const after = await libraryAt(story, 2);
+    assert.deepEqual(Object.keys(after), ['b.md']);
+    assert.notEqual(after['b.md']?.id, before['a.md']?.id);
+  });
+});

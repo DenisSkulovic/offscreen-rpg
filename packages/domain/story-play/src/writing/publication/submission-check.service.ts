@@ -98,8 +98,10 @@ export class SubmissionCheckService {
     const read = (path: string) =>
       this.readFile(storyId, path, held.get(normalize(path)));
     const files = new Map<string, string>();
-    for (const p of proposal.publish) {
-      files.set(p.file, await read(p.file));
+    for (const { file } of proposal.publish) {
+      if (file !== undefined) {
+        files.set(file, await read(file));
+      }
     }
     const passage =
       'file' in proposal.passage
@@ -222,9 +224,11 @@ export class SubmissionCheckService {
     }: Pick<Judged, 'proposal' | 'texts'> & { readonly path: string },
   ): Promise<string> {
     const published = proposal.publish.find((p) => p.path === path);
-    if (published !== undefined) {
+    if (published?.file !== undefined) {
       return texts.files.get(published.file) ?? '';
     }
-    return (await this.library.readText(tx, ref, path)) ?? '';
+    // A move without a file keeps the text it has at its earlier path.
+    const now = published?.from ?? path;
+    return (await this.library.readText(tx, ref, now)) ?? '';
   }
 }

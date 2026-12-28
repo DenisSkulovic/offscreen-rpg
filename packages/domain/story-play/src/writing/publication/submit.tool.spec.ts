@@ -179,11 +179,12 @@ describe('the tool definitions the model receives', () => {
     says(field(submit, 'atHand'), /next passage/, /replaces the whole list/);
   });
 
-  it('SP-61 a document to publish is a file and a path, with no mark that would hide it', async () => {
+  it('SP-61 SP-342 a document to publish is a path with its file, its earlier path or both, and no mark that would hide it', async () => {
     const submit = (await sentTools()).get('submit');
     const publish = field(submit?.parameters, 'publish');
     assert.deepEqual(Object.keys(publish.items?.properties ?? {}).sort(), [
       'file',
+      'from',
       'path',
     ]);
     assert.doesNotMatch(JSON.stringify(submit), /spoiler/i);

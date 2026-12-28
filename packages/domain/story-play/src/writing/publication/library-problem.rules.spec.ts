@@ -7,6 +7,9 @@ import { toChangeWords, toEditionWords } from './library-problem.rules.js';
 
 const SLASHES = 'must not start or end with "/" or contain an empty part';
 
+/** The published entry a problem is about, where its words depend on it. */
+const entry = { file: 'n.md', path: 'copy.md' };
+
 test.each<{ violation: string; problem: ChangeProblem; words: string }>(
   [
     ['not_string', 'must be text'] as const,
@@ -32,7 +35,7 @@ test.each<{ violation: string; problem: ChangeProblem; words: string }>(
     words: `publish.0.path "p": ${rule}`,
   })),
 )('SP-62 SP-294 a $violation path is told its rule', ({ problem, words }) => {
-  expect(toChangeWords(problem)).toBe(words);
+  expect(toChangeWords(problem, [entry])).toBe(words);
 });
 
 test.each<{ problem: ChangeProblem; words: string }>([
@@ -85,12 +88,42 @@ test.each<{ problem: ChangeProblem; words: string }>([
   {
     problem: { code: 'copy', index: 0, path: 'copy.md', holder: 'world/a.md' },
     words:
-      'publish.0.path "copy.md": this text is identical to the Library document world/a.md, which stays as it is; publish only new or changed documents',
+      'publish.0.path "copy.md": this text is identical to the Library document world/a.md, which stays as it is; publish only new or changed documents, or move it by giving from "world/a.md"',
+  },
+  {
+    problem: {
+      code: 'invalid_path',
+      field: 'from',
+      index: 0,
+      path: '/x',
+      violation: 'empty_segment',
+    },
+    words: `publish.0.from "/x": ${SLASHES}`,
+  },
+  {
+    problem: { code: 'nothing_to_move', index: 0, path: 'gone.md' },
+    words:
+      'publish.0.from: there is no document at gone.md; give the path it has now, or leave from out to publish the file as a new document',
+  },
+  {
+    problem: { code: 'moved_twice', index: 1, path: 'a.md' },
+    words:
+      'publish.1.from: a.md is already moved by another entry; a document has one new path',
+  },
+  {
+    problem: { code: 'also_moved', index: 0, path: 'a.md' },
+    words:
+      'remove.0: a.md is also moved, which leaves nothing there; take it out of remove',
+  },
+  {
+    problem: { code: 'occupied', index: 0, path: 'b.md' },
+    words:
+      'publish.0.path: b.md already holds a document; move or remove that one too, or choose another path',
   },
 ])(
   'SP-62 SP-293 SP-295 a $problem.code problem is told as: $words',
   ({ problem, words }) => {
-    expect(toChangeWords(problem)).toBe(words);
+    expect(toChangeWords(problem, [entry])).toBe(words);
   },
 );
 
@@ -164,3 +197,32 @@ test.each<{ problem: EditionProblem; words: string }>([
     expect(toEditionWords(problem)).toBe(words);
   },
 );
+
+const COPY: ChangeProblem = {
+  code: 'copy',
+  index: 0,
+  path: 'copy.md',
+  holder: 'world/a.md',
+};
+
+test('SP-285 SP-295 a copy of a document that another entry moves is not told to move it too', () => {
+  const words = toChangeWords(COPY, [
+    entry,
+    { from: 'world/a.md', path: 'old/a.md' },
+  ]);
+
+  expect(words).toBe(
+    'publish.0.path "copy.md": this text is identical to the Library document world/a.md, which stays as it is; publish only new or changed documents',
+  );
+});
+
+test('SP-285 a move from nowhere without a file is not told to leave from out', () => {
+  const words = toChangeWords(
+    { code: 'nothing_to_move', index: 0, path: 'gone.md' },
+    [{ from: 'gone.md', path: 'b.md' }],
+  );
+
+  expect(words).toBe(
+    'publish.0.from: there is no document at gone.md; give the path it has now',
+  );
+});

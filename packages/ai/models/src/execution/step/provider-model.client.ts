@@ -10,7 +10,6 @@ import type { LanguageModelV4 } from '@ai-sdk/provider';
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { GuardedTransportClient } from '../transport/guarded-transport.client.js';
 import type { SendContext } from '../transport/transport.types.js';
-import { requireStrictRouting } from './routing.rules.js';
 import type { CompletedStep } from './step-result.types.js';
 import type { StreamGuardState } from './stream-guard.state.js';
 import type { ToolInputState } from './tool-input.state.js';
@@ -38,11 +37,9 @@ export class ProviderModelClient {
     >,
     /** The provider model id, for example `openai/gpt-4o-mini`. */
     private readonly model: string,
-    /** Provider routing sent with every request (fixed by the caller, never request-derived). */
+    /** Provider routing sent with every request (from the model's settings, never request-derived). */
     private readonly routing: Readonly<Record<string, unknown>>,
-  ) {
-    requireStrictRouting(routing);
-  }
+  ) {}
 
   /** Opens the one guarded stream of a step; its caller is the only reader. */
   openStream(
