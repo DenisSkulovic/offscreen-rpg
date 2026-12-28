@@ -49,7 +49,6 @@ function workspaceOver(given: Case = {}) {
       done.push('lock step');
       return Promise.resolve({ published: given.published ?? null });
     },
-    saveCall: () => Promise.resolve(void done.push('call')),
     saveRevision: (_tx, _call, path, textId) => {
       done.push(`revision ${path}`);
       saved.push(textId);
@@ -57,7 +56,7 @@ function workspaceOver(given: Case = {}) {
     },
   };
   const { db } = scriptedDatabase();
-  const store: ConstructorParameters<typeof WorkspaceService>[1] = {
+  const store: ConstructorParameters<typeof WorkspaceService>[2] = {
     prepareText: (
       content: string,
       base?: { readonly id: string; readonly text: string },
@@ -73,7 +72,10 @@ function workspaceOver(given: Case = {}) {
     readText: (_tx: unknown, _storyId: string, id: string) =>
       Promise.resolve(id === 'text of lost' ? undefined : 'before'),
   };
-  const workspace = new WorkspaceService(records, store, {
+  const turns: ConstructorParameters<typeof WorkspaceService>[1] = {
+    recordApplied: () => Promise.resolve(void done.push('call')),
+  };
+  const workspace = new WorkspaceService(records, turns, store, {
     inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
     lockStory: () => {
       done.push('lock story');

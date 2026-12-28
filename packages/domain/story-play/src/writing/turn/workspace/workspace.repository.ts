@@ -1,7 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { storyStep } from '../../../db/tables/progression.table.js';
-import { agentToolCall } from '../../../db/tables/agent.table.js';
 import { storyWorkspaceRevision } from '../../../db/tables/record.table.js';
 import type { CurrentFile, WriteCall } from './workspace.types.js';
 
@@ -45,18 +44,6 @@ export class WorkspaceRepository {
       .where(eq(storyStep.id, stepId))
       .for('update');
     return step;
-  }
-
-  async saveCall(tx: Tx, call: WriteCall): Promise<void> {
-    const { storyId, attemptId, effectKey, tool, inputDigest } = call;
-    await tx.insert(agentToolCall).values({
-      scopeId: storyId,
-      turnId: attemptId,
-      effectKey,
-      tool,
-      inputDigest,
-      state: 'applied',
-    });
   }
 
   /** The next revision of a path: a stored text, or a deletion (null). The caller holds the story's lock. */

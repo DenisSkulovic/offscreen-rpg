@@ -171,6 +171,7 @@ it('SP-31 SP-110 an attempt must start within its policy’s deadline, its opera
   const { db } = scriptedDatabase();
   const { steps, spending, config } = admissionOver(db, {
     usage,
+    turns: { open: () => Promise.resolve() },
     records: {
       saveSetting: () => Promise.resolve(),
       saveOpeningStep: () => Promise.resolve(),
@@ -280,6 +281,7 @@ async function funded<T>(
   const { steps, spending, done } = admissionOver(scriptedDatabase().db, {
     hidden,
     mode: 'scripted',
+    turns: { open: () => Promise.resolve() },
     records: {
       saveChoice: () => Promise.resolve(),
       saveAttempt: (_tx, attempt) => {

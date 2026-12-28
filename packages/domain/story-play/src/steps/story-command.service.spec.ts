@@ -12,6 +12,8 @@ import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import { storyReceipt } from '@offscreen/stories/db';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { storyStep } from '../db/tables/progression.table.js';
+import { ToolCallRepository } from '../tool-calls/tool-call.repository.js';
+import { TurnRecordService } from '../tool-calls/turn-record.service.js';
 import { StepAdmissionRepository } from './admission/step-admission.repository.js';
 import { StepAdmissionService } from './admission/step-admission.service.js';
 import { StoryCommandService } from './story-command.service.js';
@@ -50,6 +52,7 @@ function commandsOver(db: Db, launched: (entry: unknown) => void) {
       new StorySettingRepository(),
     ),
     new StepAdmissionRepository(() => NOW),
+    new TurnRecordService(new ToolCallRepository(db)),
     spending,
     config,
   );

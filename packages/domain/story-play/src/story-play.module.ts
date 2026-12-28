@@ -32,6 +32,8 @@ import { StoryAccessService } from './story/story-access.service.js';
 import { StorySettingRepository } from './story/story-setting.repository.js';
 import { StoryHostClient } from './story/story-host.client.js';
 import type { StoryListener } from './story/story-host.types.js';
+import { ToolCallRepository } from './tool-calls/tool-call.repository.js';
+import { TurnRecordService } from './tool-calls/turn-record.service.js';
 import { InspectionRepository } from './watching/inspection/inspection.repository.js';
 import { InspectionService } from './watching/inspection/inspection.service.js';
 import type { NoticeSource } from './watching/progress/notice.rules.js';
@@ -44,6 +46,7 @@ export interface SharedServices {
   readonly content: DocumentCollectionServices;
   readonly modelExecution: ModelExecutionServices;
   readonly texts: ReturnType<typeof createTextStore>;
+  readonly turns: TurnRecordService;
   readonly access: StoryAccessService;
   readonly spending: SpendingService;
   /** The reads of a Library edition, whoever asks. */
@@ -87,6 +90,7 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     content,
     modelExecution,
     texts,
+    turns: new TurnRecordService(new ToolCallRepository(db)),
     access,
     spending: new SpendingService(db, usage, modelExecution, access),
     libraryReading,
@@ -127,6 +131,7 @@ export function createAttemptServices(
   const admission = new StepAdmissionService(
     access,
     new StepAdmissionRepository(clock),
+    shared.turns,
     spending,
     {
       policy: config.policy,

@@ -42,7 +42,7 @@ function copy(
   kind: LocalToolBinding['kind'],
   invoke: LocalToolBinding['invoke'],
 ) {
-  const { calls, texts, access } = partsOf(h.internals.config);
+  const { runs, turns } = partsOf(h.internals.config);
   const tool: LocalToolBinding = {
     name: 'write_file',
     kind,
@@ -63,10 +63,8 @@ function copy(
   };
   const service = new ToolCallService(
     [{ bind: () => Promise.resolve([tool]) }],
-    calls,
-    texts,
-    access,
-    { announceSilently: () => Promise.resolve() },
+    runs,
+    turns,
     {
       readOwned: () => Promise.resolve(running),
       hasSealed: () => Promise.resolve(false),
@@ -250,8 +248,9 @@ it('SP-250 calls that never ran are kept once, however often they are recorded',
   const unrun = [
     { effectKey: 's1:c0', tool: 'unknown', inputDigest: '0'.repeat(64) },
   ];
-  await calls.saveNotInvoked(attempt, unrun);
-  await calls.saveNotInvoked(attempt, unrun);
+  const turn = { scopeId: attempt.storyId, turnId: attempt.attemptId };
+  await calls.saveNotInvoked(turn, unrun);
+  await calls.saveNotInvoked(turn, unrun);
   assert.deepEqual(
     await h.rows(
       'select effect_key, state from agent_tool_call where turn_id = $1',
