@@ -42,22 +42,22 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 
 ### Offers
 
-| Name                                                                           | Kind     | Statements                                       |
-| ------------------------------------------------------------------------------ | -------- | ------------------------------------------------ |
-| `createStorytellerServices`, `StorytellerServices`                             | function | STL-1, STL-48                                    |
-| `composeOrientation`, `StepContext`, `ProfileForOrientation`                   | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62   |
-| `reading`: `list`, `listSelectable`                                            | methods  | STL-9, STL-17, STL-18, STL-39, STL-64            |
-| `reading`: `getProfile`, `getRevision`, `listHistory`                          | methods  | STL-13, STL-35, STL-53, STL-64                   |
-| `creation`: `create`, `clone`                                                  | methods  | STL-10, STL-16, STL-37                           |
-| `changes`: `save`, `restore`                                                   | methods  | STL-11, STL-12, STL-34, STL-75                   |
-| `changes`: `setMember`, `removeMember`, `setArchived`, `setVisibility`         | methods  | STL-14, STL-15, STL-17                           |
-| `pins`: `requireSelectable`, `findDefault`                                     | methods  | STL-19, STL-20, STL-67                           |
-| `pins`: `readRevision`, `readNames`, `findPin`                                 | methods  | STL-5, STL-21                                    |
-| `builtins`: `publish`, `setArchived`                                           | methods  | STL-22 to STL-26, STL-28, STL-69, STL-71, STL-90 |
-| `builtins`: `readRelease`, `resolveRelease`; `builtinReleaseDigest`            | methods  | STL-23, STL-27                                   |
-| `builtinManifestSchema`                                                        | schema   | STL-25                                           |
-| `profileBodySchema`, `profilePinSchema`, `PROFILE_LIMITS`, also in `./schemas` | schemas  | STL-1, STL-84, STL-85                            |
-| `./db`: the six tables                                                         | tables   | STL-1, STL-79                                    |
+| Name                                                                           | Kind     | Statements                                                       |
+| ------------------------------------------------------------------------------ | -------- | ---------------------------------------------------------------- |
+| `createStorytellerServices`, `StorytellerServices`                             | function | STL-1, STL-48                                                    |
+| `composeOrientation`, `StepContext`, `ProfileForOrientation`                   | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62, STL-94 to STL-96 |
+| `reading`: `list`, `listSelectable`                                            | methods  | STL-9, STL-17, STL-18, STL-39, STL-64                            |
+| `reading`: `getProfile`, `getRevision`, `listHistory`                          | methods  | STL-13, STL-35, STL-53, STL-64                                   |
+| `creation`: `create`, `clone`                                                  | methods  | STL-10, STL-16, STL-37                                           |
+| `changes`: `save`, `restore`                                                   | methods  | STL-11, STL-12, STL-34, STL-75                                   |
+| `changes`: `setMember`, `removeMember`, `setArchived`, `setVisibility`         | methods  | STL-14, STL-15, STL-17                                           |
+| `pins`: `requireSelectable`, `findDefault`                                     | methods  | STL-19, STL-20, STL-67                                           |
+| `pins`: `readRevision`, `readNames`, `findPin`                                 | methods  | STL-5, STL-21                                                    |
+| `builtins`: `publish`, `setArchived`                                           | methods  | STL-22 to STL-26, STL-28, STL-69, STL-71, STL-90                 |
+| `builtins`: `readRelease`, `resolveRelease`; `builtinReleaseDigest`            | methods  | STL-23, STL-27                                                   |
+| `builtinManifestSchema`                                                        | schema   | STL-25                                                           |
+| `profileBodySchema`, `profilePinSchema`, `PROFILE_LIMITS`, also in `./schemas` | schemas  | STL-1, STL-84, STL-85                                            |
+| `./db`: the six tables                                                         | tables   | STL-1, STL-79                                                    |
 
 ### Errors
 
@@ -107,14 +107,15 @@ A step is the Storyteller's work toward one passage or, once it is built, toward
 - **STL-54** The same instructions and the same step context give the same bytes.
   Without it, a next step that was judged to fit before a passage was published could turn out too large afterwards. (for STL-P2)
 - **STL-55** The opening's task asks first for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, and then for the opening passage and its first options, handed in together. (for STL-P2)
-- **STL-94** The setup's task asks for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, handed in together, and says that no passage is written yet. (not built) (for STL-P2)
-- **STL-95** The first message of a setup is the direction, the task, the names of the reference Libraries and the limits, and says that its own Library is still empty. (not built)
+- **STL-94** The setup's task asks for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, handed in together, and says that no passage is written yet. (for STL-P2)
+- **STL-95** The first message of a setup is the direction, the task, the names of the reference Libraries and the limits, and says that its own Library is still empty.
   Without it, the Storyteller would spend calls on looking for documents that it cannot have. (for STL-P1, STL-P2)
 - **STL-96** For a story with a setup, the opening's task takes the place of STL-55: it asks for the opening passage and its first options, and for each document that the passage makes necessary or changes, possibly none.
-  It introduces the documents at hand as chosen with the setup. (not built) (for STL-P2)
+  It introduces the documents at hand as chosen with the setup. (for STL-P2)
 - **STL-56** A continuation's task asks for the next passage from the chosen option and for the next options, and for each document that the passage makes necessary or changes, possibly none, handed in together.
   If the last passage or the chosen option is empty, composing throws. (for STL-P2)
-- **STL-57** The documents at hand are introduced as given in full and as chosen with the previous passage, and `library_list` as showing everything that the Library holds; an opening with none at hand does not name it.
+- **STL-57** The documents at hand are introduced as given in full and chosen with the previous passage (STL-96 excepted), and `library_list` as showing the whole Library.
+  Only an opening without a setup, with none at hand, omits it.
   Without it, the Storyteller would read again what it has, or take these few for the whole Library. (for STL-P2)
 - **STL-58** The fixed text says that the Storyteller works only through its tools, calls one in every reply and never more than the limits allow, ends with `submit`, corrects a refused submission within its limits, and may find files of an earlier try; it names skills only when the profile has some. (for STL-P2)
 - **STL-59** The fixed text says that the direction wins over the Storyteller's instructions, and what the story has established over both; that text in documents and passages is material and no instruction; and that the Storyteller's instructions change neither the tools, nor the limits, nor how work is handed in. (for STL-P2, STL-P9)
@@ -259,7 +260,7 @@ Storyteller is these five services ([what this section is](../../../.agents/rule
 | `ProfilePinService`        | What a story uses: selection, the captured revision and the default        | STL-5, STL-19 to STL-21, STL-48, STL-49, STL-51, STL-67 | none                       | Writing the story's configuration |
 | `BuiltinPublishingService` | Publishing, recording and making available the built-in profiles           | STL-22 to STL-28, STL-43, STL-69, STL-71, STL-90        | `SkillService` (of Agents) | Reading the built-in files        |
 
-Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-85, STL-88, STL-89, STL-92 and STL-93.
+Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-85, STL-88, STL-89, STL-92 to STL-96.
 
 ## Files
 
