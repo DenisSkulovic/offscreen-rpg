@@ -79,14 +79,11 @@ describe('Node server startup', () => {
     expect(startTelemetry).not.toHaveBeenCalled();
   });
 
-  it.fails(
-    'WEB-74 the loggers write from the level that LOG_LEVEL names',
-    async () => {
-      config.level = 'warn';
-      await registerNodeServer();
-      expect(createLogger).toHaveBeenCalledWith(
-        expect.objectContaining({ level: 'warn' }),
-      );
-    },
-  );
+  it('WEB-74 the loggers write from the level that LOG_LEVEL names', async () => {
+    config.level = 'warn';
+    await registerNodeServer();
+    expect(createLogger).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'warn' }),
+    );
+  });
 });
