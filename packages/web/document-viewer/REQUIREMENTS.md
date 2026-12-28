@@ -43,7 +43,7 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
 ### Untrusted content
 
 - **DV-1** Raw HTML in a Markdown body never becomes markup and never runs; plain-text mode shows the body exactly as given, markup included. (for DV-P1, DV-P3)
-- **DV-18** Raw HTML in a Markdown body, its tags and comments included, and words that only look like it, such as `<The Tower>`, are shown as the text they are, with their line breaks. (for DV-P3)
+- **DV-18** Raw HTML in a Markdown body, its tags and comments included, and words that only look like it, such as `<The Tower>`, are shown as the text they are; a block of it keeps its line breaks. (for DV-P3)
 - **DV-2** The viewer makes no network request: an image is shown as its alternative text, marked as an image, and never loaded.
   Without it, the address of a picture could tell somebody outside that the document is being read. (for DV-P1, DV-P3)
 - **DV-3** Only an absolute `https:` link, or a fragment link within the document, is a link; any other target (another scheme, a relative or malformed URL) renders as plain text.
@@ -60,14 +60,15 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
   Without it, a reader who moves by headings would take parts of the document for parts of the page. (for DV-P2)
 - **DV-7** A fragment link reaches the heading it names, also when it is written in another letter case or percent-encoded. (for DV-P2)
 - **DV-8** In a viewport 320 CSS pixels wide and at 200 % text size, prose wraps without horizontal scrolling. (demonstration) (for DV-P2)
-- **DV-17** A preformatted block and a plain-text body scroll sideways only inside their own region, which the keyboard reaches. (for DV-P2)
+- **DV-17** The long lines of a preformatted block and of a plain-text body wrap, so that each is read from its beginning without scrolling sideways. (not built)
+  Without it, the rest of a long line that runs from right to left would be out of reach. (for DV-P2, DV-P3)
 - **DV-19** Each paragraph, heading and list item of a Markdown document, and each line of a code block or a plain text, is shown in the direction of its own text ([web interface](../../../.agents/rules/web-interface.md#accessibility)).
   Without it, Arabic or Hebrew stands on the wrong side, with its punctuation in the wrong place. (for DV-P2)
 - **DV-22** The parts of a Markdown document are told apart by eye: paragraphs stand apart, a quote is set in beside a bar, code is fixed-width on its own ground, and a heading stands out.
   Without it, a reader could not tell the parts from one another. (for DV-P2)
 - **DV-23** Each item of a list carries its bullet or number, and a list inside a list is indented.
   Without it, items would run together, and some screen readers would no longer announce a list. (for DV-P2)
-- **DV-24** A bullet, number or quote bar stands on the side where the text beside it begins.
+- **DV-24** A bullet, number or quote bar stands on the side where the text beside it begins. (not built)
   Without it, the mark of an Arabic or Hebrew text would stand at its end or outside the page. (for DV-P2)
 - **DV-9** The viewer is styled only with the design system's semantic tokens and typography. (inspection)
   Without it, a document would not follow the reader's colors and text size. (for DV-P2)
@@ -105,7 +106,7 @@ Document Viewer is exactly these files ([what this section is](../../../.agents/
 | `components/document-viewer.tsx` | The labelled viewer: which state it shows, the fragment markers and the plain-text body with its line numbers (DV-1, DV-8, DV-10 to DV-12, DV-14, DV-19, DV-20).       | How Markdown is rendered or what may be a link (`components/markdown-mode.tsx`)                         |
 | `components/markdown-mode.tsx`   | Renders a Markdown body without raw HTML, images or unsafe links, with headings and fragment identifiers that fit the host page (DV-1 to DV-7, DV-16, DV-22 to DV-24). | The viewer's states or fragment markers (`components/document-viewer.tsx`)                              |
 | `markdown-tree.ts`               | What is changed in a parsed Markdown body before it is drawn: raw HTML becomes text, and each block and code line gets its direction (DV-18, DV-19).                   | React, styling or what may be a link (`components/markdown-mode.tsx`)                                   |
-| `components/preformatted.tsx`    | The one scrolling block for code and plain text, reachable by keyboard (DV-17).                                                                                        | Line numbers or what the block shows (`components/document-viewer.tsx`, `components/markdown-mode.tsx`) |
+| `components/preformatted.tsx`    | The one block for code and plain text, whose long lines wrap (DV-17).                                                                                                  | Line numbers or what the block shows (`components/document-viewer.tsx`, `components/markdown-mode.tsx`) |
 
 ## Owned data
 
@@ -152,6 +153,7 @@ None: one call renders one text, and nothing is done beside it.
 
 ### Defects to fix
 
+- **Defect:** where a quote or a list item holds no words outside a code block, such as a quote of Hebrew code alone, its bar, bullet or number stands on the left. The code itself runs the right way. Recommended: take the direction from the code where there is nothing else. Decides: the tech lead, when. Waits: DV-24.
 - **Defect:** a line that Markdown reads as a link definition, such as `[Note]: hello`, is not shown, and the reader is not told. DV-18 does not cover it: it is no raw HTML. Recommended: show a definition that no link uses as the text it is. Decides: the tech lead, when. Waits: DV-P3.
 
 ### Questions for the owner
