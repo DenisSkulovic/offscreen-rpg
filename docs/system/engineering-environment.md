@@ -160,7 +160,7 @@ This table is exact, as the one of [what CI runs](#what-ci-runs), and is read th
 
 [local-tasks.check.ts](../../scripts/repo-tools/local-tasks.check.ts) compares the table with what Turbo reports for each file, and the waiting with each unit's dependencies. It fails when a file reruns another set of tasks than its row says, so an input that is added, widened or lost is noticed. It cannot see a file that a test reads and nothing declares.
 
-These are all the steps of a push, in their order. A push stops at the first step that fails, but the structure gate and the documentation checks run beside each other and both report. Each step says how long it took. The unit tests run after the types and lint, because a loaded machine slows a case past its limit, and the dependency rules after the tests, which rewrite their own `build/` folders.
+These are all the steps of a push, in their order. A push stops at the first step that fails, but the structure gate and the documentation checks run beside each other and both report. Each step that passes says how long it took. The unit tests run after the types and lint, because a loaded machine slows a case past its limit, and the dependency rules after the tests, which rewrite their own `build/` folders.
 
 | Step | Command |
 | --- | --- |
@@ -177,7 +177,7 @@ These are all the steps of a push, in their order. A push stops at the first ste
 
 `structure_gate` is the copy of the [structure gate](../../.agents/rules/code-quality.md#structure-gate) on `main`. `formatting` covers the changed files, and every file when the formatter's configuration or the lockfile changes. `coverage` compares when this workstation holds the numbers of the commit `main` is at. `turbo` runs tasks through the shared task cache.
 
-[pre-push.check.ts](../../scripts/repo-tools/pre-push.check.ts) compares the list with the hook: a step that is added, left out, moved or changed fails it.
+[pre-push.check.ts](../../scripts/repo-tools/pre-push.check.ts) compares the list with the hook: a step that is added, left out, moved or given another command fails it, and so does one whose failure would not stop the push. It does not read what `structure_gate`, `formatting`, `turbo` and `coverage` do; the hook is a protected control, so a change of it is declared and reviewed.
 
 | A change of | Files | Tasks that read it |
 | --- | --- | --- |
