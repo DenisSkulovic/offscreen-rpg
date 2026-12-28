@@ -1,6 +1,8 @@
 import { fitPrompt } from '@offscreen/images';
 import type { ImageJobConsumer } from '@offscreen/model-execution';
 import type { Illustration } from '../schemas/responses.schema.js';
+import type { Refusal } from '../story/story-play.types.js';
+import type { IllustrationOpening } from './passage-illustration/illustration.types.js';
 
 /** The key under which Story Play opens and lists its image jobs (MEX-28, MEX-50). */
 export const ILLUSTRATION_CONSUMER = 'story-illustration';
@@ -35,3 +37,10 @@ export const toPrompt = (text: string | undefined): string | undefined =>
   text === undefined || text.trim() === ''
     ? undefined
     : fitPrompt(PROMPT_PREFIX + text);
+
+/** Not built. */
+export const toStoryRefusal = (
+  _refused: Exclude<IllustrationOpening, { readonly illustrationId: string }>,
+): Refusal | undefined => {
+  throw new Error('not built');
+};
