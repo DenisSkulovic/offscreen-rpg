@@ -17,8 +17,10 @@ it('LIB-24 LIB-25 LIB-28 searches for this turn’s scope, finding nothing is an
   assert.equal(binding.name, 'library_search');
   assert.equal(binding.kind, 'read');
   // LIB-25: the model is told what an incomplete answer means.
+  const { description } = binding.definition;
+  assert.ok(typeof description === 'string');
   assert.match(
-    binding.definition.description,
+    description,
     /incomplete: some matches are missing; search for more specific words/,
   );
   // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
