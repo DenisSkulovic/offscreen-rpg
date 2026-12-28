@@ -15,7 +15,12 @@ import {
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
 import { requireStoryPlay, served } from './refusal.mapper.js';
-import { pageQuery, numberParam, type PageQuery } from './story-play.schema.js';
+import {
+  numberParam,
+  pageQuery,
+  passagePageQuery,
+  type PageQuery,
+} from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 
 /** A user's stories and their passages, as they stand now (API-31, API-34). */
@@ -75,7 +80,7 @@ export class StoryReadingController {
   async passages(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Query({ schema: pageQuery, pipes: [VALIDATE] }) query: PageQuery,
+    @Query({ schema: passagePageQuery, pipes: [VALIDATE] }) query: PageQuery,
   ): Promise<AnswerOf<typeof passagePageSchema>> {
     return served(
       await this.reading().listPassages(

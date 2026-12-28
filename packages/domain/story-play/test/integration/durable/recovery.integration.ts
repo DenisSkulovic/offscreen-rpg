@@ -171,7 +171,7 @@ describe('the limits of a step', () => {
     await real.close();
   });
 
-  it('SP-258 SP-260 each step has its longest time and its tries', async () => {
+  it('SP-258 SP-260 SP-348 each step has its longest time and its tries', async () => {
     const owner = await h.participant();
     const { attemptId } = await admit(h, owner);
     await h.execute(attemptId, h.storyteller(submitting({ text: 'Timed.' })));
@@ -206,8 +206,8 @@ describe('the limits of a step', () => {
     };
     assert.deepEqual(Object.fromEntries(limits), {
       attemptPrepare: { tryS: 120, tries: 5, ...shared },
-      attemptModelStep: { tryS: 330, tries: 3, ...shared },
-      attemptToolCall: { tryS: 120, tries: 3, ...shared },
+      attemptModelStep: { tryS: 330, tries: 5, ...shared },
+      attemptToolCall: { tryS: 120, tries: 5, ...shared },
       attemptFinish: { tryS: 300, tries: 5, ...shared },
     });
   }, 20_000);

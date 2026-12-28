@@ -47,3 +47,17 @@ test('API-58 shutdown waits for every admitted operation, a failing one included
   await waiting;
   assert.equal(settled, true);
 });
+
+test('API-58 shutdown waits for work that a request left behind, and a failed one neither escapes nor blocks', async () => {
+  const operations = new AuthOperations();
+  operations.beforeApplicationShutdown();
+  let fail: (error: Error) => void = () => undefined;
+  operations.follow(new Promise<void>((_, reject) => (fail = reject)));
+  let settled = false;
+  const waiting = operations.settled().then(() => (settled = true));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, false);
+  fail(new Error('failed'));
+  await waiting;
+  assert.equal(settled, true);
+});
