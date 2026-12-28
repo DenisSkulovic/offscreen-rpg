@@ -20,11 +20,12 @@ ALTER TABLE "story_setup" ADD CONSTRAINT "story_setup_kept_for_revision_fkey" FO
 CREATE UNIQUE INDEX "story_step_story_id_base_key" ON "story_step" USING btree ("story_id","base") WHERE kind <> 'setup';--> statement-breakpoint
 ALTER TABLE "story_step" ADD CONSTRAINT "story_step_kind_base_check" CHECK ((kind = 'continuation') = (base > 0));--> statement-breakpoint
 ALTER TABLE "story_step" ADD CONSTRAINT "story_step_setup_number_check" CHECK ((kind = 'setup') = (setup_number is not null) and setup_number >= 1);--> statement-breakpoint
+ALTER TABLE "story_step" ADD CONSTRAINT "story_step_setup_passage_check" CHECK (kind <> 'setup' or published_passage is null);--> statement-breakpoint
 ALTER TABLE "story_step" ADD CONSTRAINT "story_step_kind_check" CHECK (kind in ('setup', 'opening', 'continuation'));--> statement-breakpoint
--- Written by hand. A setup is written once; an erasure empties its documents at hand, and a later
--- command says which revision it is kept for. The guard narrows the first change (SP-345, SP-377).
+-- Written by hand. A setup is written once, and only an erasure empties its documents at hand
+-- (SP-345, SP-377).
 REVOKE UPDATE, DELETE ON TABLE "public"."story_setup" FROM "game_runtime";--> statement-breakpoint
-GRANT UPDATE ("at_hand", "kept_for_revision") ON TABLE "public"."story_setup" TO "game_runtime";--> statement-breakpoint
+GRANT UPDATE ("at_hand") ON TABLE "public"."story_setup" TO "game_runtime";--> statement-breakpoint
 CREATE FUNCTION "public"."story_setup_guard_words"() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
 	IF NEW.at_hand = '[]'::jsonb

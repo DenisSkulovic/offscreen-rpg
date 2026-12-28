@@ -4091,6 +4091,10 @@
         "story_step_setup_number_check": {
           "name": "story_step_setup_number_check",
           "value": "(kind = 'setup') = (setup_number is not null) and setup_number >= 1"
+        },
+        "story_step_setup_passage_check": {
+          "name": "story_step_setup_passage_check",
+          "value": "kind <> 'setup' or published_passage is null"
         }
       },
       "isRLSEnabled": false

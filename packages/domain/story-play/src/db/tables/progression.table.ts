@@ -195,6 +195,10 @@ export const storyStep = pgTable(
       'story_step_setup_number_check',
       sql`(kind = 'setup') = (setup_number is not null) and setup_number >= 1`,
     ),
+    check(
+      'story_step_setup_passage_check',
+      sql`kind <> 'setup' or published_passage is null`,
+    ),
   ],
 );
 

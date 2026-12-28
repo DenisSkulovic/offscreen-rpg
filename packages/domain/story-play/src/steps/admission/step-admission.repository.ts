@@ -52,7 +52,11 @@ export class StepAdmissionRepository {
       .select()
       .from(storyStep)
       .where(
-        and(eq(storyStep.storyId, storyId), eq(storyStep.kind, 'opening')),
+        and(
+          eq(storyStep.storyId, storyId),
+          eq(storyStep.base, 0),
+          eq(storyStep.kind, 'opening'),
+        ),
       );
     return step;
   }

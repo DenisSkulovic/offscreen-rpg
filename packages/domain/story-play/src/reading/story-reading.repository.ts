@@ -41,6 +41,7 @@ export class StoryReadingRepository {
       .where(
         and(
           inArray(storyStep.storyId, [...storyIds]),
+          eq(storyStep.base, 0),
           eq(storyStep.kind, 'opening'),
         ),
       )
