@@ -10,6 +10,31 @@ import { useDevEvents } from './use-dev-events';
 
 export type InspectionEvidence = ReturnType<typeof useInspectionEvidence>;
 
+/** The read of the steps, as often as the stream and the failures since the last success ask (SWB-9). */
+function useSteps({
+  storyId,
+  ownerTag,
+  live,
+}: {
+  storyId: string;
+  ownerTag: string;
+  live: boolean;
+}) {
+  // The query counts failed reads for good, so what had failed by the last success is left out.
+  const [forgotten, setForgotten] = useState(0);
+  const steps = useQuery({
+    ...stepsOptions(ownerTag, storyId),
+    refetchInterval: ({ state }) =>
+      !live && pollInterval(state.data, state.errorUpdateCount - forgotten),
+  });
+  // The count is lower than what is forgotten once the stream's loss has reset the query.
+  const failed = steps.errorUpdateCount;
+  if (failed !== forgotten && (steps.isSuccess || failed < forgotten)) {
+    setForgotten(failed);
+  }
+  return steps;
+}
+
 /**
  * One read of the steps for both panels, mounted only while a panel is open. The read has
  * `gcTime: 0`, so nothing read stays cached once this unmounts (SWB-23). Without a stream, the
@@ -36,11 +61,7 @@ export function useInspectionEvidence({
     ownerTag,
     attempt: running,
   });
-  const steps = useQuery({
-    ...stepsOptions(ownerTag, storyId),
-    refetchInterval: ({ state }) =>
-      !live && pollInterval(state.data, state.errorUpdateCount),
-  });
+  const steps = useSteps({ storyId, ownerTag, live });
   // A failed re-read may mean the grant changed: show nothing until one succeeds.
   const attempts = steps.isSuccess ? listAttempts(steps.data) : [];
   const chosen = chosenAttempt(attempts, attempt);
