@@ -127,9 +127,9 @@ describe('story text', () => {
     'SPW-15 SPW-34 announces %s in its own words',
     (_name, current, status, settled, words) => {
       const story = { kind: 'story', view: current } as const;
-      expect(announcement(story, { status, pressed: null }, settled)).toMatch(
-        words,
-      );
+      expect(
+        announcement(story, { status, pressed: null, notice: null }, settled),
+      ).toMatch(words);
     },
   );
 
@@ -144,7 +144,7 @@ describe('story text', () => {
     (_name, shown, last, isChoice) => {
       const text = announcement(
         { kind: 'story', view: shown },
-        { status: 'idle', pressed: last },
+        { status: 'idle', pressed: last, notice: null },
         false,
       );
       expect(text).toBe(
@@ -171,6 +171,26 @@ describe('story text', () => {
     );
 
     expect(text).toBe('');
+  });
+
+  it('SPW-34 does not announce a passage again after a choice from it is refused', () => {
+    const text = announcement(
+      { kind: 'story', view: still },
+      commandState({ pressed, notice: 'maximumChanged' }),
+      true,
+    );
+
+    expect(text).toBe('');
+  });
+
+  it('SPW-34 announces the newer passage that a refused choice brought', () => {
+    const text = announcement(
+      { kind: 'story', view: view(passage(2, 'y')) },
+      commandState({ pressed, notice: 'movedOn' }),
+      true,
+    );
+
+    expect(text).toBe('A new passage is ready.');
   });
 
   it('SPW-34 announces a refused story, and nothing before the first read', () => {

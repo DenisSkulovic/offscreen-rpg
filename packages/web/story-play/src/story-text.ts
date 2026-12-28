@@ -85,7 +85,15 @@ const REQUEST_TEXT: Partial<Record<CommandStatus, string>> = {
  */
 export function announcement(
   story: StorySnapshot | undefined,
-  { status, pressed }: { status: CommandStatus; pressed: CommandBody | null },
+  {
+    status,
+    pressed,
+    notice,
+  }: {
+    status: CommandStatus;
+    pressed: CommandBody | null;
+    notice: NoticeCode | null;
+  },
   isSettled: boolean,
 ): string {
   if (!story) {
@@ -104,7 +112,23 @@ export function announcement(
   if (story.view.continuation?.state === 'failed') {
     return '';
   }
-  return isSettled ? 'A new passage is ready.' : '';
+  return settledText(story.view, { pressed, notice }, isSettled);
+}
+
+/** A choice refused on this passage is told by its alert; the passage is old news by then. */
+function settledText(
+  view: StoryView,
+  {
+    pressed,
+    notice,
+  }: { pressed: CommandBody | null; notice: NoticeCode | null },
+  isSettled: boolean,
+): string {
+  const isRefusedHere =
+    notice !== null &&
+    pressed?.kind === 'choose' &&
+    pressed.passage === view.passage?.number;
+  return isSettled && !isRefusedHere ? 'A new passage is ready.' : '';
 }
 
 /** Whether what is being written follows from the option pressed on this screen (SPW-15). */

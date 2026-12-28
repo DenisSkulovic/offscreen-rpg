@@ -7,6 +7,8 @@ import { billingOptions, openPaymentPage, type PaymentPage } from '../queries';
 export interface MembershipAction {
   /** Still `pending` once the page is being left. */
   status: 'idle' | 'pending' | 'failed';
+  /** The page last asked for. */
+  page: PaymentPage | null;
   /** Which page did not open, and why. */
   failure: { page: PaymentPage; error: Error } | null;
   open: (page: PaymentPage) => void;
@@ -30,6 +32,7 @@ export function useMembershipAction(ownerTag: string): MembershipAction {
 
   return {
     status: STATUS[request.status],
+    page: request.variables ?? null,
     failure: request.isError
       ? { page: request.variables, error: request.error }
       : null,

@@ -69,6 +69,13 @@ test('OBS-8 OBS-10 enabled export sends logs and runtime metrics, and no spans w
   expect(sent.recording).toBe(false);
 });
 
+test('OBS-61 OBS-66 the export holds the class of an error only, and a long value cut', async () => {
+  const sent = await exportOnce({});
+  expect(sent.logs).toMatch(/errorClass[\s\S]*TypeError/);
+  expect(sent.logs).toMatch(/v{4096}\[cut\]/);
+  expect(sent.logs).not.toMatch(/PRIVATE|v{4097}/);
+});
+
 test('OBS-9 every signal carries the service name, a new instance id per start and the deployment only', async () => {
   const [first, second] = await Promise.all([
     exportOnce({ deployment: 'development' }),

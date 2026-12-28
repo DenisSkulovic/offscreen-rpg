@@ -143,6 +143,37 @@ describe('useInspectionEvidence', () => {
     expect(api.requests).toHaveLength(sent + 2);
   });
 
+  it('SWB-9 after a read succeeds, reads a running attempt as often as before the failures', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = inspectionApi();
+    const running = () =>
+      HttpResponse.json(
+        steps('one', { attempts: [attempt(LATEST, 'running', 'x')] }),
+      );
+    api.answer(running);
+    const evidence = openPanel();
+    await waitFor(() => {
+      expect(stream().url).toContain(`attempt=${LATEST}`);
+    });
+    act(() => {
+      stream().emit(ready);
+      stream().fail();
+    });
+    await waitFor(() => {
+      expect(evidence.current.steps.isSuccess).toBe(true);
+    });
+    api.answer(refusal(503, 'unavailable'));
+    // Long enough for four failed reads.
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(evidence.current.steps.errorUpdateCount).toBeGreaterThanOrEqual(4);
+    api.answer(running);
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(evidence.current.steps.isSuccess).toBe(true);
+    const sent = api.requests.length;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(api.requests.length - sent).toBeGreaterThanOrEqual(4);
+  });
+
   it('SWB-43 a failed read is not sent again when the browser reconnects', async () => {
     const api = inspectionApi();
     api.answer(refusal(503, 'unavailable'));
