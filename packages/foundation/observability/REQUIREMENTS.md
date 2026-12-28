@@ -88,7 +88,7 @@ Constrained by [no private content in ordinary telemetry](../../../docs/system/p
 - **OBS-65** When something given to a log call cannot be written, the record is still written and holds a mark in its place.
   Without it, one bad field would take the whole line, and nobody would learn what was missing. (for OBS-P1, OBS-P2)
 - **OBS-61** Of an error, a log record holds only the class and the code, wherever in a log call or in a child logger's fields the error stands.
-  A child logger's `req` and `res` are left to their serializers.
+  The one exception: a child logger's `req` and `res` are left to pino-http's serializers.
   Neither its message, its causes, its stack nor its other fields are written. (for OBS-P4)
 
 ### Configuration reading
