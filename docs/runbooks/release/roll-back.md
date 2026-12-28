@@ -49,6 +49,8 @@ The Web and API Pods are replaced by the previous version's images. The schema a
 
 Run the verification of [deploy](deploy.md#verification), expecting the digests of step 1. The migration Job's log (step 2 there, with the digest of the previous API image) reads `The database is ahead of this version by <number> migration(s). Nothing was changed.` when the replaced version added migrations, and `Database migrations applied.` when it added none.
 
+The way back, with a database that is ahead included, was never run on a cluster.
+
 ## Back out
 
 Deploy the rolled-back version again through [deploy](deploy.md) from step 2, with its digests.
@@ -57,4 +59,4 @@ Deploy the rolled-back version again through [deploy](deploy.md) from step 2, wi
 
 Escalate to the owner when the rollback fails, a Pod runs an unexpected digest, or the previous version shows schema errors. Record the digests and the observed state in the issue that authorized the rollback.
 
-**Exercised:** Not exercised. The way back, with a database that is ahead included, was never run on a cluster (NOT RUN).
+**Exercised:** Not exercised
