@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer as createHttp2Server } from 'node:http2';
 import { connect, createServer, type Server, type Socket } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { INestApplication } from '@nestjs/common';
 import type { Logger } from '@offscreen/observability';
@@ -106,11 +108,39 @@ async function proxyTo(target: number) {
         mode = next;
       }
     },
+    /** Accepts connections again, on the same port. */
+    async back() {
+      await listening(server, port);
+    },
     close() {
       server.close();
       drop();
     },
   };
+}
+
+/** A Temporal that answers every call with one gRPC status, and notes when a start was tried. */
+async function answering(status: string) {
+  const tries: number[] = [];
+  const standIn = createHttp2Server().on('stream', (stream, headers) => {
+    stream.on('error', () => undefined);
+    if (String(headers[':path']).endsWith('/StartWorkflowExecution')) {
+      tries.push(Date.now());
+    }
+    stream.respond(
+      {
+        ':status': 200,
+        'content-type': 'application/grpc',
+        'grpc-status': status,
+      },
+      { endStream: true },
+    );
+  });
+  const port = await listening(standIn);
+  onTestFinished(() => {
+    standIn.close();
+  });
+  return { address: `127.0.0.1:${String(port)}`, tries };
 }
 
 let server: ChildProcess;
@@ -144,13 +174,14 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await direct.close();
+  // First, so that a setup that failed leaves no process.
   server.kill('SIGKILL');
+  await direct.close();
   await harness.cleanup();
 });
 
 /** The API on the story connections, and one signed-in player with a story at its first passage. */
-async function outage() {
+async function outage(temporal?: string) {
   const proxy = await proxyTo(target);
   const warnings: unknown[] = [];
   const record = (message: unknown) => void warnings.push(message);
@@ -166,7 +197,7 @@ async function outage() {
       ),
       OFFSCREEN_DEPLOYMENT: 'development-poc',
       WRITER_ROUTES: JSON.stringify({ scripted: scriptedRoute }),
-      TEMPORAL_ADDRESS: proxy.address,
+      TEMPORAL_ADDRESS: temporal ?? proxy.address,
     },
     redis,
     harness.db,
@@ -201,8 +232,8 @@ async function outage() {
     const response = await fetch(`${url}/api/${path}`, { headers });
     return { status: response.status, body: await bodyOf(response) };
   };
-  const choose = (signal?: AbortSignal) =>
-    fetch(`${url}/api/stories/${storyId}/passages/1/choice`, {
+  const choose = (signal?: AbortSignal, story = storyId) =>
+    fetch(`${url}/api/stories/${story}/passages/1/choice`, {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -212,14 +243,23 @@ async function outage() {
       signal: signal ?? null,
     });
   /** The attempts that were admitted and that nothing has started. */
-  const admitted = async () =>
+  const admitted = async (story = storyId) =>
     (
       await harness.rows(
         `select a.id from story_attempt a join story_step s on s.id = a.step_id
-          where s.story_id = '${storyId}' and a.state = 'admitted'`,
+          where s.story_id = '${story}' and a.state = 'admitted'`,
       )
     ).map((row) => String(row.id));
-  return { proxy, warnings, get, choose, admitted, storyId, close };
+  /** A choice in a story of its own, so that it makes a start: the attempt it admitted. */
+  const chooseAnew = async () => {
+    const next = await harness.startedStory(player, 1);
+    const answer = await choose(undefined, next.storyId);
+    assert.equal(answer.status, 202, await answer.text());
+    const [attemptId] = await admitted(next.storyId);
+    assert.ok(attemptId);
+    return attemptId;
+  };
+  return { proxy, warnings, get, choose, chooseAnew, admitted, storyId, close };
 }
 
 /** What Temporal itself holds for the attempt: the run of its execution, if there is one. */
@@ -315,6 +355,56 @@ describe('while Temporal does not work', { timeout: 30_000 }, () => {
       await api.close();
 
       assert.ok(api.warnings.includes(ATTEMPT_LEFT), 'the start had ended');
+    },
+  );
+
+  test.each([
+    { answer: 'RESOURCE_EXHAUSTED', status: '8' },
+    { answer: 'UNAVAILABLE', status: '14' },
+  ])(
+    'API-33 a choice that Temporal answers $answer is answered in time, after more than one try',
+    async ({ status }) => {
+      const standIn = await answering(status);
+      const api = await outage(standIn.address);
+
+      const chosenAt = Date.now();
+      const answer = await api.choose();
+      const waited = Date.now() - chosenAt;
+
+      assert.equal(answer.status, 202, await answer.text());
+      assert.ok(
+        waited < ANSWER_LIMIT_MS,
+        `answered after ${String(waited)} ms`,
+      );
+      assert.ok(standIn.tries.length > 1, 'it is tried again');
+    },
+  );
+
+  // The outage lasts long enough for gRPC's own pauses to have grown past the 10 s.
+  test(
+    'API-110 a Temporal that refused connections is reached again within 10 s',
+    { timeout: 90_000 },
+    async () => {
+      const api = await outage();
+      api.proxy.become('gone');
+      const goneAt = Date.now();
+      // Starts go on, so that the connection goes on being tried.
+      while (Date.now() - goneAt < 28_000) {
+        await api.chooseAnew();
+        await sleep(2000);
+      }
+
+      await api.proxy.back();
+      const backAt = Date.now();
+      await expect
+        .poll(async () => runOf(await api.chooseAnew()), {
+          timeout: 40_000,
+          interval: 500,
+        })
+        .toBeDefined();
+
+      const reached = Date.now() - backAt;
+      assert.ok(reached < 10_000, `reached after ${String(reached)} ms`);
     },
   );
 });

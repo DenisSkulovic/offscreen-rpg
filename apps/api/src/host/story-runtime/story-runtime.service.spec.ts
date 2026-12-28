@@ -1,7 +1,7 @@
 // The story connections with each dependency answered at its edge: the starter release is not
 // read, Temporal and the Redis connections are stood in, and Story Play itself is the real one.
 import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   createContentPackageServices,
   type StarterRelease,
@@ -13,7 +13,13 @@ import {
 } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import { StoryWorkflowClient } from '@offscreen/story-play/worker';
-import { Connection, type Client } from '@temporalio/client';
+import {
+  Connection,
+  defaultGrpcRetryOptions,
+  makeGrpcRetryInterceptor,
+  type Client,
+  type ConnectionOptions,
+} from '@temporalio/client';
 import {
   answerDuplicate,
   redisPrototype,
@@ -159,12 +165,13 @@ test('API-4 API-59 API-83 API-110 an open serves the starter release and Story P
   assert.equal(opened.dev?.inspection, opened.storyPlay.inspection);
   assert.deepEqual(opened.dev.inspectors, ['user-1']);
   assert.deepEqual(read.mock.calls, [['/srv/starter']]);
-  assert.deepEqual(connect.mock.calls, [
+  expect(connect.mock.calls).toEqual([
     [
       {
         address: '127.0.0.1:1',
         connectTimeout: 5000,
         channelArgs: { 'grpc.max_reconnect_backoff_ms': 5000 },
+        interceptors: [expect.any(Function)],
       },
     ],
   ]);
@@ -517,5 +524,100 @@ test('API-109 a close waits for the look at Temporal and for every start in flig
     call.release();
   }
   await Promise.all([starts, closing]);
+  assert.equal(done.at(-1), 'temporal closed');
+});
+
+type Interceptor = NonNullable<ConnectionOptions['interceptors']>[number];
+type NextCall = Parameters<Interceptor>[1];
+type TriedCall = ReturnType<NextCall>;
+type Status = Parameters<
+  NonNullable<NonNullable<Parameters<TriedCall['start']>[1]>['onReceiveStatus']>
+>[0];
+
+/** The pauses the interceptor makes between the tries of one call that always ends with `code`. */
+async function pauses(interceptor: Interceptor, code: number) {
+  const tries: number[] = [];
+  const nextCall: NextCall = () =>
+    stub<TriedCall>({
+      start: (_metadata, listener) => {
+        tries.push(Date.now());
+        listener?.onReceiveMessage?.(null);
+        // The status codes are gRPC's, which the API does not depend on by itself.
+        listener?.onReceiveStatus?.(
+          Object.assign(stub<Status>({ details: 'refused' }), { code }),
+        );
+      },
+      sendMessageWithContext: () => undefined,
+      sendMessage: () => undefined,
+      halfClose: () => undefined,
+    });
+  const call = interceptor(stub<Parameters<Interceptor>[0]>({}), nextCall);
+  call.start(stub<Parameters<typeof call.start>[0]>({}), {
+    onReceiveMessage: () => undefined,
+    onReceiveStatus: () => undefined,
+  });
+  await vi.runAllTimersAsync();
+  return tries.slice(1).map((at, index) => at - (tries[index] ?? 0));
+}
+
+test.each([
+  { answer: 'RESOURCE_EXHAUSTED', code: 8 },
+  { answer: 'UNAVAILABLE', code: 14 },
+])(
+  'API-33 a start that Temporal answers $answer is tried again, after at most 1 s',
+  async ({ code }) => {
+    const { redis, connect } = dependencies();
+    const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+      ENV,
+      redis,
+      db,
+    );
+    // Without one of its own the SDK uses this.
+    const [interceptor = makeGrpcRetryInterceptor(defaultGrpcRetryOptions())] =
+      connect.mock.calls[0]?.[0]?.interceptors ?? [];
+    vi.useFakeTimers();
+
+    const waited = await pauses(interceptor, code);
+    vi.useRealTimers();
+
+    assert.ok(waited.length > 1, 'it is tried again');
+    // The 2 s deadline and one last pause stay under the 4 s of API-33.
+    assert.ok(Math.max(...waited) <= 1000, `paused ${String(waited)}`);
+    await opened.close?.();
+  },
+);
+
+test('API-109 a close waits for a start that begins while it waits', async () => {
+  const attempt = held();
+  const picture = held();
+  const { done, redis } = dependencies();
+  vi.spyOn(StoryWorkflowClient.prototype, 'startAttempt').mockImplementation(
+    () => attempt.promise,
+  );
+  vi.spyOn(
+    StoryWorkflowClient.prototype,
+    'startIllustration',
+  ).mockImplementation(() => picture.promise);
+  const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+    ENV,
+    redis,
+    db,
+  );
+  assert.ok(opened.storyPlay);
+  const host = member(opened.storyPlay.illustrations, 'host', isHost);
+  const first = host.startAttempt('attempt-1');
+  const closing = opened.close?.();
+  assert.equal(await ended(closing), false);
+
+  const second = host.startIllustration({
+    illustrationId: 'i-1',
+    jobId: 'j-1',
+  });
+  attempt.release();
+
+  assert.equal(await ended(closing), false);
+  assert.ok(!done.includes('temporal closed'));
+  picture.release();
+  await Promise.all([first, second, closing]);
   assert.equal(done.at(-1), 'temporal closed');
 });
