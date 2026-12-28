@@ -138,6 +138,7 @@ describe('SP-217 reading the stored image', () => {
     const reader = await h.addMember(storyId, owner, ['read']);
     for (const actor of [owner, reader]) {
       const image = granted(await read(actor, storyId));
+      assert.ok('bytes' in image);
       assert.deepEqual(image.bytes, IMAGE);
       assert.equal(image.contentType, 'image/png');
       assert.deepEqual(

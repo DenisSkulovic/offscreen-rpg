@@ -33,6 +33,11 @@ export interface IllustrationImage {
   readonly contentType: string;
 }
 
+/** A read of a shown illustration: its image, or that the copy the reader holds is still the one. */
+export type IllustrationRead = { readonly digest: string } & (
+  IllustrationImage | { readonly unchanged: true }
+);
+
 /** What the image job asks of the story whose passage is illustrated. */
 export interface IllustratedStory {
   lock(tx: Tx, storyId: string): Promise<void>;

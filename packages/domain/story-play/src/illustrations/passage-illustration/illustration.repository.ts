@@ -46,10 +46,15 @@ export class IllustrationRepository {
     return row;
   }
 
+  /** The passage's shown illustration: its job, and the recorded digest of the job's image. */
   async findShown(tx: Tx, storyId: string, passage: number) {
     const [row] = await tx
-      .select()
+      .select({
+        jobId: storyIllustration.jobId,
+        digest: modelImageJob.imageSha256,
+      })
       .from(storyIllustration)
+      .innerJoin(modelImageJob, eq(modelImageJob.id, storyIllustration.jobId))
       .where(
         and(
           eq(storyIllustration.storyId, storyId),

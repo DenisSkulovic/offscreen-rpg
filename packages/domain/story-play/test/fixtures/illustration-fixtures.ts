@@ -83,7 +83,7 @@ function storyStatements(tables: Tables): Extra {
       illustrations,
     ),
     on(
-      `${illustration} ${ofPassage} and "story_illustration"."state" = $3)`,
+      `= "story_illustration"."job_id" where ${ofPassage} and "story_illustration"."state" = $3)`,
       [STORY, PASSAGE, 'shown'],
       illustrations,
     ),
