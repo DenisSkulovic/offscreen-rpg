@@ -17,13 +17,19 @@ Rolling back is a live operation on the environment. It needs the owner's author
 
 ## Impact
 
-The Web and API Pods are replaced by the previous version's images. The schema and data do not change, and no migration is ever undone ([invariants](../../system/compatibility-and-delivery.md#invariants)): where the database holds later migrations than the previous version knows, its migration Job changes nothing, succeeds and says that the database is ahead ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)). The Job refuses, and the applications are not replaced, when a migration that both know differs. Duration: not measured.
+The Web and API Pods are replaced by the previous version's images. The schema and data do not change, and no migration is ever undone ([invariants](../../system/compatibility-and-delivery.md#invariants)): where the database holds later migrations than the previous version knows, its migration Job changes nothing, succeeds and says that the database is ahead ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)). The Job refuses, and the applications are not replaced, when a migration that both know differs, and also when the previous image was built before the migration command accepted a database that is ahead. Duration: not measured.
 
 ## Preconditions
 
 1. The previous digests are known: `helm --kube-context kind-storyhand-local -n storyhand history storyhand`, then `helm ... get values storyhand --revision <revision>` for the last revision that ran correctly. Set `API` and `WEB` to its `images.api` and `images.web`.
 2. Both images are still in the registry: `docker pull localhost:5001/storyhand-api@$API` succeeds, and likewise for Web.
 3. The migrations applied since that version only added something (expand-only), as their review record confirms ([rollout](../../system/compatibility-and-delivery.md#rollout)). A person confirms this: the previous version cannot tell what a later migration did, and its migration Job succeeds either way.
+
+4. Where the database is ahead, the previous image must itself accept that. This succeeds for the revision the API image was built from, which is its tag ([deploy](deploy.md#steps), step 1), and finds nothing for an image that refuses:
+
+   ```sh
+   git grep -l 'The database is ahead of this version' <revision> -- packages/foundation/db/src/migrations
+   ```
 
 **Stop conditions.** Stop and escalate when the previous digests are unknown, an image is missing, or compatibility is unproven.
 
@@ -37,7 +43,7 @@ The Web and API Pods are replaced by the previous version's images. The schema a
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB apply
    ```
 
-   Expected: `diff` changes only the image references and the migration Job; `apply` reports every release deployed. Repeating the step changes nothing.
+   Expected: `diff` changes only the image references and the migration Job; `apply` reports every release deployed. Repeating the step after a success changes nothing. **After a failed migration Job, never repeat it with the same digests:** it passes over the failed release and brings in the previous applications without their migration step. Keep the Job, its Pod and its log, and escalate, as for a [failed deploy](deploy.md#back-out).
 
 ## Verification
 
