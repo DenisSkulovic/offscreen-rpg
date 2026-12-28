@@ -59,8 +59,11 @@ function ReadFailure({
   return (
     <>
       {alert}
-      {/* No `status` role: a screen looks for that of its own wait. */}
-      <span aria-live="polite" className="sr-only">
+      {/*
+        No `status` role: a screen looks for that of its own wait.
+        In the corner, so that it lengthens no scroller that it escapes.
+      */}
+      <span aria-live="polite" className="sr-only top-0 left-0">
         {press === 'running' && 'Loading…'}
       </span>
     </>
