@@ -1,11 +1,11 @@
-// Turn admission (AGT-1 to AGT-4): nothing reaches a port until the definition, the task and its
-// limits are valid and the initial context fits.
-import type { AgentLimits, Terminal } from '../definition/definition.types.js';
-import { validateExecutionDefinition } from '../definition/definition.rules.js';
+// Turn admission (AGT-1 to AGT-4): nothing reaches a port until the task and its limits are valid
+// and the initial context fits. The definition's tools and terminal were checked where it was
+// composed (AGT-121).
 import {
   assembleModelContext,
   resolveCaps,
 } from '../context/model-context.rules.js';
+import type { Terminal } from '../definition/definition.types.js';
 import type {
   Admission,
   AdmittedTurn,
@@ -14,7 +14,9 @@ import type {
 } from './admission.types.js';
 import type { TurnCode } from './outcome.types.js';
 
-// Accepting admitted limits (AGT-2, AGT-3, AGT-85).
+// Accepting admitted limits (AGT-2, AGT-85, AGT-199).
+/** The most steps, and the most tool attempts, a task may have (AGT-199). */
+const MOST_STEPS_OR_ATTEMPTS = 10_000;
 const NON_NEGATIVE = [
   'deadlineAt',
   'maxToolAttempts',
@@ -72,13 +74,15 @@ function wellFormedLimits(
   );
 }
 
-/** Whether the lowered limits still leave room for a final step and its reserve. */
+/** Whether the limits are within what a task may have and leave room for a final step and its reserve. */
 function usable(limits: TurnLimits): boolean {
   const reserved = limits.submissionAttempts;
   const roomForSubmission =
     reserved === undefined ||
     (limits.maxSteps > reserved && limits.maxToolAttempts > reserved);
   return (
+    Math.max(limits.maxSteps, limits.maxToolAttempts) <=
+      MOST_STEPS_OR_ATTEMPTS &&
     limits.maxSteps >= 1 &&
     limits.maxCumulativeOutputTokens > limits.finalOutputTokens &&
     roomForSubmission
@@ -86,23 +90,16 @@ function usable(limits: TurnLimits): boolean {
 }
 
 /**
- * The admitted limits lowered to the definition's ceilings, or undefined when they are refused.
- * Nothing is clamped: a missing, extra or out-of-range value refuses the whole set.
+ * The task's limits, or undefined when they are refused. Nothing is clamped: a missing, extra or
+ * out-of-range value refuses the whole set.
  */
 function resolveTurnLimits(
   value: unknown,
-  ceiling: AgentLimits,
   terminal: Terminal,
 ): TurnLimits | undefined {
-  if (!wellFormedLimits(value, typeof terminal === 'object')) {
-    return undefined;
-  }
-  const limits: TurnLimits = Object.freeze({
-    ...value,
-    maxSteps: Math.min(value.maxSteps, ceiling.maxSteps),
-    maxToolAttempts: Math.min(value.maxToolAttempts, ceiling.maxToolCalls),
-  });
-  return usable(limits) ? limits : undefined;
+  return wellFormedLimits(value, typeof terminal === 'object') && usable(value)
+    ? Object.freeze({ ...value })
+    : undefined;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -110,12 +107,9 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const nonEmpty = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
 
-const DEFINITION_KEYS = ['tools', 'terminal', 'limits', 'instructions', 'caps'];
-
 function wellShaped(definition: unknown, admitted: unknown): boolean {
   return (
     isObject(definition) &&
-    Object.keys(definition).every((key) => DEFINITION_KEYS.includes(key)) &&
     isObject(admitted) &&
     nonEmpty(admitted.turnId) &&
     typeof admitted.userInput === 'string' &&
@@ -130,20 +124,10 @@ export function admit(
   if (!wellShaped(definition, admitted)) {
     return 'invalid-admission';
   }
-  const checked = validateExecutionDefinition({
-    tools: definition.tools,
-    terminal: definition.terminal,
-    limits: definition.limits,
-  });
+  const { tools, terminal } = definition;
   const caps = resolveCaps(definition.caps);
-  const limits = checked.ok
-    ? resolveTurnLimits(
-        admitted.limits,
-        checked.definition.limits,
-        checked.definition.terminal,
-      )
-    : undefined;
-  if (!checked.ok || caps === undefined || limits === undefined) {
+  const limits = resolveTurnLimits(admitted.limits, terminal);
+  if (caps === undefined || limits === undefined) {
     return 'invalid-admission';
   }
   const context = assembleModelContext({
@@ -158,7 +142,7 @@ export function admit(
   }
   return {
     turnId: admitted.turnId,
-    definition: checked.definition,
+    definition: { tools, terminal },
     limits,
     caps,
     ...context.value,

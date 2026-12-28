@@ -158,7 +158,6 @@ export class WritePassageService {
     const composed = composeAgent({
       tools: bindings.map((binding) => ({ binding, version: TOOL_VERSION })),
       terminal: { tool: 'submit' },
-      limits: { maxSteps: limits.steps, maxToolCalls: limits.toolCalls },
     });
     if (!composed.ok) {
       throw new Error(`the Storyteller does not compose: ${composed.code}`);
