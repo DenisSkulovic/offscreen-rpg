@@ -143,6 +143,57 @@ export class ProjectionRepository {
     `);
   }
 
+  async findCustomerId(
+    db: Executor,
+    userId: string,
+  ): Promise<string | undefined> {
+    const [row] = await db
+      .select({ id: billingCustomer.stripeCustomerId })
+      .from(billingCustomer)
+      .where(eq(billingCustomer.userId, userId));
+    return row?.id;
+  }
+
+  /**
+   * Moves the account's link, only while its Customer has no subscription at all and the new one
+   * is linked to no account (BIL-188, BIL-192). The new one was never listed (BIL-108).
+   */
+  async moveLink(
+    db: Executor,
+    { userId, customerId }: CustomerLink,
+  ): Promise<void> {
+    await db.execute(sql`
+      UPDATE billing_customer AS linked
+      SET
+        stripe_customer_id = ${customerId},
+        synced_at = NULL
+      WHERE
+        linked.user_id = ${userId}
+        AND EXISTS (
+          SELECT
+          FROM
+            billing_operation
+          WHERE
+            user_id = ${userId}
+            AND kind = 'checkout'
+        )
+        AND NOT EXISTS (
+          SELECT
+          FROM
+            billing_subscription
+          WHERE
+            stripe_customer_id = linked.stripe_customer_id
+        )
+        AND NOT EXISTS (
+          SELECT
+          FROM
+            billing_customer
+          WHERE
+            stripe_customer_id = ${customerId}
+        )
+    `);
+  }
+
   async findSyncedAt(db: Executor, userId: string): Promise<Date | undefined> {
     const [mapping] = await db
       .select({ syncedAt: billingCustomer.syncedAt })

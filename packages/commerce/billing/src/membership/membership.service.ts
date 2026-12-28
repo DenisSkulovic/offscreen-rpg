@@ -9,11 +9,7 @@ import { checkoutFailure } from '../checkout/checkout.rules.js';
 import { currentSubscription } from '../projection/projection.rules.js';
 import { errorCode, stripeFailure } from '../stripe/stripe-error.rules.js';
 import type { BillingView } from '../schemas/billing-view.schema.js';
-import {
-  accountView,
-  isJustAsked,
-  isRecentlySynced,
-} from './membership-view.rules.js';
+import { accountView, isRecentlySynced } from './membership-view.rules.js';
 import {
   countFailure,
   failureCode,
@@ -116,10 +112,10 @@ export class MembershipService {
       });
       return true;
     }
-    if (isJustAsked(checkout.updatedAt, this.clock())) {
-      return false;
-    }
     try {
+      if (!(await this.checkout.claimSessionRead(checkout))) {
+        return false;
+      }
       const failed = await this.checkout.confirmSession(checkout);
       if (failed !== undefined) {
         this.warnNotRefreshed(failed);

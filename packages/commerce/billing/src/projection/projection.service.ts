@@ -4,12 +4,14 @@ import { idOf } from '../stripe/stripe-object.rules.js';
 import type { BillingStripeClient } from '../stripe/stripe.client.js';
 import { toInvoiceRow, toSubscriptionRow } from './projection.mapper.js';
 import type {
+  CustomerLink,
   InvoiceKey,
   InvoiceRow,
   ProjectionRepository,
   SubscriptionRow,
 } from './projection.repository.js';
 import {
+  hasEnded,
   linkClaim,
   offerPriceError,
   projectionOwner,
@@ -133,7 +135,22 @@ export class ProjectionService {
       return owner;
     }
     await this.projections.linkCustomer(this.db, claim);
+    if (!hasEnded(subscription)) {
+      await this.moveLink(claim);
+    }
     return await this.readOwner(subscription);
+  }
+
+  /**
+   * A payment on another Customer than the linked one takes the link (BIL-192). What Stripe holds of
+   * the linked one is synced first, so that a subscription our copy lacks keeps it (BIL-193).
+   */
+  private async moveLink(claim: CustomerLink): Promise<void> {
+    const linked = await this.projections.findCustomerId(this.db, claim.userId);
+    if (linked !== undefined && linked !== claim.customerId) {
+      await this.syncCustomer(linked);
+      await this.projections.moveLink(this.db, claim);
+    }
   }
 
   /** Asks Stripe for the offer's product only for a subscription at another Price (BIL-156, BIL-157). */

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import {
   billingCustomer,
@@ -90,12 +90,20 @@ export class CheckoutRepository {
     return moved.length > 0;
   }
 
-  /** The attempt's outcome is unknown: a still pending operation stays, its time and error are noted. */
-  async recordAttempt(
+  /** After a failed call: one whose outcome is unknown stays pending, its time noted (BIL-8). */
+  async recordFailure(
     db: Executor,
     id: string,
-    errorCode: string | null,
+    { state, errorCode }: FailureRecord,
   ): Promise<void> {
+    if (state !== 'pending') {
+      await this.setState(db, id, {
+        from: 'pending',
+        state,
+        ...(errorCode !== null && { errorCode }),
+      });
+      return;
+    }
     await db
       .update(billingOperation)
       .set({ errorCode, updatedAt: sql`now()` })
@@ -104,20 +112,20 @@ export class CheckoutRepository {
       );
   }
 
-  async recordFailure(
-    db: Executor,
-    id: string,
-    { state, errorCode }: FailureRecord,
-  ): Promise<void> {
-    if (state === 'pending') {
-      await this.recordAttempt(db, id, errorCode);
-      return;
-    }
-    await this.setState(db, id, {
-      from: 'pending',
-      state,
-      ...(errorCode !== null && { errorCode }),
-    });
+  /** Notes that the open session is read now, unless it opened or was read in the last 10 seconds. */
+  async claimSessionRead(db: Executor, id: string): Promise<boolean> {
+    const claimed = await db
+      .update(billingOperation)
+      .set({ updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(billingOperation.id, id),
+          eq(billingOperation.state, 'open'),
+          lt(billingOperation.updatedAt, sql`now() - interval '10 seconds'`),
+        ),
+      )
+      .returning({ id: billingOperation.id });
+    return claimed.length > 0;
   }
 
   /** The id of the checkout operation that made the session. */

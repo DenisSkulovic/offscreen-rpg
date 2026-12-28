@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type Stripe from 'stripe';
-import type { Db, Tx } from '@offscreen/db';
+import type { Db } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
-import type { OperationRequest } from '../db/tables/billing.table.js';
 import type { ProjectionService } from '../projection/projection.service.js';
 import {
   isMissing,
@@ -34,13 +33,6 @@ import type {
   PortalResult,
 } from './checkout.types.js';
 import { operationFailure, pendingOperation } from './operation.rules.js';
-
-/** How a new operation is made, once nothing is in flight. */
-interface OperationPlan {
-  readonly userId: string;
-  readonly isNeedless: (tx: Tx) => Promise<boolean>;
-  readonly toRequest: (createdAt: Date) => OperationRequest;
-}
 
 /** Each round looks at the account once (BIL-136). */
 const MAX_ROUNDS = 3;
@@ -109,16 +101,16 @@ export class CheckoutService {
     }
   }
 
+  /** Whether this call reads the session: of those that meet, one does (BIL-191, BIL-194). */
+  async claimSessionRead(operation: Operation): Promise<boolean> {
+    return await this.records.claimSessionRead(this.db, operation.id);
+  }
+
   /**
    * Reads the session of an open checkout however far from its expiry, and applies it (BIL-190).
-   * The time it was read is noted first, so that reloads meanwhile do not ask again (BIL-191).
    * Answers with the code of a failure.
    */
   async confirmSession(operation: Operation): Promise<string | undefined> {
-    await this.records.setState(this.db, operation.id, {
-      from: 'open',
-      state: 'open',
-    });
     const resolved = await this.resolveSession(operation);
     return resolved.kind === 'expired' ? undefined : checkoutFailure(resolved);
   }
@@ -139,8 +131,10 @@ export class CheckoutService {
       subscriptionId === null
         ? 'synced'
         : await this.syncPaid(subscriptionId, operationId);
-    // Only now: once the operation leaves flight, the subscription must already refuse a new one (BIL-173).
-    await this.settleSession(operationId, settled);
+    // Only now, and only once projected: out of flight, the subscription must refuse a new one (BIL-173).
+    if (outcome === 'synced') {
+      await this.settleSession(operationId, settled);
+    }
     return { state, outcome };
   }
 
@@ -241,37 +235,6 @@ export class CheckoutService {
     }
   }
 
-  /** Under the account lock: the one in flight, else a new one unless none is needed (BIL-7, BIL-45, BIL-55). */
-  private async findOrCreateOperation({
-    userId,
-    isNeedless,
-    toRequest,
-  }: OperationPlan): Promise<Operation | undefined> {
-    return await this.db.transaction(async (tx) => {
-      await this.records.lockAccount(tx, userId);
-      const existing = await this.records.findInFlight(tx, userId);
-      if (existing !== undefined) {
-        return existing;
-      }
-      if (await isNeedless(tx)) {
-        return undefined;
-      }
-      // Whole seconds, because Stripe's expiry has no smaller part (BIL-54).
-      const createdAt = new Date(
-        Math.floor(this.clock().getTime() / 1000) * 1000,
-      );
-      return await this.records.insert(
-        tx,
-        pendingOperation({
-          id: randomUUID(),
-          userId,
-          createdAt,
-          request: toRequest(createdAt),
-        }),
-      );
-    });
-  }
-
   /** Nothing in flight: ask Stripe first, so a subscription whose events lag still refuses (BIL-57). */
   private async createCheckout(
     input: CheckoutInput,
@@ -284,23 +247,48 @@ export class CheckoutService {
         return toFailure(error);
       }
     }
-    const { userId, returnUrl } = input;
-    const created = await this.findOrCreateOperation({
-      userId,
-      isNeedless: (tx) => this.projection.hasUnendedSubscription(tx, userId),
-      toRequest: (createdAt) => ({
-        checkout: checkoutRequest({
-          userId,
-          returnUrl,
-          customerId,
-          priceId: this.projection.offerPriceId,
-          createdAt,
-        }),
-      }),
-    });
-    return created === undefined
+    const operation = await this.findOrCreateCheckout(input, customerId);
+    return operation === undefined
       ? ALREADY_SUBSCRIBED
-      : await this.sendCheckout(created);
+      : await this.sendCheckout(operation);
+  }
+
+  /** Under the account lock: the one in flight, else a new one unless none is needed (BIL-7, BIL-55). */
+  private async findOrCreateCheckout(
+    { userId, returnUrl }: CheckoutInput,
+    customerId: string | undefined,
+  ): Promise<Operation | undefined> {
+    return await this.db.transaction(async (tx) => {
+      await this.records.lockAccount(tx, userId);
+      const existing = await this.records.findInFlight(tx, userId);
+      if (existing !== undefined) {
+        return existing;
+      }
+      if (await this.projection.hasUnendedSubscription(tx, userId)) {
+        return undefined;
+      }
+      // Whole seconds, because Stripe's expiry has no smaller part (BIL-54).
+      const createdAt = new Date(
+        Math.floor(this.clock().getTime() / 1000) * 1000,
+      );
+      return await this.records.insert(
+        tx,
+        pendingOperation({
+          id: randomUUID(),
+          userId,
+          createdAt,
+          request: {
+            checkout: checkoutRequest({
+              userId,
+              returnUrl,
+              customerId,
+              priceId: this.projection.offerPriceId,
+              createdAt,
+            }),
+          },
+        }),
+      );
+    });
   }
 
   /**
@@ -310,10 +298,6 @@ export class CheckoutService {
   private async sendCheckout(
     operation: Operation,
   ): Promise<CheckoutResult | 'settled'> {
-    // Only a row of an earlier build holds another request.
-    if (!('checkout' in operation.request)) {
-      throw new Error('not a checkout operation');
-    }
     const request = operation.request.checkout;
     let session: Stripe.Checkout.Session;
     try {

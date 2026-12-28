@@ -17,12 +17,12 @@ import {
 } from 'drizzle-orm/pg-core';
 
 /**
- * Which Stripe create an operation sends, with its exact parameters (BIL-55). Rows of an earlier
- * build may hold a Customer create; nothing reads them.
+ * The Checkout Session create an operation sends, with its exact parameters (BIL-55). Rows of the
+ * kind 'customer' from an earlier build hold another shape; nothing reads them.
  */
-export type OperationRequest =
-  | { readonly customer: Stripe.CustomerCreateParams }
-  | { readonly checkout: Stripe.Checkout.SessionCreateParams };
+export interface OperationRequest {
+  readonly checkout: Stripe.Checkout.SessionCreateParams;
+}
 
 /** Orders projection writes: a sync that started earlier never overwrites a later one (BIL-18). */
 export const billingSyncTicket = pgSequence('billing_sync_ticket');

@@ -16,7 +16,7 @@ readBilling ─► projection only
 ```
 
 - **Idempotency.** A Checkout Session create is a `billing_operation` row whose key, `storyhand-billing-<operation id>`, and exact request are committed before the first send. A retry replays both, for 25 minutes; then the operation is abandoned. Stripe saves a server error (`api_error`) under the key like any result, so such a checkout is abandoned at once.
-- **The Customer.** Billing creates none. Checkout makes one when the person pays, and Billing links it to the account from `storyhand_user_id` on the subscription.
+- **The Customer.** Billing creates none. Checkout makes one when the person pays, and Billing links it to the account from `storyhand_user_id` on the subscription. A payment on another Customer takes the link over while the linked one has no subscription; otherwise the checkout stays open and the event records `unmapped_customer`.
 - **One in flight.** A partial unique index allows one pending or open operation per account and kind, and an advisory lock per account serializes their creation, so concurrent submits share one key and one session.
 - **Ordering.** A projection write carries a ticket from `billing_sync_ticket`, taken before its Stripe read, and never replaces a row with a higher ticket.
 - **No Stripe call inside a transaction.** Each step commits the intent, calls Stripe, then commits the outcome.
