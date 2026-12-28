@@ -22,6 +22,22 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 - **A failed or cancelled step.** The last published passage stays current; a retry names the failed attempt and continues in the same workspace.
 - **Drain before changing an Activity wire shape.** A workflow history started on another shape cannot continue on new code, so drain open attempt workflows before activating a build that changes one.
 
+## Recorded executions
+
+`test/fixtures/histories/` holds one Temporal history for each path below, and `test/integration/durable/replay.integration.ts` replays them against the Workflows with Temporal's own replayer (SP-337): an attempt that published, with a model call tried twice; one that failed; one cut off during a tool call; one cancelled; a recovery pass; and an illustration that finished and one that passed its deadline. Replay compares what a Workflow asks for, not the shape of the data, so it does not replace the drain above.
+
+A refusal means that the change cannot carry on an execution that is already running: keep the Workflow compatible, or have those executions end first. Record again only once that is settled, or for a new path, from the repository root:
+
+```sh
+pnpm exec turbo run build --filter='@offscreen/story-play^...'
+eval "$(scripts/test-services.sh start)"   # for the pinned Temporal CLI
+node packages/domain/story-play/test/fixtures/record-histories.ts
+pnpm exec prettier --write packages/domain/story-play/test/fixtures/histories
+scripts/test-services.sh stop
+```
+
+The recorder runs the real Workflows on a test server of its own with stand-in Activities, so the files hold no text of a story and no secret. Their payloads are plain JSON in base64.
+
 ## Known gaps
 
 - Defects are in the [open questions](REQUIREMENTS.md#open-questions) of the requirement set.
