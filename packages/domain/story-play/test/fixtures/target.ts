@@ -209,7 +209,10 @@ export interface StoryPlay {
     actor: Actor,
     at: { readonly storyId: string; readonly passage: number },
   ): Promise<
-    Result<{ readonly bytes: Uint8Array; readonly contentType: string }>
+    Result<
+      | { readonly bytes: Uint8Array; readonly contentType: string }
+      | { readonly unchanged: true }
+    >
   >;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
   listStories(

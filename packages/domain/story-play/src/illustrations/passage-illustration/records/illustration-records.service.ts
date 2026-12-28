@@ -87,14 +87,18 @@ export class IllustrationRecordsService {
     );
   }
 
-  /** The image job of the passage's shown illustration. */
+  /** The image job of the passage's shown illustration, and the digest of its image. */
   async findShownJob(
     tx: Tx,
     storyId: string,
     passage: number,
-  ): Promise<string | undefined> {
+  ): Promise<{ readonly jobId: string; readonly digest: string } | undefined> {
     const shown = await this.records.findShown(tx, storyId, passage);
-    return shown?.jobId;
+    // A delivered job holds its digest (IMJ-79).
+    if (!shown?.digest) {
+      return undefined;
+    }
+    return { jobId: shown.jobId, digest: shown.digest };
   }
 
   async readImage(
