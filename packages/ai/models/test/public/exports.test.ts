@@ -1,21 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as execution from '@offscreen/models/execution';
+import * as schemas from '@offscreen/models/schemas';
 import { expect, test } from 'vitest';
 
 // The built package, as a consumer resolves it.
 const CONSUMER = createRequire(import.meta.url);
 
-test('MOD-33 the execution entry exports at runtime exactly its five names', () => {
+test('MOD-33 the execution entry exports at runtime exactly its three names', () => {
   const names = Object.keys(execution).sort();
 
   expect(names).toStrictEqual([
     'TransportRefusedError',
-    'buildOpenRouterRouting',
     'createModelServices',
     'decideCharge',
-    'quoteMicrousd',
   ]);
+});
+
+test('MOD-185 the schemas entry exports at runtime exactly its two names', () => {
+  const names = Object.keys(schemas).sort();
+
+  expect(names).toStrictEqual(['modelSettingsSchema', 'toModelRoute']);
 });
 
 test('MOD-34 the package manifest can be read', () => {

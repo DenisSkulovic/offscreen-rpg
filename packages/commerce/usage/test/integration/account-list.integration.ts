@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, test, vi } from 'vitest';
 import {
   createAccount,
   listUsageAccounts,
@@ -37,6 +37,22 @@ afterAll(async () => {
   await t.close();
 });
 afterEach(() => assertReconciled(t.admin));
+
+/** How many queries `read` sends on the connections it takes from `db`. */
+async function queriesOf(db: TestDatabase['db'], read: () => Promise<unknown>) {
+  const spies: { mock: { calls: unknown[] } }[] = [];
+  const watch = (client: { query: (...args: never[]) => unknown }) => {
+    spies.push(vi.spyOn(client, 'query'));
+  };
+  db.$client.on('acquire', watch);
+  try {
+    await read();
+    return spies.reduce((total, { mock }) => total + mock.calls.length, 0);
+  } finally {
+    db.$client.off('acquire', watch);
+    vi.restoreAllMocks();
+  }
+}
 
 /** An account with one call settled at an estimate of 200. */
 async function estimatedAccount() {
@@ -144,6 +160,65 @@ test('USG-225 USG-226 an account is listed with its freeze, its allowance and al
     },
   });
   assert.ok(Date.parse(must(listed).createdAt) > 0);
+});
+
+test('USG-280 a page of 100 accounts is read with as many queries as a page of one', async () => {
+  const own = await createTestDatabase();
+  try {
+    for (let number = 0; number < 100; number += 1) {
+      await run(own.db, (tx, fin) =>
+        createAccount(tx, fin, `user-${String(number)}`),
+      );
+    }
+    const count = async (limit: number) =>
+      await queriesOf(own.db, async () => {
+        const page = await listUsageAccounts(own.db, { after: null, limit });
+        assert.equal(page.length, limit);
+      });
+
+    const one = await count(1);
+    assert.ok(one > 1, `the queries were not seen: ${String(one)}`);
+    assert.equal(await count(100), one);
+  } finally {
+    await own.close();
+  }
+});
+
+test('USG-225 each account of a page shows its own latest freeze change, never the platform’s or another’s', async () => {
+  const own = await createTestDatabase();
+  try {
+    // The changes of each account in order, true for a freeze.
+    const changes = {
+      'a-frozen': [true],
+      'b-unfrozen': [true, false],
+      'c-never': [],
+      'd-frozen-again': [true, false, true],
+    };
+    for (const [userId, history] of Object.entries(changes)) {
+      const created = await run(own.db, (tx, fin) =>
+        createAccount(tx, fin, userId),
+      );
+      assert.equal(created.kind, 'account', userId);
+      for (const frozen of history) {
+        await freeze(own, created.accountId, frozen);
+      }
+    }
+    await freeze(own, null);
+
+    const listed = await listUsageAccounts(own.db, { after: null, limit: 100 });
+
+    assert.deepEqual(
+      listed.map(({ userId, frozen }) => [userId, frozen]),
+      [
+        ['a-frozen', true],
+        ['b-unfrozen', false],
+        ['c-never', false],
+        ['d-frozen-again', true],
+      ],
+    );
+  } finally {
+    await own.close();
+  }
 });
 
 test('USG-227 a page of accounts shorter than its limit is the last', async () => {

@@ -1,6 +1,7 @@
 // SP-62: what the Library finds wrong in a proposal's changes, in words the Storyteller can act on.
 import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import type { ChangeProblem, EditionProblem } from '@offscreen/library';
+import type { Proposal } from '../../schemas/proposal.schema.js';
 
 const SLASHES = 'must not start or end with "/" or contain an empty part';
 
@@ -23,29 +24,71 @@ const PATH_WORDS: Record<
 /** The proposal's field for each list of the changes. */
 const FIELDS = {
   publish: (index: number) => `publish.${String(index)}.path`,
+  from: (index: number) => `publish.${String(index)}.from`,
   remove: (index: number) => `remove.${String(index)}`,
   expected: (index: number) => `atHand.${String(index)}`,
 } as const;
 
-export function toChangeWords(problem: ChangeProblem): string {
-  switch (problem.code) {
-    case 'invalid_path':
-      return `${FIELDS[problem.field](problem.index)} "${problem.path}": ${PATH_WORDS[problem.violation]}`;
-    case 'published_twice':
-      return `${FIELDS.publish(problem.index)}: ${problem.path} is published twice`;
-    case 'removed_twice':
-      return `${FIELDS.remove(problem.index)}: ${problem.path} is removed twice`;
-    case 'also_published':
-      return `${FIELDS.remove(problem.index)}: ${problem.path} is also published`;
-    case 'nothing_to_remove':
-      return `${FIELDS.remove(problem.index)}: there is no document at ${problem.path}`;
-    case 'expected_absent':
-      return `${FIELDS.expected(problem.index)}: there will be no document at ${problem.path} after this publication`;
-    case 'folder_collision':
-      return `publish: ${problem.other} is a document, so it cannot also be the folder of ${problem.path}`;
-    case 'copy':
-      return `${FIELDS.publish(problem.index)} "${problem.path}": this text is identical to the Library document ${problem.holder}, which stays as it is; publish only new or changed documents`;
+/** A problem of one entry that is told by its place and path alone. */
+type EntryProblem = Exclude<
+  ChangeProblem,
+  { code: 'invalid_path' | 'folder_collision' | 'copy' }
+>;
+
+const ENTRY_WORDS: Record<
+  EntryProblem['code'],
+  (index: number, path: string, publish: Proposal['publish']) => string
+> = {
+  published_twice: (index, path) =>
+    `${FIELDS.publish(index)}: ${path} is published twice`,
+  removed_twice: (index, path) =>
+    `${FIELDS.remove(index)}: ${path} is removed twice`,
+  also_published: (index, path) =>
+    `${FIELDS.remove(index)}: ${path} is also published`,
+  also_moved: (index, path) =>
+    `${FIELDS.remove(index)}: ${path} is also moved, which leaves nothing there; take it out of remove`,
+  moved_twice: (index, path) =>
+    `${FIELDS.from(index)}: ${path} is already moved by another entry; a document has one new path`,
+  nothing_to_move: (index, path, publish) => {
+    const anew =
+      publish[index]?.file === undefined
+        ? ''
+        : ', or leave from out to publish the file as a new document';
+    return `${FIELDS.from(index)}: there is no document at ${path}; give the path it has now${anew}`;
+  },
+  occupied: (index, path) =>
+    `${FIELDS.publish(index)}: ${path} already holds a document; move or remove that one too, or choose another path`,
+  nothing_to_remove: (index, path) =>
+    `${FIELDS.remove(index)}: there is no document at ${path}`,
+  expected_absent: (index, path) =>
+    `${FIELDS.expected(index)}: there will be no document at ${path} after this publication`,
+};
+
+/** A copy, and how to move the document instead, unless another entry already moves it. */
+function toCopyWords(
+  { index, path, holder }: Extract<ChangeProblem, { code: 'copy' }>,
+  publish: Proposal['publish'],
+): string {
+  const move = publish.some((entry) => entry.from === holder)
+    ? ''
+    : `, or move it by giving from "${holder}"`;
+  return `${FIELDS.publish(index)} "${path}": this text is identical to the Library document ${holder}, which stays as it is; publish only new or changed documents${move}`;
+}
+
+export function toChangeWords(
+  problem: ChangeProblem,
+  publish: Proposal['publish'],
+): string {
+  if (problem.code === 'invalid_path') {
+    return `${FIELDS[problem.field](problem.index)} "${problem.path}": ${PATH_WORDS[problem.violation]}`;
   }
+  if (problem.code === 'folder_collision') {
+    return `publish: ${problem.other} is a document, so it cannot also be the folder of ${problem.path}`;
+  }
+  if (problem.code === 'copy') {
+    return toCopyWords(problem, publish);
+  }
+  return ENTRY_WORDS[problem.code](problem.index, problem.path, publish);
 }
 
 /** What to do about each refusal of a published file's text. */

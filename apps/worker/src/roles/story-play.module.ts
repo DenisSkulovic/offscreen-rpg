@@ -9,7 +9,6 @@ import { type Mode } from '@offscreen/story-play';
 import {
   createStoryPlayWorkerServices,
   createStoryWorkflowClient,
-  toWriterModels,
 } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
@@ -23,43 +22,37 @@ import { ScriptModuleClient } from './script-module.client.js';
 import { StoryNoticesClient } from './story-notices.client.js';
 import { toStoryPlayConfig } from './story-play-config.mapper.js';
 import {
-  checkSuppliers,
+  acceptRoute,
   readDatabaseSettings,
-  toLiveTransport,
-  toModelOptions,
-  toScriptedTransport,
+  requireSetting,
 } from './story-play-settings.rules.js';
 import { createStoryPlayWorkload } from './story-play-workload.module.js';
 
-/** The models of this Worker's routes. */
+/** The model of each configured route, made by Models from its settings with the key or the script. */
 async function createModels(config: WorkerConfig) {
-  const { writerRoutes } = config;
+  const { live, scripted } = config.writerRoutes;
   const models: Partial<Record<Mode, ModelServices>> = {};
-  if (writerRoutes.live) {
-    models.live = createModelServices(
-      toModelOptions('live', toLiveTransport(config), config),
+  if (live) {
+    const apiKey = requireSetting(config.MODELS_API_KEY, 'MODELS_API_KEY');
+    models.live = acceptRoute('live', () =>
+      createModelServices({
+        settings: live,
+        transport: { kind: 'live', apiKey },
+      }),
     );
   }
-  if (writerRoutes.scripted) {
+  if (scripted) {
     const answers = await new ScriptModuleClient().load(
       config.MODELS_SCRIPT_MODULE,
     );
-    models.scripted = createModelServices(
-      toModelOptions('scripted', toScriptedTransport(config, answers), config),
+    models.scripted = acceptRoute('scripted', () =>
+      createModelServices({
+        settings: scripted,
+        transport: { kind: 'scripted', ...answers },
+      }),
     );
   }
-  const { live, scripted } = models;
-  checkSuppliers(writerRoutes, {
-    ...(live && { live: live.charges }),
-    ...(scripted && { scripted: scripted.charges }),
-  });
-  return {
-    steps: {
-      ...(live && { live: live.steps }),
-      ...(scripted && { scripted: scripted.steps }),
-    },
-    suppliers: Object.values(models).map((model) => model.charges),
-  };
+  return models;
 }
 
 /** Every connection the role holds, opened in this order; Temporal's is the only one waited for. */
@@ -132,7 +125,7 @@ export async function createStoryPlayRole(
   { log, attemptEnded, logger }: RoleReports,
 ): Promise<HostedRole> {
   const databaseConfig = readDatabaseSettings(env);
-  const { steps, suppliers } = await createModels(config);
+  const models = await createModels(config);
   const resources = await openResources(databaseConfig, config, log);
   const { client, database, dataConverter } = resources;
   await confirmHistoryRetention(config, client);
@@ -146,14 +139,11 @@ export async function createStoryPlayRole(
     settings: config,
     workflows,
     notices: resources.notices,
-    suppliers,
+    suppliers: Object.values(models).map((model) => model.charges),
     attemptEnded,
     logger,
   });
-  const services = createStoryPlayWorkerServices(
-    storyPlay,
-    toWriterModels(config.writerRoutes, steps),
-  );
+  const services = createStoryPlayWorkerServices(storyPlay, models);
   return {
     dataConverter,
     ...createStoryPlayWorkload({ workflows, services }),

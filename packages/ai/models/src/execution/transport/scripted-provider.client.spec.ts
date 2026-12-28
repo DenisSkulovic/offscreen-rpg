@@ -15,7 +15,6 @@ function makeConfig(
     endpointPath: '/chat/completions',
     maxRequestBytes: 64,
     maxResponseBytes: 16,
-    effectIdHeaders: [],
     script: () => new Response('ok'),
     ...changes,
   };

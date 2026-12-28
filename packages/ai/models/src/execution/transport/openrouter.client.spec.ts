@@ -8,7 +8,6 @@ const CONFIG = {
   endpointPath: '/chat/completions',
   maxRequestBytes: 64,
   maxResponseBytes: 16,
-  effectIdHeaders: [],
 } as const;
 const WIRE = new Uint8Array([123, 125]);
 const NEVER = new AbortController().signal;

@@ -159,13 +159,19 @@ export function scripted(steps: readonly Step[]): Scripted {
   let reads = 0;
   const costs = new Map<string, string | null>();
   const invoker = createModelServices({
+    settings: {
+      supplier: 'scripted',
+      providerId: 'openai',
+      modelId: MODEL,
+      endpoint: `${BASE}/chat/completions`,
+      unitPrices: {
+        inputMicrousdPerMillionTokens: '1',
+        outputMicrousdPerMillionTokens: '1',
+      },
+      maxOutputTokensPerStep: 4096,
+    },
     transport: {
       kind: 'scripted',
-      baseURL: BASE,
-      endpointPath: '/chat/completions',
-      maxRequestBytes: 4 * 1024 * 1024,
-      maxResponseBytes: 1024 * 1024,
-      effectIdHeaders: ['x-generation-id'],
       script() {
         const step = steps[ids.length];
         const effectId = `gen-${String(ids.length + 1)}-${crypto.randomUUID().slice(0, 8)}`;
@@ -192,20 +198,6 @@ export function scripted(steps: readonly Step[]): Scripted {
           ? new Response('unavailable', { status: 500 })
           : record(id, cost);
       },
-    },
-    model: MODEL,
-    routing: {
-      only: ['openai'],
-      allow_fallbacks: false,
-      require_parameters: true,
-      data_collection: 'deny',
-      zdr: true,
-    },
-    caps: {
-      events: 8192,
-      textUnits: 65536,
-      metadataBytes: 512 * 1024,
-      rawBytes: 2 * 1024 * 1024,
     },
     cleanupMs: 300,
   }).steps;

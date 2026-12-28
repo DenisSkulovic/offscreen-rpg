@@ -211,13 +211,19 @@ export function scriptedInvoker(
   state: StorytellerState,
 ): Pick<StepInvocationService, 'prepareWire' | 'invoke'> {
   return createModelServices({
+    settings: {
+      supplier: 'scripted',
+      providerId: 'openai',
+      modelId: MODEL,
+      endpoint: `${BASE}/chat/completions`,
+      unitPrices: {
+        inputMicrousdPerMillionTokens: '1',
+        outputMicrousdPerMillionTokens: '1',
+      },
+      maxOutputTokensPerStep: 4096,
+    },
     transport: {
       kind: 'scripted',
-      baseURL: BASE,
-      endpointPath: '/chat/completions',
-      maxRequestBytes: 4 * 1024 * 1024,
-      maxResponseBytes: 8 * 1024 * 1024,
-      effectIdHeaders: ['x-generation-id'],
       script(wire) {
         const index = register(state, wire);
         state.sends[index] = (state.sends[index] ?? 0) + 1;
@@ -230,20 +236,6 @@ export function scriptedInvoker(
         }
         return record(id, found.cost);
       },
-    },
-    model: MODEL,
-    routing: {
-      only: ['openai'],
-      allow_fallbacks: false,
-      require_parameters: true,
-      data_collection: 'deny',
-      zdr: true,
-    },
-    caps: {
-      events: 8192,
-      textUnits: 1024 * 1024,
-      metadataBytes: 2 * 1024 * 1024,
-      rawBytes: 8 * 1024 * 1024,
     },
     cleanupMs: 300,
   }).steps;

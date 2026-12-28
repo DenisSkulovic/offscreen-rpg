@@ -74,13 +74,19 @@ function setup(
   });
   const { db } = scriptedDatabase();
   const { charges } = createModelServices({
+    settings: {
+      supplier: 'scripted',
+      providerId: 'host-a',
+      modelId: 'model-a',
+      endpoint: 'https://scripted.invalid/api/v1/chat/completions',
+      unitPrices: {
+        inputMicrousdPerMillionTokens: '1',
+        outputMicrousdPerMillionTokens: '1',
+      },
+      maxOutputTokensPerStep: 1,
+    },
     transport: {
       kind: 'scripted',
-      baseURL: 'https://scripted.invalid/api/v1',
-      endpointPath: '/chat/completions',
-      maxRequestBytes: 1,
-      maxResponseBytes: 1,
-      effectIdHeaders: [],
       script: () => new Response('unused', { status: 500 }),
       generation: (id) => {
         events.push(`read ${id}`);
@@ -90,15 +96,6 @@ function setup(
           : answer();
       },
     },
-    model: 'model-a',
-    routing: {
-      only: ['host-a'],
-      allow_fallbacks: false,
-      require_parameters: true,
-      data_collection: 'deny',
-      zdr: true,
-    },
-    caps: { events: 1, textUnits: 1, metadataBytes: 1, rawBytes: 1 },
   });
   const supplier: CostSupplier = {
     supplier: 'openrouter',

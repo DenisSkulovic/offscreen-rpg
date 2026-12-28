@@ -380,3 +380,76 @@ test('USG-74 USG-163 USG-183 corrections racing each other and a repeated settle
     reconcile_after: null,
   });
 });
+
+/** Every total of the platform and of each account, in a stable order. */
+async function meterTotals(): Promise<object[]> {
+  return await rows(
+    t.admin,
+    `
+      SELECT
+        account_id,
+        mode,
+        source,
+        provider,
+        item,
+        settled_microusd::text AS settled,
+        held_microusd::text AS held
+      FROM
+        usage_meter
+      ORDER BY
+        id
+    `,
+    [],
+  );
+}
+
+/** A call of a new account, estimated at 200 micro-USD, whose record is due. */
+async function dueEstimate(): Promise<string> {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId);
+  const attemptId = await authorized(t.db, operationId, 200n);
+  await estimate(attemptId, randomUUID());
+  await makeDue(attemptId, 1);
+  return attemptId;
+}
+
+test('USG-279 a correction that would fill the platform’s total is refused, the estimate stands and another account still books', async () => {
+  const attemptId = await dueEstimate();
+  const before = await meterTotals();
+
+  // All but the largest amount a total holds, in whole dollars.
+  assert.deepEqual(await correct(attemptId, '9223372036854'), {
+    kind: 'refused',
+    code: 'invalid_input',
+  });
+
+  assert.deepEqual(await meterTotals(), before);
+  assert.deepEqual(
+    (await entriesOf(attemptId)).map((entry) => ({ ...entry, effectId: '' })),
+    [
+      {
+        seq: 1,
+        cost: '0.0002',
+        delta: '200',
+        basis: 'estimated',
+        effectId: '',
+      },
+    ],
+  );
+  // Still an estimate with a read due, so it is put off and ended as any unread one (USG-75).
+  assert.ok((await claim(100)).includes(attemptId));
+  // An account that comes after it still opens, reserves and settles.
+  const other = await dueEstimate();
+  assert.equal((await correct(other, '0.0003')).kind, 'corrected');
+});
+
+// Keep it last: it leaves the shared platform total far above its limit, so no later case could open.
+test('USG-279 USG-181 a correction below the bound, far above the estimate, is booked in full', async () => {
+  const attemptId = await dueEstimate();
+
+  assert.deepEqual(await correct(attemptId, '999999999.999999'), {
+    kind: 'corrected',
+    costMicrousd: 999_999_999_999_999n,
+    deltaMicrousd: 999_999_999_999_799n,
+  });
+});

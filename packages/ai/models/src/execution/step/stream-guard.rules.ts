@@ -1,6 +1,5 @@
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider';
 import { StreamGuardError } from './stream-guard.errors.js';
-import type { StreamGuardCaps } from './stream-guard.types.js';
 
 /** What one admitted part adds to the tallies. */
 export interface PartCharge {
@@ -32,26 +31,6 @@ const ALLOWED_PARTS: ReadonlySet<string> = new Set([
 ]);
 
 const encoder = new TextEncoder();
-
-/** Each event, text unit and metadata byte needs at least one raw byte, so the raw cap must cover them (MOD-93). */
-export function requireStreamCaps(caps: StreamGuardCaps): void {
-  const { events, textUnits, metadataBytes, rawBytes } = caps;
-  for (const [name, value] of Object.entries({
-    events,
-    textUnits,
-    metadataBytes,
-    rawBytes,
-  })) {
-    if (!isCap(value)) {
-      throw new TypeError(`${name} must be a positive safe integer`);
-    }
-  }
-  if (events > rawBytes || textUnits > rawBytes || metadataBytes > rawBytes) {
-    throw new TypeError(
-      'rawBytes must cover events, textUnits and metadataBytes',
-    );
-  }
-}
 
 export function measureValue(value: unknown): number {
   try {
@@ -87,10 +66,6 @@ export function chargePart(
       : { textId: part.id, textUnits: 0, measured: part };
   }
   return { textId, textUnits: 0, measured: part };
-}
-
-function isCap(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
 function isOtherText(textId: string | undefined, id: string): boolean {

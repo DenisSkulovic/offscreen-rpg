@@ -8,6 +8,7 @@
 // tool call whose result cannot be recorded, which the turn reads as unknown).
 // An injected fault is a `FaultInjected` thrown from a port; the product lets it propagate (a
 // crashed execution) and the harness reports the attempt as `interrupted`.
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Db } from '@offscreen/db';
 import type { StepInvocationService } from '@offscreen/models/execution';
@@ -21,10 +22,7 @@ import {
 } from '../../src/story-play-worker.module.js';
 import type { StoryHost } from '../../src/story/story-host.types.js';
 import type { AttemptEnd as ProductEnd } from '../../src/writing/write-passage.service.js';
-import {
-  requireWriterModel,
-  toReservationRoute,
-} from '../../src/writing/turn/model-step/writer-model.rules.js';
+import { toModelRoute } from '@offscreen/models/schemas';
 import type {
   WriterModel,
   WriterModels,
@@ -88,7 +86,7 @@ async function endOf(
 export interface DriverEnvironment {
   readonly db: Db;
   readonly config: StoryPlayConfig;
-  /** The routes the Worker's model calls reserve under; they differ from the config's only in a drift case (SP-203). */
+  /** The routes the Worker's model calls reserve under; they differ from the config's only in a drift case (SP-202). */
   readonly workerRoutes: {
     readonly live: WriterRoute;
     readonly scripted: WriterRoute;
@@ -176,16 +174,13 @@ export function createDriver(env: DriverEnvironment) {
   };
 
   /** The scripted model of both modes over one invoker, each on its mode's route. */
-  const modelsOver = (invoker: WriterModel['invoker']): WriterModels => ({
-    live: modelOver(invoker, 'live'),
-    scripted: modelOver(invoker, 'scripted'),
+  const modelsOver = (steps: WriterModel['steps']): WriterModels => ({
+    live: modelOver(steps, 'live'),
+    scripted: modelOver(steps, 'scripted'),
   });
-  const modelOver = (
-    invoker: WriterModel['invoker'],
-    mode: Mode,
-  ): WriterModel => ({
-    invoker,
-    route: toReservationRoute(env.workerRoutes[mode]),
+  const modelOver = (steps: WriterModel['steps'], mode: Mode): WriterModel => ({
+    steps,
+    route: toModelRoute(env.workerRoutes[mode]),
     quote: () => 100_000n,
     maxOutputTokens: env.workerRoutes[mode].maxOutputTokensPerStep,
     prices: {
@@ -358,7 +353,9 @@ export function createDriver(env: DriverEnvironment) {
         const models = modelsOver(invokerOf(state));
         await partsOf(env.config).attempts.begin(
           { attemptId, executionRef: `execution-${attemptId}` },
-          (mode) => requireWriterModel(models, mode),
+          (mode) => {
+            assert.ok(models[mode], `this Worker has no ${mode} route`);
+          },
         );
       }
       if (!triggers) {

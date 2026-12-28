@@ -1,5 +1,5 @@
 // Specification: admission declares the route allocation (SP-202) and a route_mismatch reservation ends the step
-// unsent as a configuration fault (SP-203). Needs the disposable PostgreSQL of the integration level. The harness
+// unsent as a configuration fault (SP-202). Needs the disposable PostgreSQL of the integration level. The harness
 // option `workerRoute` is the route the Worker's model call uses, differing from the API's admission.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

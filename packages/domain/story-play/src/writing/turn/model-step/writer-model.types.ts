@@ -1,15 +1,12 @@
-import type { ModelCallInput } from '@offscreen/model-execution';
-import type { StepInvocationService } from '@offscreen/models/execution';
+import type { ModelServices } from '@offscreen/models/execution';
 import type { Mode } from '../../../story/story-play.types.js';
 
-/** The model that writes in one mode: how it is called, where its cost is booked and what it costs. */
-export interface WriterModel {
-  readonly invoker: Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
-  readonly route: ModelCallInput['route'];
-  readonly quote: ModelCallInput['quote'];
-  /** The output limit `quote` is priced at (SP-241). */
-  readonly maxOutputTokens: number;
-  readonly prices: ModelCallInput['prices'];
+/** The model that writes in one mode, as Models makes it: how it is called, booked and priced (SP-202, SP-241). */
+export interface WriterModel extends Pick<
+  ModelServices,
+  'route' | 'quote' | 'prices' | 'maxOutputTokens'
+> {
+  readonly steps: Pick<ModelServices['steps'], 'prepareWire' | 'invoke'>;
 }
 
 /** The modes this Worker can write in. */
