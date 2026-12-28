@@ -124,7 +124,7 @@ None: the package reads no setting; what it reads arrives with each call.
   Without it, each package that tests over a Library would write its own reads, and they would drift apart. (for LIB-P1)
 - **LIB-43** `MemoryLibraryReading` answers the reads of an edition over the documents a test names, as Document Collections would: an edition holds what was saved by it, nothing removed by then, and what is not there or has no readable text is `not_available`.
   Without it, a test could pass over reads that the real ones would not give. (for LIB-P1, LIB-P3)
-- **LIB-44** A list of `MemoryLibraryReading` is by path, and a history of it newest first, in pages of at most what the caller asks and never more than the test allows; where the caller asks no number, a list holds two documents and a history one version.
+- **LIB-44** `MemoryLibraryReading` pages a list by path and a history newest first, at most what the caller asks and the test allows; asked no number, two documents or one version.
   Without it, a read of all could pass without ever following a page. (for LIB-P3)
 
 ### The Storyteller's tools
@@ -138,8 +138,8 @@ The **scope** of a tool is the Libraries it is bound to: one of its own, and ref
 - **LIB-20** `library_list` lists the documents by path, at most 50 a page, each with its path and version; a prefix narrows the listing, and while more remain the answer names the last path, which the next call gives as its cursor.
   That list is not the one of LIB-4: the model reads paths anyway. (for LIB-P3, LIB-P4)
 - **LIB-21** `library_read` gives the document at an exact path, its text and version; a version from its history reads that earlier one. (for LIB-P4)
-- **LIB-22** `library_history` gives the versions of the document at an exact path in pages, newest first, at most 50 a page, each with the edition it began at, its path and title.
-  While more remain the answer names the edition of the last it showed, which the next call gives as its cursor; a cursor that is no edition number is refused `invalid_cursor`. (for LIB-P3, LIB-P4)
+- **LIB-22** `library_history` gives the versions of the document at an exact path, newest first, at most 50 a page, each with its first edition, path and title.
+  While more remain, `next` is the last shown edition, the cursor of the next call; what is no edition number is refused `invalid_cursor`. (for LIB-P3, LIB-P4)
 - **LIB-23** A path, a version or an edition that is not there is refused `not-found`, never answered as empty. (for LIB-P2, LIB-P3)
 - **LIB-24** `library_search` compares words; each result names the document, its version, the place and an excerpt, at most 20 in all.
   Finding nothing is told as finding nothing, never as proof that something is not so, and a search that stopped early says that it is incomplete. (for LIB-P3, LIB-P4)
@@ -209,9 +209,9 @@ None: the package has no table; the documents belong to Document Collections.
 - **LIB-15** **Limit:** a page of the document list and a page of changes each hold at most 50 documents. (for LIB-P3)
 - **LIB-27** `library_read` gives at most 10,000 UTF-16 units of a text in one call, never half a character, and says where the rest begins, which a further call can ask for.
   Without it, a long document could not be read to its end. (for LIB-P3)
-- **LIB-45** **Limit:** an answer of `library_list`, `library_search` or `library_history` has at most 32 KiB as JSON, however long its paths, titles and excerpts are.
-  A page then holds fewer entries, and `next` goes on after the last it shows; a search gives the first matches that fit and says that it is incomplete.
-  Without it, the answer would be too large, and the passage would end. (for LIB-P3)
+- **LIB-45** **Limit:** a `library_list`, `library_search` or `library_history` answer has at most 32 KiB of JSON.
+  A page holds fewer entries and `next` goes on; a search gives the first matches that fit, as incomplete.
+  Without it, the Storyteller would get a note instead and reach no entry. (for LIB-P3)
 - **LIB-28** **Limit:** a call of a Library tool takes at most 16 KiB, which holds each of its arguments at its own limit.
   Without it, a document could be named that no call could read. (for LIB-P3)
 
