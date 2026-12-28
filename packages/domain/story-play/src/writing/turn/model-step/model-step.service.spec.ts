@@ -216,8 +216,6 @@ it('SP-181 SP-207: the call is funded under the attempt’s permission, and each
     answer: {
       kind: 'accepted',
       resultText: 'The door opens.',
-      digest: 'digest',
-      callId: 'call-1',
     },
   });
   const answer = await made.generate();

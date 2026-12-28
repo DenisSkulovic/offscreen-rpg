@@ -213,11 +213,10 @@ it('IMJ-19, IMJ-46: a job of unknown outcome fails at its quote, keeping its req
     'insert into',
     'model_image_job_disposal',
   )[0];
-  assert.deepEqual(queued?.values.slice(0, 3), [
-    '00000000-0000-4000-8000-000000000002',
-    'req-1',
-    'scripted',
-  ]);
+  assert.equal(queued?.values[0], JOB);
+  // The number the queued deletion will ask for stays with the job.
+  assert.equal(setOf(failedWrite(statements)).request_id, 'req-1');
+  assert.ok(!queued.text.includes('request_id'));
 });
 
 it('IMJ-15, IMJ-16, IMJ-17: the job is sent once after the transition to sending is committed, and its request id is recorded at once', async () => {
@@ -420,10 +419,10 @@ it('IMJ-18: a job that ended while it was sent records its request id and queues
       s.text.includes('"request_id" is null'),
   );
   assert.match(String(recorded?.values[0]), /^scripted-/u);
-  assert.equal(
-    writes(statements, 'insert into', 'model_image_job_disposal').length,
-    1,
-  );
+  const queued = writes(statements, 'insert into', 'model_image_job_disposal');
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0]?.values[0], JOB);
+  assert.ok(!queued[0].text.includes('request_id'));
 });
 
 /** One status read of a job, as the answer the Workflow's next step carries. */

@@ -289,12 +289,9 @@ export class CallBudgetService {
     const moved = await this.rows.moveState(tx, row, 'authorized', {
       state: 'accepted',
       resultTextId,
-      resultDigest: prepared.digest,
       evidence,
     });
-    return moved
-      ? { kind: 'accepted', digest: prepared.digest }
-      : { kind: 'changed' };
+    return { kind: moved ? 'accepted' : 'changed' };
   }
 
   /** The calls still open; all calls of the operation must be of the scope. */

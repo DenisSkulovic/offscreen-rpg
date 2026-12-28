@@ -6,7 +6,7 @@ import {
   createImageJobServices,
   createStoredImageServices,
 } from '@offscreen/image-jobs';
-import { modelImageJob, modelImageJobDisposal } from '@offscreen/image-jobs/db';
+import { modelImageJob } from '@offscreen/image-jobs/db';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { fakeUsage } from '@offscreen/usage/testing';
@@ -92,15 +92,20 @@ test('IMJ-5 IMJ-27 the database and the clock reach the services of a job as pas
 });
 
 test('IMJ-59 IMJ-61 the database, generators and storage reach the drain of stored images as passed', async () => {
-  const entry = storedRow(modelImageJobDisposal, {
+  // The queue is read with each job's record.
+  const entry = {
     id: 'job-1',
     request_id: 'req-1',
     route: 'scripted',
     attempted_at: '2026-06-01T12:00:00.000Z',
-  });
+  };
   const rows = { answer: storedRows([entry]) };
   const { db } = scriptedDatabase([
-    { statement: 'from "model_image_job_disposal"', values: [1], ...rows },
+    {
+      statement: 'from "model_image_job_disposal" inner join "model_image_job"',
+      values: [1],
+      ...rows,
+    },
     {
       statement: 'update "model_image_job_disposal"',
       values: ['job-1'],

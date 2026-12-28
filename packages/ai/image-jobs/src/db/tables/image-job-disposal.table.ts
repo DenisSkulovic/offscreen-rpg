@@ -1,19 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { foreignKey, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, pgTable, uuid } from 'drizzle-orm/pg-core';
 import { modelImageJob } from './image-job.table.js';
 import { ts } from './timestamp.table.js';
 
 /**
- * A job's stored image (named by the job id) and provider job, waiting to be deleted (IMJ-58). It
- * names no subject, account or text. `attempted_at` is recorded just before each attempt,
+ * A job's stored image (named by the job id) and provider job, waiting to be deleted (IMJ-58). The
+ * provider's number and the route are the job's. It names no subject, account or text. `attempted_at` is recorded just before each attempt,
  * so the queue's order is the longest waiting first (IMJ-59).
  */
 export const modelImageJobDisposal = pgTable(
   'model_image_job_disposal',
   {
     id: uuid('id').primaryKey(),
-    requestId: text('request_id').notNull(),
-    route: text('route').notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
     attemptedAt: ts('attempted_at'),
   },

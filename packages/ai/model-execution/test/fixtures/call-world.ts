@@ -56,7 +56,6 @@ export function callRow(over: Partial<Row> = {}): Row {
     usageAttemptId: null,
     state: 'recorded',
     resultTextId: null,
-    resultDigest: null,
     evidence: null,
     createdAt: NOW.toISOString(),
     ...over,
@@ -311,7 +310,7 @@ export interface InvokerScript {
   outcome: StepOutcome;
   /** Effect ids the stream reports before it ends. */
   effectIds?: readonly string[];
-  /** The second serialization differs from the first. */
+  /** The request serializes differently after the first time: the send carries other bytes. */
   unstable?: boolean;
   /** Ask the permit with other bytes first. */
   wrongBytesFirst?: boolean;
@@ -333,7 +332,7 @@ export function scriptedInvoker(script: InvokerScript) {
     prepareWire: () => {
       seen.prepared += 1;
       return Promise.resolve(
-        script.unstable === true && seen.prepared === 2
+        script.unstable === true && seen.prepared > 1
           ? { ...WIRE, sha256: 'f'.repeat(64) }
           : WIRE,
       );
@@ -342,6 +341,11 @@ export function scriptedInvoker(script: InvokerScript) {
       seen.invoked += 1;
       seen.deadlineAt = ctx.deadlineAt;
       seen.preview = ctx.preview;
+      if (script.unstable === true) {
+        const permit = ctx.consume(new Uint8Array([4, 5, 6]));
+        seen.permits.push(permit);
+        return Promise.resolve(permit ? script.outcome : unsentOutcome());
+      }
       if (script.skipPermit !== true) {
         if (script.wrongBytesFirst === true) {
           seen.permits.push(ctx.consume(new Uint8Array([1, 2, 3])));

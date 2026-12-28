@@ -379,6 +379,13 @@
       "when": 1798463929073,
       "tag": "0053_drop_receipt_request_text",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798477413706,
+      "tag": "0054_drop_unread_call_columns",
+      "breakpoints": true
     }
   ]
 }

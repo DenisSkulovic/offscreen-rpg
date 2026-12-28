@@ -116,6 +116,10 @@ export class StoredImageService {
     if (generator === undefined) {
       return 'no_generator';
     }
+    // Only a job with a number is queued; one without stays, to be seen.
+    if (row.requestId === null) {
+      return 'no_request_id';
+    }
     try {
       const { kind } = await generator.dispose(row.requestId, { signal });
       return kind === 'disposed' || kind === 'not_found' ? 'done' : kind;

@@ -88,7 +88,8 @@ Carries SP-212 to SP-214.
   Without it, two transactions could wait for each other, or a subject could be erased while its image is being delivered. (for IMJ-P7, IMJ-P11)
 - **IMJ-8** The consumer's `admit(tx, subject)` answers `continue`, `stop` (the subject exists and may not continue, such as a requester who lost the capability) or `gone` (the subject no longer exists, such as an erased one).
   Without the difference, an ended image would write into an erased subject, or an existing subject would never learn that its image failed. (for IMJ-P5, IMJ-P7)
-- **IMJ-9** The consumer's `admit(tx, subject)` only reads and makes no Usage call. (inspection) (no reason found)
+- **IMJ-9** The consumer's `admit(tx, subject)` only reads and makes no Usage call. (inspection)
+  Without it, a Usage change from inside would hold the platform's one finance lock for a second and then be refused `busy` (USG-48), and a write would be committed with an unrelated release or ending. (for IMJ-P2, IMJ-P11)
 
 ### Submission
 
@@ -170,7 +171,8 @@ Carries SP-216 and SP-218.
 - **IMJ-51** No reason, log, error, record or step answer of a job carries a prompt, an image URL or a credential. (for IMJ-P8)
 - **IMJ-52** `imageJobs.read(jobId)` returns the stored image's bytes and content type. (for IMJ-P6)
 - **IMJ-53** When a job has no delivered image, the object is absent or its bytes differ from the recorded size or digest, `imageJobs.read` answers `not_found`. (for IMJ-P6)
-- **IMJ-54** Where `imageJobs` is composed without the generators and the storage, it quotes and reads nothing (`not_found`). (no reason found)
+- **IMJ-54** Where `imageJobs` is composed without the generators and the storage, it quotes and reads nothing (`not_found`).
+  Without it, an application without a supplier's setup or a storage would offer an image that nothing there can make, or fail where it is asked for one. (for IMJ-P5, IMJ-P10)
 - **IMJ-55** `open`, `listPending` and `queueDisposals` work in every composition, so a consumer's erasure queues disposals wherever it runs. (for IMJ-P7)
 - **IMJ-56** When the storage fails in any other way, `imageJobs.read` answers `unavailable`: the image may still be there, and the same read may succeed later.
   Without it, an image would be reported as gone because the storage was down for a moment. (for IMJ-P6)
@@ -180,7 +182,8 @@ Carries SP-216 and SP-218.
 Carries SP-116, SP-218 and SP-221.
 
 - **IMJ-57** `imageJobs.queueDisposals(tx, jobIds)` queues, in the consumer's transaction and with no finance lock, the stored image and provider job of each listed job that reached the provider. (for IMJ-P7)
-- **IMJ-58** A stored image has at most one queued disposal, and it holds only the job id (which names the stored image), the provider request id, the route, and its queueing and last attempt times: no subject, account or text. (for IMJ-P8)
+- **IMJ-58** A stored image has at most one queued disposal, and it holds only the job id and its queueing and last attempt times: no subject, account or text.
+  The job id names the stored image, and the job's record holds the provider's request id and the route. (for IMJ-P8)
 - **IMJ-59** `images.drain` works the queue longest-waiting first (since queueing for a disposal never attempted), ties by id, and records each attempt just before it starts, so a disposal that keeps failing never holds back a newer one. (for IMJ-P7)
 - **IMJ-60** `images.drain` stops when its budget (IMJ-90) is spent or the caller's signal aborts, so the pass never delays the caller's other recovery. (for IMJ-P11)
 - **IMJ-61** A disposal ends only when the stored image is deleted (OBJ-34) and the provider confirmed its copies deleted or reports no such job (PIX-26); until then it is retried on every later pass. (for IMJ-P7)
@@ -289,7 +292,8 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
   Without them, a job still running at the erasure could not be ended; how long ended rows stay is an [open question](#open-questions). (for IMJ-P5, IMJ-P8)
 - **IMJ-83** Only this package writes `model_image_job_disposal`. (inspection)
   Without it, an entry could be removed before its image is deleted. (for IMJ-P7)
-- **IMJ-84** The order of the disposal queue is served by an index. (inspection) (no reason found)
+- **IMJ-84** The order of the disposal queue is served by an index. (inspection)
+  Without it, every pass would read and sort the whole queue to take its few entries, and the queue grows for as long as a supplier does not confirm. (for IMJ-P11)
 
 ## Invariants
 
@@ -357,7 +361,6 @@ Here a page above this set, or a statement of it, says one thing and the build d
 ### For the tech lead to find out
 
 - **Needs clarification:** when do the records of images go? They hold no private text, but they belong to the money records of Usage and are to go with them, not before; nothing removes them today. How long private content and payment records stay is for [privacy and data](../../../docs/product/policies/privacy-and-data.md) to say. Decides: the tech lead. Waits: IMJ-82.
-- **Needs clarification:** what goes wrong without these three, which were found in the code without a reason? The consumer's check may only read; image jobs composed without generators and storage answer that nothing is there; and an index serves the order of the deletions. Recommended: find the reason, or remove the statement and leave the matter to the code. Decides: the tech lead. Waits: IMJ-9, IMJ-54, IMJ-84.
 - **Needs clarification:** which tests are to prove two statements that no test reaches? The tests that name IMJ-2 have one generator only, so a changed route would not be seen; and no prompt or image address passes through a failing submission or acquisition in those that name IMJ-51. Recommended: a case for each. Decides: the tech lead. Waits: IMJ-2, IMJ-51.
 - **Needs clarification:** should an image be cancelled at the supplier as soon as its subject is erased or its requester loses access? Today that is noticed only when the image is ready, and it is paid for. The [system](../../../docs/system/durability-and-recovery.md#required-behavior) wants a cancellation to reach running work. Recommended: ask `admit` at each status read, once it is known whether a cancelled image costs less. Decides: the tech lead. Waits: IMJ-30, IMJ-44.
 - **Needs clarification:** what happens to the money of an image when Usage refuses both its stated cost and its quote? IMJ-36 ends the job, and the amount stays held with only a line in the log, which IMJ-85 rules out. No case was found in which Usage would refuse the quote. Recommended: let the step fail and be run again instead of ending the job. Decides: the tech lead. Waits: IMJ-85, IMJ-36.
