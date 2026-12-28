@@ -46,7 +46,7 @@ helmfile --environment <env> --selector name=postgres test
 ## Development
 
 ```sh
-pnpm test:integration:root
+pnpm exec turbo run test:integration:infra
 ```
 
 Requires Helm and Helmfile; `diff` and `apply` also need the helm-diff plugin.

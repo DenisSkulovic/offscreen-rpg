@@ -1,0 +1,30 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test:integration": {
+      "inputs": ["$TURBO_EXTENDS$", "!playwright.config.ts", "!**/*.md"]
+    },
+    "test:e2e": {
+      "dependsOn": ["build", "@offscreen/api#build", "@offscreen/worker#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!e2e/**/*.md",
+        "!*.md",
+        "!*.spec.*",
+        "!src/**/*.spec.*",
+        "!app/**/*.spec.*",
+        "!e2e/**/*.integration.ts",
+        "!e2e/**/*.test.ts",
+        "!test/**",
+        "!vitest.config.ts",
+        "$TURBO_ROOT$/tools/db-migrations/migrations/**",
+        "$TURBO_ROOT$/scripts/test-services.sh",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/development/scripted-route.json",
+        "$TURBO_ROOT$/packages/commerce/billing/test/fixtures/**"
+      ]
+    }
+  }
+}

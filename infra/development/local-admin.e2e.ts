@@ -2,7 +2,7 @@
 // login that setup makes, and Web asking the Admin API. No provider calls and no browser: what an
 // operator then does is proven by `apps/web/e2e/control`, and what each part decides in its own unit.
 //
-//   pnpm test:e2e:root
+//   pnpm exec turbo run test:e2e:root
 //
 // Run it only in a checkout that was never configured (a fresh worktree): it creates the
 // configuration and services, and removes both afterwards. It refuses anything that already exists.

@@ -13,6 +13,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # Each job runs static checks or one kind of test, never a mix (.agents/rules/testing.md); its name says which.
 jobs:
+  # A pull request starts only the integration and end-to-end tests that its change can reach
+  # (scripts/repo-tools/ci-scope.ts); a push starts all. Static checks and unit tests always run,
+  # because their cache already skips what is unchanged.
+  scope:
+    name: Which tests the change can reach
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      integration: ${{ steps.scope.outputs.integration }}
+      infrastructure: ${{ steps.scope.outputs.infrastructure }}
+      tools: ${{ steps.scope.outputs.tools }}
+      components: ${{ steps.scope.outputs.components }}
+      journeys: ${{ steps.scope.outputs.journeys }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the merge commit of a pull request, and its base as the first parent
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          filter: '{.}' # the tools of the root, not the workspaces
+          task-cache: 'false'
+      - id: scope
+        shell: bash # with pipefail, so a failed comparison fails the job
+        run: node scripts/repo-tools/ci-scope.ts ${{ github.event_name != 'pull_request' && '--all' || '' }} | tee -a "$GITHUB_OUTPUT"
   static:
     name: Static checks
     runs-on: ubuntu-latest
@@ -104,22 +129,14 @@ jobs:
   # units are shared out over jobs with servers of their own.
   integration:
     name: Integration tests (${{ matrix.units }})
+    needs: scope
+    if: ${{ needs.scope.outputs.integration != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - units: documents, commerce and models
-            filters: --filter=@offscreen/document-collections --filter=@offscreen/usage --filter=@offscreen/billing --filter=@offscreen/entitlements --filter=@offscreen/model-execution --filter=@offscreen/image-jobs
-          - units: stories and applications
-            filters: --filter=@offscreen/story-play --filter=@offscreen/stories --filter=@offscreen/storyteller --filter=@offscreen/db-migrations --filter=@offscreen/api --filter=@offscreen/worker
-          - units: Web server
-            browser: true
-            filters: --filter=@offscreen/web
-          # Everything else, so a new unit is never left out; the design system has its own job.
-          - units: all other units
-            filters: --filter=!@offscreen/web --filter=!@offscreen/design-system --filter=!@offscreen/document-collections --filter=!@offscreen/usage --filter=!@offscreen/billing --filter=!@offscreen/entitlements --filter=!@offscreen/model-execution --filter=!@offscreen/image-jobs --filter=!@offscreen/story-play --filter=!@offscreen/stories --filter=!@offscreen/storyteller --filter=!@offscreen/db-migrations --filter=!@offscreen/api --filter=!@offscreen/worker
+        include: ${{ fromJSON(needs.scope.outputs.integration) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -140,6 +157,8 @@ jobs:
         run: pnpm test:integration ${{ matrix.filters }}
   integration-infrastructure:
     name: Integration tests (infrastructure)
+    needs: scope
+    if: ${{ needs.scope.outputs.infrastructure == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -161,9 +180,11 @@ jobs:
         shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Integration tests of infra/
-        run: pnpm test:integration:root infra/
+        run: pnpm exec turbo run test:integration:infra
   integration-tools:
     name: Integration tests (repository tools)
+    needs: scope
+    if: ${{ needs.scope.outputs.tools == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -172,11 +193,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Integration tests of scripts/ and everything else outside infra/
-        run: pnpm test:integration:root --exclude 'infra/**'
+        run: pnpm exec turbo run test:integration:tools
   # Browser tests, every story under axe in both schemes, and screenshot comparison.
   # Screenshots are only comparable in this pinned image: fonts render per machine.
   integration-components:
     name: Integration tests (components)
+    needs: scope
+    if: ${{ needs.scope.outputs.components == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -196,12 +219,14 @@ jobs:
           DS_VISUAL: '1'
   e2e:
     name: End-to-end tests (${{ matrix.journeys }})
+    needs: scope
+    if: ${{ needs.scope.outputs.journeys != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        journeys: [application, local Admin]
+        journeys: ${{ fromJSON(needs.scope.outputs.journeys) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -225,4 +250,4 @@ jobs:
           retention-days: 7
       - name: Local Admin's launcher
         if: ${{ matrix.journeys == 'local Admin' }}
-        run: pnpm test:e2e:root
+        run: pnpm exec turbo run test:e2e:root

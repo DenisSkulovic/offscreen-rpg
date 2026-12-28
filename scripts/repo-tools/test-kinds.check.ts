@@ -47,14 +47,16 @@ const ROOT = {
     'node packages/foundation/config/bin/unit-test-vitest.ts --project=unit',
   // Two at a time: every suite makes its own database on the shared server.
   'test:integration': `scripts/with-test-services.sh turbo run test:integration --concurrency=2 ${TURBO}`,
-  'test:integration:root':
-    'turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && vitest run --project=integration',
+  // Turbo builds what these read first: `turbo run test:integration:infra`.
+  'test:integration:infra': 'vitest run --project=integration infra/',
+  // Whatever is not infrastructure, so that a new folder is never left out.
+  'test:integration:tools':
+    "vitest run --project=integration --exclude 'infra/**'",
   'test:e2e': `turbo run test:e2e ${TURBO}`,
   'test:e2e:ui':
     'pnpm --filter @offscreen/web exec playwright install chromium && pnpm --filter @offscreen/web exec playwright test --ui',
   'test:e2e:coverage': 'E2E_COVERAGE=1 pnpm --filter @offscreen/web test:e2e',
-  'test:e2e:root':
-    'turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && vitest run --project=e2e',
+  'test:e2e:root': 'vitest run --project=e2e',
 };
 
 /** The test commands of each CI job that has any, by the job's name. */
@@ -63,17 +65,18 @@ const CI = {
   'Integration tests (${{ matrix.units }})': [
     'pnpm test:integration ${{ matrix.filters }}',
   ],
-  'Integration tests (infrastructure)': ['pnpm test:integration:root infra/'],
-  // Whatever is not infrastructure, so that a new folder is never left out.
+  'Integration tests (infrastructure)': [
+    'pnpm exec turbo run test:integration:infra',
+  ],
   'Integration tests (repository tools)': [
-    "pnpm test:integration:root --exclude 'infra/**'",
+    'pnpm exec turbo run test:integration:tools',
   ],
   'Integration tests (components)': [
     'pnpm --filter @offscreen/design-system test:integration',
   ],
   'End-to-end tests (${{ matrix.journeys }})': [
     'pnpm test:e2e:coverage',
-    'pnpm test:e2e:root',
+    'pnpm exec turbo run test:e2e:root',
   ],
 };
 
