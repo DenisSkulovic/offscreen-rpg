@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Tx } from '@offscreen/db';
 import {
   IMAGE_JOB_LIFETIME_MS,
-  type ModelExecutionServices,
-} from '@offscreen/model-execution';
+  type ImageJobRecordServices,
+} from '@offscreen/image-jobs';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { Illustration } from '../schemas/responses.schema.js';
 import {
@@ -62,7 +62,7 @@ export class IllustrationService {
       'inTransaction' | 'lockPayer' | 'openOperation'
     >,
     private readonly jobs: Pick<
-      ModelExecutionServices['imageJobs'],
+      ImageJobRecordServices['imageJobs'],
       'quote' | 'open' | 'read' | 'startPending' | 'queueDisposals'
     >,
     private readonly host: Pick<
@@ -226,7 +226,7 @@ export class IllustrationService {
       accountId,
       allocations: [allocation],
       maxAttempts: 1,
-      // The job's own lifetime (MEX-175).
+      // The job's own lifetime (IMJ-89).
       deadline: new Date(
         this.records.now().getTime() + IMAGE_JOB_LIFETIME_MS,
       ).toISOString(),

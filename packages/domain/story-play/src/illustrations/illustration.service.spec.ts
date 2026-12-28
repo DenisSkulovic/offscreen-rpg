@@ -20,10 +20,8 @@ import {
   writes,
   type Tables,
 } from '../../test/fixtures/illustration-fixtures.js';
-import {
-  createModelExecutionServices,
-  IMAGE_JOB_LIFETIME_MS,
-} from '@offscreen/model-execution';
+import { createModelExecutionServices } from '@offscreen/model-execution';
+import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/image-jobs';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { Db } from '@offscreen/db';
 import { IllustrationService } from './illustration.service.js';

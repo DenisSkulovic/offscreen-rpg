@@ -8,7 +8,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { modelImageJob } from '@offscreen/model-execution/db';
+import { modelImageJob } from '@offscreen/image-jobs/db';
 import { inList, ts } from './column.table.js';
 import { storyPassage } from './progression.table.js';
 

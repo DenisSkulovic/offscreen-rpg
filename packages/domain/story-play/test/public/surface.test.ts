@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { it } from 'vitest';
 import { z } from 'zod';
-import { imageJobWorkflow } from '@offscreen/model-execution/workflows';
+import { imageJobWorkflow } from '@offscreen/image-jobs/workflows';
 import * as root from '../../src/index.js';
 import * as worker from '../../src/worker/index.js';
 import { storyIllustrationWorkflow } from '../../src/worker/story-play.workflow.js';

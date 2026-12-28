@@ -105,4 +105,4 @@ export async function storyRecoveryWorkflow(): Promise<void> {
  * SP-338: the image job's Workflow is model execution's, exported under the name that pending
  * jobs were started with, because a Worker role loads one file.
  */
-export { imageJobWorkflow as storyIllustrationWorkflow } from '@offscreen/model-execution/workflows';
+export { imageJobWorkflow as storyIllustrationWorkflow } from '@offscreen/image-jobs/workflows';

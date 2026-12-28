@@ -51,7 +51,7 @@ const TEST_SOURCE = /(^|\/)(test|tests|e2e)\/|\.(test|spec)\.[^/]+$/u;
 // The one task that reads its unit's own documentation: MEX-45 checks the failure reasons the
 // requirement lists against the code.
 const DOCUMENTATION_READERS = new Map([
-  ['@offscreen/model-execution#test:unit', ['REQUIREMENTS.md']],
+  ['@offscreen/image-jobs#test:unit', ['REQUIREMENTS.md']],
 ]);
 
 test('a unit’s top-level documentation is an input only of a task that reads it', () => {

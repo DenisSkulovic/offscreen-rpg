@@ -1,4 +1,4 @@
-// Specification: an illustration job that is interrupted or meets its deadline, SP-215 and MEX-39 (Durable).
+// Specification: an illustration job that is interrupted or meets its deadline, SP-215 and IMJ-30 (Durable).
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
@@ -26,7 +26,7 @@ afterAll(async () => {
   await temporal.close();
 });
 
-describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
+describe('SP-215 IMJ-30 an illustration job interrupted or out of time', () => {
   it('SP-215 a job left at sending when the workflow restarts is never sent again: the hold stays and the illustration fails', async () => {
     let attempts = 0;
     const base = illustrationGenerator();
@@ -71,7 +71,7 @@ describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
     }
   });
 
-  it('MEX-39 a completion later than the deadline settles at the quote and publishes nothing', async () => {
+  it('IMJ-30 a completion later than the deadline settles at the quote and publishes nothing', async () => {
     await withCase(
       temporal,
       { delayMs: 120_000 },
@@ -86,7 +86,7 @@ describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
         const operation = await operationOf(h, illustrationId);
         assertCostsQuote(operation);
         assert.equal(await stored(h, storage, illustrationId), undefined);
-        // MEX-39: the job is cancelled once at the provider, and costs its quote regardless.
+        // IMJ-30: the job is cancelled once at the provider, and costs its quote regardless.
         assert.deepEqual(generator.cancelled, [done.requestId]);
       },
     );

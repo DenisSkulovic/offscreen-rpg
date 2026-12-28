@@ -1,8 +1,8 @@
 import { fitPrompt } from '@offscreen/images';
-import type { ImageJobConsumer } from '@offscreen/model-execution';
+import type { ImageJobConsumer } from '@offscreen/image-jobs';
 import type { Illustration } from '../schemas/responses.schema.js';
 
-/** The key under which Story Play opens and lists its image jobs (MEX-28, MEX-50). */
+/** The key under which Story Play opens and lists its image jobs (IMJ-1, IMJ-64). */
 export const ILLUSTRATION_CONSUMER = 'story-illustration';
 
 const PROMPT_PREFIX = 'Illustration of this story passage: ';
