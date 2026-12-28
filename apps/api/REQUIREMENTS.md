@@ -221,6 +221,10 @@ Constrained by [command identity](../../docs/system/data-integrity.md#required-b
 - **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, SP-209): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage.
   It also carries the maximum that the view reported (SP-32).
   The API makes up neither the identity nor the maximum. (for API-P5)
+- **API-114** The commands before a story begins carry what [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#the-setup) has them name (SP-364, SP-365, SP-367, SP-368).
+  Another setup and the first passage also carry the maximum and answer `202`; a changed Story Prompt and a kept setup start nothing and answer `200`. (not built) (for API-P5, API-P7)
+- **API-115** A changed Story Prompt is taken under the same conditions as a story start: the size of its body (API-12) and a session cookie before the body is read (API-13). (not built)
+  Without it, a prompt that could begin a story could not be changed. (for API-P6, API-P7)
 - **API-32** `202` means that the command is stored for good and its consequence may still be open; an identical repeat answers the same step or illustration, also with `202`.
   `200` to a command means that the package that owns the matter has stored the result.
   Each command declares which of the two it answers. (for API-P5)
