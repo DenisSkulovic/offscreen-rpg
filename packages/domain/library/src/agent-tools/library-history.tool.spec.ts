@@ -1,4 +1,4 @@
-// Specification: `library_history` (LIB-22, LIB-28).
+// Specification: `library_history` (LIB-22, LIB-28, LIB-45).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { LibraryHistoryTool } from './library-history.tool.js';
@@ -6,12 +6,15 @@ import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 
 it('LIB-22 LIB-28 reads the versions of the named document for this turn’s scope, and refuses a path or a Library name past its bound', async () => {
   const asked: unknown[] = [];
-  const versions = [{ version: 'v1', fromEdition: 1, path: 'a', title: 'a' }];
+  const page = {
+    versions: [{ version: 'v1', fromEdition: 1, path: 'a', title: 'a' }],
+    next: '1',
+  };
   const { binding, call } = await bound(
     new LibraryHistoryTool({
       readVersions: (scope, input) => {
         asked.push([scope, input]);
-        return Promise.resolve({ versions });
+        return Promise.resolve(page);
       },
     }),
   );
@@ -19,17 +22,22 @@ it('LIB-22 LIB-28 reads the versions of the named document for this turn’s sco
   assert.equal(binding.kind, 'read');
   // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
   const inputs = [
-    { path: '\u0001'.repeat(1000), library: '\u0001'.repeat(200) },
+    {
+      path: '\u0001'.repeat(1000),
+      library: '\u0001'.repeat(200),
+      cursor: '\u0001'.repeat(1000),
+    },
     { path: 'a' },
   ];
   for (const input of inputs) {
-    assert.deepEqual(await call(input), { kind: 'ok', output: { versions } });
+    assert.deepEqual(await call(input), { kind: 'ok', output: page });
   }
   for (const refused of [
     { path: '' },
     { path: 'p'.repeat(1001) },
     { path: 'a', library: 'l'.repeat(201) },
     { path: 'a', storyId: 'other' },
+    { path: 'a', cursor: 'c'.repeat(1001) },
   ]) {
     assert.notEqual((await call(refused)).kind, 'ok');
   }

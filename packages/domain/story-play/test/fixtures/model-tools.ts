@@ -74,9 +74,9 @@ export async function bindTools(
   );
   const tools: StoryTool[] = [
     ...createLibraryTools(
-      { listDocumentsByPathAt: unasked, readDocumentAt: unasked },
+      { listDocumentsByPathAt: unasked },
       { searchDocumentsAt: unasked },
-      { findDocument: unasked, findEditionVersions: unasked },
+      { findDocument: unasked, readVersion: unasked, listVersions: unasked },
       { inSnapshot: unasked },
     ),
     new PassageReadTool({ readPublished: unasked }),
