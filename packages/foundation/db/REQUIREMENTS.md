@@ -20,7 +20,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [readiness checks are bounded](../../../docs/system/observability-and-operability.md#health), [the API](../../../apps/api/REQUIREMENTS.md) (API-55).
 - **DB-P4** **The structure of the data changes only as it was reviewed.** The reviewed changes are made in their order, all that are due or none, by the one login meant for it and in exactly the database that was named. Whatever is not as expected stops the run before it changes anything.
   For: [schema changes](../../../docs/system/compatibility-and-delivery.md#schema-changes), [applied history is never rewritten](../../../docs/system/compatibility-and-delivery.md#invariants), [separate identities](../../../docs/system/security-boundaries.md#secrets-and-credentials), [the release's migration step](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-7).
-- **DB-P5** **The operator can see what is going on.** They see how many connections each program uses and how many callers wait, and which program holds a connection. A change of the structure says whether it was made, refused and why, or is uncertain.
+- **DB-P5** **The operator can see what is going on.** They see how many connections each program uses and how many callers wait, and which program holds a connection. A change of the structure says whether it was made, not needed because the database is ahead, refused and why, or is uncertain.
   For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [failures leave a safe next step](../../../docs/system/observability-and-operability.md#operator-control), [Observability](../observability/REQUIREMENTS.md) (OBS-18), [the migration Job](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-8).
 - **DB-P6** **One plain way to the database.** Every package works with the same client, and learns from an error which kind of failure it was; for a wait that took too long this is not built yet. Each program opens and closes its own connections, and a wrong setting is refused at the start, by name. Whose data it is, this package does not know.
   For: [PostgreSQL through Drizzle](../../../docs/decisions/0007-postgresql-drizzle.md), [one authority per fact](../../../docs/system/data-integrity.md#invariants), [Usage](../../commerce/usage/REQUIREMENTS.md) (USG-258), [the API](../../../apps/api/REQUIREMENTS.md), [the Worker](../../../apps/worker/REQUIREMENTS.md).
@@ -172,14 +172,17 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 - **DB-24** If the role holds, directly or through membership, superuser, role creation, database creation, replication or row-security bypass, the run is refused.
   Without it, a mistake in a migration could reach other databases and logins of the server. (for DB-P4)
 - **DB-25** If another run holds the migration lock of the same database, the run is refused at once; it never waits for the lock. (for DB-P4)
-- **DB-26** If the ledger is not an exact prefix of the history (the same order, content hashes and timestamps, and no entry beyond it), the run is refused. (for DB-P4)
+- **DB-26** Wherever the history and the ledger both have an entry, the two must be the same one (order, content hash and timestamp), or the run is refused.
+  A ledger with entries and a history with none is refused too: nothing shows that they belong together. (for DB-P4)
 - **DB-27** If the database has no ledger and its application schema already holds relations, the run is refused.
   Without it, the run could build on tables that nobody reviewed. (for DB-P4)
-- **DB-29** The run succeeds only when, after applying, the ledger records exactly the full history. (for DB-P4)
+- **DB-29** A run that applies succeeds only when the ledger then records exactly the full history.
+  A database whose ledger holds more after that history is ahead: the run changes nothing, succeeds and returns the number of further entries, which is otherwise 0.
+  Without it, no earlier version could return after a migration. (for DB-P4)
 - **DB-30** If anything fails after applying began, the run rejects with `MigrationUnconfirmedError`: the database state must be read from the ledger before another run. (for DB-P4, DB-P5)
 - **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies the history in the folder given as its argument, and exits 0 on success and 1 on failure.
   A missing variable or argument is a failure before connecting, and the output names everything that is missing. (for DB-P4, DB-P5)
-- **DB-32** The `migrate` command's output says whether the history was applied, the run was refused (with its reason), failed before applying or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message. (for DB-P2, DB-P5)
+- **DB-32** The `migrate` command's output says whether the history was applied, the database is ahead of it (in a line of its own, with the number of further entries), the run was refused (with its reason), failed before applying or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message. (for DB-P2, DB-P5)
 
 ### The database stub
 
@@ -270,7 +273,7 @@ Paths are relative to `src/`.
 | `migrations/migration.service.ts`           | `MigrationService`: the steps of one run in order, and the command's outcome                                                                                     | SQL: `migrations/target-database.repository.ts`; the driver and Drizzle: `migrations/migrator.client.ts` |
 | `migrations/target-database.repository.ts`  | What the run asks of and sets on the target's session: identity, privilege, lock, ledger                                                                         | What an answer means: `migrations/migration.rules.ts`                                                    |
 | `migrations/migrator.client.ts`             | `MigratorClient`: the dedicated connection, Drizzle's history reader and native migrator                                                                         | Which history or target is acceptable: `migrations/migration.rules.ts`                                   |
-| `migrations/migration.rules.ts`             | Whether a URL, a history, an identity and a ledger are acceptable (DB-21 to DB-23, DB-26, DB-44)                                                                 | The command's variables and lines: `migrations/migrate-command.rules.ts`                                 |
+| `migrations/migration.rules.ts`             | Whether a URL, a history, an identity and a ledger are acceptable (DB-21 to DB-23, DB-26, DB-29, DB-44)                                                          | The command's variables and lines: `migrations/migrate-command.rules.ts`                                 |
 | `migrations/migrate-command.rules.ts`       | The target and folder the command is given, and the one line per outcome (DB-31, DB-32)                                                                          | Applying: `migrations/migration.service.ts`                                                              |
 | `migrations/migration.errors.ts`            | `MigrationRefusedError`, `MigrationUnconfirmedError` and the refusal words                                                                                       | The printed lines: `migrations/migrate-command.rules.ts`                                                 |
 | `migrations/migration.types.ts`             | `MigrationTarget` and `LedgerRow`                                                                                                                                | Connection settings: `migrations/migrator.client.ts`                                                     |
@@ -365,11 +368,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 - **Defect:** the error of a failed statement can hold the private text that a caller stores, for every package that runs SQL. Drizzle writes all parameters into its message, its stack and a list of its own, also when nothing could be sent. The server's error below it can quote a value in its message, a whole row in its detail and a piece of the text in its context. An unconfirmed migration run wraps the same error. The API and the Worker write no such error to their logs. Decides: the tech lead, how. Waits: DB-P2, DB-67.
 - **Defect:** the server writes the same texts to its own log ([PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#open-questions)).
-- **Defect:** the version before cannot be brought back once a migration was applied. Its run finds more migrations in the database than it knows and refuses (DB-26), a failed migration step [stops the rollout](../../../infra/kubernetes/REQUIREMENTS.md#required-behavior) (KUB-17), and so the faulty version keeps running. The [runbook](../../../docs/runbooks/release/roll-back.md#impact) expects the opposite. Recommended, as Flyway does: where both know a migration, it must be the same; the run then changes nothing, succeeds, and says in a line of its own that the database is ahead. The runbook goes on asking a person to confirm that the later migrations only add, because the old version cannot tell. This changes the system's guarantee of an [exact history](../../../docs/system/compatibility-and-delivery.md#schema-changes) first, and KUB-19, which expects the build's own last migration. Decides: the owner approves the changed guarantee. Waits: DB-26, DB-29, DB-32.
-
-### Questions for the owner
-
-One approval is needed: the changed guarantee of an exact history, which is the defect above on bringing the version before back.
 
 ### For the tech lead to find out
 

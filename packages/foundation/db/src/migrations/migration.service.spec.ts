@@ -1,4 +1,3 @@
-import type { Client } from 'pg';
 import { expect, test, vi } from 'vitest';
 
 import {
@@ -6,6 +5,7 @@ import {
   FIXTURE,
   LEDGER,
   TARGET,
+  aheadDatabase,
   answered,
   currentDatabase,
   emptyDatabase,
@@ -14,13 +14,8 @@ import {
   recorded,
 } from '../../test/fixtures/migration-server.js';
 import { must } from '../../test/fixtures/must.js';
-import {
-  spyOnConnect,
-  spyOnEnd,
-  spyOnQuery,
-} from '../../test/fixtures/pg-calls.js';
+import { scriptedTarget } from '../../test/fixtures/migration-target.js';
 import { refusal } from '../../test/fixtures/refusal.js';
-import { scriptedDatabase } from '../testing/index.js';
 import type { ExpectedStatement } from '../testing/index.js';
 import { MigrationUnconfirmedError } from './migration.errors.js';
 import { createMigrationService } from './migration.module.js';
@@ -34,32 +29,16 @@ const ENV = {
   DB_MIGRATE_EXPECTED_ROLE: TARGET.expectedRole,
 };
 
-/**
- * The service over a server that answers only `expected`. `connected` is each client that
- * connected; `reach` rejects a connection instead.
- */
+/** The service over a target that answers only `expected`. */
 async function setup(
   expected: readonly ExpectedStatement[] = [],
   reach = () => Promise.resolve(),
   migrator = new MigratorClient(),
 ) {
-  const { db, statements } = scriptedDatabase(expected);
-  const server = await db.$client.connect();
-  const connected: Client[] = [];
-  const connect = spyOnConnect(function (this: Client) {
-    connected.push(this);
-    return reach();
-  });
-  spyOnQuery(server.query.bind(server));
+  const target = new TargetDatabaseRepository();
   return {
-    MigrationService: new MigrationService(
-      migrator,
-      new TargetDatabaseRepository(),
-    ),
-    statements,
-    connect,
-    connected,
-    end: spyOnEnd(),
+    MigrationService: new MigrationService(migrator, target),
+    ...(await scriptedTarget(expected, reach)),
   };
 }
 
@@ -218,6 +197,35 @@ test('DB-29 a database whose ledger records the whole history is accepted and ta
   expect(end.mock.calls).toHaveLength(1);
 });
 
+test('DB-29 a database that is ahead is accepted, nothing is written and the further entries are counted', async () => {
+  const {
+    MigrationService: migrations,
+    statements,
+    end,
+  } = await setup(aheadDatabase());
+
+  const run = migrations.applyMigrations(TARGET, FIXTURE);
+
+  await expect(run).resolves.toBe(1);
+  expect(
+    statements.filter(({ text }) =>
+      /create (schema|table)|insert into|^begin/i.test(text),
+    ),
+  ).toStrictEqual([]);
+  expect(end.mock.calls).toHaveLength(1);
+});
+
+test('DB-31 DB-32 on a database that is ahead the command succeeds and says so with the number of further entries', async () => {
+  const { MigrationService: migrations } = await setup(aheadDatabase());
+
+  const run = await migrations.migrateFromEnvironment(ENV, FIXTURE);
+
+  expect(run).toStrictEqual({
+    succeeded: true,
+    line: 'The database is ahead of this version by 1 migration(s). Nothing was changed.',
+  });
+});
+
 test('DB-29 DB-32 DB-38 an empty database takes the whole history, which its ledger then records, and no SQL is printed', async () => {
   const printed = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   const {
@@ -308,7 +316,7 @@ test('DB-31 DB-32 the command applies the history to the target its three variab
   const run = await migrations.migrateFromEnvironment(ENV, FIXTURE);
 
   expect(run).toStrictEqual({
-    applied: true,
+    succeeded: true,
     line: 'Database migrations applied.',
   });
   expect(connected).toHaveLength(1);
@@ -332,7 +340,7 @@ test('DB-31 a missing variable fails the command before connecting and is named'
   );
 
   expect(run).toStrictEqual({
-    applied: false,
+    succeeded: false,
     line: 'Migration not started: DB_MIGRATE_EXPECTED_DATABASE, DB_MIGRATE_EXPECTED_ROLE not set.',
   });
   expect(connect.mock.calls).toStrictEqual([]);
@@ -353,7 +361,7 @@ test.each([
     );
 
     expect(run).toStrictEqual({
-      applied: false,
+      succeeded: false,
       line: `Migration not started: migrations folder argument${also} not set.`,
     });
     expect(connect.mock.calls).toStrictEqual([]);
@@ -370,7 +378,7 @@ test('DB-31 DB-32 a failed command says so in one line that carries no URL, cred
   const run = await migrations.migrateFromEnvironment(ENV, FIXTURE);
 
   expect(run).toStrictEqual({
-    applied: false,
+    succeeded: false,
     line: 'Migration failed before applying anything: the database could not be reached, did not answer or refused a check.',
   });
 });
@@ -384,7 +392,7 @@ test('DB-31 DB-32 a refused command says the reason', async () => {
   );
 
   expect(run).toStrictEqual({
-    applied: false,
+    succeeded: false,
     line: 'Migration refused: url-option. Nothing was changed.',
   });
 });

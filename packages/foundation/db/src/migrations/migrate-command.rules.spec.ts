@@ -38,7 +38,7 @@ test.each(ABSENT)(
 
     expect(read).toStrictEqual({
       refused: {
-        applied: false,
+        succeeded: false,
         line: `Migration not started: ${name} not set.`,
       },
     });
@@ -53,7 +53,7 @@ test('DB-31 several missing variables are named together', () => {
 
   expect(read).toStrictEqual({
     refused: {
-      applied: false,
+      succeeded: false,
       line: 'Migration not started: DB_MIGRATE_EXPECTED_DATABASE, DB_MIGRATE_EXPECTED_ROLE not set.',
     },
   });
