@@ -1,6 +1,20 @@
 import type { Tx } from '@offscreen/db';
 import type { Admission } from '@offscreen/image-jobs';
+import type { toModelRoute } from '@offscreen/models/schemas';
 import type { OpenInput, RefusalCode } from '@offscreen/usage/composition';
+
+/** A mode's writer route, as far as a picture's description is paid on it. */
+export type DescribingRoute = Parameters<typeof toModelRoute>[0] & {
+  readonly capMicrousd: {
+    readonly opening: string;
+    readonly continuation: string;
+    readonly illustration?: string | undefined;
+  };
+};
+
+export type DescribingRoutes = Partial<
+  Record<OpenInput['mode'], DescribingRoute | undefined>
+>;
 
 /** Which passage of which story to illustrate, who pays for it, and the price that was seen. */
 export interface IllustrationToOpen {

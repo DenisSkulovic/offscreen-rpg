@@ -4,18 +4,35 @@ import {
   IMAGE_JOB_LIFETIME_MS,
   type ImageJobRecordServices,
 } from '@offscreen/image-jobs';
-import type { FinanceLock, UsageServices } from '@offscreen/usage/composition';
+import type {
+  FinanceLock,
+  OpenInput,
+  UsageServices,
+} from '@offscreen/usage/composition';
 import type { IllustrationRepository } from '../illustration.repository.js';
-import { ILLUSTRATION_CONSUMER, toProgress } from '../illustration.rules.js';
+import {
+  ILLUSTRATION_CONSUMER,
+  toDescriptionAllocation,
+  toProgress,
+} from '../illustration.rules.js';
 import type { Illustration } from '../illustration.schema.js';
 import type {
+  DescribingRoutes,
   IllustrationImage,
   IllustrationOpening,
   IllustrationToOpen,
 } from '../illustration.types.js';
 
 type Jobs = ImageJobRecordServices['imageJobs'];
-type Quote = NonNullable<ReturnType<Jobs['quote']>>;
+
+/** The most a new picture costs, and what is held of it: the image's amount and the description's. */
+interface Price {
+  readonly maximum: bigint;
+  readonly allocations: OpenInput['allocations'];
+}
+
+/** The calls one picture's operation allows (SP-212). */
+const MAX_ATTEMPTS = 4;
 
 /** A passage's illustration and its funded image job: opened, found, read, started again and erased. */
 export class IllustrationRecordsService {
@@ -32,6 +49,7 @@ export class IllustrationRecordsService {
       Jobs,
       'quote' | 'open' | 'read' | 'startPending' | 'queueDisposals'
     >,
+    private readonly routes: DescribingRoutes,
   ) {}
 
   /**
@@ -49,22 +67,20 @@ export class IllustrationRecordsService {
       const { id: illustrationId, jobId } = existing;
       return { illustrationId, jobId, replayed: true };
     }
-    const quoted = this.jobs.quote(mode);
-    if (quoted === undefined) {
+    const price = this.price(mode);
+    if (price === undefined) {
       return { refused: 'no_generator' };
     }
-    if (BigInt(maximum) !== quoted.quoteMicrousd) {
-      return {
-        refused: 'maximum_changed',
-        maximum: String(quoted.quoteMicrousd),
-      };
+    if (BigInt(maximum) !== price.maximum) {
+      return { refused: 'maximum_changed', maximum: String(price.maximum) };
     }
-    return await this.openFunded(tx, financeLock, request, quoted.allocation);
+    return await this.openFunded(tx, financeLock, request, price.allocations);
   }
 
   /**
    * SP-213: what a passage's illustration shows, or what a new one would cost; absent when the mode
-   * has no generator. Who is told of an offer is the caller's to decide.
+   * has no generator, or nothing shows and it has no price. Who is told of an offer is the caller's
+   * to decide.
    */
   async find(
     tx: Tx,
@@ -74,15 +90,19 @@ export class IllustrationRecordsService {
       readonly mode: IllustrationToOpen['mode'];
     },
   ): Promise<Illustration | undefined> {
-    const quoted = this.jobs.quote(at.mode);
-    if (quoted === undefined) {
+    if (this.jobs.quote(at.mode) === undefined) {
       return undefined;
     }
     const latest = await this.records.findLatest(tx, at.storyId, at.passage);
+    const progress = toProgress(latest);
+    if (progress !== undefined) {
+      return progress;
+    }
+    const price = this.price(at.mode);
     return (
-      toProgress(latest) ?? {
+      price && {
         state: latest === undefined ? 'none' : 'failed',
-        maximum: String(quoted.quoteMicrousd),
+        maximum: String(price.maximum),
       }
     );
   }
@@ -136,12 +156,25 @@ export class IllustrationRecordsService {
     await this.jobs.queueDisposals(tx, jobIds);
   }
 
-  /** SP-212: the one funded operation, its job and the illustration record. */
+  /** SP-210: none without a generator or without a description's amount. */
+  private price(mode: IllustrationToOpen['mode']): Price | undefined {
+    const quoted = this.jobs.quote(mode);
+    const description = toDescriptionAllocation(this.routes[mode]);
+    return (
+      quoted &&
+      description && {
+        maximum: quoted.quoteMicrousd + description.maxMicrousd,
+        allocations: [quoted.allocation, description],
+      }
+    );
+  }
+
+  /** SP-212, SP-349: the one funded operation, its job and the illustration record. */
   private async openFunded(
     tx: Tx,
     financeLock: FinanceLock,
     request: IllustrationToOpen,
-    allocation: Quote['allocation'],
+    allocations: Price['allocations'],
   ): Promise<IllustrationOpening> {
     const { storyId, passage, actorId, accountId, mode } = request;
     const illustrationId = randomUUID();
@@ -149,8 +182,8 @@ export class IllustrationRecordsService {
       taskKey: `story-play:illustration:${illustrationId}`,
       mode,
       accountId,
-      allocations: [allocation],
-      maxAttempts: 1,
+      allocations,
+      maxAttempts: MAX_ATTEMPTS,
       // The job's own lifetime (IMJ-89).
       deadline: new Date(
         this.records.now().getTime() + IMAGE_JOB_LIFETIME_MS,

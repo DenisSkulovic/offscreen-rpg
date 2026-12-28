@@ -1,11 +1,23 @@
 import { fitPrompt } from '@offscreen/images';
 import type { ImageJobConsumer } from '@offscreen/image-jobs';
+import { toModelRoute } from '@offscreen/models/schemas';
 import type { Illustration } from './illustration.schema.js';
+import type { DescribingRoute } from './illustration.types.js';
 
 /** The key under which these image jobs are opened and listed (IMJ-1, IMJ-64). */
 export const ILLUSTRATION_CONSUMER = 'story-illustration';
 
 const PROMPT_PREFIX = 'Illustration of this story passage: ';
+
+/** The amount of a description on the mode's writer route; none without a cap above zero (SP-211, SP-349). */
+export function toDescriptionAllocation(route: DescribingRoute | undefined) {
+  const cap = BigInt(route?.capMicrousd.illustration ?? '0');
+  if (route === undefined || cap === 0n) {
+    return undefined;
+  }
+  const { source, provider, item } = toModelRoute(route);
+  return { source, provider, item, maxMicrousd: cap };
+}
 
 /** How an image job ended, as its consumer is told. */
 export type JobOutcome = Parameters<ImageJobConsumer['finish']>[2];
