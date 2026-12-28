@@ -567,7 +567,6 @@ Stored texts are the text store's, not Story Play's rows: a repository keeps a t
 These have five or six constructor dependencies:
 
 - `StoryAccessService`: Six: `db` opens the transactions, `stories`, `members`, `captures` and `receipts` are what Stories says of a story, and `settings` is what Story Play recorded of it at its start; every other service asks about a story here.
-- `AttemptService`: Five: `records`, `spending`, `access` and `host` are the attempt's row, its money, its story and its readers, and `texts` says whether the story is erased, after which no attempt goes on or seals.
 - `StepAdmissionService`: Five: `access` locks and reads the story, `records` writes the step and its attempt, `turns`, of Agents, opens the turn the attempt's row refers to, which belongs to admission, `spending` sets the cost aside, and `settings` are the policy and routes.
 - `StoryCommandService`: Five: Stories creates the story from a profile pin that Storyteller finds (`creation`, `profiles`); `spending`, `steps` and `host` are the transaction, the step and the launch every command ends in.
 - `WritePassageService`: Five: `attempts` begins, reads and fails, `briefing` says what the Storyteller is told, `toolCalls` describes its tools, `modelStep` refuses a mode this Worker has no route for, and `publication` publishes.
