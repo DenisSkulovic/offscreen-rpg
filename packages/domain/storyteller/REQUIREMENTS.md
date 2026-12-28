@@ -99,7 +99,7 @@ The package reads no environment.
 ### What the Storyteller is told
 
 Constrained by [a profile and a story's direction](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction). Story Play decides what of a story goes in ([SP-53](../story-play/REQUIREMENTS.md)).
-A step is the Storyteller's work toward one passage, the direction is the Story Prompt, and the limits say how much the step may do.
+A step is the Storyteller's work toward one passage or, once it is built, toward a setup, the direction is the Story Prompt, and the limits say how much the step may do.
 
 - **STL-6** The `instructions` of a step are the fixed text and then the Storyteller's instructions; its first message is the direction, for a continuation the last passage and the chosen option, the task, the documents at hand with path and text, the names of the reference Libraries and the limits.
   Each is given word for word, and nothing else is. (for STL-P1)
