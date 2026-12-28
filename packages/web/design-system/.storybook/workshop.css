@@ -3,3 +3,4 @@
 @import '../src/styles/theme.css';
 @source '../src';
 @source '../stories';
+@source '../../document-viewer/src';

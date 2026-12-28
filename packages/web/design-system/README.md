@@ -63,6 +63,8 @@ pnpm test:integration --filter=@offscreen/design-system       # browser tests an
 pnpm --filter @offscreen/design-system screenshots:update # remake those screenshots after an intended visual change
 ```
 
+The workshop also shows a document in [Document Viewer](../document-viewer/REQUIREMENTS.md) (`stories/document-viewer.stories.tsx`, `test/browser/document-viewer.integration.tsx`). The viewer is another package: its look, lists and direction need a real browser and committed pictures, and this is the one place that has both. It is a development dependency only; no source of this package imports it (DS-39).
+
 `test:integration` needs Chromium once: `pnpm --filter @offscreen/design-system exec playwright install chromium`. Screenshots are compared only with `DS_VISUAL=1` and inside the pinned `mcr.microsoft.com/playwright:v1.65.2-noble` image, because font rendering differs between machines; CI runs the same image. Review changed screenshots in the diff like any other change.
 
 ## Display settings interface
