@@ -2,7 +2,7 @@
 // (IMJ-69). The job's rules are its services'; this file holds none.
 import { Context } from '@temporalio/activity';
 import type { ImageJobServices } from '../image-jobs.module.js';
-import type { ImageJobEnd, ImageJobStep } from '../images/image-job.types.js';
+import type { ImageJobEnd, ImageJobStep } from '../image-job.types.js';
 
 interface Job {
   readonly jobId: string;

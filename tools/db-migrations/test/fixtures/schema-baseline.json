@@ -3514,11 +3514,23 @@
         }
       },
       "indexes": {
-        "story_member_user_id_story_id_idx": {
-          "name": "story_member_user_id_story_id_idx",
+        "story_member_user_id_can_read_created_at_story_id_idx": {
+          "name": "story_member_user_id_can_read_created_at_story_id_idx",
           "columns": [
             {
               "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "can_read",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

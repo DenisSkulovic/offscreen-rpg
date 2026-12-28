@@ -6,12 +6,12 @@ import type {
   Outcome,
   UsageServices,
 } from '@offscreen/usage/composition';
-import type { ImageJobFailure } from '../db/image-job-failure.types.js';
+import type { ImageJobFailure } from './db/image-job-failure.types.js';
 import {
   toReservationOutcome,
   toSettlementWarning,
   toStatedOutcome,
-} from '../money/attempt-outcome.rules.js';
+} from './money/attempt-outcome.rules.js';
 import { assertHooks } from './image-job-composition.rules.js';
 import {
   imageJobAllocation,
@@ -38,7 +38,7 @@ import { JobNoticeState } from './job-notice.state.js';
  * it, the job's money in Usage and how a job ends without an image: the attempt is settled or
  * released first, then the job and its operation close, then the consumer is told (IMJ-47).
  */
-export class ImageJobService {
+export class ImageJobTransactionService {
   constructor(
     private readonly db: Db,
     private readonly usage: Pick<

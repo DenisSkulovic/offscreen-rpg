@@ -14,8 +14,8 @@ import {
   createImageJobServices,
   createStoredImageServices,
 } from '../../src/index.js';
-import { imageJobAllocation } from '../../src/images/image-job-policy.rules.js';
-import { ImageJobRepository } from '../../src/images/image-job.repository.js';
+import { imageJobAllocation } from '../../src/image-job-policy.rules.js';
+import { ImageJobRepository } from '../../src/image-job.repository.js';
 import { openFunded } from '../fixtures/funded.js';
 import {
   consumerOf,
