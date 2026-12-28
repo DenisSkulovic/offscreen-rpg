@@ -137,6 +137,7 @@ export function arrange(
       service,
       () => new Date(AT.getTime() + fake.requests.length * msPerRequest),
       { warn: (...entry: readonly unknown[]) => void warnings.push(entry) },
+      client,
     ] as const,
     statements,
     warnings,
@@ -163,4 +164,12 @@ export function completedCheckout(): Parameters<typeof arrange> {
     ['/v1/subscriptions/'],
     fake,
   ];
+}
+
+/** A checkout in flight whose session Stripe never answers for, in an account that is a member. */
+export function unansweredSettling(): Parameters<typeof arrange> {
+  const fake = new FakeStripe();
+  fake.hold('/v1/checkout/sessions');
+  const reads = makeReads(null, makeOpen());
+  return [[...reads, ticket, synced, ...MEMBER_ROWS], [], fake];
 }

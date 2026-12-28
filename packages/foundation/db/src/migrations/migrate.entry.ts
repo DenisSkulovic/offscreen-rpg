@@ -4,8 +4,8 @@ import { createMigrationService } from './migration.module.js';
 createMigrationService()
   .migrateFromEnvironment(process.env, process.argv[2])
   .then(
-    ({ applied, line }) => {
-      if (applied) {
+    ({ succeeded, line }) => {
+      if (succeeded) {
         console.log(line);
         return;
       }

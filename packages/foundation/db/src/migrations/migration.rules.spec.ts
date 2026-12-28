@@ -1,11 +1,11 @@
 import type { MigrationMeta } from 'drizzle-orm/migrator';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { refusal } from '../../test/fixtures/refusal.js';
 import {
   assertAllowedUrl,
   assertExpectedIdentity,
-  assertLedgerPrefix,
+  countEntriesAhead,
   assertOrderedHistory,
 } from './migration.rules.js';
 
@@ -125,15 +125,47 @@ test.each([
 ])('DB-26 a $name exact prefix of the history is accepted', ({ ledger }) => {
   const history = [makeEntry(1), makeEntry(2)];
 
-  const checking = () => {
-    assertLedgerPrefix(history, ledger);
-  };
+  const check = vi.fn(countEntriesAhead);
 
-  expect(checking).not.toThrow();
+  check(history, ledger);
+
+  expect(check).toHaveReturnedWith(0);
 });
 
 test.each([
-  { name: 'longer than the history', ledger: [FIRST, SECOND, FIRST], at: 2 },
+  { name: 'one entry', further: [{ hash: 'hash-3', created_at: '3' }], by: 1 },
+  {
+    name: 'two entries',
+    further: [
+      { hash: 'hash-3', created_at: '3' },
+      { hash: 'hash-4', created_at: '4' },
+    ],
+    by: 2,
+  },
+])(
+  'DB-29 a ledger holding the whole history and then $name is ahead by $by',
+  ({ further, by }) => {
+    const history = [makeEntry(1), makeEntry(2)];
+
+    const check = vi.fn(countEntriesAhead);
+
+    check(history, [FIRST, SECOND, ...further]);
+
+    expect(check).toHaveReturnedWith(by);
+  },
+);
+
+test.each([
+  {
+    name: 'longer than a history it differs from',
+    ledger: [FIRST, { ...SECOND, hash: 'x' }, SECOND],
+    at: 1,
+  },
+  {
+    name: 'longer, with a gap where the history has its second entry',
+    ledger: [FIRST, { hash: 'hash-3', created_at: '3' }, SECOND],
+    at: 1,
+  },
   { name: 'of another hash', ledger: [{ ...FIRST, hash: 'x' }], at: 0 },
   {
     name: 'without a timestamp',
@@ -145,8 +177,16 @@ test.each([
   const history = [makeEntry(1), makeEntry(2)];
 
   const checking = () => {
-    assertLedgerPrefix(history, ledger);
+    countEntriesAhead(history, ledger);
   };
 
   expect(checking).toThrow(refusal('ledger-mismatch', at));
+});
+
+test('DB-26 a ledger with entries is refused when the history has none', () => {
+  const checking = () => {
+    countEntriesAhead([], [FIRST]);
+  };
+
+  expect(checking).toThrow(refusal('ledger-mismatch', 0));
 });

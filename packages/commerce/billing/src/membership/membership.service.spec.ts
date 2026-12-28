@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   CUSTOMER,
   inFlight,
@@ -31,6 +31,7 @@ import {
   refused,
   arrange,
   completedCheckout,
+  unansweredSettling,
   SUBSCRIPTIONS,
   soldElsewhere,
 } from '../../test/fixtures/membership-cases.js';
@@ -163,6 +164,22 @@ test.each([
     expect(requests()).toStrictEqual([...asked, 'GET /v1/subscriptions']);
   },
 );
+
+test('BIL-176 BIL-178 a settling without an answer is given up after 5 seconds, and the subscriptions are listed all the same', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const { membershipService, requests } = setup(...unansweredSettling());
+  const asked = 'GET /v1/checkout/sessions/cs_gone';
+
+  const view = membershipService.refreshAccount(USER);
+  view.catch(() => undefined);
+  await vi.advanceTimersByTimeAsync(4999);
+  const before = requests();
+  await vi.advanceTimersByTimeAsync(1);
+
+  expect(before).toStrictEqual([asked]);
+  expect(requests()).toStrictEqual([asked, 'GET /v1/subscriptions']);
+  await expect(view).resolves.toStrictEqual(MEMBER_VIEW);
+});
 
 test('BIL-111 BIL-112 when Stripe does not give the subscriptions, the stored view is returned as unconfirmed and the code logged', async () => {
   const { membershipService, warnings } = setup(
