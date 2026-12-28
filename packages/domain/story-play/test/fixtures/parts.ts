@@ -15,7 +15,9 @@ import { StoryHostClient } from '../../src/story/story-host.client.js';
 import { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import { PublicationService } from '../../src/writing/publication/publication.service.js';
 import { SubmissionCheckService } from '../../src/writing/publication/submission-check.service.js';
-import { ToolCallRepository } from '../../src/writing/turn/tool-calls/tool-call.repository.js';
+import { ToolCallRunService } from '../../src/tool-calls/tool-call-run.service.js';
+import { ToolCallRepository } from '../../src/tool-calls/tool-call.repository.js';
+import { TurnRecordService } from '../../src/tool-calls/turn-record.service.js';
 import { WorkspaceRepository } from '../../src/writing/turn/workspace/workspace.repository.js';
 import { WorkspaceService } from '../../src/writing/turn/workspace/workspace.service.js';
 
@@ -44,9 +46,19 @@ export function partsOf(config: StoryPlayConfig) {
     access,
     new StoryHostClient(config, []),
   );
+  const calls = new ToolCallRepository(db);
+  const turns = new TurnRecordService(calls);
+  /** Nobody is told of a recorded call here. */
+  const runs = new ToolCallRunService(db, calls, texts, {
+    lock: async (tx, storyId) => {
+      await access.lockStory(tx, storyId);
+    },
+    callRecorded: () => Promise.resolve(),
+  });
   const records = new PublicationRepository(db, clock);
   const workspace = new WorkspaceService(
     new WorkspaceRepository(db),
+    turns,
     texts,
     access,
   );
@@ -71,7 +83,9 @@ export function partsOf(config: StoryPlayConfig) {
     access,
     attempts,
     publication,
-    calls: new ToolCallRepository(db),
+    calls,
+    turns,
+    runs,
     workspace,
   };
 }

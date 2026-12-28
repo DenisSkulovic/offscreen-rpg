@@ -7,14 +7,19 @@ import {
   bindLocalTool,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
-import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
+import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { FileRead, ToolScope } from '../../../tools/story-tool.types.js';
-import type { CallRecord, ToolCallRepository } from './tool-call.repository.js';
-import { digestCall } from './tool-call.rules.js';
+import { ToolCallRunService } from '../../../tool-calls/tool-call-run.service.js';
+import type {
+  CallRecord,
+  ToolCallRepository,
+} from '../../../tool-calls/tool-call.repository.js';
+import { digestCall } from '../../../tool-calls/tool-call.rules.js';
+import { TurnRecordService } from '../../../tool-calls/turn-record.service.js';
 import { ToolCallService, type ToolCallInput } from './tool-call.service.js';
 
 const texts = createTextStore();
@@ -106,6 +111,7 @@ function serviceOver(given: Case = {}) {
   const found = [...(given.rows ?? [])];
   const records: Pick<ToolCallRepository, keyof ToolCallRepository> = {
     find: () => Promise.resolve(found.shift()),
+    saveTurn: () => assert.fail('no turn is opened'),
     saveNotInvoked: (_scope, calls) =>
       Promise.resolve(void unrun.push(...calls)),
     save: (_tx, record) => {
@@ -182,37 +188,36 @@ function serviceOver(given: Case = {}) {
           ]),
       },
     ],
-    records,
-    {
-      prepareText: (content: string) => texts.prepareText(content),
-      isScopeErased: () => {
-        done.push('erased?');
-        return Promise.resolve(given.erased ?? false);
+    new ToolCallRunService(
+      db,
+      records,
+      {
+        prepareText: (content: string) => texts.prepareText(content),
+        isScopeErased: () => {
+          done.push('erased?');
+          return Promise.resolve(given.erased ?? false);
+        },
+        putText: () => {
+          done.push('text');
+          return Promise.resolve('result-text');
+        },
+        readText: () => Promise.resolve(given.stored),
       },
-      putText: () => {
-        done.push('text');
-        return Promise.resolve('result-text');
+      {
+        lock: (_tx, storyId) =>
+          Promise.resolve(void done.push(`lock ${storyId}`)),
+        callRecorded: (storyId) =>
+          Promise.resolve(void done.push(`announce ${storyId}`)),
       },
-      readText: () => Promise.resolve(given.stored),
-    },
-    {
-      inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
-      lockStory: (_tx, storyId) => {
-        done.push(`lock ${storyId}`);
-        return Promise.resolve(undefined);
-      },
-    },
-    {
-      announceSilently: (storyId: string) =>
-        Promise.resolve(void done.push(`announce ${storyId}`)),
-    },
+    ),
+    new TurnRecordService(records),
     {
       readOwned: (execution, mode) => {
         read.push([execution, mode]);
         return Promise.resolve(attempt);
       },
       hasSealed: () => Promise.resolve(given.sealed ?? false),
-      stopIfWithdrawn: (_attempt, cancellation) => {
+      stopIfWithdrawn: (_attempt, cancellation: AttemptCancellation) => {
         asked.push(ran);
         done.push('permission?');
         if (given.withdrawn === true) {
