@@ -1,6 +1,5 @@
 // What a process of the stack that did not start says about itself: the only evidence left of a run
-// whose machine is gone (issue 156).
-import assert from 'node:assert/strict';
+// whose machine is gone.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,14 +30,8 @@ function managed(spec: Partial<ProcessSpec> & { readonly script?: string }) {
   return { app, log: join(dir, 'app.log') };
 }
 
-async function failureOf(app: ManagedProcess): Promise<string> {
-  try {
-    await app.start();
-  } catch (error) {
-    assert.ok(error instanceof Error);
-    return error.message;
-  }
-  assert.fail('the process started');
+function failureOf(app: ManagedProcess): Promise<string> {
+  return app.start().then(() => 'it started', String);
 }
 
 test('a process that ends says its exit code and the last 40 lines of its log', async () => {
@@ -52,6 +45,17 @@ test('a process that ends says its exit code and the last 40 lines of its log', 
   expect(lines).toContain('line 21');
   expect(lines).toContain('line 60');
   expect(lines).not.toContain('line 20');
+});
+
+test('a very long line of the log is cut at its front, and what follows it stays', async () => {
+  const { app } = managed({
+    script: `console.log('x'.repeat(50_000)); console.log('the reason'); process.exitCode = 1;`,
+  });
+
+  const message = await failureOf(app);
+
+  expect(message.split('\n')).toContain('the reason');
+  expect(message.length).toBeLessThan(10_000);
 });
 
 test('a process ended by a signal says which', async () => {
