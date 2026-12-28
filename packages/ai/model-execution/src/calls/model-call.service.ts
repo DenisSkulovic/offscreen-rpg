@@ -1,27 +1,35 @@
 import { randomUUID } from 'node:crypto';
-import type { Db, Executor, Tx } from '@offscreen/db';
+import type { Db, Executor } from '@offscreen/db';
 import type {
   StepObservation,
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
 import type { PreparedWire, StepOutcome } from '@offscreen/models/execution';
-import type { TextStoreService } from '@offscreen/text-versioning/store';
+import type {
+  PreparedText,
+  TextStoreService,
+} from '@offscreen/text-versioning/store';
 import type { CallBudgetService } from './budget/call-budget.service.js';
 import {
   readAttemptNumber,
   digestBytes,
   isPastCutoff,
   isSendable,
+  isUnsent,
   toReservationKey,
   toAuthorizationRefusal,
+  toInputRefusalLog,
 } from './record/call.rules.js';
 import { CallTraceState } from './record/call-trace.state.js';
-import { ScopeErased, ScopeMismatch } from './record/model-call.errors.js';
+import {
+  ModelCallUnacknowledged,
+  ScopeErased,
+  ScopeMismatch,
+} from './record/model-call.errors.js';
 import type { ModelCallRepository } from './record/model-call.repository.js';
 import type {
   AuthorizedCall,
   Call,
-  Closing,
   ModelCallInput,
   ModelCallResult,
   Row,
@@ -33,7 +41,6 @@ import { EarlyEffectsState } from './early-effects.state.js';
 import {
   isAcceptable,
   toSettledResult,
-  type Closed,
   type Settled,
 } from './settlement.rules.js';
 import { toCallInput, toCallObservation } from './step.mapper.js';
@@ -108,11 +115,22 @@ export class ModelCallService {
     input: ModelCallInput,
     trace: CallTraceState,
   ): Promise<ModelCallResult> {
-    const row = await this.findOrRecord(input);
-    if (row === 'erased') {
+    const found = await this.findOrRecord(input);
+    if (found === 'erased') {
       // The input could not be stored, so the call is not sent (MEX-60).
       return { kind: 'failed', reason: 'cancelled' };
     }
+    if (found === 'deadline') {
+      return { kind: 'failed', reason: 'deadline' };
+    }
+    const refusal = await this.refuseOtherInput(input, found);
+    if (refusal !== undefined) {
+      return refusal;
+    }
+    const row =
+      found.state === 'released'
+        ? await this.resetForRetry(input, found)
+        : found;
     if (row === 'deadline') {
       return { kind: 'failed', reason: 'deadline' };
     }
@@ -124,7 +142,7 @@ export class ModelCallService {
   }
 
   /**
-   * The row to run: recorded first, or reset for another try of a call proven unsent (MEX-62).
+   * The call's row, recorded first when there is none.
    * None when the call was never recorded and its cutoff has passed, or its input cannot be stored.
    */
   private async findOrRecord(
@@ -140,7 +158,35 @@ export class ModelCallService {
       // Another run bound the operation to its scope after the first check (MEX-3).
       throw new ScopeMismatch(input.operationId);
     }
-    return row.state === 'released' ? this.resetForRetry(input, row) : row;
+    return row;
+  }
+
+  /**
+   * MEX-206: what is still to be sent is the input the call recorded, whoever recorded it. Refused
+   * before any write or Usage call; a row's recorded text never changes.
+   */
+  private async refuseOtherInput(
+    input: ModelCallInput,
+    row: Row,
+  ): Promise<ModelCallResult | undefined> {
+    if (!isUnsent(row)) {
+      return undefined;
+    }
+    const recorded = await this.texts.readText(
+      this.db,
+      input.scope.id,
+      row.inputTextId,
+    );
+    if (
+      recorded === input.inputText ||
+      // Nothing is left to compare; the authorization refuses the erased call (MEX-207).
+      (recorded === undefined &&
+        (await this.texts.isScopeErased(this.db, input.scope.id)))
+    ) {
+      return undefined;
+    }
+    console.error(toInputRefusalLog(input, recorded));
+    return { kind: 'failed', reason: 'model_failure' };
   }
 
   /** Fixes the deadline and durably records the exact input; a call whose input is not stored is not sent (MEX-2, MEX-60). */
@@ -160,7 +206,11 @@ export class ModelCallService {
 
   private async insert(input: ModelCallInput): Promise<void> {
     const prepared = await this.texts.prepareText(input.inputText);
-    await this.db.transaction(async (tx) => {
+    await this.acknowledge('the record', () => this.write(input, prepared));
+  }
+
+  private write(input: ModelCallInput, prepared: PreparedText): Promise<void> {
+    return this.db.transaction(async (tx) => {
       await input.scope.lock(tx);
       await this.rows.lockOperation(tx, input.operationId);
       await this.requireScope(tx, input);
@@ -190,11 +240,28 @@ export class ModelCallService {
     input: ModelCallInput,
     row: Row,
   ): Promise<Row | 'deadline'> {
-    const reset = await this.rows.resetReleased(
-      row.id,
-      toReservationKey(row.id, readAttemptNumber(row.reservationKey) + 1),
+    const reset = await this.acknowledge('the retry', () =>
+      this.rows.resetReleased(
+        row.id,
+        toReservationKey(row.id, readAttemptNumber(row.reservationKey) + 1),
+      ),
     );
     return reset ?? this.readRecorded(input);
+  }
+
+  /** A write of the record that fails or is not acknowledged asks for a rerun (MEX-20). */
+  private async acknowledge<T>(
+    what: string,
+    write: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await write();
+    } catch (error) {
+      if (error instanceof ScopeErased || error instanceof ScopeMismatch) {
+        throw error;
+      }
+      throw new ModelCallUnacknowledged(what, error);
+    }
   }
 
   /** The stored row; one erased with its scope since then ends the call as its cutoff does. */
@@ -356,32 +423,20 @@ export class ModelCallService {
     return settled;
   }
 
-  /** B: settles the sent call and accepts its result with the settlement; a refusal of Usage leaves it open (MEX-16, MEX-73). */
+  /** MEX-16, MEX-70: settles the sent call and keeps its result when it may be kept. */
   private async settle(call: AuthorizedCall, sent: SentCall): Promise<Settled> {
     const { outcome, charge, cancelled } = sent;
-    const { input, row, usageAttemptId } = call;
+    const { row } = call;
     const resultText = JSON.stringify(outcome.result);
     const prepared = isAcceptable(outcome, cancelled)
       ? await this.texts.prepareText(resultText)
       : undefined;
     const evidence = { ...outcome.evidence, cleanup: outcome.cleanup };
-    const done = await this.budget.commitWhenFree(
-      'the settlement',
-      async (tx, fin) => {
-        await input.scope.lock(tx);
-        // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-70).
-        const stopped =
-          (await this.texts.isScopeErased(tx, input.scope.id)) ||
-          !(await input.admit(tx));
-        const settled = await this.budget.settle(tx, fin, {
-          attemptId: usageAttemptId,
-          outcome: charge,
-        });
-        return settled.kind === 'settled'
-          ? this.closeRow(tx, call, { evidence, stopped, prepared })
-          : ({ kind: 'usage-refused' } as const);
-      },
-    );
+    const done = await this.budget.settleSent(call, {
+      charge,
+      evidence,
+      prepared,
+    });
     return toSettledResult(done, {
       outcome,
       cancelled,
@@ -389,39 +444,6 @@ export class ModelCallService {
       callId: row.id,
       resultText,
     });
-  }
-
-  /**
-   * MEX-16, MEX-70: the row's final state, with the result when it is kept. When another run closed
-   * the row first, a kept result has to be read back (`changed`).
-   */
-  private async closeRow(
-    tx: Tx,
-    { input, row }: Call,
-    closing: Closing,
-  ): Promise<Closed> {
-    const { evidence, stopped, prepared } = closing;
-    if (prepared === undefined || stopped) {
-      await this.rows.moveState(tx, row, 'authorized', {
-        state: 'settled',
-        evidence,
-      });
-      return { kind: stopped ? 'stopped' : 'settled' };
-    }
-    const resultTextId = await this.texts.putText(tx, input.scope.id, prepared);
-    if (resultTextId === undefined) {
-      // Not expected: `stopped` read the scope under the same lock.
-      throw new ScopeErased(input.scope.id);
-    }
-    const moved = await this.rows.moveState(tx, row, 'authorized', {
-      state: 'accepted',
-      resultTextId,
-      resultDigest: prepared.digest,
-      evidence,
-    });
-    return moved
-      ? { kind: 'accepted', digest: prepared.digest }
-      : { kind: 'changed' };
   }
 
   /** The committed result of the call, only while its text is present and not erased (MEX-74). */

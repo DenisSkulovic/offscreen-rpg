@@ -103,14 +103,6 @@ export class CheckoutService {
     return await this.records.findInFlight(this.db, userId, 'checkout');
   }
 
-  async listPending(limit: number): Promise<readonly Operation[]> {
-    return await this.records.listPending(this.db, limit);
-  }
-
-  async listExpiredCheckouts(limit: number): Promise<readonly Operation[]> {
-    return await this.records.listExpiredCheckouts(this.db, limit);
-  }
-
   /** The account's one Customer, created with only our user id when it has none (BIL-3, BIL-44, BIL-150). */
   async ensureCustomer(userId: string): Promise<CustomerResult> {
     const mapped = await this.findCustomerId(userId);
@@ -175,28 +167,6 @@ export class CheckoutService {
     }
   }
 
-  /** Asks Stripe whether an open session is complete, expired or still open (BIL-68 to BIL-71, BIL-138, BIL-146). */
-  async resolveSession(
-    operation: Operation,
-  ): Promise<CheckoutResult | ExpiredSession> {
-    let session: Stripe.Checkout.Session;
-    try {
-      session = await this.stripe.readCheckoutSession(
-        operation.stripeObjectId ?? '',
-      );
-    } catch (error) {
-      if (isMissing(error)) {
-        await this.records.setState(this.db, operation.id, {
-          state: 'expired',
-        });
-        return { kind: 'expired' };
-      }
-      return toFailure(error);
-    }
-    const { state } = await this.applySession(session);
-    return resolvedSession(state, session.url);
-  }
-
   /** What a Checkout Session read from Stripe does to its operation in flight (BIL-20, BIL-68, BIL-91, BIL-92, BIL-146). */
   async applySession(
     session: Stripe.Checkout.Session,
@@ -217,6 +187,28 @@ export class CheckoutService {
         ? 'synced'
         : await this.projection.syncSubscription(subscriptionId);
     return { state, outcome };
+  }
+
+  /** Asks Stripe whether an open session is complete, expired or still open (BIL-68 to BIL-71, BIL-138, BIL-146). */
+  private async resolveSession(
+    operation: Operation,
+  ): Promise<CheckoutResult | ExpiredSession> {
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await this.stripe.readCheckoutSession(
+        operation.stripeObjectId ?? '',
+      );
+    } catch (error) {
+      if (isMissing(error)) {
+        await this.records.setState(this.db, operation.id, {
+          state: 'expired',
+        });
+        return { kind: 'expired' };
+      }
+      return toFailure(error);
+    }
+    const { state } = await this.applySession(session);
+    return resolvedSession(state, session.url);
   }
 
   /** Under the account lock: the one in flight, else a new one unless none is needed (BIL-7, BIL-45, BIL-55). */

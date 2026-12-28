@@ -58,6 +58,7 @@ test('AGT-96 a refusal Agents itself gives says what to do', () => {
     'invalid-input',
     'input-too-large',
     'unknown-tool',
+    'tool-not-offered',
     'too-many-calls',
     'tool-limit',
     'file-not-found',

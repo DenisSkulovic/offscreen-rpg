@@ -16,7 +16,7 @@ export type EventErrorDecision =
   | { readonly kind: 'retry' | 'failed'; readonly code: string };
 
 /** An event is attempted at most this many times before it is left for an operator (BIL-88, BIL-89). */
-export const MAX_ATTEMPTS = 10;
+export const MAX_ATTEMPTS = 900;
 
 /** The id of the object an event is about, when its payload names one (BIL-79). */
 export function findObjectId(object: unknown): string | undefined {
@@ -46,6 +46,18 @@ export function eventObject({
     return { kind: 'subscription', id };
   }
   return type.startsWith('invoice.') ? { kind: 'invoice', id } : undefined;
+}
+
+/** Whether a delivered event is of a type that changes anything (BIL-15, BIL-160). */
+export function isApplied({
+  type,
+  data,
+}: {
+  readonly type: string;
+  readonly data: { readonly object: unknown };
+}): boolean {
+  const objectId = findObjectId(data.object) ?? null;
+  return eventObject({ type, objectId }) !== undefined;
 }
 
 /** What an error while handling an event's `attempts`-th attempt means for it (BIL-84, BIL-86, BIL-88). */

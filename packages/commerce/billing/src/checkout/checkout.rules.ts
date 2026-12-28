@@ -135,3 +135,16 @@ export function resolvedSession(
     ? { kind: 'expired' }
     : { kind: 'redirect', url: url ?? '' };
 }
+
+/** The code of a checkout that could not be settled, or `undefined` when it was (BIL-111). */
+export function checkoutFailure(
+  result: CheckoutResult | 'settled',
+): string | undefined {
+  if (result === 'settled') {
+    return undefined;
+  }
+  if (result.kind === 'failed') {
+    return result.code;
+  }
+  return result.kind === 'retry_later' ? result.kind : undefined;
+}

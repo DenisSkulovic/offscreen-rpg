@@ -39,6 +39,7 @@ export const SCOPE = '00000000-0000-4000-8000-0000000000b1';
 export const CALL_ID = '00000000-0000-4000-8000-0000000000c1';
 export const ATTEMPT = '00000000-0000-4000-8000-0000000000d1';
 export const RESULT_TEXT = '00000000-0000-4000-8000-0000000000e1';
+export const INPUT_TEXT_ID = '00000000-0000-4000-8000-0000000000f1';
 export const NOW = new Date('2026-12-20T10:00:00.000Z');
 export const LATER = new Date(NOW.getTime() + 60_000);
 
@@ -50,7 +51,7 @@ export function callRow(over: Partial<Row> = {}): Row {
     ordinal: 1,
     scopeId: SCOPE,
     deadline: LATER.toISOString(),
-    inputTextId: '00000000-0000-4000-8000-0000000000f1',
+    inputTextId: INPUT_TEXT_ID,
     reservationKey: `model-call/${CALL_ID}/1`,
     usageAttemptId: null,
     state: 'recorded',
@@ -69,6 +70,8 @@ export interface World {
   /** Rows of the operation's calls for the recovery read. */
   calls: Row[];
   erased: boolean;
+  /** The stored input text of the call, as `resultText`; a scenario records its input's by default. */
+  inputText: { text: string; erased?: boolean } | undefined;
   /** The stored result text, as a chain row of the scope; absent means missing. */
   resultText: { text: string; erased?: boolean } | undefined;
   /** The attempts Usage holds; without it, what each call's own state says of its attempt. */
@@ -87,18 +90,19 @@ export const newWorld = (over: Partial<World> = {}): World => ({
   row: undefined,
   calls: [],
   erased: false,
+  inputText: undefined,
   resultText: undefined,
   updateMoves: true,
   failing: new Map(),
   ...over,
 });
 
-async function chainRow(text: string, erased: boolean) {
+async function chainRow(id: string, text: string, erased = false) {
   const prepared = await textStore.prepareText(text);
   const frame = prepared.full;
   return {
-    target: RESULT_TEXT,
-    id: RESULT_TEXT,
+    target: id,
+    id,
     digest: prepared.digest,
     base_id: null,
     encoding: frame?.encoding ?? 'raw',
@@ -118,25 +122,25 @@ const stored = (row: Row): Record<string, unknown> =>
     ]),
   );
 
-/** The scope the texts live in, and the stored result text when the test holds one. */
+/** The scope the texts live in, and the stored input and result texts when the test holds them. */
 function scopeTexts(
   world: World,
-  chain: Awaited<ReturnType<typeof chainRow>> | undefined,
+  chains: readonly Awaited<ReturnType<typeof chainRow>>[],
 ): ExpectedStatement[] {
   return [
     { statement: 'INSERT INTO text_scope', values: [SCOPE], optional: true },
     {
       statement: 'FROM text_scope WHERE id = $1',
       values: [SCOPE],
-      answer: [{ erased: world.erased }],
+      answer: () => [{ erased: world.erased }],
       optional: !world.erased,
     },
-    {
+    ...[INPUT_TEXT_ID, RESULT_TEXT].map((id) => ({
       statement: 'WITH RECURSIVE chain AS (',
-      values: [SCOPE, [RESULT_TEXT]],
-      answer: chain === undefined ? [] : [chain],
+      values: [SCOPE, [id]],
+      answer: chains.filter((chain) => chain.id === id),
       optional: true,
-    },
+    })),
     { statement: 'insert into "stored_text"', values: [SCOPE], optional: true },
   ];
 }
@@ -229,10 +233,15 @@ export function scopeOf(events: Events, id = SCOPE): CallScope {
 }
 
 export async function scriptedWorld(world: World, events: Events = []) {
-  const chain =
-    world.resultText === undefined
-      ? undefined
-      : await chainRow(world.resultText.text, world.resultText.erased ?? false);
+  const texts = [
+    [INPUT_TEXT_ID, world.inputText],
+    [RESULT_TEXT, world.resultText],
+  ] as const;
+  const chains = await Promise.all(
+    texts.flatMap(([id, held]) =>
+      held === undefined ? [] : [chainRow(id, held.text, held.erased)],
+    ),
+  );
   return scriptedDatabase([
     ...[...world.failing].map(([statement, answer]) => ({ statement, answer })),
     {
@@ -240,7 +249,7 @@ export async function scriptedWorld(world: World, events: Events = []) {
       values: [OPERATION],
       optional: true,
     },
-    ...scopeTexts(world, chain),
+    ...scopeTexts(world, chains),
     ...storedCalls(world, events),
   ]);
 }
@@ -463,7 +472,11 @@ export interface Options {
 /** One test's database, Usage, invoker and input. */
 export async function scenario(options: Options = {}) {
   const events: string[] = [];
-  const world = newWorld(options.world);
+  const input = inputOf(events, options.input);
+  const world = newWorld({
+    inputText: { text: input.inputText },
+    ...options.world,
+  });
   const database = await scriptedWorld(world, events);
   const usage = usageOfWorld(world, events);
   options.tell?.(usage);
@@ -476,7 +489,7 @@ export async function scenario(options: Options = {}) {
     statements: database.statements,
     usage,
     seen,
-    input: inputOf(events, options.input),
+    input,
     deps: {
       db: database.db,
       usage: usage.services,

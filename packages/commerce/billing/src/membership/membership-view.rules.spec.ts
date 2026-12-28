@@ -244,18 +244,21 @@ test.each([{ hasCustomer: true }, { hasCustomer: false }])(
 );
 
 test.each([
-  { state: 'pending', expiresAt: null, inProgress: true },
+  { state: 'pending', age: 1_499_999, expiresAt: null, inProgress: true },
+  { state: 'pending', age: 1_500_000, expiresAt: null, inProgress: false },
   {
     state: 'open',
+    age: 0,
     expiresAt: new Date('2026-12-22T12:00:00.001Z'),
     inProgress: true,
   },
-  { state: 'open', expiresAt: NOW, inProgress: false },
-  { state: 'open', expiresAt: null, inProgress: false },
+  { state: 'open', age: 0, expiresAt: NOW, inProgress: false },
+  { state: 'open', age: 0, expiresAt: null, inProgress: false },
 ] as const)(
-  'BIL-102 whether a checkout that is $state until $expiresAt is in progress is $inProgress',
-  ({ state, expiresAt, inProgress }) => {
-    const facts = makeFacts({ checkout: { state, expiresAt } });
+  'BIL-102 whether a checkout $state for $age ms until $expiresAt is in progress is $inProgress',
+  ({ state, age, expiresAt, inProgress }) => {
+    const createdAt = new Date(NOW.getTime() - age);
+    const facts = makeFacts({ checkout: { state, expiresAt, createdAt } });
 
     const view = accountView(facts, NOW);
 
@@ -265,7 +268,7 @@ test.each([
 
 test('BIL-102 no checkout is in progress for an account that may not subscribe', () => {
   const facts = makeFacts({
-    checkout: { state: 'pending', expiresAt: null },
+    checkout: { state: 'pending', expiresAt: null, createdAt: NOW },
     subscriptions: [makeSubscription()],
   });
 

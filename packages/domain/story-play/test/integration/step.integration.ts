@@ -268,7 +268,7 @@ describe('the Storyteller step', () => {
     assert.equal((await recorded(attemptId)).at(-1)?.result_text_id, null);
   });
 
-  it('SP-250 a call of a tool that was not offered is recorded as unknown, with a digest of its input only', async () => {
+  it('SP-250 SP-340 a call of a tool that was not offered is recorded as unknown, with a digest of its input only, and the passage is published', async () => {
     const owner = await h.participant();
     const { attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
@@ -277,10 +277,15 @@ describe('the Storyteller step', () => {
           name: 'made_up',
         }),
       ),
+      ...submitting({}),
     ]);
-    await h.runAttempt(attemptId, storyteller);
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'published',
+      passage: 1,
+    });
     const rows = await h.rows(
-      'select * from agent_tool_call where turn_id = $1',
+      `select * from agent_tool_call
+       where turn_id = $1 and state = 'not_invoked'`,
       [attemptId],
     );
     assert.deepEqual(

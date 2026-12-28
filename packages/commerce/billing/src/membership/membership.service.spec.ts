@@ -3,10 +3,8 @@ import { expect, test } from 'vitest';
 import {
   billing,
   CUSTOMER,
-  eventRow,
   inFlight,
   inMinutes,
-  keepsPending,
   mapping,
   moves,
   operationRow,
@@ -21,19 +19,16 @@ import {
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { EventRepository } from '../events/event.repository.js';
 import { StripeEventService } from '../events/stripe-event.service.js';
+import {
+  makeDue,
+  makeWork,
+  NOTHING_DONE,
+  sweep,
+} from '../../test/fixtures/sweep-cases.js';
 import { MembershipService } from './membership.service.js';
 
 const NOW = new Date('2026-12-22T12:00:00Z');
 const RECENTLY = '2026-12-22T11:59:57.000Z';
-const NOTHING_TAKEN = { taken: 0, failures: [] };
-const ONE_TAKEN = { taken: 1, failures: [] };
-const NOTHING_DUE = {
-  operations: NOTHING_TAKEN,
-  events: NOTHING_TAKEN,
-  checkouts: NOTHING_TAKEN,
-  customers: NOTHING_TAKEN,
-};
-
 /** Our account's active subscription `sub_1`, whose invoice `in_2` is not projected yet. */
 const SUBSCRIPTION_ROW = {
   stripe_subscription_id: 'sub_1',
@@ -78,15 +73,8 @@ const MEMBER_ROWS = [
   },
 ];
 
-const PENDING =
-  /^select .* from "billing_operation" where "billing_operation"."state" = \$1 order by/;
-const UNPROCESSED = /^select "stripe_event_id" from "billing_event" where/;
-const EXPIRED =
-  /^select .* from "billing_operation" where \(.*"expires_at" < now\(\)/;
-const LEAST_SYNCED =
-  /^select "stripe_customer_id" from "billing_customer" order by/;
-
-type Rows = NonNullable<ReturnType<typeof inFlight>['answer']>;
+const INSERT = /^insert into "billing_event".*on conflict do nothing/;
+const UPDATED = 'customer.subscription.updated';
 
 /** A checkout whose session Stripe no longer has. */
 function makeOpen(values: Parameters<typeof operationRow>[1] = {}) {
@@ -109,32 +97,13 @@ function makeReads(
   ];
 }
 
-/** The four lists a sweep asks for, each up to `limit`, with what is due. */
-function makeDue(
-  due: Partial<Record<keyof typeof NOTHING_DUE, Rows>> = {},
-  limit = 25,
-): readonly ExpectedStatement[] {
-  return [
-    makeList(PENDING, ['pending', limit], due.operations),
-    makeList(UNPROCESSED, [limit], due.events),
-    makeList(EXPIRED, ['checkout', 'open', limit], due.checkouts),
-    makeList(LEAST_SYNCED, [limit], due.customers),
-  ];
-}
-
-function makeList(
-  statement: RegExp,
-  values: readonly unknown[],
-  answer: Rows = [],
-): ExpectedStatement {
-  return { statement, values, answer };
-}
-
 /** The service over scripted facts and a Stripe whose next request to each `failing` path fails. */
 function setup(
   facts: readonly ExpectedStatement[] = [],
   failing: readonly string[] = [],
   fake = new FakeStripe(),
+  /** How much later the clock is after each request to Stripe. */
+  msPerRequest = 0,
 ) {
   const parts = billing(facts, fake);
   const { db, client, projection, checkout, statements } = parts;
@@ -148,7 +117,7 @@ function setup(
       projection,
       checkout,
       new StripeEventService(db, repository, client, projection, checkout),
-      () => NOW,
+      () => new Date(NOW.getTime() + fake.requests.length * msPerRequest),
       { warn: (...entry: readonly unknown[]) => void warnings.push(entry) },
     ),
     statements,
@@ -299,91 +268,132 @@ test.each([
   },
 );
 
-test.each([{ limit: 0 }, { limit: 501 }, { limit: 1.5 }])(
-  'BIL-132 a sweep of $limit is a RangeError before any work',
-  async ({ limit }) => {
-    const { membershipService, statements } = setup();
+test('BIL-24 BIL-117 BIL-165 BIL-167 a sweep with nothing to do asks for what was not delivered and for the events, and reports', async () => {
+  const fake = new FakeStripe();
+  const { membershipService, requests } = setup([makeDue()], [], fake);
 
-    const sweeping = membershipService.reconcileBilling(limit);
+  const { last, reports } = await sweep(membershipService);
 
-    await expect(sweeping).rejects.toThrow(RangeError);
-    expect(statements).toStrictEqual([]);
-  },
-);
+  expect(requests()).toStrictEqual(['GET /v1/events']);
+  expect(fake.sent[0]).toStrictEqual({
+    delivery_success: 'false',
+    limit: '100',
+  });
+  expect(reports).toStrictEqual([
+    NOTHING_DONE,
+    { ...NOTHING_DONE, sweep: 'complete' },
+  ]);
+  expect(last).toStrictEqual(reports.at(-1));
+});
 
-test.each([
-  { asked: undefined, limit: 25 },
-  { asked: 1, limit: 1 },
-  { asked: 500, limit: 500 },
-])(
-  'BIL-24 BIL-35 BIL-131 a sweep of $asked asks for up to $limit of each kind',
-  async ({ asked, limit }) => {
-    const { membershipService } = setup(makeDue({}, limit));
-
-    const report = await membershipService.reconcileBilling(asked);
-
-    expect(report).toStrictEqual(NOTHING_DUE);
-  },
-);
-
-test.each([
-  {
-    due: { operations: [operationRow('checkout')] },
-    state: 'open',
-    asked: 'POST /v1/checkout/sessions',
-    taken: { operations: ONE_TAKEN },
-  },
-  {
-    due: { checkouts: [makeOpen()] },
-    state: 'expired',
-    asked: 'GET /v1/checkout/sessions/cs_gone',
-    taken: { checkouts: ONE_TAKEN },
-  },
-])(
-  'BIL-113 BIL-115 a sweep settles a due checkout by $asked, and it is $state',
-  async ({ due, state, asked, taken }) => {
-    const facts = [...makeDue(due), moves(state)];
-    const { membershipService, requests } = setup(facts);
-
-    const report = await membershipService.reconcileBilling();
-
-    expect(report).toStrictEqual({ ...NOTHING_DUE, ...taken });
-    expect(requests()).toStrictEqual([asked]);
-  },
-);
-
-test('BIL-114 BIL-116 BIL-117 BIL-118 BIL-119 BIL-121 a sweep works through every operation, event and Customer, and reports the code of each that failed', async () => {
-  const abandoned = operationRow('checkout', { age: 26 });
+test('BIL-160 BIL-114 a sweep reads every page, then processes what is stored', async () => {
+  const fake = new FakeStripe();
+  fake.undeliveredMany(101, UPDATED, { id: 'sub_gone' });
   const { membershipService } = setup(
     [
-      ...makeDue({
-        operations: [operationRow('customer'), abandoned],
-        events: [{ stripe_event_id: 'evt_1' }],
-        customers: [{ id: 'cus_1' }, { id: 'cus_2' }],
-      }),
-      keepsPending('api_error'),
-      moves('abandoned'),
-      {
-        statement: /^update "billing_event" set "claimed_at" = now\(\)/,
-        values: ['evt_1'],
-        answer: [eventRow({ attempts: 10 })],
-      },
-      {
-        statement: /^update "billing_event" set .*"last_error".*"outcome"/,
-        values: ['api_error', 'failed'],
-      },
-      { ...ticket, times: 3 },
-      { ...synced, values: ['cus_2'] },
+      { statement: INSERT, answer: [], times: 101 },
+      makeDue('evt_1'),
+      ...makeWork('evt_1', 'gone'),
     ],
-    ['/v1/customers', '/v1/subscriptions/', '/v1/subscriptions'],
+    [],
+    fake,
   );
 
-  const report = await membershipService.reconcileBilling();
+  const { last, reports } = await sweep(membershipService);
 
-  expect(report).toStrictEqual({
-    ...NOTHING_DUE,
-    operations: { taken: 2, failures: ['retry_later'] },
-    events: { taken: 1, failures: ['event_given_up'] },
-    customers: { taken: 2, failures: ['api_error'] },
+  expect(reports).toHaveLength(4);
+  expect(last).toStrictEqual({
+    ...NOTHING_DONE,
+    listed: 101,
+    due: 1,
+    taken: 1,
+    sweep: 'complete',
   });
+});
+
+test('BIL-162 2 minutes after its start a sweep asks for no further page and reports the listing as cut off', async () => {
+  const fake = new FakeStripe();
+  fake.undeliveredMany(201, 'customer.created', { id: 'cus_1' });
+  const { membershipService, requests } = setup([makeDue()], [], fake, 60_000);
+
+  const { last, reports } = await sweep(membershipService);
+
+  expect(requests()).toStrictEqual(['GET /v1/events', 'GET /v1/events']);
+  expect(reports[2]).toMatchObject({ listing: 'cut_off', sweep: 'running' });
+  expect(last).toMatchObject({
+    listed: 200,
+    listing: 'cut_off',
+    sweep: 'complete',
+  });
+});
+
+test('BIL-163 3 minutes after its start a sweep starts no further event', async () => {
+  const { membershipService, requests } = setup(
+    [
+      makeDue('evt_1', 'evt_2', 'evt_3'),
+      ...makeWork('evt_1', 'gone'),
+      ...makeWork('evt_2', 'gone'),
+    ],
+    [],
+    new FakeStripe(),
+    60_000,
+  );
+
+  const { last } = await sweep(membershipService);
+
+  expect(requests()).toHaveLength(3);
+  expect(last).toMatchObject({ due: 3, taken: 2, sweep: 'cut_off' });
+});
+
+test('BIL-164 when Stripe does not give the list, the sweep reports the code and goes on with the stored events', async () => {
+  const { membershipService } = setup(
+    [makeDue('evt_1'), ...makeWork('evt_1', 'gone')],
+    ['/v1/events'],
+  );
+
+  const { last, reports } = await sweep(membershipService);
+
+  expect(reports[0]).toMatchObject({ listing: 'failed', sweep: 'running' });
+  expect(last).toMatchObject({
+    listing: 'failed',
+    taken: 1,
+    failures: { api_error: 1 },
+    sweep: 'complete',
+  });
+});
+
+test('BIL-117 BIL-118 BIL-119 BIL-121 a sweep goes on past an event that failed, and counts each code', async () => {
+  const { membershipService } = setup(
+    [
+      makeDue('evt_1', 'evt_2', 'evt_3'),
+      ...makeWork('evt_1', 'retry'),
+      ...makeWork('evt_2', 'failed', 900),
+      ...makeWork('evt_3', 'gone'),
+      { statement: /^update "billing_event" set .*"last_error"/, times: 2 },
+    ],
+    ['/v1/subscriptions/', '/v1/subscriptions/'],
+  );
+
+  const { last } = await sweep(membershipService);
+
+  expect(last).toMatchObject({
+    due: 3,
+    taken: 3,
+    failures: { api_error: 1, event_given_up: 1 },
+  });
+});
+
+test('BIL-165 a sweep reports when the listing ends, after each event and at its end', async () => {
+  const claim = /^update "billing_event" set "claimed_at" = now\(\)/;
+  const skipped = { statement: claim, answer: [], times: 2 };
+  const { membershipService } = setup([makeDue('evt_1', 'evt_2'), skipped]);
+
+  const { reports } = await sweep(membershipService);
+
+  expect(reports.map(({ taken, sweep }) => [taken, sweep])).toStrictEqual([
+    [0, 'running'],
+    [1, 'running'],
+    [2, 'running'],
+    [2, 'complete'],
+  ]);
 });

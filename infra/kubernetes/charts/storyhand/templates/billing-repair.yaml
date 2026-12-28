@@ -38,7 +38,7 @@ spec:
                 - {name: NODE_ENV, value: production}
                 - name: DATABASE_URL
                   valueFrom: {secretKeyRef: {name: {{ .Values.database.runtimeSecret }}, key: uri}}
-                {{- include "storyhand.billing" . | nindent 16 }}
+                {{- include "storyhand.billing" (dict "root" . "keys" (list "STRIPE_SECRET_KEY" "STRIPE_MEMBERSHIP_PRICE_ID")) | nindent 16 }}
               resources:
                 requests: {cpu: 50m, memory: 128Mi}
                 limits: {memory: 512Mi}

@@ -22,6 +22,7 @@ import {
 } from '../../../test/fixtures/call-world.js';
 import { CallBudgetService } from './call-budget.service.js';
 import { CallTelemetryClient } from '../../telemetry/call-telemetry.client.js';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import { CallTraceState } from '../record/call-trace.state.js';
 import {
   ModelCallUnacknowledged,
@@ -37,6 +38,7 @@ async function setup(options: Options = {}) {
     s.deps.usage,
     new ModelCallRepository(s.deps.db),
     new CallTelemetryClient(),
+    createTextStore(),
   );
   const row = s.world.row ?? callRow();
   const call = {
