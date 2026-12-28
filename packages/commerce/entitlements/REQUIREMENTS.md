@@ -24,19 +24,18 @@ Consumers: nobody yet; intended are the domains whose steps a feature may stop, 
 
 ### Offers
 
-| Name                                                                       | Kind     | Statements                       |
-| -------------------------------------------------------------------------- | -------- | -------------------------------- |
-| `createEntitlementServices`                                                | function | ENT-19, ENT-31                   |
-| `features.checkFeature`                                                    | method   | ENT-22 to ENT-24, ENT-35, ENT-39 |
-| `FEATURES`                                                                 | constant | ENT-19, ENT-38                   |
-| `EntitlementServices`, `FeatureService`, `FeatureLookup`, `FeatureRefusal` | types    | ENT-23, ENT-31                   |
+| Name                                                                       | Kind     | Statements     |
+| -------------------------------------------------------------------------- | -------- | -------------- |
+| `createEntitlementServices`                                                | function | ENT-19, ENT-31 |
+| `features.checkFeature`                                                    | method   | ENT-22, ENT-24 |
+| `FEATURES`                                                                 | constant | ENT-19, ENT-38 |
+| `EntitlementServices`, `FeatureService`, `FeatureLookup`, `FeatureRefusal` | types    | ENT-22, ENT-31 |
 
 ### Errors
 
-| Error                        | Means                             | What changed | Statements     |
-| ---------------------------- | --------------------------------- | ------------ | -------------- |
-| `refused` `feature_not_held` | The account does not hold it      | Nothing      | ENT-23, ENT-35 |
-| `refused` `invalid_input`    | The feature is not in the catalog | Nothing      | ENT-22         |
+| Error                     | Means                             | What changed | Statements |
+| ------------------------- | --------------------------------- | ------------ | ---------- |
+| `refused` `invalid_input` | The feature is not in the catalog | Nothing      | ENT-22     |
 
 ### Configuration
 
@@ -53,12 +52,6 @@ None: the package reads no setting.
 
 ### Checking
 
-- **ENT-39** No account holds a feature of the catalog, because nothing gives one yet.
-  Without it, a name added to the catalog would be held by everybody. (for ENT-P3)
-- **ENT-23** If the account does not hold the feature, `checkFeature` returns the refusal `feature_not_held`.
-  Without it, a step would go ahead for an account that lacks the feature, or could not tell that from a failure. (for ENT-P3)
-- **ENT-35** The refusal `feature_not_held` does not name the source of the decision.
-  Without it, a step would come to depend on where features come from. (for ENT-P7)
 - **ENT-24** `checkFeature` writes nothing. (inspection)
   Without it, looking at an account could change it. (for ENT-P2)
 
@@ -73,9 +66,9 @@ None: the package reads no setting.
 
 A statement the row does not name holds for the package as a whole.
 
-| Service          | Responsible for              | Statements                       | May call | Not its job                   |
-| ---------------- | ---------------------------- | -------------------------------- | -------- | ----------------------------- |
-| `FeatureService` | Whether an account holds one | ENT-22 to ENT-24, ENT-35, ENT-39 | none     | Who may act on a story; money |
+| Service          | Responsible for              | Statements     | May call | Not its job                   |
+| ---------------- | ---------------------------- | -------------- | -------- | ----------------------------- |
+| `FeatureService` | Whether an account holds one | ENT-22, ENT-24 | none     | Who may act on a story; money |
 
 ## Files
 
@@ -87,7 +80,7 @@ A statement the row does not name holds for the package as a whole.
 | ------------------------ | --------------------------------------------------------------- | ------------------------------------------- |
 | `index.ts`               | The `.` entry: the names of ENT-19 and their types              | Construction (`entitlements.module.ts`)     |
 | `entitlements.module.ts` | Creates the service with the catalog (ENT-31)                   | Any call or decision (`feature.service.ts`) |
-| `feature.service.ts`     | `FeatureService`: answers whether an account holds a feature    | The list of features (`feature.types.ts`)   |
+| `feature.service.ts`     | `FeatureService`: refuses a name the catalog does not hold      | The list of features (`feature.types.ts`)   |
 | `feature.types.ts`       | The feature catalog (ENT-38) and the shapes several files share | A decision (`feature.service.ts`)           |
 
 ## Owned data
