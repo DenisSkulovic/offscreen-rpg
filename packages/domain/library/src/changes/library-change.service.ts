@@ -3,7 +3,11 @@ import type { EditionRef } from '@offscreen/document-collections';
 import { missingEdition } from '../reading/library-reading.rules.js';
 import type { LibraryReadingService } from '../reading/library-reading.service.js';
 import type { LiveDocument } from '../reading/library-reading.types.js';
-import { judgeChanges, prepareEdition } from './library-change.rules.js';
+import {
+  judgeChanges,
+  prepareEdition,
+  resolveChanges,
+} from './library-change.rules.js';
 import type {
   LibraryCheck,
   LibraryCommit,
@@ -46,6 +50,10 @@ export class LibraryChangeService {
     { operationId, changes }: LibraryCommit,
   ): Promise<number> {
     const { ref, live } = await this.readCurrent(tx, library);
+    const { resolved, refused } = resolveChanges(changes, live);
+    if (refused?.length) {
+      throw new Error(`Library edition refused: ${JSON.stringify(refused)}`);
+    }
     const prepared = prepareEdition(
       library.manager,
       {
@@ -53,7 +61,7 @@ export class LibraryChangeService {
         operationId,
         baseEdition: ref.edition,
       },
-      changes,
+      resolved,
       live,
     );
     if (prepared.kind !== 'ok') {
