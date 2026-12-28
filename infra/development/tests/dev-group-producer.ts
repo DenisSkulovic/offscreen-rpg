@@ -191,6 +191,8 @@ function sendModelCallRecords(): void {
     source: 'llm',
     provider: 'openrouter',
     item: 'probe-model',
+    tries: 2,
+    failure: 'lock_timeout',
   };
   for (const message of MODEL_CALL_MESSAGES) {
     log.warn(fields, message);

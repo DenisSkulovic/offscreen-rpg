@@ -180,7 +180,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
   Without it, waiting calls would keep others from the database. (for MEX-P11)
 - **MEX-214** An abort of the call's signal ends the wait at once and no other begins: one more try follows, or as many as make five in all, one after another.
   Without it, a stopping Worker would be kept waiting, or a cancelled call would be left as an estimate by a Usage that is only busy. (for MEX-P3, MEX-P11)
-- **MEX-215** A settlement stored only after more than one try, or given up, writes one warning with the attempt's id, the number of tries and the kind of the last failure, and no private content.
+- **MEX-215** A settlement closed only after more than one try, or given up, writes one warning with the attempt's id, the number of tries and the kind of the last failure, and no private content.
   Without it, nobody could see that paid answers are at risk. (for MEX-P8, MEX-P9)
 - **MEX-169** Every warning Usage returns with a settlement (USG-25, USG-161, USG-167) is logged with the attempt's id, once however many tries it takes, and changes nothing. (for MEX-P9)
 - **MEX-14** Two different effect ids for one call settle it at the whole reservation, estimated. (for MEX-P3)
