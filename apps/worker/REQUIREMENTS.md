@@ -219,6 +219,7 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
   This includes what the SDK of a transport logs. (for WRK-P7)
 - **WRK-36** When a role reports trouble of its own, such as a lost connection, the message is written only when it is one that the role declared; any other is written as `worker diagnostic`. (for WRK-P7)
 - **WRK-89** Each report of a Redis connection of a role ([CA-9, CA-60](../../packages/foundation/cache/REQUIREMENTS.md#outage-report)) writes one record, whose fixed message names the connection and the reported word.
+  The record of `restored` is at info level, and every other at error.
   Without it, an operator could not tell what failed, or that it is over. (for WRK-P6)
 - **WRK-37** Each unit writes one record when it starts and one when it ends, as completed, cancelled or failed, both with its role, source, unit kind, unit identity and attempt number.
   A failed unit is recorded at error level and every other record at info, whatever outcome fields the handler adds. (for WRK-P6)
