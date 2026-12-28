@@ -26,9 +26,13 @@ import type {
 import type { CallLogClient } from '../telemetry/call-log.client.js';
 import type { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
 import { toReservationOutcome } from './attempt-outcome.rules.js';
-
-/** The tries of a finance transaction that must not be left to a rerun (MEX-109). */
-const BUSY_TRIES = 5;
+import {
+  isRepeatableError,
+  isRepeatableResult,
+  toEarlierClose,
+  toFailureKind,
+} from './settlement-repeat.rules.js';
+import { SettlementRepeatState } from './settlement-repeat.state.js';
 
 /** What closing one open call needs to know of its consumer. */
 type OpenCall = Pick<ModelCallInput, 'operationId' | 'execution' | 'scope'>;
@@ -39,6 +43,15 @@ export interface OpenCallsInput extends OpenCall {
 }
 
 type Body<T> = (tx: Tx, fin: FinanceLock) => Promise<T>;
+
+type Tried<T> =
+  | { readonly committed: true; readonly value: T }
+  | {
+      readonly committed: false;
+      readonly failure: string | undefined;
+      readonly repeatable: boolean;
+      readonly cause: unknown;
+    };
 
 type Reservation =
   | { readonly kind: 'reserved'; readonly usageAttemptId: string }
@@ -158,21 +171,47 @@ export class CallBudgetService {
    * B: settles the sent call and accepts its result with the settlement; a refusal of Usage leaves
    * it open (MEX-16, MEX-73).
    */
-  settleSent(call: AuthorizedCall, closing: Closing) {
-    const { input, usageAttemptId } = call;
-    return this.commitWhenFree('the settlement', async (tx, fin) => {
+  settleSent(call: AuthorizedCall, closing: Closing, clock: () => Date) {
+    const { input, row, usageAttemptId } = call;
+    let warned: readonly string[] = [];
+    const body: Body<Closed | { readonly kind: 'usage-refused' }> = async (
+      tx,
+      fin,
+    ) => {
       await input.scope.lock(tx);
       // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-70).
-      const stopped =
-        (await this.texts.isScopeErased(tx, input.scope.id)) ||
-        !(await input.admit(tx));
-      const settled = await this.settle(tx, fin, {
-        attemptId: usageAttemptId,
-        outcome: closing.charge,
-      });
+      const erased = await this.texts.isScopeErased(tx, input.scope.id);
+      const stopped = erased || !(await input.admit(tx));
+      const settled = await this.settle(
+        tx,
+        fin,
+        { attemptId: usageAttemptId, outcome: closing.charge },
+        // Said once, after the tries: a try that is rolled back warns of the same (MEX-169).
+        (warnings) => {
+          warned = warnings;
+        },
+      );
       return settled.kind === 'settled'
-        ? this.closeRow(tx, call, { ...closing, stopped })
-        : ({ kind: 'usage-refused' } as const);
+        ? this.closeRow(tx, call, { ...closing, stopped, erased })
+        : { kind: 'usage-refused' };
+    };
+    // The answer is held in memory while the database is briefly gone (MEX-109).
+    const repeat = new SettlementRepeatState(
+      clock,
+      Date.parse(row.deadline),
+      input.request.abortSignal,
+    );
+    return this.commitRepeating(
+      'the settlement',
+      body,
+      repeat,
+      (tries, failure, stored) => {
+        this.log.settlementRepeated(usageAttemptId, { tries, failure }, stored);
+      },
+    ).finally(() => {
+      if (warned.length > 0) {
+        this.log.settlementWarned(usageAttemptId, closing.charge, warned);
+      }
     });
   }
 
@@ -235,6 +274,10 @@ export class CallBudgetService {
     tx: Tx,
     fin: FinanceLock,
     settlement: { readonly attemptId: string; readonly outcome: Outcome },
+    warn = (warnings: readonly string[]): void => {
+      const { attemptId, outcome } = settlement;
+      this.log.settlementWarned(attemptId, outcome, warnings);
+    },
   ) {
     const settled = await this.usage.settlement.settleAttempt(
       tx,
@@ -242,26 +285,78 @@ export class CallBudgetService {
       settlement,
     );
     if (settled.kind === 'settled' && settled.warnings.length > 0) {
-      const { attemptId, outcome } = settlement;
-      this.log.settlementWarned(attemptId, outcome, settled.warnings);
+      warn(settled.warnings);
     }
     return settled;
   }
 
   /**
-   * The committed value, tried again while the transaction is refused as `busy`: its body never ran, and each
-   * try waits for Usage's lock itself. An unacknowledged commit is answered as it is.
+   * The committed value, tried again while `repeat` allows and a try can succeed (MEX-109, MEX-210),
+   * with no transaction open in between (MEX-213). The body reads before it writes (MEX-110).
    */
-  async commitWhenFree<T>(what: string, body: Body<T>): Promise<T> {
-    let result = await this.transaction(body);
-    for (
-      let tried = 1;
-      tried < BUSY_TRIES && result.kind === 'refused' && result.code === 'busy';
-      tried += 1
-    ) {
-      result = await this.transaction(body);
+  async commitRepeating<T>(
+    what: string,
+    body: Body<T>,
+    repeat: Pick<SettlementRepeatState, 'waitForNextTry'>,
+    ended: (
+      tries: number,
+      failure: string | undefined,
+      stored: boolean,
+    ) => void = () => undefined,
+  ): Promise<T> {
+    let failure: string | undefined;
+    for (let tries = 1; ; tries += 1) {
+      const tried = await this.tryCommit(body);
+      if (tried.committed) {
+        if (tries > 1) {
+          ended(tries, failure, true);
+        }
+        return tried.value;
+      }
+      failure = tried.failure;
+      if (tried.repeatable && (await repeat.waitForNextTry())) {
+        continue;
+      }
+      // Anything but a database failure is a defect, and goes on as it is.
+      if (failure === undefined) {
+        throw tried.cause;
+      }
+      ended(tries, failure, false);
+      throw new ModelCallUnacknowledged(what, tried.cause);
     }
-    return this.requireCommitted(result, what);
+  }
+
+  /** One try of `commitRepeating`: its value, or its failure and whether that may pass. */
+  private async tryCommit<T>(body: Body<T>): Promise<Tried<T>> {
+    let thrown: unknown;
+    const watched: Body<T> = async (tx, fin) => {
+      try {
+        return await body(tx, fin);
+      } catch (error) {
+        thrown = error;
+        throw error;
+      }
+    };
+    let result: FinanceResult<T>;
+    try {
+      result = await this.transaction(watched);
+    } catch (error) {
+      return {
+        committed: false,
+        failure: toFailureKind(undefined, error),
+        repeatable: isRepeatableError(error),
+        cause: error,
+      };
+    }
+    if (result.kind === 'committed') {
+      return { committed: true, value: result.value };
+    }
+    return {
+      committed: false,
+      failure: toFailureKind(result, thrown),
+      repeatable: isRepeatableResult(result, thrown),
+      cause: thrown,
+    };
   }
 
   /**
@@ -271,9 +366,19 @@ export class CallBudgetService {
   private async closeRow(
     tx: Tx,
     { input, row }: Call,
-    closing: Closing & { readonly stopped: boolean },
+    closing: Closing & {
+      readonly stopped: boolean;
+      readonly erased: boolean;
+    },
   ): Promise<Closed> {
-    const { evidence, stopped, prepared } = closing;
+    const { evidence, stopped, erased, prepared } = closing;
+    if (prepared !== undefined && !erased) {
+      const standing = await this.rows.find(input, tx);
+      const earlier = toEarlierClose(standing?.state, stopped);
+      if (earlier) {
+        return earlier;
+      }
+    }
     if (prepared === undefined || stopped) {
       await this.rows.moveState(tx, row, 'authorized', {
         state: 'settled',
