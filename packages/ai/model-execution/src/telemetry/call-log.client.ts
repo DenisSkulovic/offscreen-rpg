@@ -1,5 +1,8 @@
 // The package's lines in the application's logger (MEX-208): fixed messages, their values in fields,
 // never an input, output or error's text. A line that cannot be written is lost (MEX-209).
+// The development Collector drops a message it does not list: add or reword one here, or in the
+// reconciliation service, also in infra/platform/observability/dev/collector.yaml and in
+// infra/development/tests/dev-group-producer.ts.
 import type { Logger } from '@offscreen/observability';
 
 /** One call, as a line names it. */

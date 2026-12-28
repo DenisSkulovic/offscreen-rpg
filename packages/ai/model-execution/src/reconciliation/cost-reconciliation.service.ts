@@ -103,6 +103,7 @@ export class CostReconciliationService {
   }
 
   /** MEX-55, MEX-119, MEX-120: a cost corrects, another call's record ends the reads, and anything else postpones them. */
+  // Each message below is also listed in the development Collector (see `telemetry/call-log.client.ts`).
   private async apply(
     due: DueReconciliation,
     record: ChargeRecord,
