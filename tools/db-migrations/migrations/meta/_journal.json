@@ -351,6 +351,13 @@
       "when": 1798418744174,
       "tag": "0049_tool_call_turn",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798421689250,
+      "tag": "0050_illustration_story_key",
+      "breakpoints": true
     }
   ]
 }

@@ -9,8 +9,8 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { modelImageJob } from '@offscreen/model-execution/db';
+import { story } from '@offscreen/stories/db';
 import { inList, ts } from './column.table.js';
-import { storyPassage } from './progression.table.js';
 
 export const ILLUSTRATION_STATES = ['pending', 'shown', 'failed'] as const;
 
@@ -33,9 +33,9 @@ export const storyIllustration = pgTable(
   },
   (t) => [
     foreignKey({
-      name: 'story_illustration_story_id_passage_number_fkey',
-      columns: [t.storyId, t.passageNumber],
-      foreignColumns: [storyPassage.storyId, storyPassage.number],
+      name: 'story_illustration_story_id_fkey',
+      columns: [t.storyId],
+      foreignColumns: [story.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_illustration_job_id_fkey',
@@ -50,5 +50,6 @@ export const storyIllustration = pgTable(
       'story_illustration_state_check',
       inList('state', ILLUSTRATION_STATES),
     ),
+    check('story_illustration_passage_number_check', sql`passage_number >= 1`),
   ],
 );
