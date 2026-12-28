@@ -35,20 +35,21 @@ const issuesSchema = z.array(
   z.object({ number: z.number(), title: z.string() }),
 );
 
-const RED = ['failure', 'timed_out', 'startup_failure'];
-
-/** Whether a finished run says that `main` is broken; a cancelled one only while nothing is newer. */
-export function isRed(run: Run, newest: string): boolean {
+/**
+ * Whether a finished run says that `main` is broken. GitHub also calls a run cancelled whose job was
+ * stopped at its time limit; one that a newer push replaced has no jobs.
+ */
+export function isRed(run: Run, failed: readonly string[]): boolean {
   return (
     // The branch of a fork can be called main too.
     run.event === 'push' &&
     run.head_branch === 'main' &&
-    (RED.includes(run.conclusion ?? '') ||
-      (run.conclusion === 'cancelled' && run.head_sha === newest))
+    run.conclusion !== 'success' &&
+    (run.conclusion !== 'cancelled' || failed.length > 0)
   );
 }
 
-/** The text of the issue; `ran` are the jobs that succeeded on the pull request, if there was one. */
+/** The text of the issue; `ran` are the jobs that ran on the pull request, if there was one. */
 export function describeRun(
   run: Run,
   failed: readonly string[],
@@ -78,7 +79,7 @@ const read = <T>(schema: z.ZodType<T>, path: string): T =>
     ),
   );
 
-/** The jobs that succeeded on the pull request that brought the commit, if one did. */
+/** The jobs that ran on the pull request that brought the commit, if one did. */
 function readPullRequestJobs(sha: string): string[] | undefined {
   const [pullRequest] = read(shasSchema, `commits/${sha}/pulls`);
   return (
@@ -87,7 +88,7 @@ function readPullRequestJobs(sha: string): string[] | undefined {
       checksSchema,
       `commits/${pullRequest.head.sha}/check-runs?per_page=100`,
     )
-      .check_runs.filter(({ conclusion }) => conclusion === 'success')
+      .check_runs.filter(({ conclusion }) => conclusion !== 'skipped')
       .map(({ name }) => name)
   );
 }
@@ -96,10 +97,6 @@ function tell(eventPath: string): void {
   const { workflow_run: run } = eventSchema.parse(
     JSON.parse(readFileSync(eventPath, 'utf8')),
   );
-  const newest = read(z.object({ sha: z.string() }), 'commits/main').sha;
-  if (!isRed(run, newest)) {
-    return;
-  }
   const failed = read(
     jobsSchema,
     `actions/runs/${String(run.id)}/jobs?per_page=100`,
@@ -108,6 +105,9 @@ function tell(eventPath: string): void {
       ({ conclusion }) => !['success', 'skipped'].includes(conclusion ?? ''),
     )
     .map(({ name }) => name);
+  if (!isRed(run, failed)) {
+    return;
+  }
   const body = describeRun(run, failed, readPullRequestJobs(run.head_sha));
   const title = `${run.name}: main is green again`;
   const open = read(
