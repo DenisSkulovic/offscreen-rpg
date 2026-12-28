@@ -932,12 +932,12 @@ test('DB-76 many short statements in one transaction are ended at the limit, not
 
 test('DB-76 a statement outside a transaction is under the limit too', async () => {
   const f = await provision();
-  const database = limitedDatabase(f.target.connectionString, 300);
+  const database = limitedDatabase(f.target.connectionString, 1000);
   try {
     await assert.rejects(
       database.db.execute(sql`
   SELECT
-    pg_sleep(2)
+    pg_sleep(3)
 `),
       timedOut,
     );
@@ -949,7 +949,7 @@ test('DB-76 a statement outside a transaction is under the limit too', async () 
 
 test('DB-77 a shorter limit of a transaction holds only after the limit was set to 0', async () => {
   const f = await provision();
-  const database = limitedDatabase(f.target.connectionString, 5000);
+  const database = limitedDatabase(f.target.connectionString, 8000);
   const shorter = (first: boolean) =>
     database.db.transaction(async (tx) => {
       if (first) {
@@ -960,16 +960,16 @@ test('DB-77 a shorter limit of a transaction holds only after the limit was set 
       }
       await tx.execute(sql`
   SET
-    LOCAL transaction_timeout = 200
+    LOCAL transaction_timeout = 1000
 `);
       await tx.execute(sql`
   SELECT
-    pg_sleep(0.6)
+    pg_sleep(3)
 `);
-      return 'ran past 200 ms';
+      return 'ran past 1 s';
     });
   try {
-    assert.equal(await shorter(false), 'ran past 200 ms');
+    assert.equal(await shorter(false), 'ran past 1 s');
     await assert.rejects(shorter(true), timedOut);
   } finally {
     await database.close();

@@ -707,11 +707,11 @@ test('AD-15 AD-54 a change in flight at shutdown is saved and answers outcome_un
 
 test('AD-65 a change’s transaction is cut at its own limit, under the connection’s longer one', async () => {
   // Admin's 5 s, injected shorter; the connection keeps the program's limit of 60 s.
-  const client = new UsageClient(allowance.db, usage, 300);
+  const client = new UsageClient(allowance.db, usage, 1000);
 
   const slow = await client.transact(async (tx) => {
     await tx.execute(sql`
-      select pg_sleep(1.5)
+      select pg_sleep(3)
     `);
     return 'ran past the limit';
   });
