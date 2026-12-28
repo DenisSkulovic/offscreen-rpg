@@ -1,3 +1,4 @@
+import { readDatabaseFailure } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
 import { APIError } from 'better-auth/api';
 
@@ -47,6 +48,7 @@ export class SessionService {
       found = await this.readSession(headers);
     } catch (error) {
       if (this.isStoreFailure(error)) {
+        this.reportFailedRead(error);
         return { kind: 'unavailable' };
       }
       throw error;
@@ -98,6 +100,17 @@ export class SessionService {
     );
   }
 
+  /** The SDK logs nothing here (AN-44), so only this says why. */
+  private reportFailedRead(error: unknown): void {
+    this.logger.warn({ code: this.readFailureCode(error) }, 'session not read');
+  }
+
+  /** Db's word for the failure (AN-108): never a message, a statement or a value of one. */
+  private readFailureCode(error: unknown): string {
+    const failure = readDatabaseFailure(error);
+    return failure?.sqlstate ?? failure?.code ?? failure?.kind ?? 'unknown';
+  }
+
   private toCurrentUser({ user, session }: FoundSession): CurrentUser {
     return currentUserSchema.parse({
       id: user.id,
@@ -115,7 +128,8 @@ export class SessionService {
   ): Promise<FoundSession | null> {
     try {
       return await this.readSession(headers);
-    } catch {
+    } catch (error) {
+      this.reportFailedRead(error);
       throw this.unconfirmed();
     }
   }

@@ -73,6 +73,27 @@ describe('StartControl', () => {
     expect(offer.refetch).toHaveBeenCalledTimes(1);
   });
 
+  it('STW-34 STW-30 keeps "Try again" and its focus while the offer is read again', () => {
+    const control = (failed: boolean) => (
+      <StartControl
+        status="idle"
+        blocked={false}
+        ready={false}
+        offer={{
+          ...catalogueRead(undefined, failed),
+          isFetching: !failed,
+        }}
+      />
+    );
+    const { rerender } = render(control(true));
+    const again = screen.getByRole('button', { name: 'Try again' });
+    again.focus();
+    // A query without data is pending again while it is read, and no longer an error.
+    rerender(control(false));
+    expect(again).toHaveFocus();
+    expect(again).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it.each([
     ['known', {}],
     ['not yet read', { ready: false, offer: catalogueRead(undefined) }],

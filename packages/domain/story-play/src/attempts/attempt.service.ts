@@ -1,21 +1,19 @@
 import type { Tx } from '@offscreen/db';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type {
   FundedTransaction,
   SpendingService,
 } from '../spending/spending.service.js';
 import type { Proposal } from '../schemas/proposal.schema.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
-import type {
-  AttemptEndReport,
-  CallTally,
-} from '../story/attempt-end.types.js';
+import type { CallTally } from '../story/attempt-end.types.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
 import { StoryErased } from '../story/story-play.errors.js';
 import type { Mode } from '../story/story-play.types.js';
 import type { AttemptCancellation } from './attempt-cancellation.state.js';
-import { describeAttemptEnd } from './attempt-report.rules.js';
+import type { AttemptReportService } from './attempt-report.service.js';
 import { PublicationCancelled } from './attempt.errors.js';
 import type { AttemptRepository } from './attempt.repository.js';
 import {
@@ -30,7 +28,6 @@ import {
 } from './attempt.rules.js';
 import type {
   AttemptDescription,
-  AttemptEnding,
   AttemptExecution,
   BegunAttempt,
   Delivery,
@@ -55,10 +52,9 @@ export class AttemptService {
     private readonly records: Pick<AttemptRepository, keyof AttemptRepository>,
     private readonly spending: Pick<SpendingService, keyof SpendingService>,
     private readonly access: Pick<StoryAccessService, keyof StoryAccessService>,
-    private readonly host: Pick<
-      StoryHostClient,
-      'announceSilently' | 'reportAttemptEnd'
-    >,
+    private readonly host: Pick<StoryHostClient, 'announceSilently'>,
+    private readonly texts: Pick<TextStoreService, 'isScopeErased'>,
+    private readonly reports: Pick<AttemptReportService, 'report'>,
   ) {}
 
   /** The same execution delivered again finds its attempt running and continues it (SP-51). */
@@ -136,6 +132,9 @@ export class AttemptService {
     if (progress?.state !== 'running' || progress.cancelRequestedAt !== null) {
       return false;
     }
+    if (await this.texts.isScopeErased(tx, attempt.storyId)) {
+      return false;
+    }
     const actor = { userId: attempt.actorId };
     return await this.access.mayPlay(tx, actor, attempt.storyId);
   }
@@ -148,7 +147,10 @@ export class AttemptService {
 
   /** Stores the proposal of a running attempt; false when it ended. An attempt already sealed stays so. */
   async seal(attemptId: string, proposal: Proposal): Promise<boolean> {
-    if (await this.records.seal(attemptId, proposal)) {
+    const sealed = await this.access.inTransaction((tx) =>
+      this.sealUnlessErased(tx, attemptId, proposal),
+    );
+    if (sealed) {
       return true;
     }
     return (await this.records.findState(attemptId)) === 'sealed';
@@ -192,7 +194,7 @@ export class AttemptService {
     const { storyId, ...answer } = failed;
     await this.host.announceSilently(storyId);
     if (answer.foundEnded !== true) {
-      await this.reportEnd(attempt.attemptId, {
+      await this.reports.report(attempt.attemptId, {
         outcome: 'failed',
         reason: answer.reason,
         tally,
@@ -216,7 +218,7 @@ export class AttemptService {
       (kind) => `the erasure was not recorded: ${kind}`,
     );
     for (const { attemptId, reason } of ended) {
-      await this.reportEnd(attemptId, { outcome: 'failed', reason });
+      await this.reports.report(attemptId, { outcome: 'failed', reason });
     }
   }
 
@@ -253,6 +255,23 @@ export class AttemptService {
     const { mode } = await this.spending.readOperation(row.id, row.operationId);
     const { storyId, kind } = found.step;
     return { storyId, kind: toStepKind(kind), mode };
+  }
+
+  /** Under the story's lock, so that no proposal is stored after its erasure (SP-204, SP-318). */
+  private async sealUnlessErased(
+    tx: Tx,
+    attemptId: string,
+    proposal: Proposal,
+  ): Promise<boolean> {
+    const storyId = await this.records.findStoryId(tx, attemptId);
+    if (storyId === undefined) {
+      return false;
+    }
+    await this.access.lockStory(tx, storyId);
+    if (await this.texts.isScopeErased(tx, storyId)) {
+      return false;
+    }
+    return await this.records.seal(tx, attemptId, proposal);
   }
 
   /** Answers the attempt's state when it is not this execution's to run. */
@@ -394,7 +413,7 @@ export class AttemptService {
     }
     // Either state is one this call made, unless it says the attempt was found ended.
     if ((state === 'published' || state === 'fenced') && foundEnded !== true) {
-      await this.reportEnd(
+      await this.reports.report(
         attemptId,
         state === 'fenced'
           ? { outcome: 'failed', reason: 'cancelled', tally }
@@ -472,26 +491,5 @@ export class AttemptService {
       }
     }
     return ended;
-  }
-
-  /** The host gets identities and codes, never content (SP-224). */
-  private async reportEnd(
-    attemptId: string,
-    ending: AttemptEnding,
-  ): Promise<void> {
-    await this.host.reportAttemptEnd(() => this.readReport(attemptId, ending));
-  }
-
-  private async readReport(
-    attemptId: string,
-    ending: AttemptEnding,
-  ): Promise<AttemptEndReport | undefined> {
-    const found = await this.records.find(attemptId);
-    if (found === undefined) {
-      return undefined;
-    }
-    const { operationId } = found.attempt;
-    const operation = await this.spending.readOperation(attemptId, operationId);
-    return describeAttemptEnd(found, operation, ending);
   }
 }

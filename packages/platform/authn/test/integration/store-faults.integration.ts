@@ -1,13 +1,16 @@
 // What a sign-in or a sign-out leaves behind when PostgreSQL refuses one of its writes. Each case puts
 // a trigger on the store, so each has a store of its own.
+import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { createAuthnServices } from '../../src/authn.module.js';
 import { captureOutput } from '../fixtures/captured-output.js';
 import { SENTINEL } from '../fixtures/github.js';
 import type { Client, Instance } from './fixture.js';
 import {
   client,
   codeOf,
+  CONFIG,
   count,
   instance,
   Jar,
@@ -59,6 +62,66 @@ async function kindOf(jar: Jar): Promise<string> {
   );
   return read.kind;
 }
+
+/** What the host is told when a signed-in person's session is read over a new pool. */
+async function readOverNewPool(jar: Jar) {
+  const warnings: unknown[] = [];
+  const read = await instance(recording(warnings)).sessions.resolveSession(
+    new Headers({ cookie: jar.header() }),
+  );
+  return { kind: read.kind, warnings };
+}
+
+test.each([
+  {
+    fault: 'a refused statement',
+    make: () => sql('REVOKE ALL ON session FROM game_runtime'),
+    code: '42501',
+  },
+  {
+    fault: 'a server with too many connections',
+    make: () =>
+      sql(`DO $$ BEGIN EXECUTE format(
+        'ALTER DATABASE %I CONNECTION LIMIT 0', current_database()); END $$`),
+    code: '53300',
+  },
+])(
+  'AN-108 $fault makes a read unavailable and is logged as $code',
+  async ({ make, code }) => {
+    const { jar } = await github.signIn(person);
+    await make();
+
+    const read = await readOverNewPool(jar);
+
+    assert.deepEqual(read, {
+      kind: 'unavailable',
+      warnings: [[{ code }, 'session not read']],
+    });
+  },
+);
+
+test('AN-108 a refused socket makes a read unavailable and is logged as no_connection', async () => {
+  const { jar } = await github.signIn(person);
+  const warnings: unknown[] = [];
+  // Nothing listens on port 1.
+  const nowhere = createDatabase(
+    readDatabaseConfig({ DATABASE_URL: 'postgres://x:y@127.0.0.1:1/none' }),
+    () => undefined,
+  );
+  const { sessions } = createAuthnServices(
+    nowhere.db,
+    CONFIG,
+    recording(warnings),
+  );
+
+  const read = await sessions.resolveSession(
+    new Headers({ cookie: jar.header() }),
+  );
+  await nowhere.close();
+
+  assert.deepEqual(read, { kind: 'unavailable' });
+  assert.deepEqual(warnings, [[{ code: 'no_connection' }, 'session not read']]);
+});
 
 test('AN-14 AN-44 when the association cannot be stored, neither it nor the user is, and nothing is printed', async () => {
   await onEach('INSERT ON account', RAISE);
