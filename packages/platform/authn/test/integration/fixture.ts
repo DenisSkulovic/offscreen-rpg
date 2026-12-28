@@ -156,8 +156,16 @@ export function client(
     return { jar, response, setCookies, callbackPath };
   }
 
-  const signOut = (jar: Jar, headers: Record<string, string> = {}) =>
-    post('/sign-out', {}, { cookie: jar.header(), ...headers });
+  /** As the page of the jar's session does: with its owner tag, where it has a session (AN-94). */
+  const signOut = async (jar: Jar, headers: Record<string, string> = {}) => {
+    const cookie = jar.header();
+    const read = await auth.sessions.resolveSession(new Headers({ cookie }));
+    const tag: Record<string, string> =
+      read.kind === 'authenticated'
+        ? { 'x-offscreen-owner': read.user.ownerTag }
+        : {};
+    return await post('/sign-out', {}, { cookie, ...tag, ...headers });
+  };
 
   return { call, post, startSignIn, authorize, callback, signIn, signOut };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { RATE_LIMITS } from '../../src/http/limits/rate-limit.rules.js';
-import { ORIGIN, withApp } from '../fixtures/api-app.js';
+import { COOKIE, ORIGIN, signedIn, withApp } from '../fixtures/api-app.js';
 
 test('API-18 API-43 an unexpected session failure is a sanitized 500', async () => {
   const lookup = () =>
@@ -90,6 +90,29 @@ test('API-12 oversized sign-in body is refused before the SDK', async () => {
 
 test.todo('API-98 a sign-in and a sign-out refuse an encoded body');
 
-test.todo(
-  'API-100 a sign-out refused for its tag answers as every other route',
+test.each([
+  { tags: {}, status: 428, code: 'web_owner_required' },
+  {
+    tags: { 'x-offscreen-owner': 'nonsense' },
+    status: 400,
+    code: 'web_owner_malformed',
+  },
+  {
+    tags: { 'x-offscreen-owner': `v1.player.${'0'.repeat(64)}` },
+    status: 409,
+    code: 'web_owner_changed',
+  },
+])(
+  'API-100 a sign-out refused for its tag answers $code, as every other route',
+  async ({ tags, status, code }) => {
+    await withApp({ lookup: signedIn }, async ({ fetch, url }) => {
+      const response = await fetch(`${url}/api/auth/sign-out`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, cookie: COOKIE, ...tags },
+      });
+      assert.equal(response.status, status);
+      assert.partialDeepStrictEqual(await response.json(), { code });
+      assert.deepEqual(response.headers.getSetCookie(), []);
+    });
+  },
 );

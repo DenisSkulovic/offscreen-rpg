@@ -4,7 +4,9 @@ import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authOperation } from '../../test/fixtures/auth-api';
 import { showPage } from '../../test/fixtures/page-show';
+import { PAGE_SCOPE } from '../../test/fixtures/scope';
 import { scopedQueryClient } from '../testing';
+import { ScopeContext } from './use-page-scope';
 import { useSignOut } from './use-sign-out';
 
 const assign = vi.fn();
@@ -18,7 +20,11 @@ function signingOut(scope?: AbortSignal) {
   const client = scopedQueryClient(scope);
   return renderHook(() => useSignOut(), {
     wrapper: ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client }, children),
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(ScopeContext, { value: PAGE_SCOPE }, children),
+      ),
   });
 }
 

@@ -30,7 +30,7 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Learn that a payment failed | [Membership](../../../docs/product/experience/membership.md) | `a failed payment asks the member for attention` |
 | Sign out | [Getting around](../../../docs/product/experience/getting-around.md) | `signing out ends the session` |
 | Be led to sign in when the session ended | [First contact](../../../docs/product/experience/first-contact.md) | `an ended session leads to sign-in` |
-| Share a browser with someone else without mixing the two | [Privacy and data](../../../docs/product/policies/privacy-and-data.md) | `a tab of the account before cannot start a story, and shows none of its draft`, `a soft navigation under another session reloads the whole document` |
+| Share a browser with someone else without mixing the two | [Privacy and data](../../../docs/product/policies/privacy-and-data.md) | `a tab of the account before cannot start a story, and shows none of its draft`, `a soft navigation under another session reloads the whole document`, `signing out in a tab of the account before leaves the newer session, and asks for a reload`, `signing out in one tab hides what another tab shows, without it being touched` |
 | Use sign-in and the pages of a signed-in person at 320 px, at 200 % zoom and by keyboard | [Accessibility](../../../docs/product/policies/accessibility.md) | `${name} is usable at ${size}`, one case for each page and size |
 
 ## Operator

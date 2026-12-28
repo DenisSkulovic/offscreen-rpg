@@ -24,7 +24,7 @@ describe('SignOutButton', () => {
     );
   });
 
-  it.fails('AW-29 carries the owner tag of its page', async () => {
+  it('AW-29 carries the owner tag of its page', async () => {
     const tags: (string | null)[] = [];
     server.use(
       http.post('*/api/auth/sign-out', ({ request }) => {
@@ -41,5 +41,22 @@ describe('SignOutButton', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await screen.findByRole('alert');
     expect(tags).toEqual([ownerTag]);
+  });
+
+  it('AW-29 AW-17 an old page whose sign-out is refused for its tag asks for a reload', async () => {
+    server.use(
+      http.post('*/api/auth/sign-out', () =>
+        HttpResponse.json({ code: 'web_owner_changed' }, { status: 409 }),
+      ),
+    );
+    render(
+      <OwnerScope ownerTag={currentUser().ownerTag}>
+        <SignOutButton />
+      </OwnerScope>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your session needs refreshing. Reload to continue securely.',
+    );
   });
 });
