@@ -20,6 +20,8 @@ import {
   resolvedSession,
   toReturnedUrl,
 } from './checkout.rules.js';
+import type { SessionReading } from './checkout.rules.js';
+import type { SyncOutcome } from '../projection/projection.types.js';
 import { ALREADY_SUBSCRIBED } from './checkout.types.js';
 import type {
   AppliedSession,
@@ -178,14 +180,9 @@ export class CheckoutService {
     const outcome =
       subscriptionId === null
         ? 'synced'
-        : await this.projection.syncSubscription(subscriptionId);
+        : await this.syncPaid(subscriptionId, operationId);
     // Only now: once the operation leaves flight, the subscription must already refuse a new one (BIL-173).
-    if (settled !== undefined && operationId !== undefined) {
-      await this.records.setState(this.db, operationId, {
-        from: 'open',
-        state: settled,
-      });
-    }
+    await this.settleSession(operationId, settled);
     return { state, outcome };
   }
 
@@ -231,6 +228,33 @@ export class CheckoutService {
       }
     }
     return { kind: 'retry_later' };
+  }
+
+  /** One that Stripe no longer has can never be stored, so its checkout succeeds all the same (BIL-173). */
+  private async syncPaid(
+    subscriptionId: string,
+    operationId: string | undefined,
+  ): Promise<SyncOutcome> {
+    try {
+      return await this.projection.syncSubscription(subscriptionId);
+    } catch (error) {
+      if (isMissing(error)) {
+        await this.settleSession(operationId, 'succeeded');
+      }
+      throw error;
+    }
+  }
+
+  private async settleSession(
+    operationId: string | undefined,
+    state: SessionReading['settled'],
+  ): Promise<void> {
+    if (state !== undefined && operationId !== undefined) {
+      await this.records.setState(this.db, operationId, {
+        from: 'open',
+        state,
+      });
+    }
   }
 
   /** As `settleCheckout`, with a failure of Stripe as the answer to the account (BIL-60, BIL-67). */
