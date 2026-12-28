@@ -21,9 +21,6 @@ const MAX_LAYERS = 5;
 const SQLSTATE = /^[0-9A-Z]{5}$/;
 
 const SERVER_KINDS: ReadonlyMap<string, DatabaseFailure['kind']> = new Map([
-  // The server takes no connection: it is starting or stopping, or it has no room.
-  ['57P03', 'no_connection'],
-  ['53300', 'no_connection'],
   ['55P03', 'lock_timeout'],
   ['40001', 'serialization'],
   ['57014', 'canceled'],
@@ -102,12 +99,8 @@ function decideServerKind(
   sqlstate: string,
   severity: string | undefined,
 ): DatabaseFailure['kind'] {
-  const named = SERVER_KINDS.get(sqlstate);
-  if (named === 'no_connection') {
-    return named;
-  }
   if (severity !== 'ERROR' || sqlstate.startsWith('08')) {
     return 'unanswered';
   }
-  return named ?? 'refused';
+  return SERVER_KINDS.get(sqlstate) ?? 'refused';
 }

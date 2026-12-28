@@ -12,6 +12,13 @@ const DRIVER_MESSAGES = new Map([
   ['Client was closed and is not queryable', 'CONNECTION_LOST'],
 ]);
 
+/** The fixed words of pg's pool for a connection it could not give; they quote nothing. */
+const POOL_MESSAGES = new Set([
+  'timeout exceeded when trying to connect',
+  'Connection terminated due to connection timeout',
+  'Cannot use a pool after calling end on the pool',
+]);
+
 /** The SQLSTATE of `RAISE`: the message is the one that the code that raised it wrote. */
 export const RAISED = 'P0001';
 
@@ -62,14 +69,16 @@ export function markConnectionLost(error: unknown): void {
 }
 
 /**
- * The error of a checkout that gave no connection: the words of pg or of the server, over their
- * error, which keeps the server's code where it answered (DB-71).
+ * The error of a checkout that gave no connection, over its cleaned reason, which keeps the code
+ * of the server or the system (DB-67, DB-71).
  */
 export function toNoConnectionError(error: unknown): Error {
-  const message = textOf(error, 'message') ?? 'no database connection';
-  return Object.assign(new Error(message, { cause: error }), {
-    code: 'NO_CONNECTION',
-  });
+  const message = textOf(error, 'message') ?? '';
+  const clean = new Error(
+    POOL_MESSAGES.has(message) ? message : 'no database connection',
+    { cause: cleanStatementError(error, false) },
+  );
+  return Object.assign(clean, { code: 'NO_CONNECTION' });
 }
 
 /** A failure of the driver: its own fixed words, or ours, and a code (DB-67, DB-71). */
