@@ -29,10 +29,10 @@ function openingAttempt(): string {
 }
 
 /** The story as a start of the two stages will leave it: its one step is setup 1. */
-async function turnIntoSetup(storyId: string): Promise<void> {
+async function turnIntoSetup(storyId: string, number = 1): Promise<void> {
   await h.exec(
-    `update story_step set kind = 'setup', setup_number = 1 where story_id = $1`,
-    [storyId],
+    `update story_step set kind = 'setup', setup_number = $2 where story_id = $1`,
+    [storyId, number],
   );
 }
 
@@ -218,6 +218,50 @@ describe('the setup', () => {
   it.todo(
     'SP-369 each command sent again is answered as before, also when the state has moved on',
   );
+  /** A story with setup 1 published and setup 2, which was stored first, failed and unfinished. */
+  async function twoSetups() {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 0);
+    const attemptId = openingAttempt();
+    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
+    await turnIntoSetup(storyId, 2);
+    await setupStep(storyId, 1);
+    await insertSetup(storyId, 1);
+    return { owner, storyId, attemptId };
+  }
+
+  it('SP-363 the view shows the latest setup step, not one before it', async () => {
+    const { owner, storyId, attemptId } = await twoSetups();
+
+    const view = await h.play.readStory(owner, storyId);
+
+    assert.ok(!isRefusal(view));
+    assert.equal(view.continuation?.state, 'failed');
+    assert.equal(view.continuation.retry.attemptId, attemptId);
+  });
+
+  it('SP-140 the inspection lists setup steps in the order of their numbers', async () => {
+    const { owner, storyId } = await twoSetups();
+    await h.exec(
+      'update story_setting set inspect = true where story_id = $1',
+      [storyId],
+    );
+    const inspection = h.inspection(owner);
+    assert.ok(inspection);
+
+    const steps = await inspection.listSteps(owner, storyId);
+
+    assert.ok(!isRefusal(steps));
+    const numbered = await h.rows<{ id: string }>(
+      'select id from story_step where story_id = $1 order by setup_number',
+      [storyId],
+    );
+    assert.deepEqual(
+      steps.map((step) => step.stepId),
+      numbered.map(({ id }) => id),
+    );
+  });
+
   it('SP-370 an old retry of a setup is refused once it could replace what came later', async () => {
     const owner = await h.participant();
     const admitRetry = async (change?: (storyId: string) => Promise<void>) => {
