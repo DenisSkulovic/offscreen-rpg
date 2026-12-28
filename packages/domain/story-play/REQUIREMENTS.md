@@ -237,15 +237,17 @@ Documents **at hand** are those that the next step is given in full.
 
 ### Submitting a passage
 
-- **SP-61** A step ends when the Storyteller submits one proposal: the passage in Markdown, a title if it has one, the options, the workspace files to publish, the documents to remove, and the documents to keep at hand. (for SP-P7)
+- **SP-61** A step ends when the Storyteller submits one proposal: the passage in Markdown, a title if it has one, the options, the documents to publish, the documents to remove, and the documents to keep at hand. (for SP-P7)
+- **SP-342** A document to publish is a Library path with a workspace file, with the path that the document had before, or with both: a move, which without a file keeps the text ([LIB-47](../library/REQUIREMENTS.md#checking-and-saving-changes)).
+  Without it, a renamed document would lose its history. (for SP-P6)
 - **SP-290** Each option has a label that names what is attempted and, if given, what the participant's side knows of its cost and its risk ([options](../../../docs/product/story/options-and-choices.md#options)). (for SP-P5)
 - **SP-62** A proposal that could not be published is refused so that it can be corrected: one answer names every problem that was found, in words, with the field and the value it is about, and nothing is sealed. (for SP-P8)
 - **SP-291** An accepted proposal seals the attempt, and the seal is final.
   It never fails to publish because of what it says: every rule that could refuse it (SP-231, SP-292 to SP-298) is checked before the seal. (for SP-P2, SP-P8)
-- **SP-292** Refused for its form is a proposal with a number of options outside SP-192, a size beyond its bound, an empty passage, or text that cannot be stored (a NUL character). (for SP-P8)
-- **SP-293** Refused for its changes is a proposal that names a missing workspace file, or whose changes the Library finds wrong ([LIB-33](../library/REQUIREMENTS.md#checking-and-saving-changes)), the documents it keeps at hand being those expected afterwards. (for SP-P8)
+- **SP-292** Refused for its form is a proposal with a number of options outside SP-192, a size beyond its bound, an empty passage, a document to publish with neither a file nor an earlier path, or text that cannot be stored (a NUL character). (for SP-P8)
+- **SP-293** Refused for its changes is a proposal that names a missing workspace file, or whose changes the Library finds wrong ([LIB-33, LIB-49](../library/REQUIREMENTS.md#checking-and-saving-changes)), the documents it keeps at hand being those expected afterwards. (for SP-P8)
 - **SP-294** Refused is also whatever the Library finds wrong in the paths of the changes and in the edition they would make ([LIB-34, LIB-36](../library/REQUIREMENTS.md#checking-and-saving-changes)). (for SP-P8)
-- **SP-295** A file that the Library finds to be a copy ([LIB-35](../library/REQUIREMENTS.md#checking-and-saving-changes)) is refused, naming the document that holds its text.
+- **SP-295** A file that the Library finds to be a copy, or an untold move ([LIB-35, LIB-50](../library/REQUIREMENTS.md#checking-and-saving-changes)), is refused, naming the document that holds its text.
   Without it, the Storyteller would not know what to publish instead, and could work from the wrong one. (for SP-P6)
 - **SP-296** A document published at its own path with its text unchanged changes nothing, and is accepted; a passage that changes nothing else keeps the Library's edition ([LIB-39](../library/REQUIREMENTS.md#checking-and-saving-changes)). (for SP-P8)
 - **SP-297** When a missing workspace file has the path of a Library document, the refusal says that the document is already there and stays unless a changed text is published. (for SP-P8)
