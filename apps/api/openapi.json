@@ -4671,6 +4671,9 @@
                     },
                     "canManage": {
                       "type": "boolean"
+                    },
+                    "unconfirmed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4680,7 +4683,8 @@
                     "latestInvoice",
                     "checkoutInProgress",
                     "canSubscribe",
-                    "canManage"
+                    "canManage",
+                    "unconfirmed"
                   ],
                   "additionalProperties": false
                 }
@@ -4932,6 +4936,9 @@
                     },
                     "canManage": {
                       "type": "boolean"
+                    },
+                    "unconfirmed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4941,7 +4948,8 @@
                     "latestInvoice",
                     "checkoutInProgress",
                     "canSubscribe",
-                    "canManage"
+                    "canManage",
+                    "unconfirmed"
                   ],
                   "additionalProperties": false
                 }
