@@ -36,7 +36,7 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `readDatabaseConfig`                                                   | function  | DB-1, DB-2, DB-42, DB-72, DB-78                                              |
 | `createDatabase`                                                       | function  | DB-3 to DB-6, DB-8 to DB-17, DB-43, DB-67, DB-68, DB-71, DB-74, DB-76, DB-77 |
 | `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                                 |
-| `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70                                          |
+| `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70, DB-79                                   |
 | `MigrationService`, `MigrationTarget`                                  | types     | DB-18, DB-45                                                                 |
 | `migrate <folder>`                                                     | command   | DB-31, DB-32                                                                 |
 | `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                                 |
@@ -64,19 +64,19 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 
 ### Configuration
 
-| Setting                                  | Required                 | Checked by                                  | Statements               |
-| ---------------------------------------- | ------------------------ | ------------------------------------------- | ------------------------ |
-| `DATABASE_URL`                           | Yes                      | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
-| `DB_POOL_MAX`                            | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_CONNECT_TIMEOUT_MS`                  | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_STATEMENT_TIMEOUT_MS`                | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_IDLE_TRANSACTION_TIMEOUT_MS`         | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_TRANSACTION_TIMEOUT_MS`              | No                       | `readDatabaseConfig`                        | DB-1, DB-2, DB-76        |
-| `DB_MIGRATE_EXPECTED_DATABASE`           | For `migrate`            | the `migrate` command                       | DB-31                    |
-| `DB_MIGRATE_EXPECTED_ROLE`               | For `migrate`            | the `migrate` command                       | DB-31                    |
-| The folder of the history (the argument) | For `migrate`            | the `migrate` command                       | DB-31                    |
-| `DB_TEST_ADMIN_URL`                      | For `createTestDatabase` | `createTestDatabase`                        | DB-54                    |
-| `DB_TEST_MIGRATIONS`                     | For `createTestDatabase` | `createTestDatabase`                        | DB-75                    |
+| Setting                                  | Required                                                  | Checked by                                  | Statements               |
+| ---------------------------------------- | --------------------------------------------------------- | ------------------------------------------- | ------------------------ |
+| `DATABASE_URL`                           | Yes                                                       | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
+| `DB_POOL_MAX`                            | No                                                        | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_CONNECT_TIMEOUT_MS`                  | No                                                        | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_STATEMENT_TIMEOUT_MS`                | No                                                        | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_IDLE_TRANSACTION_TIMEOUT_MS`         | No                                                        | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_TRANSACTION_TIMEOUT_MS`              | No; `turbo serve` does not pass it, so 60 s applies there | `readDatabaseConfig`                        | DB-1, DB-2, DB-76        |
+| `DB_MIGRATE_EXPECTED_DATABASE`           | For `migrate`                                             | the `migrate` command                       | DB-31                    |
+| `DB_MIGRATE_EXPECTED_ROLE`               | For `migrate`                                             | the `migrate` command                       | DB-31                    |
+| The folder of the history (the argument) | For `migrate`                                             | the `migrate` command                       | DB-31                    |
+| `DB_TEST_ADMIN_URL`                      | For `createTestDatabase`                                  | `createTestDatabase`                        | DB-54                    |
+| `DB_TEST_MIGRATIONS`                     | For `createTestDatabase`                                  | `createTestDatabase`                        | DB-75                    |
 
 The source map, development notes and known gaps are in the [README](README.md).
 
@@ -91,7 +91,7 @@ The interface specification is `DatabaseConfig` in [`src/connection/database-con
 - **DB-72** If `DATABASE_URL` carries a parameter other than `sslmode`, `sslrootcert`, `sslcert` or `sslkey`, the call throws the error of DB-2.
   Without it, a parameter could change or switch off a time limit, or lead to another server. (for DB-P3, DB-P6)
 - **DB-78** The error of DB-72 names each such parameter and never a value.
-  Where a name is not plain letters and underscores, it names none, because that text may be a piece of the password. (for DB-P2, DB-P6)
+  Where a name is not plain letters and underscores, or an `@` follows the `?`, it names none, because that text may be a piece of the password. (for DB-P2, DB-P6)
 
 ### Connection pool
 
@@ -240,9 +240,9 @@ The entries of the package's export map are the contract consumers import.
 
 ## Services
 
-| Service            | Responsible for                                                                                                                | Statements                                 | May call | Not its job                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | -------- | ------------------------------------------------------------------ |
-| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70 | none     | The pool and client that serve a process, or generating migrations |
+| Service            | Responsible for                                                                                                                | Statements                                        | May call | Not its job                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | -------- | ------------------------------------------------------------------ |
+| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70, DB-79 | none     | The pool and client that serve a process, or generating migrations |
 
 The other statements hold for the package as a whole: the pool, the transactions, the stub, the test database and the public surface are clients, rules and types; no production code runs the last three.
 
@@ -320,6 +320,8 @@ Paths are relative to `src/`.
   Without it, a migration that waits for a table would hold up everybody who uses that table. (for DB-P3)
 - **DB-70** **Limit:** if the server stops answering during a migration run, each statement waiting for it, the rollback included, fails within the bound of a statement plus the margin named below.
   The run then fails, as unconfirmed once applying began, because the server may still commit (DB-30). (for DB-P3)
+- **DB-79** **Limit:** if the server stops answering after the last answer of a migration run, the run ends within the bound of a connection attempt, with the outcome it already had.
+  Without it, a finished run would never say how it ended. (for DB-P3, DB-P5)
 - **Policy:** pool size and timeouts: the defaults and ranges in [`src/connection/database-config.schema.ts`](src/connection/database-config.schema.ts); the margin after the statement timeout and the maximum connection lifetime: `QUERY_DEADLINE_MARGIN_MS` and `MAX_LIFETIME_SECONDS` in [`src/connection/database-config.rules.ts`](src/connection/database-config.rules.ts); the probe deadline: `PROBE_TIMEOUT_MS` in [`src/connection/database.client.ts`](src/connection/database.client.ts); migration run bounds: `MIGRATION_SETTINGS` in [`src/migrations/migrator.client.ts`](src/migrations/migrator.client.ts) and `LOCK_TIMEOUT` in [`src/migrations/target-database.repository.ts`](src/migrations/target-database.repository.ts).
 
 ## Best effort
@@ -328,18 +330,18 @@ None: the package starts no work whose loss it hides from its caller.
 
 ## Concerns
 
-| Concern                   | Answer                                                                     |
-| ------------------------- | -------------------------------------------------------------------------- |
-| Authorization             | DB-23, DB-24, DB-52                                                        |
-| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                                    |
-| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78                                           |
-| Concurrent calls          | DB-25, DB-39, DB-53                                                        |
-| Repetition and retry      | DB-8, DB-18, DB-37                                                         |
-| A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76 |
-| Atomicity                 | DB-11, DB-14, DB-19                                                        |
-| Retention and erasure     | DB-34, DB-60                                                               |
-| Telemetry                 | DB-9, DB-38, DB-42                                                         |
-| Paid or external calls    | None: PostgreSQL is part of the deployment and no call is paid.            |
+| Concern                   | Answer                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| Authorization             | DB-23, DB-24, DB-52                                                               |
+| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                                           |
+| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78                                                  |
+| Concurrent calls          | DB-25, DB-39, DB-53                                                               |
+| Repetition and retry      | DB-8, DB-18, DB-37                                                                |
+| A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76, DB-79 |
+| Atomicity                 | DB-11, DB-14, DB-19                                                               |
+| Retention and erasure     | DB-34, DB-60                                                                      |
+| Telemetry                 | DB-9, DB-38, DB-42                                                                |
+| Paid or external calls    | None: PostgreSQL is part of the deployment and no call is paid.                   |
 
 ## Not required
 
