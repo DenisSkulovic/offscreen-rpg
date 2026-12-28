@@ -88,8 +88,7 @@ The interface specification is `DatabaseConfig` in [`src/connection/database-con
 
 - **DB-1** `readDatabaseConfig(env, applicationName)` returns the connection settings from `DATABASE_URL` and the optional pool and timeout variables; an optional variable that is unset takes its policy default. (for DB-P6)
 - **DB-2** If `DATABASE_URL` is not a `postgres:` or `postgresql:` URL that names a host and a database, or an optional variable is not a whole number within its range, the call throws an error that names the invalid variables and contains none of their values. (for DB-P2, DB-P6)
-- **DB-72** If `DATABASE_URL` carries a parameter other than `sslmode`, `sslrootcert`, `sslcert` or `sslkey`, the call throws the error of DB-2. (not built)
-  Until it is built, DB-4, DB-10, DB-42 and DB-76 hold only for a URL without such a parameter.
+- **DB-72** If `DATABASE_URL` carries a parameter other than `sslmode`, `sslrootcert`, `sslcert` or `sslkey`, the call throws the error of DB-2.
   Without it, a parameter could change or switch off a time limit, or lead to another server. (for DB-P3, DB-P6)
 - **DB-78** The error of DB-72 names each such parameter and never a value.
   Where a name is not plain letters and underscores, it names none, because that text may be a piece of the password. (for DB-P2, DB-P6)
@@ -319,7 +318,7 @@ Paths are relative to `src/`.
 - **DB-74** **Limit:** if a connection stops answering inside a transaction, the transaction rejects at most the time of DB-10 after its callback has failed, because the rollback waits for an answer as well. (for DB-P3)
 - **DB-41** **Limit:** a migration run bounds its connection attempt, each statement, idle time in a transaction and each wait for a table lock; a migration that exceeds a bound fails the run.
   Without it, a migration that waits for a table would hold up everybody who uses that table. (for DB-P3)
-- **DB-70** **Limit:** if the server stops answering during a migration run, each statement waiting for it, the rollback included, fails within the bound of a statement plus the margin named below. (not built)
+- **DB-70** **Limit:** if the server stops answering during a migration run, each statement waiting for it, the rollback included, fails within the bound of a statement plus the margin named below.
   The run then fails, as unconfirmed once applying began, because the server may still commit (DB-30). (for DB-P3)
 - **Policy:** pool size and timeouts: the defaults and ranges in [`src/connection/database-config.schema.ts`](src/connection/database-config.schema.ts); the margin after the statement timeout and the maximum connection lifetime: `QUERY_DEADLINE_MARGIN_MS` and `MAX_LIFETIME_SECONDS` in [`src/connection/database-config.rules.ts`](src/connection/database-config.rules.ts); the probe deadline: `PROBE_TIMEOUT_MS` in [`src/connection/database.client.ts`](src/connection/database.client.ts); migration run bounds: `MIGRATION_SETTINGS` in [`src/migrations/migrator.client.ts`](src/migrations/migrator.client.ts) and `LOCK_TIMEOUT` in [`src/migrations/target-database.repository.ts`](src/migrations/target-database.repository.ts).
 
