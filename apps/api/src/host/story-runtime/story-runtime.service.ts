@@ -34,11 +34,27 @@ type Inspectors = NonNullable<
 >;
 type Closable = Readonly<{ close: () => void }>;
 
+/** Policy (API-33): how long one start of a passage or a picture is tried. */
+const START_DEADLINE_MS = 2_000;
+/** Policy (API-108): how long the look at Temporal takes, when the connection is made. */
+const REACH_DEADLINE_MS = 5_000;
+/** Policy (API-110): the longest wait between two tries to connect; gRPC's own is 2 minutes. */
+const RECONNECT_WAIT_MS = 5_000;
+
+/**
+ * All the API asks of Temporal. The Workflow client stays behind it, so that every call has a
+ * deadline and is waited for before the connection closes.
+ */
+type Temporal = Pick<
+  StoryWorkflowClient,
+  'startAttempt' | 'startIllustration'
+> &
+  Readonly<{ close: () => Promise<void> }>;
+
 /** The connections one open holds. */
 type Connections = Readonly<{
   objects: ReturnType<typeof createObjectStorage>;
-  connection: Connection;
-  workflows: StoryWorkflowClient;
+  temporal: Temporal;
 }>;
 
 /** What closing has to end, in this order. */
@@ -75,8 +91,8 @@ export class StoryRuntimeService {
     const release = await createContentPackageServices().starterReleases.read(
       config.starterContentDir,
     );
-    // Connected before Redis, so a failure here leaves nothing open.
-    const connections = await this.connectTemporal(config);
+    // Made before Redis, so a refused Temporal address leaves nothing open.
+    const connections = this.connectTemporal(config);
     const hints = new StoryHintsClient(redis, this.logger);
     const storyPlay = this.composeStoryPlay(env, config, {
       db,
@@ -107,7 +123,8 @@ export class StoryRuntimeService {
     };
   }
 
-  private async connectTemporal(config: StoryConfig): Promise<Connections> {
+  /** Waits for nothing from Temporal (API-107): it connects in the background. */
+  private connectTemporal(config: StoryConfig): Connections {
     const { address, namespace, taskQueue, payloadKeys } = config.temporal;
     const objects = createObjectStorage(config.objectStorage);
     // The Worker's converter: it must be able to read what this Client starts.
@@ -115,17 +132,45 @@ export class StoryRuntimeService {
       keyRing: payloadKeys,
       claimCheck: { storage: objects, namespace },
     });
-    const connection = await Connection.connect({ address });
+    const connection = Connection.lazy({
+      address,
+      connectTimeout: REACH_DEADLINE_MS,
+      channelArgs: { 'grpc.max_reconnect_backoff_ms': RECONNECT_WAIT_MS },
+    });
     const client = new Client({
       connection,
       namespace,
       dataConverter,
       interceptors: { workflow: [new ExecutionTraceClient()] },
     });
+    const workflows = createStoryWorkflowClient(client, taskQueue);
+    return { objects, temporal: this.holdCalls(connection, workflows) };
+  }
+
+  private holdCalls(
+    connection: Connection,
+    workflows: StoryWorkflowClient,
+  ): Temporal {
+    /** Closing under a call that is still tried would end the process (API-109). */
+    const inFlight = new Set<Promise<void>>();
+    const hold = (call: Promise<void>): Promise<void> => {
+      inFlight.add(call);
+      return call.finally(() => inFlight.delete(call));
+    };
+    const start = (call: () => Promise<void>): Promise<void> =>
+      hold(connection.withDeadline(Date.now() + START_DEADLINE_MS, call));
+    // A wrong address no longer stops the start, so it is said here, once (API-108).
+    const look = connection.ensureConnected().catch(() => {
+      this.logger.error('temporal cannot be reached');
+    });
     return {
-      objects,
-      connection,
-      workflows: createStoryWorkflowClient(client, taskQueue),
+      startAttempt: (attemptId) =>
+        start(() => workflows.startAttempt(attemptId)),
+      startIllustration: (job) => start(() => workflows.startIllustration(job)),
+      close: async () => {
+        await Promise.allSettled([look, ...inFlight]);
+        await connection.close();
+      },
     };
   }
 
@@ -135,7 +180,7 @@ export class StoryRuntimeService {
     parts: Connections &
       Readonly<{ db: Db; inspectors: Inspectors; hints: StoryHintsClient }>,
   ): StoryPlay {
-    const { db, inspectors, hints, workflows, objects } = parts;
+    const { db, inspectors, hints, temporal, objects } = parts;
     const deployment = offscreenDeploymentSchema
       .optional()
       .parse(env.OFFSCREEN_DEPLOYMENT);
@@ -148,10 +193,10 @@ export class StoryRuntimeService {
         cacheBuiltinStorytellers: config.cacheBuiltinStorytellers,
         inspectors,
         logger: this.logger,
-        illustrations: this.illustrations(objects, workflows),
+        illustrations: this.illustrations(objects, temporal),
         // A failed start is left to recovery (API-33); only this fixed text is logged.
         startAttempt: (attemptId) =>
-          workflows.startAttempt(attemptId).catch(() => {
+          temporal.startAttempt(attemptId).catch(() => {
             this.logger.warn(
               'story play attempt start failed; left to recovery',
             );
@@ -162,17 +207,12 @@ export class StoryRuntimeService {
   }
 
   /** Live generation stays disabled: the composer offers only the development generator (SP-211). */
-  private illustrations(
-    storage: ObjectStorage,
-    workflows: StoryWorkflowClient,
-  ) {
+  private illustrations(storage: ObjectStorage, temporal: Temporal) {
     return {
       storage,
       // A failed start is left to recovery (SP-221); only this fixed text is logged.
-      startIllustration: (
-        job: Parameters<StoryWorkflowClient['startIllustration']>[0],
-      ) =>
-        workflows.startIllustration(job).catch(() => {
+      startIllustration: (job: Parameters<Temporal['startIllustration']>[0]) =>
+        temporal.startIllustration(job).catch(() => {
           this.logger.warn(
             'story play illustration start failed; left to recovery',
           );
@@ -191,6 +231,6 @@ export class StoryRuntimeService {
     held.previews?.close();
     held.notices.close();
     held.objects.destroy();
-    await held.connection.close();
+    await held.temporal.close();
   }
 }
