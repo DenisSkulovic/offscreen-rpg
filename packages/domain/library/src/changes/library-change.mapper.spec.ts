@@ -125,5 +125,8 @@ it('LIB-51 a move from a path where no document is fails, and creates nothing in
       new Map(),
     );
 
-  assert.throws(changes, /no document to move at gone\.md/);
+  // The message names no path: what a story holds reaches no log.
+  assert.throws(changes, {
+    message: 'Library edition refused: no document to move',
+  });
 });
