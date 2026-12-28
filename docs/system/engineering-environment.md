@@ -183,8 +183,8 @@ This table is exact, as the one of [what CI runs](#what-ci-runs), and is read th
 | The types that a unit's tests are checked with | `packages/*/*/tsconfig.test.json` | lint of root, its own but build |
 | A document | `**/*.{md,mdc}` | none |
 | A starter story that tests read | `packages/domain/content-packages/test/fixtures/**` | its own but build |
-| The list of the browser tests, which a test compares with them | `apps/web/e2e/README.md` | unit tests |
-| The requirements of Image Jobs, which its test reads | `packages/ai/image-jobs/REQUIREMENTS.md` | unit tests |
+| The list of the browser tests, which a test compares with them | `apps/web/e2e/*.md` | unit tests |
+| The requirements of Image Jobs, which its test reads | `packages/ai/image-jobs/REQ*.md` | unit tests |
 | A starter story | `content/starter/**` | unit tests of content-packages |
 | A built-in storyteller | `content/storyteller/**` | unit tests of storyteller, unit tests of storyteller-publish |
 
