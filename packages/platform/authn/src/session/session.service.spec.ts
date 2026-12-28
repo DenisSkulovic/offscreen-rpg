@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import {
   CONFIG,
   FAILED_SESSION_READ,
+  makeFailingReads,
   makeServices,
   makeSessionCookie,
 } from '../../test/fixtures/instance.js';
@@ -31,6 +32,9 @@ const SIGN_OUT_UNAVAILABLE = {
     message: 'Sign-out could not be confirmed',
   },
 };
+
+/** A failure as the driver gives one: words that can name a person, and a code. */
+const PRIVATE_WORDS = 'no row for ada@example.com with secret-token';
 
 type Api = SessionSource['api'];
 
@@ -134,6 +138,43 @@ test('AN-19 a store that cannot answer is unavailable', async () => {
   );
 
   expect(resolution).toStrictEqual({ kind: 'unavailable' });
+});
+
+test.each([
+  {
+    failure: 'a failure with a code',
+    error: Object.assign(new Error(PRIVATE_WORDS), { code: '57P01' }),
+    code: '57P01',
+  },
+  {
+    failure: 'a failure without a code',
+    error: new Error(PRIVATE_WORDS),
+    code: 'unknown',
+  },
+])(
+  'AN-108 $failure that makes a read unavailable is one warning with $code and nothing else',
+  async ({ error, code }) => {
+    const { sessions, warnings } = makeFailingReads(error);
+
+    await sessions.resolveSession(new Headers({ cookie: makeSessionCookie() }));
+
+    expect(warnings).toStrictEqual([[{ code }, 'session not read']]);
+  },
+);
+
+test('AN-108 a sign-out refused because its session was not read is the same warning', async () => {
+  const { auth, warnings } = makeFailingReads(
+    Object.assign(new Error(PRIVATE_WORDS), { code: '57P01' }),
+  );
+  const headers = new Headers({
+    origin: CONFIG.origin,
+    cookie: makeSessionCookie(),
+  });
+
+  await expect(auth.api.signOut({ headers })).rejects.toMatchObject(
+    SIGN_OUT_UNAVAILABLE,
+  );
+  expect(warnings).toStrictEqual([[{ code: '57P01' }, 'session not read']]);
 });
 
 test.each([
