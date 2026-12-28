@@ -36,4 +36,49 @@ describe('ReadFailure', () => {
     await userEvent.click(button);
     expect(onRetry).not.toHaveBeenCalled();
   });
+
+  it('DS-70 announces "Loading…" while the read that a press started runs', async () => {
+    const onRetry = () => Promise.resolve();
+    const { rerender } = render(
+      <ReadFailure title={title} onRetry={onRetry} />,
+    );
+    // The region is there before it has anything to say, or nobody hears it.
+    const region = document.querySelector('[aria-live="polite"]');
+    expect(region).toBeEmptyDOMElement();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    rerender(<ReadFailure title={title} onRetry={onRetry} retrying />);
+    expect(region).toHaveTextContent('Loading…');
+
+    rerender(<ReadFailure title={title} onRetry={onRetry} />);
+    expect(region).toBeEmptyDOMElement();
+  });
+
+  it('DS-71 announces its alert again when the read fails again', async () => {
+    const onRetry = () => Promise.resolve();
+    const { rerender } = render(
+      <ReadFailure title={title} onRetry={onRetry} />,
+    );
+    const before = screen.getByText(title);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    rerender(<ReadFailure title={title} onRetry={onRetry} retrying />);
+    expect(screen.getByText(title)).toBe(before);
+    rerender(<ReadFailure title={title} onRetry={onRetry} />);
+
+    // A live region announces what is put into it: the same words, as a new node.
+    expect(screen.getByRole('alert')).toContainElement(screen.getByText(title));
+    expect(screen.getByText(title)).not.toBe(before);
+  });
+
+  it('DS-71 announces nothing again for a read that nobody asked for', () => {
+    const onRetry = () => Promise.resolve();
+    const { rerender } = render(
+      <ReadFailure title={title} onRetry={onRetry} />,
+    );
+    const before = screen.getByText(title);
+    rerender(<ReadFailure title={title} onRetry={onRetry} retrying />);
+    rerender(<ReadFailure title={title} onRetry={onRetry} />);
+    expect(screen.getByText(title)).toBe(before);
+  });
 });
