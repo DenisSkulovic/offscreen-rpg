@@ -29,6 +29,7 @@ import { toReservationOutcome } from './attempt-outcome.rules.js';
 import {
   isRepeatableError,
   isRepeatableResult,
+  toEarlierClose,
   toFailureKind,
 } from './settlement-repeat.rules.js';
 import { SettlementRepeatState } from './settlement-repeat.state.js';
@@ -372,15 +373,10 @@ export class CallBudgetService {
   ): Promise<Closed> {
     const { evidence, stopped, erased, prepared } = closing;
     if (prepared !== undefined && !erased) {
-      // An earlier try may have committed this very result with its answer lost (MEX-110). Only
-      // the run that sent the call accepts it, so an accepted row holds this result.
       const standing = await this.rows.find(input, tx);
-      if (standing?.state === 'accepted') {
-        return { kind: 'accepted' };
-      }
-      // Another run closed the call: a text stored now would have no owner.
-      if (!stopped && standing?.state !== 'authorized') {
-        return { kind: 'changed' };
+      const earlier = toEarlierClose(standing?.state, stopped);
+      if (earlier) {
+        return earlier;
       }
     }
     if (prepared === undefined || stopped) {

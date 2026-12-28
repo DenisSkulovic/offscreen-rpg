@@ -53,3 +53,19 @@ export const toRepeatEnd = (failedAt: number, deadline: number): number =>
 /** The wait before the try after `waits` earlier waits; `random` is in [0, 1) (MEX-212). */
 export const toRepeatWait = (waits: number, random: number): number =>
   Math.min(FIRST_WAIT_MS * 2 ** waits, LONGEST_WAIT_MS) * (1 - random / 2);
+
+/**
+ * How the call was closed before this try, or nothing while its row still waits for the result.
+ * An earlier try may have committed this very result with its answer lost (MEX-110): only the run
+ * that sent the call accepts it, so an accepted row holds this result. Closed in any other way, a
+ * text stored now would have no owner; a call that was stopped since stores none.
+ */
+export function toEarlierClose(
+  state: string | undefined,
+  stopped: boolean,
+): { readonly kind: 'accepted' | 'changed' } | undefined {
+  if (state === 'accepted') {
+    return { kind: 'accepted' };
+  }
+  return stopped || state === 'authorized' ? undefined : { kind: 'changed' };
+}

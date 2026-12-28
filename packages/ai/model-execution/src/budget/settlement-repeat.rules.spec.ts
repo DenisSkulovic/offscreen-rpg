@@ -5,6 +5,7 @@ import { describe, it } from 'vitest';
 import {
   isRepeatableError,
   isRepeatableResult,
+  toEarlierClose,
   toRepeatEnd,
   toRepeatWait,
 } from './settlement-repeat.rules.js';
@@ -57,6 +58,23 @@ describe('what is tried again', () => {
       false,
     );
   });
+});
+
+describe('what an earlier try or another run left', () => {
+  it.each([
+    ['accepted', false, { kind: 'accepted' }],
+    ['accepted', true, { kind: 'accepted' }],
+    ['settled', false, { kind: 'changed' }],
+    [undefined, false, { kind: 'changed' }],
+    ['settled', true, undefined],
+    ['authorized', false, undefined],
+    ['authorized', true, undefined],
+  ])(
+    'MEX-110 a call found %s, stopped %s, was closed as %o',
+    (state, stopped, closed) => {
+      assert.deepEqual(toEarlierClose(state, stopped), closed);
+    },
+  );
 });
 
 describe('the limits', () => {
