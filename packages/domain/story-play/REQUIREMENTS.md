@@ -301,6 +301,8 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   Without it, the other copy would have to wait, or refuse a change that is made. (for SP-P8)
 - **SP-264** In Temporal, each model call is named by its number in the turn, and each tool call by its own identity (SP-57).
   Without it, a new version of the program that makes two calls in another order would give one the recorded answer of the other. (for SP-P8)
+- **SP-337** A change that would ask a recorded execution of the attempt, recovery or illustration Workflow for another part than it recorded, under another name or in another order, fails a test.
+  Without it, a build that carried on such an execution would stop it where it stands, with paid work in it. (for SP-P8)
 - **SP-261** A cancelled execution ends only when the part it was running has ended.
   Without it, recovery could end an attempt while its model call is still being answered. (for SP-P8)
 - **SP-263** If a stored payload of the execution that a part needs is gone, the part is not tried again, and no model call is sent again for it.
