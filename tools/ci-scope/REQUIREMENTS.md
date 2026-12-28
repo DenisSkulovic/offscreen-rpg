@@ -45,7 +45,8 @@ None: the command has one argument.
 - **CIS-1** A suite is reached when its hash of inputs differs from the base's, or when the base does not have it.
   Any other suite is left out. (for CIS-P1, CIS-P2)
 - **CIS-2** Every suite is reached with `--all`, and when the pull request changes what decides this: the workflows, the actions, `turbo.json` or this command.
-  A file that was moved away counts as changed. The base is not read then. (for CIS-P1)
+  A file that was moved away counts as changed.
+  The base is not read then. (for CIS-P1)
 - **CIS-3** When the base cannot be read or compared, every suite is reached and the reason is printed.
   When the checked-out revision cannot be read, the command fails. (for CIS-P1)
 - **CIS-4** Each reached suite belongs to exactly one job, and a suite without a job fails the command. (for CIS-P1)
