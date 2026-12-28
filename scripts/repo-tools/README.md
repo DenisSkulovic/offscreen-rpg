@@ -6,7 +6,7 @@ A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or anothe
 | --- | --- |
 | `check-structure.mjs` | The structure gate, `pnpm check:structure` ([code quality](../../.agents/rules/code-quality.md#structure-gate)) |
 | `test-kinds.check.ts` | Every permitted test script and CI test command; refuses any other ([testing](../../.agents/rules/testing.md)) |
-| `ci-scope.ts` | Which test jobs a pull request needs, and `ci-scope.check.ts` proves [the table of CI](../../docs/system/engineering-environment.md#what-ci-runs) |
+| `ci-scope.check.ts` | Proves [the table of CI](../../docs/system/engineering-environment.md#what-ci-runs); [`tools/ci-scope`](../../tools/ci-scope/README.md) decides by it |
 | `local-tasks.check.ts` | Proves the table of [what runs locally](../../docs/system/engineering-environment.md#what-runs-locally): which cached tasks each file reruns |
 | `red-main.ts` | Opens an issue when a run on `main` is red |
 | `footprint.ts` | Files, and lines added and removed, by kind of file |

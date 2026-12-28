@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'vitest';
-import { changesCi } from './ci-scope.ts';
+import { changesCi } from '@offscreen/ci-scope/rules';
 import {
   OTHER_SUITES,
   globalCacheInputs,

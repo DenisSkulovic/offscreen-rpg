@@ -1,0 +1,25 @@
+{
+  "name": "@offscreen/ci-scope",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./rules": "./src/scope.rules.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
+    "lint": "oxlint -c ../../oxlint.config.ts --threads=2",
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
+  },
+  "dependencies": {
+    "turbo": "catalog:",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@offscreen/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

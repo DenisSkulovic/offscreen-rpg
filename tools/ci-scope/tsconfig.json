@@ -1,0 +1,4 @@
+{
+  "extends": "@offscreen/config/typescript/scripts",
+  "include": ["src/**/*.ts", "vitest.config.ts"]
+}

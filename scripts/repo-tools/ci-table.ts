@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
-import { SUITES } from './ci-scope.ts';
+import { SUITES } from '@offscreen/ci-scope/rules';
 import { readTables } from './requirement-table.ts';
 
 export const OTHER_SUITES = new Map([
