@@ -24,7 +24,8 @@ export class AuthOperations {
 
   /**
    * Work that an admitted request leaves behind once it is answered. Never refused, also during a
-   * stop: Nest closes the server, and so every response has finished, before `settled` is asked.
+   * stop: Nest closes the server, and so every response that will ever finish has finished, before
+   * `settled` is asked. What a client that left early would have started, the repair sweep does.
    */
   follow(work: Promise<unknown>): void {
     this.pending.add(work);

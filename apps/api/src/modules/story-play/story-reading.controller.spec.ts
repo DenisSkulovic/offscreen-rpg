@@ -94,7 +94,15 @@ test('API-14 a page mark of passages that the database cannot hold is not well f
     cursor: '2147483647',
   });
   assert.deepEqual(query.parse({}), {});
-  for (const cursor of ['2147483648', '-99999999999', '1e20', 'x', '']) {
+  for (const cursor of [
+    '2147483648',
+    '-99999999999',
+    '1e20',
+    '0',
+    '-1',
+    'x',
+    '',
+  ]) {
     assert.equal(query.safeParse({ cursor }).success, false, cursor);
   }
 });
