@@ -83,7 +83,7 @@ Constrained by [bounded vocabularies](../../../../docs/system/observability-and-
   Without it, a value that nobody examined could be stored. (for OBG-P3)
 - **OBG-5** Whether a signal is let in does not depend on the version of the library that made it.
   Without it, an update of a library would silence an application. (for OBG-P1)
-- **OBG-37** Declared is what the applications promise to send: `game-web` WEB-40 to WEB-42 and WEB-54; `game-api` API-105; `game-worker` WRK-37, WRK-64, WRK-89, SP-223, MEX-53.
+- **OBG-37** Declared is what the applications promise to send: `game-web` WEB-40 to WEB-42 and WEB-54; `game-api` API-105 and API-108; `game-worker` WRK-37, WRK-64, WRK-89, SP-223, MEX-53.
   Both servers also send CA-44 to CA-46, OBJ-45 to OBJ-47 and the log records of MEX-208.
   Without it, an attempt of an agent or a slow page would leave no trail. (for OBG-P1)
 - **OBG-41** The identifier of a single piece of work, an attempt, a request or a trace is declared for spans and log records only, never as an attribute of a metric. (inspection)

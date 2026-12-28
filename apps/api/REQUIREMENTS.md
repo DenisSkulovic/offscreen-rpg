@@ -540,8 +540,8 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 
 - **API-94** While Redis cannot be reached, for notices or for previews, the API starts, and every route answers under the limits of API-29.
   The notices and previews of that time are lost; a page learns of a change with its next read ([SP-180](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)). (for API-P7)
-- **API-107** While Temporal cannot be reached or does not answer, the API starts, and every route answers under the limits of API-29.
-  A command whose work cannot be started answers as API-33 says. (for API-P5, API-P7)
+- **API-107** While Temporal cannot be reached or does not answer, the API starts, people are let in and read their stories, and a choice is received.
+  The command answers as API-33 says. (for API-P5, API-P7)
 - **API-108** A Temporal that cannot be reached at the start is reported once, within 5 seconds, by one record under a fixed text of its own, with nothing of the error.
   Without it, a wrong address would go unnoticed. (for API-P9, API-P10)
 - **API-109** A stop and a failed start close the connection to Temporal only after every call on it has ended, each within its deadline, and then end as they otherwise would.
