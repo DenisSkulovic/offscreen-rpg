@@ -37,14 +37,6 @@ const states = async (scopeId: string) =>
 const turnsOf = (scopeId: string) =>
   w.db.select().from(agentTurn).where(eq(agentTurn.scopeId, scopeId));
 
-async function liveTexts(scopeId: string): Promise<number> {
-  const { rowCount } = await w.admin.query(
-    'SELECT 1 FROM stored_text WHERE scope_id = $1 AND erased_at IS NULL',
-    [scopeId],
-  );
-  return rowCount ?? 0;
-}
-
 const refusedBy = (constraint: string) => (error: unknown) =>
   error instanceof Error &&
   Reflect.get(Object(error.cause), 'constraint') === constraint;
@@ -186,7 +178,7 @@ it('AGT-173 a call whose scope is erased while it waits to be recorded keeps its
   assert.deepEqual(await answer, { kind: 'cancelled', effect: 'applied' });
   const [row] = await recorded(turn.scopeId);
   assert.deepEqual(
-    [row?.state, row?.resultTextId, await liveTexts(turn.scopeId)],
+    [row?.state, row?.resultTextId, await w.liveTexts(turn.scopeId)],
     ['applied', null, 0],
   );
 });
@@ -215,7 +207,7 @@ it('AGT-174 a call whose record the database refuses leaves no result text eithe
     }),
     refusedBy('agent_tool_call_tool_check'),
   );
-  assert.equal(await liveTexts(turn.scopeId), 0);
+  assert.equal(await w.liveTexts(turn.scopeId), 0);
 });
 
 it('AGT-175 calls that never ran are recorded once each, and a call that is recorded already stays as it is', async () => {
@@ -238,14 +230,7 @@ it('AGT-176 calls keep the order they were recorded in when the clock stepped ba
   for (const effectKey of ['first', 'second', 'third']) {
     await w.records.recordNeverRun(turn, [{ effectKey, tool: 'write_file' }]);
   }
-  // Each later call as a machine would stamp it whose clock steps back a second between calls.
-  await w.admin.query(
-    `UPDATE agent_tool_call SET created_at = timestamptz '2026-06-01 12:00:00Z' - CASE effect_key
-        WHEN 'first' THEN interval '0' WHEN 'second' THEN interval '1 second'
-        ELSE interval '2 seconds' END
-      WHERE turn_id = $1`,
-    [turn.turnId],
-  );
+  await w.stepClockBack(turn, ['first', 'second', 'third']);
   assert.deepEqual(
     (await recorded(turn.scopeId)).map(({ effectKey }) => effectKey),
     ['first', 'second', 'third'],

@@ -127,9 +127,27 @@ export async function recordWorld() {
     };
   }
 
+  /** How many of a scope's texts can still be read. */
+  async function liveTexts(scopeId: string): Promise<number> {
+    const { rowCount } = await database.admin.query(
+      'SELECT 1 FROM stored_text WHERE scope_id = $1 AND erased_at IS NULL',
+      [scopeId],
+    );
+    return rowCount ?? 0;
+  }
+
+  /** Stamps the calls as a machine would whose clock steps back a second between each and the next. */
+  async function stepClockBack(turn: TurnRef, effectKeys: readonly string[]) {
+    await database.admin.query(
+      `UPDATE agent_tool_call SET created_at = timestamptz '2026-06-01 12:00:00Z'
+          - array_position($2::text[], effect_key) * interval '1 second'
+        WHERE turn_id = $1`,
+      [turn.turnId, effectKeys],
+    );
+  }
+
   return {
     db,
-    admin: database.admin,
     close: database.close,
     waitUntilBlocked: (sessions?: number) =>
       database.waitUntilBlocked(sessions),
@@ -141,5 +159,7 @@ export async function recordWorld() {
     openTurn,
     run,
     holdScope,
+    liveTexts,
+    stepClockBack,
   };
 }
