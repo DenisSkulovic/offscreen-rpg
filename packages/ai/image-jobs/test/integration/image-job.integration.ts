@@ -13,6 +13,7 @@ import {
   createImageJobRecordServices,
   createImageJobServices,
   createStoredImageServices,
+  type Admission,
 } from '../../src/index.js';
 import { imageJobAllocation } from '../../src/image-job-policy.rules.js';
 import { ImageJobRepository } from '../../src/image-job.repository.js';
@@ -253,5 +254,110 @@ describe('IMJ-57, IMJ-59, IMJ-62, IMJ-58, IMJ-61 the disposal queue', () => {
     assert.equal((await queued()).length, 1);
     await drain(() => Promise.resolve({ kind: 'disposed' }));
     assert.deepEqual(await queued(), []);
+  });
+});
+
+/** A job whose consumer authorizes an attempt of its own for its words and dies before it has them. */
+async function diedWriting() {
+  const { fx, open } = await createWorld();
+  const usage = createUsageServices();
+  const allocation = imageJobAllocation(SCRIPTED);
+  const operationId = await openFunded(
+    fx,
+    { ...allocation, maxMicrousd: 2n * allocation.maxMicrousd },
+    2,
+  );
+  const id = await open(operationId, 'subject-a');
+  const now = { admission: 'continue' as Admission, late: 0, asked: 0 };
+
+  /** The consumer's own funded call, left authorized by the crash. */
+  const call = async ({ execution }: { execution: string }) => {
+    await usage.finance.financeTransaction(fx.db, async (tx, fin) => {
+      const reserved = await usage.attempts.reserveAttempt(tx, fin, {
+        operationId,
+        execution,
+        attemptKey: 'words:1',
+        source: allocation.source,
+        provider: allocation.provider,
+        item: allocation.item,
+        amountMicrousd: 1_000n,
+      });
+      assert.equal(reserved.kind, 'reserved');
+      assert.ok('attemptId' in reserved);
+      await usage.attempts.authorizeAttempt(tx, fin, {
+        attemptId: reserved.attemptId,
+        execution,
+      });
+    });
+  };
+  const { consumer } = consumerOf();
+  const { submission } = createImageJobServices({
+    db: fx.db,
+    usage,
+    clock: () => new Date(Date.now() + now.late),
+    generators: { scripted: SCRIPTED },
+    storage: new MemoryObjectStorage(),
+    consumer: {
+      ...consumer,
+      admit: () => Promise.resolve(now.admission),
+      prompt: async (_subject, bound) => {
+        now.asked += 1;
+        if (now.admission !== 'continue') {
+          return undefined;
+        }
+        if (now.asked === 1) {
+          await call(bound);
+        }
+        throw new Error('the call is held');
+      },
+    },
+  });
+  await submission.authorize(id);
+  await assert.rejects(submission.submit(id, signal()), /held/u);
+
+  const attempts = () =>
+    rowsOf(
+      fx,
+      `select state from usage_attempt where operation_id = $1 order by attempt_key`,
+      [operationId],
+    );
+  const job = () =>
+    rowsOf(fx, 'select state, failure from model_image_job where id = $1', [
+      id,
+    ]);
+  return { now, attempts, job, run: () => submission.submit(id, signal()) };
+}
+
+/** The job's own attempt released unsent, and the consumer's settled: none left authorized. */
+const CLOSED = [{ state: 'released' }, { state: 'settled' }];
+
+describe('IMJ-93 to IMJ-96 a consumer that died while its words were written', () => {
+  for (const [admission, failure] of [
+    ['gone', 'gone'],
+    ['stop', 'stopped'],
+  ] as const) {
+    it(`IMJ-93 then ${admission}: the job ends and nothing stays authorized`, async () => {
+      const died = await diedWriting();
+      died.now.admission = admission;
+      await died.run();
+      assert.deepEqual(await died.job(), [{ state: 'failed', failure }]);
+      assert.deepEqual(await died.attempts(), CLOSED);
+    });
+  }
+
+  it('IMJ-96 IMJ-95 IMJ-93 a held call keeps the job pending until the latest send time, then it ends unasked and settled', async () => {
+    const died = await diedWriting();
+    await assert.rejects(died.run(), /held/u);
+    assert.deepEqual(await died.job(), [{ state: 'pending', failure: null }]);
+    assert.equal(died.now.asked, 2);
+
+    died.now.late = 9 * 60_000;
+    await died.run();
+
+    assert.equal(died.now.asked, 2);
+    assert.deepEqual(await died.job(), [
+      { state: 'failed', failure: 'deadline' },
+    ]);
+    assert.deepEqual(await died.attempts(), CLOSED);
   });
 });

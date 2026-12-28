@@ -105,7 +105,7 @@ const promptOver = async (
   options: Parameters<typeof answerOver>[1] = {},
 ) => {
   const h = await answerOver(text, options);
-  return h.inTx((tx) => h.answer.prompt(tx, ILLUSTRATION));
+  return h.answer.prompt(ILLUSTRATION);
 };
 
 it('SP-313: the prompt is the published passage text behind a fixed prefix', async () => {

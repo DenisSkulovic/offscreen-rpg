@@ -22,6 +22,7 @@ export function fakeAccess(db: Db, options: AccessOptions = {}) {
   return {
     locked,
     inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
+    inSnapshot: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
     lockStory: (_tx: Tx, storyId: string) => {
       locked.push(storyId);
       return Promise.resolve(undefined);
