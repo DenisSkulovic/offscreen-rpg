@@ -14,6 +14,10 @@ export type {
   RetireResult,
 } from './collections/collection.types.js';
 export type { EditResult } from './writing/editions/edit.types.js';
+export type {
+  ChangeIssue,
+  ChangeRefusalReason,
+} from './writing/editions/changes.types.js';
 // Pure edition rules, for a consumer that checks a batch before it commits one.
 export {
   MAX_BATCH_BYTES,
