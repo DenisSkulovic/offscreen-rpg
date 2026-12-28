@@ -4,6 +4,7 @@ import { sql, TransactionRollbackError } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
 
 import { must } from '../../test/fixtures/must.js';
+import { spyOnConnect } from '../../test/fixtures/pg-calls.js';
 import { serverRefusal } from '../../test/fixtures/server-refusal.js';
 import { readDatabaseConfig } from './database-config.rules.js';
 import { DatabaseClient } from './database.client.js';
@@ -358,6 +359,14 @@ test.each([
 ])(
   'DB-71 DB-81 $asked for which no connection can be had says NO_CONNECTION',
   async ({ ask }) => {
+    spyOnConnect((...args: unknown[]) => {
+      const [connected] = args;
+      if (typeof connected === 'function') {
+        process.nextTick(() => {
+          Reflect.apply(connected, undefined, [new Error('refused')]);
+        });
+      }
+    });
     const database = new DatabaseClient(CONFIG, () => undefined);
 
     const failure: unknown = await ask(database).then(
