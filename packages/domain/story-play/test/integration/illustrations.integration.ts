@@ -65,7 +65,7 @@ describe('SP-208 to SP-213 illustrations', () => {
       [asked.illustrationId],
     );
     const common = {
-      max_attempts: 1,
+      max_attempts: 4,
       purpose: 'story-illustration',
       state: 'pending',
       submission: 'unsent',

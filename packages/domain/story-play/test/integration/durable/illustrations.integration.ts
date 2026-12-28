@@ -55,7 +55,8 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.equal(operation.effect_id, done.requestId);
         assert.equal(operation.basis, 'reported');
         assert.equal(generator.submits, 1);
-        // Nothing spent the description's amount, and the close released it.
+        assert.equal(h.describer.requests.length, 1);
+        // The description cost its own amount, and the close released the rest of it.
         const allocations = await h.rows(
           `select al.source, al.settled_microusd::text as settled, al.reserved_microusd::text as reserved
              from story_illustration i
@@ -66,7 +67,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         );
         assert.deepEqual(allocations, [
           { source: 'image', settled: '40000', reserved: '0' },
-          { source: 'llm', settled: '0', reserved: '0' },
+          { source: 'llm', settled: '123', reserved: '0' },
         ]);
       },
     );

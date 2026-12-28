@@ -8,6 +8,7 @@ const Frame = z.object({
   choices: z.array(
     z.object({
       delta: z.object({
+        content: z.string().optional(),
         tool_calls: z
           .array(
             z.object({

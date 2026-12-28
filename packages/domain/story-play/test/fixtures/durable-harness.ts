@@ -35,6 +35,7 @@ import {
   createStoryWorkflowClient,
 } from '../../src/worker/index.js';
 import { deferred } from './deferred.js';
+import { describerOn } from './describer-model.js';
 import {
   provision,
   type AttemptEnd,
@@ -209,9 +210,17 @@ export async function provisionDurable(
         lookupExecution: (attempt) => workflows.lookupExecution(attempt),
       },
       {},
+      {},
     ).recovery,
   );
-  const { imageJobs } = createStoryPlayWorkerServices(config, {});
+  const { scripted } = config.routes;
+  assert.ok(scripted !== undefined);
+  const describer = describerOn(scripted);
+  const { imageJobs } = createStoryPlayWorkerServices(
+    config,
+    {},
+    describer.models,
+  );
   const counted = { modelStep: 0, toolCall: 0, finish: 0 };
   let hooks: { at: StepAt; run: () => Promise<void> }[] = [];
   /** The step, with what the case runs before and after it. */
@@ -350,6 +359,7 @@ export async function provisionDurable(
   const durable: DurableHarness = {
     ...h,
     taskQueue,
+    describer,
     async deploy(buildId) {
       await startWorker(buildId);
       await makeCurrent(buildId);

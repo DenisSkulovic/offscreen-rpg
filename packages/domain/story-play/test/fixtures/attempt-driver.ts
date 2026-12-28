@@ -26,7 +26,7 @@ import { toModelRoute } from '@offscreen/models/schemas';
 import type {
   WriterModel,
   WriterModels,
-} from '../../src/writing/turn/model-step/writer-model.types.js';
+} from '../../src/story/writer-model.types.js';
 import { partsOf } from './parts.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import type { WriterRoute } from '../../src/schemas/writer-routes.schema.js';
@@ -324,6 +324,7 @@ export function createDriver(env: DriverEnvironment) {
             return outcome;
           },
         }),
+        {},
       );
     },
 
@@ -385,6 +386,7 @@ export function createDriver(env: DriverEnvironment) {
       const services = createStoryPlayWorkerServices(
         withPreview({ ...env.config, usage, db }),
         modelsOver(invoker),
+        {},
       );
       try {
         const end = await runExecution(
@@ -434,6 +436,7 @@ export function createDriver(env: DriverEnvironment) {
             return env.startAttempt(attemptId);
           },
         },
+        {},
         {},
       );
       await recovery.recover(

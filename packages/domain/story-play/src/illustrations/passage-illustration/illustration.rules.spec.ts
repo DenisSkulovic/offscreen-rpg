@@ -1,5 +1,6 @@
 // Specification: what a job's end makes of an illustration, and what a reader sees of one
-// (SP-213, SP-215, SP-216). The prompt is proved in illustration-answer.service.spec.
+// (SP-213, SP-215, SP-216). What the generator is asked is proved in
+// illustration-description.rules.spec.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { toEnded, toProgress } from './illustration.rules.js';
