@@ -3,6 +3,7 @@ import type { EditionRef } from '@offscreen/document-collections';
 import { missingEdition } from '../reading/library-reading.rules.js';
 import type { LibraryReadingService } from '../reading/library-reading.service.js';
 import type { LiveDocument } from '../reading/library-reading.types.js';
+import { toNamedChanges } from './library-change.mapper.js';
 import { judgeChanges, prepareEdition } from './library-change.rules.js';
 import type {
   LibraryCheck,
@@ -33,7 +34,7 @@ export class LibraryChangeService {
         operationId,
         baseEdition: ref.edition,
       },
-      { changes, expected },
+      { changes: toNamedChanges(changes, live), expected },
       live,
     );
     return { ref, live, ...found };
@@ -53,7 +54,7 @@ export class LibraryChangeService {
         operationId,
         baseEdition: ref.edition,
       },
-      changes,
+      toNamedChanges(changes, live),
       live,
     );
     if (prepared.kind !== 'ok') {

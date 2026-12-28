@@ -1,5 +1,8 @@
 import type { LiveDocument } from '../reading/library-reading.types.js';
-import type { LibraryChanges } from './library-change.types.js';
+import type {
+  LibraryChanges,
+  LibraryReplacement,
+} from './library-change.types.js';
 
 const MEDIA_TYPE = 'text/plain; charset=utf-8';
 
@@ -55,4 +58,19 @@ export function toEditionChanges(
     }
   }
   return changes;
+}
+
+/** LIB-52: a replacement as the changes that it makes of the documents live now. */
+export function toNamedChanges(
+  changes: LibraryChanges | LibraryReplacement,
+  live: ReadonlyMap<string, LiveDocument>,
+): LibraryChanges {
+  if (!('replaceWith' in changes)) {
+    return changes;
+  }
+  const kept = new Set(changes.replaceWith.map(({ path }) => path));
+  return {
+    publish: changes.replaceWith,
+    remove: [...live.keys()].filter((path) => !kept.has(path)),
+  };
 }

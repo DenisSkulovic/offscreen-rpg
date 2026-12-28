@@ -35,10 +35,19 @@ export interface LibraryChanges {
   readonly remove: readonly string[];
 }
 
+/** All documents of a Library: every one that is not among them is removed. */
+export interface LibraryReplacement {
+  readonly replaceWith: readonly {
+    readonly path: string;
+    /** Without it, no edition is made of the replacement. */
+    readonly text: string | undefined;
+  }[];
+}
+
 /** Changes, and the operation that would save them. */
 export interface LibraryCommit {
   readonly operationId: string;
-  readonly changes: LibraryChanges;
+  readonly changes: LibraryChanges | LibraryReplacement;
 }
 
 /** A commit to check, and the paths its caller expects the Library to hold afterwards. */
