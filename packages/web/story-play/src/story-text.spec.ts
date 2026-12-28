@@ -127,9 +127,9 @@ describe('story text', () => {
     'SPW-15 SPW-34 announces %s in its own words',
     (_name, current, status, settled, words) => {
       const story = { kind: 'story', view: current } as const;
-      expect(announcement(story, { status, pressed: null }, settled)).toMatch(
-        words,
-      );
+      expect(
+        announcement(story, { status, pressed: null, notice: null }, settled),
+      ).toMatch(words);
     },
   );
 
@@ -144,7 +144,7 @@ describe('story text', () => {
     (_name, shown, last, isChoice) => {
       const text = announcement(
         { kind: 'story', view: shown },
-        { status: 'idle', pressed: last },
+        { status: 'idle', pressed: last, notice: null },
         false,
       );
       expect(text).toBe(
