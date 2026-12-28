@@ -94,6 +94,40 @@ it('SP-231 a document at hand counts with the text the Library will hold after t
   assert.match(published.join(), tooLong);
 });
 
+const movable = new Map([
+  ['a.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
+]);
+
+it('SP-342 a move without a file needs no workspace file', async () => {
+  const moved = {
+    ...proposal,
+    publish: [{ from: 'a.md', path: 'b.md' }],
+    atHand: ['b.md'],
+  };
+
+  const problems = await problemsOf({ live: movable }, moved);
+
+  assert.deepEqual(problems, []);
+});
+
+it('SP-231 a document at hand that moves without a file counts with the text it had at its earlier path', async () => {
+  const moved = {
+    ...proposal,
+    publish: [{ from: 'a.md', path: 'b.md' }],
+    atHand: ['b.md'],
+  };
+
+  const problems = await problemsOf(
+    { live: movable, libraryTexts: new Map([['a.md', 'x'.repeat(99_000)]]) },
+    moved,
+  );
+
+  assert.match(
+    problems.join(),
+    /^atHand: the next step would be given \d+ bytes/,
+  );
+});
+
 it('SP-61 SP-62 a submission is checked against the workspace’s paths and the Library', async () => {
   const service = checkOver({ held: [] });
   const sound = await service.check(submission, policy, {
@@ -166,7 +200,7 @@ const refusalOf = (input: object) =>
 const PASSAGE_ENTRY =
   'this is the passage; the passage is kept by itself and is not published. Remove this entry';
 const COPY_OF_KEPT =
-  'this text is identical to the Library document kept.md, which stays as it is; publish only new or changed documents';
+  'this text is identical to the Library document kept.md, which stays as it is; publish only new or changed documents, or move it by giving from "kept.md"';
 const TITLE = 'the title, the last part of the path';
 
 test('SP-62 SP-293 SP-295 SP-297 SP-298 changes wrong in every way are named together, and the edition is not judged', async () => {

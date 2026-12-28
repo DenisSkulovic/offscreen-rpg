@@ -1,7 +1,7 @@
 // Specification: the proposal rules and the derived activity (VERIFICATION.md, Unit).
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { toActivity } from './proposal.rules.js';
+import { readSealedProposal, toActivity } from './proposal.rules.js';
 import {
   loadProposalRules,
   type Option,
@@ -109,7 +109,35 @@ describe('proposal bounds', () => {
     assert.equal(result.proposal.title, 'Night');
   });
 
-  it('SP-61 SP-62 refuses a document to publish with any field beyond its file and path', async () => {
+  it('SP-342 takes a move with and without a file', async () => {
+    const { checkProposal } = await loadProposalRules();
+    const publish = [
+      { from: 'a.md', path: 'b.md' },
+      { file: 'c.md', from: 'c.md', path: 'd.md' },
+    ];
+    const result = checkProposal({ ...base, publish });
+    assert.ok(result.ok, JSON.stringify(result));
+    assert.deepEqual(result.proposal.publish, publish);
+  });
+
+  it('SP-292 refuses a document to publish with neither a file nor an earlier path', async () => {
+    const { checkProposal } = await loadProposalRules();
+    const result = checkProposal({ ...base, publish: [{ path: 'b.md' }] });
+    assert.ok(!result.ok);
+    assert.deepEqual(result.problems, [
+      'publish.0: name the workspace file that holds the text, or from to move a document unchanged',
+    ]);
+  });
+
+  it('SP-82 SP-342 a sealed proposal is read with its moves as it was stored', () => {
+    const stored = {
+      ...base,
+      publish: [{ from: 'a.md', path: 'b.md' }],
+    };
+    assert.deepEqual(readSealedProposal(stored)?.publish, stored.publish);
+  });
+
+  it('SP-61 SP-62 refuses a document to publish with any field beyond its file and paths', async () => {
     const { checkProposal } = await loadProposalRules();
     const marked = checkProposal({
       ...base,
