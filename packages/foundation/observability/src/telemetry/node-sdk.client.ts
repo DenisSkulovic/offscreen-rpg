@@ -3,6 +3,7 @@ import { register } from 'node:module';
 import { trace } from '@opentelemetry/api';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
+import type { InstrumentationBase } from '@opentelemetry/instrumentation';
 import { PinoInstrumentation } from '@opentelemetry/instrumentation-pino';
 import { RuntimeNodeInstrumentation } from '@opentelemetry/instrumentation-runtime-node';
 import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
@@ -66,15 +67,19 @@ export class NodeSdkClient implements Telemetry {
   }
 
   private launch(): void {
-    // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
-    // instrumentation effective for modules loaded after this point.
-    if (this.options.esmHook !== false) {
-      register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
-    }
-
     const tracing = this.traceParts();
     const postgres =
       this.options.postgres === true ? new PostgresMetricsClient() : undefined;
+    const instrumentations = [
+      new PinoInstrumentation(),
+      new RuntimeNodeInstrumentation({ monitoringPrecision: 5000 }),
+      ...(postgres ? [postgres.instrumentation] : []),
+      ...tracing.instrumentations,
+    ];
+    if (this.options.esmHook !== false) {
+      this.registerImportHook(instrumentations);
+    }
+
     const sdk = new NodeSDK({
       // Explicit identity only: no host, process or environment-derived resource attributes.
       autoDetectResources: false,
@@ -102,12 +107,7 @@ export class NodeSdkClient implements Telemetry {
       ...(tracing.sampler ? { sampler: tracing.sampler } : {}),
       // Random numbers, except for a planned span that is being written.
       idGenerator: new PlannedSpanIds(),
-      instrumentations: [
-        new PinoInstrumentation(),
-        new RuntimeNodeInstrumentation({ monitoringPrecision: 5000 }),
-        ...(postgres ? [postgres.instrumentation] : []),
-        ...tracing.instrumentations,
-      ],
+      instrumentations,
       views: [...(postgres?.views ?? []), ...tracing.views],
     });
     sdk.start();
@@ -118,6 +118,23 @@ export class NodeSdkClient implements Telemetry {
     }
     postgres?.withoutSpans();
     this.sdk = sdk;
+  }
+
+  /**
+   * ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
+   * instrumentation effective for modules loaded after this point. It wraps only the modules that
+   * the instrumentations name. It then cannot patch a file inside a package that is loaded as an
+   * ES module; `pg`'s client files are CommonJS, which `require` patching reaches.
+   */
+  private registerImportHook(
+    instrumentations: readonly InstrumentationBase[],
+  ): void {
+    const include = instrumentations.flatMap((instrumentation) =>
+      instrumentation.getModuleDefinitions().map(({ name }) => name),
+    );
+    register('@opentelemetry/instrumentation/hook.mjs', import.meta.url, {
+      data: { include },
+    });
   }
 
   /** The service, a new instance id and the deployment: every signal's only resource attributes. */
