@@ -23,12 +23,12 @@ import {
   type FakeUsage,
   type SeededAttempt,
 } from '@offscreen/usage/testing';
-import { modelCall } from '../../src/db/index.js';
+import { modelCall } from '../../src/db/tables/index.js';
 import type {
   CallScope,
   ModelCallInput,
   Row,
-} from '../../src/calls/record/model-call.types.js';
+} from '../../src/record/model-call.types.js';
 import type { ModelCallDeps } from './services.js';
 
 const textStore = createTextStore();

@@ -7,7 +7,7 @@ import {
   reported,
   sentOutcome,
   unstated,
-} from '../../test/fixtures/call-world.js';
+} from '../test/fixtures/call-world.js';
 import { chargeFor } from './charge.rules.js';
 
 const priceList = {

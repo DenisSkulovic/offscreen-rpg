@@ -9,8 +9,8 @@ import {
 import { validateExecutionDefinition } from './definition.rules.js';
 
 const carried = () => {
-  const { tools, terminal, limits } = createDefinition({ tools: SUBMIT_TOOLS });
-  return { tools, terminal, limits };
+  const { tools, terminal } = createDefinition({ tools: SUBMIT_TOOLS });
+  return { tools, terminal };
 };
 const code = (value: unknown) => {
   const result = validateExecutionDefinition(value);
@@ -26,17 +26,12 @@ const named = (count: number) =>
 test('AGT-42 a definition of the documented shape is returned as a normalized copy', () => {
   const value = carried();
   const result = validateExecutionDefinition({
-    limits: value.limits,
     terminal: value.terminal,
     tools: value.tools,
   });
   assert.deepEqual(result, { ok: true, definition: value });
   assert.ok(result.ok);
-  assert.deepEqual(Object.keys(result.definition), [
-    'tools',
-    'terminal',
-    'limits',
-  ]);
+  assert.deepEqual(Object.keys(result.definition), ['tools', 'terminal']);
   assert.notEqual(result.definition.tools[0], value.tools[0]);
 });
 
@@ -47,7 +42,7 @@ test('AGT-42 AGT-122 anything outside the documented shape is refused', () => {
     null,
     [],
     { ...carried(), extra: 1 },
-    { tools: [], terminal: 'text' },
+    { tools: [] },
     { ...carried(), tools: 'x' },
     { ...carried(), tools: [null] },
     withTool({ attachment: 'base' }),
@@ -69,12 +64,8 @@ test('AGT-42 AGT-122 anything outside the documented shape is refused', () => {
     { ...carried(), terminal: 'stream' },
     { ...carried(), terminal: { tool: 'constructor' } },
     { ...carried(), terminal: { tool: 'submit', extra: 1 } },
-    { ...carried(), limits: { maxSteps: 4 } },
-    { ...carried(), limits: { maxSteps: 4, maxToolCalls: 4, extra: 1 } },
-    { ...carried(), limits: { maxSteps: -1, maxToolCalls: 1 } },
-    { ...carried(), limits: { maxSteps: 1.5, maxToolCalls: 1 } },
-    { ...carried(), limits: { maxSteps: 10_001, maxToolCalls: 1 } }, // over the ceiling cap (policy)
-    { ...carried(), limits: { maxSteps: 1, maxToolCalls: 10_001 } },
+    // How much work a task may take is said only in its limits.
+    { ...carried(), limits: { maxSteps: 4, maxToolCalls: 4 } },
   ];
   for (const value of invalid) {
     assert.equal(code(value), 'malformed', JSON.stringify(value).slice(0, 200));
@@ -109,8 +100,6 @@ test('AGT-75 each definition cap is accepted at its last value', () => {
     withTool({ name: 'a'.repeat(64) }),
     withTool({ version: 'a'.repeat(32) }),
     withTool({ bytes: 64 * 1024 }),
-    { ...carried(), limits: { maxSteps: 10_000, maxToolCalls: 10_000 } },
-    { ...carried(), limits: { maxSteps: 0, maxToolCalls: 0 } },
   ];
   for (const value of accepted) {
     assert.equal(code(value), 'ok', JSON.stringify(value).slice(0, 200));
@@ -134,7 +123,7 @@ test('AGT-42 a fault that is not a refusal is thrown on', () => {
       throw broken;
     },
   });
-  Object.assign(value, { terminal: 'text', limits: {} });
+  Object.assign(value, { terminal: 'text' });
   assert.throws(
     () => validateExecutionDefinition(value),
     (error) => error === broken,

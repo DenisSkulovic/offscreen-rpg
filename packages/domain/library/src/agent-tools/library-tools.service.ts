@@ -1,8 +1,13 @@
 import type { Tx } from '@offscreen/db';
 import type { EditionRef } from '@offscreen/document-collections';
-import { allowRead, chooseVersion } from '../reading/library-reading.rules.js';
+import { allowRead } from '../reading/library-reading.rules.js';
 import type { LibraryReadingService } from '../reading/library-reading.service.js';
-import { chooseLibrary, refuse } from './library-tools.rules.js';
+import {
+  beforeEditionOf,
+  chooseLibrary,
+  fitAnswer,
+  refuse,
+} from './library-tools.rules.js';
 import type {
   LibraryDocumentReading,
   LibrarySearch,
@@ -20,7 +25,7 @@ export class LibraryToolsService {
     private readonly search: LibrarySearch,
     private readonly reading: Pick<
       LibraryReadingService,
-      'findDocument' | 'findEditionVersions'
+      'findDocument' | 'readVersion' | 'listVersions'
     >,
     private readonly snapshot: LibrarySnapshot,
   ) {}
@@ -45,15 +50,16 @@ export class LibraryToolsService {
       if (page.kind !== 'ok') {
         return refuse('not-found');
       }
-      return {
-        entries: page.documents.map((d) => ({
-          path: d.path,
-          version: d.versionId,
-        })),
-        ...(page.nextAfterPath === undefined
-          ? {}
-          : { next: page.nextAfterPath }),
-      };
+      const listed = page.documents.map((d) => ({
+        path: d.path,
+        version: d.versionId,
+      }));
+      return fitAnswer(listed, (entries) => {
+        const last = entries.at(-1);
+        const more =
+          entries.length < listed.length || page.nextAfterPath !== undefined;
+        return { entries, ...(more && last && { next: last.path }) };
+      });
     });
   }
 
@@ -69,25 +75,14 @@ export class LibraryToolsService {
     return await this.snapshot.inSnapshot(async (tx) => {
       const ref = this.requireLibrary(scope, input.library);
       const current = await this.requireDocument(tx, ref, input.path);
-      const chosen =
-        input.version === undefined
-          ? undefined
-          : (chooseVersion(
-              await this.requireVersions(tx, ref, current.documentId),
-              input.version,
-            ) ?? refuse('not-found'));
-      const read = await this.documents.readDocumentAt(tx, {
-        ref:
-          chosen === undefined
-            ? ref
-            : { collectionId: ref.collectionId, edition: chosen.fromEdition },
-        documentId: current.documentId,
-        versionId: chosen?.versionId ?? current.versionId,
-        authorize: allowRead,
-      });
-      return read.kind === 'ok'
-        ? { path: read.path, version: read.versionId, text: read.text }
-        : refuse('not-found');
+      const read =
+        (await this.reading.readVersion(
+          tx,
+          ref,
+          current.documentId,
+          input.version,
+        )) ?? refuse('not-found');
+      return { path: read.path, version: read.versionId, text: read.text };
     });
   }
 
@@ -105,35 +100,55 @@ export class LibraryToolsService {
       if (result.kind !== 'ok') {
         return refuse(result.kind);
       }
-      return {
-        matches: result.items.map((item) => ({
-          path: item.path,
-          version: item.versionId,
-          line: item.line,
-          excerpt: item.excerpt ?? '',
-        })),
-        ...(result.incomplete === true ? { incomplete: true as const } : {}),
-      };
+      const found = result.items.map((item) => ({
+        path: item.path,
+        version: item.versionId,
+        line: item.line,
+        excerpt: item.excerpt ?? '',
+      }));
+      return fitAnswer(found, (matches) => ({
+        matches,
+        ...(result.incomplete === true || matches.length < found.length
+          ? { incomplete: true as const }
+          : {}),
+      }));
     });
   }
 
-  /** The versions of a document up to the edition of the scope, oldest first. */
+  /** A page of a document's versions up to the edition of the scope, newest first (LIB-22). */
   async readVersions(
     scope: LibraryToolScope,
-    input: { readonly path: string; readonly library?: string | undefined },
+    input: {
+      readonly path: string;
+      readonly library?: string | undefined;
+      readonly cursor?: string | undefined;
+    },
   ) {
     return await this.snapshot.inSnapshot(async (tx) => {
       const ref = this.requireLibrary(scope, input.library);
+      const beforeEdition = beforeEditionOf(input.cursor);
       const current = await this.requireDocument(tx, ref, input.path);
-      const versions = await this.requireVersions(tx, ref, current.documentId);
-      return {
-        versions: versions.map((v) => ({
-          version: v.versionId,
-          fromEdition: v.fromEdition,
-          path: v.path,
-          title: v.title,
-        })),
-      };
+      const page =
+        (await this.reading.listVersions(tx, ref, current.documentId, {
+          beforeEdition,
+          limit: PAGE,
+        })) ?? refuse('not-found');
+      const listed = page.versions.map((v) => ({
+        version: v.versionId,
+        fromEdition: v.fromEdition,
+        path: v.path,
+        title: v.title,
+      }));
+      return fitAnswer(listed, (versions) => {
+        const last = versions.at(-1);
+        const more =
+          versions.length < listed.length ||
+          page.nextBeforeEdition !== undefined;
+        return {
+          versions,
+          ...(more && last && { next: String(last.fromEdition) }),
+        };
+      });
     });
   }
 
@@ -148,13 +163,6 @@ export class LibraryToolsService {
   private async requireDocument(tx: Tx, ref: EditionRef, path: string) {
     return (
       (await this.reading.findDocument(tx, ref, path)) ?? refuse('not-found')
-    );
-  }
-
-  private async requireVersions(tx: Tx, ref: EditionRef, documentId: string) {
-    return (
-      (await this.reading.findEditionVersions(tx, ref, documentId)) ??
-      refuse('not-found')
     );
   }
 }

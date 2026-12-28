@@ -23,11 +23,11 @@ import type {
   ModelCallResult,
   Row,
 } from '../record/model-call.types.js';
-import type { CallTelemetryClient } from '../../telemetry/call-telemetry.client.js';
+import type { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
 import {
   toReservationOutcome,
   toSettlementWarning,
-} from '../../money/attempt-outcome.rules.js';
+} from './attempt-outcome.rules.js';
 
 /** The tries of a finance transaction that must not be left to a rerun (MEX-109). */
 const BUSY_TRIES = 5;

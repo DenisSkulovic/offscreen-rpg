@@ -90,6 +90,23 @@ export class LibraryReadingService {
     return page.kind === 'ok' ? page.documents[0] : undefined;
   }
 
+  /** A page of a document's versions up to the edition, newest first; none where it is not there. */
+  async listVersions(
+    tx: Tx,
+    ref: EditionRef,
+    documentId: string,
+    page: {
+      readonly beforeEdition?: number | undefined;
+      readonly limit?: number;
+    } = {},
+  ) {
+    const read = await this.reading.readDocumentHistory(tx, ref, documentId, {
+      authorize: allowRead,
+      ...page,
+    });
+    return read.kind === 'ok' ? read : undefined;
+  }
+
   /** The versions of a document up to the edition, oldest first: one history query per page. */
   async findEditionVersions(
     tx: Tx,
@@ -99,11 +116,10 @@ export class LibraryReadingService {
     const newestFirst: DocumentHistoryVersion[] = [];
     let beforeEdition: number | undefined;
     do {
-      const page = await this.reading.readDocumentHistory(tx, ref, documentId, {
-        authorize: allowRead,
+      const page = await this.listVersions(tx, ref, documentId, {
         beforeEdition,
       });
-      if (page.kind !== 'ok') {
+      if (page === undefined) {
         return undefined;
       }
       newestFirst.push(...page.versions);
@@ -119,8 +135,7 @@ export class LibraryReadingService {
     documentId: string,
     versionId?: string,
   ): Promise<LibraryDocumentText | undefined> {
-    const versions = await this.findEditionVersions(tx, ref, documentId);
-    const chosen = chooseVersion(versions ?? [], versionId);
+    const chosen = await this.findVersion(tx, ref, documentId, versionId);
     if (chosen === undefined) {
       return undefined;
     }
@@ -178,17 +193,36 @@ export class LibraryReadingService {
     return toPublishedChanges(read.changes, PAGE);
   }
 
+  /** The version a read asks for: the newest is asked for alone, a named one is walked to. */
+  private async findVersion(
+    tx: Tx,
+    ref: EditionRef,
+    documentId: string,
+    versionId?: string,
+  ): Promise<DocumentHistoryVersion | undefined> {
+    let beforeEdition: number | undefined;
+    do {
+      const page = await this.listVersions(tx, ref, documentId, {
+        beforeEdition,
+        ...(versionId === undefined ? { limit: 1 } : {}),
+      });
+      const chosen = chooseVersion(page?.versions ?? [], versionId);
+      if (chosen !== undefined) {
+        return chosen;
+      }
+      beforeEdition = page?.nextBeforeEdition;
+    } while (beforeEdition !== undefined);
+    return undefined;
+  }
+
   /** Where the document stands in the list; none for any id the list does not show (LIB-6). */
   private async findListedPath(
     tx: Tx,
     ref: EditionRef,
     documentId: string,
   ): Promise<string | undefined> {
-    const read = await this.reading.readDocumentHistory(tx, ref, documentId, {
-      authorize: allowRead,
-      limit: 1,
-    });
-    const newest = read.kind === 'ok' ? read.versions[0] : undefined;
+    const read = await this.listVersions(tx, ref, documentId, { limit: 1 });
+    const newest = read?.versions[0];
     return newest !== undefined && isLiveAt(newest, ref.edition)
       ? newest.path
       : undefined;

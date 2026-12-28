@@ -1,4 +1,4 @@
-// Specification: what a Library holds as of an edition (LIB-1, LIB-4 to LIB-13, LIB-15), over
+// Specification: what a Library holds as of an edition (LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46), over
 // documents held in memory and, for the read of all live documents, over Document Collections.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -8,6 +8,7 @@ import {
   type ExpectedStatement,
 } from '@offscreen/db/testing';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { MemoryLibraryReading } from '@offscreen/library/testing';
 import { MANY_EDITION, own, reading } from '../../test/fixtures/editions.js';
 import { LibraryReadingService } from './library-reading.service.js';
 
@@ -226,4 +227,41 @@ it('LIB-8 a Library whose edition is gone is an error, never an empty Library', 
     readLive([editionRow(false)]),
     /Library edition is missing/,
   );
+});
+
+/** The reads a read of the newest version makes, over a document with this many versions. */
+async function readsOfNewest(count: number) {
+  const made: string[] = [];
+  const memory = new MemoryLibraryReading({
+    long: Array.from({ length: count }, (_, n) => ({
+      id: 'log',
+      path: 'log.md',
+      from: n + 1,
+      text: `Version ${String(n + 1)}.`,
+    })),
+  });
+  const counted = new LibraryReadingService({
+    listDocumentsAt: (tx, request) => memory.listDocumentsAt(tx, request),
+    listDocumentsByPathAt: (tx, request) =>
+      memory.listDocumentsByPathAt(tx, request),
+    readEditionChanges: (tx, ref, page) =>
+      memory.readEditionChanges(tx, ref, page),
+    readDocumentAt: (tx, request) => {
+      made.push('text');
+      return memory.readDocumentAt(tx, request);
+    },
+    readDocumentHistory: (tx, ref, documentId, options) => {
+      made.push('history');
+      return memory.readDocumentHistory(tx, ref, documentId, options);
+    },
+  });
+  const read = await inside((tx) =>
+    counted.readVersion(tx, { collectionId: 'long', edition: count }, 'log'),
+  );
+  assert.equal(read?.text, `Version ${String(count)}.`);
+  return made;
+}
+
+it('LIB-46 the newest version is read with the same queries for 1 version and for 1,000', async () => {
+  assert.deepEqual(await readsOfNewest(1000), await readsOfNewest(1));
 });

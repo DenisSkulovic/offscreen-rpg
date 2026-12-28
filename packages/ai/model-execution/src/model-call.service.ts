@@ -43,8 +43,8 @@ import {
   toSettledResult,
   type Settled,
 } from './settlement.rules.js';
-import { toCallInput, toCallObservation } from './step.mapper.js';
-import type { StepSource } from './step.types.js';
+import { toCallInput, toCallObservation } from './steps/step.mapper.js';
+import type { StepSource } from './steps/step.types.js';
 
 /** A call proven unsent is sent again at most this often within one step (MEX-81). */
 const MAX_UNSENT_RETRIES = 3;

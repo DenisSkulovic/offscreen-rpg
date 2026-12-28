@@ -1,4 +1,4 @@
-// What a settlement of an attempt states, decided once; each budget owner makes its own Usage call.
+// What a settlement of a call's attempt states without a reply from its supplier.
 import type { Outcome } from '@offscreen/usage/composition';
 
 /** Micro-USD as exact decimal USD. */

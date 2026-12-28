@@ -3,10 +3,11 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import { z } from 'zod';
-import { libraryArgument } from './library-list.tool.js';
+import { cursorArgument, libraryArgument } from './library-list.tool.js';
 import { documentPathArgument } from './library-read.tool.js';
 import type { LibraryToolsService } from './library-tools.service.js';
 import {
+  ANSWER_BYTES,
   CALL_INPUT_BYTES,
   type LibraryTool,
   type LibraryToolScope,
@@ -21,6 +22,7 @@ const historyOutput = z.object({
       title: z.string(),
     }),
   ),
+  next: z.string().optional(),
 });
 
 /** `library_history` (LIB-22). */
@@ -35,15 +37,16 @@ export class LibraryHistoryTool implements LibraryTool {
         {
           name: 'library_history',
           description:
-            'The versions of a Library document so far, oldest first.',
+            'The versions of a Library document so far, newest first. Pass next as cursor for older ones.',
           kind: 'read',
           inputSchema: z.strictObject({
             path: documentPathArgument,
             library: libraryArgument,
+            cursor: cursorArgument,
           }),
           outputSchema: historyOutput,
           maxInputBytes: CALL_INPUT_BYTES,
-          maxOutputBytes: 32 * 1024,
+          maxOutputBytes: ANSWER_BYTES,
         },
         (input) => this.library.readVersions(scope, input),
       ),

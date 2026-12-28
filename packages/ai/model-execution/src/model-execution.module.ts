@@ -1,9 +1,9 @@
 import type { Db } from '@offscreen/db';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { UsageServices } from '@offscreen/usage/composition';
-import { CallBudgetService } from './calls/budget/call-budget.service.js';
-import { ModelCallService } from './calls/model-call.service.js';
-import { ModelCallRepository } from './calls/record/model-call.repository.js';
+import { CallBudgetService } from './budget/call-budget.service.js';
+import { ModelCallService } from './model-call.service.js';
+import { ModelCallRepository } from './record/model-call.repository.js';
 import { CostReconciliationService } from './reconciliation/cost-reconciliation.service.js';
 import type { CostSupplier } from './reconciliation/reconciliation.types.js';
 import { CallTelemetryClient } from './telemetry/call-telemetry.client.js';

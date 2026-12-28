@@ -901,7 +901,7 @@ const overrides: OxlintOverride[] = [
     ],
     excludeFiles: [
       ...ENTRY_POINTS,
-      'packages/ai/model-execution/src/calls/budget/call-budget.service.ts',
+      'packages/ai/model-execution/src/budget/call-budget.service.ts',
       'packages/ai/image-jobs/src/image-job-transaction.service.ts',
       '**/*.spec.ts',
     ],

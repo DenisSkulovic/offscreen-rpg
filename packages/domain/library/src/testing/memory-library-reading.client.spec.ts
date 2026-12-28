@@ -129,6 +129,22 @@ it('LIB-43 a history gives the versions up to the edition, newest first, one a p
   assert.equal((await history('nobody')).kind, 'not_available');
 });
 
+it('LIB-44 a page of a history holds what the caller asks, never more than the test allows', async () => {
+  const versions = async (over: MemoryLibraryReading) => {
+    const answered = await inside((tx) =>
+      over.readDocumentHistory(tx, at(2), 'bell', { authorize, limit: 9 }),
+    );
+    assert.ok(answered.kind === 'ok');
+    return [
+      answered.versions.map((v) => v.versionId),
+      answered.nextBeforeEdition,
+    ];
+  };
+  assert.deepEqual(await versions(reading), [['bell@2', 'bell@0'], undefined]);
+  const narrow = new MemoryLibraryReading(documents, 1);
+  assert.deepEqual(await versions(narrow), [['bell@2'], 2]);
+});
+
 it('LIB-43 the changes of an edition are what it did to each document, by id', async () => {
   const changes = (edition: number, afterDocumentId?: string) =>
     inside((tx) =>

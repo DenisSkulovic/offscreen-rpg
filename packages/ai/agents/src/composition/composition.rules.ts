@@ -1,5 +1,5 @@
-// What a composed agent holds (AGT-39, AGT-41): code-owned bindings, a terminal and ceilings become
-// the Workflow-safe execution definition and the tools by name. No domain reads, no grants.
+// What a composed agent holds (AGT-39, AGT-41): code-owned bindings and a terminal become the
+// Workflow-safe execution definition and the tools by name. No domain reads, no grants.
 import type { LocalToolBinding } from '../tools/invocation.types.js';
 import type {
   ComposeInput,
@@ -45,7 +45,6 @@ export function composeDefinition(input: ComposeInput):
   const validated = validateExecutionDefinition({
     tools: selected.tools.map(toToolDescriptor),
     terminal: input.terminal,
-    limits: input.limits,
   });
   if (!validated.ok) {
     return validated;

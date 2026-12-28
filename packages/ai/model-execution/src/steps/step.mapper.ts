@@ -5,7 +5,7 @@ import type {
 import type {
   ModelCallInput,
   ModelCallResult,
-} from './record/model-call.types.js';
+} from '../record/model-call.types.js';
 import type { StepSource } from './step.types.js';
 
 function isObservation(
