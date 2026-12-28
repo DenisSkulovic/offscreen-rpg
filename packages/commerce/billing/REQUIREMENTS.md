@@ -221,7 +221,7 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-86** If processing fails in any other way before the 900th attempt, the claim is released and the event stays unprocessed. (for BIL-P4)
 - **BIL-87** A failed attempt records Stripe's error code or the error's name, never its message. (for BIL-P7, BIL-P11)
 - **BIL-88** If the 900th attempt fails, the event is marked processed with the outcome `failed`, for an operator to inspect.
-  At one try in each run of the repair that is about three days, as long as Stripe itself goes on [sending a live message again](https://docs.stripe.com/webhooks#automatic-retries); an outage or a wrong key that is mended within that time costs no membership. (for BIL-P4, BIL-P11)
+  At one try in each run of the repair that is about three days, as long as Stripe itself [sends a message again](https://docs.stripe.com/webhooks#automatic-retries). (for BIL-P4, BIL-P11)
 - **BIL-153** When the 900th attempt fails, `processEvent` returns the outcome `failed`.
   Without it, the repair could not report that the event was given up (BIL-119). (for BIL-P11)
 - **BIL-89** When an event is claimed after 900 attempts, whose processes died, it is marked processed with the outcome `failed` and is not attempted again. (for BIL-P11)
@@ -438,8 +438,8 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 
 - **BIL-97** A projection is guaranteed only to converge to Stripe's state at the next sync of it or of its Customer (BIL-23, BIL-57, BIL-81), because two reads can reach Stripe in the other order. (analysis)
   Until that sync, a membership may be shown as it was a moment earlier. (for BIL-P2)
-- **BIL-168** A sweep does not make good a message older than 30 days, one given up (BIL-88), the oldest of a list too long to read in time (BIL-162), or one that was confirmed and then lost when the database was restored from an earlier copy, because Stripe counts it as delivered. Whether it makes good the messages of a webhook endpoint that Stripe has disabled [is not known](#for-the-tech-lead-to-find-out). (analysis)
-  Only a later message, or asking Stripe for the account when the person comes back from its pages (BIL-23) or subscribes (BIL-57), corrects the membership. (for BIL-P4)
+- **BIL-168** A sweep does not make good a message older than 30 days, given up (BIL-88), beyond a cut-off list (BIL-162), or confirmed and then lost in a database restore; for a disabled endpoint this [is not known](#for-the-tech-lead-to-find-out). (analysis)
+  Only a later message or asking Stripe (BIL-23, BIL-57) corrects the membership. (for BIL-P4)
 - **BIL-111** If a sync during `refreshAccount` fails, at Stripe or in the database, the failure's code is logged as a warning. (for BIL-P11)
 - **BIL-112** If a sync during `refreshAccount` fails, at Stripe or in the database, the view is returned from the projection as it stands. (for BIL-P6)
 
