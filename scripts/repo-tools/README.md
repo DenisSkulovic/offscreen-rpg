@@ -8,6 +8,7 @@ A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or anothe
 | `test-kinds.check.ts` | Every permitted test script and CI test command; refuses any other ([testing](../../.agents/rules/testing.md)) |
 | `ci-scope.ts` | Which test jobs a pull request needs, and `ci-scope.check.ts` proves [the table of CI](../../docs/system/engineering-environment.md#what-ci-runs) |
 | `local-tasks.check.ts` | Proves the table of [what runs locally](../../docs/system/engineering-environment.md#what-runs-locally): which cached tasks each file reruns |
+| `pre-push.check.ts` | Compares the push hook with [the list of its steps](../../docs/system/engineering-environment.md#what-runs-locally) |
 | `red-main.ts` | Opens an issue when a run on `main` is red |
 | `footprint.ts` | Files, and lines added and removed, by kind of file |
 | `check-commit-message.ts` | The `commit-msg` hook (`pnpm repo:hooks:install`) |

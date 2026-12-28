@@ -25,7 +25,7 @@ Let a small team and its coding agents change any part of the workspace concurre
 - **Quality admission by the target.** A candidate is admitted by its target's own quality controls, which the candidate cannot change. What CI runs, and when, is in [What CI runs](#what-ci-runs). One failing check never hides independent results.
 - **Only the owner lands on `main`.** A change reaches `main` only through a pull request on GitHub that the owner merges by hand. GitHub refuses every direct push, force-push and deletion of `main`, from administrators too. An agent opens the pull request and never merges it, enables auto-merge or changes the protection. (inspection: `gh api repos/{owner}/{repo}/branches/main/protection`)
 - **A person can follow what lands.** Every pull request to `main` is one change of one kind, small enough for the owner to understand by scrolling through it, and leaves `main` working. Its description says what changed where, what to read first, what could break and what was not verified. Work that is larger lands as a planned sequence of such pull requests. The [pull request rule](../../.agents/rules/pull-requests.md) owns the kinds, the limits and the form. (inspection)
-- **`main` stays green.** A revision is **green** when the local admission checks passed on that exact commit and CI passed on its pull request. The push of a branch runs the local checks and is refused when any fails, or when it pushes a commit other than the checked-out one or from a checkout with uncommitted changes. They stop at the first failure: the structure gate; the documentation checks; the lockfile matching every manifest; formatting of the changed files, and of every file when the formatter's configuration or version changes; every unit's build, typecheck, lint and unit tests on the shared task cache; every unit's dependency rules, also from that cache, after the tests; and coverage, when this workstation holds the numbers of the commit `main` is at. CI then runs on the pull request, as merged with `main`: the integration and end-to-end tests that the change can reach, and coverage against the numbers of `main`, are verified there, before landing. A pull request is ready for the owner only when its CI is green. CI runs again on `main` after the merge; a red run there is fixed forward before anything else lands, and [an issue says so](#what-ci-runs).
+- **`main` stays green.** A revision is **green** when the local admission checks passed on that exact commit and CI passed on its pull request. The push of a branch runs the local checks and is refused when any fails, or when it pushes a commit other than the checked-out one or from a checkout with uncommitted changes. What they are, and in which order, is in [the list of steps](#what-runs-locally). CI then runs on the pull request, as merged with `main`: the integration and end-to-end tests that the change can reach, and coverage against the numbers of `main`, are verified there, before landing. A pull request is ready for the owner only when its CI is green. CI runs again on `main` after the merge; a red run there is fixed forward before anything else lands, and [an issue says so](#what-ci-runs).
 - **Requirements and tests trace each other.** `pnpm check:trace` reads every requirement set and every test title and reports, per unit: a statement that is not `(not built)` and has neither a test whose title names its ID nor an `(inspection)`, `(analysis)` or `(demonstration)` method; a test title that names an ID that does not exist; a `(not built)` statement with no expected-failure test (`it.fails` or `it.todo`) naming it, and an expected-failure test whose statement is not marked; a workspace or infrastructure unit with no set, or whose README does not link its set in its first lines. A test that names no ID is reported as a lead, never as an error. Link resolution of the sets belongs to the documentation link check. A test citing a missing ID or a duplicated ID blocks. The other findings that exist on `main` are reported until fixed, and a candidate that adds one is refused.
 - **Every component requirement set has the one format.** For every `REQUIREMENTS.md`, `pnpm check:trace` refuses each departure from the [requirement-set format](../../.agents/rules/requirement-sets.md) it can judge:
   - a title other than the unit's path, an opening without its four entries, or an unknown kind of unit;
@@ -160,6 +160,25 @@ This table is exact, as the one of [what CI runs](#what-ci-runs), and is read th
 
 [local-tasks.check.ts](../../scripts/repo-tools/local-tasks.check.ts) compares the table with what Turbo reports for each file, and the waiting with each unit's dependencies. It fails when a file reruns another set of tasks than its row says, so an input that is added, widened or lost is noticed. It cannot see a file that a test reads and nothing declares.
 
+These are all the steps of a push, in their order. A push stops at the first step that fails, but the structure gate and the documentation checks run beside each other and both report. Each step says how long it took. The unit tests run after the types and lint, because a loaded machine slows a case past its limit, and the dependency rules after the tests, which rewrite their own `build/` folders.
+
+| Step | Command |
+| --- | --- |
+| lockfile | `pnpm -s install --frozen-lockfile --lockfile-only --prefer-offline` |
+| structure gate | `structure_gate` |
+| documentation | `pnpm -s docs:check` |
+| formatting | `formatting` |
+| build | `turbo build --concurrency=4` |
+| types and lint | `turbo typecheck typecheck:root lint lint:root --concurrency=2` |
+| unit tests | `turbo test:unit --concurrency=4` |
+| unit tests of the root | `pnpm -s test:unit:root` |
+| dependency rules | `turbo lint:deps --concurrency=4` |
+| coverage | `coverage` |
+
+`structure_gate` is the copy of the [structure gate](../../.agents/rules/code-quality.md#structure-gate) on `main`. `formatting` covers the changed files, and every file when the formatter's configuration or the lockfile changes. `coverage` compares when this workstation holds the numbers of the commit `main` is at. `turbo` runs tasks through the shared task cache.
+
+[pre-push.check.ts](../../scripts/repo-tools/pre-push.check.ts) compares the list with the hook: a step that is added, left out, moved or changed fails it.
+
 | A change of | Files | Tasks that read it |
 | --- | --- | --- |
 | Whatever no later row names | `**` | lint of root, types of root |
@@ -231,7 +250,7 @@ This table is exact, as the one of [what CI runs](#what-ci-runs), and is read th
 
 **Objective:** CI answers a change of documents within 2 minutes and a change that reaches everything within 7, from the start of its first job. No check compares this.
 
-**Objective:** when the shared task cache holds the target's results, the local admission checks of a change that touches one or two units finish in about 3 minutes on a workstation, and those of a documentation-only change in about a minute. A cold run of every check may take longer. No limit is set for local resource use. Heavy repository-wide runs belong at qualification boundaries, not after each edit. Structural thresholds are policy owned by [code quality](../../.agents/rules/code-quality.md#structure-gate); toolchain versions are policy owned by the pinned manifests.
+**Objective:** the checks of a push finish within 25 seconds on a workstation when no cached task has to run again, as for a document, and within 90 seconds for a change that reaches one or two units, when the shared task cache holds the target's results. The hook prints the time of each step; no check compares it. A cold run of every check may take longer. No limit is set for local resource use. Heavy repository-wide runs belong at qualification boundaries, not after each edit. Structural thresholds are policy owned by [code quality](../../.agents/rules/code-quality.md#structure-gate); toolchain versions are policy owned by the pinned manifests.
 
 ## Best effort
 
