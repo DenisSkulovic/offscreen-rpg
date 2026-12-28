@@ -35,7 +35,7 @@ Consumers: the Web application (the pages and the scope around them), and every 
 | ------------------------------------- | --------- | ----------------------------------------------------- |
 | `SignInScreen`                        | screen    | AW-1 to AW-4, AW-14, AW-30, AW-32, AW-33, AW-38       |
 | `AccountScreen`                       | screen    | AW-6 to AW-14, AW-29, AW-32, AW-38                    |
-| `OwnerScope`                          | component | AW-15 to AW-21, AW-26, AW-31, AW-34, AW-35            |
+| `OwnerScope`                          | component | AW-15 to AW-21, AW-26, AW-31, AW-34, AW-35, AW-40     |
 | `PageIdentity`                        | component | AW-16, AW-37                                          |
 | `readSignInAddress`                   | function  | AW-4, AW-5: what the address of the sign-in page says |
 | `returnDestination`                   | function  | AW-5: the accepted destination, or `undefined`        |
@@ -109,8 +109,9 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
   Without the reload, the person would have to press the button for it themselves ([open](#for-the-tech-lead-to-find-out)). (for AW-P3)
 - **AW-17** When any read or command under the scope, sign-out included, is refused with `401`, or with `409` `web_owner_changed`, the scope ends and shows one notice that asks the person to reload.
   It does not reload by itself: a server that keeps refusing would make the page reload without end. (for AW-P3)
-- **AW-31** When a sign-out or a new sign-in in another tab ends the session of an open page, that page stops showing anything private and asks for a reload, without waiting until it next asks the server. (not built)
-  Without it, the account page of another tab still shows a name and an email address after signing out. (for AW-P3)
+- **AW-31** When another tab of this browser confirms a sign-out or opens a private page of another session, an open page hides everything private and asks for a reload, without a request to the server. (not built)
+  A page of an older session that opens only after that is told nothing until its next request. (for AW-P3)
+- **AW-40** What one tab tells another is only that a session has ended, or the owner tag of the one that has begun: nothing about the person and no credential. (not built) (for AW-P3)
 - **AW-37** `PageIdentity`, which wraps every private page ([rule](../../../.agents/rules/stack-web.md)), shows it only to its own session; if it stands outside an owner scope, it throws, and the page is not shown.
   Without it, a private page would be shown that nothing protects. (for AW-P3)
 - **AW-18** The notice of an ended scope is a page of its own, with one `main` and one `h1`, and takes the focus when it is shown.
@@ -152,13 +153,13 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `auth-client.ts`                 | The one Better Auth browser client, on Web's own `/api/auth`, with the deadline of its requests (AW-1, AW-6, AW-38)                       | What a sign-in or sign-out does with its answer (`hooks/use-sign-in.ts`, `hooks/use-sign-out.ts`)                 |
 | `return-destination.ts`          | Which destination is a path on Web's own origin in every decoding (AW-5)                                                                  | Where a visitor goes without one (`address.ts`)                                                                   |
 | `scope-defaults.ts`              | The policy of reads and commands, and the one type of what a command receives (AW-19, AW-20, AW-35)                                       | A feature's exception (the feature's `queries.ts`); which failure is transient (`@offscreen/web-http`)            |
-| `components/owner-scope.tsx`     | The owner scope: its one cache, how it ends, what it aborts, its notice (AW-15 to AW-19, AW-21, AW-26, AW-31, AW-34)                      | Which failure is an owner refusal (`@offscreen/web-http`); the policy of reads and commands (`scope-defaults.ts`) |
+| `components/owner-scope.tsx`     | The owner scope: its one cache, how it ends, what it aborts, its notice (AW-15 to AW-19, AW-21, AW-26, AW-31, AW-34, AW-40)               | Which failure is an owner refusal (`@offscreen/web-http`); the policy of reads and commands (`scope-defaults.ts`) |
 | `components/page-identity.tsx`   | A page's content, shown only under the scope of the session it was rendered for (AW-16)                                                   | When another session ends the scope (`hooks/use-page-scope.ts`)                                                   |
 | `components/sign-in-button.tsx`  | The sign-in control and its wording, on the design system's ActionButton (AW-1 to AW-3, AW-14)                                            | The request and its guard (`hooks/use-sign-in.ts`)                                                                |
 | `components/sign-out-button.tsx` | The sign-out control and its wording, on the design system's ActionButton (AW-7, AW-8, AW-14)                                             | The request and leaving the page (`hooks/use-sign-out.ts`)                                                        |
 | `hooks/use-page-scope.ts`        | The context of the current scope, what it offers, and whether a page belongs to it (AW-16, AW-29, AW-37)                                  | What ending the scope does (`components/owner-scope.tsx`)                                                         |
 | `hooks/use-sign-in.ts`           | One sign-in at a time, outside the owner scope and so without a query client (AW-1 to AW-4, AW-32, AW-33)                                 | Reading the address (`address.ts`)                                                                                |
-| `hooks/use-sign-out.ts`          | The sign-out command: one at a time, and leaving only once it is confirmed (AW-6 to AW-8, AW-29, AW-32)                                   | Clearing the scope's cache: the new document does it (`components/owner-scope.tsx` when a scope ends)             |
+| `hooks/use-sign-out.ts`          | The sign-out command: one at a time, and leaving only once it is confirmed (AW-6 to AW-8, AW-29, AW-31, AW-32)                            | Clearing the scope's cache: the new document does it (`components/owner-scope.tsx` when a scope ends)             |
 | `screens/account-screen.tsx`     | The account page: name, email, membership link and the sign-out control (AW-9)                                                            | The sign-out request (`hooks/use-sign-out.ts`)                                                                    |
 | `screens/sign-in-screen.tsx`     | The sign-in page: the failure notice, the control and the way home (AW-1, AW-4, AW-14)                                                    | Reading the address for the notice (`address.ts`)                                                                 |
 | `testing/index.ts`               | The `./testing` entry: the query client of a feature package's tests (AW-27, AW-28)                                                       | A policy of its own (`scope-defaults.ts`)                                                                         |
@@ -191,7 +192,7 @@ None: every command reports what became of it, and the scope's end does not depe
 | ------------------------- | ------------------------------------------------------------------------------------------------- |
 | Authorization             | None: Web and the API decide who may see a page; AW-16, AW-17 and AW-37 only keep sessions apart. |
 | Untrusted input           | AW-4, AW-5: the address of the sign-in page.                                                      |
-| Secrets and personal data | AW-9, AW-15, AW-23, AW-24, AW-31, AW-34                                                           |
+| Secrets and personal data | AW-9, AW-15, AW-23, AW-24, AW-31, AW-34, AW-40                                                    |
 | Concurrent calls          | AW-2, AW-8, AW-17                                                                                 |
 | Repetition and retry      | AW-20, AW-35                                                                                      |
 | A dependency fails        | AW-3, AW-4, AW-7, AW-21, AW-38                                                                    |
