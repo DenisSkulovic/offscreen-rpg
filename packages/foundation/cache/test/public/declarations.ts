@@ -8,6 +8,7 @@ import {
 import type {
   MemoryCache,
   RedisClient,
+  RedisReport,
   RedisSubscriber,
 } from '@offscreen/cache';
 
@@ -20,6 +21,7 @@ export function verifyPublicTypes(env: {
   createRedisClient(url, () => Promise.resolve(undefined));
   const subscriber: RedisSubscriber = createSubscriber(client, () => undefined);
   subscriber.close();
+  createRedisClient(url, (_word: RedisReport): undefined => undefined);
   return client.get('type-check');
 }
 

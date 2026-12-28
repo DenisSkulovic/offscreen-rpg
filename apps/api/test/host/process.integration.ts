@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { createServer } from 'node:net';
-import { setImmediate } from 'node:timers/promises';
+import { createServer as createHttp2Server } from 'node:http2';
+import { createServer, type Server } from 'node:net';
+import { setImmediate, setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, test } from 'vitest';
 import {
@@ -12,6 +13,7 @@ import {
   type TestDatabase,
 } from '@offscreen/db/test-database';
 import { grpcReceiver } from '@offscreen/observability/testing';
+import { scriptedRoute, STORY_ENV } from '../fixtures/host-story-env.js';
 
 const MAIN = fileURLToPath(new URL('../../dist/src/main.js', import.meta.url));
 
@@ -54,12 +56,18 @@ const API_ENV = {
 /** A port nothing listens on, as a moment ago. */
 async function freePort(): Promise<number> {
   const server = createServer();
+  const port = await listening(server);
+  server.close();
+  await once(server, 'close');
+  return port;
+}
+
+/** Listens on a free loopback port. */
+async function listening(server: Server): Promise<number> {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
   assert.ok(typeof address === 'object' && address !== null);
-  server.close();
-  await once(server, 'close');
   return address.port;
 }
 
@@ -247,5 +255,72 @@ describe.each([
     assert.deepEqual(await ended, [1, null]);
     assert.equal(output().split('api fatal error').length, 2, output());
     assert.ok(!output().includes('SECRET-FATAL'), output());
+  });
+});
+
+/** How a process ended, or that it was still running after a limit far inside the drain's 20 s. */
+const endedInTime = (ended: Promise<unknown[]>) =>
+  Promise.race([ended, setTimeout(5000, 'still running', { ref: false })]);
+
+describe('with story settings and a Redis that never answers', () => {
+  // A frozen Redis: it accepts the connection and says nothing.
+  const silentRedis = createServer((socket) =>
+    socket.on('error', () => undefined).resume(),
+  );
+  // Temporal at the network edge: a client only has to connect, and accepts "unimplemented".
+  const temporal = createHttp2Server().on('stream', (stream) => {
+    stream.respond(
+      {
+        ':status': 200,
+        'content-type': 'application/grpc',
+        'grpc-status': '12',
+      },
+      { endStream: true },
+    );
+  });
+  let env: Record<string, string> = {};
+  beforeAll(async () => {
+    env = {
+      ...STORY_ENV,
+      STARTER_CONTENT_DIR: fileURLToPath(
+        new URL('../../../../content/starter', import.meta.url),
+      ),
+      WRITER_ROUTES: JSON.stringify({ live: scriptedRoute }),
+      REDIS_URL: `redis://cache:pw@127.0.0.1:${String(await listening(silentRedis))}`,
+      TEMPORAL_ADDRESS: `127.0.0.1:${String(await listening(temporal))}`,
+    };
+  });
+  afterAll(() => {
+    silentRedis.close();
+    temporal.close();
+  });
+
+  test('API-96 a stop ends with the admitted work and exits zero', async () => {
+    const { child, ended, output } = await startProcess(env);
+
+    child.kill('SIGTERM');
+    const result = await endedInTime(ended);
+    child.kill('SIGKILL');
+
+    assert.deepEqual(result, [0, null], output());
+  });
+
+  test('API-96 a start that fails still exits', async () => {
+    const taken = createServer();
+    const port = String(await listening(taken));
+    const child = spawn(process.execPath, [MAIN], {
+      env: { ...API_ENV, ...env, API_PORT: port, OTEL_SDK_DISABLED: 'true' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let output = '';
+    child.stdout.on('data', (chunk) => (output += String(chunk)));
+    const ended = once(child, 'close');
+
+    const result = await endedInTime(ended);
+    child.kill('SIGKILL');
+    taken.close();
+
+    assert.match(output, /api startup failed/);
+    assert.deepEqual(result, [1, null], output);
   });
 });
