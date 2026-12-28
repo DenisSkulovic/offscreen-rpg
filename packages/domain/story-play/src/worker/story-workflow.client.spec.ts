@@ -144,7 +144,7 @@ it('SP-50 an attempt is one Workflow under its own id, and may start again only 
   });
 });
 
-it('SP-215 an illustration is one Workflow under its own id, given its job', async () => {
+it('SP-215 SP-338 an illustration is one Workflow under its own id, given its job', async () => {
   const { calls, client } = clientOver();
   await client.startIllustration({ illustrationId: 'i1', jobId: 'j1' });
   const [[, type, options] = []] = calls;

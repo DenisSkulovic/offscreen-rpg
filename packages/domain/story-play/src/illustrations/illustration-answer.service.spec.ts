@@ -4,11 +4,17 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
+import { storedRows } from '@offscreen/db/testing';
+import { modelImageJob } from '@offscreen/model-execution/db';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../db/tables/illustration.table.js';
 import { IllustrationAnswerService } from './illustration-answer.service.js';
+import { createStoryPlayWorkerServices } from '../story-play-worker.module.js';
+import { configOver } from '../../test/fixtures/illustration-config.js';
 import {
   ILLUSTRATION,
+  JOB,
+  OPERATION,
   PASSAGE,
   STORY,
   USER,
@@ -16,6 +22,7 @@ import {
   passageOf,
   rowOf,
   serverOf,
+  storyUsage,
   writes,
   type Tables,
 } from '../../test/fixtures/illustration-fixtures.js';
@@ -159,4 +166,43 @@ it('SP-216: the readers of the story are told, and a record that is gone tells n
   const none = await answerOver('text', { noRecord: true });
   await none.answer.notify(ILLUSTRATION);
   assert.deepEqual(none.host.notified, []);
+});
+
+it('SP-212 SP-218: authorizing the job of an illustration that is gone ends it, and what Usage reserved for it is released', async () => {
+  const usage = storyUsage({
+    allocations: [
+      {
+        source: 'image',
+        provider: 'scripted',
+        item: 'scripted/image',
+        capMicrousd: 40_000n,
+      },
+    ],
+  });
+  const job = rowOf(modelImageJob, {
+    id: JOB,
+    subject: ILLUSTRATION,
+    route: 'scripted',
+    operation_id: OPERATION,
+    state: 'pending',
+    submission: 'unsent',
+  });
+  const { db } = serverOf({ model_image_job: [job] }, [
+    {
+      statement: 'update "model_image_job" set',
+      values: ['failed', 'gone', JOB],
+      answer: storedRows([job]),
+    },
+  ]);
+  const { config } = configOver(db, { usage });
+  const { imageJobs } = createStoryPlayWorkerServices(config, {});
+  assert.ok(imageJobs !== undefined);
+  const result = await imageJobs.submission.authorize(JOB);
+  assert.deepEqual(result, { next: 'end' });
+  const held = usage.operation(OPERATION);
+  assert.equal(held?.outcome, 'failed');
+  assert.deepEqual(
+    held.attempts.map(({ state }) => state),
+    ['released'],
+  );
 });

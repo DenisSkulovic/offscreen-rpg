@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { it } from 'vitest';
 import { z } from 'zod';
+import { imageJobWorkflow } from '@offscreen/model-execution/workflows';
 import * as root from '../../src/index.js';
+import * as worker from '../../src/worker/index.js';
+import { storyIllustrationWorkflow } from '../../src/worker/story-play.workflow.js';
 import { STORY_PLAY_REFUSAL_STATUS } from '../../src/schemas/index.js';
 import { STORY_PLAY_REFUSAL_CODES } from '../fixtures/target.js';
 
@@ -44,4 +47,9 @@ it('SP-150 the root entry exports the commands, their errors, the configuration 
     'createStoryPlay',
     'toNoticeChannel',
   ]);
+});
+
+it('SP-338 the illustration Workflow is model execution’s image job Workflow, and Story Play has no Activities of its own for it', () => {
+  assert.equal(storyIllustrationWorkflow, imageJobWorkflow);
+  assert.ok(!('createIllustrationActivities' in worker));
 });

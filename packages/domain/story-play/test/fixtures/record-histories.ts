@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
+import type { ImageJobActivities } from '@offscreen/model-execution/worker';
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure, Client } from '@temporalio/client';
 import { historyToJSON } from '@temporalio/common/lib/proto-utils.js';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { bundleWorkflowCode, Worker } from '@temporalio/worker';
 import type { AttemptActivities } from '../../src/worker/attempt.activities.js';
-import type { IllustrationActivities } from '../../src/worker/illustration.activities.js';
 import type { RecoveryActivities } from '../../src/worker/recovery.activities.js';
 
 const HISTORIES = join(import.meta.dirname, 'histories');
@@ -122,56 +122,55 @@ const stopped = gate();
 /** The poll that each illustration answers after its submission. */
 const polls: Record<
   string,
-  Awaited<ReturnType<IllustrationActivities['imageJobStatus']>>
+  Awaited<ReturnType<ImageJobActivities['imageJobStatus']>>
 > = {
   'illustration-job': { next: 'finish', end: { kind: 'completed' } },
   'illustration-cancel-job': { next: 'cancel' },
 };
 
-const activities: AttemptActivities &
-  RecoveryActivities &
-  IllustrationActivities = {
-  attemptPrepare: ({ attemptId }) => Promise.resolve(prepared(attemptId)),
-  async attemptModelStep({ attemptId, request }) {
-    const first = request.stepId.endsWith(':s1');
-    // The path of a try that fails and is tried again.
-    if (
-      attemptId === 'attempt' &&
-      first &&
-      Context.current().info.attempt === 1
-    ) {
-      throw new Error('stand-in failure');
-    }
-    if (attemptId === 'attempt-stopped') {
-      await stopped.wait();
-    }
-    return first
-      ? calling('write_file', 'c1')
-      : calling('submit_passage', 'c2');
-  },
-  async attemptToolCall({ attemptId }) {
-    if (attemptId === 'attempt-failed') {
-      throw ApplicationFailure.nonRetryable('stand-in failure');
-    }
-    if (attemptId === 'attempt-open') {
-      await cutOff.wait();
-    }
-    return {
-      outcome: { kind: 'ok', output: 'stand-in' },
-      filesRead: [],
-      withdrawn: false,
-    };
-  },
-  attemptFinish: () => Promise.resolve({ state: 'published', passage: 1 }),
-  recoveryPass: () => Promise.resolve(),
-  imageJobAuthorize: () => Promise.resolve({ next: 'submit' }),
-  imageJobSubmit: () => Promise.resolve({ next: 'poll', pollMs: 10 }),
-  imageJobStatus: ({ jobId }) =>
-    Promise.resolve(polls[jobId] ?? { next: 'end' }),
-  imageJobCancel: () =>
-    Promise.resolve({ next: 'finish', end: { kind: 'timeout' } }),
-  imageJobFinish: () => Promise.resolve(),
-};
+const activities: AttemptActivities & RecoveryActivities & ImageJobActivities =
+  {
+    attemptPrepare: ({ attemptId }) => Promise.resolve(prepared(attemptId)),
+    async attemptModelStep({ attemptId, request }) {
+      const first = request.stepId.endsWith(':s1');
+      // The path of a try that fails and is tried again.
+      if (
+        attemptId === 'attempt' &&
+        first &&
+        Context.current().info.attempt === 1
+      ) {
+        throw new Error('stand-in failure');
+      }
+      if (attemptId === 'attempt-stopped') {
+        await stopped.wait();
+      }
+      return first
+        ? calling('write_file', 'c1')
+        : calling('submit_passage', 'c2');
+    },
+    async attemptToolCall({ attemptId }) {
+      if (attemptId === 'attempt-failed') {
+        throw ApplicationFailure.nonRetryable('stand-in failure');
+      }
+      if (attemptId === 'attempt-open') {
+        await cutOff.wait();
+      }
+      return {
+        outcome: { kind: 'ok', output: 'stand-in' },
+        filesRead: [],
+        withdrawn: false,
+      };
+    },
+    attemptFinish: () => Promise.resolve({ state: 'published', passage: 1 }),
+    recoveryPass: () => Promise.resolve(),
+    imageJobAuthorize: () => Promise.resolve({ next: 'submit' }),
+    imageJobSubmit: () => Promise.resolve({ next: 'poll', pollMs: 10 }),
+    imageJobStatus: ({ jobId }) =>
+      Promise.resolve(polls[jobId] ?? { next: 'end' }),
+    imageJobCancel: () =>
+      Promise.resolve({ next: 'finish', end: { kind: 'timeout' } }),
+    imageJobFinish: () => Promise.resolve(),
+  };
 
 /** A failure's stack holds paths of the recording machine, and replay reads none of it. */
 const withoutStacks = (key: string, value: unknown) =>

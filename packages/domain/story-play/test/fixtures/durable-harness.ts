@@ -18,6 +18,7 @@ import type { DataConverter } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
 import { trace } from '@opentelemetry/api';
 import type { Context } from '@temporalio/activity';
+import { createImageJobActivities } from '@offscreen/model-execution/worker';
 import { WorkflowFailedError } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
@@ -30,7 +31,6 @@ import { vi } from 'vitest';
 import {
   attemptWorkflowsPath,
   createAttemptActivities,
-  createIllustrationActivities,
   createRecoveryActivities,
   StoryWorkflowClient,
 } from '../../src/worker/index.js';
@@ -270,7 +270,7 @@ export async function provisionDurable(
     hooks = [{ at, run }];
   };
   const activities = {
-    ...(imageJobs && createIllustrationActivities(imageJobs)),
+    ...(imageJobs && createImageJobActivities(imageJobs)),
     ...createAttemptActivities(hooked(h.internals.workerServices())),
     ...recovery,
   };
