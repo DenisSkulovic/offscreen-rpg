@@ -66,6 +66,7 @@ const retried = (state: string, number: number, kind: string): Retried => ({
     configurationRevision: 1,
     capture: {},
     publishedPassage: null,
+    setupNumber: null,
     createdAt: NOW.toISOString(),
   },
 });
@@ -298,6 +299,25 @@ async function funded<T>(
 }
 
 const choice = { storyId: STORY, passage: 3, option: 1, maximum: '1000' };
+
+it('SP-364 SP-31 the next setup step has the number after the latest and its first attempt', async () => {
+  const saved: unknown[] = [];
+  const { answer, admitted, done } = await funded(
+    {
+      findLatestSetupNumber: () => Promise.resolve(2),
+      saveSetupStep: (_tx, { number }) => {
+        saved.push(number);
+        return Promise.resolve();
+      },
+    },
+    (steps, funding) =>
+      steps.openSetup(funding, actor, { storyId: STORY, maximum: '1000' }),
+  );
+  assert.deepEqual(saved, [3]);
+  assert.ok(!('refused' in answer));
+  assert.deepEqual(admitted, [[answer.stepId, 1]]);
+  assert.deepEqual(done, ['locked']);
+});
 
 const failed = { storyId: STORY, attemptId: ATTEMPT, maximum: '1000' };
 

@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { storyStep } from '../../../db/tables/progression.table.js';
+import { storySetup, storyStep } from '../../../db/tables/progression.table.js';
 import { storyWorkspaceRevision } from '../../../db/tables/record.table.js';
 import type { CurrentFile, WriteCall } from './workspace.types.js';
 
@@ -39,10 +39,20 @@ export class WorkspaceRepository {
   /** The step's row, locked until the transaction ends. */
   async lockStep(tx: Tx, stepId: string) {
     const [step] = await tx
-      .select({ published: storyStep.publishedPassage })
+      .select({
+        published: storyStep.publishedPassage,
+        setup: storySetup.number,
+      })
       .from(storyStep)
+      .leftJoin(
+        storySetup,
+        and(
+          eq(storySetup.storyId, storyStep.storyId),
+          eq(storySetup.number, storyStep.setupNumber),
+        ),
+      )
       .where(eq(storyStep.id, stepId))
-      .for('update');
+      .for('update', { of: storyStep });
     return step;
   }
 

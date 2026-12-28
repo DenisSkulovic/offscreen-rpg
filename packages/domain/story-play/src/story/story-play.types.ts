@@ -2,7 +2,10 @@ import type { RefusalCode } from '../schemas/refusals.schema.js';
 import type { Microusd } from '../schemas/shapes.schema.js';
 
 export type Mode = 'live' | 'scripted';
-export type StepKind = 'opening' | 'continuation';
+export type StepKind = 'setup' | 'opening' | 'continuation';
+/** What a finished step published: a passage, or a setup, by its number. */
+export type Finished =
+  { readonly passage: number } | { readonly setup: number };
 
 export interface StepPolicy {
   readonly cap: Microusd;
@@ -11,10 +14,9 @@ export interface StepPolicy {
   readonly tokens: number;
   readonly deadlineMs: number;
 }
-export interface ExecutionPolicy {
-  readonly opening: Readonly<Record<Mode, StepPolicy>>;
-  readonly continuation: Readonly<Record<Mode, StepPolicy>>;
-}
+export type ExecutionPolicy = Readonly<
+  Record<StepKind, Readonly<Record<Mode, StepPolicy>>>
+>;
 
 export interface Actor {
   readonly userId: string;

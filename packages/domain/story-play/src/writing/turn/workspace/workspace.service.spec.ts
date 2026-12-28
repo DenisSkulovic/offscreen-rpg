@@ -33,6 +33,7 @@ interface Case {
   readonly files?: CurrentFile[];
   readonly erased?: boolean;
   readonly published?: number | null;
+  readonly setup?: number | null;
 }
 
 function workspaceOver(given: Case = {}) {
@@ -47,7 +48,10 @@ function workspaceOver(given: Case = {}) {
     },
     lockStep: () => {
       done.push('lock step');
-      return Promise.resolve({ published: given.published ?? null });
+      return Promise.resolve({
+        published: given.published ?? null,
+        setup: given.setup ?? null,
+      });
     },
     saveRevision: (_tx, _call, path, textId) => {
       done.push(`revision ${path}`);
@@ -123,6 +127,13 @@ it('SP-204 SP-43 an erased story or a published step takes no write', async () =
     code: 'workspace-closed',
   });
   assert.deepEqual(published.done, ['lock story', 'lock step']);
+});
+
+it('SP-363 a step with a published setup takes no write', async () => {
+  const published = workspaceOver({ setup: 1 });
+  await assert.rejects(published.workspace.commit(call, []), {
+    code: 'workspace-closed',
+  });
 });
 
 it('SP-193 a write past the file limit or the size limit writes nothing', async () => {

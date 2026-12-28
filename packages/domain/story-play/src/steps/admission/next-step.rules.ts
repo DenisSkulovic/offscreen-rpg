@@ -6,6 +6,7 @@ import type {
   storyStep,
 } from '../../db/tables/progression.table.js';
 import type { ChooseInput } from '../../schemas/shapes.schema.js';
+import { stepKindSchema } from '../../story/stored.schema.js';
 import type { Refusal, StepKind } from '../../story/story-play.types.js';
 
 /** The choice already made on the passage the command names. */
@@ -61,6 +62,29 @@ export function decideRetry({ attempt, step, next }: Named): RetryDecision {
   return {
     kind: 'admit',
     number: attempt.number + 1,
-    step: step.kind === 'opening' ? 'opening' : 'continuation',
+    step: stepKindSchema.parse(step.kind),
   };
 }
+
+/** What a retry of a setup step is judged against. */
+interface SetupRetry {
+  readonly number: number | null;
+  /** The highest setup number of the story. */
+  readonly latest: number;
+  readonly begun: boolean;
+  /** The Story Prompt of the step's revision, and the current one. */
+  readonly written: string;
+  readonly current: string;
+}
+
+/** SP-370: why a new retry of a setup step is refused: it could replace what came later. */
+export const setupRetryRefusal = ({
+  number,
+  latest,
+  begun,
+  written,
+  current,
+}: SetupRetry): Refusal | undefined =>
+  number !== latest || begun || written !== current
+    ? { refused: 'out_of_date' }
+    : undefined;

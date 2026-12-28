@@ -74,6 +74,7 @@ export const sealedRow = (over: Partial<StepRow['attempt']> = {}): StepRow => ({
       references: [],
     },
     publishedPassage: null,
+    setupNumber: null,
     createdAt: NOW.toISOString(),
   },
 });

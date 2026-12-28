@@ -21,7 +21,7 @@ import { storedText } from '@offscreen/text-versioning/db';
 import { usageOperation } from '@offscreen/usage/db';
 import { inList, ts } from './column.table.js';
 
-export const STEP_KINDS = ['opening', 'continuation'] as const;
+export const STEP_KINDS = ['setup', 'opening', 'continuation'] as const;
 export const STEP_MODES = ['live', 'scripted'] as const;
 export const ATTEMPT_STATES = [
   'admitted',
@@ -151,6 +151,8 @@ export const storyStep = pgTable(
     storyId: uuid('story_id').notNull(),
     base: integer('base').notNull(),
     kind: text('kind').notNull(),
+    /** The order of a story's setup steps, from 1; no other kind has one (SP-376). */
+    setupNumber: integer('setup_number'),
     configurationRevision: integer('configuration_revision').notNull(),
     capture: jsonb('capture').notNull(),
     publishedPassage: integer('published_passage'),
@@ -174,7 +176,17 @@ export const storyStep = pgTable(
       foreignColumns: [storyPassage.storyId, storyPassage.number],
     }).onDelete('restrict'),
     unique('story_step_story_id_id_key').on(t.storyId, t.id),
-    unique('story_step_story_id_base_key').on(t.storyId, t.base),
+    // A story has many setup steps, all before its passages, and one step for each base otherwise.
+    uniqueIndex('story_step_story_id_base_key')
+      .on(t.storyId, t.base)
+      .where(sql`kind <> 'setup'`),
+    unique('story_step_story_id_setup_number_key').on(t.storyId, t.setupNumber),
+    // The latest step of a story, read from the end (SP-165).
+    index('story_step_story_id_base_setup_number_idx').on(
+      t.storyId,
+      t.base,
+      t.setupNumber,
+    ),
     unique('story_step_story_id_published_passage_key').on(
       t.storyId,
       t.publishedPassage,
@@ -182,8 +194,16 @@ export const storyStep = pgTable(
     check('story_step_kind_check', inList('kind', STEP_KINDS)),
     check('story_step_base_check', sql`base >= 0`),
     check(
-      'story_step_opening_base_check',
-      sql`(kind = 'opening') = (base = 0)`,
+      'story_step_kind_base_check',
+      sql`(kind = 'continuation') = (base > 0)`,
+    ),
+    check(
+      'story_step_setup_number_check',
+      sql`(kind = 'setup') = (setup_number is not null) and setup_number >= 1`,
+    ),
+    check(
+      'story_step_setup_passage_check',
+      sql`kind <> 'setup' or published_passage is null`,
     ),
   ],
 );
@@ -245,6 +265,36 @@ export const storyAttempt = pgTable(
     check(
       'story_attempt_failure_reason_value_check',
       sql`failure_reason is null or ${inList('failure_reason', FAILURE_REASONS)}`,
+    ),
+  ],
+);
+
+/** What a setup step published; the highest number of a story is its current setup. */
+export const storySetup = pgTable(
+  'story_setup',
+  {
+    storyId: uuid('story_id').notNull(),
+    number: integer('number').notNull(),
+    libraryEdition: integer('library_edition').notNull(),
+    atHand: jsonb('at_hand').notNull(),
+    keptForRevision: integer('kept_for_revision'),
+    publishedAt: ts('published_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'story_setup_pkey', columns: [t.storyId, t.number] }),
+    foreignKey({
+      name: 'story_setup_step_fkey',
+      columns: [t.storyId, t.number],
+      foreignColumns: [storyStep.storyId, storyStep.setupNumber],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'story_setup_kept_for_revision_fkey',
+      columns: [t.storyId, t.keptForRevision],
+      foreignColumns: [storyConfiguration.storyId, storyConfiguration.revision],
+    }).onDelete('restrict'),
+    check(
+      'story_setup_at_hand_check',
+      sql`jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= ${sql.raw(String(MAX_DOCUMENTS_AT_HAND))}`,
     ),
   ],
 );

@@ -18,6 +18,7 @@ import {
   choiceRefusal,
   decideRetry,
   findRepeatedStep,
+  setupRetryRefusal,
 } from './next-step.rules.js';
 import type { StepAdmissionRepository } from './step-admission.repository.js';
 import type { StorySetting } from '../../story/story-setting.repository.js';
@@ -111,6 +112,34 @@ export class StepAdmissionService {
     return { stepId, attemptId };
   }
 
+  /** The next setup step of a story, written with its current configuration. */
+  async openSetup(
+    funding: FundedTransaction,
+    actor: Actor,
+    { storyId, maximum }: Pick<Opening, 'storyId' | 'maximum'>,
+  ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
+    const { tx } = funding;
+    const kind = 'setup';
+    await this.access.lockForPlay(tx, actor, storyId);
+    const mode = await this.access.readMode(tx, storyId);
+    this.requireAdmissible({ kind, mode, maximum });
+
+    const number = (await this.records.findLatestSetupNumber(tx, storyId)) + 1;
+    const configuration = await this.access.readConfiguration(tx, storyId);
+    const stepId = randomUUID();
+    const step = { stepId, storyId, number, configuration };
+    await this.records.saveSetupStep(tx, step);
+
+    const attemptId = await this.admit(funding, actor, {
+      storyId,
+      stepId,
+      number: 1,
+      kind,
+      mode,
+    });
+    return { stepId, attemptId };
+  }
+
   /** The step the story's start made. */
   async findOpeningStep(tx: Tx, storyId: string) {
     return await this.records.findOpeningStep(tx, storyId);
@@ -174,6 +203,9 @@ export class StepAdmissionService {
     }
 
     const { number, step: kind } = decision;
+    if (kind === 'setup') {
+      await this.requireCurrentSetup(tx, step);
+    }
     const mode = await this.access.readMode(tx, storyId);
     this.requireAdmissible({ kind, mode, maximum });
     const newAttemptId = await this.admit(funding, actor, {
@@ -231,6 +263,37 @@ export class StepAdmissionService {
       mode,
     });
     return { stepId, newAttemptId };
+  }
+
+  /** SP-370: the latest setup of a story that has not begun, with the Story Prompt it had. */
+  private async requireCurrentSetup(
+    tx: Tx,
+    {
+      storyId,
+      setupNumber,
+      configurationRevision,
+    }: {
+      readonly storyId: string;
+      readonly setupNumber: number | null;
+      readonly configurationRevision: number;
+    },
+  ): Promise<void> {
+    const written = await this.access.readConfiguration(
+      tx,
+      storyId,
+      configurationRevision,
+    );
+    const current = await this.access.readConfiguration(tx, storyId);
+    const refusal = setupRetryRefusal({
+      number: setupNumber,
+      latest: await this.records.findLatestSetupNumber(tx, storyId),
+      begun: (await this.records.findOpeningStep(tx, storyId)) !== undefined,
+      written: written.direction,
+      current: current.direction,
+    });
+    if (refusal !== undefined) {
+      throw new Refused(refusal);
+    }
   }
 
   /** Asked before anything is written, so that a refusal comes before any other work. */

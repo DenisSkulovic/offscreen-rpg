@@ -5,6 +5,7 @@ import {
   choiceRefusal,
   findRepeatedStep,
   decideRetry,
+  setupRetryRefusal,
 } from './next-step.rules.js';
 
 const made = { option: 1, stepId: 'step-1' };
@@ -110,4 +111,26 @@ it('SP-40 an attempt that is not over, or published, is not_retryable', () => {
       { kind: 'refused', refusal: { refused: 'not_retryable' } },
     );
   }
+});
+
+const setupRetry = {
+  number: 2,
+  latest: 2,
+  begun: false,
+  written: 'A lamp',
+  current: 'A lamp',
+};
+
+it('SP-370 the latest setup step of a story that has not begun, with its Story Prompt, may be retried', () => {
+  assert.equal(setupRetryRefusal(setupRetry), undefined);
+});
+
+it.each([
+  ['another setup step is the latest', { latest: 3 }],
+  ['the story has begun', { begun: true }],
+  ['the Story Prompt is no longer that of the step', { current: 'A door' }],
+])('SP-370 a retry is out_of_date once %s', (_name, change) => {
+  assert.deepEqual(setupRetryRefusal({ ...setupRetry, ...change }), {
+    refused: 'out_of_date',
+  });
 });

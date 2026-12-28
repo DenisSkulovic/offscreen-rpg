@@ -12,6 +12,8 @@ export class StoryWordsRepository implements StoryContent {
       update story_passage set title = '', options = '[]', at_hand = '[]'
       where story_id = ${storyId}`);
     await tx.execute(sql`
+      update story_setup set at_hand = '[]' where story_id = ${storyId}`);
+    await tx.execute(sql`
       update story_step set capture = jsonb_set(capture, '{references}', (
         select coalesce(jsonb_agg(jsonb_set(r.value, '{alias}', '""') order by r.n), '[]')
         from jsonb_array_elements(capture -> 'references') with ordinality as r(value, n)))

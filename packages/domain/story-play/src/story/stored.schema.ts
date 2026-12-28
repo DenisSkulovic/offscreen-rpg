@@ -10,6 +10,8 @@ export const captureSchema = z.looseObject({
   ownStorytellerPrompt: z.boolean().optional(),
 });
 
+export const stepKindSchema = z.enum(['setup', 'opening', 'continuation']);
+
 /** The profile pin a step's capture names. */
 export const pinnedCaptureSchema = z.looseObject({
   profile: z.looseObject({ profileId: z.string(), revisionId: z.string() }),

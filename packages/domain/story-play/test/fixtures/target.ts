@@ -266,6 +266,7 @@ export interface StepPolicy {
   readonly deadlineMs: number;
 }
 export interface ExecutionPolicy {
+  readonly setup: Readonly<Record<Mode, StepPolicy>>;
   readonly opening: Readonly<Record<Mode, StepPolicy>>;
   readonly continuation: Readonly<Record<Mode, StepPolicy>>;
 }

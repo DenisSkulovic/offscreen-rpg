@@ -55,6 +55,7 @@ const TEXT_COLUMNS = {
     'story_passage.at_hand',
     'story_passage.options',
     'story_passage.title',
+    'story_setup.at_hand',
     'story_step.capture',
     'story_workspace_revision.path',
   ],

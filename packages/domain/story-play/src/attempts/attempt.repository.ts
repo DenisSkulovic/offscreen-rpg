@@ -4,11 +4,12 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   NON_FINAL_ATTEMPT_STATES,
   storyAttempt,
+  storySetup,
   storyStep,
 } from '../db/tables/progression.table.js';
 import type { Proposal } from '../schemas/proposal.schema.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
-import type { AttemptRow, StepRow } from './attempt.types.js';
+import type { AttemptRow, LockedStepRow, StepRow } from './attempt.types.js';
 
 const nonFinal = sql.raw(
   NON_FINAL_ATTEMPT_STATES.map((s) => `'${s}'`).join(', '),
@@ -66,11 +67,25 @@ export class AttemptRepository {
   }
 
   /** The attempt with its step; only the attempt is locked. */
-  async lockWithStep(tx: Tx, attemptId: string): Promise<StepRow | undefined> {
+  async lockWithStep(
+    tx: Tx,
+    attemptId: string,
+  ): Promise<LockedStepRow | undefined> {
     const [row] = await tx
-      .select({ attempt: storyAttempt, step: storyStep })
+      .select({
+        attempt: storyAttempt,
+        step: storyStep,
+        setup: storySetup.number,
+      })
       .from(storyAttempt)
       .innerJoin(storyStep, eq(storyStep.id, storyAttempt.stepId))
+      .leftJoin(
+        storySetup,
+        and(
+          eq(storySetup.storyId, storyStep.storyId),
+          eq(storySetup.number, storyStep.setupNumber),
+        ),
+      )
       .where(eq(storyAttempt.id, attemptId))
       .for('update', { of: storyAttempt });
     return row;
