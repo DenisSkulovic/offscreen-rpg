@@ -445,7 +445,7 @@ describe('Now: choosing', () => {
     });
   });
 
-  it('SPW-7 SPW-13 SPW-16 a refused choice says why below the options, clears the record, and can be made again', async () => {
+  it('SPW-7 SPW-13 SPW-16 a refused choice says why at the option pressed, clears the record, and can be made again', async () => {
     serve();
     const sent = servePost(CHOICE, () => problem(409, 'maximum_changed'));
     renderNow();
@@ -454,7 +454,8 @@ describe('Now: choosing', () => {
     expect(refusal).toHaveTextContent(
       'Something changed, so nothing was started. Choose again.',
     );
-    expect(isAfter(refusal, option('Walk away'))).toBe(true);
+    expect(option().closest('li')).toContainElement(refusal);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(stored()).toBeNull();
     await press();
     await waitFor(() => {

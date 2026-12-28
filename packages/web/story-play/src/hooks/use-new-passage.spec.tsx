@@ -37,6 +37,26 @@ describe('useNewPassage', () => {
     expect(result.current).toMatchObject({ settled: true, offered: false });
   });
 
+  it('SPW-27 withdraws the offer once the reader has scrolled to the passage', () => {
+    const heading = document.createElement('h2');
+    const box = vi.spyOn(heading, 'getBoundingClientRect');
+    box.mockReturnValue(new DOMRect(0, -500));
+    const { result, rerender } = renderHook(
+      (shown: StoryView) => useNewPassage(shown, { current: heading }),
+      { initialProps: one, wrapper: StrictMode },
+    );
+    rerender(two);
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(result.current.offered).toBe(true);
+    box.mockReturnValue(new DOMRect(0, 10));
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(result.current.offered).toBe(false);
+  });
+
   it('SPW-27 offers nothing to a reader at the top of the passage', () => {
     const { result, rerender } = reading(10, one);
     rerender(two);
