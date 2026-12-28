@@ -5,11 +5,13 @@ import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 import { readTables, toCells, toCode } from './requirement-table.ts';
 
-const hook = readFileSync('.githooks/pre-push', 'utf8');
-/** What the hook does after its functions, without comments. */
-const [, body = ''] = hook
-  .replace(/^ *#.*\n/gmu, '')
-  .split(/^coverage\(\) \{$[\s\S]*?^\}$/mu);
+/** The hook without its comments. */
+const hook = readFileSync('.githooks/pre-push', 'utf8').replace(
+  /^ *#.*\n/gmu,
+  '',
+);
+/** What it does after its functions. */
+const [, body = ''] = hook.split(/^coverage\(\) \{$[\s\S]*?^\}$/mu);
 
 /** The two steps beside each other, whose failures are collected before the push goes on. */
 const BESIDE = `step 'structure gate' structure_gate >"$report" 2>&1 &
