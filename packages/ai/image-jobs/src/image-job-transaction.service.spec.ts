@@ -16,10 +16,10 @@ import {
   jobUsage,
   listing,
   serverOf,
-} from '../../test/fixtures/image-job.js';
-import { refusal } from '../../test/fixtures/statements.js';
+} from '../test/fixtures/image-job.js';
+import { refusal } from '../test/fixtures/statements.js';
 import { ImageJobRepository } from './image-job.repository.js';
-import { ImageJobService } from './image-job.service.js';
+import { ImageJobTransactionService } from './image-job-transaction.service.js';
 
 it('IMJ-5: a composition missing a hook fails at composition', () => {
   const { db } = serverOf({});
@@ -27,7 +27,7 @@ it('IMJ-5: a composition missing a hook fails at composition', () => {
   const { notify: _notify, ...partial } = consumer;
   assert.throws(
     () =>
-      Reflect.construct(ImageJobService, [
+      Reflect.construct(ImageJobTransactionService, [
         db,
         jobUsage().services,
         partial,
@@ -39,7 +39,7 @@ it('IMJ-5: a composition missing a hook fails at composition', () => {
 
 /** The job transaction with the consumer's hooks. */
 const hooked = (deps: ReturnType<typeof depsOf>) =>
-  new ImageJobService(
+  new ImageJobTransactionService(
     deps.db,
     deps.usage,
     deps.consumer,
@@ -48,15 +48,15 @@ const hooked = (deps: ReturnType<typeof depsOf>) =>
 
 it('IMJ-7, IMJ-49: a job transaction locks the subject before its work, and tells readers only after a commit that told the consumer', async () => {
   const deps = depsOf(serverOf({}).db, generatorWith());
-  const records = hooked(deps);
-  await records.inJob(jobOf(), 'the step', () => {
+  const transactions = hooked(deps);
+  await transactions.inJob(jobOf(), 'the step', () => {
     deps.calls.log.push('work');
     return Promise.resolve();
   });
   assert.deepEqual(deps.calls.log, ['lock', 'work']);
   assert.deepEqual(deps.calls.notified, []);
-  await records.inJob(jobOf(), 'the step', async (scope) => {
-    await records.tellEnd(scope, jobOf(), { kind: 'delivered' });
+  await transactions.inJob(jobOf(), 'the step', async (scope) => {
+    await transactions.tellEnd(scope, jobOf(), { kind: 'delivered' });
     assert.deepEqual(deps.calls.notified, []);
   });
   assert.deepEqual(deps.calls.notified, [SUBJECT]);
@@ -80,9 +80,9 @@ it('IMJ-92: a notice that fails never fails the job', async () => {
       notify: () => Promise.reject(new Error('x')),
     },
   });
-  const records = hooked(deps);
-  await records.inJob(jobOf(), 'the step', (scope) =>
-    records.tellEnd(scope, jobOf(), { kind: 'delivered' }),
+  const transactions = hooked(deps);
+  await transactions.inJob(jobOf(), 'the step', (scope) =>
+    transactions.tellEnd(scope, jobOf(), { kind: 'delivered' }),
   );
   assert.deepEqual(base.calls.outcomes, [{ kind: 'delivered' }]);
 });
@@ -94,13 +94,15 @@ it('IMJ-45: a job another run already ended is not failed again: nothing is clos
   };
   const { db } = serverOf({}, [ended]);
   const deps = depsOf(db, generatorWith());
-  const records = new ImageJobService(
+  const transactions = new ImageJobTransactionService(
     deps.db,
     deps.usage,
     deps.consumer,
     new ImageJobRepository(db, deps.clock),
   );
-  await records.end(jobOf({ requestId: 'req-1' }), { failure: 'deadline' });
+  await transactions.end(jobOf({ requestId: 'req-1' }), {
+    failure: 'deadline',
+  });
   assert.equal(closedAs(deps.funded), null);
   assert.deepEqual(deps.calls.outcomes, []);
 });
@@ -110,11 +112,11 @@ it('IMJ-10: a job whose operation Usage does not bind to it fails its step, nami
     usage: jobUsage('none'),
   });
   deps.funded.answer('bindExecution', { kind: 'conflict' });
-  const records = hooked(deps);
+  const transactions = hooked(deps);
   await assert.rejects(
-    records.inJob(jobOf(), 'the reservation', async (scope) => {
-      await records.bind(scope, jobOf());
-      return records.reserve(scope, jobOf(), generatorWith());
+    transactions.inJob(jobOf(), 'the reservation', async (scope) => {
+      await transactions.bind(scope, jobOf());
+      return transactions.reserve(scope, jobOf(), generatorWith());
     }),
     /not bound: conflict/u,
   );

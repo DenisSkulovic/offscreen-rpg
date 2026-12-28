@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { modelImageJob, modelImageJobDisposal } from '../db/index.js';
+import { modelImageJob, modelImageJobDisposal } from './db/tables/index.js';
 import type {
   ImageJobDisposalRow,
   ImageJobRow,

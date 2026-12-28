@@ -1,7 +1,7 @@
 // Specification: what a composition must supply (IMJ-5).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { consumerOf } from '../../test/fixtures/image-job.js';
+import { consumerOf } from '../test/fixtures/image-job.js';
 import { assertHooks, assertSupplied } from './image-job-composition.rules.js';
 
 it('IMJ-5 a consumer lacking any hook is refused by the hook’s name, and a complete one is taken', () => {
