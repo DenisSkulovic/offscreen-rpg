@@ -122,6 +122,17 @@ export function usageLedger(facts: LedgerFacts = {}, events: string[] = []) {
       statement: 'where "usage_freeze_change"."account_id" = $1 order by',
       answer: accountFreeze === undefined ? [] : [freezeRow(accountFreeze, ID)],
     },
+    {
+      // The account list reads the freezes of its whole page at once.
+      statement: 'select distinct on ("usage_freeze_change"."account_id")',
+      answer: ({ values }) =>
+        accountFreeze === undefined
+          ? []
+          : values.map((accountId) => ({
+              accountId,
+              frozen: freezeRow(accountFreeze, ID).frozen,
+            })),
+    },
     { statement: 'insert into "usage_freeze_change"' },
     {
       statement: 'select "id" from "usage_account" where',
