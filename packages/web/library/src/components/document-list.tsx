@@ -26,8 +26,19 @@ interface DocumentListProps {
 export function DocumentList(props: DocumentListProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   return (
-    <nav aria-label="Documents" className="min-w-0 space-y-2">
-      <h2 ref={headingRef} tabIndex={-1} className="font-semibold">
+    // Where both do not fit side by side, an open document takes this place.
+    <nav
+      aria-label="Documents"
+      className={
+        props.open ? 'min-w-0 space-y-2 max-md:hidden' : 'min-w-0 space-y-2'
+      }
+    >
+      <h2
+        ref={headingRef}
+        data-list-heading
+        tabIndex={-1}
+        className="font-semibold"
+      >
         Documents
       </h2>
       <DocumentListBody headingRef={headingRef} {...props} />
