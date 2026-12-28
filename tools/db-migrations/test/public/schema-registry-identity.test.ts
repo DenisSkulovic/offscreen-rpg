@@ -13,7 +13,6 @@ import {
 import * as admin from '@offscreen/admin/db';
 import * as agents from '@offscreen/agents/db';
 import * as usage from '@offscreen/usage/db';
-import * as entitlements from '@offscreen/entitlements/db';
 import * as billing from '@offscreen/billing/db';
 import * as storyteller from '@offscreen/storyteller/db';
 import * as collections from '@offscreen/document-collections/db';
@@ -316,7 +315,6 @@ const partitions = [
   auth,
   admin,
   usage,
-  entitlements,
   billing,
   storyteller,
   collections,
@@ -350,7 +348,6 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         withoutUser,
         admin,
         usage,
-        entitlements,
         billing,
         storyteller,
         collections,
@@ -370,7 +367,6 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         withoutUser,
         admin,
         usage,
-        entitlements,
         billing,
         storyteller,
         collections,
@@ -460,16 +456,6 @@ test('MIG-1 billing tables in the registry are exactly its five tables by object
       `${name} is not on the root registry`,
     );
   }
-});
-
-test('MIG-1 entitlements tables in the registry are exactly the feature and change tables by object identity', () => {
-  const partitionTables = collectTables(entitlements);
-  assert.deepEqual([...partitionTables.keys()].sort(), [
-    'entitlementChange',
-    'entitlementFeature',
-  ]);
-  assert.equal(registry.entitlementFeature, entitlements.entitlementFeature);
-  assert.equal(registry.entitlementChange, entitlements.entitlementChange);
 });
 
 test('MIG-1 storyteller tables in the registry are exactly the eight profile and skill tables by object identity', () => {
