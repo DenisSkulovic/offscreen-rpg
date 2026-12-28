@@ -310,21 +310,26 @@ const developmentSettings = () =>
     ),
   ].map(([, setting = '']) => setting);
 
-test.each([
-  ['PG-18 the release', releaseSettings],
-  ['DEV-66 development', developmentSettings],
-])(
-  '%s server writes no line about a refused statement',
+/** A server with `settings` writes its log, and no refused value into it. */
+async function assertNothingRefusedIsLogged(settings: readonly string[]) {
+  assert.ok(settings.length > 0, 'the settings are read');
+
+  const log = await logOfRefusals(settings);
+
+  assert.match(log, /database system is ready to accept connections/);
+  assert.doesNotMatch(log, new RegExp(PRIVATE));
+}
+
+test(
+  'PG-18 the release server writes no line about a refused statement',
   { timeout: 60_000 },
-  async (_, settingsOf) => {
-    const settings = settingsOf();
-    assert.ok(settings.length > 0, 'the settings are read');
+  () => assertNothingRefusedIsLogged(releaseSettings()),
+);
 
-    const log = await logOfRefusals(settings);
-
-    assert.match(log, /database system is ready to accept connections/);
-    assert.doesNotMatch(log, new RegExp(PRIVATE));
-  },
+test(
+  'DEV-66 the development server writes no line about a refused statement',
+  { timeout: 60_000 },
+  () => assertNothingRefusedIsLogged(developmentSettings()),
 );
 
 test('PG-11 the release test runs a query as the runtime role', () => {

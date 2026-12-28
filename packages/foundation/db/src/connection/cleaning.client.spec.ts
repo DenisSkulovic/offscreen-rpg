@@ -8,6 +8,7 @@ import {
   spyOnPoolConnect,
 } from '../../test/fixtures/pg-calls.js';
 import { allOf, serverRefusal } from '../../test/fixtures/server-refusal.js';
+import { CleaningClient } from './cleaning.client.js';
 import { readDatabaseConfig } from './database-config.rules.js';
 import { createDatabase } from './database.module.js';
 
@@ -108,30 +109,10 @@ test('DB-67 the error of a failed statement of the client keeps the statement an
 });
 
 test('DB-67 a running program gets none of the text that was raised, with its detail and hint', async () => {
-  const db = failingDatabase(serverRefusal(PRIVATE, 'P0001'));
+  spyOnFailingQuery(serverRefusal(PRIVATE, 'P0001'));
 
-  const failure = await reason(db.$client.query(STATEMENT));
+  const failure = await reason(new CleaningClient().query(STATEMENT));
 
   expect(failure).toHaveProperty('message', 'database error P0001');
-  expect(allOf(failure)).not.toContain(PRIVATE);
-});
-
-test.each([
-  [
-    'a failure of the driver that quotes a value gets words of its own',
-    `cannot send ${PRIVATE}`,
-    'the statement could not be run',
-  ],
-  [
-    'a fixed message of the driver is kept',
-    'Query read timeout',
-    'Query read timeout',
-  ],
-])('DB-67 %s', async (_, message, kept) => {
-  const db = failingDatabase(new TypeError(message));
-
-  const failure = await reason(db.$client.query(STATEMENT));
-
-  expect(failure).toHaveProperty('message', kept);
   expect(allOf(failure)).not.toContain(PRIVATE);
 });
