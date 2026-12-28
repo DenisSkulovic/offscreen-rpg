@@ -69,6 +69,11 @@ async function open(read: CatalogueProfiles | null = catalogue()) {
 
 type User = ReturnType<typeof userEvent.setup>;
 
+const NOT_USED = /change to the storyteller prompt is not used yet.*Select/;
+
+/** What the form says of a kept change. */
+const notice = () => screen.getByRole('status');
+
 /** The page behind the open window. */
 const beside = () => {
   const overlay = document.querySelector('[data-slot="dialog-overlay"]');
@@ -264,6 +269,64 @@ describe('StorytellerPicker', () => {
       items: [{ ...profile(2, 'Observer'), instructions: 'Newer' }],
     });
     expect(box(await reopen())).toHaveValue('Newer');
+  });
+
+  it('STW-95 says that an edit closed without Select is not used yet, until Select takes it', async () => {
+    const { user, dialog, reopen } = await open();
+    expect(notice()).toHaveTextContent(/^$/);
+    await write(user, box(dialog), ' one');
+    await user.keyboard('{Escape}');
+    await closed();
+    expect(notice()).toHaveTextContent(NOT_USED);
+    await user.click(select(await reopen()));
+    await closed();
+    expect(notice()).toHaveTextContent(/^$/);
+  });
+
+  it.each([
+    [
+      'another edit',
+      (user: User, shown: Shown) => write(user, box(shown), ' two'),
+    ],
+    [
+      'Restore original',
+      (user: User, shown: Shown) =>
+        user.click(shown.getByRole('button', { name: /restore/i })),
+    ],
+  ])(
+    'STW-95 says so after %s over a chosen edit, closed without Select',
+    async (_, change) => {
+      const { user, dialog, reopen } = await open();
+      await write(user, box(dialog), ' one');
+      await user.click(select(dialog));
+      await closed();
+      expect(notice()).toHaveTextContent(/^$/);
+      await change(user, await reopen());
+      await user.keyboard('{Escape}');
+      await closed();
+      expect(notice()).toHaveTextContent(NOT_USED);
+    },
+  );
+
+  it('STW-95 says nothing for an edit of a storyteller that will not write', async () => {
+    const { user, dialog } = await open();
+    await view(user, dialog, 'Novelist');
+    await write(user, box(dialog), ' two');
+    await user.keyboard('{Escape}');
+    await closed();
+    expect(notice()).toHaveTextContent(/^$/);
+  });
+
+  it('STW-65 an edit not taken keeps its storyteller listed after a later read drops it', async () => {
+    const { user, dialog, reopen, relist } = await open();
+    await view(user, dialog, 'Novelist');
+    await write(user, box(dialog), ' two');
+    await user.keyboard('{Escape}');
+    await closed();
+    relist(withoutNovelist());
+    const again = await reopen();
+    await view(user, again, 'Novelist');
+    expect(box(again)).toHaveValue('Novelist instructions two');
   });
 
   it('STW-59 says when Select would replace an edited text with another storyteller’s', async () => {
