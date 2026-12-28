@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { Tx } from '@offscreen/db';
 import {
   scriptedDatabase,
   storedRow,
@@ -369,28 +368,15 @@ const promptAt = (revision: number, direction: string): ScriptedFact[] => [
   },
 ];
 
-/** The operation under test, which the service did not have when these cases were written. */
-interface ChangesDirection {
-  changeDirection(tx: Tx, input: unknown): Promise<{ readonly kind: string }>;
-}
-const changesDirection = (value: object): value is ChangesDirection =>
-  'changeDirection' in value;
-
 const change = (
   facts: ScriptedFact[],
   direction: string,
   expectedRevision = 1,
 ) => {
   const scripted = scriptedDatabase(facts);
-  const result = scripted.db.transaction((tx) => {
-    const changes: object = service;
-    assert.ok(changesDirection(changes), 'the service has no changeDirection');
-    return changes.changeDirection(tx, {
-      storyId,
-      expectedRevision,
-      direction,
-    });
-  });
+  const result = scripted.db.transaction((tx) =>
+    service.changeDirection(tx, { storyId, expectedRevision, direction }),
+  );
   return { result, statements: scripted.statements };
 };
 
