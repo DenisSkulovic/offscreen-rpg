@@ -67,7 +67,7 @@ export class CallLogClient {
       'warn',
       { usageAttemptId, ...tried },
       stored
-        ? 'model call settlement stored after repeats'
+        ? 'model call settlement closed after repeats'
         : 'model call settlement given up',
     );
   }

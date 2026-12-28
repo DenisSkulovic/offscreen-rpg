@@ -1138,7 +1138,7 @@ describe('a settlement that meets a short disturbance', () => {
     assert.deepEqual(s.log.warn.mock.calls, [
       [
         { usageAttemptId: ATTEMPT, tries: 2, failure: 'lock_timeout' },
-        'model call settlement stored after repeats',
+        'model call settlement closed after repeats',
       ],
     ]);
   });
