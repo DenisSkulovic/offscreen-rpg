@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -352,4 +353,57 @@ test('DEV-64 an expired certificate is called expired, with the command that ren
     message:
       "the API's certificate has expired; run: bash scripts/dev.sh host-identity, then start pnpm dev again",
   });
+});
+
+test('DEV-65 the checkout’s certificate with a key that does not match it is replaced, as two renewals at once can leave it', () => {
+  const { root, paths } = setUpCheckout();
+  writeFileSync(paths.key, readFileSync(identity().paths.key));
+  assert.throws(
+    () => validateIdentity(root, projectName(root), { key: true }),
+    {
+      message:
+        'host private key does not match the certificate; run: bash scripts/dev.sh host-identity, then start pnpm dev again',
+    },
+  );
+  const before = identityFiles(paths);
+  initializeHostIdentity(root);
+  assert.notDeepEqual(identityFiles(paths), before);
+  validateIdentity(root, projectName(root), { key: true });
+});
+
+test('DEV-65 another checkout’s certificate that has not expired stays refused', () => {
+  const { root, paths } = setUpCheckout();
+  writeFileSync(paths.cert, readFileSync(identity().paths.cert));
+  const before = identityFiles(paths);
+  assert.throws(() => {
+    initializeHostIdentity(root);
+  }, /does not match this checkout/);
+  assert.deepEqual(identityFiles(paths), before);
+});
+
+test('DEV-65 a failing openssl leaves the old pair, and the refusal says so', () => {
+  const { root, paths } = setUpCheckout();
+  expireIdentity(root);
+  const before = identityFiles(paths);
+  assert.throws(
+    () => {
+      initializeHostIdentity(root, { openssl: 'false' });
+    },
+    {
+      message:
+        'host certificate generation failed; the old certificate and key are unchanged',
+    },
+  );
+  assert.deepEqual(identityFiles(paths), before);
+  assert.deepEqual(readdirSync(paths.runtime), ['host-tls']);
+});
+
+test('DEV-65 a renewal removes the folder that a killed one left, and no other', () => {
+  const { root, paths } = setUpCheckout();
+  expireIdentity(root);
+  for (const name of ['host-tls-new-left', 'data']) {
+    mkdirSync(join(paths.runtime, name), { mode: 0o700 });
+  }
+  initializeHostIdentity(root);
+  assert.deepEqual(readdirSync(paths.runtime).sort(), ['data', 'host-tls']);
 });

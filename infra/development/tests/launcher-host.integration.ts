@@ -614,7 +614,7 @@ test('DEV-65 host-identity renews the expired certificate, after which the appli
   const { stdout } = await launcher.succeeds(['host-identity']);
   assert.match(
     stdout,
-    /Replaced the expired certificate of project offscreen-/,
+    /Replaced the certificate and key of project offscreen-/,
   );
   assert.notEqual(
     launcher.read('.offscreen-dev-runtime/host-tls/cert.pem'),
@@ -622,4 +622,21 @@ test('DEV-65 host-identity renews the expired certificate, after which the appli
   );
   assert.equal(launcher.read('.env.api'), env);
   await launcher.succeeds(['api-start']);
+});
+
+test("DEV-62 a docker command that does not work, as WSL's stand-in while Docker Desktop is stopped, is a silent Docker", async () => {
+  const launcher = await createLauncher();
+  launcher.stub(
+    'docker',
+    'echo "The command \'docker\' could not be found in this WSL 2 distro." >&2\nexit 1',
+  );
+  const { stderr } = await launcher.refuses(['db'], SILENT);
+  assert.doesNotMatch(stderr, /context/i);
+});
+
+test('DEV-12 dev starts nothing where the Admin profile is not in order', async () => {
+  const launcher = await createLauncher();
+  activateAdmin(launcher);
+  chmodSync(join(launcher.tree, '.env.admin'), 0o644);
+  await launcher.refuses(['dev'], /\.env\.admin must not be readable/);
 });

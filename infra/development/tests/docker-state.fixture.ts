@@ -289,6 +289,8 @@ export function writeState(
 
 /** The stand-in for `docker`: it notes the call and the names it sees, then prints one of the files. */
 export const DOCKER_STAND_IN = `dir="$(dirname "$0")"
+# The client alone answers this, whatever the engine does.
+[ "$1" != --version ] || exit 0
 echo "docker $* [$(env | cut -d= -f1 | sort | paste -sd, -)]" >> "$dir/docker.log"
 echo "docker $*" >> "$dir/receipts.log"
 emit() { [ -f "$dir/docker-state/$1" ] || exit 1; cat "$dir/docker-state/$1"; }

@@ -118,7 +118,7 @@ test.each([
     write(dir, '.env.web', text);
     assert.throws(() => readRole(dir, 'web'), {
       message:
-        /^\.env\.web(: PORT must not be empty| must be literal KEY=value lines(; line \d is not)?| must not repeat a key; line \d does| contains forbidden characters)$/,
+        /^\.env\.web(: PORT must not be empty| must be literal KEY=value lines(; line \d is not|; it must end with exactly one newline)?| must not repeat a key; line \d does| contains forbidden characters)$/,
     });
   },
 );
@@ -152,7 +152,10 @@ test.each(['api', 'migrate'] as const)(
       '.env.postgres',
       `POSTGRES_PASSWORD=${String(a)}\nGAME_MIGRATE_PASSWORD=${String(b)}\nGAME_RUNTIME_PASSWORD=${String(c)}\n`,
     );
-    assert.throws(() => readRole(dir, role), /credential does not match/);
+    assert.throws(
+      () => readRole(dir, role),
+      /DATABASE_URL credential does not match \.env\.postgres$/,
+    );
   },
 );
 
@@ -238,5 +241,17 @@ test('DEV-63 a generated password that was changed is named by its setting', () 
   assert.throws(() => readRole(dir, 'postgres'), {
     message:
       '.env.postgres: GAME_MIGRATE_PASSWORD is not a generated base64url password',
+  });
+});
+
+test.each([
+  ['no newline at the end', WEB.slice(0, -1)],
+  ['an empty line at the end', `${WEB}\n`],
+])('DEV-63 a file with %s is told so', (_, text) => {
+  const dir = dbOnly('3400', '3401');
+  write(dir, '.env.web', text);
+  assert.throws(() => readRole(dir, 'web'), {
+    message:
+      '.env.web must be literal KEY=value lines; it must end with exactly one newline',
   });
 });
