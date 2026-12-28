@@ -236,7 +236,7 @@ Constrained by [customer payments](../../docs/system/financial-integrity.md#requ
   Without the first, the membership page could not say that there is no membership here. (for API-P7, API-P9)
 - **API-76** The membership's view and its refresh answer with the view, checkout and portal with the address of Stripe's page, always for the session's user.
   They take no body, and no field names an account, a price or a customer. (for API-P1, API-P7)
-- **API-97** The answer to a refresh says whether Stripe confirmed the membership ([the membership page](../../docs/product/experience/membership.md#required-behavior), [BIL-112](../../packages/commerce/billing/REQUIREMENTS.md#best-effort)). (not built)
+- **API-97** The answer to a refresh says whether Stripe confirmed the membership ([the membership page](../../docs/product/experience/membership.md#required-behavior), [BIL-112](../../packages/commerce/billing/REQUIREMENTS.md#best-effort)).
   Without it, a state from before looks as if it had just been confirmed. (for API-P4)
 
 ### News from the payment service
