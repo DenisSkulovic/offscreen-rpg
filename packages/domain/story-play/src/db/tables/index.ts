@@ -16,10 +16,9 @@ export {
   storySetting,
   storyStep,
 } from './progression.table.js';
+export { TOOL_CALL_STATES, agentToolCall, agentTurn } from './agent.table.js';
 export {
-  TOOL_CALL_STATES,
   storyInspectionAudit,
-  storyToolCall,
   storyWorkspaceRevision,
 } from './record.table.js';
 export {

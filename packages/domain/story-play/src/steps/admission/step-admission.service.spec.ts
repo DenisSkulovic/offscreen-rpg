@@ -117,6 +117,7 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
   for (const { kind, mode } of steps) {
     const usage = storyUsage();
     const { db } = scriptedDatabase([
+      { statement: 'insert into "agent_turn"', values: [STORY] },
       { statement: 'insert into "story_attempt"', values: [STORY, USER] },
     ]);
     const offered: typeof routes = { scripted, live };

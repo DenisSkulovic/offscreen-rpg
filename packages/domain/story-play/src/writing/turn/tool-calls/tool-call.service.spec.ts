@@ -43,8 +43,8 @@ const scope: Omit<ToolScope, 'filesRead'> = {
 };
 
 const row = (state: string, resultTextId: string | null = null) => ({
-  storyId: 'story',
-  attemptId: 'attempt',
+  scopeId: 'story',
+  turnId: 'attempt',
   effectKey: 'attempt:e0',
   tool: 'echo',
   inputDigest: 'digest',

@@ -59,8 +59,8 @@ const revision = (
   createdAt: '',
 });
 const tool = (attemptId: string, state: string): Records['tools'][number] => ({
-  storyId: 's',
-  attemptId,
+  scopeId: 's',
+  turnId: attemptId,
   effectKey: 'e',
   sequence: 1,
   tool: 'submit',
