@@ -104,14 +104,16 @@ None: the package reads no setting; what it reads arrives with each call.
 - **LIB-33** A check names, by list and place, a path published twice or removed twice, one both removed and published without an earlier path, a removal where no document is, and an expected path that would hold none. (for LIB-P5)
 - **LIB-49** A check names each move from a path without a document, of a document that another entry moves or the changes remove, and onto a document that they neither move nor remove. (for LIB-P5)
 - **LIB-34** A check names each path that [DC-17 or DC-86](../../platform/document-collections/REQUIREMENTS.md#documents-and-their-paths) refuses and, when every path is sound, one that would be both a document and the folder of another (DC-18). (for LIB-P5)
-- **LIB-35** A check names an entry whose text is that of another document, with that document, unless the changes remove it or give it another text: a move, a rollover or a swap.
+- **LIB-35** A check names an entry whose text is that of another document that the Library holds, with that document, unless the changes remove it or give it another text: a move, a rollover or a swap.
   Without it, the Library fills with copies that later disagree. (for LIB-P5)
 - **LIB-36** Where a check finds no such problem and every entry has its text or an earlier path, it also names what Document Collections refuses in the edition a commit would make, a title or a limit of a batch among them (DC-85, DC-86). (for LIB-P5)
 - **LIB-37** A commit saves the changes as one edition of the Library, and answers its number. (for LIB-P5)
 - **LIB-38** In that edition an entry without an earlier path revises the document that stays at its path, or else creates a plain text document titled by the last part of the path, and a removed document is gone. (for LIB-P5)
-- **LIB-47** An entry with an earlier path keeps the document that was there: it is at the entry's path, titled by its last part, with the entry's text, or its own where the entry has none.
+- **LIB-47** An entry with an earlier path keeps the document that was there: it is at the entry's path, with the entry's text, or its own where the entry has none, and titled by its last part when the path is another one.
   Without it, a rename would lose the document's history. (for LIB-P5)
 - **LIB-48** Earlier and removed paths name documents as they were before the changes, so one commit may swap paths, move along a chain, and move onto a path that a removal or another move frees. (for LIB-P5)
+- **LIB-51** If a commit is given a move from a path where no document is, it fails, and nothing is saved.
+  Without it, a new empty document would take the place of the one to move. (for LIB-P5)
 - **LIB-39** A commit that publishes only documents with the text they have at their paths, and moves none to another path and removes none, makes no edition and answers the current one. (for LIB-P5)
 - **LIB-41** A commit with nothing to publish or remove makes an edition that holds what the current one holds ([DC-34](../../platform/document-collections/REQUIREMENTS.md#managed-collections)). (for LIB-P5)
 - **LIB-40** If Document Collections refuses the edition or does not commit it, the commit fails, and nothing is saved. (for LIB-P5)
@@ -155,11 +157,11 @@ The **scope** of a tool is the Libraries it is bound to: one of its own, and ref
 
 Library is three services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). One serves every reader inside the caller's transaction, one a model, in words and in a snapshot of its own, and one whoever changes a Library.
 
-| Service                 | Responsible for                                       | Statements                             | May call         | Not its job                                                             |
-| ----------------------- | ----------------------------------------------------- | -------------------------------------- | ---------------- | ----------------------------------------------------------------------- |
-| `LibraryReadingService` | Reads a Library as it stood at an edition             | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46 | none             | Who may read, and which edition a reader is at                          |
-| `LibraryToolsService`   | Answers the Storyteller's four tools over a scope     | LIB-18 to LIB-24, LIB-26, LIB-45       | `LibraryReading` | Which editions are in the scope                                         |
-| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49     | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
+| Service                 | Responsible for                                       | Statements                                 | May call         | Not its job                                                             |
+| ----------------------- | ----------------------------------------------------- | ------------------------------------------ | ---------------- | ----------------------------------------------------------------------- |
+| `LibraryReadingService` | Reads a Library as it stood at an edition             | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46     | none             | Who may read, and which edition a reader is at                          |
+| `LibraryToolsService`   | Answers the Storyteller's four tools over a scope     | LIB-18 to LIB-24, LIB-26, LIB-45           | `LibraryReading` | Which editions are in the scope                                         |
+| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49, LIB-51 | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
 
 `LibraryToolsService` has four constructor dependencies: `documents` lists for a model, `search` compares words, `reading` finds a document, reads a version of it and pages its history, and `snapshot` gives each call one state.
 
@@ -248,4 +250,4 @@ None: every call gives its whole answer or says that it cannot.
 
 ## Open questions
 
-None: no statement waits for a decision.
+- Two new documents of one submission that have the same text are accepted, since LIB-35 compares only with documents the Library holds. Is that wanted? Decides: the owner. Waits: LIB-35.
