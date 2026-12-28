@@ -81,34 +81,35 @@ export class MembershipService {
   }
 
   /**
-   * Whether Stripe gave the Customer's subscriptions. A failure at Stripe leaves the projection as
-   * it was and is logged; any other is thrown (BIL-111, BIL-112, BIL-170).
+   * Whether the subscriptions were synced and the checkout's settling came to an answer. Every
+   * failure is logged; one that is not Stripe's is thrown (BIL-111, BIL-112, BIL-169, BIL-170).
    */
   private async syncFromStripe(
     customerId: string,
     checkout: Operation | undefined,
   ): Promise<boolean> {
-    let confirmed = false;
-    let failed: string | undefined;
     try {
       await this.projection.syncCustomer(customerId);
-      confirmed = true;
       if (checkout !== undefined) {
-        failed = checkoutFailure(await this.checkout.settleCheckout(checkout));
+        const failed = checkoutFailure(
+          await this.checkout.settleCheckout(checkout),
+        );
+        if (failed !== undefined) {
+          this.warnNotRefreshed(failed);
+        }
       }
+      return true;
     } catch (error) {
+      this.warnNotRefreshed(errorCode(error));
       if (stripeFailure(error) === undefined) {
         throw error;
       }
-      failed = errorCode(error);
+      return false;
     }
-    if (failed !== undefined) {
-      this.logger?.warn(
-        { code: failed },
-        'membership not refreshed from stripe',
-      );
-    }
-    return confirmed;
+  }
+
+  private warnNotRefreshed(code: string): void {
+    this.logger?.warn({ code }, 'membership not refreshed from stripe');
   }
 
   /** Page by page until the list ends or its time is up (BIL-160, BIL-162, BIL-164). */
