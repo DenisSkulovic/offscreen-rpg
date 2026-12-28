@@ -1,12 +1,13 @@
 // A checkout on the real database: its one Customer, its operations and the subscriptions that refuse it.
 import { sql } from 'drizzle-orm';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   ago,
   newUser,
   openWorld,
   sessionId,
 } from '../fixtures/billing-world.js';
+import { PRICE } from '../fixtures/facts.js';
 import { must } from '../fixtures/must.js';
 
 const SESSIONS = '/v1/checkout/sessions';
@@ -159,3 +160,34 @@ test.each([
     expect(world.fake.requests).toHaveLength(before + asked);
   },
 );
+
+test('BIL-106 BIL-108 a second refresh at once shows a payment whose subscription the first could not read', async () => {
+  const world = await openWorld();
+  const { fake } = world;
+  const userId = newUser();
+  const id = sessionId(await world.redirect(userId));
+  await world.ageOperations(userId, { expiresAt: ago('1 second') });
+  // The subscriptions were last listed as this checkout was made, an hour ago.
+  await world.ageCustomer(userId, ago('1 hour'));
+  // The person pays just before Stripe is asked for the session, and then only the reading of
+  // the subscription fails.
+  const answer = fake.answer.bind(fake);
+  vi.spyOn(fake, 'answer').mockImplementation(async (request) => {
+    const isSession = request.url.endsWith(`${SESSIONS}/${id}`);
+    if (isSession && must(fake.sessions.get(id)).status === 'open') {
+      fake.completeCheckout(id, { priceId: PRICE });
+      fake.fail('/v1/subscriptions/', 'server_error');
+    }
+    return await answer(request);
+  });
+
+  const first = await world.membership.refreshAccount(userId);
+  const second = await world.membership.refreshAccount(userId);
+
+  expect(first.unconfirmed).toBe(true);
+  expect(second).toMatchObject({
+    membership: 'member',
+    canSubscribe: false,
+    unconfirmed: false,
+  });
+});

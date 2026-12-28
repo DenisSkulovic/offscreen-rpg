@@ -11,7 +11,6 @@ import {
   moves,
   operationRow,
   PRICE,
-  synced,
   ticket,
   USER,
 } from './facts.js';
@@ -156,8 +155,7 @@ export function completedCheckout(): Parameters<typeof arrange> {
       syncedAt(null),
       inFlight(makeOpen()),
       inFlight(),
-      { ...ticket, times: 2 },
-      synced,
+      ticket,
       found,
       moves('succeeded'),
       SUBSCRIPTIONS,
