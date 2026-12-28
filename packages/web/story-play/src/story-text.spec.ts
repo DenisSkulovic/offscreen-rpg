@@ -173,6 +173,26 @@ describe('story text', () => {
     expect(text).toBe('');
   });
 
+  it('SPW-34 does not announce a passage again after a choice from it is refused', () => {
+    const text = announcement(
+      { kind: 'story', view: still },
+      commandState({ pressed, notice: 'maximumChanged' }),
+      true,
+    );
+
+    expect(text).toBe('');
+  });
+
+  it('SPW-34 announces the newer passage that a refused choice brought', () => {
+    const text = announcement(
+      { kind: 'story', view: view(passage(2, 'y')) },
+      commandState({ pressed, notice: 'movedOn' }),
+      true,
+    );
+
+    expect(text).toBe('A new passage is ready.');
+  });
+
   it('SPW-34 announces a refused story, and nothing before the first read', () => {
     expect(announcement({ kind: 'refused' }, commandState(), false)).toMatch(
       /not available/,

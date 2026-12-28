@@ -463,6 +463,21 @@ describe('Now: choosing', () => {
     });
   });
 
+  it('SPW-16 SPW-23 a choice from a passage that the story has moved past says so once, at no option', async () => {
+    let current = view(first);
+    serve(() => current);
+    servePost(CHOICE, () => {
+      current = view(passage(2, 'The tide returns.'));
+      return problem(409, 'out_of_date');
+    });
+    renderNow();
+    await press();
+    expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
+    const refusal = await said();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(refusal.closest('li')).toBeNull();
+  });
+
   it('SPW-13 SPW-12 SPW-85 keeps the record after a lost response, reads the story once and leaves the passage as it is', async () => {
     const story = serve();
     servePost(CHOICE, () => HttpResponse.error());
