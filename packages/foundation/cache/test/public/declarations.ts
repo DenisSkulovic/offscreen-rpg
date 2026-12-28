@@ -3,6 +3,7 @@ import {
   createRedisClient,
   createSubscriber,
   findRedisConfig,
+  LiveListeners,
 } from '@offscreen/cache';
 import type {
   MemoryCache,
@@ -31,4 +32,22 @@ export function verifyMemoryCacheTypes(): number | undefined {
   // @ts-expect-error a primitive cannot be told from nothing kept
   createMemoryCache<string>({ name: 'types', maxBytes: 1, lifetimeMs: 1 });
   return cache.find('type-check')?.size;
+}
+
+export async function verifyLiveListenerTypes(
+  signal: AbortSignal,
+): Promise<number> {
+  const listeners = new LiveListeners<{ readonly id: string }>();
+  const opened = listeners.open({
+    topic: 'types',
+    holder: 'types',
+    notice: { id: 'types' },
+    signal,
+    queued: 1,
+    permit: () => Promise.resolve(true),
+  });
+  const first = await opened.next();
+  return first.done === true
+    ? listeners.count('types') + listeners.size
+    : first.value.id.length;
 }

@@ -32,7 +32,7 @@ import {
   attemptWorkflowsPath,
   createAttemptActivities,
   createRecoveryActivities,
-  StoryWorkflowClient,
+  createStoryWorkflowClient,
 } from '../../src/worker/index.js';
 import { deferred } from './deferred.js';
 import {
@@ -192,7 +192,7 @@ export async function provisionDurable(
   });
   const namespace: string = env.namespace ?? 'default';
   const { config } = h.internals;
-  const workflows = new StoryWorkflowClient(env.client, taskQueue);
+  const workflows = createStoryWorkflowClient(env.client, taskQueue);
   realStart = (attemptId) => workflows.startAttempt(attemptId);
   const { illustrations } = config;
   // Recovery starts illustrations for real, where the in-process config only records the start.
