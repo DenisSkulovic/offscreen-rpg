@@ -50,7 +50,7 @@ Give every Node application process one way to write local structured logs and, 
 | `createPlannedSpans`          | function | OBS-51 to OBS-55                                |
 | `PlannedSpanClient`           | type     | OBS-51 to OBS-54                                |
 | `PlannedSpan`                 | type     | OBS-51                                          |
-| `grpcReceiver`                | function | OBS-36                                          |
+| `grpcReceiver`                | function | OBS-36, OBS-63, OBS-64                          |
 
 ### Errors
 
@@ -178,10 +178,18 @@ For work that no single process lives as long as, such as a turn of an agent (to
 - **OBS-54** A planned span is recorded, reduced and exported as every other span of the process (OBS-10 to OBS-12, OBS-34, OBS-57).
   Without it, it could carry an attribute that nobody admitted. (for OBS-P4, OBS-P6)
 
+### The test collector
+
+`grpcReceiver()` of `./testing` stands in for the collector in the tests of this package, the API and the Worker, under the [testing standard](../../../.agents/rules/testing.md#stubs). This package's own tests also use an OTLP/HTTP one.
+
+- **OBS-63** A test collector listens on loopback, accepts every export and gives back what arrived, the OTLP/gRPC one as the text of each signal apart.
+  Without it, a test could pass though nothing, or the wrong signal, arrived. (for OBS-P1)
+- **OBS-64** `close()` of a test collector also ends the connections that are still open.
+  Without it, a test whose sender still holds a connection would not end. (for OBS-P1)
+
 ### Public surface
 
 The entries are those of the export map in [`package.json`](package.json).
-`grpcReceiver()` of `./testing` stands in for the collector in the tests of this package, the API and the Worker, under the [testing standard](../../../.agents/rules/testing.md#stubs): it listens on loopback, accepts every OTLP/gRPC export and gives back its text by signal.
 
 - **OBS-36** The entries export at runtime: `.` `createLogger` and `createStdoutDestination`; `./config` `readTelemetryConfig` and `InvalidTelemetryConfigError`; `./startup` `startTelemetry`; `./pool-metrics` `withPoolMetrics`; `./agent-tracing` `startAgentTracing`; `./testing` `grpcReceiver`; and nothing else.
   Settings and start stand apart from the logger: loaded together, the logger would come before the start, and its lines would not be exported. (for OBS-P1, OBS-P3)
@@ -233,7 +241,7 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 | `spans/planned-span-ids.client.ts`          | `PlannedSpanIds`: the SDK's id generator, with random numbers, or those of the planned span that is being written (OBS-53)                                                                | Planning and writing a span: `spans/planned-span.client.ts`                                         |
 | `shutdown/bounded-shutdown.state.ts`        | One stop, settled within the shutdown bound (OBS-14, OBS-28)                                                                                                                              | What is stopped: its callers                                                                        |
 | `testing/index.ts`                          | The `./testing` export (OBS-36)                                                                                                                                                           | Behavior: the file beside it                                                                        |
-| `testing/otlp-receiver.client.ts`           | `OtlpReceiverClient`: OTLP/gRPC and OTLP/HTTP receivers on loopback that keep what arrives                                                                                                | Anything that a running process loads                                                               |
+| `testing/otlp-receiver.client.ts`           | `OtlpReceiverClient`: OTLP/gRPC and OTLP/HTTP receivers on loopback that keep what arrives (OBS-63, OBS-64)                                                                               | Anything that a running process loads                                                               |
 | `testing/otlp-receiver.module.ts`           | `grpcReceiver` (OBS-36), and what only this package's tests use beside it                                                                                                                 | Receiving: `testing/otlp-receiver.client.ts`                                                        |
 
 ## Owned data
