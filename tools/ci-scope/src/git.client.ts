@@ -4,9 +4,9 @@ import { execFileSync } from 'node:child_process';
 const BASE = 'HEAD^1';
 
 export class GitClient {
-  /** The files that differ from the base, one a line. */
+  /** The files that differ from the base, one a line; a moved file counts at both its places. */
   readChangedFiles(): string {
-    return this.run('diff', '--name-only', BASE, 'HEAD');
+    return this.run('diff', '--name-only', '--no-renames', BASE, 'HEAD');
   }
 
   checkOutBase(): void {
