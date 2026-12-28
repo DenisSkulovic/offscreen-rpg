@@ -25,54 +25,15 @@ import {
   NOTHING_DONE,
   sweep,
 } from '../../test/fixtures/sweep-cases.js';
+import {
+  MEMBER_ROWS,
+  MEMBER_VIEW,
+  RECENTLY,
+  SUBSCRIPTIONS,
+} from '../../test/fixtures/membership-cases.js';
 import { MembershipService } from './membership.service.js';
 
 const NOW = new Date('2026-12-22T12:00:00Z');
-const RECENTLY = '2026-12-22T11:59:57.000Z';
-/** Our account's active subscription `sub_1`, whose invoice `in_2` is not projected yet. */
-const SUBSCRIPTION_ROW = {
-  stripe_subscription_id: 'sub_1',
-  user_id: USER,
-  stripe_customer_id: CUSTOMER,
-  stripe_price_id: PRICE,
-  offer_id: 'membership-monthly',
-  status: 'active',
-  current_period_end: null,
-  cancel_at_period_end: false,
-  ended_at: null,
-  latest_invoice_id: 'in_2',
-  livemode: false,
-  sync_ticket: '1',
-  synced_at: RECENTLY,
-};
-const MEMBER_VIEW = {
-  mode: 'test',
-  membership: 'member',
-  subscription: {
-    status: 'active',
-    offer: 'membership-monthly',
-    currentPeriodEnd: null,
-    cancelAtPeriodEnd: false,
-    endedAt: null,
-  },
-  latestInvoice: null,
-  checkoutInProgress: false,
-  canSubscribe: false,
-  canManage: true,
-};
-
-const SUBSCRIPTIONS = {
-  statement: /^select .* from "billing_subscription" where/,
-  values: [USER],
-};
-const MEMBER_ROWS = [
-  { ...SUBSCRIPTIONS, answer: [SUBSCRIPTION_ROW] },
-  {
-    statement: /^select .* from "billing_invoice" where/,
-    values: ['in_2', USER],
-  },
-];
-
 const INSERT = /^insert into "billing_event".*on conflict do nothing/;
 const UPDATED = 'customer.subscription.updated';
 
@@ -127,7 +88,7 @@ function setup(
   };
 }
 
-test("BIL-21 BIL-98 the view is made of the account's own stored rows, without calling Stripe", async () => {
+test("BIL-21 BIL-98 BIL-169 the view is made of the account's own stored rows, without calling Stripe", async () => {
   const { membershipService, requests } = setup([
     ...MEMBER_ROWS,
     { ...inFlight(), values: [USER, 'checkout'] },
@@ -140,7 +101,7 @@ test("BIL-21 BIL-98 the view is made of the account's own stored rows, without c
   expect(requests()).toStrictEqual([]);
 });
 
-test('BIL-107 an account without a Customer is shown without calling Stripe', async () => {
+test('BIL-107 BIL-169 an account without a Customer is shown without calling Stripe', async () => {
   const { membershipService, requests } = setup([
     { ...mapping(null), times: 2 },
     SUBSCRIPTIONS,
@@ -149,7 +110,11 @@ test('BIL-107 an account without a Customer is shown without calling Stripe', as
 
   const view = await membershipService.refreshAccount(USER);
 
-  expect(view).toMatchObject({ subscription: null, canManage: false });
+  expect(view).toMatchObject({
+    subscription: null,
+    canManage: false,
+    unconfirmed: false,
+  });
   expect(requests()).toStrictEqual([]);
 });
 
@@ -157,7 +122,7 @@ test.each([
   { checkout: 'no checkout', row: undefined },
   { checkout: 'a pending checkout', row: operationRow('checkout') },
 ])(
-  'BIL-108 BIL-110 a Customer synced 3 seconds ago with $checkout is not read from Stripe',
+  'BIL-108 BIL-110 BIL-169 a Customer synced 3 seconds ago with $checkout is not read from Stripe',
   async ({ row }) => {
     const { membershipService, requests } = setup([
       ...makeReads(RECENTLY, row),
@@ -186,7 +151,7 @@ test('BIL-109 a Customer synced 3 seconds ago is read again when its checkout op
   expect(requests()).toStrictEqual(['GET /v1/subscriptions']);
 });
 
-test('BIL-23 each subscription Stripe lists is synced and the view returned, with nothing logged', async () => {
+test('BIL-23 BIL-169 each subscription Stripe lists is synced and the view returned, with nothing logged', async () => {
   const fake = new FakeStripe();
   const input = { customer: CUSTOMER, priceId: PRICE };
   fake.subscription({ ...input, status: 'active' });
@@ -243,30 +208,50 @@ test.each([
   },
 );
 
-test.each([
-  { path: '/v1/subscriptions', row: undefined, facts: [], code: 'api_error' },
-  {
-    path: '/v1/checkout/sessions',
-    row: makeOpen(),
-    facts: [synced],
-    code: 'retry_later',
-  },
-])(
-  'BIL-111 BIL-112 when Stripe fails at $path, $code is logged and the stored view returned',
-  async ({ path, row, facts, code }) => {
-    const { membershipService, warnings } = setup(
-      [...makeReads(null, row), ticket, ...facts, ...MEMBER_ROWS],
-      [path],
-    );
+test('BIL-111 BIL-112 when Stripe does not give the subscriptions, the stored view is returned as unconfirmed and the code logged', async () => {
+  const { membershipService, warnings } = setup(
+    [...makeReads(null), ticket, ...MEMBER_ROWS],
+    ['/v1/subscriptions'],
+  );
 
-    const view = await membershipService.refreshAccount(USER);
+  const view = await membershipService.refreshAccount(USER);
 
-    expect(view).toStrictEqual(MEMBER_VIEW);
-    expect(warnings).toStrictEqual([
-      [{ code }, 'membership not refreshed from stripe'],
-    ]);
-  },
-);
+  expect(view).toStrictEqual({ ...MEMBER_VIEW, unconfirmed: true });
+  expect(warnings).toStrictEqual([
+    [{ code: 'api_error' }, 'membership not refreshed from stripe'],
+  ]);
+});
+
+test('BIL-111 BIL-169 a checkout that cannot be settled after the subscriptions came is logged, and the view is not unconfirmed', async () => {
+  const { membershipService, warnings } = setup(
+    [...makeReads(null, makeOpen()), ticket, synced, ...MEMBER_ROWS],
+    ['/v1/checkout/sessions'],
+  );
+
+  const view = await membershipService.refreshAccount(USER);
+
+  expect(view).toStrictEqual(MEMBER_VIEW);
+  expect(warnings).toStrictEqual([
+    [{ code: 'retry_later' }, 'membership not refreshed from stripe'],
+  ]);
+});
+
+test('BIL-170 a failure of the database during a refresh is thrown', async () => {
+  const lost = new Error('connection lost');
+  const { membershipService } = setup([
+    { ...mapping() },
+    {
+      statement: /^select "synced_at" from "billing_customer" where/,
+      answer: [{ synced_at: null }],
+    },
+    inFlight(),
+    { ...ticket, answer: lost },
+  ]);
+
+  const refreshed = membershipService.refreshAccount(USER);
+
+  await expect(refreshed).rejects.toMatchObject({ cause: lost });
+});
 
 test('BIL-24 BIL-117 BIL-165 BIL-167 a sweep with nothing to do asks for what was not delivered and for the events, and reports', async () => {
   const fake = new FakeStripe();
