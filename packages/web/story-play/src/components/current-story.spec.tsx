@@ -57,6 +57,27 @@ describe('CurrentStory', () => {
     }
   });
 
+  it('SPW-27 hands the focus of a withdrawn notice to the heading, without scrolling', () => {
+    const headingRef = { current: null as HTMLHeadingElement | null };
+    const story = (offered: boolean) => (
+      <CurrentStory
+        ownerTag={OWNER}
+        view={view(first)}
+        command={commandState()}
+        headingRef={headingRef}
+        connection="unavailable"
+        reading={{ offered, settled: true, dismiss: vi.fn() }}
+      />
+    );
+    const { rerender } = renderWithQuery(story(true));
+    screen.getByRole('button', { name: 'Read new passage' }).focus();
+    const heading = screen.getByRole('heading', { name: 'Passage 1' });
+    const focus = vi.spyOn(heading, 'focus');
+    rerender(story(false));
+    expect(heading).toHaveFocus();
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+  });
+
   // Not built: Story Play reports no ending.
   it.todo('SPW-56 says that the story has ended and offers nothing to choose');
 

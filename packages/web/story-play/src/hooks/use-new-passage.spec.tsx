@@ -37,6 +37,39 @@ describe('useNewPassage', () => {
     expect(result.current).toMatchObject({ settled: true, offered: false });
   });
 
+  it('SPW-27 withdraws the offer once the passage comes into view', () => {
+    let seen: () => void = () => undefined;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(notify: () => void) {
+          seen = notify;
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    const heading = document.createElement('h2');
+    const box = vi.spyOn(heading, 'getBoundingClientRect');
+    box.mockReturnValue(new DOMRect(0, -500));
+    const { result, rerender } = renderHook(
+      (shown: StoryView) => useNewPassage(shown, { current: heading }),
+      { initialProps: one, wrapper: StrictMode },
+    );
+    rerender(two);
+    // Still above the screen: scrolled past, not reached.
+    act(() => {
+      seen();
+    });
+    expect(result.current.offered).toBe(true);
+    box.mockReturnValue(new DOMRect(0, 10));
+    act(() => {
+      seen();
+    });
+    expect(result.current.offered).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
   it('SPW-27 offers nothing to a reader at the top of the passage', () => {
     const { result, rerender } = reading(10, one);
     rerender(two);
