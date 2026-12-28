@@ -151,6 +151,43 @@ These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.chec
 
 Which test commands a job may hold is listed by [test-kinds.check.ts](../../scripts/repo-tools/test-kinds.check.ts), so a job cannot run a kind of test that is not its own.
 
+### What runs locally
+
+- **Only the tasks a change can reach.** Build, types, lint, dependency rules and unit tests are tasks of the [shared task cache](#best-effort). A push runs a task again only when a file it reads differs, or when a build it waits for does.
+- **A build is waited for only by what uses it.** A task waits for builds of its own unit and of the units that unit depends on. The tasks of the root wait for the API's build. Those of local development also wait for the units whose build they import.
+
+This table is exact, as the one of [what CI runs](#what-ci-runs), and is read the same way: the last row that names a file is its row. `its own` is every task of the unit that the file is in. `but` leaves tasks out. The root is what lies outside every unit.
+
+[local-tasks.check.ts](../../scripts/repo-tools/local-tasks.check.ts) compares the table with what Turbo reports for each file, and the waiting with each unit's dependencies. It fails when a file reruns another set of tasks than its row says, so an input that is added, widened or lost is noticed. It cannot see a file that a test reads and nothing declares.
+
+| A change of | Files | Tasks that read it |
+| --- | --- | --- |
+| Whatever no later row names | `**` | lint of root, types of root |
+| A unit | `{apps,packages/*,tools}/*/**`, `infra/development/**` | its own |
+| The settings of a unit | `{apps,packages/*,tools}/*/{turbo.json,tsconfig*.json,openapi.json,postcss.config.mjs,.gitignore,LICENSE*}` | its own, lint of root |
+| A unit's manifest | `{apps,packages/*,tools}/*/package.json` | its own, lint of all |
+| What a unit is tested with, and the stories of components | `{apps,packages/*,tools}/*/{test,e2e}/**`, `{apps,packages/*,tools}/*/{vitest,playwright}.config.ts`, `{apps,packages/*,tools}/*/**/*.{spec,test,stories}.{ts,tsx}` | its own but build |
+| An integration test of a unit | `{apps,packages/*,tools}/*/**/*.integration.{ts,tsx}` | its own but build, unit tests |
+| The screenshots of the design system | `packages/web/design-system/test/screenshots/**` | none |
+| The styles that the lint of screens reads | `apps/web/app/globals.css`, `packages/web/design-system/src/styles/*.css` | its own, lint of all but lint of infra-development, lint of root |
+| The lint rules | `oxlint*.config.ts`, `scripts/lint/**` | lint of all, types of root |
+| The dependency rules | `.dependency-cruiser.cjs` | dependency rules of all, lint of root, types of root |
+| A source of the API or of sign-in, which a test of the browser tests reads | `apps/api/src/**`, `packages/platform/authn/src/**` | its own, unit tests of web |
+| A unit test there | `apps/api/src/**/*.spec.ts`, `packages/platform/authn/src/**/*.spec.ts` | unit tests of web, its own but build |
+| The databases that tests start | `scripts/test-services.sh` | lint of root, types of root, unit tests of web |
+| The rules of allowance rights | `infra/development/admin-allowance-grants.sql` | its own, unit tests of admin |
+| The shape of telemetry | `infra/platform/observability/dev/collector.yaml` | lint of root, types of root, unit tests of model-execution, unit tests of story-play |
+| The paths of the Web application | `apps/web/tsconfig.json` | its own, lint of root, dependency rules of all |
+| The program of the dependency rules | `packages/foundation/config/bin/lint-deps.ts` | its own, dependency rules of all |
+| The shared build and test setup | `packages/foundation/config/{typescript/*.json,unit-test/*,bin/unit-test-vitest.ts}`, `patches/**`, `.npmrc`, `.node-version`, `.gitattributes`, `pnpm-workspace.yaml`, `tsconfig.json` | all |
+| The types that a unit's tests are checked with | `packages/*/*/tsconfig.test.json` | lint of root, its own but build |
+| A document | `**/*.{md,mdc}` | none |
+| A starter story that tests read | `packages/domain/content-packages/test/fixtures/**` | its own but build |
+| The list of the browser tests, which a test compares with them | `apps/web/e2e/README.md` | unit tests |
+| The requirements of Image Jobs, which its test reads | `packages/ai/image-jobs/REQUIREMENTS.md` | unit tests |
+| A starter story | `content/starter/**` | unit tests of content-packages |
+| A built-in storyteller | `content/storyteller/**` | unit tests of storyteller, unit tests of storyteller-publish |
+
 ### Verification
 
 - **Truthful results.** A check reports PASS only when it ran and succeeded on the stated revision. PASS, FAIL, BLOCKED, NOT RUN and TIMEOUT are distinct. Nothing passes from empty results, a bare exit status or omitted cases; a blocked case is reported BLOCKED or NOT RUN; an absent optional subject is NOT RUN, never PASS; an unimplemented subject never returns empty success. A timeout is not proof that the work stopped.
