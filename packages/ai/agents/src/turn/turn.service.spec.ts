@@ -209,7 +209,7 @@ test('AGT-6 AGT-44 a step request carries exactly the step id, context, offered 
   });
 });
 
-test('AGT-1 AGT-7 AGT-87 AGT-88 AGT-89 each non-answer observation and a throwing port map to their codes', async () => {
+test('AGT-1 AGT-7 AGT-87 AGT-88 AGT-89 each non-answer observation maps to its code', async () => {
   const cases = [
     [{ kind: 'failed', code: 'x' }, 'generation-failed'],
     [{ kind: 'unknown', code: 'x' }, 'generation-unresolved'],
@@ -218,12 +218,6 @@ test('AGT-1 AGT-7 AGT-87 AGT-88 AGT-89 each non-answer observation and a throwin
     [{ kind: 'refused', code: 'context-limit' }, 'context-limit'],
     [{ kind: 'refused', code: 'route-unavailable' }, 'generation-failed'],
     [{ kind: 'cancelled', code: 'x' }, 'cancelled'],
-    [
-      () => {
-        throw new Error('boom');
-      },
-      'generation-failed',
-    ],
   ] as const;
   for (const [observation, code] of cases) {
     const r = await run({ generate: [observation] });
@@ -519,17 +513,31 @@ test('AGT-17 AGT-20 an ok output that is not JSON or over a result limit ends wi
   assert.equal(notJson.outcome.code, 'effect-failed');
 });
 
-test('AGT-1 AGT-18 a throwing tool port is an unknown outcome with recover:<effectKey>', async () => {
-  const r = await run({
-    generate: [proposals([read('c1')])],
-    invoke: [
-      () => {
-        throw new Error('lost');
-      },
+test('AGT-18 what a port throws is thrown on unchanged, and no port is called again', async () => {
+  const lost = new Error('lost');
+  const fail = () => {
+    throw lost;
+  };
+  const cases = [
+    [{ generate: [fail] }, ['generate']],
+    [
+      { generate: [proposals([read('c1'), read('c2')])], invoke: [fail] },
+      ['generate', 'invoke'],
     ],
-  });
-  assert.equal(r.outcome.code, 'unknown-effect');
-  assert.deepEqual(r.outcome.effects.unresolved, ['recover:turn-1:e0']);
+  ] as const;
+  for (const [script, asked] of cases) {
+    const scripted = createScriptedPorts(script);
+    const taken = new TurnService(scripted.ports).takeTurn(
+      createDefinition(),
+      createAdmitted(),
+    );
+    await assert.rejects(taken, (error) => error === lost);
+    const calls = scripted.log.events.filter(
+      (event) => event === 'generate' || event === 'invoke',
+    );
+    assert.deepEqual(calls, asked);
+    assert.equal(scripted.log.events.at(-1), asked.at(-1));
+  }
 });
 
 test('AGT-19 notInvoked lists every call that never reached the tool port, in the order proposed', async () => {
@@ -1193,11 +1201,15 @@ test('AGT-155 a turn writes no prompt, answer or tool text to the console', asyn
   const failing = () => {
     throw new Error('secret provider text');
   };
-  await run({
-    generate: [proposals([read('c1', 'secret-input')])],
-    invoke: [failing],
-  });
-  await run({ generate: [failing] });
+  const thrown = { message: 'secret provider text' };
+  await assert.rejects(
+    run({
+      generate: [proposals([read('c1', 'secret-input')])],
+      invoke: [failing],
+    }),
+    thrown,
+  );
+  await assert.rejects(run({ generate: [failing] }), thrown);
   await refusals({
     generate: [
       proposals([read('c1'), read('c2'), read('c3')]),

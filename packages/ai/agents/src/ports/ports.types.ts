@@ -1,5 +1,5 @@
 // The turn's ports (AGT-1, AGT-6). Workflow-safe: types only from `ai`. Everything crossing them is
-// plain JSON (AGT-70). Ports return business outcomes; a throw is mapped by the turn (AGT-7, AGT-18).
+// plain JSON (AGT-70). Ports return business outcomes; what one throws is thrown on by the turn (AGT-18).
 import type { JSONValue, ModelMessage } from 'ai';
 import type { Terminal } from '../definition/definition.types.js';
 
