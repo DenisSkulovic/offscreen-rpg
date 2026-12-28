@@ -1,8 +1,6 @@
 name: Structure gate
-# Detection after landing: the local admission checks admit a commit to main; nobody waits for this run.
-# The locked merge alone verifies the authorization a control change declares.
+# Whether the owner approved a control change that a commit declares is for the review, not for this run.
 on:
-  # Detection after landing; nobody waits for this run (see code.yml).
   push:
     branches: [main]
   pull_request:
@@ -34,7 +32,7 @@ jobs:
           case "$BASE" in '' | 0000000000000000000000000000000000000000) BASE=origin/main ;; esac
           # Detection, not authorization: this workflow and the commit text both come from the
           # candidate. The trailer only declares which reviewed revision a tooling issue claims;
-          # the locked merge checks the selected revision itself.
+          # the owner, who merges, decides whether the issue covers it.
           FLAGS=""
           DECLARED=$(git log --format='%H %B' "$(git merge-base "$BASE" HEAD)..HEAD" | awk '/^[0-9a-f]{40} /{sha=$1} /^Quality-controls: declared/{print sha; exit}')
           if [ -n "$DECLARED" ]; then echo "Control change declared at $DECLARED (not verified authorization)"; FLAGS="--allow-control-change $DECLARED"; fi

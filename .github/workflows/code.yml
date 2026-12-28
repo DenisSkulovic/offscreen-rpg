@@ -1,7 +1,7 @@
 name: Code checks
 on:
-  # Detection after landing: the local admission checks admit a commit to main (see
-  # docs/system/engineering-environment.md, "main stays green"); nobody waits for this run.
+  # A pull request is checked as merged with main; after the merge everything runs once more, and
+  # red-main.yml tells of a failure (docs/system/engineering-environment.md, "What CI runs").
   push:
     branches: [main]
   pull_request:
@@ -251,3 +251,26 @@ jobs:
       - name: Local Admin's launcher
         if: ${{ matrix.journeys == 'local Admin' }}
         run: pnpm exec turbo run test:e2e:root
+  # The one check of this workflow that GitHub requires: which other jobs run depends on the change.
+  passed:
+    name: Everything needed has passed
+    needs:
+      [
+        scope,
+        static,
+        format,
+        unit,
+        integration,
+        integration-infrastructure,
+        integration-tools,
+        integration-components,
+        e2e,
+      ]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job succeeded or had nothing to do
+        run: jq --exit-status 'map_values(.result) | debug | all(.[]; . == "success" or . == "skipped")' <<< "$RESULTS"
+        env:
+          RESULTS: ${{ toJSON(needs) }}
