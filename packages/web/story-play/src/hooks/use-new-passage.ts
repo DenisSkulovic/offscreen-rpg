@@ -53,19 +53,23 @@ export function useNewPassage(
   const offered = offer !== null && offer === publicationId;
   // A reader who scrolled there themselves needs no notice, and it would cover the text.
   useEffect(() => {
-    if (!offered) {
+    const heading = headingRef.current;
+    if (!offered || !heading) {
       return undefined;
     }
-    const withdrawOnceReached = () => {
-      if (inView(headingRef.current)) {
-        setOffer(null);
-      }
-    };
-    // Captured, so that the scroll of a container around the page counts as well.
-    const options = { capture: true, passive: true };
-    window.addEventListener('scroll', withdrawOnceReached, options);
+    // Also tells of a rotation or shrinking content. The second threshold is the heading wholly
+    // in view, which is when a reader coming from below has reached its top.
+    const observer = new IntersectionObserver(
+      () => {
+        if (inView(heading)) {
+          setOffer(null);
+        }
+      },
+      { threshold: [0, 1] },
+    );
+    observer.observe(heading);
     return () => {
-      window.removeEventListener('scroll', withdrawOnceReached, options);
+      observer.disconnect();
     };
   }, [offered, headingRef]);
   return {

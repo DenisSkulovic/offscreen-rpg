@@ -5,6 +5,7 @@ import type { StoryView } from '@offscreen/story-play/schemas';
 import Link from 'next/link';
 import type { RefObject } from 'react';
 import type { Command } from '../hooks/use-command';
+import { useFocusHandover } from '../hooks/use-focus-handover';
 import type { NewPassage } from '../hooks/use-new-passage';
 import type { StreamConnection } from '../hooks/use-story-events';
 import { ArchiveLink } from './archive-link';
@@ -26,7 +27,8 @@ interface CurrentStoryProps {
 
 /**
  * The story as it stands. Whatever arrives stands below the options, so it moves neither them nor
- * the text; only the words at a chosen option may move those below it (SPW-54).
+ * the text; only the words at the pressed option, a receipt or a refusal, may move those below it
+ * (SPW-54).
  */
 export function CurrentStory({
   ownerTag,
@@ -70,18 +72,33 @@ export function CurrentStory({
         />
       )}
       {reading.offered && (
-        <div className="sticky bottom-4">
-          <Button
-            onClick={() => {
-              reading.dismiss();
-              headingRef.current?.focus();
-            }}
-          >
-            Read new passage
-          </Button>
-        </div>
+        <NewPassageNotice headingRef={headingRef} dismiss={reading.dismiss} />
       )}
     </>
+  );
+}
+
+/** Leads to a newer passage. */
+function NewPassageNotice({
+  headingRef,
+  dismiss,
+}: {
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  dismiss: () => void;
+}) {
+  const buttonRef = useFocusHandover<HTMLButtonElement>(headingRef);
+  return (
+    <div className="sticky bottom-4">
+      <Button
+        ref={buttonRef}
+        onClick={() => {
+          dismiss();
+          headingRef.current?.focus();
+        }}
+      >
+        Read new passage
+      </Button>
+    </div>
   );
 }
 
