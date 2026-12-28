@@ -191,7 +191,7 @@ it('SP-164 a sealed file with no revision or an unreadable text is an error', as
     const { outcome } = await publish({ row: fromFile(), ...given });
     assert.match(
       failure(outcome),
-      /sealed proposal file p\.md is not readable/,
+      /a file of the sealed proposal is not readable/,
     );
   }
 });
