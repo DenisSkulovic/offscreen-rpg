@@ -359,7 +359,7 @@ test('MIG-18 0046 refuses, and drops nothing, while a replaced Story Play table 
   assert.equal(kept?.kept, true);
 });
 
-test('SP-328 the migration keeps stored tool calls in the order they were shown in, and later ones follow them', async () => {
+test('AGT-176 the migration keeps stored tool calls in the order they were shown in, and later ones follow them', async () => {
   const target = await clone('tool_calls');
   const [storyId, attemptId] = [randomUUID(), randomUUID()];
   const call = (effectKey: string, createdAt: string) => ({

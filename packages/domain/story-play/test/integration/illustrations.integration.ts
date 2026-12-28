@@ -207,7 +207,7 @@ describe('SP-218 erasure of illustrations', () => {
 });
 
 describe('SP-219 the illustration record', () => {
-  it("SP-219 the database keeps one live record per passage and refuses another story's passage", async () => {
+  it('SP-219 SP-339 the database keeps one live record per passage, of a story that exists and a passage from 1', async () => {
     const { owner, storyId } = await story();
     const first = granted(await ask(owner, storyId));
     await h.exec(
@@ -224,10 +224,60 @@ describe('SP-219 the illustration record', () => {
     );
     await assert.rejects(
       h.exec(
-        'update story_illustration set passage_number = 99 where id = $1',
+        'update story_illustration set story_id = gen_random_uuid() where id = $1',
         [first.illustrationId],
       ),
-      { constraint: 'story_illustration_story_id_passage_number_fkey' },
+      { constraint: 'story_illustration_story_id_fkey' },
+    );
+    await assert.rejects(
+      h.exec('update story_illustration set passage_number = 0 where id = $1', [
+        first.illustrationId,
+      ]),
+      { constraint: 'story_illustration_passage_number_check' },
+    );
+  });
+
+  it('SP-208 a request for a passage that is not published is refused, and nothing is recorded', async () => {
+    const { owner, storyId } = await story();
+    assert.deepEqual(await ask(owner, storyId, 99), { refused: 'not_found' });
+    assert.equal(
+      await count(
+        'select count(*) n from story_illustration where story_id = $1',
+        [storyId],
+      ),
+      0,
+    );
+  });
+});
+
+describe('SP-36 SP-209 a request that is refused leaves nothing behind', () => {
+  it('SP-36 SP-209 another maximum than the quote and a payer with no allowance open no operation, job or record', async () => {
+    const { owner, storyId } = await story();
+    const poor = await h.participant({ allowance: '1' });
+    await h.addMember(storyId, owner, ['read', 'play'], poor);
+    const jobs = () => count('select count(*) n from model_image_job', []);
+    const before = await jobs();
+    assert.deepEqual(await ask(owner, storyId, 1, String(Number(QUOTE) - 1)), {
+      refused: 'maximum_changed',
+      maximum: QUOTE,
+    });
+    assert.deepEqual(await ask(poor, storyId), {
+      refused: 'allowance_used_up',
+    });
+    assert.equal(await jobs(), before);
+    assert.equal(
+      await count(
+        'select count(*) n from story_illustration where story_id = $1',
+        [storyId],
+      ),
+      0,
+    );
+    assert.equal(
+      await count(
+        `select count(*) n from usage_operation where story_id = $1 and purpose = 'story-illustration'`,
+        [storyId],
+      ),
+      0,
     );
   });
 });

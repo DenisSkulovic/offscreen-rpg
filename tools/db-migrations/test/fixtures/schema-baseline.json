@@ -1,6 +1,6 @@
 {
-  "id": "da266ad0-5ea9-4c4a-8313-5863f173e55f",
-  "prevId": "a9b91af7-9eae-4969-87a1-e32632d10f3c",
+  "id": "74f8f41b-ce92-4720-9bae-6078650d0985",
+  "prevId": "da266ad0-5ea9-4c4a-8313-5863f173e55f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3486,12 +3486,12 @@
         }
       },
       "foreignKeys": {
-        "story_illustration_story_id_passage_number_fkey": {
-          "name": "story_illustration_story_id_passage_number_fkey",
+        "story_illustration_story_id_fkey": {
+          "name": "story_illustration_story_id_fkey",
           "tableFrom": "story_illustration",
-          "tableTo": "story_passage",
-          "columnsFrom": ["story_id", "passage_number"],
-          "columnsTo": ["story_id", "number"],
+          "tableTo": "story",
+          "columnsFrom": ["story_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3512,6 +3512,10 @@
         "story_illustration_state_check": {
           "name": "story_illustration_state_check",
           "value": "state in ('pending', 'shown', 'failed')"
+        },
+        "story_illustration_passage_number_check": {
+          "name": "story_illustration_passage_number_check",
+          "value": "passage_number >= 1"
         }
       },
       "isRLSEnabled": false

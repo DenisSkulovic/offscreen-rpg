@@ -131,7 +131,7 @@ test('SP-205 each attempt has a turn with its id and story, those without a call
   );
 });
 
-test('SP-205 a tool call naming a turn of another scope, and an attempt without its turn, are refused', async () => {
+test('SP-205 AGT-177 a tool call naming a turn of another scope, and an attempt without its turn, are refused', async () => {
   const [mine, theirs] = seeded;
   const refused = (constraint: string) => (error: unknown) =>
     Reflect.get(Object(error), 'code') === '23503' &&
@@ -184,7 +184,7 @@ test('SP-205 the runtime role never changes or removes a turn', async () => {
   });
 });
 
-test('SP-328 a call recorded afterwards follows the stored ones', async () => {
+test('AGT-176 a call recorded afterwards follows the stored ones', async () => {
   const [mine] = seeded;
   await run(target.runtimeUrl, [
     `INSERT INTO agent_tool_call (scope_id, turn_id, effect_key, tool, input_digest, state)

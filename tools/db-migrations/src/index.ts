@@ -68,12 +68,11 @@ export {
   storySetting,
   storyStep,
   storyAttempt,
-  agentTurn,
-  agentToolCall,
   storyWorkspaceRevision,
   storyInspectionAudit,
   storyIllustration,
 } from '@offscreen/story-play/db';
+export { agentTurn, agentToolCall } from '@offscreen/agents/db';
 export { adminSchema, accessAudit } from '@offscreen/admin/db';
 export { textScope, storedText } from '@offscreen/text-versioning/db';
 export { modelCall } from '@offscreen/model-execution/db';

@@ -31,7 +31,7 @@ import {
 } from '../../../test/fixtures/illustration-fixtures.js';
 import type { SeededOperation } from '@offscreen/usage/testing';
 import { storyAttempt, storyStep } from '../../db/tables/progression.table.js';
-import { agentToolCall } from '../../db/tables/agent.table.js';
+import { agentToolCall } from '@offscreen/agents/db';
 import { storyWorkspaceRevision } from '../../db/tables/record.table.js';
 import { storedRows } from '@offscreen/db/testing';
 import {

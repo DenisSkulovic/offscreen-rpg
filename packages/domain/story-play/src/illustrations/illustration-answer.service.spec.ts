@@ -9,6 +9,7 @@ import { modelImageJob } from '@offscreen/image-jobs/db';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../db/tables/illustration.table.js';
 import { IllustrationAnswerService } from './illustration-answer.service.js';
+import { IllustrationJobService } from './passage-illustration/jobs/illustration-job.service.js';
 import { createStoryPlayWorkerServices } from '../story-play-worker.module.js';
 import { configOver } from '../../test/fixtures/illustration-config.js';
 import {
@@ -29,6 +30,7 @@ import {
 import {
   fakeAccess,
   hostOver,
+  passagesOver,
   recordsOver,
   type AccessOptions,
 } from '../../test/fixtures/illustration-service-fixtures.js';
@@ -67,11 +69,14 @@ async function answerOver(
   );
   const access = fakeAccess(db, options.access);
   const host = hostOver();
-  const answer = new IllustrationAnswerService(
-    access,
+  const answer = new IllustrationJobService(
     recordsOver(db),
-    createTextStore(),
-    host.client,
+    new IllustrationAnswerService(
+      access,
+      passagesOver(),
+      createTextStore(),
+      host.client,
+    ),
   );
   const inTx = <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work);
   return { answer, inTx, statements, access, host };

@@ -1,22 +1,18 @@
 import type { Tx } from '@offscreen/db';
-import type { Admission, ImageJobConsumer } from '@offscreen/image-jobs';
+import type { Admission } from '@offscreen/image-jobs';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
-import type { IllustrationRepository } from './illustration.repository.js';
-import { toEnded, toPrompt, type JobOutcome } from './illustration.rules.js';
+import type { IllustrationPassageRepository } from './illustration-passage.repository.js';
+import type { IllustratedStory } from './passage-illustration/illustration.types.js';
 
-/**
- * What the story answers to the image job (SP-214, SP-216, SP-312, SP-313); the subject is the illustration's id.
- * A record that is gone is a subject that is gone (SP-218). The job's own rules are model
- * execution's (its set, Image jobs).
- */
-export class IllustrationAnswerService implements ImageJobConsumer {
+/** What the story answers about its illustration to the image job (SP-214, SP-312, SP-313). */
+export class IllustrationAnswerService implements IllustratedStory {
   constructor(
     private readonly access: Pick<StoryAccessService, 'lockStory' | 'mayPlay'>,
-    private readonly records: Pick<
-      IllustrationRepository,
-      keyof IllustrationRepository
+    private readonly passages: Pick<
+      IllustrationPassageRepository,
+      'findPassageTextId'
     >,
     private readonly texts: Pick<
       TextStoreService,
@@ -25,57 +21,46 @@ export class IllustrationAnswerService implements ImageJobConsumer {
     private readonly host: Pick<StoryHostClient, 'announceSilently'>,
   ) {}
 
-  async lock(tx: Tx, subject: string): Promise<void> {
-    const record = await this.records.find(tx, subject);
-    if (record !== undefined) {
-      await this.access.lockStory(tx, record.storyId);
-    }
+  async lock(tx: Tx, storyId: string): Promise<void> {
+    await this.access.lockStory(tx, storyId);
   }
 
-  /** Continue while the record, its live story, the passage and the requester's play capability all stand. */
-  async admit(tx: Tx, subject: string): Promise<Admission> {
-    const record = await this.records.find(tx, subject);
-    if (
-      record === undefined ||
-      (await this.texts.isScopeErased(tx, record.storyId))
-    ) {
+  /** Continue while the live story, the passage and the requester's play capability all stand. */
+  async admit(
+    tx: Tx,
+    {
+      storyId,
+      passage,
+      actorId,
+    }: {
+      readonly storyId: string;
+      readonly passage: number;
+      readonly actorId: string;
+    },
+  ): Promise<Admission> {
+    if (await this.texts.isScopeErased(tx, storyId)) {
       return 'gone';
     }
-    const { storyId, passageNumber, actorId } = record;
-    return (await this.records.isPublished(tx, storyId, passageNumber)) &&
+    const textId = await this.passages.findPassageTextId(tx, storyId, passage);
+    return textId !== undefined &&
       (await this.access.mayPlay(tx, { userId: actorId }, storyId))
       ? 'continue'
       : 'stop';
   }
 
-  async prompt(tx: Tx, subject: string): Promise<string | undefined> {
-    const record = await this.records.find(tx, subject);
-    return toPrompt(
-      record &&
-        (await this.readPassageText(tx, record.storyId, record.passageNumber)),
-    );
-  }
-
   /** The words of a published passage; none when it is missing, erased or corrupt. */
-  private async readPassageText(
+  async readPassageText(
     tx: Tx,
     storyId: string,
     passage: number,
   ): Promise<string | undefined> {
-    const textId = await this.records.findPassageTextId(tx, storyId, passage);
+    const textId = await this.passages.findPassageTextId(tx, storyId, passage);
     return textId === undefined
       ? undefined
       : await this.texts.readText(tx, storyId, textId);
   }
 
-  async finish(tx: Tx, subject: string, outcome: JobOutcome): Promise<void> {
-    await this.records.finish(tx, subject, toEnded(outcome));
-  }
-
-  async notify(subject: string): Promise<void> {
-    const storyId = await this.records.findStoryId(subject);
-    if (storyId !== undefined) {
-      await this.host.announceSilently(storyId);
-    }
+  async notify(storyId: string): Promise<void> {
+    await this.host.announceSilently(storyId);
   }
 }

@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@offscreen/admin": "workspace:*",
+    "@offscreen/agents": "workspace:*",
     "@offscreen/authn": "workspace:*",
     "@offscreen/billing": "workspace:*",
     "@offscreen/db": "workspace:*",

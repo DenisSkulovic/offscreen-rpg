@@ -1,11 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import type { Tx } from '@offscreen/db';
-import {
-  IMAGE_JOB_LIFETIME_MS,
-  type ImageJobRecordServices,
-} from '@offscreen/image-jobs';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
-import type { Illustration } from '../schemas/responses.schema.js';
 import {
   requestIllustrationInputSchema,
   type RequestIllustrationInput,
@@ -18,8 +12,14 @@ import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
 import { Refused, StoryPlayUnavailable } from '../story/story-play.errors.js';
 import type { Actor, Refusal, Result } from '../story/story-play.types.js';
-import type { IllustrationRepository } from './illustration.repository.js';
-import { ILLUSTRATION_CONSUMER, toProgress } from './illustration.rules.js';
+import type { IllustrationPassageRepository } from './illustration-passage.repository.js';
+import { toStoryRefusal } from './illustration.rules.js';
+import type { Illustration } from './passage-illustration/illustration.schema.js';
+import type {
+  IllustrationImage,
+  IllustrationOpening,
+} from './passage-illustration/illustration.types.js';
+import type { IllustrationRecordsService } from './passage-illustration/records/illustration-records.service.js';
 
 export interface IllustrationRequested {
   readonly illustrationId: string;
@@ -27,25 +27,12 @@ export interface IllustrationRequested {
   readonly replayed: boolean;
 }
 
-/** The stored image of a shown illustration. */
-export interface IllustrationImage {
-  readonly bytes: Uint8Array;
-  readonly contentType: string;
-}
-
-/** Who asks for an illustration of which passage, and who pays for it. */
-interface Request {
-  readonly actor: Actor;
-  readonly input: RequestIllustrationInput;
-  readonly accountId: string;
-}
-
 const addressSchema = requestIllustrationInputSchema.pick({
   storyId: true,
   passage: true,
 });
 
-/** A participant's illustrations: asking, reading, restarting and discarding. */
+/** A participant's illustrations: asking and reading. */
 export class IllustrationService {
   constructor(
     private readonly access: Pick<
@@ -53,21 +40,21 @@ export class IllustrationService {
       'inTransaction' | 'lockForPlay' | 'mayRead' | 'mayPlay' | 'readMode'
     >,
     private readonly records: Pick<
-      IllustrationRepository,
-      keyof IllustrationRepository
+      IllustrationRecordsService,
+      'open' | 'find' | 'findShownJob' | 'readImage'
+    >,
+    private readonly passages: Pick<
+      IllustrationPassageRepository,
+      'findPassageTextId'
     >,
     private readonly texts: Pick<TextStoreService, 'isScopeErased'>,
     private readonly spending: Pick<
       SpendingService,
-      'inTransaction' | 'lockPayer' | 'openOperation'
-    >,
-    private readonly jobs: Pick<
-      ImageJobRecordServices['imageJobs'],
-      'quote' | 'open' | 'read' | 'startPending' | 'queueDisposals'
+      'inTransaction' | 'lockPayer'
     >,
     private readonly host: Pick<
       StoryHostClient,
-      'launchIllustration' | 'startIllustration' | 'announce'
+      'launchIllustration' | 'announce'
     >,
   ) {}
 
@@ -111,19 +98,19 @@ export class IllustrationService {
       return { refused: 'not_found' };
     }
     const { storyId, passage } = address.data;
-    const shown = await this.access.inTransaction(async (tx) => {
+    const jobId = await this.access.inTransaction(async (tx) => {
       if (
         !(await this.access.mayRead(tx, actor, storyId)) ||
         (await this.texts.isScopeErased(tx, storyId))
       ) {
         return undefined;
       }
-      return await this.records.findShown(tx, storyId, passage);
+      return await this.records.findShownJob(tx, storyId, passage);
     });
-    if (shown === undefined) {
+    if (jobId === undefined) {
       return { refused: 'not_found' };
     }
-    const image = await this.jobs.read(shown.jobId);
+    const image = await this.records.readImage(jobId);
     if (image === 'unavailable') {
       throw new StoryPlayUnavailable('image');
     }
@@ -140,130 +127,56 @@ export class IllustrationService {
     row: { readonly storyId: string; readonly number: number },
   ): Promise<Illustration | undefined> {
     const { storyId, number: passage } = row;
-    const quoted = this.jobs.quote(await this.access.readMode(tx, storyId));
-    if (quoted === undefined) {
+    const mode = await this.access.readMode(tx, storyId);
+    const offer = await this.records.find(tx, { storyId, passage, mode });
+    if (
+      (offer?.state === 'none' || offer?.state === 'failed') &&
+      !(await this.access.mayPlay(tx, actor, storyId))
+    ) {
       return undefined;
     }
-    const latest = await this.records.findLatest(tx, storyId, passage);
-    const progress = toProgress(latest);
-    if (progress !== undefined) {
-      return progress;
-    }
-    if (!(await this.access.mayPlay(tx, actor, storyId))) {
-      return undefined;
-    }
-    return {
-      state: latest === undefined ? 'none' : 'failed',
-      maximum: String(quoted.quoteMicrousd),
-    };
-  }
-
-  /**
-   * SP-221: model execution starts the pending jobs again, oldest first up to the row limit, each
-   * under its illustration's Workflow id.
-   */
-  async recover(
-    limits: { readonly rows: number },
-    signal: AbortSignal,
-  ): Promise<void> {
-    await this.jobs.startPending(
-      ILLUSTRATION_CONSUMER,
-      { rows: limits.rows, signal },
-      ({ jobId, subject }) =>
-        this.host.startIllustration({ illustrationId: subject, jobId }),
-    );
-  }
-
-  /**
-   * SP-218: in the erasure's transaction, the story's illustration records, which are derived
-   * copies, are deleted and their jobs' stored images and provider jobs are queued for disposal
-   * (the recovery pass works the queue). A job still pending meets the erasure as a subject that
-   * is gone and closes its own funded operation.
-   */
-  async eraseScope(tx: Tx, storyId: string): Promise<void> {
-    const jobIds = await this.records.deleteByStory(tx, storyId);
-    await this.jobs.queueDisposals(tx, jobIds);
+    return offer;
   }
 
   /** The payer first, then play authority, a live story and a published passage; anything else is `not_found`. */
   private async admit(
-    funding: FundedTransaction,
+    { tx, financeLock }: FundedTransaction,
     actor: Actor,
     input: RequestIllustrationInput,
   ): Promise<IllustrationRequested & { readonly jobId: string }> {
-    const { tx } = funding;
-    const { storyId, passage } = input;
-    const accountId = await this.spending.lockPayer(funding, actor);
+    const { storyId, passage, maximum } = input;
+    const accountId = await this.spending.lockPayer({ tx, financeLock }, actor);
     await this.access.lockForPlay(tx, actor, storyId);
     if (
       (await this.texts.isScopeErased(tx, storyId)) ||
-      !(await this.records.isPublished(tx, storyId, passage))
+      (await this.passages.findPassageTextId(tx, storyId, passage)) ===
+        undefined
     ) {
       throw new Refused({ refused: 'not_found' });
     }
-    const existing = await this.records.findLive(tx, storyId, passage);
-    if (existing !== undefined) {
-      const { id: illustrationId, jobId } = existing;
-      return { illustrationId, jobId, replayed: true };
-    }
-    const opened = await this.open(funding, { actor, input, accountId });
-    return { ...opened, replayed: false };
-  }
-
-  /** SP-212: the one funded operation, its job and the illustration record, in the finance transaction. */
-  private async open(
-    funding: FundedTransaction,
-    { actor, input, accountId }: Request,
-  ): Promise<{ illustrationId: string; jobId: string }> {
-    const { tx } = funding;
-    const { storyId, passage } = input;
-    const mode = await this.access.readMode(tx, storyId);
-    const allocation = this.confirmQuote(mode, input.maximum);
-    const illustrationId = randomUUID();
-    const operationId = await this.spending.openOperation(funding, {
-      taskKey: `story-play:illustration:${illustrationId}`,
-      mode,
+    const opened = await this.records.open(tx, financeLock, {
+      storyId,
+      passage,
+      actorId: actor.userId,
       accountId,
-      allocations: [allocation],
-      maxAttempts: 1,
-      // The job's own lifetime (IMJ-89).
-      deadline: new Date(
-        this.records.now().getTime() + IMAGE_JOB_LIFETIME_MS,
-      ).toISOString(),
-      actorId: actor.userId,
-      purpose: 'story-illustration',
-      storyId,
+      mode: await this.access.readMode(tx, storyId),
+      maximum,
     });
-    const jobId = await this.jobs.open(tx, {
-      operationId,
-      consumer: ILLUSTRATION_CONSUMER,
-      subject: illustrationId,
-      route: mode,
-      now: this.records.now(),
-    });
-    await this.records.insert(tx, {
-      id: illustrationId,
-      storyId,
-      passageNumber: passage,
-      actorId: actor.userId,
-      jobId,
-    });
-    return { illustrationId, jobId };
+    if ('refused' in opened) {
+      // Thrown inside the transaction, so that nothing of the request stays.
+      this.refuse(opened);
+    }
+    return opened;
   }
 
-  /** SP-209 to SP-211: the allocation of the mode's generator, at the maximum the participant saw. */
-  private confirmQuote(mode: string, maximum: string) {
-    const quoted = this.jobs.quote(mode);
-    if (quoted === undefined) {
-      throw new Refused({ refused: 'writing_unavailable' });
+  private refuse(
+    refused: Exclude<IllustrationOpening, { readonly illustrationId: string }>,
+  ): never {
+    const refusal = toStoryRefusal(refused);
+    if (refusal !== undefined) {
+      throw new Refused(refusal);
     }
-    const { quoteMicrousd, allocation } = quoted;
-    if (BigInt(maximum) !== quoteMicrousd) {
-      throw new Refused({
-        refused: 'maximum_changed',
-        maximum: String(quoteMicrousd),
-      });
-    }
-    return allocation;
+    const answer = 'code' in refused ? refused.code : refused.refused;
+    throw new Error(`Usage refused the operation: ${answer}`);
   }
 }

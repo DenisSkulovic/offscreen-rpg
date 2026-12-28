@@ -40,6 +40,7 @@
   "dependencies": {
     "@mastra/core": "catalog:",
     "@offscreen/agents": "workspace:*",
+    "@offscreen/cache": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
     "@offscreen/image-jobs": "workspace:*",

@@ -6,23 +6,19 @@ import {
   pgTable,
   primaryKey,
   text,
-  unique,
+  timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { storedText } from '@offscreen/text-versioning/db';
-import { hex64, inList, ts } from './column.table.js';
+import { agentTurn } from './agent-turn.table.js';
+
+const ts = (name: string) =>
+  timestamp(name, { withTimezone: true, mode: 'string' });
+const hex64 = (column: string) => sql`${sql.raw(column)} ~ '^[0-9a-f]{64}$'`;
+const inList = (column: string, values: readonly string[]) =>
+  sql`${sql.raw(column)} in (${sql.raw(values.map((value) => `'${value}'`).join(', '))})`;
 
 export const TOOL_CALL_STATES = ['applied', 'not_invoked', 'unknown'] as const;
-
-/** One turn of an agent in its scope; whoever runs the turn inserts it and points at it (SP-205). */
-export const agentTurn = pgTable(
-  'agent_turn',
-  {
-    id: uuid('id').primaryKey(),
-    scopeId: uuid('scope_id').notNull(),
-  },
-  (t) => [unique('agent_turn_scope_id_id_key').on(t.scopeId, t.id)],
-);
 
 /** One tool call of a turn, identified by its effect key. */
 export const agentToolCall = pgTable(
@@ -36,7 +32,7 @@ export const agentToolCall = pgTable(
     state: text('state').notNull(),
     resultTextId: uuid('result_text_id'),
     createdAt: ts('created_at').notNull().defaultNow(),
-    /** The order the calls were recorded in (SP-328); `created_at` follows the clock, which can step back. */
+    /** The order the calls were recorded in (AGT-176); `created_at` follows the clock, which can step back. */
     sequence: bigint('sequence', { mode: 'number' })
       .notNull()
       .generatedByDefaultAsIdentity(),

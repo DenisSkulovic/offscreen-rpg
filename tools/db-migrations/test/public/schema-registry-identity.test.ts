@@ -11,6 +11,7 @@ import {
   userRelations as registryUserRelations,
 } from '../../src/index.ts';
 import * as admin from '@offscreen/admin/db';
+import * as agents from '@offscreen/agents/db';
 import * as usage from '@offscreen/usage/db';
 import * as entitlements from '@offscreen/entitlements/db';
 import * as billing from '@offscreen/billing/db';
@@ -126,7 +127,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0049_tool_call_turn';
+const MIGRATION_TERMINAL_TAG = '0050_illustration_story_key';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -165,22 +166,25 @@ const STORIES_TERMINAL_TABLES = [
   'public.story_receipt',
 ] as const;
 
+const AGENTS_TABLE_EXPORTS = ['agentTurn', 'agentToolCall'] as const;
+
+const AGENTS_TERMINAL_TABLES = [
+  'public.agent_tool_call',
+  'public.agent_turn',
+] as const;
+
 const STORY_PLAY_TABLE_EXPORTS = [
   'storyPassage',
   'storyChoice',
   'storySetting',
   'storyStep',
   'storyAttempt',
-  'agentTurn',
-  'agentToolCall',
   'storyWorkspaceRevision',
   'storyInspectionAudit',
   'storyIllustration',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
-  'public.agent_tool_call',
-  'public.agent_turn',
   'public.story_attempt',
   'public.story_choice',
   'public.story_illustration',
@@ -192,7 +196,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '81dd4cc3ea153c8e50eebd6cbfc5065c96608e56b906e4a10266c656d62dd604';
+  '0bc542f1c7a86f17360b4bd0cfe7c0cbe8cc5e17bff6340bf9ef9c85080a2cfe';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -321,6 +325,7 @@ const partitions = [
   collections,
   stories,
   storyPlay,
+  agents,
   textVersioning,
   modelExecution,
   imageJobs,
@@ -355,6 +360,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         collections,
         stories,
         storyPlay,
+        agents,
         textVersioning,
         modelExecution,
         imageJobs,
@@ -375,6 +381,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         collections,
         stories,
         storyPlay,
+        agents,
         textVersioning,
         modelExecution,
         imageJobs,
@@ -537,7 +544,7 @@ test('MIG-1 stories tables in the registry are exactly the five story tables by 
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('MIG-1 story-play tables in the registry are exactly the ten story-play tables by object identity', () => {
+test('MIG-1 story-play tables in the registry are exactly the eight story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -558,6 +565,26 @@ test('MIG-1 story-play tables in the registry are exactly the ten story-play tab
     [...qualified].sort(),
     [...STORY_PLAY_TERMINAL_TABLES].sort(),
   );
+});
+
+test('MIG-1 agents tables in the registry are exactly the two turn and call tables by object identity', () => {
+  const partitionTables = collectTables(agents);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...AGENTS_TABLE_EXPORTS].sort(),
+  );
+  for (const name of AGENTS_TABLE_EXPORTS) {
+    assert.equal(
+      registry[name],
+      agents[name],
+      `${name} is not the @offscreen/agents/db object`,
+    );
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual([...qualified].sort(), [...AGENTS_TERMINAL_TABLES].sort());
 });
 
 test('MIG-1 text-versioning tables in the registry are exactly the two store tables by object identity', () => {
@@ -627,7 +654,7 @@ test('MIG-25 the migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 50);
+  assert.equal(journal.length, 51);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

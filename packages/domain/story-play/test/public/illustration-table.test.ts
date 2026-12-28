@@ -26,12 +26,12 @@ it('SP-210, SP-212: the illustration table allows one live record per passage an
   );
   assert.deepEqual(config.foreignKeys.map((f) => f.getName()).sort(), [
     'story_illustration_job_id_fkey',
-    'story_illustration_story_id_passage_number_fkey',
+    'story_illustration_story_id_fkey',
   ]);
-  assert.deepEqual(
-    config.checks.map((c) => c.name),
-    ['story_illustration_state_check'],
-  );
+  assert.deepEqual(config.checks.map((c) => c.name).sort(), [
+    'story_illustration_passage_number_check',
+    'story_illustration_state_check',
+  ]);
 });
 
 it('SP-219 the illustration record holds its facts and the job id, and no prompt or passage text', () => {
