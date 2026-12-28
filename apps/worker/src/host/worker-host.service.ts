@@ -90,9 +90,10 @@ export class WorkerHostService {
   }
 
   /**
-   * Whether the role ran to a clean stop, or a signal ended its start. Log records are exported,
-   * so they hold only fixed text and the fields of a unit or attempt-end report: nothing from an
-   * error.
+   * Whether the role ran to a clean stop, or a signal ended its start. Log records are exported:
+   * the host's own hold only fixed text and the fields of a unit or attempt-end report, nothing
+   * from an error. The role is also given the logger, for what its packages log, which they keep
+   * free of content themselves (WRK-35, WRK-90).
    */
   private async serveRole(
     composition: HostComposition,
@@ -105,12 +106,11 @@ export class WorkerHostService {
     try {
       const settings = composition.readSettings(env);
       const create = () =>
-        composition.createRole(
-          env,
-          settings,
-          this.roleLog(logger),
-          this.attemptEndLog(logger),
-        );
+        composition.createRole(env, settings, {
+          log: this.roleLog(logger),
+          attemptEnded: this.attemptEndLog(logger),
+          logger,
+        });
       const openQueue = async (role: HostedRole) => {
         const queue = composition.createTaskQueue(settings, logger);
         await queue.open(role);

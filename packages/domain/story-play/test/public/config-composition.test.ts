@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import { it, onTestFinished, vi } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { composeStoryPlayConfig } from '../../src/story-play-config.module.js';
-import { configOver, routes } from '../fixtures/illustration-config.js';
+import {
+  configOver,
+  quietLogger,
+  routes,
+} from '../fixtures/illustration-config.js';
 
 it('SP-181 SP-224 the preview and end reports the host gives are used, and none is made up', () => {
   const host = {
@@ -12,6 +16,7 @@ it('SP-181 SP-224 the preview and end reports the host gives are used, and none 
     routes,
     deployment: 'development',
     cacheBuiltinStorytellers: true,
+    logger: quietLogger,
     startAttempt: () => Promise.resolve(),
     notify: () => undefined,
   } as const;
@@ -34,6 +39,7 @@ it('SP-110 deadlines are judged by the present time unless the host gives a cloc
     routes,
     deployment: 'development',
     cacheBuiltinStorytellers: true,
+    logger: quietLogger,
     startAttempt: () => Promise.resolve(),
     notify: () => undefined,
   });

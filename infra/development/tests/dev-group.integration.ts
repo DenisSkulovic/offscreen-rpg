@@ -309,6 +309,27 @@ test('OBG-37 an attempt record with an undeclared key is dropped', async () => {
   );
 });
 
+test.each(['game-api', 'game-worker'])(
+  'OBG-37 the Model Execution records of %s are admitted with their fields',
+  async (service) => {
+    const marker = service === 'game-api' ? api : worker;
+    const record = await group.arrived(
+      `{service_name="${service}"} |= "usage warned of a model call settlement" | usageAttemptId="${marker}"`,
+    );
+    assert.equal(record.costUsd, '0.5');
+    assert.equal(record.operationId, marker);
+    await eventually(async () => {
+      const lines = await group.logs(
+        `{service_name="${service}"} |~ "^(model call|usage warned|reconciled|supplier record)" | usageAttemptId="${marker}"`,
+      );
+      const found = lines.flatMap(({ values }) =>
+        values.map(([, line]) => line),
+      );
+      assert.equal(new Set(found).size, 11);
+    });
+  },
+);
+
 /** What `pnpm dev:service observability query` does once it knows the group is this checkout's. */
 async function queryFromInside(kind: string, expression: string) {
   const { stdout: address } = await run(process.execPath, [

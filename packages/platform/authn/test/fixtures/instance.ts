@@ -7,6 +7,7 @@ import type { ExpectedStatement } from '@offscreen/db/testing';
 import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
 
 import { createAuthnServices } from '../../src/authn.module.js';
+import type { Auth } from '../../src/better-auth/better-auth.client.js';
 
 export const CONFIG = {
   origin: 'http://localhost:3000',
@@ -14,7 +15,7 @@ export const CONFIG = {
   githubClientId: 'client-id',
   githubClientSecret: 'client-secret',
 };
-export const SILENT = { warn: () => undefined };
+export const SILENT = { warn: () => undefined, error: () => undefined };
 const TOKEN = 'unknown-session-token';
 
 /** Each lookup of a state also removes the expired ones, without waiting for it. */
@@ -45,12 +46,17 @@ export function makeSessionCookie(secret = CONFIG.secret): string {
 }
 
 /**
- * Requests through an instance's own handler, as its host passes them. The store
- * answers `script` and refuses any other statement.
+ * Requests through an instance's own handler. The store answers `script` and refuses
+ * any other statement; `asked` is what was asked of it.
  */
 export function makeRequests(script: readonly ExpectedStatement[] = []) {
   const { db, queries } = scriptedDatabase(script);
   const { auth } = createAuthnServices(db, CONFIG, SILENT);
+  return { asked: queries, ...requestsTo(auth) };
+}
+
+/** The requests of one instance, as its host passes them. */
+export function requestsTo(auth: Pick<Auth, 'handler'>) {
   const send = async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers);
     headers.set('x-offscreen-client-ip', '127.0.0.1');
@@ -63,8 +69,6 @@ export function makeRequests(script: readonly ExpectedStatement[] = []) {
     );
   };
   return {
-    /** What was asked of the store. */
-    asked: queries,
     get: async (path: string, headers: Record<string, string> = {}) =>
       await send(path, { headers }),
     post: async (
@@ -89,6 +93,22 @@ export function makeUnknownState(state: string): readonly ExpectedStatement[] {
     },
     ...SWEEP,
   ];
+}
+
+/** An insert that answers the row it was given. */
+export function echoInsert(table: string): ExpectedStatement {
+  return {
+    statement: `insert into "${table}"`,
+    answer: (statement) => {
+      const [, columns = ''] = /\(([^)]*)\) values/.exec(statement.text) ?? [];
+      const row = Object.fromEntries(
+        columns
+          .split(', ')
+          .map((column, at) => [column.slice(1, -1), statement.values[at]]),
+      );
+      return storedRows([row])(statement);
+    },
+  };
 }
 
 /** The statements that keep one OAuth state from the start of a sign-in to its callback. */

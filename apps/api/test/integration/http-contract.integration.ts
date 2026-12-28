@@ -330,14 +330,16 @@ async function signOuts(
 }
 
 test.each([
-  { method: 'POST', path: '/api/auth/sign-in/social' },
-  { method: 'GET', path: '/api/auth/callback/github' },
-  { method: 'POST', path: '/api/auth/sign-out' },
+  { method: 'POST', path: '/api/auth/sign-in/social', status: 429 },
+  // Refused with a redirect to the sign-in page (API-88).
+  { method: 'GET', path: '/api/auth/callback/github', status: 302 },
+  { method: 'POST', path: '/api/auth/sign-out', status: 429 },
 ])(
   'API-28 the 31st $method $path of a minute from one address is refused',
-  async ({ method, path }) => {
+  async ({ method, path, status }) => {
     await withApi(async ({ call }) => {
       const statuses: number[] = [];
+      const refused: boolean[] = [];
       for (let sent = 0; sent < 31; sent += 1) {
         const response = await call(path, {
           method,
@@ -346,10 +348,12 @@ test.each([
         });
         await response.arrayBuffer();
         statuses.push(response.status);
+        refused.push(response.headers.has('retry-after'));
       }
 
-      assert.ok(!statuses.slice(0, 30).includes(429));
-      assert.equal(statuses.at(-1), 429);
+      assert.ok(!refused.slice(0, 30).includes(true));
+      assert.equal(refused.at(-1), true);
+      assert.equal(statuses.at(-1), status);
     });
   },
 );

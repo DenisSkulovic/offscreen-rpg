@@ -1,6 +1,7 @@
 // The services as an application creates them, from what one specification supplies. Usage is the
 // real one unless the specification gives its fake.
 import type { Db } from '@offscreen/db';
+import type { Logger } from '@offscreen/observability';
 import {
   createUsageServices,
   type UsageServices,
@@ -13,12 +14,14 @@ import {
   type StepInvoker,
 } from '../../src/index.js';
 import type { OpenCallsInput as OpenCalls } from '../../src/budget/call-budget.service.js';
+import { recordingLogger } from './call-world.js';
 
 export interface ModelCallDeps {
   readonly db: Db;
   readonly invoker: StepInvoker;
   readonly clock: () => Date;
   readonly usage?: UsageServices | undefined;
+  readonly logger?: Pick<Logger, 'warn' | 'error'> | undefined;
 }
 
 export const servicesOf = (deps: {
@@ -26,12 +29,14 @@ export const servicesOf = (deps: {
   readonly usage?: UsageServices | undefined;
   readonly clock?: () => Date;
   readonly suppliers?: readonly CostSupplier[];
+  readonly logger?: Pick<Logger, 'warn' | 'error'> | undefined;
 }) =>
   createModelExecutionServices({
     db: deps.db,
     usage: deps.usage ?? createUsageServices(),
     clock: deps.clock ?? (() => new Date()),
     suppliers: deps.suppliers,
+    logger: deps.logger ?? recordingLogger(),
   });
 
 export const runModelCall = (deps: ModelCallDeps, input: ModelCallInput) =>

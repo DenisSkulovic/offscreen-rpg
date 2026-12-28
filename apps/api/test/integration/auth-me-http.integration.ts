@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { RATE_LIMITS } from '../../src/http/limits/rate-limit.rules.js';
 import { ORIGIN, withApp } from '../fixtures/api-app.js';
 
 test('API-18 API-43 an unexpected session failure is a sanitized 500', async () => {
@@ -49,9 +50,32 @@ test('API-10 API-17 only the three admitted native operations reach Better Auth'
   });
 });
 
-test.todo(
-  'API-88 a failed or refused GitHub callback leads to a page that says so',
-);
+test('API-88 a failed or refused GitHub callback, also one over the limit, leads to the sign-in page', async () => {
+  await withApp({}, async ({ fetch, url }) => {
+    // The store answers nothing, so the lookup of the state fails; then the limit is reached.
+    for (let sent = 0; sent <= RATE_LIMITS.authPerAddress; sent += 1) {
+      const response = await fetch(`${url}/api/auth/callback/github?state=s`, {
+        redirect: 'manual',
+      });
+      assert.equal(response.status, 302, String(sent));
+      assert.match(
+        response.headers.get('location') ?? '',
+        /\/sign-in\?error=signin$/,
+        String(sent),
+      );
+    }
+    const other = await fetch(`${url}/api/auth/sign-in/social`, {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'application/json' },
+      body: '{"provider":"github","scopes":["repo"]}',
+    });
+    assert.equal(other.status, 400);
+    assert.equal(
+      other.headers.get('content-type'),
+      'application/problem+json; charset=utf-8',
+    );
+  });
+});
 
 test('API-12 oversized sign-in body is refused before the SDK', async () => {
   await withApp({}, async ({ fetch, url }) => {

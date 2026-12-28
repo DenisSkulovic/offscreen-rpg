@@ -12,6 +12,11 @@ const REQUEST_ID =
 
 const fallbackLogger = new NestCommonLogger('ProblemDetails');
 
+/** GitHub sends the browser here, so a person reads the answer: a page of ours, not a problem body. */
+const SIGN_IN_CALLBACK = '/api/auth/callback/github';
+/** The Web application's sign-in page with its failure notice, on the same origin as the callback. */
+const SIGN_IN_FAILED = '/sign-in?error=signin';
+
 /**
  * The one error renderer of `/api`: RFC 9457 Problem Details with a stable `code` and nothing
  * taken from the error's text. Also used by the raw Better Auth mount, which Nest filters do not
@@ -26,6 +31,10 @@ export class ProblemClient {
     // A stream already under way closes with no diagnostic payload.
     if (response.headersSent) {
       response.end();
+      return;
+    }
+    if (request.method === 'GET' && request.path === SIGN_IN_CALLBACK) {
+      response.redirect(302, SIGN_IN_FAILED);
       return;
     }
     const retryAfter = RETRY_AFTER_SECONDS[problem.code];

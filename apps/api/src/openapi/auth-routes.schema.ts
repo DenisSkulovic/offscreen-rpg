@@ -4,8 +4,8 @@ import type { RefusalCode } from '../http/problems/refusal.rules.js';
 const PUBLIC = { tags: ['Sign-in'], security: [] };
 const TEXT = { type: 'string' as const };
 
-/** Their own refusals, beside the shared ones the document adds. */
-const REFUSES = { 'x-refusals': ['unavailable'] satisfies RefusalCode[] };
+/** A navigation: every failure and refusal of it is a redirect. */
+const REFUSES_NOTHING = { 'x-refusals': 'none' };
 const REFUSES_SIGN_OUT = {
   'x-refusals': ['forbidden', 'unavailable'] satisfies RefusalCode[],
 };
@@ -77,9 +77,12 @@ export const AUTH_PATHS: OpenAPIObject['paths'] = {
         { name: 'error', in: 'query', schema: TEXT },
       ],
       responses: {
-        302: { description: 'To `callbackURL`, or to `errorCallbackURL`.' },
+        302: {
+          description:
+            'To `callbackURL`; a failure or a refusal to `errorCallbackURL` or the sign-in page.',
+        },
       },
-      ...REFUSES,
+      ...REFUSES_NOTHING,
     },
   },
   '/api/auth/sign-out': {

@@ -13,11 +13,3 @@ export const toReservationOutcome = (amountMicrousd: bigint): Outcome => ({
   basis: 'estimated',
   effectId: null,
 });
-
-/** What Usage warned of when it settled, as the line to log; it holds nothing (MEX-169). */
-export const toSettlementWarning = (
-  attemptId: string,
-  outcome: Outcome,
-  warnings: readonly string[],
-): string =>
-  `usage attempt ${attemptId}: ${warnings.join(', ')} (USD ${outcome.costUsd}, effect ${outcome.effectId ?? 'none'})`;

@@ -227,3 +227,62 @@ test('API-44 a failure after the response started ends it with no diagnostic pay
   assert.deepEqual(answer, { headers: {}, ended: true });
   assert.equal(lines.length, 1);
 });
+
+/** GitHub's return to the sign-in callback, the one navigation a person sees the answer of. */
+const CALLBACK = { method: 'GET', path: '/api/auth/callback/github' };
+
+test.each([
+  { failure: 'a refusal', thrown: new RefusalError('invalid_request') },
+  { failure: 'the limit', thrown: new RefusalError('rate_limited') },
+  { failure: 'a draining process', thrown: new RefusalError('unavailable') },
+  { failure: 'an unexpected failure', thrown: new Error('secret-canary') },
+])(
+  'API-88 $failure of the sign-in callback leads to the sign-in page instead of an error body',
+  ({ thrown }) => {
+    const { response, answer } = recordingResponse();
+
+    new ProblemClient().send(thrown, incoming(CALLBACK), response);
+
+    assert.deepEqual(answer, {
+      headers: {},
+      status: 302,
+      location: '/sign-in?error=signin',
+    });
+  },
+);
+
+test('API-43 API-88 a 5xx that the redirect replaces still writes its one record', () => {
+  const { lines, client } = recording();
+  const { response } = recordingResponse();
+
+  client.send(new Error('secret-canary'), incoming(CALLBACK), response);
+
+  assert.equal(lines.length, 1);
+  assert.partialDeepStrictEqual(lines[0], {
+    msg: 'request exception',
+    code: 'internal_error',
+    status: 500,
+  });
+});
+
+test.each([
+  { method: 'POST', path: '/api/auth/sign-in/social' },
+  { method: 'POST', path: '/api/auth/sign-out' },
+  { method: 'HEAD', path: '/api/auth/callback/github' },
+  { method: 'GET', path: '/api/me' },
+])(
+  'API-41 API-88 a failure of $method $path keeps its problem body',
+  (request) => {
+    const { response, answer } = recordingResponse();
+
+    new ProblemClient().send(
+      new RefusalError('unavailable'),
+      incoming(request),
+      response,
+    );
+
+    assert.equal(answer.status, 503);
+    assert.equal(answer.type, 'application/problem+json');
+    assert.equal(answer.location, undefined);
+  },
+);

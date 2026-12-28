@@ -56,6 +56,20 @@ describe('returnDestination', () => {
     expect(returnDestination(fromQuery(value))).toBeUndefined();
   });
 
+  it.each([
+    '/.//other.example/x',
+    '/a/..//other.example',
+    '/..//other.example',
+    '/%252e//other.example',
+    '/a/%252E%252E//other.example',
+    'http://localhost:3000//other.example',
+  ])(
+    'AW-5 drops %s, which would not stay on our site once resolved',
+    (value) => {
+      expect(returnDestination(fromQuery(value))).toBeUndefined();
+    },
+  );
+
   it('AW-5 keeps the query of an own-origin destination', () => {
     expect(returnDestination(fromQuery('/stories?page=2'))).toBe(
       '/stories?page=2',

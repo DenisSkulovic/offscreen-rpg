@@ -49,7 +49,7 @@ test('AN-78 the services are exactly the instance, the sessions and the users', 
       githubClientId: 'client-id',
       githubClientSecret: 'client-secret',
     },
-    { warn: () => undefined },
+    { warn: () => undefined, error: () => undefined },
   );
 
   expect(Object.keys(services).sort()).toStrictEqual([

@@ -2,6 +2,8 @@ import { expect, test } from 'vitest';
 
 import { refuseSignInInput } from './sign-in.rules.js';
 
+const ORIGIN = 'http://localhost:3000';
+
 test.each([
   { field: 'scopes' },
   { field: 'additionalParams' },
@@ -14,7 +16,7 @@ test.each([
     const body = { provider: 'github', [field]: 'canary' };
 
     expect(() => {
-      refuseSignInInput(body);
+      refuseSignInInput(body, ORIGIN);
     }).toThrow(
       expect.objectContaining({
         statusCode: 400,
@@ -31,7 +33,7 @@ test.each([{ value: undefined }, { value: null }, { value: '' }])(
   'AN-8 a start request that names a refused field with $value is refused',
   ({ value }) => {
     expect(() => {
-      refuseSignInInput({ provider: 'github', scopes: value });
+      refuseSignInInput({ provider: 'github', scopes: value }, ORIGIN);
     }).toThrow(expect.objectContaining({ statusCode: 400 }));
   },
 );
@@ -47,7 +49,7 @@ test.each([
   'AN-66 AN-80 a $field with $holds is refused, without its value',
   ({ field, url }) => {
     expect(() => {
-      refuseSignInInput({ [field]: url });
+      refuseSignInInput({ [field]: url }, ORIGIN);
     }).toThrow(
       expect.objectContaining({
         statusCode: 400,
@@ -71,7 +73,35 @@ test.each([
   },
   { given: 'a redirect URL that is no text', body: { callbackURL: 1 } },
 ])('AN-8 AN-66 $given is left to the SDK', ({ body }) => {
-  refuseSignInInput(body);
+  refuseSignInInput(body, ORIGIN);
+
+  expect.assertions(0);
+});
+
+test.each([
+  { address: '/.//other.example/x' },
+  { address: '/a/..//other.example' },
+  { address: '/%2e//other.example' },
+  { address: '//other.example' },
+  { address: '/\\other.example' },
+  { address: `${ORIGIN}//other.example` },
+  { address: 'https://other.example/x' },
+])(
+  'AN-9 the redirect URL $address does not stay on our site and is refused',
+  ({ address }) => {
+    expect(() => {
+      refuseSignInInput({ errorCallbackURL: address }, ORIGIN);
+    }).toThrow(expect.objectContaining({ statusCode: 403 }));
+  },
+);
+
+test.each([
+  { address: '/library' },
+  { address: '/sign-in?error=signin&returnTo=%2Flibrary' },
+  { address: '/a//b?next=//c' },
+  { address: `${ORIGIN}/library` },
+])('AN-9 the redirect URL $address stays on our site', ({ address }) => {
+  refuseSignInInput({ callbackURL: address }, ORIGIN);
 
   expect.assertions(0);
 });
