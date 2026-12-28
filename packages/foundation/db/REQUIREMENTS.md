@@ -36,13 +36,13 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `readDatabaseConfig`                                                   | function  | DB-1, DB-2, DB-42, DB-72, DB-78                                              |
 | `createDatabase`                                                       | function  | DB-3 to DB-6, DB-8 to DB-17, DB-43, DB-67, DB-68, DB-71, DB-74, DB-76, DB-77 |
 | `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                                 |
-| `readDatabaseFailure`, `DatabaseFailure`                               | function  | DB-71, DB-80, DB-81                                                          |
+| `readDatabaseFailure`, `DatabaseFailure`                               | function  | DB-71, DB-80, DB-81, DB-83                                                   |
 | `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70, DB-79                                   |
 | `MigrationService`, `MigrationTarget`                                  | types     | DB-18, DB-45                                                                 |
 | `migrate <folder>`                                                     | command   | DB-31, DB-32, DB-82                                                          |
 | `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                                 |
 | `storedRows`, `storedRow`                                              | functions | DB-50, DB-63, DB-65                                                          |
-| `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-45, DB-47                                                                 |
+| `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-84, DB-47                                                                 |
 | `createTestDatabase`                                                   | function  | DB-52 to DB-60, DB-73, DB-75                                                 |
 | `TestDatabase`                                                         | type      | DB-58                                                                        |
 
@@ -151,8 +151,12 @@ Constrained by [no private content in ordinary telemetry](../../../docs/system/p
   Without it, the API could not say that trying again later is right. (for DB-P6)
 - **DB-80** `readDatabaseFailure(error)` returns, for a database failure on the error or what it wraps, its kind, and the server's code as `sqlstate` where the server answered; for any other error, nothing.
   The kinds are `no_connection`, `lock_timeout`, `serialization`, `canceled`, `refused` and `unanswered`. (for DB-P6)
-- **DB-81** `no_connection`: none could be had, so nothing was sent. `lock_timeout`, `serialization`, `canceled`: SQLSTATE `55P03`, `40001`, `57014`. `refused`: any other refusal, or a commit answered with a rollback. `unanswered`: the connection ended, no answer came, or the server leaves the outcome open (`FATAL`, class `08`, `40003`).
-  Only after `unanswered` may the statement have been stored.
+- **DB-81** `no_connection`: none could be had, so nothing was sent.
+  `lock_timeout`, `serialization`, `canceled`: SQLSTATE `55P03`, `40001`, `57014`.
+  `refused`: any other refusal, or a commit answered with a rollback. (for DB-P6)
+- **DB-83** `unanswered`: the connection ended, no answer came, or the server leaves the outcome open (`FATAL`, class `08`, `40003`).
+  Only after it may the statement have been stored.
+  The server's messages are in English.
   Without it, a caller could repeat what was stored. (for DB-P1, DB-P6)
 
 ### Shared types
@@ -248,7 +252,9 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 
 The entries of the package's export map are the contract consumers import.
 
-- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase`, `readDatabaseConfig` and `readDatabaseFailure`, and the types `Database`, `DatabaseConfig`, `DatabaseFailure`, `Db`, `Executor` and `Tx`; `@offscreen/db/migrate` exports exactly `createMigrationService`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the types `MigrationService` and `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, `storedRow` and `storedRows`, and the types `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Statement`; `@offscreen/db/test-database` exports exactly `createTestDatabase` and the type `TestDatabase`.
+- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase`, `readDatabaseConfig` and `readDatabaseFailure`, and the types `Database`, `DatabaseConfig`, `DatabaseFailure`, `Db`, `Executor` and `Tx`; `@offscreen/db/migrate` exports exactly `createMigrationService`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the types `MigrationService` and `MigrationTarget`.
+  Nothing else is exported. (for DB-P6)
+- **DB-84** `@offscreen/db/testing` exports exactly `scriptedDatabase`, `storedRow` and `storedRows`, and the types `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Statement`, and `@offscreen/db/test-database` exports exactly `createTestDatabase` and the type `TestDatabase`.
   Nothing else is exported. (for DB-P6)
 
 ## Services
@@ -279,7 +285,7 @@ Paths are relative to `src/`.
 | `connection/database.client.ts`             | `DatabaseClient`: the pool, the native client, the probe and the close; the types `Database`, `Db`, `Tx`, `Executor` (DB-3 to DB-17, DB-67, DB-68, DB-71, DB-74) | Reading the environment: `connection/database-config.rules.ts`                                           |
 | `connection/cleaning.client.ts`             | pg's client, whose failed query gives the cleaned error and whose lost connection says so (DB-67, DB-68, DB-71)                                                  | What an error keeps: `connection/statement-error.rules.ts`                                               |
 | `connection/statement-error.rules.ts`       | What the error of a failed query or checkout keeps (DB-67, DB-68, DB-71)                                                                                         | Calling the driver: `connection/cleaning.client.ts`                                                      |
-| `connection/database-failure.rules.ts`      | `readDatabaseFailure`: which kind of failure an error is (DB-80, DB-81)                                                                                          | Removing private text from an error: `connection/statement-error.rules.ts`                               |
+| `connection/database-failure.rules.ts`      | `readDatabaseFailure`: which kind of failure an error is (DB-80, DB-81, DB-83)                                                                                   | Removing private text from an error: `connection/statement-error.rules.ts`                               |
 | `connection/database.module.ts`             | `createDatabase`                                                                                                                                                 | Pool behavior: `connection/database.client.ts`                                                           |
 | `migrations/index.ts`                       | The `./migrate` export                                                                                                                                           | The wiring: `migrations/migration.module.ts`                                                             |
 | `migrations/migration.module.ts`            | `createMigrationService`                                                                                                                                         | Any check: `migrations/migration.service.ts`                                                             |
@@ -291,7 +297,7 @@ Paths are relative to `src/`.
 | `migrations/migration.errors.ts`            | `MigrationRefusedError`, `MigrationUnconfirmedError` and the refusal words                                                                                       | The printed lines: `migrations/migrate-command.rules.ts`                                                 |
 | `migrations/migration.types.ts`             | `MigrationTarget` and `LedgerRow`                                                                                                                                | Connection settings: `migrations/migrator.client.ts`                                                     |
 | `migrations/migrate.entry.ts`               | The `migrate` command: passes its argument to the service and sets the exit code                                                                                 | Messages: `migrations/migrate-command.rules.ts`                                                          |
-| `testing/index.ts`                          | The `./testing` export (DB-45)                                                                                                                                   | Behavior: the files beside it                                                                            |
+| `testing/index.ts`                          | The `./testing` export (DB-84)                                                                                                                                   | Behavior: the files beside it                                                                            |
 | `testing/scripted-database.module.ts`       | `scriptedDatabase`: one case's script, pool and client, verified when the case ends                                                                              | How a statement is answered: `testing/script.state.ts`                                                   |
 | `testing/scripted-database.client.ts`       | The pg client and pool that never connect                                                                                                                        | Which answer fits: `testing/script.state.ts`                                                             |
 | `testing/script.state.ts`                   | One case's script: what was asked, refused and missed (DB-46 to DB-49, DB-61, DB-62)                                                                             | Comparing a statement: `testing/statement.rules.ts`                                                      |
@@ -299,7 +305,7 @@ Paths are relative to `src/`.
 | `testing/query-result.mapper.ts`            | A driver call to a statement, and a scripted answer to a driver result                                                                                           | Deciding the answer: `testing/script.state.ts`                                                           |
 | `testing/stored-rows.mapper.ts`             | `storedRows` and `storedRow` (DB-50, DB-63, DB-65)                                                                                                               | The driver: `testing/scripted-database.client.ts`                                                        |
 | `testing/scripted-database.types.ts`        | `Statement`, `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Row`                                                                                 | Logic                                                                                                    |
-| `test-database/index.ts`                    | The `./test-database` export (DB-45)                                                                                                                             | Behavior: the files beside it                                                                            |
+| `test-database/index.ts`                    | The `./test-database` export (DB-84)                                                                                                                             | Behavior: the files beside it                                                                            |
 | `test-database/test-database.module.ts`     | `createTestDatabase`: reads the two variables, names one database and connects the parts (DB-54, DB-75)                                                          | Any statement or step: `test-database/test-server.client.ts`                                             |
 | `test-database/test-database.client.ts`     | `TestDatabaseClient`: the connections to one test database, its later migrations, the wait for a lock and the close (DB-57 to DB-60)                             | Roles, templates and copies: `test-database/test-server.client.ts`                                       |
 | `test-database/test-server.client.ts`       | `TestServerClient`: one superuser session on the server; prepares roles and template under the server's lock, copies and drops (DB-53, DB-55, DB-56, DB-73)      | SQL text: `test-database/test-server.repository.ts`                                                      |
@@ -346,18 +352,18 @@ None: the package starts no work whose loss it hides from its caller.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                   |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| Authorization             | DB-23, DB-24, DB-52                                                                      |
-| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                                                  |
-| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78                                                         |
-| Concurrent calls          | DB-25, DB-39, DB-53                                                                      |
-| Repetition and retry      | DB-8, DB-18, DB-37                                                                       |
-| A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76, DB-79, DB-81 |
-| Atomicity                 | DB-11, DB-14, DB-19                                                                      |
-| Retention and erasure     | DB-34, DB-60                                                                             |
-| Telemetry                 | DB-9, DB-38, DB-42                                                                       |
-| Paid or external calls    | None: PostgreSQL is part of the deployment and no call is paid.                          |
+| Concern                   | Answer                                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| Authorization             | DB-23, DB-24, DB-52                                                                             |
+| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                                                         |
+| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78                                                                |
+| Concurrent calls          | DB-25, DB-39, DB-53                                                                             |
+| Repetition and retry      | DB-8, DB-18, DB-37                                                                              |
+| A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76, DB-79, DB-81, DB-83 |
+| Atomicity                 | DB-11, DB-14, DB-19                                                                             |
+| Retention and erasure     | DB-34, DB-60                                                                                    |
+| Telemetry                 | DB-9, DB-38, DB-42                                                                              |
+| Paid or external calls    | None: PostgreSQL is part of the deployment and no call is paid.                                 |
 
 ## Not required
 
