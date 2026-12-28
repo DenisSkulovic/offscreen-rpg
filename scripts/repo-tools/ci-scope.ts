@@ -58,6 +58,11 @@ const dryRunSchema = z.object({
   ),
 });
 
+/** Whether one of the files, one a line, decides what CI runs. */
+export function changesCi(files: string): boolean {
+  return /^(?:\.github\/|scripts\/repo-tools\/ci-scope\.ts$)/mu.test(files);
+}
+
 export function reachedBy(before: Hashes, after: Hashes): string[] {
   return Object.keys(after).filter((suite) => before[suite] !== after[suite]);
 }
@@ -129,13 +134,12 @@ function readHashes(): Hashes {
   );
 }
 
-/** The hashes on the base, none when CI itself changed or the base has no such suites. */
+/** The hashes on the base, none when CI itself changed or the base cannot be read. */
 function readBase(): Hashes {
-  const files = run('git', ['diff', '--name-only', 'HEAD^1', 'HEAD']);
-  if (/^(?:\.github\/|scripts\/repo-tools\/ci-scope\.ts$)/mu.test(files)) {
-    return {};
-  }
   try {
+    if (changesCi(run('git', ['diff', '--name-only', 'HEAD^1', 'HEAD']))) {
+      return {};
+    }
     run('git', ['checkout', '--quiet', 'HEAD^1']);
     return readHashes();
   } catch (error) {
