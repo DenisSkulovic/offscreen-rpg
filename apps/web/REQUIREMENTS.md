@@ -13,7 +13,7 @@ Consumers: the browsers of visitors, participants and operators, the web package
 
 ## Promises
 
-- **WEB-P1** **Signing in is a gate, not a place.** A page that needs an account sends a visitor to sign in, and from there back to the page they asked for. Whoever is signed in already goes straight through. The sign-in page is meant to say when an attempt has failed; after a real failure it does not yet. The start page lets everybody in, and is still a placeholder for the living scene and the demonstration.
+- **WEB-P1** **Signing in is a gate, not a place.** A page that needs an account sends a visitor to sign in, and from there back to the page they asked for. Whoever is signed in already goes straight through. The sign-in page says when an attempt has failed. The start page lets everybody in, and is still a placeholder for the living scene and the demonstration.
   For: [signing in](../../docs/product/experience/first-contact.md#signing-in), [landing](../../docs/product/experience/first-contact.md#landing), [authn-web](../../packages/web/authn/REQUIREMENTS.md) (AW-P1).
 - **WEB-P2** **A private page is for one person.** It shows something only once the server has confirmed who is asking, and only to that person. If nobody can confirm it, the page says that something went wrong and shows nothing private. No copy stays behind for somebody else, and what keeps a person signed in goes only to our own servers.
   For: [authentication](../../docs/system/identity-and-access.md#authentication), [private responses](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries), [who sees a story](../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [authn-web](../../packages/web/authn/REQUIREMENTS.md) (AW-P3).
@@ -381,7 +381,6 @@ No question was found: what is open here is settled by the pages above, or is te
 ### For the tech lead to find out
 
 - **Not built yet:** the start page as the [product](../../docs/product/experience/first-contact.md#required-behavior) wants it: a living scene, an entrance to begin a story, and the demonstration. No web package has them in its set. Recommended: one package of their own, whose screen Web then shows at `/`. Decides: the tech lead, when. Waits: WEB-P1, WEB-1, WEB-59.
-- **Not built yet:** a notice after a sign-in that really failed. It is [authn-web's](../../packages/web/authn/REQUIREMENTS.md#defects-to-fix) defect (AW-4). Waits: WEB-P1.
 - **Not built yet:** display settings on every page, which wait for a place to store them ([AN-54](../../packages/platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out)). Decides: the tech lead, when. Waits: WEB-P6, WEB-50.
 - **Needs clarification:** are the pages quick enough? Browsers report it (WEB-79), but nobody has looked at seven days of real use. Decides: the tech lead, once there are visitors. Waits: WEB-P5, WEB-56.
 - **Needs clarification:** what goes wrong if private pages do not ask search engines to stay away? A search engine is never signed in, so it is sent to sign in and never sees the request. Recommended: keep it, it costs nothing. Decides: the tech lead. Waits: WEB-70.

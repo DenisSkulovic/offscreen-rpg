@@ -12,7 +12,7 @@ Consumers: the Web application (the pages and the scope around them), and every 
 
 ## Promises
 
-- **AW-P1** **Signing in leads where the visitor was going.** There is one way in, GitHub, and after it comes the page they were heading for, never one of another site. When it fails or is given up, they are back on the sign-in page, which still knows where they were going, and can try again. That it does not yet tell them what went wrong is a defect.
+- **AW-P1** **Signing in leads where the visitor was going.** There is one way in, GitHub, and after it comes the page they were heading for, never one of another site. When it fails or is given up, they are back on the sign-in page, which says so and lets them try again. It still knows where they were going, unless the sign-in that failed is no longer known.
   For: [signing in](../../../docs/product/experience/first-contact.md#signing-in), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-15, WEB-57, WEB-58).
 - **AW-P2** **Signed out only when it is so.** The page says that somebody is signed out only after the server has confirmed it. Otherwise it says that they may still be signed in. The page they signed out from shows nothing private when the browser's Back button returns to it.
   For: [authentication](../../../docs/system/identity-and-access.md#authentication), [Authn](../../platform/authn/REQUIREMENTS.md) (AN-P4).
@@ -33,8 +33,8 @@ Consumers: the Web application (the pages and the scope around them), and every 
 
 | Name                                  | Kind      | Statements                                            |
 | ------------------------------------- | --------- | ----------------------------------------------------- |
-| `SignInScreen`                        | screen    | AW-1 to AW-4, AW-14, AW-30, AW-32, AW-33              |
-| `AccountScreen`                       | screen    | AW-6 to AW-14, AW-29, AW-32                           |
+| `SignInScreen`                        | screen    | AW-1 to AW-4, AW-14, AW-30, AW-32, AW-33, AW-38       |
+| `AccountScreen`                       | screen    | AW-6 to AW-14, AW-29, AW-32, AW-38                    |
 | `OwnerScope`                          | component | AW-15 to AW-21, AW-26, AW-31, AW-34, AW-35            |
 | `PageIdentity`                        | component | AW-16, AW-37                                          |
 | `readSignInAddress`                   | function  | AW-4, AW-5: what the address of the sign-in page says |
@@ -63,8 +63,8 @@ Constrained by [signing in](../../../docs/product/experience/first-contact.md#si
 - **AW-2** While a sign-in is pending, the control shows and announces it, and a further press starts no second one.
   Without the last, the first could fail: the browser remembers only the newest sign-in. (for AW-P1, AW-P6)
 - **AW-3** If a sign-in cannot start, the screen stays, says so in an alert and lets the visitor try again. (for AW-P1)
-- **AW-4** When a sign-in fails at GitHub or is given up there, the visitor comes back to the sign-in page with `error=signin`, and the page says in an alert that signing in was not completed `(not built)`. (for AW-P1)
-- **AW-33** When a sign-in fails or is given up, the sign-in page keeps the destination, so that a further attempt still leads there. (for AW-P1)
+- **AW-4** When a sign-in fails at GitHub or is given up there, the visitor comes back to the sign-in page with `error=signin`, and the page says in an alert that signing in was not completed. (for AW-P1)
+- **AW-33** When a sign-in whose start is still known fails or is given up, the sign-in page keeps the destination, so that a further attempt still leads there. (for AW-P1)
 - **AW-5** A sign-in returns to a given destination only when that is a path on Web's own origin in every decoding: one leading `/`, no second `/` or `\` after it, no scheme, no dot segment, no control character.
   Any other value, several or none lead home.
   Without it, a sign-in could end on a stranger's page. (for AW-P1)
@@ -149,7 +149,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `index.ts`                       | The root entry: exports exactly the names of AW-27                                                                                        | Anything but exports                                                                                              |
 | `address.ts`                     | The only reader and writer of what the sign-in page's address says, and of the address a failed sign-in comes back to (AW-4, AW-5, AW-33) | The rule for an acceptable destination (`return-destination.ts`)                                                  |
-| `auth-client.ts`                 | The one Better Auth browser client, on Web's own `/api/auth` (AW-1, AW-6)                                                                 | What a sign-in or sign-out does with its answer (`hooks/use-sign-in.ts`, `hooks/use-sign-out.ts`)                 |
+| `auth-client.ts`                 | The one Better Auth browser client, on Web's own `/api/auth`, with the deadline of its requests (AW-1, AW-6, AW-38)                       | What a sign-in or sign-out does with its answer (`hooks/use-sign-in.ts`, `hooks/use-sign-out.ts`)                 |
 | `return-destination.ts`          | Which destination is a path on Web's own origin in every decoding (AW-5)                                                                  | Where a visitor goes without one (`address.ts`)                                                                   |
 | `scope-defaults.ts`              | The policy of reads and commands, and the one type of what a command receives (AW-19, AW-20, AW-35)                                       | A feature's exception (the feature's `queries.ts`); which failure is transient (`@offscreen/web-http`)            |
 | `components/owner-scope.tsx`     | The owner scope: its one cache, how it ends, what it aborts, its notice (AW-15 to AW-19, AW-21, AW-26, AW-31, AW-34)                      | Which failure is an owner refusal (`@offscreen/web-http`); the policy of reads and commands (`scope-defaults.ts`) |
@@ -176,7 +176,10 @@ None: nothing is stored; the scope's cache lives in the memory of one document a
 
 ## Bounds
 
-None: how many reads and commands run is decided by the screens; the time and the size of each are bounded by [web-http](../http/REQUIREMENTS.md) (WH-14, WH-22), except [signing in and out](#for-the-tech-lead-to-find-out).
+How many reads and commands run is decided by the screens; [web-http](../http/REQUIREMENTS.md) bounds the time and size of those it sends (WH-14, WH-22).
+
+- **AW-38** **Limit:** a sign-in and a sign-out wait at most 15 seconds, the deadline of every other command, for our server; then the request is aborted, and AW-3 or AW-7 holds.
+  Without it, the control would stay busy until the browser gave up. (for AW-P1, AW-P2)
 
 ## Best effort
 
@@ -191,7 +194,7 @@ None: every command reports what became of it, and the scope's end does not depe
 | Secrets and personal data | AW-9, AW-15, AW-23, AW-24, AW-31, AW-34                                                           |
 | Concurrent calls          | AW-2, AW-8, AW-17                                                                                 |
 | Repetition and retry      | AW-20, AW-35                                                                                      |
-| A dependency fails        | AW-3, AW-4, AW-7, AW-21; no answer at all is an [open question](#for-the-tech-lead-to-find-out).  |
+| A dependency fails        | AW-3, AW-4, AW-7, AW-21, AW-38                                                                    |
 | Atomicity                 | None: nothing is stored here.                                                                     |
 | Retention and erasure     | AW-6, AW-23, AW-34                                                                                |
 | Telemetry                 | None: the package records nothing; errors in the browser are reported by Web (WEB-51).            |
@@ -211,7 +214,6 @@ None: every command reports what became of it, and the scope's end does not depe
 
 Here a page above this set says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** whoever comes back from a failed or given-up sign-in is not told that it failed. The sign-in library adds an `error` of its own to the address, and the page then finds two and shows none. Decides: the tech lead, how. Waits: AW-P1, AW-4.
 - **Defect:** signing out from an old page ends the session of whoever has signed in since ([Authn](../../platform/authn/REQUIREMENTS.md#defects-to-fix)). Decides: the tech lead, how. Waits: AW-P3, AW-29.
 - **Defect:** when a session changes underneath an open page, that page goes on showing what is private until it next asks the server; the account page never asks by itself. The [system](../../../docs/system/identity-and-access.md#authentication) says that it stops. Recommended: pages of one browser tell each other that a session has ended or begun. Decides: the tech lead, how. Waits: AW-P3, AW-31.
 - **Defect:** when a page ends right after a change was refused, the notice says that the change may have taken effect, which is wrong. After a change that got no answer, also one that another package's screen has recorded as unknown, it says nothing, although the outcome is [unknown](../../../docs/system/durability-and-recovery.md#required-behavior). Decides: the tech lead, how. Waits: AW-P4, AW-26.
@@ -225,5 +227,4 @@ No question was found: what is open here is settled by the pages above, or is te
 - **Not built yet:** choosing how text looks, motion, sound and images, which waits for a place to store that choice ([Authn](../../platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out)), and telling a person that their account is closed, which waits for the closing of accounts. Decides: the tech lead, when and how. Waits: AW-P5, AW-10 to AW-13, AW-30.
 - **Not built yet:** text that a visitor typed before signing in is [still there](../../../docs/product/experience/first-contact.md#signing-in) when signing in fails. Today nothing can be typed before it. Keeping it belongs to the screen that will hold the text ([stories-web](../stories/REQUIREMENTS.md), STW-37). Decides: the tech lead, when and how. Waits: AW-P1.
 - **Needs clarification:** can the Back button still bring back something private from an older page of the same visit? Only the document that was left by the sign-out reloads (AW-32); one that the browser had put aside before it has no such listener. This is a hypothesis: it was read and not tried in a browser. Recommended: try it, and let every document of a session listen from the start. Decides: the tech lead. Waits: AW-P2, AW-32.
-- **Needs clarification:** how long may a sign-in or a sign-out wait for our server? Both go through the sign-in library's own client, without the deadline that every other call has (WH-14), so the control stays pending until the browser itself gives up. Recommended: the 15 seconds of any other command, after which AW-3 and AW-7 hold. Decides: the tech lead. Waits: AW-3, AW-7.
 - **Needs clarification:** may a page reload by itself? The [system](../../../docs/system/identity-and-access.md#authentication) says that a page whose session changed asks for a reload; a page that is just being opened under another session does it itself, once (AW-16). Nothing is lost by it. Recommended: the system page allows that case. Decides: the tech lead. Waits: AW-16.
