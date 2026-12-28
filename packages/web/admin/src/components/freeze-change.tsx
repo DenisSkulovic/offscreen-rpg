@@ -221,7 +221,7 @@ function FreezeTarget({
     return <span className="block">The whole platform: every account.</span>;
   }
   return (
-    <span className="block break-all">
+    <span className="block wrap-anywhere">
       This account
       {accountName !== undefined && (
         <>
