@@ -176,10 +176,9 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51, MEX-169 to MEX-188, MEX-193 and MEX-19
 - **MEX-62** A later run of a released call may reserve again, under the next key.
   Without it, a call that was stopped before it was sent could never be made. (for MEX-P5)
 - **MEX-63** A call that may have been sent is never sent again. (for MEX-P1)
-- **MEX-206** A call still to be sent, first run, taken up again or released, goes out only when the input the run brings is the one the call recorded (MEX-2).
-  A run with another input fails as `model_failure`, sends nothing, asks Usage nothing, leaves the call as it is and logs the call without content; what is held is given back when the consumer closes the operation.
-  A recorded input that is missing or damaged is refused in the same way, and the log says which of the two it was.
-  Without it, the supplier would be asked one question and the record would show another. (for MEX-P1, MEX-P9)
+- **MEX-206** A call not yet sent, or released, goes out only with its recorded input (MEX-2).
+  Otherwise, or with that record missing or damaged, the run fails as `model_failure`, sends nothing, asks Usage nothing and logs which, without content.
+  Without it, the supplier is asked one question and the record shows another. (for MEX-P1, MEX-P9)
 - **MEX-207** A call whose scope is erased before its authorization is not sent: it is released and fails as `cancelled`, as when `admit` returns false.
   Its recorded input can no longer be compared (MEX-206). (for MEX-P7)
 - **MEX-11** The call path holds no database transaction open while the provider is called. (inspection)
@@ -250,9 +249,9 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51, MEX-169 to MEX-188, MEX-193 and MEX-19
   Without it, a stopped process would look like a supplier that has no record. (for MEX-P3)
 - **MEX-125** With no supplier, `reconcileCosts` does nothing.
   Without it, a process that has no supplier's key would fail at each pass. (for MEX-P10)
-- **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`. (for MEX-P5, MEX-P8, MEX-P9)
+- **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`.
   When a write of the call's record fails, the error's cause has the database's message and code and none of the statement's values.
-  Without them nobody could tell what failed, and the values hold private text.
+  Without them nobody could tell what failed, and the values hold private text. (for MEX-P5, MEX-P8)
 
 **Agent steps.** For SP-58 and MEX-04.
 
