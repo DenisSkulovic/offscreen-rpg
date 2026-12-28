@@ -843,7 +843,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 - The 15.5 minutes are the time of the turn, one try of a model call and one try of the end, and waiting for a Worker counts.
   That is safe, because no call is authorized later than 10 minutes after the admission, when the attempt's operation expires ([USG-20](../../commerce/usage/REQUIREMENTS.md)): the time in which it may begin, and the time of its work.
   What needs longer is left to recovery.
-- A part that fails at once has waited 75 seconds after its fifth try. The turn's 5 minutes run on meanwhile (SP-60), so a database that is away near their end can still fail the attempt.
+- A part whose tries fail at once has waited 75 seconds when its fifth and last try begins. The turn's 5 minutes run on meanwhile (SP-60), so a database that is away near their end can still fail the attempt.
 - A live Worker's sign of life reaches Temporal at most about every 24 seconds, so a running part can hear of a cancellation that much later.
 - The largest turn hands Temporal about 245 payloads, each at most as large as what stays in the history ([TP-10](../../foundation/temporal-payloads/REQUIREMENTS.md#large-payloads)), about 8 MB together; 10 MB is reached at about 300.
   Higher work limits, or one more payload in each call, open that size again.
