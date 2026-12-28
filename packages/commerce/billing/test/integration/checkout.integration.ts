@@ -350,20 +350,82 @@ test.each([
   },
 );
 
-test('BIL-3 BIL-188 a subscription of another Customer leaves the link of its account as it is', async () => {
+/** A paid checkout of an account that was linked to `cus_first` meanwhile. */
+async function paidElsewhere(status?: string) {
   const world = await openWorld();
-  const { userId, link } = await pay(world);
-  await world.link(userId, 'cus_first');
-  const [subscription] = [...world.fake.subscriptions.keys()];
+  const paid = await pay(world);
+  await world.link(paid.userId, 'cus_first');
+  if (status !== undefined) {
+    world.fake.subscription({
+      customer: 'cus_first',
+      priceId: PRICE,
+      status,
+      metadata: { storyhand_user_id: paid.userId },
+    });
+  }
+  const session = must(world.fake.sessions.get(sessionId(paid.url)));
+  const linked = [{ userId: paid.userId, customerId: 'cus_first' }];
+  return { world, ...paid, session, linked };
+}
 
-  await world.deliver('customer.subscription.created', { id: subscription });
+test('BIL-192 the link moves to the Customer that was paid on, when the linked one has no subscription', async () => {
+  const { world, userId, link, session } = await paidElsewhere();
 
-  expect(await world.listMappings()).toStrictEqual([
-    { ...link, customerId: 'cus_first' },
-  ]);
+  await world.deliver('checkout.session.completed', session);
+
+  expect(await world.listMappings()).toStrictEqual([link]);
   expect(await world.membership.readBilling(userId)).toMatchObject({
-    membership: 'not_member',
+    membership: 'member',
   });
+});
+
+test.each(['active', 'canceled'])(
+  'BIL-3 BIL-173 BIL-188 BIL-193 a linked Customer with a %s subscription that only Stripe knew keeps the link, and no second page is made',
+  async (status) => {
+    const { world, userId, url, session, linked } = await paidElsewhere(status);
+
+    await world.deliver('checkout.session.completed', session);
+    const next = await world.startCheckout(userId);
+
+    expect(await world.listMappings()).toStrictEqual(linked);
+    expect(next).not.toMatchObject({ kind: 'failed' });
+    expect(world.fake.sessions.size).toBe(1);
+    expect(await world.listOperations(userId)).toMatchObject([
+      { state: 'open', url },
+    ]);
+  },
+);
+
+test('BIL-192 a subscription that has ended moves no link', async () => {
+  const { world, subscription, linked } = await paidElsewhere();
+  subscription.status = 'canceled';
+
+  await world.deliver('customer.subscription.deleted', subscription);
+
+  expect(await world.listMappings()).toStrictEqual(linked);
+});
+
+test('BIL-191 BIL-194 refreshes that meet ask for the open session once, and not again within 10 seconds', async () => {
+  const world = await openWorld();
+  const userId = newUser();
+  await world.redirect(userId);
+  await world.ageOperations(userId, { updatedAt: ago('1 minute') });
+  const refresh = () => world.membership.refreshAccount(userId);
+  // Holds both calls where each would claim the read.
+  const operationRow = sql`
+    SELECT
+      id
+    FROM
+      billing_operation
+    WHERE
+      user_id = ${userId}
+    FOR UPDATE
+  `;
+
+  await world.race(operationRow, refresh);
+  await refresh();
+
+  expect(world.fake.count('GET', SESSIONS)).toBe(1);
 });
 
 test('BIL-43 BIL-188 a Customer of one account is not linked to another that a subscription names', async () => {
