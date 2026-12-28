@@ -73,8 +73,8 @@ const AREAS = {
     tables: ['model_*'],
   },
   billing: {
-    about: 'Customers, subscriptions, invoices and account features',
-    tables: ['billing_*', 'entitlement_*'],
+    about: 'Customers, subscriptions and invoices',
+    tables: ['billing_*'],
   },
   admin: { about: 'The record of operator access', tables: ['admin.*'] },
 };

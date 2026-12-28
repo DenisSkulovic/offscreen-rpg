@@ -1,4 +1,3 @@
-import { FeatureRepository } from './feature.repository.js';
 import { FeatureService } from './feature.service.js';
 
 export interface EntitlementServices {
@@ -6,5 +5,5 @@ export interface EntitlementServices {
 }
 
 export function createEntitlementServices(): EntitlementServices {
-  return { features: new FeatureService(new FeatureRepository()) };
+  return { features: new FeatureService() };
 }
