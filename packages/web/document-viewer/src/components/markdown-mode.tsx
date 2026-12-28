@@ -80,7 +80,8 @@ function ImageAsText({
   src?: unknown;
 }) {
   const label = imageLabel(alt, src);
-  return <span>{label ? `[image: ${label}]` : '[image]'}</span>;
+  // A direction of its own keeps the English label out of the choice its paragraph makes (DV-19).
+  return <span dir="auto">{label ? `[image: ${label}]` : '[image]'}</span>;
 }
 
 const HEADING_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const;
