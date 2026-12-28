@@ -170,7 +170,9 @@ describe('Start status', () => {
     expect(await screen.findByText(/being written/)).toHaveTextContent(
       'drafting',
     );
-    expect(screen.queryByRole('link')).not.toHaveTextContent('Open');
+    expect(
+      screen.queryByRole('link', { name: 'Open' }),
+    ).not.toBeInTheDocument();
   });
 
   it('STW-22 a playable start shows an explicit Open for the story', async () => {
