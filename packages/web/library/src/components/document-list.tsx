@@ -33,7 +33,12 @@ export function DocumentList(props: DocumentListProps) {
         props.open ? 'min-w-0 space-y-2 max-md:hidden' : 'min-w-0 space-y-2'
       }
     >
-      <h2 ref={headingRef} tabIndex={-1} className="font-semibold">
+      <h2
+        ref={headingRef}
+        data-list-heading
+        tabIndex={-1}
+        className="font-semibold"
+      >
         Documents
       </h2>
       <DocumentListBody headingRef={headingRef} {...props} />
