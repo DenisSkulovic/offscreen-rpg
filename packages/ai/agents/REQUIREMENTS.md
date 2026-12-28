@@ -388,7 +388,7 @@ Consumers keep these: today [Story Play](../../domain/story-play/REQUIREMENTS.md
   Without it, nobody could record that these calls never ran (SP-250). (for AGT-P11)
 - **AGT-20** The outcome lists the effect keys of the calls known to have changed something, which are a write that ended as `ok` and an outcome that says `applied`, and the recovery reference of every call that ended as `unknown`.
   Story Play reads neither: they are for [other agents](https://github.com/DenisSkulovic/offscreen-rpg/issues/166) than the one that writes passages. (for AGT-P6)
-- **AGT-130** The outcome holds the number of steps sent and of tool attempts used up, and the tokens counted.
+- **AGT-130** The outcome holds the number of steps sent and of tool attempts used up, and the tokens counted, without those of a last step that failed or whose outcome is unknown.
   They are for agents other than the one that writes passages. (for AGT-P12)
 
 ### Tools whose work the domain writes
