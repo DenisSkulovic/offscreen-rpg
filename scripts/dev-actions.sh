@@ -9,13 +9,25 @@ cd "$ROOT"
 
 refuse() { echo "dev: $*" >&2; exit 1; }
 
+# The launcher's own programs keep what Node compiled for them (DEV-61). Set for each of them and never
+# exported, so that no application gets it.
+COMPILE_CACHE="$ROOT/node_modules/.cache/offscreen-dev"
+own_node() { NODE_COMPILE_CACHE="$COMPILE_CACHE" node "$@"; }
+
+# The base configuration where check_db has read it (DEV-60): a shell variable, which a subshell
+# inherits and no program gets.
+COMPOSE_ENTRIES=()
+read_compose() {
+  mapfile -d '' -t COMPOSE_ENTRIES < <(own_node "$ROOT/infra/development/config.ts" emit compose 2>/dev/null || true)
+}
+
 # Create the development bucket only when `s3.bucket.list` does not already name it.
 ensure_object_storage_bucket() {
   local objects_id="$1" bucket="$2" listing create_out
   listing="$(echo 's3.bucket.list' | dk exec -i "$objects_id" weed shell 2>&1)" \
     || refuse "object storage bucket list failed"
   export OFFSCREEN_WEED_BUCKET_LIST="$listing" OFFSCREEN_WEED_BUCKET_NAME="$bucket"
-  if node --input-type=module -e "
+  if own_node --input-type=module -e "
     import { bucketListed } from '$ROOT/infra/development/object-storage-bucket.ts';
     process.exit(bucketListed(process.env.OFFSCREEN_WEED_BUCKET_LIST ?? '', process.env.OFFSCREEN_WEED_BUCKET_NAME ?? '') ? 0 : 1);
   "; then
@@ -33,7 +45,11 @@ ensure_object_storage_bucket() {
 load_role() {
   local entries=() entry emit_args=("$1")
   [ "${2:-}" != admit ] || emit_args+=(admit)
-  mapfile -d '' -t entries < <(node "$ROOT/infra/development/config.ts" emit "${emit_args[@]}" 2>/dev/null || true)
+  if [ "$1" = compose ] && [ "${#COMPOSE_ENTRIES[@]}" -gt 0 ]; then
+    entries=("${COMPOSE_ENTRIES[@]}")
+  else
+    mapfile -d '' -t entries < <(own_node "$ROOT/infra/development/config.ts" emit "${emit_args[@]}" 2>/dev/null || true)
+  fi
   if [ "${#entries[@]}" -eq 0 ] || [ "${entries[${#entries[@]}-1]}" != OFFSCREEN_CONFIG_OK ]; then
     case "$1" in
       redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
@@ -193,7 +209,7 @@ verify_local_docker_context() {
   host="${ctx_out%|*}"
   skip_tls="${ctx_out##*|}"
   if ! [[ "$host" =~ ^unix:///[^[:space:]]+$ ]]; then
-    node "$ROOT/infra/development/docker-engine.ts" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
+    own_node "$ROOT/infra/development/docker-engine.ts" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
       || refuse "Docker context must use a local unix socket"
   fi
 }
@@ -239,7 +255,7 @@ resource_state() {
       '{"labels":{{json .Config.Labels}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"tmpfs":{{json .HostConfig.Tmpfs}},"networks":{{json .NetworkSettings.Networks}},"status":{{json .State.Status}},"health":{{json .State.Health}}}' \
       "$id" 2>/dev/null)" || refuse "$what container is unreadable"
   fi
-  result="$(node -e "$VERIFY_JS" "$ROOT" "$COMPOSE_PROJECT_NAME" "$service" "$host_port" "$container_json" "$volume_json" "$network_json")" \
+  result="$(own_node -e "$VERIFY_JS" "$ROOT" "$COMPOSE_PROJECT_NAME" "$service" "$host_port" "$container_json" "$volume_json" "$network_json")" \
     || exit 1
   if [ -z "$id" ]; then echo absent; else echo "present $result"; fi
 }
@@ -299,13 +315,13 @@ phoenix_compose() {
 
 # One `<member> <status> <health>` line per member; refuses a service created from another directory.
 phoenix_members() {
-  timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.ts" "$ROOT" "$DOCKER_CONTEXT" \
+  NODE_COMPILE_CACHE="$COMPILE_CACHE" timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.ts" "$ROOT" "$DOCKER_CONTEXT" \
     "${COMPOSE_PROJECT_NAME}-phoenix" phoenix haproxy \
     || refuse "Phoenix service was not confirmed as this checkout's"
 }
 
 phoenix_ready() {
-  node "$PHOENIX_HELPER" ready "$PHOENIX_PORT" >/dev/null \
+  own_node "$PHOENIX_HELPER" ready "$PHOENIX_PORT" >/dev/null \
     || refuse "Phoenix did not answer on 127.0.0.1:$PHOENIX_PORT; inspect with: pnpm dev:service phoenix logs"
 }
 
@@ -340,6 +356,7 @@ phoenix_action() {
 # This checkout's database must be the one healthy owned container, published on the configured port.
 check_db() {
   local state
+  read_compose
   state="$(db_state)"
   [ "$state" = "present running healthy" ] || refuse "PostgreSQL is not this checkout's running healthy container; run: pnpm dev:up"
   (
@@ -477,7 +494,7 @@ observability_roles() {
 
 # One `<member> <status> <health>` line per member; refuses a group created from another directory.
 observability_members() {
-  timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.ts" "$ROOT" "$DOCKER_CONTEXT" \
+  NODE_COMPILE_CACHE="$COMPILE_CACHE" timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.ts" "$ROOT" "$DOCKER_CONTEXT" \
     "$COMPOSE_PROJECT_NAME" "${OBS_MEMBERS[@]}" \
     || refuse "observability group was not confirmed as this checkout's"
 }
@@ -489,14 +506,14 @@ observability_compose() {
 
 observability_ready() {
   local answer
-  answer="$(node "$OBS_GROUP" ready "$GRAFANA_PORT" "$ROOT/.env.observability.grafana")" \
+  answer="$(own_node "$OBS_GROUP" ready "$GRAFANA_PORT" "$ROOT/.env.observability.grafana")" \
     || refuse "the observability group is $answer; inspect with: pnpm dev:service observability logs"
 }
 
 # OBG-38: a read from inside the group. A malformed query is refused before any Docker call.
 observability_query() {
   local url members
-  url="$(node "$ROOT/infra/development/observability-query.ts" url "$@")" || exit 1
+  url="$(own_node "$ROOT/infra/development/observability-query.ts" url "$@")" || exit 1
   observability_roles
   members="$(observability_members)" || exit 1
   # Read one byte past the bound, so an answer over it is refused rather than cut.
@@ -576,10 +593,10 @@ agent_tracing_projection() {
   if [[ "$state" != *$'\nphoenix running '* || "$state" != *$'\nhaproxy running '* ]]; then
     reason='Phoenix is not running'
   else
-    mapfile -d '' -t entries < <(node "$ROOT/infra/development/config.ts" emit agentTracingClient 2>/dev/null)
+    mapfile -d '' -t entries < <(own_node "$ROOT/infra/development/config.ts" emit agentTracingClient 2>/dev/null)
     if [ "${#entries[@]}" -ne 3 ] || [ "${entries[2]}" != OFFSCREEN_CONFIG_OK ]; then
       reason='.env.phoenix.ingest is invalid'
-    elif ! answer="$(PHOENIX_API_KEY="${entries[1]#*=}" node "$PHOENIX_HELPER" accepts "$port" 2>/dev/null)"; then
+    elif ! answer="$(PHOENIX_API_KEY="${entries[1]#*=}" own_node "$PHOENIX_HELPER" accepts "$port" 2>/dev/null)"; then
       case "$answer" in
         refused) reason='Phoenix refused the key in .env.phoenix.ingest; save a current system key there' ;;
         *) reason='Phoenix did not answer' ;;

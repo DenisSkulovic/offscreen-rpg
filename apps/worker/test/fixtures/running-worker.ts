@@ -123,20 +123,29 @@ export async function startWorker(settings: Readonly<Record<string, string>>) {
   const printed = printedBy(worker);
   onTestFinished(() => void worker.kill('SIGKILL'));
   const exited = once(worker, 'close').then(([code]) => code as unknown);
+  /** The status of `/readyz`, unless the Worker ends first: then what it printed. */
+  const ready = () =>
+    Promise.race([
+      fetch(`http://127.0.0.1:${port}/readyz`).then(({ status }) => status),
+      exited.then((code) => {
+        throw new ProcessEnded(
+          `the Worker exited ${String(code)}:\n${printed.stdout}${printed.stderr}`,
+        );
+      }),
+    ]);
   return {
     exited,
     printed: () => ({ ...printed }),
     signal: (name: 'SIGTERM' | 'SIGINT') => worker.kill(name),
     isRunning: () => worker.exitCode === null && worker.signalCode === null,
-    /** The status of `/readyz`, unless the Worker ends first: then what it printed. */
-    ready: () =>
-      Promise.race([
-        fetch(`http://127.0.0.1:${port}/readyz`).then(({ status }) => status),
-        exited.then((code) => {
-          throw new ProcessEnded(
-            `the Worker exited ${String(code)}:\n${printed.stdout}${printed.stderr}`,
-          );
-        }),
-      ]),
+    ready,
+    /** Waits until `/readyz` says 200; a failure tells what the Worker printed until then. */
+    serves: (seconds: number) =>
+      becomes(ready, 200, seconds).catch((error: unknown) => {
+        throw new Error(
+          `the Worker did not serve on port ${port} within ${String(seconds)} s: ${String(error)}\n${printed.stdout}${printed.stderr}`,
+          { cause: error },
+        );
+      }),
   };
 }
