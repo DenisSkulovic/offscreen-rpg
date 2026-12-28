@@ -1,6 +1,5 @@
-// Specification: two copies of one tool call that run at the same time are answered and recorded as
-// one (AGT-167). Both copies wait for the story's lock, which a connection of its own holds, so both
-// have run the tool before either records it; the wait is observed, never slept.
+// Specification: a call whose first copy did nothing ends its part with an error, leaves no record
+// and runs again (SP-280). What the record does with copies of a call is Agents' own specification.
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, it } from 'vitest';
 import { z } from 'zod';
@@ -8,7 +7,6 @@ import type { LocalToolBinding } from '@offscreen/agents/composition';
 import { ToolCallService } from '../../src/writing/turn/tool-calls/tool-call.service.js';
 import { partsOf } from '../fixtures/parts.js';
 import { provision, type Harness } from '../fixtures/harness.js';
-import { holdStory } from '../fixtures/story-lock.js';
 
 let h: Harness;
 beforeAll(async () => {
@@ -106,91 +104,6 @@ const answering =
       disposition: { kind: 'known-no-effect' },
     });
 
-it('AGT-167 two copies that change nothing are both answered with the result recorded first', async () => {
-  const attempt = await admitted();
-  const first = copy(attempt, 'read', answering('first'));
-  const second = copy(attempt, 'read', answering('second'));
-  const held = await holdStory(h, attempt.storyId);
-  const firstAnswer = first();
-  await h.waitUntilBlocked();
-  const secondAnswer = second();
-  await h.waitUntilBlocked(2);
-  await held.finish();
-
-  assert.deepEqual(await Promise.all([firstAnswer, secondAnswer]), [
-    { kind: 'ok', output: 'first' },
-    { kind: 'ok', output: 'first' },
-  ]);
-});
-
-it('AGT-167 a copy that is refused while the other commits leaves the record to the committed one', async () => {
-  const attempt = await admitted();
-  const { workspace } = partsOf(h.internals.config);
-  const writing = copy(attempt, 'write', async () => {
-    await workspace.commit(
-      {
-        ...attempt,
-        effectKey: 'k',
-        tool: 'write_file',
-        inputDigest: '0'.repeat(64),
-      },
-      [],
-    );
-    return {
-      outcome: { kind: 'ok', output: 'written' },
-      disposition: { kind: 'known-applied', receiptRef: 'k' },
-    };
-  });
-  const refused = copy(attempt, 'write', () =>
-    Promise.resolve({
-      outcome: { kind: 'recoverable', code: 'file-exists' },
-      disposition: { kind: 'known-no-effect' },
-    }),
-  );
-  // The commit waits first, the refused copy behind it: it records between the commit and the
-  // committed copy's own record.
-  const held = await holdStory(h, attempt.storyId);
-  const written = writing();
-  await h.waitUntilBlocked();
-  const late = refused();
-  await h.waitUntilBlocked(2);
-  await held.finish();
-
-  assert.deepEqual(await written, { kind: 'ok', output: 'written' });
-  const replayed = copy(attempt, 'write', answering('never run'));
-  assert.deepEqual(await replayed(), { kind: 'ok', output: 'written' });
-  assert.equal((await late).kind, 'ok');
-});
-
-it('AGT-167 a committed copy that records after a refused one puts its result on the record', async () => {
-  const attempt = await admitted();
-  const refused = copy(attempt, 'write', () =>
-    Promise.resolve({
-      outcome: { kind: 'recoverable', code: 'invalid-proposal' },
-      disposition: { kind: 'known-no-effect' },
-    }),
-  );
-  let release = (): void => undefined;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  // As a submission: its commit makes no record of its own.
-  const committing = copy(attempt, 'write', async () => {
-    await gate;
-    return {
-      outcome: { kind: 'ok', output: 'sealed' },
-      disposition: { kind: 'known-applied', receiptRef: 'k' },
-    };
-  });
-  const sealed = committing();
-  await refused();
-  release();
-
-  assert.deepEqual(await sealed, { kind: 'ok', output: 'sealed' });
-  const replayed = copy(attempt, 'write', answering('never run'));
-  assert.deepEqual(await replayed(), { kind: 'ok', output: 'sealed' });
-});
-
 const cancelled: LocalToolBinding['invoke'] = () =>
   Promise.resolve({
     outcome: { kind: 'cancelled', effect: 'none' },
@@ -225,35 +138,4 @@ it('SP-280 a call whose first copy failed before its effect leaves no record and
     const again = copy(attempt, kind, answering(kind));
     assert.deepEqual(await again(), { kind: 'ok', output: kind });
   }
-});
-
-it('AGT-169 a read recorded without a result is run again, and the result it then has is kept', async () => {
-  const attempt = await admitted();
-  const failing = copy(attempt, 'read', () =>
-    Promise.resolve({
-      outcome: { kind: 'failed', code: 'gone', effect: 'none' },
-      disposition: { kind: 'known-no-effect' },
-    }),
-  );
-  await failing();
-  const live = copy(attempt, 'read', answering('file text'));
-  assert.deepEqual(await live(), { kind: 'ok', output: 'file text' });
-  const replayed = copy(attempt, 'read', answering('never run'));
-  assert.deepEqual(await replayed(), { kind: 'ok', output: 'file text' });
-});
-
-it('SP-250 calls that never ran are kept once, however often they are recorded', async () => {
-  const attempt = await admitted();
-  const { turns } = partsOf(h.internals.config);
-  const unrun = [{ effectKey: 's1:c0', tool: 'unknown' }];
-  const turn = { scopeId: attempt.storyId, turnId: attempt.attemptId };
-  await turns.recordNeverRun(turn, unrun);
-  await turns.recordNeverRun(turn, unrun);
-  assert.deepEqual(
-    await h.rows(
-      'select effect_key, state from agent_tool_call where turn_id = $1',
-      [attempt.attemptId],
-    ),
-    [{ effect_key: 's1:c0', state: 'not_invoked' }],
-  );
 });
