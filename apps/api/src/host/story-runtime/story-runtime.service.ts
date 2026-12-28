@@ -12,7 +12,10 @@ import {
   type StoryPlay,
 } from '@offscreen/story-play';
 import { offscreenDeploymentSchema } from '@offscreen/story-play/schemas';
-import { StoryWorkflowClient } from '@offscreen/story-play/worker';
+import {
+  createStoryWorkflowClient,
+  type StoryWorkflowClient,
+} from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import {
@@ -122,7 +125,7 @@ export class StoryRuntimeService {
     return {
       objects,
       connection,
-      workflows: new StoryWorkflowClient(client, taskQueue),
+      workflows: createStoryWorkflowClient(client, taskQueue),
     };
   }
 
