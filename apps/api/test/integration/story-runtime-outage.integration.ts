@@ -382,31 +382,27 @@ describe('while Temporal does not work', { timeout: 30_000 }, () => {
     },
   );
 
-  // The outage lasts long enough for gRPC's own pauses to have grown past the 10 s.
-  test(
-    'API-110 a Temporal that refused connections is reached again within 10 s',
-    { timeout: 90_000 },
-    async () => {
-      const api = await outage();
-      api.proxy.become('gone');
-      const goneAt = Date.now();
-      // Starts go on, so that the connection goes on being tried.
-      while (Date.now() - goneAt < 28_000) {
-        await api.chooseAnew();
-        await sleep(2000);
-      }
+  // The cap on the wait between tries is held by the unit case of the connection's options.
+  test('API-110 starts get through again after a Temporal that refused connections', async () => {
+    const api = await outage();
+    api.proxy.become('gone');
+    const goneAt = Date.now();
+    // Starts go on, so that the connection goes on being tried.
+    while (Date.now() - goneAt < 15_000) {
+      await api.chooseAnew();
+      await sleep(1000);
+    }
 
-      await api.proxy.back();
-      const backAt = Date.now();
-      await expect
-        .poll(async () => runOf(await api.chooseAnew()), {
-          timeout: 40_000,
-          interval: 500,
-        })
-        .toBeDefined();
+    await api.proxy.back();
+    const backAt = Date.now();
+    await expect
+      .poll(async () => runOf(await api.chooseAnew()), {
+        timeout: 15_000,
+        interval: 500,
+      })
+      .toBeDefined();
 
-      const reached = Date.now() - backAt;
-      assert.ok(reached < 10_000, `reached after ${String(reached)} ms`);
-    },
-  );
+    const reached = Date.now() - backAt;
+    assert.ok(reached < 10_000, `reached after ${String(reached)} ms`);
+  });
 });
