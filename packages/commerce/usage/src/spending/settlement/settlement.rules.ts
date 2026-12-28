@@ -87,6 +87,9 @@ interface Warned {
   readonly warnings: readonly SettlementWarning[];
 }
 
+/** One billion US dollars: far above any call, far below what a total holds (USG-279). */
+const MAX_CORRECTION_MICROUSD = 1_000_000_000_000_000n;
+
 /**
  * Whether an attempt takes the identity its provider named before the cost is known (USG-24).
  * `effectClaimed`: another attempt of the provider already holds it (USG-158).
@@ -104,7 +107,7 @@ export function decideEffect(
   };
 }
 
-/** What the cost the provider reported does to the attempt (USG-74, USG-183 to USG-185). */
+/** What the cost the provider reported does to the attempt (USG-74, USG-183 to USG-185, USG-279). */
 export function decideCorrection(
   attempt: EstimatedAttempt,
   reportedUsd: string,
@@ -123,7 +126,7 @@ export function decideCorrection(
     return { kind: same ? 'existing' : 'conflict' };
   }
   const costMicrousd = microusdCeil(reported);
-  return costMicrousd > MAX_BIGINT
+  return costMicrousd > MAX_CORRECTION_MICROUSD
     ? refused('invalid_input')
     : {
         kind: 'corrected',
