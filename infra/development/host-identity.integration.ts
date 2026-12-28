@@ -301,6 +301,13 @@ test.each<[string, (paths: Paths) => void, RegExp]>([
     },
     /private key must be a readable regular file/,
   ],
+  [
+    'trusts a further certificate',
+    ({ trust }) => {
+      writeFileSync(join(trust, 'extra.pem'), 'x');
+    },
+    /trust directory must be empty/,
+  ],
 ])(
   'DEV-65 an expired identity that %s is refused and left as it is',
   (_, damage, why) => {
