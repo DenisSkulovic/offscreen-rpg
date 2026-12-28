@@ -6,11 +6,19 @@ import {
   roleDiagnosticMessage,
 } from './worker-record.rules.js';
 
-test('WRK-36: declared role messages keep their text and others become worker diagnostic', () => {
+test('WRK-36 WRK-89: declared role messages keep their text and others become worker diagnostic', () => {
   for (const message of [
     'database connection error',
-    'redis error',
-    'redis connection error',
+    'redis commands connection unreachable',
+    'redis commands connection rejected',
+    'redis commands connection silent',
+    'redis commands connection lost',
+    'redis commands connection restored',
+    'redis previews connection unreachable',
+    'redis previews connection rejected',
+    'redis previews connection silent',
+    'redis previews connection lost',
+    'redis previews connection restored',
     'agent_tracing_config_invalid',
     'agent_tracing_span_rejected',
     'agent_tracing_shutdown_failed',

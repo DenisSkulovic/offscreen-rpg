@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { expect, test, vi } from 'vitest';
 
 import { createRedisClient } from './command.module.js';
+import type { RedisReport } from './connection-report.state.js';
 import { SubscriberClient } from './subscriber.client.js';
 import { createSubscriber } from './subscriber.module.js';
 
@@ -10,6 +11,7 @@ type Deliver = (message: string, channel: string) => void;
 
 /** The SDK's Pub/Sub connection as the subscriber uses it. */
 class StubConnection extends EventEmitter {
+  isOpen = false;
   isReady = false;
   isDestroyed = false;
   refusal: Error | undefined;
@@ -19,6 +21,7 @@ class StubConnection extends EventEmitter {
   confirmation: Promise<void> | undefined;
 
   connect() {
+    this.isOpen = true;
     this.reconnect();
     return Promise.resolve(this);
   }
@@ -43,6 +46,7 @@ class StubConnection extends EventEmitter {
   }
   destroy() {
     this.isDestroyed = true;
+    this.isOpen = false;
     this.isReady = false;
   }
   publish(channel: string, message: string) {
@@ -73,7 +77,7 @@ class StubConnection extends EventEmitter {
 /** A subscriber over a stubbed connection, and the client it was made from. */
 function setup({
   report = () => undefined,
-}: { report?: () => undefined } = {}) {
+}: { report?: (word: RedisReport) => undefined } = {}) {
   const client = createRedisClient('redis://cache:pw@redis.test', report);
   const connection = new StubConnection();
   const duplicate = vi.fn((_options: unknown) => connection);
@@ -87,7 +91,9 @@ function setup({
 }
 
 /** The same, connected. */
-async function setupConnected(given?: { report?: () => undefined }) {
+async function setupConnected(given?: {
+  report?: (word: RedisReport) => undefined;
+}) {
   const made = setup(given);
   await made.subscriber.connect();
   return made;
@@ -112,22 +118,10 @@ test('CA-10 connect opens the own connection and none of the client it was made 
   expect(client.isOpen).toBe(false);
 });
 
-test('CA-16 the connection keeps the limits of connecting, without the command and idle deadlines', () => {
+test('CA-16 CA-47 the connection keeps every limit of its socket, also of silence, without the command deadline', () => {
   const { duplicate } = setup();
 
-  expect(duplicate.mock.calls).toStrictEqual([
-    [
-      {
-        commandOptions: {},
-        socket: {
-          host: 'redis.test',
-          tls: false,
-          connectTimeout: 500,
-          reconnectStrategy: expect.any(Function) as unknown,
-        },
-      },
-    ],
-  ]);
+  expect(duplicate.mock.calls).toStrictEqual([[{ commandOptions: {} }]]);
 });
 
 test('CA-11 CA-24 a subscription resolves only once the server has confirmed it', async () => {
@@ -254,16 +248,19 @@ test('CA-18 after close the connection is closed and no listener is called', asy
   expect(connection.isDestroyed).toBe(true);
 });
 
-test('CA-9 CA-28 every error event calls the reporter with no arguments, also after the reporter threw', async () => {
-  const report = vi.fn((): undefined => {
-    throw new Error('reporter failure');
-  });
+test('CA-9 CA-60 an error while ready reports nothing; a lost connection is reported once, and its return', async () => {
+  const report = vi.fn((_word: RedisReport): undefined => undefined);
   const { connection } = await setupConnected({ report });
 
+  connection.emit('error', new Error('one reply failed'));
+  connection.isReady = false;
   connection.emit('error', new Error('SECRET'));
   connection.emit('error', new Error('again'));
+  connection.reconnect();
+  connection.destroy();
+  connection.emit('error', new Error('rejected by destroy'));
 
-  expect(report.mock.calls).toStrictEqual([[], []]);
+  expect(report.mock.calls).toStrictEqual([['lost'], ['restored']]);
 });
 
 test('CA-33 a pattern listener receives the channel too, and neither after a restored connection', async () => {
@@ -298,3 +295,27 @@ test('CA-14 CA-24 releasing a pattern subscription leaves the others of the patt
   expect(released).toStrictEqual([]);
   expect(kept).toStrictEqual(['2', undefined]);
 });
+
+test.each([
+  { release: 'fails', answer: () => Promise.reject(new Error('offline')) },
+  {
+    release: 'gets no answer',
+    answer: () => new Promise<void>(() => undefined),
+  },
+])(
+  'CA-14 a listener whose release $release is not called again',
+  async ({ answer }) => {
+    const { connection, subscriber } = await setupConnected();
+    const seen: unknown[] = [];
+    const release = await subscriber.subscribe('a', (message) =>
+      seen.push(message),
+    );
+    vi.spyOn(connection, 'unsubscribe').mockImplementation(answer);
+
+    release().catch(() => undefined);
+
+    connection.publish('a', 'late');
+    connection.reconnect();
+    expect(seen).toStrictEqual([]);
+  },
+);

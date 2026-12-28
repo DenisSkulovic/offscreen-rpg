@@ -43,7 +43,7 @@ flowchart LR
 
 Each checkout gets its own Compose project, ports and data, so several checkouts can run side by side. No Kubernetes is involved.
 
-The browser reaches the API through the Web dev server, which forwards the `/api` prefix to the API over checkout-local TLS ([`next.config.ts`](../../apps/web/next.config.ts)). In release the Gateway routes `/api` to the API, and Web forwards nothing.
+The browser reaches the API through the Web dev server, which forwards the `/api` prefix to the API over checkout-local TLS ([`next.config.ts`](../../apps/web/next.config.ts)). In release the Gateway routes `/api` to the API, and Web forwards nothing; what Web reads to show a signed-in person's page, it asks of the API inside the cluster.
 
 ## Release
 
@@ -68,6 +68,7 @@ flowchart LR
         end
     end
     Gateway --> Web & API
+    Web --> API
     API & Worker & Migrate & Repair --> PG
 ```
 

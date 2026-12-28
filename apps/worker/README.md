@@ -23,7 +23,7 @@ The question to Temporal needs read access to the namespace (its reader role) an
 stdout carries these fixed records, none holding an error's name, message, stack or cause:
 
 - Lifecycle: `worker starting`, `worker stopped`, `worker failed`.
-- Role diagnostics, at error level: `database connection error`, `redis error`, `redis connection error`, `agent_tracing_config_invalid`, `agent_tracing_span_rejected`, `agent_tracing_shutdown_failed`, `agent_tracing_start_failed`. Any other message from the role is written as `worker diagnostic`.
+- Role diagnostics, at error level: `database connection error`, `redis <commands|previews> connection <unreachable|rejected|silent|lost|restored>`, `agent_tracing_config_invalid`, `agent_tracing_span_rejected`, `agent_tracing_shutdown_failed`, `agent_tracing_start_failed`. Any other message from the role is written as `worker diagnostic`.
 - Units: `activity started`, `activity completed`, `activity cancelled` (info) and `activity failed` (error), written by the host for every Activity with `activity` (the Activity type), `role`, `system` (`temporal`), `source` (the task queue), `unitId` (Workflow ID, run ID and Activity ID), `attempt` and, at the end, `durationMs`. Severity follows only whether the Activity returned.
 - Storyteller attempts: `story attempt ended`, one record each time an attempt is published (info) or failed (warn), with the fields of [Story Play SP-224](../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry).
 

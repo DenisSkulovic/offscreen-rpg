@@ -13,11 +13,12 @@ export class ProcessRedisClient {
     if (url === undefined) {
       return undefined;
     }
-    const report = (): undefined => {
-      logger.warn('redis connection error');
-    };
-    const redis = createRedisClient(url, report);
-    void redis.connect().catch(report);
+    const redis = createRedisClient(url, (report) => {
+      const level = report === 'restored' ? 'info' : 'warn';
+      logger[level]({ report }, 'redis commands connection');
+    });
+    // Rejects only when the client is destroyed.
+    void redis.connect().catch(() => undefined);
     return redis;
   }
 
