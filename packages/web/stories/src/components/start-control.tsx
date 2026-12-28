@@ -1,5 +1,13 @@
+'use client';
+
 import type { UseQueryResult } from '@tanstack/react-query';
-import { ActionButton, ReadFailure } from '@offscreen/design-system';
+import {
+  ActionButton,
+  Alert,
+  AlertTitle,
+  ReadFailure,
+} from '@offscreen/design-system';
+import { useOnline } from '../hooks/use-online';
 
 interface StartControlProps {
   status: 'idle' | 'pending';
@@ -20,9 +28,19 @@ export function StartControl({
   ready,
   offer,
 }: StartControlProps) {
+  const online = useOnline();
   return (
     <div className="space-y-4">
-      {!ready &&
+      {!online && (
+        <Alert role="alert">
+          <AlertTitle>
+            There is no connection. What you wrote stays here. You can begin
+            when the connection is back.
+          </AlertTitle>
+        </Alert>
+      )}
+      {online &&
+        !ready &&
         (offer.isError ? (
           <ReadFailure
             title="A story cannot be started right now."
@@ -40,7 +58,7 @@ export function StartControl({
         pendingLabel="Starting your story."
         // Why a start did not go stands above the button (`start-problems.tsx`).
         failure={null}
-        disabled={blocked || !ready}
+        disabled={blocked || !ready || !online}
       >
         Begin
       </ActionButton>

@@ -169,6 +169,9 @@ export const startStateOptions = (ownerTag: string, clientKey: string) =>
     // A start moves while it is watched, and a failed read ends the watching (STW-82).
     staleTime: 0,
     retry: false,
+    // Without a connection it fails at once instead of waiting for one (STW-89).
+    networkMode: 'always',
+    refetchOnReconnect: true,
     refetchIntervalInBackground: false,
     refetchInterval: startPollDelay,
   });
