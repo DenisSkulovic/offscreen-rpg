@@ -396,16 +396,31 @@ const openssl = (args: readonly string[]): void => {
 };
 
 /**
- * Replaces the certificate of a checkout with its own leaf that ran out yesterday, and returns it.
- * `openssl req` takes no negative number of days; `openssl x509` does.
+ * Replaces the certificate of a checkout with its own leaf that ran out long ago, and returns it.
+ * Only `openssl ca` takes both dates in every version; newer ones refuse a negative number of days.
  */
 export function expireIdentity(root: string): string {
   const { runtime, cert, key } = identityPaths(root);
-  const request = join(runtime, 'expired.csr');
-  const extensions = join(runtime, 'expired.ext');
+  const work = join(runtime, 'expired');
+  const request = join(work, 'request.csr');
+  const settings = join(work, 'ca.cnf');
+  mkdirSync(work);
+  writeFileSync(join(work, 'issued'), '');
   writeFileSync(
-    extensions,
+    settings,
     [
+      '[ca]',
+      'default_ca=own',
+      '[own]',
+      `database=${join(work, 'issued')}`,
+      `new_certs_dir=${work}`,
+      'rand_serial=yes',
+      'default_md=sha256',
+      'policy=names',
+      'x509_extensions=leaf',
+      '[names]',
+      'commonName=supplied',
+      '[leaf]',
       'subjectAltName=IP:127.0.0.1',
       'basicConstraints=critical,CA:false',
       'keyUsage=critical,digitalSignature',
@@ -425,22 +440,25 @@ export function expireIdentity(root: string): string {
     request,
   ]);
   openssl([
-    'x509',
-    '-req',
+    'ca',
+    '-batch',
+    '-selfsign',
+    '-notext',
+    '-config',
+    settings,
+    '-keyfile',
+    key,
     '-in',
     request,
-    '-signkey',
-    key,
-    '-days',
-    '-1',
-    '-extfile',
-    extensions,
+    '-startdate',
+    '20200101000000Z',
+    '-enddate',
+    '20210101000000Z',
     '-out',
     cert,
   ]);
   chmodSync(key, 0o600);
   chmodSync(cert, 0o600);
-  rmSync(request);
-  rmSync(extensions);
+  rmSync(work, { recursive: true });
   return readFileSync(cert, 'utf8');
 }
