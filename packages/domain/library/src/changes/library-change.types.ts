@@ -4,6 +4,7 @@ import type {
   ManagerContext,
   pathViolation,
   ChangeIssue,
+  ChangeRefusalReason,
 } from '@offscreen/document-collections';
 import type { LiveDocument } from '../reading/library-reading.types.js';
 
@@ -91,7 +92,7 @@ export type EditionProblem =
       /** The index of the published entry. */
       readonly index: number;
       readonly part: 'title' | 'body' | 'path';
-      readonly reason: ChangeIssue['reason'];
+      readonly reason: ChangeRefusalReason;
     }
   /** A refusal that is of no entry's title, text or path: a limit of the batch among them. */
   | ({ readonly code: 'refused_edition' } & ChangeIssue);
