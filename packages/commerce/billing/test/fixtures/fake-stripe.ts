@@ -67,6 +67,8 @@ export class FakeStripe {
   private seq = 0;
   /** Checkout Sessions created from now on are live-mode ones, as a wrong key would make them. */
   liveSessions = false;
+  /** Each list of subscriptions is answered with an empty page that says more follow. */
+  emptyPages = false;
 
   /** An SDK client of this stand-in; no retries, so tests see each fault, unless a case asks. */
   client(limits: Stripe.StripeConfig = {}): Stripe {
@@ -422,6 +424,9 @@ export class FakeStripe {
       const from =
         (after ?? '') !== '' ? all.findIndex((s) => s.id === after) + 1 : 0;
       const to = from + Number(url.searchParams.get('limit') ?? 10);
+      if (this.emptyPages) {
+        return ok({ object: 'list', data: [], has_more: true });
+      }
       return ok({
         object: 'list',
         data: all.slice(from, to).map((s) => this.expand(s, url)),

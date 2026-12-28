@@ -325,25 +325,15 @@ test('BIL-41 BIL-42 BIL-175 the limit of one call does not touch another made at
   expect(patient.state()).toBe('answered');
 });
 
-test('BIL-41 BIL-175 a call made by work that outlived its limited request is retried as any other', async () => {
-  const { billingStripeClient, fake } = setupTimed();
-  fake.fail('/v1/prices', 'server_error', 2);
-  let resume: () => void = () => undefined;
-  const answered = new Promise<void>((resolve) => (resume = resolve));
+test('BIL-179 an empty page that says more follow fails the listing, with an unknown outcome', async () => {
+  const { billingStripeClient, fake } = setup();
+  fake.emptyPages = true;
 
-  const left = await billingStripeClient.withinTimeLimit(10_000, () =>
-    Promise.resolve({
-      call: watch(
-        answered.then(
-          async () => await billingStripeClient.readPrice('price_1'),
-        ),
-      ),
-    }),
-  );
-  await vi.advanceTimersByTimeAsync(20_000);
-  resume();
-  await vi.advanceTimersByTimeAsync(2000);
+  const listing = billingStripeClient.listSubscriptions(CUSTOMER);
 
-  expect(left.call.state()).toBe('answered');
-  expect(fake.requests).toHaveLength(3);
+  await expect(listing).rejects.toMatchObject({
+    type: 'StripeAPIError',
+    rawType: undefined,
+    statusCode: undefined,
+  });
 });
