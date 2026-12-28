@@ -37,6 +37,7 @@ export function CurrentStory({
   reading,
 }: CurrentStoryProps) {
   const { storyId, passage, continuation } = view;
+  const refused = refusedOption(view, command);
   return (
     <>
       <StoryNav>
@@ -50,8 +51,11 @@ export function CurrentStory({
         />
       </StoryNav>
       {passage && <Passage passage={passage} headingRef={headingRef} />}
-      <ChoiceList view={view} command={command} />
-      <StoryProgress command={command} connection={connection} />
+      <ChoiceList view={view} command={command} refused={refused} />
+      <StoryProgress
+        command={refused === null ? command : { ...command, notice: null }}
+        connection={connection}
+      />
       {continuation && (
         <ContinuationPanel step={continuation} command={command} />
       )}
@@ -79,4 +83,17 @@ export function CurrentStory({
       )}
     </>
   );
+}
+
+/** The option of the current passage whose press was refused; an unknown outcome is no refusal. */
+function refusedOption(
+  { passage }: StoryView,
+  { notice, pressed }: Command,
+): number | null {
+  return notice !== null &&
+    notice !== 'stillUnknown' &&
+    pressed?.kind === 'choose' &&
+    pressed.passage === passage?.number
+    ? pressed.option
+    : null;
 }
