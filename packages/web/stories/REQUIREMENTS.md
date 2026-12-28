@@ -109,7 +109,7 @@ Constrained by [beginning](../../../docs/product/experience/story-creation.md#be
 
 Presets, Storytellers and collections are each chosen in a window over the form.
 
-- **STW-45** Opening the preset or the storyteller window, viewing its items and closing it without Select, by its Close control or Escape, changes nothing in the form. (for STW-P4)
+- **STW-45** Opening the preset or the storyteller window, viewing its items and closing it without Select, by its Close control, Escape or a click beside it, changes nothing that the form has chosen or sends. (for STW-P4)
 - **STW-60** While what a window lists is loading, cannot be read or is empty, the window says which of these it is.
   What cannot be read can be read again there, and what was read before a failed refresh stays, with a notice. (for STW-P2)
 - **STW-59** Before Select replaces a person's own words, the window says so: a Story Prompt that is not a preset's, or an edited storyteller prompt by another Storyteller's. (for STW-P5)
@@ -122,9 +122,9 @@ Presets, Storytellers and collections are each chosen in a window over the form.
   Without it, another Storyteller would write than the one chosen, where the server now refuses the start. (for STW-P5)
 - **STW-46** The viewed Storyteller's instructions stand in a text area named Storyteller prompt, where they can be edited freely and set back to the Storyteller's own; Select takes the text as it stands.
   The window states the text's size against its bound, and Select is disabled while the text is blank or beyond it. (for STW-P4, STW-P5)
-- **STW-65** Edits to a Storyteller's prompt survive viewing another while the window is open, and opening it again shows the text chosen.
-  That Storyteller stays listed and viewable, though a later read drops it, while its edited text is the choice or that window is open.
-  Without the second, Select could take another one unnoticed. (for STW-P5)
+- **STW-65** An edit to a Storyteller's prompt is kept while New Story's form is, through viewing another, closing the window and choosing another, and the window shows it again.
+  That Storyteller stays listed and viewable though a later read drops it.
+  Without the last, Select could take another one unnoticed. (for STW-P5)
 - **STW-47** The start sends the storyteller prompt exactly as it stands, with the version of the profile that it was edited from, only when it differs from that version's own text; otherwise it sends none.
   Without the last, a story would count as edited though nobody edited anything. (for STW-P5)
 - **STW-44** Add collections opens a window that lists the participant's own collections and those shared with them, each attached or detached there at once, up to the number of references that Stories allows.
