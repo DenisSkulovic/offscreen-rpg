@@ -2,15 +2,17 @@
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import { EventRepository } from '../../src/events/event.repository.js';
 import { StripeEventService } from '../../src/events/stripe-event.service.js';
-import { MembershipService } from '../../src/membership/membership.service.js';
 import {
   AT,
   billing,
   CUSTOMER,
   inFlight,
   mapping,
+  moves,
   operationRow,
   PRICE,
+  synced,
+  ticket,
   USER,
 } from './facts.js';
 import { FakeStripe } from './fake-stripe.js';
@@ -107,7 +109,7 @@ export function makeReads(
 }
 
 /** The service over scripted facts and a Stripe whose next request to each `failing` path fails. */
-export function setup(
+export function arrange(
   facts: readonly ExpectedStatement[] = [],
   failing: readonly string[] = [],
   fake = new FakeStripe(),
@@ -121,17 +123,46 @@ export function setup(
   for (const path of failing) {
     fake.fail(path, 'server_error');
   }
+  const service = new StripeEventService(
+    db,
+    repository,
+    client,
+    projection,
+    checkout,
+  );
   return {
-    membershipService: new MembershipService(
+    /** What `MembershipService` is built of. */
+    parts: [
       projection,
       checkout,
-      new StripeEventService(db, repository, client, projection, checkout),
+      service,
       () => new Date(AT.getTime() + fake.requests.length * msPerRequest),
       { warn: (...entry: readonly unknown[]) => void warnings.push(entry) },
-    ),
+    ] as const,
     statements,
     warnings,
     requests: () =>
       fake.requests.map(({ method, path }) => `${method} ${path}`),
   };
+}
+
+/** A checkout that has just completed, and a Stripe that does not give its subscription. */
+export function completedCheckout(): Parameters<typeof arrange> {
+  const fake = new FakeStripe();
+  fake.sessions.set('cs_gone', { status: 'complete', subscription: 'sub_1' });
+  return [
+    [
+      { ...mapping(), times: 2 },
+      syncedAt(null),
+      inFlight(makeOpen()),
+      inFlight(),
+      { ...ticket, times: 2 },
+      synced,
+      found,
+      moves('succeeded'),
+      SUBSCRIPTIONS,
+    ],
+    ['/v1/subscriptions/'],
+    fake,
+  ];
 }

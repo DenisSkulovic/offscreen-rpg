@@ -29,14 +29,20 @@ import {
   makeReads,
   syncedAt,
   refused,
-  found,
-  setup,
+  arrange,
+  completedCheckout,
   SUBSCRIPTIONS,
   soldElsewhere,
 } from '../../test/fixtures/membership-cases.js';
+import { MembershipService } from './membership.service.js';
 
 const INSERT = /^insert into "billing_event".*on conflict do nothing/;
 const UPDATED = 'customer.subscription.updated';
+
+function setup(...facts: Parameters<typeof arrange>) {
+  const { parts, ...seen } = arrange(...facts);
+  return { membershipService: new MembershipService(...parts), ...seen };
+}
 
 test("BIL-21 BIL-98 BIL-169 the view is made of the account's own stored rows, without calling Stripe", async () => {
   const { membershipService, requests } = setup([
@@ -183,23 +189,7 @@ test('BIL-111 BIL-169 a checkout that cannot be settled after the subscriptions 
 });
 
 test('BIL-112 a payment whose subscription cannot be read after its checkout completed leaves the view unconfirmed', async () => {
-  const fake = new FakeStripe();
-  fake.sessions.set('cs_gone', { status: 'complete', subscription: 'sub_1' });
-  const { membershipService, warnings } = setup(
-    [
-      { ...mapping(), times: 2 },
-      syncedAt(null),
-      inFlight(makeOpen()),
-      inFlight(),
-      { ...ticket, times: 2 },
-      synced,
-      found,
-      moves('succeeded'),
-      SUBSCRIPTIONS,
-    ],
-    ['/v1/subscriptions/'],
-    fake,
-  );
+  const { membershipService, warnings } = setup(...completedCheckout());
 
   const view = await membershipService.refreshAccount(USER);
 
