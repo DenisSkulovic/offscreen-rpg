@@ -27,19 +27,19 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 
 ### Offers
 
-| Name                                                                                    | Kind     | Statements                       |
-| --------------------------------------------------------------------------------------- | -------- | -------------------------------- |
-| `.`: `createLibraryServices`                                                            | function | LIB-14                           |
-| `reading.listPage`, `reading.listLive`                                                  | methods  | LIB-4 to LIB-8                   |
-| `reading.readVersion`, `listVersions`, `findEditionVersions`                            | methods  | LIB-9, LIB-10, LIB-22            |
-| `reading.findDocument`, `reading.readText`                                              | methods  | LIB-11, LIB-12                   |
-| `reading.readChanges`                                                                   | method   | LIB-13                           |
-| `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41                 |
-| `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32                   |
-| `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36, LIB-49, LIB-50 |
-| `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13                    |
-| `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29                   |
-| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44                 |
+| Name                                                                                    | Kind     | Statements               |
+| --------------------------------------------------------------------------------------- | -------- | ------------------------ |
+| `.`: `createLibraryServices`                                                            | function | LIB-14                   |
+| `reading.listPage`, `reading.listLive`                                                  | methods  | LIB-4 to LIB-8           |
+| `reading.readVersion`, `listVersions`, `findEditionVersions`                            | methods  | LIB-9, LIB-10, LIB-22    |
+| `reading.findDocument`, `reading.readText`                                              | methods  | LIB-11, LIB-12           |
+| `reading.readChanges`                                                                   | method   | LIB-13                   |
+| `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41         |
+| `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32           |
+| `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36, LIB-49 |
+| `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13            |
+| `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29           |
+| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44         |
 
 ### Errors
 
@@ -104,10 +104,8 @@ None: the package reads no setting; what it reads arrives with each call.
 - **LIB-33** A check names, by list and place, a path published twice or removed twice, one both removed and published without an earlier path, a removal where no document is, and an expected path that would hold none. (for LIB-P5)
 - **LIB-49** A check names each move from a path without a document, of a document that another entry moves or the changes remove, and onto a document that they neither move nor remove. (for LIB-P5)
 - **LIB-34** A check names each path that [DC-17 or DC-86](../../platform/document-collections/REQUIREMENTS.md#documents-and-their-paths) refuses and, when every path is sound, one that would be both a document and the folder of another (DC-18). (for LIB-P5)
-- **LIB-35** A check names an entry whose text is that of another document, with that document, unless the changes remove it or give it another text: a rollover or a swap.
+- **LIB-35** A check names an entry whose text is that of another document, with that document, unless the changes remove it or give it another text: a move, a rollover or a swap.
   Without it, the Library fills with copies that later disagree. (for LIB-P5)
-- **LIB-50** A check names an entry without an earlier path, where no document would stay, whose text is that of a removed document, with that document.
-  Without it, a move told as a removal and a new document would lose the history. (for LIB-P5)
 - **LIB-36** Where a check finds no such problem and every entry has its text or an earlier path, it also names what Document Collections refuses in the edition a commit would make, a title or a limit of a batch among them (DC-85, DC-86). (for LIB-P5)
 - **LIB-37** A commit saves the changes as one edition of the Library, and answers its number. (for LIB-P5)
 - **LIB-38** In that edition an entry without an earlier path revises the document that stays at its path, or else creates a plain text document titled by the last part of the path, and a removed document is gone. (for LIB-P5)
@@ -161,7 +159,7 @@ Library is three services ([what this section is](../../../.agents/rules/service
 | ----------------------- | ----------------------------------------------------- | -------------------------------------- | ---------------- | ----------------------------------------------------------------------- |
 | `LibraryReadingService` | Reads a Library as it stood at an edition             | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46 | none             | Who may read, and which edition a reader is at                          |
 | `LibraryToolsService`   | Answers the Storyteller's four tools over a scope     | LIB-18 to LIB-24, LIB-26, LIB-45       | `LibraryReading` | Which editions are in the scope                                         |
-| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-50     | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
+| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49     | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
 
 `LibraryToolsService` has four constructor dependencies: `documents` lists for a model, `search` compares words, `reading` finds a document, reads a version of it and pages its history, and `snapshot` gives each call one state.
 
