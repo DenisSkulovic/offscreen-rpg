@@ -1,6 +1,6 @@
 # Stories home
 
-**Type:** experience specification. **Owns:** where a signed-in participant chooses which story to return to: the home view, their list of stories, drafts and stories still being started. **Does not own:** beginning a story ([story creation](story-creation.md)), reading a story ([reading and choosing](reading-and-choosing.md)), or returning after a break inside a story ([journal and return](journal-and-return.md)).
+**Type:** experience specification. **Owns:** where a signed-in participant chooses which story to return to: the home view, their list of stories, drafts, and stories without a first passage yet. **Does not own:** beginning a story ([story creation](story-creation.md)), reading a story ([reading and choosing](reading-and-choosing.md)), or returning after a break inside a story ([journal and return](journal-and-return.md)).
 
 ## Purpose
 
@@ -19,11 +19,13 @@ Opening Storyhand should feel like returning to a story ([vision](../foundations
 ### My stories
 
 - My stories lists the participant's stories by title, with the Storyteller profile that writes each where it has a name, and an explicit **Open** for each.
-- Drafts, stories still being started and playable stories are shown as distinct things:
+- Drafts, stories that are being set up or wait for their first passage, stories still being started and playable stories are shown as distinct things:
 
 | State         | Meaning                                                                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Draft         | An unfinished Story Prompt, kept for convenience. No passage has been written.                                                    |
+| Being set up  | The setup is being written or has failed, or what became of it is not yet known. No passage has been written. `(not built)`                       |
+| Set up        | The setup is ready, and the story waits for the participant to ask for the first passage. `(not built)`                                            |
 | Being started | The first passage has been requested and is being written, or whether it was written is not yet known. It is neither a draft nor a playable story. |
 | Playable      | The first passage has been published.                                                                                                              |
 | Ended         | The story has concluded. It can be opened and read, not continued.                                                                                 |
