@@ -2,13 +2,14 @@ import {
   createRedisClient,
   createSubscriber,
   type RedisClient,
+  type RedisReport,
 } from '@offscreen/cache';
 import type { Logger } from '@offscreen/observability';
 import { toNoticeChannel } from '@offscreen/story-play';
 
 type Subscriber = ReturnType<typeof createSubscriber>;
-type Stop = () => Promise<void>;
-type Receive = (subscriber: Subscriber) => Promise<Stop>;
+/** Subscribes on the connection; closing the connection ends what it subscribed. */
+type Receive = (subscriber: Subscriber) => Promise<unknown>;
 
 /**
  * The story hints and previews over Redis, all best effort (API-74, API-94): content-free hints on the
@@ -32,51 +33,65 @@ export class StoryHintsClient {
     );
   }
 
-  /** The hint subscriber, on its own connection; it connects in the background. */
-  openSubscriber() {
-    const report = (): undefined => {
-      this.logger.warn('redis connection error');
-    };
-    const subscriber = createSubscriber(this.redis, report);
-    const connected = subscriber.connect();
-    connected.catch(report);
-    return {
-      /** Without notices readers recover by the recheck. */
-      receive: (receive: Receive): Promise<Stop | undefined> =>
-        connected
-          .then(() => receive(subscriber))
-          .catch(() => {
-            this.logger.warn('story notices unavailable');
-            return undefined;
-          }),
+  /** The hint subscriber, on its own connection. Without notices readers recover by the recheck. */
+  openSubscriber(receive: Receive) {
+    const subscriber = createSubscriber(
+      this.redis,
+      this.toReporter('redis story notices connection'),
+    );
+    return this.subscribeInBackground(subscriber, receive, {
+      failure: 'story notices unavailable',
       close: () => {
         subscriber.close();
       },
-    };
+    });
   }
 
-  /** Receives previews on their own connection; any failure leaves the API running. */
-  async receivePreviews(
-    url: string,
-    receive: Receive,
-  ): Promise<Stop | undefined> {
-    const report = (): undefined => {
-      this.logger.warn('preview connection error');
-    };
-    const client = createRedisClient(url, report);
-    try {
-      const subscriber = createSubscriber(client, report);
-      await subscriber.connect();
-      const stop = await receive(subscriber);
-      return async () => {
-        await stop();
+  /** Receives previews on a connection of their own; any failure leaves the API running. */
+  receivePreviews(url: string, receive: Receive) {
+    // Only the template of the subscriber's connection: it never connects, so it reports nothing.
+    const client = createRedisClient(url, () => undefined);
+    const subscriber = createSubscriber(
+      client,
+      this.toReporter('redis previews connection'),
+    );
+    return this.subscribeInBackground(subscriber, receive, {
+      failure: 'story previews unavailable',
+      close: () => {
         subscriber.close();
         client.destroy();
-      };
-    } catch {
-      report();
-      client.destroy();
-      return undefined;
-    }
+      },
+    });
+  }
+
+  /** Neither the start nor the close that is returned waits for Redis (API-96). */
+  private subscribeInBackground(
+    subscriber: Subscriber,
+    receive: Receive,
+    end: Readonly<{ failure: string; close: () => void }>,
+  ) {
+    let closed = false;
+    const close = (): void => {
+      closed = true;
+      end.close();
+    };
+    subscriber
+      .connect()
+      .then(() => receive(subscriber))
+      .catch(() => {
+        if (!closed) {
+          this.logger.warn(end.failure);
+          close();
+        }
+      });
+    return { close };
+  }
+
+  /** One record for each report of a connection (API-105). */
+  private toReporter(connection: string) {
+    return (report: RedisReport): undefined => {
+      const level = report === 'restored' ? 'info' : 'warn';
+      this.logger[level]({ report }, connection);
+    };
   }
 }

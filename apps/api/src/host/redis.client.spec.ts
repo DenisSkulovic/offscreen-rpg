@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import type { RedisClient } from '@offscreen/cache';
 import type { Logger } from '@offscreen/observability';
 import {
   redisPrototype,
@@ -16,29 +15,27 @@ test('API-29 without REDIS_URL there is no client', () => {
   );
 });
 
-test('API-29 API-94 the client connects in the background and reports a failure with fixed text', async () => {
-  let fail: (error: Error) => void = () => undefined;
+test('API-29 API-94 API-105 the client connects in the background and each report of it is one record', async () => {
   const connect = vi
     .spyOn(redisPrototype('connect'), 'connect')
-    .mockImplementation(
-      () =>
-        new Promise<RedisClient>((_resolve, reject) => {
-          fail = reject;
-        }),
-    );
-  const warnings: unknown[][] = [];
+    .mockImplementation(() => Promise.reject(new Error('ended')));
+  const records: unknown[][] = [];
   const logger = stub<Logger>({
-    warn: (...record: unknown[]) => void warnings.push(record),
+    warn: (...record: unknown[]) => void records.push(['warn', ...record]),
+    info: (...record: unknown[]) => void records.push(['info', ...record]),
   });
   const redis = new ProcessRedisClient().open('redis://127.0.0.1:1', logger);
   assert.ok(redis);
   assert.equal(connect.mock.calls.length, 1);
+  vi.spyOn(redis, 'isOpen', 'get').mockImplementation(() => true);
   redis.emit('error', new Error('SECRET-CANARY'));
-  fail(new Error('SECRET-CANARY'));
+  redis.emit('error', new Error('SECRET-CANARY'));
+  redis.emit('ready');
+  redis.emit('end');
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(warnings, [
-    ['redis connection error'],
-    ['redis connection error'],
+  assert.deepEqual(records, [
+    ['warn', { report: 'unreachable' }, 'redis commands connection'],
+    ['info', { report: 'restored' }, 'redis commands connection'],
   ]);
 });
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import type { RedisSubscriber } from '@offscreen/cache';
+import type { RedisClient, RedisSubscriber } from '@offscreen/cache';
 import type { Logger } from '@offscreen/observability';
 import {
   answerDuplicate,
@@ -13,7 +13,8 @@ import { StoryHintsClient } from './story-hints.client.js';
 
 function logger() {
   const lines: unknown[] = [];
-  const record = (message: unknown) => void lines.push(message);
+  const record = (...written: unknown[]) =>
+    void lines.push(written.length === 1 ? written[0] : written);
   return {
     lines,
     logger: stub<Logger>({ info: record, warn: record, error: record }),
@@ -33,48 +34,62 @@ test('SP-180 a hint is content-free, and its failure is logged and fails nothing
   assert.deepEqual(lines, ['story notice not sent']);
 });
 
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Lets an error event of a connection be an outage: open, and not ready. */
+function fail(connection: RedisClient): void {
+  vi.spyOn(connection, 'isOpen', 'get').mockImplementation(() => true);
+  connection.emit('error', new Error('SECRET-CANARY'));
+}
+
 test('API-83 notices are received on their own connection, which close ends', async () => {
   const { redis, done } = redisWithSubscriber();
   const { lines, logger: log } = logger();
-  const subscriber = new StoryHintsClient(redis, log).openSubscriber();
-  const stop = () => Promise.resolve();
-  const received = await subscriber.receive((notices: RedisSubscriber) => {
-    assert.ok(notices);
-    done.push('receiving');
-    return Promise.resolve(stop);
-  });
-  assert.equal(received, stop);
+  const subscriber = new StoryHintsClient(redis, log).openSubscriber(
+    (notices: RedisSubscriber) => {
+      assert.ok(notices);
+      done.push('receiving');
+      return Promise.resolve();
+    },
+  );
+  await turn();
   subscriber.close();
   assert.deepEqual(done, ['connected', 'receiving', 'destroyed']);
   assert.deepEqual(lines, []);
 });
 
-test('API-94 a subscriber that cannot connect or receive is reported and never rejects', async () => {
-  for (const failing of ['connect', 'receive']) {
-    const fail = () => Promise.reject(new Error('SECRET-CANARY'));
-    const { redis, connection } = redisWithSubscriber(
-      failing === 'connect' ? { connect: fail } : {},
+test('API-96 close ends the notices of a Redis that has not answered, without waiting and without a record', () => {
+  const never = () => new Promise<void>(() => undefined);
+  const { redis, done } = redisWithSubscriber({ connect: never });
+  const { lines, logger: log } = logger();
+  new StoryHintsClient(redis, log).openSubscriber(never).close();
+  assert.deepEqual(done, ['destroyed']);
+  assert.deepEqual(lines, []);
+});
+
+test.each([
+  { failing: 'connect', done: ['destroyed'] },
+  { failing: 'receive', done: ['connected', 'destroyed'] },
+])(
+  'API-94 API-105 a subscriber that cannot $failing is recorded, ended and never rejects, and its report names the connection',
+  async ({ failing, done: expected }) => {
+    const reject = () => Promise.reject(new Error('SECRET-CANARY'));
+    const { redis, connection, done } = redisWithSubscriber(
+      failing === 'connect' ? { connect: reject } : {},
     );
     const { lines, logger: log } = logger();
-    const subscriber = new StoryHintsClient(redis, log).openSubscriber();
-    const received = await subscriber.receive(
-      failing === 'receive'
-        ? fail
-        : () => Promise.resolve(() => Promise.resolve()),
+    new StoryHintsClient(redis, log).openSubscriber(
+      failing === 'receive' ? reject : () => Promise.resolve(),
     );
-    assert.equal(received, undefined, failing);
-    connection.emit('error', new Error('SECRET-CANARY'));
-    assert.deepEqual(
-      lines,
-      [
-        ...(failing === 'connect' ? ['redis connection error'] : []),
-        'story notices unavailable',
-        'redis connection error',
-      ],
-      failing,
-    );
-  }
-});
+    await turn();
+    fail(connection);
+    assert.deepEqual(done, expected);
+    assert.deepEqual(lines, [
+      'story notices unavailable',
+      [{ report: 'unreachable' }, 'redis story notices connection'],
+    ]);
+  },
+);
 
 /** The preview client is made inside: its subscriber connection and its end are answered here. */
 function previewWire(connect?: () => Promise<void>) {
@@ -86,41 +101,44 @@ function previewWire(connect?: () => Promise<void>) {
   return wire;
 }
 
-test('API-74 previews are received on a client of their own, ended after what receives them', async () => {
+const PREVIEWS = 'redis://preview:x@127.0.0.1:1';
+
+test('API-74 API-105 previews are received on a client of their own, which close ends with them', async () => {
   const { done, connection } = previewWire();
   const { lines, logger: log } = logger();
-  const stop = await new StoryHintsClient(
+  const previews = new StoryHintsClient(
     unconnectedRedis(),
     log,
-  ).receivePreviews('redis://preview:x@127.0.0.1:1', () =>
-    Promise.resolve(() => {
-      done.push('stopped');
-      return Promise.resolve();
-    }),
-  );
-  connection.emit('error', new Error('SECRET-CANARY'));
-  await stop?.();
+  ).receivePreviews(PREVIEWS, () => {
+    done.push('receiving');
+    return Promise.resolve();
+  });
+  await turn();
+  fail(connection);
+  previews.close();
   assert.deepEqual(done, [
     'connected',
-    'stopped',
+    'receiving',
     'destroyed',
     'client destroyed',
   ]);
-  assert.deepEqual(lines, ['preview connection error']);
+  assert.deepEqual(lines, [
+    [{ report: 'unreachable' }, 'redis previews connection'],
+  ]);
 });
 
-test('API-94 a failing preview connection is reported, ended and never rejects', async () => {
+test('API-94 a failing preview connection is recorded, ended and never rejects', async () => {
   const { done } = previewWire(() =>
     Promise.reject(new Error('SECRET-CANARY')),
   );
   const { lines, logger: log } = logger();
-  const stop = await new StoryHintsClient(
-    unconnectedRedis(),
-    log,
-  ).receivePreviews('redis://preview:x@127.0.0.1:1', () =>
-    Promise.reject(new Error('not reached')),
+  const hints = new StoryHintsClient(unconnectedRedis(), log);
+  assert.ok(
+    hints.receivePreviews(PREVIEWS, () =>
+      Promise.reject(new Error('not reached')),
+    ),
   );
-  assert.equal(stop, undefined);
-  assert.deepEqual(done, ['client destroyed']);
-  assert.deepEqual(lines, ['preview connection error']);
+  await turn();
+  assert.deepEqual(done, ['destroyed', 'client destroyed']);
+  assert.deepEqual(lines, ['story previews unavailable']);
 });

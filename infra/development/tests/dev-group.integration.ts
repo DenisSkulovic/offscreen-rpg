@@ -309,6 +309,49 @@ test('OBG-37 an attempt record with an undeclared key is dropped', async () => {
   );
 });
 
+test.each(['commands', 'story notices', 'previews'])(
+  'OBG-37 the report of the API’s %s connection to Redis is admitted',
+  async (connection) => {
+    await group.arrived(
+      `{service_name="game-api"} |= "redis ${connection} connection" | report="${api}"`,
+    );
+  },
+);
+
+test.each(
+  ['commands', 'previews'].flatMap((connection) =>
+    ['unreachable', 'rejected', 'silent', 'lost', 'restored'].map(
+      (word) => `redis ${connection} connection ${word}`,
+    ),
+  ),
+)('OBG-37 the Worker’s record is admitted: %s', async (message) => {
+  await group.arrived(`{service_name="game-worker"} |= "${message}"`);
+});
+
+test.each([
+  [
+    'an undeclared key beside an API report',
+    () => `{service_name="game-api"} | report="${api}-extra-key"`,
+  ],
+  [
+    'an undeclared key beside a Worker report',
+    () => '{service_name="game-worker"} | undeclaredField="redis"',
+  ],
+  [
+    'a word no report has, and the replaced messages',
+    () =>
+      '{service_name=~"game-api|game-worker"} |~ "connection flapping|redis error|redis connection error"',
+  ],
+])(
+  'OBG-4 what is undeclared of a Redis record is dropped: %s',
+  async (_, undeclared) => {
+    // Records sent after it are there, so it had its time.
+    await group.arrived(`{service_name="game-worker"} | storyId="${worker}"`);
+    await group.arrived(`{service_name="game-api"} | requestId="${api}"`);
+    assert.deepEqual(await group.logs(undeclared()), []);
+  },
+);
+
 test.each(['game-api', 'game-worker'])(
   'OBG-37 the Model Execution records of %s are admitted with their fields',
   async (service) => {

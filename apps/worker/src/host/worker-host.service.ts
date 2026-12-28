@@ -18,6 +18,7 @@ import type {
 import {
   attemptEndLevel,
   isExportedScope,
+  roleDiagnosticLevel,
   roleDiagnosticMessage,
 } from './worker-record.rules.js';
 
@@ -131,7 +132,7 @@ export class WorkerHostService {
 
   private roleLog(logger: Logger): RoleLog {
     return (message) => {
-      logger.error(roleDiagnosticMessage(message));
+      logger[roleDiagnosticLevel(message)](roleDiagnosticMessage(message));
     };
   }
 
