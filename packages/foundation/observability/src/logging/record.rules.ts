@@ -14,8 +14,15 @@ interface Room {
  */
 const MAX_RECORD_CHARS = 8192;
 const MAX_TEXT_CHARS = 4096;
+/** Of the record's characters, those kept for short texts, and what counts as one (OBS-67). */
+const SHORT_ROOM_CHARS = 2048;
+const SHORT_TEXT_CHARS = 64;
 const MAX_VALUES = 128;
 const MAX_DEPTH = 5;
+
+/** A child logger's fields that pino-http's serializers read themselves. */
+const SERIALIZED_FIELDS: ReadonlySet<string> = new Set(['req', 'res']);
+const NO_FIELDS: ReadonlySet<string> = new Set();
 
 const CUT = '[cut]';
 const UNREADABLE = '[unreadable]';
@@ -31,34 +38,38 @@ const CODE = /^[\w.-]{1,64}$/;
 export function toWritableArguments(args: readonly unknown[]): unknown[] {
   const room = openRoom();
   const [first, ...rest] = args;
-  const message = rest.map((value) => toWritableArgument(value, room));
-  if (isError(first)) {
-    return [{ err: toWritable(first, room, 0) }, ...message];
+  if (typeof first !== 'object' || first === null) {
+    return args.map((value) => toWritableArgument(value, room));
   }
+  const message = rest.map((value) => toWritableArgument(value, room));
   // An object stays an object: a mark in its place would pass for the message.
-  return typeof first === 'object' && first !== null
-    ? [toFields(first, room), ...message]
-    : [toWritableArgument(first, room), ...message];
+  return [
+    isError(first)
+      ? { err: toWritable(first, room, 0) }
+      : toFields(first, room),
+    ...message,
+  ];
 }
 
-/**
- * The fields that a child logger is given, with each error among them summarized. They are not read
- * deeper: a library binds its whole request there for a serializer to read.
- */
+/** The fields that a child logger adds to each of its records, read as those of a log call. */
 export function toWritableFields(fields: object): object {
-  return Object.fromEntries(
-    Object.entries(fields).map(([key, value]: [string, unknown]) => [
-      key,
-      isError(value) ? summarizeError(value) : value,
-    ]),
-  );
+  try {
+    return readEntries(fields, openRoom(), 0, SERIALIZED_FIELDS);
+  } catch {
+    return { fields: UNREADABLE };
+  }
 }
 
 function openRoom(): Room {
-  let chars = MAX_RECORD_CHARS;
+  let chars = MAX_RECORD_CHARS - SHORT_ROOM_CHARS;
+  let shortChars = SHORT_ROOM_CHARS;
   let values = MAX_VALUES;
   return {
     takeText(wanted) {
+      if (wanted <= SHORT_TEXT_CHARS && wanted <= shortChars) {
+        shortChars -= wanted;
+        return wanted;
+      }
       const length = Math.min(wanted, MAX_TEXT_CHARS, chars);
       chars -= length;
       return length;
@@ -71,18 +82,20 @@ function openRoom(): Room {
   };
 }
 
-function toFields(fields: object, room: Room): Record<string, unknown> {
+function toFields(fields: object, room: Room): object {
   const written = toWritable(fields, room, 0);
   return typeof written === 'object' && written !== null
-    ? Object.fromEntries(Object.entries(written))
+    ? written
     : { fields: written };
 }
 
 /** An absent argument stays absent: Pino tells a missing message from a written one. */
 function toWritableArgument(value: unknown, room: Room): unknown {
-  return value === undefined
-    ? undefined
-    : (toWritable(value, room, 0) ?? UNWRITABLE);
+  if (value === undefined) {
+    return undefined;
+  }
+  const written = toWritable(value, room, 0);
+  return written === undefined ? UNWRITABLE : written;
 }
 
 /** One value as JSON data, or `undefined` for what JSON leaves out. */
@@ -130,12 +143,14 @@ function readObject(value: object, room: Room, depth: number): unknown {
 
 function readContent(value: object, room: Room, depth: number): unknown {
   const toJson: unknown = Reflect.get(value, 'toJSON');
-  if (typeof toJson === 'function') {
-    return toWritable(Reflect.apply(toJson, value, []), room, depth + 1);
+  const json: unknown =
+    typeof toJson === 'function' ? Reflect.apply(toJson, value, []) : value;
+  if (json !== value) {
+    return toWritable(json, room, depth + 1);
   }
   return Array.isArray(value)
     ? readItems(value, room, depth)
-    : readEntries(value, room, depth);
+    : readEntries(value, room, depth, NO_FIELDS);
 }
 
 function readItems(
@@ -154,7 +169,13 @@ function readItems(
   return written;
 }
 
-function readEntries(value: object, room: Room, depth: number): object {
+/** `raw` names the fields that are handed on as they are, unless they are errors or plain values. */
+function readEntries(
+  value: object,
+  room: Room,
+  depth: number,
+  raw: ReadonlySet<string>,
+): object {
   const written: [string, unknown][] = [];
   for (const key of Object.keys(value)) {
     if (!room.takeValue()) {
@@ -162,10 +183,21 @@ function readEntries(value: object, room: Room, depth: number): object {
       break;
     }
     const name = cutText(key, room);
-    written.push([name, toWritable(readProperty(value, key), room, depth + 1)]);
+    const field = readProperty(value, key);
+    written.push([
+      name,
+      raw.has(key) && isHandedOn(field)
+        ? field
+        : toWritable(field, room, depth + 1),
+    ]);
   }
   // Not an assignment by key: a field may be named `__proto__`.
   return Object.fromEntries(written);
+}
+
+/** A serializer reads an object; an error or a plain value is converted as any other. */
+function isHandedOn(field: unknown): boolean {
+  return typeof field === 'object' && !isError(field);
 }
 
 /** One field that cannot be read costs that field only. */

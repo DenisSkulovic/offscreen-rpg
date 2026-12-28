@@ -65,20 +65,25 @@ function writeFailure(logger: Logger, method: (message: string) => void): void {
   }
 }
 
-/** Pino writes a child's fields without the hook. Every child inherits this one. */
+/** Pino writes a child's fields without the hook. Every child inherits these two. */
 function guardChildFields(logger: Logger): void {
-  const child: unknown = Reflect.get(logger, 'child');
-  if (typeof child === 'function') {
-    Reflect.set(
-      logger,
-      'child',
-      function (this: Logger, fields: object, options?: object): unknown {
-        const made: unknown = Reflect.apply(child, this, [
-          toWritableFields(fields),
-          options,
-        ]);
-        return made;
-      },
-    );
+  for (const name of ['child', 'setBindings']) {
+    const native: unknown = Reflect.get(logger, name);
+    if (typeof native === 'function') {
+      Reflect.set(
+        logger,
+        name,
+        function (this: Logger, fields: unknown, ...rest: unknown[]): unknown {
+          const made: unknown = Reflect.apply(native, this, [
+            // Pino refuses a child without fields in its own words.
+            typeof fields === 'object' && fields !== null
+              ? toWritableFields(fields)
+              : fields,
+            ...rest,
+          ]);
+          return made;
+        },
+      );
+    }
   }
 }
