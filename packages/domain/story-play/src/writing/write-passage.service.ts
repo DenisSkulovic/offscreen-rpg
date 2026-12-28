@@ -9,7 +9,7 @@ import type { AttemptExecution } from '../attempts/attempt.types.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { CallTally } from '../story/attempt-end.types.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
-import type { Mode } from '../story/story-play.types.js';
+import type { Finished, Mode } from '../story/story-play.types.js';
 import type { BriefedToolContext } from '../tools/story-tool.types.js';
 import { AttemptTraceState, type RunEnd } from './attempt-trace.state.js';
 import type { BriefingService } from './briefing/briefing.service.js';
@@ -23,7 +23,7 @@ import type { FinishedTurn, PreparedTurn } from './turn/turn.types.js';
 const TOOL_VERSION = '1.0.0';
 
 export type AttemptEnd =
-  | { readonly state: 'published'; readonly passage: number }
+  | ({ readonly state: 'published' } & Finished)
   | { readonly state: 'failed' }
   /** Not ended here: another execution owns the attempt, or recovery finishes it. */
   | { readonly state: 'left'; readonly reason: string };
@@ -198,7 +198,7 @@ export class WritePassageService {
     );
     const { foundEnded } = publication;
     if (publication.state === 'published') {
-      const end = { state: 'published', passage: publication.passage } as const;
+      const { foundEnded: _, ...end } = publication;
       return { end, outcome: 'published', foundEnded };
     }
     const reason = `publication ${publication.state}`;

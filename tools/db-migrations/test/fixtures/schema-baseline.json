@@ -1,6 +1,6 @@
 {
-  "id": "e466eb9e-7bbe-4a7a-9278-a5c87223bab9",
-  "prevId": "07fe84bb-c684-4e9e-ac33-e045e6adaec2",
+  "id": "1b552c2b-a9a6-460f-be57-a4ee75dfbc31",
+  "prevId": "c38356d5-3815-4b35-aeb6-c7848189be08",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3864,6 +3864,85 @@
       },
       "isRLSEnabled": false
     },
+    "public.story_setup": {
+      "name": "story_setup",
+      "schema": "",
+      "columns": {
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "library_edition": {
+          "name": "library_edition",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at_hand": {
+          "name": "at_hand",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kept_for_revision": {
+          "name": "kept_for_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "story_setup_step_fkey": {
+          "name": "story_setup_step_fkey",
+          "tableFrom": "story_setup",
+          "tableTo": "story_step",
+          "columnsFrom": ["story_id", "number"],
+          "columnsTo": ["story_id", "setup_number"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "story_setup_kept_for_revision_fkey": {
+          "name": "story_setup_kept_for_revision_fkey",
+          "tableFrom": "story_setup",
+          "tableTo": "story_configuration",
+          "columnsFrom": ["story_id", "kept_for_revision"],
+          "columnsTo": ["story_id", "revision"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "story_setup_pkey": {
+          "name": "story_setup_pkey",
+          "columns": ["story_id", "number"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_setup_at_hand_check": {
+          "name": "story_setup_at_hand_check",
+          "value": "jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= 20"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.story_step": {
       "name": "story_step",
       "schema": "",
@@ -3892,6 +3971,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "setup_number": {
+          "name": "setup_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "configuration_revision": {
           "name": "configuration_revision",
           "type": "integer",
@@ -3918,7 +4003,57 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "story_step_story_id_base_setup_number_idx": {
+          "name": "story_step_story_id_base_setup_number_idx",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "base",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "setup_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "story_step_story_id_base_key": {
+          "name": "story_step_story_id_base_key",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "base",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "kind <> 'setup'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "story_step_story_id_fkey": {
           "name": "story_step_story_id_fkey",
@@ -3955,10 +4090,10 @@
           "nullsNotDistinct": false,
           "columns": ["story_id", "id"]
         },
-        "story_step_story_id_base_key": {
-          "name": "story_step_story_id_base_key",
+        "story_step_story_id_setup_number_key": {
+          "name": "story_step_story_id_setup_number_key",
           "nullsNotDistinct": false,
-          "columns": ["story_id", "base"]
+          "columns": ["story_id", "setup_number"]
         },
         "story_step_story_id_published_passage_key": {
           "name": "story_step_story_id_published_passage_key",
@@ -3970,15 +4105,23 @@
       "checkConstraints": {
         "story_step_kind_check": {
           "name": "story_step_kind_check",
-          "value": "kind in ('opening', 'continuation')"
+          "value": "kind in ('setup', 'opening', 'continuation')"
         },
         "story_step_base_check": {
           "name": "story_step_base_check",
           "value": "base >= 0"
         },
-        "story_step_opening_base_check": {
-          "name": "story_step_opening_base_check",
-          "value": "(kind = 'opening') = (base = 0)"
+        "story_step_kind_base_check": {
+          "name": "story_step_kind_base_check",
+          "value": "(kind = 'continuation') = (base > 0)"
+        },
+        "story_step_setup_number_check": {
+          "name": "story_step_setup_number_check",
+          "value": "(kind = 'setup') = (setup_number is not null) and setup_number >= 1"
+        },
+        "story_step_setup_passage_check": {
+          "name": "story_step_setup_passage_check",
+          "value": "kind <> 'setup' or published_passage is null"
         }
       },
       "isRLSEnabled": false

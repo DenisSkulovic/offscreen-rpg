@@ -61,6 +61,7 @@ export {
   storyChoice,
   storySetting,
   storyStep,
+  storySetup,
   storyAttempt,
   storyWorkspaceRevision,
   storyInspectionAudit,

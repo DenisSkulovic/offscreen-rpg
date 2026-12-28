@@ -22,7 +22,8 @@ import {
   type StepKind,
 } from '../story/story-play.types.js';
 import { readsById } from '../story/stored-text.rules.js';
-import { pinnedCaptureSchema } from '../story/stored.schema.js';
+import { pinnedCaptureSchema, stepKindSchema } from '../story/stored.schema.js';
+import { finishOf } from '../story/step-finish.rules.js';
 import type { StoryReadingRepository } from './story-reading.repository.js';
 import {
   isWriting,
@@ -169,16 +170,22 @@ export class StoryReadingService {
     storyId: string,
     mode: Mode,
   ): Promise<StepState | null> {
-    const pending = await this.records.findPendingStep(tx, storyId);
-    if (pending === undefined) {
+    const latest = await this.records.findLatestStep(tx, storyId);
+    if (latest === undefined || finishOf(latest.step, latest.setup)) {
       return null;
     }
+    const pending = latest.step;
     const attempt = await this.records.findLatestAttempt(tx, pending.id);
     if (attempt === undefined) {
       return null;
     }
-    const kind = pending.kind === 'opening' ? 'opening' : 'continuation';
-    return (await this.readStepState(tx, { kind, mode }, attempt)) ?? null;
+    return (
+      (await this.readStepState(
+        tx,
+        { kind: stepKindSchema.parse(pending.kind), mode },
+        attempt,
+      )) ?? null
+    );
   }
 
   private async readStepState(

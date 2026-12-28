@@ -26,6 +26,7 @@ import {
   toStepKind,
   wasSealedBy,
 } from './attempt.rules.js';
+import { finishOf } from '../story/step-finish.rules.js';
 import type {
   AttemptDescription,
   AttemptExecution,
@@ -331,7 +332,8 @@ export class AttemptService {
       return { outcome: { state: 'refused' }, storyId };
     }
 
-    const settled = settledOutcome(row.attempt, row.step, execution);
+    const finished = finishOf(row.step, row.setup);
+    const settled = settledOutcome(row.attempt, finished, execution);
     if (settled !== undefined) {
       return { outcome: settled, storyId };
     }

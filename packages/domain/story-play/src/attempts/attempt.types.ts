@@ -1,7 +1,7 @@
 import type { Tx } from '@offscreen/db';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
-import type { Mode, StepKind } from '../story/story-play.types.js';
+import type { Finished, Mode, StepKind } from '../story/story-play.types.js';
 import type {
   storyAttempt,
   storyStep,
@@ -24,8 +24,11 @@ export interface StepRow {
   readonly step: typeof storyStep.$inferSelect;
 }
 
+/** With the number of the step's published setup, null while there is none. */
+export type LockedStepRow = StepRow & { readonly setup: number | null };
+
 export type PublishOutcome = (
-  | { readonly state: 'published'; readonly passage: number }
+  | ({ readonly state: 'published' } & Finished)
   | { readonly state: 'fenced' }
   | { readonly state: 'cancelled' }
   | { readonly state: 'refused' }

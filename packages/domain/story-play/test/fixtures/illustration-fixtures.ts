@@ -45,6 +45,7 @@ const BACKGROUND: Extra = [
   { statement: 'UPDATE stored_text SET payload = NULL', values: [STORY] },
   { statement: /^update story_attempt set .*story_id = \$1/, values: [STORY] },
   { statement: /^update story_passage set /, values: [STORY] },
+  { statement: /^update story_setup set /, values: [STORY] },
   { statement: /^update story_step set /, values: [STORY] },
   { statement: /update story_workspace_revision /, values: [STORY] },
 ];

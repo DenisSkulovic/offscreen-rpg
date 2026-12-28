@@ -8,6 +8,7 @@ import { STORY } from '../../test/fixtures/illustration-fixtures.js';
 
 const TABLES = [
   'story_passage',
+  'story_setup',
   'story_step',
   'story_workspace_revision',
   'story_attempt',

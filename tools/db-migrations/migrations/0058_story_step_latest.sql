@@ -1,0 +1,1 @@
+CREATE INDEX "story_step_story_id_base_setup_number_idx" ON "story_step" USING btree ("story_id","base","setup_number");

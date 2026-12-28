@@ -2,6 +2,7 @@ import { FileNotFoundError } from '@offscreen/agents/composition';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
+import { finishOf } from '../../../story/step-finish.rules.js';
 import { StoryErased } from '../../../story/story-play.errors.js';
 import type { TurnRecordService } from '@offscreen/agents/persistence';
 import { WorkspaceRefusal } from './workspace.errors.js';
@@ -87,7 +88,10 @@ export class WorkspaceService {
         throw new StoryErased(storyId);
       }
       const step = await this.records.lockStep(tx, stepId);
-      if (step?.published !== null) {
+      if (
+        step === undefined ||
+        finishOf({ publishedPassage: step.published }, step.setup) !== undefined
+      ) {
         throw new WorkspaceRefusal('workspace-closed');
       }
       const files = await this.records.listLive(stepId, tx);

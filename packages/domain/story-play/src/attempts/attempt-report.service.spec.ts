@@ -24,7 +24,7 @@ import {
 } from '../../test/fixtures/illustration-fixtures.js';
 
 /** The service over one ended attempt of a step of this kind, and its operation. */
-function serviceOver(kind: 'opening' | 'choice', unreadable = false) {
+function serviceOver(kind: 'opening' | 'continuation', unreadable = false) {
   // A joined row answers by column name: the two tables share `id`, which is the attempt's.
   const row = {
     ...rowOf(storyStep, { kind }),
@@ -64,7 +64,7 @@ function serviceOver(kind: 'opening' | 'choice', unreadable = false) {
 }
 
 it('SP-224 a published continuation reports its kind and no reason', async () => {
-  const { service, reports } = serviceOver('choice');
+  const { service, reports } = serviceOver('continuation');
   await service.report(ATTEMPT, { outcome: 'published' });
   assert.equal(reports[0]?.stepKind, 'continuation');
   assert.ok(reports.every((report) => !('reason' in report)));

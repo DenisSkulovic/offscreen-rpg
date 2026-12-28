@@ -33,6 +33,11 @@ it('SP-122 the modes a deployment offers are those it has a route for', () => {
   assert.equal(derivePolicy({}).opening.live.cap, '0');
 });
 
+it('SP-31 a setup has the cap and work limits of an opening', () => {
+  const { setup, opening } = derivePolicy(routes);
+  assert.deepEqual(setup, opening);
+});
+
 it('SP-122, SP-36: a mode not configured is not offered and a maximum below the cap is refused', () => {
   const { settings } = admissionOver(serverOf({}).db);
   const { cap } = settings.policy.continuation.scripted;
