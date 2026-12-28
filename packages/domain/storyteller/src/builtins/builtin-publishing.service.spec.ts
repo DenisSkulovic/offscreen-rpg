@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { skillBlob, skillVersion } from '@offscreen/agents/db';
+import { createSkillService } from '@offscreen/agents/skills';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import {
   builtin,
@@ -7,16 +9,12 @@ import {
 } from '../../test/fixtures/builtin-content.js';
 import { must } from '../../test/fixtures/must.js';
 import {
-  skillBlob,
-  skillVersion,
   storytellerBuiltinRelease,
   storytellerProfile,
   storytellerProfileRevision,
 } from '../db/tables/index.js';
 import { ProfileRepository } from '../profiles/profile.repository.js';
 import { RevisionRepository } from '../profiles/revision.repository.js';
-import { SkillPublishingService } from '../skills/skill-publishing.service.js';
-import { SkillRepository } from '../skills/skill.repository.js';
 import {
   builtinReleaseDigest,
   builtinRootId,
@@ -25,7 +23,7 @@ import { BuiltinPublishingService } from './builtin-publishing.service.js';
 import { BuiltinReleaseRepository } from './builtin-release.repository.js';
 
 const builtins = new BuiltinPublishingService(
-  new SkillPublishingService(new SkillRepository()),
+  createSkillService(),
   new ProfileRepository(),
   new RevisionRepository(),
   new BuiltinReleaseRepository(),
@@ -231,7 +229,7 @@ test('STL-24 STL-26 STL-71 the first release of a profile appends revision 1 wit
   });
 });
 
-test('STL-44 stored skill bytes that are not the skill refuse the publication before the profile', async () => {
+test('STL-24 stored skill bytes that are not the skill refuse the publication before the profile', async () => {
   const withSkill = await withFixtureSkills(second, ['scene-beats']);
   const { db } = scriptedDatabase([
     { statement: 'pg_advisory_xact_lock' },
@@ -348,6 +346,7 @@ test('STL-25 a release that does not match its manifest is refused before any qu
 
 test('STL-75 a release whose skill set cannot mount writes no profile', async () => {
   const withSkill = await withFixtureSkills(second, ['scene-beats']);
+  const stored = createSkillService();
   const skills = {
     persist: () =>
       Promise.resolve({
@@ -358,6 +357,7 @@ test('STL-75 a release whose skill set cannot mount writes no profile', async ()
         digest: must(withSkill.skills[0]).digest,
         created: true,
       }),
+    listNames: stored.listNames.bind(stored),
   };
   const service = new BuiltinPublishingService(
     skills,
@@ -418,7 +418,7 @@ test('STL-27 a release that is not recorded reads and resolves to nothing', asyn
   );
 });
 
-test('STL-25 STL-44 a skill refusal ends the publication with its code and path', async () => {
+test('STL-24 STL-25 a skill refusal ends the publication with its code and path', async () => {
   const withSkill = await withFixtureSkills(second, ['scene-beats']);
   const service = new BuiltinPublishingService(
     {
@@ -428,6 +428,7 @@ test('STL-25 STL-44 a skill refusal ends the publication with its code and path'
           code: 'binary-file' as const,
           path: 'assets/a.md',
         }),
+      listNames: () => Promise.resolve([]),
     },
     new ProfileRepository(),
     new RevisionRepository(),

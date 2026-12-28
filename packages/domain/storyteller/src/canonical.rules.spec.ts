@@ -9,7 +9,7 @@ test('STL-36 canonical text sorts keys as text, drops undefined members and keep
   );
 });
 
-test('STL-30 the digest is the SHA-256 of the canonical UTF-8 text', () => {
+test('STL-36 the digest is the SHA-256 of the canonical UTF-8 text', () => {
   assert.equal(
     canonicalDigest({ b: 'é', a: 1 }),
     '09ad9fd2fb648cb2f62141215828ea00a62c299db05d20aa9ade2f527a301cc6',

@@ -5,7 +5,7 @@ import type { StripeEventService } from '../events/stripe-event.service.js';
 import type { ProjectionService } from '../projection/projection.service.js';
 import { checkoutFailure } from '../checkout/checkout.rules.js';
 import { currentSubscription } from '../projection/projection.rules.js';
-import { errorCode } from '../stripe/stripe-error.rules.js';
+import { errorCode, stripeFailure } from '../stripe/stripe-error.rules.js';
 import type { BillingView } from '../schemas/billing-view.schema.js';
 import { accountView, isRecentlySynced } from './membership-view.rules.js';
 import {
@@ -64,10 +64,10 @@ export class MembershipService {
     // Written last when Stripe answered with the page; a pending one has no page yet (BIL-110).
     const checkoutOpenedAt =
       checkout?.state === 'open' ? checkout.updatedAt : undefined;
-    if (!isRecentlySynced({ syncedAt, checkoutOpenedAt }, this.clock())) {
-      await this.syncFromStripe(customer, checkout);
-    }
-    return await this.readBilling(userId);
+    const unconfirmed =
+      !isRecentlySynced({ syncedAt, checkoutOpenedAt }, this.clock()) &&
+      !(await this.syncFromStripe(customer, checkout));
+    return { ...(await this.readBilling(userId)), unconfirmed };
   }
 
   /** One bounded sweep: what Stripe could not deliver is stored, then what is stored is worked off (BIL-24). */
@@ -80,26 +80,36 @@ export class MembershipService {
     return await this.processStored(startedAt, listed, report);
   }
 
-  /** Best effort: on a failure the projection stays as it was (BIL-111, BIL-112). */
+  /**
+   * Whether the subscriptions were synced and the checkout's settling came to an answer. Every
+   * failure is logged; one that is not Stripe's is thrown (BIL-111, BIL-112, BIL-169, BIL-170).
+   */
   private async syncFromStripe(
     customerId: string,
     checkout: Operation | undefined,
-  ): Promise<void> {
-    let failed: string | undefined;
+  ): Promise<boolean> {
     try {
       await this.projection.syncCustomer(customerId);
       if (checkout !== undefined) {
-        failed = checkoutFailure(await this.checkout.settleCheckout(checkout));
+        const failed = checkoutFailure(
+          await this.checkout.settleCheckout(checkout),
+        );
+        if (failed !== undefined) {
+          this.warnNotRefreshed(failed);
+        }
       }
+      return true;
     } catch (error) {
-      failed = errorCode(error);
+      this.warnNotRefreshed(errorCode(error));
+      if (stripeFailure(error) === undefined) {
+        throw error;
+      }
+      return false;
     }
-    if (failed !== undefined) {
-      this.logger?.warn(
-        { code: failed },
-        'membership not refreshed from stripe',
-      );
-    }
+  }
+
+  private warnNotRefreshed(code: string): void {
+    this.logger?.warn({ code }, 'membership not refreshed from stripe');
   }
 
   /** Page by page until the list ends or its time is up (BIL-160, BIL-162, BIL-164). */

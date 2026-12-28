@@ -1,4 +1,4 @@
-import type { PreparedSkill, SkillRefusal } from '../skills/skill.types.js';
+import type { PreparedSkill, SkillRefusal } from '@offscreen/agents/skills';
 import type { BuiltinManifest } from './builtin-manifest.schema.js';
 import type { TransactionFailure } from './transaction-outcome.rules.js';
 

@@ -11,7 +11,7 @@ const entry = {
   createdAt: new Date(0),
 };
 
-test('STL-32 the blob store has no deletion path', async () => {
+test('AGT-192 the blob store has no deletion path', async () => {
   const { db, queries } = scriptedDatabase();
   const store = new PostgresBlobStore(db, new SkillRepository());
   await assert.rejects(store.delete(), /never deleted/);
@@ -19,7 +19,7 @@ test('STL-32 the blob store has no deletion path', async () => {
   assert.deepEqual(queries(), []);
 });
 
-test('STL-30 storing or reading no blob asks the database nothing', async () => {
+test('AGT-190 storing or reading no blob asks the database nothing', async () => {
   const { db, queries } = scriptedDatabase();
   const store = new PostgresBlobStore(db, new SkillRepository());
   await store.init();
@@ -28,7 +28,7 @@ test('STL-30 storing or reading no blob asks the database nothing', async () => 
   assert.deepEqual(queries(), []);
 });
 
-test('STL-30 one blob is written and read through the given client and repository', async () => {
+test('AGT-190 one blob is written and read through the given client and repository', async () => {
   const { db } = scriptedDatabase();
   const written: unknown[] = [];
   const store = new PostgresBlobStore(db, {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { loadFrom, openDatabase, REPO_ROOT } from './workspace';
 
 const OWNER = 'packages/domain/storyteller';
+const SKILLS_OWNER = 'packages/ai/agents';
 
 export async function publishBuiltinStorytellers(url: string): Promise<void> {
   const api = await loadFrom<{
@@ -15,12 +16,6 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
       };
     };
     createStorytellerServices(): {
-      skills: {
-        prepare(
-          source: unknown,
-          name: string,
-        ): Promise<{ status: string; skill?: unknown }>;
-      };
       builtins: {
         publish(
           db: unknown,
@@ -33,15 +28,24 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
     'builtinManifestSchema',
     'createStorytellerServices',
   ]);
-  // The skill source is resolved from the owning package's installed tree.
+  // Skills are Agents': its services and Mastra are resolved from its installed tree.
+  const { createSkillService } = await loadFrom<{
+    createSkillService: () => {
+      prepare(
+        source: unknown,
+        name: string,
+      ): Promise<{ status: string; skill?: unknown }>;
+    };
+  }>(SKILLS_OWNER, './dist/src/public/skills.index.js', ['createSkillService']);
   const { LocalSkillSource } = await loadFrom<{
     LocalSkillSource: new (options: { basePath: string }) => unknown;
-  }>(OWNER, '@mastra/core/workspace', ['LocalSkillSource']);
+  }>(SKILLS_OWNER, '@mastra/core/workspace', ['LocalSkillSource']);
 
   const content = join(REPO_ROOT, 'content/storyteller');
   const source = new LocalSkillSource({ basePath: join(content, 'skills') });
   const database = await openDatabase(url);
-  const { skills: preparation, builtins } = api.createStorytellerServices();
+  const preparation = createSkillService();
+  const { builtins } = api.createStorytellerServices();
   try {
     for (const key of await readdir(join(content, 'profiles'))) {
       const dir = join(content, 'profiles', key);

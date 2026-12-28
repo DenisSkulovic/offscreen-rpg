@@ -1,12 +1,16 @@
 import { createHash } from 'node:crypto';
 import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
-import { canonicalDigest } from '../canonical.rules.js';
+import { canonicalJson } from '../canonical-json.mapper.js';
 import type { PreparedSkill } from './skill.types.js';
+
+/** SHA-256 of the canonical tree JSON: the identity of a version. */
+export const digestTree = (tree: SkillVersionTree): string =>
+  createHash('sha256').update(canonicalJson(tree), 'utf8').digest('hex');
 
 export const hasTreeDigest = (
   tree: SkillVersionTree,
   expectedDigest: string,
-): boolean => canonicalDigest(tree) === expectedDigest;
+): boolean => digestTree(tree) === expectedDigest;
 
 /** The distinct blob hashes a tree refers to. */
 export const listBlobHashes = (tree: SkillVersionTree): string[] => [
