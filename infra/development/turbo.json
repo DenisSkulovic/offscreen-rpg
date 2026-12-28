@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "package.json",
+        "scripted-model.ts",
+        "usage-operator.ts",
+        "usage-administration.ts"
+      ]
+    }
+  }
+}

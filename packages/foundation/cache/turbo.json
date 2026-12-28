@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test:integration": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!$TURBO_ROOT$/tools/db-migrations/migrations/**"
+      ]
+    }
+  }
+}

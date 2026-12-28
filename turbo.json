@@ -8,7 +8,7 @@
     "packages/foundation/config/typescript/*.json",
     "packages/foundation/config/bin/unit-test-vitest.ts",
     "packages/foundation/config/unit-test/*",
-    "patches/**"
+    "patches/*.patch"
   ],
   "tasks": {
     "build": {
@@ -22,6 +22,7 @@
         "!**/e2e/**",
         "!**/*.test.*",
         "!**/*.spec.*",
+        "!**/*.stories.*",
         "!vitest.config.*",
         "!playwright.config.*"
       ]
@@ -64,39 +65,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!*.md",
+        "!**/*.spec.*",
+        "!test/public/**",
         "$TURBO_ROOT$/tools/db-migrations/migrations/**",
-        "$TURBO_ROOT$/scripts/test-services.sh",
-        "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/development/scripted-route.json",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml"
-      ]
-    },
-    "@offscreen/api#test:integration": {
-      "dependsOn": ["build"],
-      "cache": false,
-      "passThroughEnv": [
-        "DB_TEST_ADMIN_URL",
-        "DB_TEST_MIGRATIONS",
-        "CACHE_TEST_ADMIN_URL",
-        "OBJECT_STORAGE_TEST_ENDPOINT",
-        "AWS_ACCESS_KEY_ID",
-        "AWS_SECRET_ACCESS_KEY",
-        "AWS_REGION",
-        "TEMPORAL_CLI",
-        "DS_VISUAL",
-        "PLAYWRIGHT_BROWSERS_PATH"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!*.md",
-        "$TURBO_ROOT$/tools/db-migrations/migrations/**",
-        "$TURBO_ROOT$/scripts/test-services.sh",
-        "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/development/scripted-route.json",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
-        "$TURBO_ROOT$/packages/domain/story-play/test/**"
+        "$TURBO_ROOT$/scripts/test-services.sh"
       ]
     },
     "//#test:integration:infra": {
@@ -109,7 +81,29 @@
         "!**/*.mdc",
         "!apps/**",
         "!packages/**",
-        "!tools/**"
+        "!tools/**",
+        "!.agents/**",
+        "!.claude/**",
+        "!.cursor/**",
+        "!.githooks/**",
+        "!.vscode/**",
+        "!docs/**",
+        "!.agnix.toml",
+        "!.c8rc.json",
+        "!.dependency-cruiser.cjs",
+        "!.editorconfig",
+        "!.gitignore",
+        "!.prettier*",
+        "!.remark*",
+        "!eslint*",
+        "!knip*",
+        "!oxlint*",
+        "!scripts/lint/**",
+        "!scripts/repo-tools/**",
+        "!scripts/with-test-services.sh",
+        "!content/**",
+        "!infra/**/*.test.ts",
+        "!infra/**/*.e2e.ts"
       ]
     },
     "//#test:integration:tools": {
@@ -121,33 +115,33 @@
         "!**/*.md",
         "!**/*.mdc",
         "!apps/*/*/**/*",
+        "!apps/*/*.ts",
+        "!apps/*/openapi.json",
         "!packages/*/*/*/**/*",
+        "!packages/*/*/*.ts",
         "!tools/*/*/**/*",
+        "!tools/*/*.ts",
         "!infra/**",
-        "!content/**"
+        "!content/**",
+        "!docs/**",
+        "!.claude/**",
+        "!.vscode/**",
+        "!.agnix.toml",
+        "!.dockerignore",
+        "!.editorconfig",
+        "!.env.example",
+        "!.prettier*",
+        "!.remark*",
+        "!compose*.yaml",
+        "!scripts/dev*.sh",
+        "!scripts/repo-tools/*.test.ts",
+        "!scripts/repo-tools/*.check.ts"
       ]
     },
     "test:e2e": {
       "dependsOn": ["build"],
       "cache": false,
       "passThroughEnv": ["*"]
-    },
-    "@offscreen/web#test:e2e": {
-      "dependsOn": ["build", "@offscreen/api#build", "@offscreen/worker#build"],
-      "cache": false,
-      "passThroughEnv": ["*"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!*.md",
-        "$TURBO_ROOT$/tools/db-migrations/migrations/**",
-        "$TURBO_ROOT$/scripts/test-services.sh",
-        "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/development/scripted-route.json",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
-        "$TURBO_ROOT$/infra/development/**",
-        "$TURBO_ROOT$/packages/commerce/billing/test/**"
-      ]
     },
     "//#test:e2e:root": {
       "dependsOn": [
@@ -163,7 +157,39 @@
         "!**/*.mdc",
         "!apps/**",
         "!packages/**",
-        "!tools/**"
+        "!tools/**",
+        "!.agents/**",
+        "!.claude/**",
+        "!.cursor/**",
+        "!.githooks/**",
+        "!.vscode/**",
+        "!docs/**",
+        "!.agnix.toml",
+        "!.c8rc.json",
+        "!.dependency-cruiser.cjs",
+        "!.editorconfig",
+        "!.gitignore",
+        "!.prettier*",
+        "!.remark*",
+        "!eslint*",
+        "!knip*",
+        "!oxlint*",
+        "!scripts/lint/**",
+        "!scripts/repo-tools/**",
+        "!scripts/with-test-services.sh",
+        "!infra/clusters/**",
+        "!infra/environments/**",
+        "!infra/host/**",
+        "!infra/images/**",
+        "!infra/kind/**",
+        "!infra/kubernetes/**",
+        "!infra/monitoring/**",
+        "!infra/platform/**",
+        "!infra/verification/**",
+        "!infra/**/*.integration.ts",
+        "!infra/**/*.test.ts",
+        "!content/**",
+        "!scripts/test-services.sh"
       ]
     },
     "@offscreen/image-jobs#test:unit": {
@@ -275,6 +301,7 @@
         "!**/e2e/**",
         "!**/*.test.*",
         "!**/*.spec.*",
+        "!**/*.stories.*",
         "!vitest.config.*",
         "!playwright.config.*"
       ]
@@ -298,6 +325,7 @@
         "$TURBO_ROOT$/packages/foundation/temporal-payloads/test/integration/fixtures/harness.ts",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
         "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
+        "$TURBO_ROOT$/scripts/test-services.sh",
         "!*.md"
       ]
     },

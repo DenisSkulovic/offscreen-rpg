@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test:integration": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/content/starter/**",
+        "$TURBO_ROOT$/content/storyteller/**",
+        "$TURBO_ROOT$/packages/domain/story-play/test/fixtures/**"
+      ]
+    }
+  }
+}
