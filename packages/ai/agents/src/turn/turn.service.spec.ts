@@ -139,7 +139,7 @@ test('AGT-1 AGT-46 AGT-130 a completed turn resolves to the closed outcome', asy
   assert.deepEqual(portCalls(r), [2, 2]);
 });
 
-test('AGT-2 AGT-83 AGT-84 AGT-86 a malformed admission or definition ends with invalid-admission and calls no port', async () => {
+test('AGT-2 AGT-83 AGT-86 a malformed admission or definition ends with invalid-admission and calls no port', async () => {
   for (const { label, definition, admitted } of malformedAdmissions()) {
     const r = await runRaw(definition, admitted);
     assert.deepEqual(
@@ -151,7 +151,7 @@ test('AGT-2 AGT-83 AGT-84 AGT-86 a malformed admission or definition ends with i
   }
 });
 
-test('AGT-85 AGT-86 lowered limits that leave no usable turn are invalid-admission before any port call', async () => {
+test('AGT-85 AGT-86 limits that leave no usable turn are invalid-admission before any port call', async () => {
   for (const { label, definition, admitted } of unusableAdmissions()) {
     const r = await runRaw(definition, admitted);
     assert.deepEqual(
@@ -163,30 +163,36 @@ test('AGT-85 AGT-86 lowered limits that leave no usable turn are invalid-admissi
   }
 });
 
-test('AGT-3 definition ceilings lower the admitted limits, never raise them', async () => {
-  // Ceiling of 2 steps: step 2 is the last allowed, so it is final.
-  const lowered = await run({
-    limits: { maxSteps: 2, maxToolCalls: 4 },
-    generate: [proposals([read('c1')]), answer('done')],
-    invoke: [ok()],
-  });
-  assert.equal(lowered.outcome.code, 'ok');
-  assert.equal(at(lowered.log.generate, 1).finalOnly, true);
-  // A ceiling above the admitted limit does not raise it: 2 admitted steps stay 2.
-  const notRaised = await run({
-    limits: { maxSteps: 100, maxToolCalls: 100 },
+test('AGT-31 AGT-109 AGT-12 a turn ends at the most steps and tool attempts of its task', async () => {
+  // 2 steps: step 2 is the last allowed, so it is final.
+  const steps = await run({
     admitted: { maxSteps: 2 },
     generate: [proposals([read('c1')]), answer('done')],
     invoke: [ok()],
   });
-  assert.equal(at(notRaised.log.generate, 1).finalOnly, true);
-  // A ceiling of 1 tool call refuses a batch of 2.
-  const fewer = await run({
-    limits: { maxSteps: 4, maxToolCalls: 1 },
-    generate: [proposals([read('c1'), read('c2')]), answer('done')],
+  assert.equal(steps.outcome.code, 'ok');
+  assert.equal(at(steps.log.generate, 1).finalOnly, true);
+  // 1 tool attempt: a batch of 2 is refused, and after 1 call the next step is final.
+  const attempts = await run({
+    admitted: { maxToolAttempts: 1 },
+    generate: [
+      proposals([read('c1'), read('c2')]),
+      proposals([read('c3')]),
+      answer('done'),
+    ],
+    invoke: [ok()],
   });
-  assert.equal(fewer.outcome.code, 'ok');
-  assert.equal(fewer.log.invoke.length, 0);
+  assert.equal(attempts.outcome.code, 'ok');
+  assert.equal(attempts.log.invoke.length, 1);
+  assert.equal(at(attempts.log.generate, 2).finalOnly, true);
+});
+
+test('AGT-199 AGT-86 more than 10,000 steps or tool attempts ends with invalid-admission and calls no port', async () => {
+  for (const admitted of [{ maxSteps: 10_001 }, { maxToolAttempts: 10_001 }]) {
+    const r = await run({ admitted });
+    assert.deepEqual(r.outcome, { code: 'invalid-admission', ...nothing });
+    assert.deepEqual(r.log.events, []);
+  }
 });
 
 test('AGT-4 AGT-86 an initial context over a cap ends with context-limit and calls no port', async () => {
@@ -451,7 +457,6 @@ const idsIn = (
 test('AGT-181 every call in the context has an id of its own, and its result has the same', async () => {
   const r = await run({
     admitted: { maxSteps: 6, maxToolAttempts: 6 },
-    limits: { maxSteps: 6, maxToolCalls: 6 },
     generate: [
       proposals([read('c1')]),
       proposals([read('c2'), read('c1')]),
@@ -481,7 +486,6 @@ test('AGT-181 AGT-187 an id that replaced another is used too, and never meets o
   };
   const r = await run({
     admitted: { maxSteps: 6, maxToolAttempts: 5 },
-    limits: { maxSteps: 6, maxToolCalls: 5 },
     generate: [
       proposals([read('c1')]),
       proposals([read('c1')]),
