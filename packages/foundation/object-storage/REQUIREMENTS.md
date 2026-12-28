@@ -100,7 +100,7 @@ Constrained by [keys are opaque, server-generated and prefixed by capability](..
 
 ### Write once
 
-Constrained by write-once objects in the [stack rule](../../../.agents/rules/stack-server.md#object-storage). Temporal Payloads accepts an object that already exists under its content-addressed key (TP-30).
+Constrained by write-once objects in the [stack rule](../../../.agents/rules/stack-server.md#object-storage).
 
 - **OBJ-10** When no object exists under the key, `putIfAbsent(key, bytes, contentType)` stores exactly those bytes with that content type and returns `written`. (for OBJ-P1)
 - **OBJ-11** When an object already exists under the key, the call returns `already-exists` and the stored object is unchanged.

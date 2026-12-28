@@ -7,15 +7,15 @@
 
 ## Purpose
 
-Temporal Payloads keeps private text out of Temporal: what a Client or Worker hands to Temporal as input, result or failure is encrypted before it leaves the process, and a payload too large for workflow history goes to object storage ([no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [durable execution never holds secrets](../../../docs/system/security-boundaries.md#secrets-and-credentials)).
+Temporal Payloads keeps private text out of Temporal: what a Client or Worker hands to Temporal as input, result or failure is encrypted before it leaves the process, a payload that arrives unencrypted is refused, and one too large for workflow history goes to object storage ([no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [durable execution never holds secrets](../../../docs/system/security-boundaries.md#secrets-and-credentials)).
+Each step of a turn is a step of its Workflow, so the conversation of a turn, story text included, passes through here.
 Consumers: the API's Temporal Client, the Worker's Client and Worker, the release build of its workflow bundle, and the durable-execution tests of Story Play and the API.
-Today the Workflows carry only identifiers, answers without private text, and the messages of errors. The conversation of a turn passes through here once each step of a turn is a step of its Workflow.
 
 ## Promises
 
 - **TP-P1** **No private text can be read in Temporal, nor in what is stored for it.** What a process hands to Temporal as input, result or failure, messages of errors included, is encrypted before it leaves the process, and so is what is stored outside Temporal because it is large. No error of this package holds the text or a key. The names and numbers that Temporal needs in the open, and the headers that carry a trace, are not covered: whoever chooses them keeps private text out of them.
   For: [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-174).
-- **TP-P2** **Exactly what went in comes out, or nothing.** An encrypted text that was altered, is incomplete or is lost is noticed and refused. Work never goes on with a damaged or an empty text in its place. Two things are not noticed yet: a whole encrypted text put in the place of another one under the same key, and a text that was never encrypted.
+- **TP-P2** **Exactly what went in comes out, or nothing.** An encrypted text that was altered, is incomplete or is lost is noticed and refused. Work never goes on with a damaged or an empty text in its place. What arrives unencrypted as input, result or detail of a failure is refused too. One thing is not noticed yet: a whole encrypted text put in the place of another one under the same key.
   For: [input is checked at every untrusted boundary](../../../docs/system/security-boundaries.md#trust-boundaries), [admitted work resumes from committed state](../../../docs/system/durability-and-recovery.md#required-behavior), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-49).
 - **TP-P3** **A long text does not stop the work.** A text too large for Temporal's own record is stored beside it, up to a fixed size. One that is larger still is refused for good, and is not stored.
   For: [decision 0010](../../../docs/decisions/0010-s3-object-storage.md#decision-drivers), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
@@ -41,14 +41,14 @@ Today the Workflows carry only identifiers, answers without private text, and th
 
 ### Errors
 
-| Error                                                                           | Means                                                          | What changed                              | Statements         |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------- | ------------------ |
-| `Error` `Invalid payload key configuration: PAYLOAD_CODEC_KEYS`                 | The variable holds no valid key ring                           | Nothing                                   | TP-2               |
-| `Error` from `new KeyRing`                                                      | A key id, a key length or a repeated id is wrong               | Nothing                                   | TP-3, TP-28        |
-| `Error` from `createDataConverter`                                              | The namespace is not allowed                                   | Nothing                                   | TP-16              |
-| `PayloadDecodeError`, a non-retryable `ApplicationFailure`                      | A payload or its stored object cannot be decrypted or verified | Nothing                                   | TP-6, TP-12, TP-31 |
-| `PayloadTooLargeError`, a non-retryable `ApplicationFailure`                    | An encrypted payload exceeds the object storage ceiling        | Objects stored earlier in the call remain | TP-14              |
-| The `ObjectStorageError` of [object storage](../object-storage/REQUIREMENTS.md) | Storage failed in a way that may pass                          | Objects stored earlier in the call remain | TP-13              |
+| Error                                                                           | Means                                                                                  | What changed                              | Statements               |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------ |
+| `Error` `Invalid payload key configuration: PAYLOAD_CODEC_KEYS`                 | The variable holds no valid key ring                                                   | Nothing                                   | TP-2                     |
+| `Error` from `new KeyRing`                                                      | A key id, a key length or a repeated id is wrong                                       | Nothing                                   | TP-3, TP-28              |
+| `Error` from `createDataConverter`                                              | The namespace is not allowed                                                           | Nothing                                   | TP-16                    |
+| `PayloadDecodeError`, a non-retryable `ApplicationFailure`                      | A payload is not encrypted, or it or its stored object cannot be decrypted or verified | Nothing                                   | TP-6, TP-7, TP-12, TP-31 |
+| `PayloadTooLargeError`, a non-retryable `ApplicationFailure`                    | An encrypted payload exceeds the object storage ceiling                                | Objects stored earlier in the call remain | TP-14                    |
+| The `ObjectStorageError` of [object storage](../object-storage/REQUIREMENTS.md) | Storage failed in a way that may pass                                                  | Objects stored earlier in the call remain | TP-13                    |
 
 ### Configuration
 
@@ -80,7 +80,8 @@ The format of the variable is in [`src/key-ring.schema.ts`](src/key-ring.schema.
 - **TP-6** If the payload's key id is not in the ring, or its bytes or key id were altered, decoding fails with the non-retryable `PayloadDecodeError`. (for TP-P2)
 - **TP-28** No error of the package contains payload content or key material.
   Without it, a refused key ring or an altered payload would show its secret where errors are read. (for TP-P1)
-- **TP-7** A payload not labelled as encrypted passes decoding unchanged. (no reason found)
+- **TP-7** If a payload is not labelled as encrypted, decoding fails with `PayloadDecodeError`.
+  Without it, a process built without this converter could hand a Worker readable text, and nobody would notice. (for TP-P1, TP-P2)
 
 ### Failures
 
@@ -97,7 +98,6 @@ Constrained by [size-bounded input](../../../docs/system/performance-and-capacit
   Without the difference, every small step would wait for object storage, or a large one would not fit into the history. (for TP-P3)
 - **TP-37** In place of a stored payload, the history holds a reference with its digest and size, and nothing else.
   Without it, a history could still grow with the text, or show something of it. (for TP-P1, TP-P3)
-- **TP-30** An object that already exists under the same key is accepted. (no reason found)
 - **TP-11** Decoding a reference reads its object with the referenced size as the read limit and returns the original payload. (for TP-P2)
 - **TP-31** If the object's size or digest differs from the reference, or the reference is malformed, decoding fails with `PayloadDecodeError`. (for TP-P2)
 - **TP-12** If the referenced object is missing, decoding fails with `PayloadDecodeError`. (for TP-P2)
@@ -112,7 +112,7 @@ Constrained by [size-bounded input](../../../docs/system/performance-and-capacit
 The options are the parameter type of `createDataConverter` in [`src/data-converter.module.ts`](src/data-converter.module.ts).
 
 - **TP-15** `createDataConverter({ keyRing, claimCheck: { storage, namespace } })` returns a data converter that encrypts first and moves large payloads second, so object storage only ever receives ciphertext. (for TP-P1)
-- **TP-16** If `namespace` is not 1 to 128 characters of `A-Z a-z 0-9 . _ -`, or is `.` or `..` `(not built)`, `createDataConverter` throws before any I/O. (for TP-P7)
+- **TP-16** If `namespace` is not 1 to 128 characters of `A-Z a-z 0-9 . _ -`, or is `.` or `..`, `createDataConverter` throws before any I/O. (for TP-P7)
 - **TP-23** Every Temporal Client and Worker of the system is built with this converter. (inspection)
   Without it, one process could hand over a readable text, or one that another cannot read. (for TP-P1, TP-P7)
 - **TP-17** A history recorded through the converter replays through any converter with a ring holding its key and with the same storage. (for TP-P5)
@@ -134,19 +134,19 @@ Paths are relative to `src/`.
 | ------ | --------------------------------------------- | --------------- |
 | `./`   | The one data converter and what it is made of | none            |
 
-| File                         | Its job                                                                                                                                 | Must not hold                                                                       |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `index.ts`                   | The package's public names (TP-24)                                                                                                      | Behavior: the files beside it                                                       |
-| `data-converter.module.ts`   | `createDataConverter` in codec order, and `failureConverterPath` (TP-15)                                                                | Any encoding: the codecs                                                            |
-| `failure-converter.entry.ts` | The failure converter Temporal loads by path into the Worker and the workflow sandbox (TP-8, TP-9)                                      | Any Node import, which the sandbox refuses                                          |
-| `encryption.codec.ts`        | `EncryptionCodec`: encrypt and decrypt under the key ring (TP-4 to TP-7, TP-18, TP-26, TP-28)                                           | Object storage: `claim-check.codec.ts`                                              |
-| `claim-check.codec.ts`       | `ClaimCheckCodec`: move a large payload to object storage and read it back (TP-10 to TP-14, TP-16, TP-19, TP-30 to TP-32, TP-36, TP-37) | Encrypting: `encryption.codec.ts`; checking a reference: `claim-reference.rules.ts` |
-| `claim-reference.rules.ts`   | Whether stored reference bytes are a valid claim (TP-31)                                                                                | Reading the object: `claim-check.codec.ts`                                          |
-| `key-ring.rules.ts`          | `KeyRing` and `readKeyRing`: which keys are acceptable and which one an id names (TP-1 to TP-3, TP-28)                                  | The shape of the variable: `key-ring.schema.ts`                                     |
-| `key-ring.schema.ts`         | The format of `PAYLOAD_CODEC_KEYS` and `PayloadKey`                                                                                     | Checking ids, lengths and duplicates: `key-ring.rules.ts`                           |
-| `payload.mapper.ts`          | A payload to and from its protobuf bytes and metadata text                                                                              | Labels: `payload.types.ts`                                                          |
-| `payload.types.ts`           | The metadata key, the claim threshold and the claim check's options                                                                     | Behavior: the codecs                                                                |
-| `payload.errors.ts`          | `PayloadDecodeError` and `PayloadTooLargeError` (TP-6, TP-14)                                                                           | When to throw them: the codecs and rules                                            |
+| File                         | Its job                                                                                                                               | Must not hold                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `index.ts`                   | The package's public names (TP-24)                                                                                                    | Behavior: the files beside it                                                       |
+| `data-converter.module.ts`   | `createDataConverter` in codec order, and `failureConverterPath` (TP-15)                                                              | Any encoding: the codecs                                                            |
+| `failure-converter.entry.ts` | The failure converter Temporal loads by path into the Worker and the workflow sandbox (TP-8, TP-9)                                    | Any Node import, which the sandbox refuses                                          |
+| `encryption.codec.ts`        | `EncryptionCodec`: encrypt and decrypt under the key ring (TP-4 to TP-7, TP-18, TP-26, TP-28)                                         | Object storage: `claim-check.codec.ts`                                              |
+| `claim-check.codec.ts`       | `ClaimCheckCodec`: move a large payload to object storage and read it back (TP-10 to TP-14, TP-16, TP-19, TP-31, TP-32, TP-36, TP-37) | Encrypting: `encryption.codec.ts`; checking a reference: `claim-reference.rules.ts` |
+| `claim-reference.rules.ts`   | Whether stored reference bytes are a valid claim (TP-31)                                                                              | Reading the object: `claim-check.codec.ts`                                          |
+| `key-ring.rules.ts`          | `KeyRing` and `readKeyRing`: which keys are acceptable and which one an id names (TP-1 to TP-3, TP-28)                                | The shape of the variable: `key-ring.schema.ts`                                     |
+| `key-ring.schema.ts`         | The format of `PAYLOAD_CODEC_KEYS` and `PayloadKey`                                                                                   | Checking ids, lengths and duplicates: `key-ring.rules.ts`                           |
+| `payload.mapper.ts`          | A payload to and from its protobuf bytes and metadata text                                                                            | Labels: `payload.types.ts`                                                          |
+| `payload.types.ts`           | The metadata key, the claim threshold and the claim check's options                                                                   | Behavior: the codecs                                                                |
+| `payload.errors.ts`          | `PayloadDecodeError` and `PayloadTooLargeError` (TP-6, TP-14)                                                                         | When to throw them: the codecs and rules                                            |
 
 ## Owned data
 
@@ -187,18 +187,18 @@ None: every payload is encoded and stored, or the call fails.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: the package has no actor; who may write to Temporal is bounded by its credentials.                         |
-| Untrusted input           | TP-2, TP-3, TP-6, TP-14, TP-16, TP-31; what is not noticed is an [open question](#for-the-tech-lead-to-find-out) |
-| Secrets and personal data | TP-2, TP-4, TP-8, TP-15, TP-19, TP-20, TP-28, TP-37                                                              |
-| Concurrent calls          | TP-21; every encoding makes an object of its own (TP-4)                                                          |
-| Repetition and retry      | TP-4: a repeated encoding stores a new object, and the old one stays until it expires                            |
-| A dependency fails        | TP-12, TP-13                                                                                                     |
-| Atomicity                 | TP-32                                                                                                            |
-| Retention and erasure     | TP-19, TP-36; nothing expires yet ([defect](#defects-to-fix))                                                    |
-| Telemetry                 | TP-20                                                                                                            |
-| Paid or external calls    | None: the only calls go to the object storage it is given, and a repeated write is harmless.                     |
+| Concern                   | Answer                                                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Authorization             | None: the package has no actor; who may write to Temporal is bounded by its credentials.                               |
+| Untrusted input           | TP-2, TP-3, TP-6, TP-7, TP-14, TP-16, TP-31; what is not noticed is an [open question](#for-the-tech-lead-to-find-out) |
+| Secrets and personal data | TP-2, TP-4, TP-8, TP-15, TP-19, TP-20, TP-28, TP-37                                                                    |
+| Concurrent calls          | TP-21; every encoding makes an object of its own (TP-4)                                                                |
+| Repetition and retry      | TP-4: a repeated encoding stores a new object, and the old one stays until it expires                                  |
+| A dependency fails        | TP-12, TP-13                                                                                                           |
+| Atomicity                 | TP-32                                                                                                                  |
+| Retention and erasure     | TP-19, TP-36; nothing expires yet ([defect](#defects-to-fix))                                                          |
+| Telemetry                 | TP-20                                                                                                                  |
+| Paid or external calls    | None: the only calls go to the object storage it is given, and a repeated write is harmless.                           |
 
 ## Not required
 
@@ -206,14 +206,15 @@ None: every payload is encoded and stored, or the call fails.
 - Protecting what Temporal never passes through codecs: workflow and activity ids, types, task queue names, search attributes and headers, in which the API sends the identity of a trace. Consumers keep content out of them.
 - Generating, keeping and replacing keys: the environment that supplies `PAYLOAD_CODEC_KEYS`. Nobody states how yet ([open question](#for-the-tech-lead-to-find-out)).
 - Expiring stored objects: a lifecycle rule on the `temporal/` prefix, owned by the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md), longer than the namespace's history retention plus the longest open execution, and short enough that both are gone within 7 days (design, [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
+- Removing readable text that another program has put into Temporal: TP-7 stops the work on it, and it stays in the history until that lapses.
+- Refusing the message of a failure that another program hands over unencrypted: it lies in a field of its own, which passes through no codec.
 - Compression, a key for each owner of texts, and payload conversion other than the SDK's default.
 
 ## Open questions
 
 ### Defects to fix
 
-- **Defect:** nothing that is stored here ever goes. [Encrypted copies are to expire](../../../docs/system/privacy-and-data-lifecycle.md#erasure) within their bound, but neither the rule that lets them ([OS-8](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)) nor the declared lifetime of the histories ([TMP-3](../../../infra/kubernetes/platform/temporal/REQUIREMENTS.md#required-behavior)) is built. [Decision 0008](../../../docs/decisions/0008-temporal-durable-execution.md#consequences) and the [concept page](../../../docs/architecture/concepts/durable-execution.md) say that erasing a story deletes its histories, and no code does. Every new try of a step stores its text anew, so copies stay that no history names. Nobody is affected while the Workflows carry no private text. Target, decided by the owner: histories and what is stored for them are gone within 7 days together. The design of the turn's steps brings it, keeps story writing off in the release until then, and corrects the two pages. Decides: the tech lead, how. Waits: TP-P6, OS-8, TMP-3.
-- **Defect:** the namespaces `.` and `..` are accepted, but object storage refuses the keys that they make, so the first large payload fails instead of the start. Its error, `invalid-key`, is also passed on as one that may pass, although it never will. Nobody uses such a name. Decides: the tech lead, how. Waits: TP-13, TP-16.
+- **Defect:** nothing that is stored here ever goes. [Encrypted copies are to expire](../../../docs/system/privacy-and-data-lifecycle.md#erasure) within their bound, but neither the rule that lets them ([OS-8](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)) nor the declared lifetime of the histories ([TMP-3](../../../infra/kubernetes/platform/temporal/REQUIREMENTS.md#required-behavior)) is built. Erasing a story deletes nothing here: the copies are to lapse ([decision 0016](../../../docs/decisions/0016-histories-lapse.md)). Every new try of a step stores its large texts anew, so copies stay that no history names. Nobody is affected while no release writes stories. Target, decided by the owner: histories and what is stored for them are gone within 7 days together. Decides: the tech lead, how. Waits: TP-P6, OS-8, TMP-3.
 
 ### Questions for the owner
 
@@ -222,7 +223,5 @@ No question was found.
 ### For the tech lead to find out
 
 - **Needs clarification:** who replaces a key, how, and who notices that one is lost? No page or tool does it, and the [threat model](../../../docs/architecture/threat-model.md) already speaks of a rotating key. A new key has to reach every process as a previous one before any process writes with it, and an old one has to stay until the last history and stored text under it have expired. When a key is lost, all unfinished work under it fails, while what its owners keep in the database is not affected, because it is stored without this key. The Worker counts the work that it cannot read (WRK-13), but not that a key is missing, and nobody is alerted. A key with random nonces is also [good for 2^32 payloads](https://csrc.nist.gov/pubs/sp/800/38/d/final) at most, counted over all processes that share it, which the [design load](../../../docs/system/performance-and-capacity.md#design-load) could reach. Recommended: a runbook that replaces the key in these steps at a fixed interval, a copy of the keys beside the other secrets of the release, and an alert on work that cannot be read. Decides: the tech lead. Waits: TP-P5, TP-5.
-- **Needs clarification:** may a payload without the encryption label pass, as it does today (TP-7)? It hides a mistake: a Client built without this converter would write readable private text into Temporal, and the Worker would take it without a word. Whoever may write to Temporal could also hand it any text that way. Temporal's [own example](https://github.com/temporalio/samples-typescript/blob/main/encryption/src/encryption-codec.ts) lets them pass; nobody was found here who sends one, and headers do not come through here. Recommended: refuse them, unless the durable tests show a sender that needs it. Decides: the tech lead. Waits: TP-P1, TP-P2, TP-7.
 - **Needs clarification:** is an encrypted payload to be bound to its place? Only the id of its key is sealed with it, so whoever may write to Temporal could put one whole payload in the place of another, even of another owner's, and it would be read. Temporal's own example binds nothing. Its SDK now tells a codec the Workflow that a payload belongs to, but calls that experimental. Recommended: leave it while only our own processes may write to Temporal, and bind it to the Workflow, as a new format (TP-34), once that part of the SDK is stable. Decides: the tech lead. Waits: TP-P2, TP-26.
-- **Needs clarification:** is it enough that unreadable work ends late? The errors of TP-6, TP-12 and TP-31 say that trying again is useless, but Temporal does so all the same: its SDK marks an unreadable input of an Activity as one that may pass, and repeats a Workflow's task until its time is up. The same holds for a Workflow that hands over a text that is too large (TP-14). A person waits that long for a result that cannot come. Recommended: accept it, because both are bounded and it takes a lost key or object, and let the alert on unreadable work above tell an operator. Decides: the tech lead. Waits: TP-P4, TP-14.
-- **Needs clarification:** who needs it that an object that already exists is accepted? Every encryption gives other bytes, and a write is tried once, so a repeated one never meets its own key again. Recommended: drop the statement. Decides: the tech lead. Waits: TP-30.
+- **Needs clarification:** is it enough that unreadable work ends late? The errors of TP-6, TP-7, TP-12 and TP-31 say that trying again is useless, but Temporal does so all the same: its SDK marks an unreadable input of an Activity as one that may pass, and repeats a Workflow's task until its time is up. The same holds for a Workflow that hands over a text that is too large (TP-14). A person waits that long for a result that cannot come. A signal that is sent unencrypted stops a running Workflow in the same way, for good. Recommended: accept it, because both are bounded and it takes a lost key or object, or a program that may write to Temporal, and let the alert on unreadable work above tell an operator. Decides: the tech lead. Waits: TP-P4, TP-14.
