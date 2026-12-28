@@ -17,6 +17,7 @@ import {
   describeProblem,
   describeWriter,
   type Drafts,
+  hasUnusedEdit,
   isEdited,
   judgeDraft,
   listShownProfiles,
@@ -43,16 +44,30 @@ export function StorytellerPicker({
   ...props
 }: StorytellerPickerProps) {
   const { data } = useQuery(profilesOptions(props.ownerTag));
+  // Held here, outside the window, so that closing it loses no edit (STW-65).
+  const [drafts, setDrafts] = useState<Drafts>({});
   return (
     <div className="space-y-2">
-      <p dir="auto">{describeWriter(data, props.value)}</p>
+      <div>
+        <p dir="auto">{describeWriter(data, props.value)}</p>
+        <p role="status">
+          {hasUnusedEdit(drafts, props.value, data?.default?.profileId) &&
+            'Your latest change to the storyteller prompt is not used yet. To use it, press Select under Choose a storyteller.'}
+        </p>
+      </div>
       {problem !== null && (
         <Alert role="alert" variant="destructive">
           <AlertTitle>{problem}</AlertTitle>
         </Alert>
       )}
       <PickerWindow trigger="Choose a storyteller" title="Storytellers">
-        <StorytellerChoices {...props} />
+        <StorytellerChoices
+          {...props}
+          drafts={drafts}
+          onDraft={(id, draft) => {
+            setDrafts((held) => ({ ...held, [id]: draft }));
+          }}
+        />
       </PickerWindow>
     </div>
   );
@@ -69,10 +84,13 @@ function StorytellerChoices({
   ownerTag,
   value,
   onChange,
-}: Omit<StorytellerPickerProps, 'problem'>) {
+  drafts,
+  onDraft,
+}: Omit<StorytellerPickerProps, 'problem'> & {
+  drafts: Drafts;
+  onDraft: (profileId: string, draft: StorytellerChoice) => void;
+}) {
   const profiles = useQuery(profilesOptions(ownerTag));
-  /** Edits made since the window was opened, by profile. */
-  const [drafts, setDrafts] = useState<Drafts>({});
   const shown = listShownProfiles(profiles.data?.items ?? [], drafts, value);
   return (
     <PickerChoices
@@ -85,7 +103,7 @@ function StorytellerChoices({
           readDraft(drafts, value, profile),
           value,
           (draft) => {
-            setDrafts({ ...drafts, [profile.profileId]: draft });
+            onDraft(profile.profileId, draft);
           },
         ),
       )}

@@ -61,11 +61,31 @@ export function readDraft(
 ): StorytellerChoice {
   const draft = drafts[profile.profileId];
   if (draft) {
-    return draft;
+    // A text restored to the own one is no edit, so it follows the listed profile.
+    return isEdited(draft) ? draft : { profile, prompt: profile.instructions };
   }
   return value?.profile.profileId === profile.profileId && isEdited(value)
     ? value
     : { profile, prompt: profile.instructions };
+}
+
+/**
+ * Whether the Storyteller that will write has a kept text that the start would not send
+ * (STW-95).
+ */
+export function hasUnusedEdit(
+  drafts: Drafts,
+  value: StorytellerChoice | undefined,
+  defaultId: string | undefined,
+): boolean {
+  const draft = drafts[value?.profile.profileId ?? defaultId ?? ''];
+  if (!draft) {
+    return false;
+  }
+  // Without a chosen edit the start sends none, so the Storyteller's own text writes.
+  return value && isEdited(value)
+    ? !isEdited(draft) || draft.prompt !== value.prompt
+    : isEdited(draft);
 }
 
 /**
