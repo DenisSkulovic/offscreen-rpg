@@ -65,7 +65,7 @@ describe('the setup', () => {
 
     await assert.rejects(
       insertStep(storyId, { kind: 'opening', base: 0, number: null }),
-      /story_step_story_id_base_idx/,
+      /story_step_story_id_base_key/,
     );
     await assert.rejects(
       setupStep(storyId, 1),
