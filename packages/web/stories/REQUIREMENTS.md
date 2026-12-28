@@ -140,9 +140,10 @@ Presets, Storytellers and collections are each chosen in a window over the form.
   Begin waits for that maximum, and the form says so; when the offer cannot be read, it says that no story can be started now and offers to try again. (for STW-P4, STW-P7)
 - **STW-14** If a start is refused before it is admitted, the screen names the reason, distinct from a failure: the allowance or a limit is exhausted, writing is paused, or another reason why it cannot be admitted.
   If a Begin is refused because its Storyteller is unavailable, the reason stands at that choice, until another is chosen. (for STW-P7)
-- **STW-89** While the browser is offline, Begin and Send the same start again cannot be pressed, and New Story says that there is no connection and that what was written stays.
+- **STW-89** While the browser is offline, Begin and New Story's Send the same start again cannot be pressed, and New Story says that there is no connection.
+  Only when nothing is on its way and no start blocks another does it also say that what was written stays and that the participant can begin when the connection is back; otherwise it says only that nothing can be sent now.
   A read of a start by its client key never waits for the connection: without one it fails at once, and the start stays uncertain (STW-20).
-  Without them, Begin would wait without end and never say why. (for STW-P5, STW-P7)
+  Without the first, a press would leave an unresolved record that then blocks the tab; without the second, the screen could promise a Begin that stays blocked; without the third, the read would wait without end and nothing would be said. (for STW-P5, STW-P7)
 - **STW-69** A `maximum_changed` refusal starts nothing and says that the start could not be taken because something changed; the next Begin sends the maximum that it reported.
   Without the last, the same refusal would come back each time. (for STW-P7)
 
@@ -359,6 +360,7 @@ No new question was found. When a start is shown as [taking longer than expected
 
 ### For the tech lead to find out
 
+- **Needs clarification:** this package and [story-play-web](../story-play/REQUIREMENTS.md) each follow the connection with a hook of their own and each word why writing failed. Should either have one owner? Decides: the tech lead. Waits: STW-85, STW-89.
 - **Not built yet:** drafts wait for a place to store them ([Stories](../../domain/stories/REQUIREMENTS.md), STY-33); endings, and what a story is about and where it stands, wait for Story Play, which does not report them; a prompt before signing in waits for a page that offers the field. Decides: the tech lead, when. Waits: STW-10, STW-35 to STW-38.
 - **Not built yet:** looking inside a collection before attaching it. The API already serves both reads, the documents of an edition and the text of one, and nothing else calls them. Decides: the tech lead, when. Waits: STW-50, STW-68.
 - **Needs clarification:** how does a person see that a start is [queued](../../../docs/product/experience/story-creation.md#starting)? Story Play reports a start that no Worker has taken up yet as being written (SP-18), and the screen repeats it. Decides: the tech lead, with Story Play. Waits: STW-22.
