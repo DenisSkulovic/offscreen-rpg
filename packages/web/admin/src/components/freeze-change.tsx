@@ -29,6 +29,8 @@ export interface FreezeChangeProps {
   userId: string | null;
   /** That account; null for the platform. */
   accountId: string | null;
+  /** That account's name, where the page has read it. */
+  accountName?: string | undefined;
   /** The state just read, which the change replaces. */
   state: FreezeState | null;
   /** What an unfreeze does, given what else may still be frozen. */
@@ -44,6 +46,7 @@ export function FreezeChange({
   ownerTag,
   userId,
   accountId,
+  accountName,
   state,
   unfreezeEffect,
   readKey,
@@ -71,6 +74,8 @@ export function FreezeChange({
   return (
     <>
       <FreezeDialog
+        userId={userId}
+        accountName={accountName}
         state={state}
         unfreezeEffect={unfreezeEffect}
         availability={availability}
@@ -95,10 +100,16 @@ const NOT_CURRENT = 'The freeze can be changed once its state is read again.';
 const FREEZE_EFFECT =
   'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.';
 
+const targetOf = (userId: string | null) =>
+  userId === null ? 'the whole platform' : 'this account';
+
 const actionOn = (state: FreezeState | null) =>
   state?.frozen ? 'Unfreeze' : 'Freeze';
 
-interface FreezeDialogProps {
+interface FreezeDialogProps extends Pick<
+  FreezeChangeProps,
+  'userId' | 'accountName'
+> {
   /** The state just read. */
   state: FreezeState | null;
   unfreezeEffect: string;
@@ -140,6 +151,8 @@ function FreezeDialog({ onConfirm, ...props }: FreezeDialogProps) {
  * read then. Once that is no longer the state, it sends nothing and says why (ADW-36).
  */
 function FreezeQuestion({
+  userId,
+  accountName,
   state,
   unfreezeEffect,
   availability,
@@ -171,7 +184,10 @@ function FreezeQuestion({
   return (
     <>
       <DialogTitle>{action} spending</DialogTitle>
-      <DialogDescription>{opened.effect}</DialogDescription>
+      <DialogDescription>
+        <FreezeTarget userId={userId} accountName={accountName} />
+        <span className="block">{opened.effect}</span>
+      </DialogDescription>
       <form noValidate onSubmit={handleSubmit} className="space-y-3">
         <TextField
           {...REASON}
@@ -188,8 +204,31 @@ function FreezeQuestion({
           )}
           {!isChanged && availability === 'stale' && <p>{NOT_CURRENT}</p>}
         </div>
-        <Button type="submit">{action}</Button>
+        <Button type="submit">
+          {action} {targetOf(userId)}
+        </Button>
       </form>
     </>
+  );
+}
+
+/** Whose spending the dialog is about (ADW-77). */
+function FreezeTarget({
+  userId,
+  accountName,
+}: Pick<FreezeChangeProps, 'userId' | 'accountName'>) {
+  if (userId === null) {
+    return <span className="block">The whole platform: every account.</span>;
+  }
+  return (
+    <span className="block wrap-anywhere">
+      This account
+      {accountName !== undefined && (
+        <>
+          : <span dir="auto">{accountName || 'Unnamed account'}</span>
+        </>
+      )}
+      . Reference: {userId}
+    </span>
   );
 }

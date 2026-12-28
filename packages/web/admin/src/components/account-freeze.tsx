@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import type { AccountUsage } from '@offscreen/admin/schemas';
-import { accountUsageOptions } from '../queries';
+import { accountOptions, accountUsageOptions } from '../queries';
+import { isNotAvailable } from '../refusals';
 import { ControlSection } from './control-section';
 import { FreezeChange } from './freeze-change';
 import { FreezeSummary } from './freeze-summary';
@@ -22,6 +24,14 @@ export function AccountFreeze({
   changeable,
   current,
 }: AccountFreezeProps) {
+  // Read by the account summary, under its own grant; this only looks and never asks.
+  const account = useQuery({
+    ...accountOptions(ownerTag, targetUserId),
+    enabled: false,
+  });
+  const accountName = isNotAvailable(account.error)
+    ? undefined
+    : account.data?.name;
   return (
     <ControlSection title="Freeze" level={3}>
       <FreezeSummary
@@ -36,6 +46,7 @@ export function AccountFreeze({
               ownerTag={ownerTag}
               userId={targetUserId}
               accountId={usage.accountId}
+              accountName={accountName}
               state={usage.accountFreeze}
               unfreezeEffect={
                 usage.platformFreeze?.frozen
