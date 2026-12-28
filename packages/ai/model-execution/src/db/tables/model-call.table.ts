@@ -38,7 +38,6 @@ export const modelCall = pgTable(
     usageAttemptId: uuid('usage_attempt_id'),
     state: text('state', { enum: CALL_STATES }).notNull(),
     resultTextId: uuid('result_text_id'),
-    resultDigest: text('result_digest'),
     evidence: jsonb('evidence'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
@@ -75,9 +74,5 @@ export const modelCall = pgTable(
     ),
     check('model_call_ordinal_check', sql`ordinal >= 1`),
     check('model_call_state_check', sql`state in (${states})`),
-    check(
-      'model_call_result_digest_check',
-      sql`result_digest is null or result_digest ~ '^[0-9a-f]{64}$'`,
-    ),
   ],
 );

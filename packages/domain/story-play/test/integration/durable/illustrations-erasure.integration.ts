@@ -39,12 +39,12 @@ describe('SP-218 erasure around an illustration', () => {
         assert.equal(operation?.outcome, 'failed');
         assert.deepEqual(
           await h.rows(
-            `select d.request_id = j.request_id as same, d.route
+            `select j.request_id is not null as reached, j.route
                from model_image_job_disposal d join model_image_job j on j.id = d.id
               where j.subject = $1`,
             [illustrationId],
           ),
-          [{ same: true, route: 'scripted' }],
+          [{ reached: true, route: 'scripted' }],
         );
       },
     );

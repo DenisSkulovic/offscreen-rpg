@@ -205,10 +205,10 @@ beforeAll(async () => {
 afterAll(teardown);
 
 const OLD_ROWS = `SELECT c.id, a.operation_id, c.ordinal, c.story_id, c.deadline, c.input_text_id,
-    c.reservation_key, c.physical_attempt_key, c.state, c.result_text_id, c.result_digest, c.evidence, c.created_at
+    c.reservation_key, c.physical_attempt_key, c.state, c.result_text_id, c.evidence, c.created_at
   FROM story_model_call c JOIN story_attempt a ON a.id = c.attempt_id ORDER BY c.id`;
 const NEW_ROWS = `SELECT id, operation_id, ordinal, scope_id AS story_id, deadline, input_text_id,
-    reservation_key, usage_attempt_id::text AS physical_attempt_key, state, result_text_id, result_digest, evidence, created_at
+    reservation_key, usage_attempt_id::text AS physical_attempt_key, state, result_text_id, evidence, created_at
   FROM model_call ORDER BY id`;
 
 /** Every table the registry declares, by schema and name. */

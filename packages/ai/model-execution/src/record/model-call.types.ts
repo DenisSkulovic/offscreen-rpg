@@ -66,13 +66,8 @@ interface UnusedCall {
 }
 
 export type ModelCallResult =
-  /** The committed result of this exact call: its stored JSON text and digest. */
-  | {
-      readonly kind: 'accepted';
-      readonly callId: string;
-      readonly digest: string;
-      readonly resultText: string;
-    }
+  /** The committed result of this exact call: its stored JSON text. */
+  | { readonly kind: 'accepted'; readonly resultText: string }
   /** Known failure; the call is released or settled. */
   | {
       readonly kind: 'failed';
@@ -110,9 +105,10 @@ export interface SentCall {
 }
 
 /** What the settlement transaction made of a sent call. */
-export type Closed =
-  | { readonly kind: 'accepted'; readonly digest: string }
-  | { readonly kind: 'settled' | 'stopped' | 'changed' | 'usage-refused' };
+export interface Closed {
+  readonly kind:
+    'accepted' | 'settled' | 'stopped' | 'changed' | 'usage-refused';
+}
 
 /** What settles a sent call and closes its row. */
 export interface Closing {

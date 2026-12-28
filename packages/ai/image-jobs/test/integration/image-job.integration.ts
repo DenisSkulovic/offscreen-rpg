@@ -72,7 +72,8 @@ async function createWorld() {
   const queued = () =>
     rowsOf(
       fx,
-      'select id, request_id, route from model_image_job_disposal order by request_id',
+      `select d.id, j.request_id, j.route from model_image_job_disposal d
+         join model_image_job j using (id) order by j.request_id`,
     );
 
   return { fx, records, open, job, drain, queued };
@@ -201,7 +202,7 @@ describe('IMJ-57, IMJ-59, IMJ-62, IMJ-58, IMJ-61 the disposal queue', () => {
     );
     assert.deepEqual(
       columns.map((c) => c.column_name),
-      ['attempted_at', 'created_at', 'id', 'request_id', 'route'],
+      ['attempted_at', 'created_at', 'id'],
     );
     await drain(() => Promise.resolve({ kind: 'disposed' }));
     assert.deepEqual(await queued(), []);
@@ -213,9 +214,9 @@ describe('IMJ-57, IMJ-59, IMJ-62, IMJ-58, IMJ-61 the disposal queue', () => {
       const { id } = await job(`order-${String(n)}`, `req-${String(n)}`);
       await rowsOf(
         fx,
-        `insert into model_image_job_disposal (id, request_id, route, created_at)
-         values ($1, $2, 'scripted', now() - make_interval(secs => $3::int))`,
-        [id, `req-${String(n)}`, 100 - n],
+        `insert into model_image_job_disposal (id, created_at)
+         values ($1, now() - make_interval(secs => $2::int))`,
+        [id, 100 - n],
       );
     }
     const asked: string[] = [];

@@ -292,8 +292,8 @@ it('IMJ-62: a job that stores its image after its disposal was queued re-arms th
   assert.deepEqual([rearm[0]?.values[0], rearm[0]?.values[1]], [null, JOB]);
 });
 
-it('IMJ-57, IMJ-46: a job that is gone after it stored its image queues its request id and route, with no subject, and the next drain can reach the object', async () => {
-  const { statements, requestId, storage } = await finish(
+it('IMJ-57, IMJ-46: a job that is gone after it stored its image queues its job id, with no subject, and the next drain can reach the object', async () => {
+  const { statements, storage } = await finish(
     { kind: 'completed' },
     { admit: ['continue', 'gone'] },
   );
@@ -302,8 +302,9 @@ it('IMJ-57, IMJ-46: a job that is gone after it stored its image queues its requ
     'insert into',
     'model_image_job_disposal',
   );
-  assert.deepEqual(queued?.values.slice(0, 3), [JOB, requestId, 'scripted']);
+  assert.equal(queued?.values[0], JOB);
   assert.ok(!queued.text.includes('subject'));
+  assert.ok(!queued.text.includes('request_id'));
   assert.ok((await stored(storage)).byteLength > 0);
 });
 

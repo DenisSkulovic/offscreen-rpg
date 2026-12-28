@@ -41,11 +41,10 @@ export function toSettledResult(
     readonly outcome: StepOutcome;
     readonly cancelled: boolean;
     readonly cutOff: boolean;
-    readonly callId: string;
     readonly resultText: string;
   },
 ): Settled {
-  const { outcome, cancelled, callId, resultText } = sent;
+  const { outcome, cancelled, resultText } = sent;
   switch (done.kind) {
     case 'usage-refused':
     case 'changed':
@@ -58,6 +57,6 @@ export function toSettledResult(
         sent.cutOff,
       );
     case 'accepted':
-      return { kind: 'accepted', callId, digest: done.digest, resultText };
+      return { kind: 'accepted', resultText };
   }
 }

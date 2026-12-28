@@ -246,11 +246,7 @@ export class ImageJobTransactionService {
   async recordLateRequest(row: ImageJobRow, requestId: string): Promise<void> {
     await this.db.transaction(async (tx) => {
       await this.jobs.recordLateRequestId(tx, row.id, requestId);
-      await this.jobs.queueDisposal(tx, {
-        id: row.id,
-        requestId,
-        route: row.route,
-      });
+      await this.jobs.queueDisposal(tx, row.id);
     });
   }
 
@@ -317,11 +313,11 @@ export class ImageJobTransactionService {
 
   private async queueKnown(
     { tx }: JobScope,
-    { id, route }: ImageJobRow,
+    { id }: ImageJobRow,
     requestId: string | null,
   ): Promise<void> {
     if (requestId !== null) {
-      await this.jobs.queueDisposal(tx, { id, requestId, route });
+      await this.jobs.queueDisposal(tx, id);
     }
   }
 

@@ -1,5 +1,5 @@
 // Specification: one funded model call and an agent's step through `ModelCallService`, with the
-// database scripted and Usage's fake holding the attempts (MEX-1 to MEX-4, MEX-8 to MEX-17, MEX-21,
+// database scripted and Usage's fake holding the attempts (MEX-1 to MEX-3, MEX-8 to MEX-17, MEX-21,
 // MEX-53). Its repository, its budget and its rules run for real. Provider-free.
 import assert from 'node:assert/strict';
 import { DrizzleQueryError } from 'drizzle-orm';
@@ -338,17 +338,19 @@ describe('the recorded input', () => {
 });
 
 describe('dispatch', () => {
-  it('MEX-4 a request whose two serializations differ fails as model_failure before any reservation', async () => {
+  it('MEX-8 a request whose bytes changed after it was priced is not sent, and its reservation is released', async () => {
     const s = await scenario({
       script: { outcome: sentOutcome(), unstable: true },
       world: { row: callRow() },
     });
-    assert.deepEqual(await runModelCall(s.deps, s.input), {
-      kind: 'failed',
-      reason: 'model_failure',
-    });
-    assert.deepEqual(s.usage.calls, []);
-    assert.equal(s.seen.invoked, 0);
+    assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'released' });
+    assert.deepEqual(s.seen.permits, [false]);
+    assert.deepEqual(s.usage.inputsOf('releaseAttempt'), [
+      { attemptId: ATTEMPT, execution: s.input.execution, notSent: true },
+    ]);
+    assert.deepEqual(s.usage.inputsOf('settleAttempt'), []);
+    // Serialized once: what was priced is what the permit holds.
+    assert.equal(s.seen.prepared, 1);
   });
 
   it('MEX-9 MEX-106 a call that reaches its deadline after its reservation is released, never authorized or sent', async () => {
@@ -493,7 +495,6 @@ describe('replay', () => {
       state: 'accepted',
       usageAttemptId: ATTEMPT,
       resultTextId: RESULT_TEXT,
-      resultDigest: DIGEST,
     });
   it('MEX-17 MEX-74 an accepted call returns its committed result and never sends, reserves or charges again', async () => {
     const s = await scenario({
@@ -501,8 +502,6 @@ describe('replay', () => {
     });
     assert.deepEqual(await runModelCall(s.deps, s.input), {
       kind: 'accepted',
-      callId: acceptedRow().id,
-      digest: DIGEST,
       resultText: stored,
     });
     assert.deepEqual(s.usage.calls, []);
@@ -515,7 +514,6 @@ const acceptedRow = (over: Partial<Row> = {}) =>
     state: 'accepted',
     usageAttemptId: ATTEMPT,
     resultTextId: RESULT_TEXT,
-    resultDigest: DIGEST,
     ...over,
   });
 const STORED = JSON.stringify({ kind: 'answer', responseMessages: [] });
@@ -568,8 +566,6 @@ describe('the answer from the record', () => {
     });
     assert.deepEqual(await recover(s), {
       kind: 'accepted',
-      callId: CALL_ID,
-      digest: DIGEST,
       resultText: STORED,
     });
     assert.deepEqual(s.usage.calls, []);
@@ -611,10 +607,6 @@ describe('the answer from the record', () => {
       { row: acceptedRow(), resultText: { text: STORED, erased: true } },
       { row: acceptedRow(), resultText: undefined },
       { row: acceptedRow({ resultTextId: null }), resultText: undefined },
-      {
-        row: acceptedRow({ resultDigest: null }),
-        resultText: { text: STORED },
-      },
     ];
     for (const world of cases) {
       const s = await scenario({ world });
@@ -744,10 +736,10 @@ describe('which results are kept', () => {
     const result = await runModelCall(s.deps, s.input);
     assert.equal(result.kind, 'accepted');
     assert.equal(result.resultText, JSON.stringify(sentOutcome().result));
-    assert.match(result.digest, /^[0-9a-f]{64}$/);
     const update = issued(s.statements, 'update "model_call"').at(-1);
     assert.ok(update?.values.includes('accepted'));
-    assert.ok(update?.values.includes(result.digest));
+    assert.deepEqual(Object.keys(result), ['kind', 'resultText']);
+    assert.ok(!update?.text.includes('result_digest'));
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 1);
   });
 
@@ -992,7 +984,6 @@ describe('the step adapter', () => {
           state: 'accepted',
           usageAttemptId: ATTEMPT,
           resultTextId: RESULT_TEXT,
-          resultDigest: 'a'.repeat(64),
         }),
       },
     });

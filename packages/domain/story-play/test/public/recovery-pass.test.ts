@@ -126,7 +126,10 @@ async function illustrationPass(
         subject: name,
       })),
     },
-    { statement: 'from "model_image_job_disposal" order by', values: [rows] },
+    {
+      statement: 'from "model_image_job_disposal" inner join "model_image_job"',
+      values: [rows],
+    },
   ]);
   const { config } = configOver(db, {
     start: ({ illustrationId, jobId }) => {

@@ -175,7 +175,8 @@ describe('SP-218 erasure of illustrations', () => {
       request_id: string;
       route: string;
     }>(
-      `select id, request_id, route from model_image_job_disposal where id in ($1, $2)`,
+      `select d.id, j.request_id, j.route from model_image_job_disposal d
+         join model_image_job j using (id) where d.id in ($1, $2)`,
       [reached, unsent],
     );
     assert.deepEqual(queued, [
