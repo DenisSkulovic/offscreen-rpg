@@ -38,6 +38,11 @@ export function recordRequests() {
   return sent;
 }
 
+/** A command the API accepted: it answers `202`, and never `200` (API-32). */
+export const accepted = (
+  body: object = { state: 'playable', storyId: id(3) },
+) => HttpResponse.json(body, { status: 202 });
+
 /** A refusal's problem document with its status. */
 export const refusal = (status: number, code: string, more = {}) =>
   HttpResponse.json(

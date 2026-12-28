@@ -6,6 +6,7 @@ import {
   id,
   OWNER_TAG,
   RECORD_KEY as KEY,
+  accepted,
   startRecord,
 } from '../../test/fixtures/api';
 import { renderScoped } from '../../test/fixtures/render';
@@ -78,7 +79,7 @@ describe('Start status', () => {
     server.use(
       http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () => {
         answer({ state: 'being_started', storyId: id(3) });
-        return HttpResponse.json({});
+        return accepted({});
       }),
     );
     show();

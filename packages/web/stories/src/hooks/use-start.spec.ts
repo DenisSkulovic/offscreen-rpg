@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { startInputSchema } from '@offscreen/story-play/schemas';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  accepted,
   id,
   OWNER_TAG,
   RECORD_KEY,
@@ -49,7 +50,7 @@ function onRead(answer: (clientKey: string) => Response) {
   );
 }
 const lost = () => HttpResponse.error();
-const arrived = () => HttpResponse.json(playable);
+const found = () => HttpResponse.json(playable);
 const nothing = () => HttpResponse.json({ state: 'not_found' });
 
 function rendered(scope?: AbortSignal, strict = false) {
@@ -102,7 +103,7 @@ describe('useStart', () => {
     let storedAtPost: string | null = null;
     onPost(() => {
       storedAtPost = storedRecord();
-      return arrived();
+      return accepted();
     });
     const hook = rendered();
     act(() => {
@@ -120,6 +121,17 @@ describe('useStart', () => {
     expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith(`/stories/starts/${firstKey()}`);
     expect(storedRecord()).toBeNull();
+  });
+
+  it('STW-88 an accepted start has arrived, and nothing is read to learn it', async () => {
+    onPost(() => accepted({ state: 'being_started', storyId: id(3) }));
+    // A second question that would fail: the answer to the start must be enough.
+    onRead(lost);
+    const hook = await started();
+    expect(lastOf(hook)?.outcome).toEqual({ arrived: firstKey() });
+    expect(reads).toHaveLength(0);
+    expect(storedRecord()).toBeNull();
+    expect(push).toHaveBeenCalledWith(`/stories/starts/${firstKey()}`);
   });
 
   it('STW-16 STW-20 reads the start by its client key once after a lost response and never resends', async () => {
@@ -181,7 +193,7 @@ describe('useStart', () => {
   });
 
   it('STW-16 STW-25 a start that never arrived is sent again only by the participant, with the same key and request', async () => {
-    onPost(lost, arrived);
+    onPost(lost, () => accepted());
     onRead(nothing);
     const hook = await started();
     expect([posts.length, reads.length]).toEqual([1, 1]);
@@ -265,7 +277,7 @@ describe('useStart', () => {
   });
 
   it('STW-16 sends one POST for two activations under StrictMode', async () => {
-    onPost(arrived);
+    onPost(() => accepted());
     const hook = rendered(undefined, true);
     act(() => {
       hook.result.current.send(request);
@@ -277,7 +289,7 @@ describe('useStart', () => {
   });
 
   it('STW-17 sends nothing when the record cannot be written', async () => {
-    onPost(arrived);
+    onPost(() => accepted());
     const spy = vi
       .spyOn(window.sessionStorage, 'setItem')
       .mockImplementation(() => {
@@ -290,7 +302,7 @@ describe('useStart', () => {
   });
 
   it('STW-18 keeps an unreadable record and sends nothing', async () => {
-    onPost(arrived);
+    onPost(() => accepted());
     window.sessionStorage.setItem(RECORD_KEY, '{"nonsense":true}');
     const hook = rendered();
     expect(hook.result.current.stored).toBe('unreadable');
@@ -318,7 +330,7 @@ describe('useStart', () => {
     const scope = new AbortController();
     onPost(() => {
       scope.abort();
-      return arrived();
+      return accepted();
     });
     const hook = await started(rendered(scope.signal));
     expect(lastOf(hook)?.outcome).toEqual({ arrived: firstKey() });
@@ -327,8 +339,8 @@ describe('useStart', () => {
   });
 
   it.each([
-    ['its answer', arrived, nothing],
-    ['the read after a lost answer', lost, arrived],
+    ['its answer', () => accepted(), nothing],
+    ['the read after a lost answer', lost, found],
   ])(
     'STW-49 a start that %s shows arrived after the participant left takes them nowhere',
     async (_name, answer, read) => {
@@ -362,7 +374,7 @@ describe('useStart', () => {
     const held = Promise.withResolvers<null>();
     onPost(async () => {
       await held.promise;
-      return arrived();
+      return accepted();
     });
     const left = rendered();
     act(() => {
@@ -382,7 +394,7 @@ describe('useStart', () => {
   });
 
   it('STW-49 a list whose read began before the start arrived is read again', async () => {
-    onPost(arrived);
+    onPost(() => accepted());
     let listReads = 0;
     server.use(
       http.get('*/api/stories', async () => {
@@ -436,7 +448,7 @@ describe('useStart', () => {
   });
 
   it('STW-16 a start is never held back until the browser says it is online', async () => {
-    onPost(arrived);
+    onPost(() => accepted());
     onlineManager.setOnline(false);
     try {
       const hook = await started();

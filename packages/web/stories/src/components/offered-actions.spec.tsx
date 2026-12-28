@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import type { StartState } from '@offscreen/story-play/schemas';
 import {
+  accepted,
   id,
   OWNER_TAG,
   RECORD_KEY,
@@ -96,7 +97,7 @@ describe('the actions offered for a start', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Sending your retry');
     expect(retry()).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    answer.resolve(HttpResponse.json({}));
+    answer.resolve(accepted({}));
     await vi.waitFor(() => {
       expect(screen.getByRole('status')).toBeEmptyDOMElement();
     });
