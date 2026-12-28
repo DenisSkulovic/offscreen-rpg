@@ -31,7 +31,9 @@ test('without anything to compare with, every suite is reached', () => {
 test.each([
   ['.github/workflows/docs.yml', true],
   ['.github/actions/setup/action.yml', true],
+  ['turbo.json', true],
   ['scripts/repo-tools/ci-scope.ts', true],
+  ['packages/foundation/cache/turbo.json', false],
   ['scripts/repo-tools/ci-scope.test.ts', false],
   ['docs/.github/workflows/docs.yml', false],
 ])('a change of %s starts everything: %s', (file, all) => {

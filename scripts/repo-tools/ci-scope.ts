@@ -11,6 +11,15 @@ import { z } from 'zod';
 
 type Hashes = Readonly<Record<string, string>>;
 
+/** Turbo's tasks whose results depend on services, a browser or a server. */
+export const SUITES: readonly string[] = [
+  'test:integration',
+  'test:integration:infra',
+  'test:integration:tools',
+  'test:e2e',
+  'test:e2e:root',
+];
+
 /** Units whose integration tests share a job; every other unit is in the last job. */
 const GROUPS = [
   {
@@ -60,7 +69,9 @@ const dryRunSchema = z.object({
 
 /** Whether one of the files, one a line, decides what CI runs. */
 export function changesCi(files: string): boolean {
-  return /^(?:\.github\/|scripts\/repo-tools\/ci-scope\.ts$)/mu.test(files);
+  return /^(?:\.github\/|(?:turbo\.json|scripts\/repo-tools\/ci-scope\.ts)$)/mu.test(
+    files,
+  );
 }
 
 export function reachedBy(before: Hashes, after: Hashes): string[] {
@@ -112,23 +123,16 @@ const run = (command: string, args: string[]): string =>
 
 /** The hash of every suite in the checked-out revision; a dry run executes nothing. */
 function readHashes(): Hashes {
-  const suites = [
-    'test:integration',
-    'test:integration:infra',
-    'test:integration:tools',
-    'test:e2e',
-    'test:e2e:root',
-  ];
   const { tasks } = dryRunSchema.parse(
     JSON.parse(
-      run('pnpm', ['-s', 'exec', 'turbo', 'run', ...suites, '--dry=json']),
+      run('pnpm', ['-s', 'exec', 'turbo', 'run', ...SUITES, '--dry=json']),
     ),
   );
   return Object.fromEntries(
     tasks
       .filter(
         ({ task, command }) =>
-          suites.includes(task) && command !== '<NONEXISTENT>',
+          SUITES.includes(task) && command !== '<NONEXISTENT>',
       )
       .map(({ taskId, hash }) => [taskId, hash]),
   );
