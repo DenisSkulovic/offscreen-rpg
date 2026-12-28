@@ -92,3 +92,12 @@ export function makeStepsReached(
     return found !== -1;
   });
 }
+
+/** A database that holds the fixture history and one entry this version does not know. */
+export function aheadDatabase(): ExpectedStatement[] {
+  return [
+    identity(),
+    ...ACCEPTED,
+    answered(LEDGER, ...recorded(), { hash: 'later', created_at: '9' }),
+  ];
+}

@@ -2,6 +2,7 @@ import type { MigrationMeta } from 'drizzle-orm/migrator';
 import type { Client } from 'pg';
 import {
   describeMigrationFailure,
+  describeMigrationSuccess,
   readMigrationTarget,
 } from './migrate-command.rules.js';
 import type { MigrateOutcome } from './migrate-command.rules.js';
@@ -12,7 +13,7 @@ import {
 import {
   assertAllowedUrl,
   assertExpectedIdentity,
-  assertLedgerPrefix,
+  countEntriesAhead,
   assertOrderedHistory,
 } from './migration.rules.js';
 import type { MigrationTarget } from './migration.types.js';
@@ -28,26 +29,32 @@ export class MigrationService {
 
   /**
    * Applies the pending entries of the reviewed history in `migrationsFolder` with the native
-   * Drizzle migrator, on one dedicated connection, after checking the exact target. Rejects
+   * Drizzle migrator, on one dedicated connection, after checking the exact target. On a
+   * database that is ahead of that history it applies nothing and returns the number of
+   * further entries, otherwise 0. Rejects
    * with `MigrationRefusedError` before any change, or `MigrationUnconfirmedError` once
    * applying began: then read the ledger; never replay blindly.
    */
   async applyMigrations(
     target: MigrationTarget,
     migrationsFolder: string,
-  ): Promise<void> {
+  ): Promise<number> {
     assertAllowedUrl(target.connectionString);
     const history = this.readHistory(migrationsFolder);
+    let ahead = 0;
     await this.migrator.onDedicatedConnection(
       target.connectionString,
       async (connection) => {
         // Before any change: the exact target, the session lock, then the ledger and schema.
         await this.checkIdentity(connection, target);
         await this.lockTarget(connection);
-        await this.checkContents(connection, history);
-        await this.applyAndConfirm(connection, history, migrationsFolder);
+        ahead = await this.checkContents(connection, history);
+        if (ahead === 0) {
+          await this.applyAndConfirm(connection, history, migrationsFolder);
+        }
       },
     );
+    return ahead;
   }
 
   /** The `migrate` command: what one run of it did, and the one line it prints. */
@@ -60,10 +67,10 @@ export class MigrationService {
       return read.refused;
     }
     try {
-      await this.applyMigrations(read.target, read.folder);
-      return { applied: true, line: 'Database migrations applied.' };
+      const ahead = await this.applyMigrations(read.target, read.folder);
+      return describeMigrationSuccess(ahead);
     } catch (error) {
-      return { applied: false, line: describeMigrationFailure(error) };
+      return { succeeded: false, line: describeMigrationFailure(error) };
     }
   }
 
@@ -98,13 +105,14 @@ export class MigrationService {
   private async checkContents(
     connection: Client,
     history: readonly MigrationMeta[],
-  ): Promise<void> {
+  ): Promise<number> {
     const applied = await this.target.readLedger(connection);
-    assertLedgerPrefix(history, applied);
+    const ahead = countEntriesAhead(history, applied);
     if (applied.length === 0 && (await this.target.isOccupied(connection))) {
       // A missing ledger is not permission to adopt unrelated objects.
       throw new MigrationRefusedError('occupied-without-ledger');
     }
+    return ahead;
   }
 
   /** Apply in one native transaction, then require the ledger to record the full history. */
@@ -116,7 +124,7 @@ export class MigrationService {
     try {
       await this.migrator.applyPending(connection, migrationsFolder);
       const recorded = await this.target.readLedger(connection);
-      assertLedgerPrefix(history, recorded);
+      countEntriesAhead(history, recorded);
       if (recorded.length !== history.length) {
         throw new MigrationRefusedError('ledger-mismatch', recorded.length);
       }
