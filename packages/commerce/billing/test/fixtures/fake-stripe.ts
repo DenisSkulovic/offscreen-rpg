@@ -29,7 +29,10 @@ export interface FakeSubscription extends Json {
   latest_invoice: string | null;
   items: {
     object: 'list';
-    data: { price: { id: string }; current_period_end: number }[];
+    data: {
+      price: { id: string; product: string };
+      current_period_end: number;
+    }[];
   };
 }
 
@@ -38,6 +41,8 @@ export class FakeStripe {
   readonly sessions = new Map<string, Json>();
   readonly subscriptions = new Map<string, FakeSubscription>();
   readonly invoices = new Map<string, Json>();
+  /** The product of each Price that is not on one of its own; `null` is a Price Stripe lacks. */
+  readonly prices = new Map<string, string | null>();
   /** Every request as the server received it: method, path, idempotency key. */
   readonly requests: {
     method: string;
@@ -107,6 +112,10 @@ export class FakeStripe {
     return this.requests.filter(
       (r) => r.method === method && r.path.startsWith(prefix),
     ).length;
+  }
+
+  productOf(priceId: string): string {
+    return this.prices.get(priceId) ?? `prod_of_${priceId}`;
   }
 
   id(prefix: string): string {
@@ -185,7 +194,13 @@ export class FakeStripe {
       items: {
         object: 'list',
         data: [
-          { price: { id: input.priceId }, current_period_end: 1_900_000_000 },
+          {
+            price: {
+              id: input.priceId,
+              product: this.productOf(input.priceId),
+            },
+            current_period_end: 1_900_000_000,
+          },
         ],
       },
     };
@@ -382,6 +397,15 @@ export class FakeStripe {
       (m = /^\/v1\/invoices\/([^/]+)$/.exec(path)) !== null
     ) {
       return get(this.invoices, m[1] ?? '');
+    }
+    if (
+      method === 'GET' &&
+      (m = /^\/v1\/prices\/([^/]+)$/.exec(path)) !== null
+    ) {
+      const id = m[1] ?? '';
+      return this.prices.get(id) === null
+        ? error(404, 'invalid_request_error', 'resource_missing')
+        : ok({ id, object: 'price', product: this.productOf(id) });
     }
     return error(404, 'invalid_request_error', 'unrecognized_url');
   }

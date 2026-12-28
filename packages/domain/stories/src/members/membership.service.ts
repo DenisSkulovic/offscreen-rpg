@@ -35,25 +35,9 @@ export class MembershipService {
   ) {}
 
   /**
-   * Serialization point for every model-facing read (R1-10): the member row is read
-   * `FOR SHARE` (no story-root lock), so a committed removal is seen by every later
-   * check and an in-flight check makes a removal wait. A refusal throws `AuthorityDenied`.
-   */
-  async requireCurrentLocked(
-    tx: Tx,
-    input: ParticipantQuery,
-  ): Promise<CurrentParticipant> {
-    const { storyId, userId, capability } = participantSchema.parse(input);
-    return requireCapability(
-      await this.members.lock(tx, storyId, userId, 'share'),
-      capability,
-    );
-  }
-
-  /**
-   * The same check without a row lock, for a `REPEATABLE READ` snapshot that must not hold
-   * locks while it waits or matches (CHANGE "Read fence"). Authority is enforced by the
-   * locking effect transaction before any result returns.
+   * Locks nothing. A caller that must have the answer hold until its transaction ends locks the
+   * story first, which a removal and a change of rights lock too; a snapshot reader locks
+   * nothing. A refusal throws `AuthorityDenied`.
    */
   async requireCurrent(
     tx: Tx,
@@ -133,7 +117,7 @@ export class MembershipService {
    * writers elsewhere do not conflict), then the actor's member row (current admin authority,
    * re-read under the lock), then the target's member row FOR UPDATE. Every administrative
    * member change holds the story root, so two such calls cannot deadlock on member rows;
-   * read checks only share-lock member rows.
+   * a repeated request only share-locks a member row.
    */
   private async lockTarget(
     tx: Tx,
