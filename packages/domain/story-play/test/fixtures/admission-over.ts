@@ -1,7 +1,9 @@
 import type { Db } from '@offscreen/db';
 import type { StoryServices } from '@offscreen/stories';
-import { ToolCallRepository } from '../../src/tool-calls/tool-call.repository.js';
-import { TurnRecordService } from '../../src/tool-calls/turn-record.service.js';
+import {
+  createTurnRecords,
+  type TurnRecordService,
+} from '@offscreen/agents/persistence';
 import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import { StepAdmissionRepository } from '../../src/steps/admission/step-admission.repository.js';
 import type { AdmissionSettings } from '../../src/steps/admission/step-admission.rules.js';
@@ -74,7 +76,7 @@ export function admissionOver(
       },
     },
     Object.assign(new StepAdmissionRepository(() => NOW), options.records),
-    options.turns ?? new TurnRecordService(new ToolCallRepository(db)),
+    options.turns ?? createTurnRecords(db),
     spending,
     settings,
   );

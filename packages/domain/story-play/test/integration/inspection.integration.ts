@@ -135,7 +135,7 @@ describe('development inspection', () => {
     assert.ok((drafts[1]?.revision ?? 0) > (drafts[0]?.revision ?? 0));
   });
 
-  it('SP-328 SP-140 SP-92 tool calls keep the order they were recorded in when the clock stepped back between them', async () => {
+  it('AGT-176 SP-140 SP-92 tool calls keep the order they were recorded in when the clock stepped back between them', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await inspectedOpening(h, owner);
     const end = await h.runAttempt(

@@ -1,5 +1,5 @@
 // Specification: what a turn did where no call is run: its opening, a change committed elsewhere and
-// the calls that never ran (SP-57, SP-205, SP-250). The repository is a stub.
+// the calls that never ran (AGT-165, AGT-175). The repository is a stub.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
@@ -29,13 +29,13 @@ function serviceOver() {
 const inTransaction = (work: (tx: Tx) => Promise<void>) =>
   scriptedDatabase().db.transaction(work);
 
-it('SP-205 a turn is opened in its scope, in the caller’s transaction', async () => {
+it('AGT-165 a turn is opened in its scope, in the caller’s transaction', async () => {
   const { service, turns } = serviceOver();
   await inTransaction((tx) => service.open(tx, turn));
   assert.deepEqual(turns, [turn]);
 });
 
-it('SP-57 a call whose change is committed elsewhere is recorded applied, without a result', async () => {
+it('AGT-165 a call whose change is committed elsewhere is recorded applied, without a result', async () => {
   const { service, saved } = serviceOver();
   const call = { effectKey: 'key', tool: 'write_file', inputDigest: 'digest' };
   await inTransaction((tx) =>
@@ -46,7 +46,7 @@ it('SP-57 a call whose change is committed elsewhere is recorded applied, withou
   ]);
 });
 
-it('SP-250 the calls that never ran are recorded with a digest and no input, and none records nothing', async () => {
+it('AGT-175 the calls that never ran are recorded with a digest and no input, and none records nothing', async () => {
   const { service, unrun } = serviceOver();
   const input = { say: 'a secret' };
   await service.recordNeverRun(turn, [
