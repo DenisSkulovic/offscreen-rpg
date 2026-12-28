@@ -3,11 +3,7 @@ import type { EditionRef } from '@offscreen/document-collections';
 import { missingEdition } from '../reading/library-reading.rules.js';
 import type { LibraryReadingService } from '../reading/library-reading.service.js';
 import type { LiveDocument } from '../reading/library-reading.types.js';
-import {
-  judgeChanges,
-  prepareEdition,
-  resolveChanges,
-} from './library-change.rules.js';
+import { judgeChanges, prepareEdition } from './library-change.rules.js';
 import type {
   LibraryCheck,
   LibraryCommit,
@@ -15,6 +11,7 @@ import type {
   ManagedLibrary,
   ProposedCommit,
 } from './library-change.types.js';
+import { resolveChanges } from './library-replacement.rules.js';
 
 /** Checks proposed changes of a Library and saves them, in the caller's transaction. */
 export class LibraryChangeService {

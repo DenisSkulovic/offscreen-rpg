@@ -12,6 +12,5 @@ export type {
   EditionProblem,
   LibraryChanges,
   LibraryCheck,
-  ReplacementProblem,
   ManagedLibrary,
 } from './changes/library-change.types.js';
