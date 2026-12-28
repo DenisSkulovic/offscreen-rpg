@@ -1,7 +1,5 @@
-import type { ExpectedStatement } from '@offscreen/db/testing';
 import { expect, test } from 'vitest';
 import {
-  billing,
   CUSTOMER,
   inFlight,
   inMinutes,
@@ -17,8 +15,6 @@ import {
   USER,
 } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
-import { EventRepository } from '../events/event.repository.js';
-import { StripeEventService } from '../events/stripe-event.service.js';
 import {
   makeDue,
   makeWork,
@@ -29,64 +25,18 @@ import {
   MEMBER_ROWS,
   MEMBER_VIEW,
   RECENTLY,
+  makeOpen,
+  makeReads,
+  syncedAt,
+  refused,
+  found,
+  setup,
   SUBSCRIPTIONS,
+  soldElsewhere,
 } from '../../test/fixtures/membership-cases.js';
-import { MembershipService } from './membership.service.js';
 
-const NOW = new Date('2026-12-22T12:00:00Z');
 const INSERT = /^insert into "billing_event".*on conflict do nothing/;
 const UPDATED = 'customer.subscription.updated';
-
-/** A checkout whose session Stripe no longer has. */
-function makeOpen(values: Parameters<typeof operationRow>[1] = {}) {
-  const stripeObjectId = 'cs_gone';
-  return operationRow('checkout', { state: 'open', stripeObjectId, ...values });
-}
-
-/** What a refresh and its view read: the Customer, its last sync, and the checkout before and after. */
-function makeReads(
-  syncedAt: string | null,
-  checkout?: Parameters<typeof inFlight>[0],
-): readonly ExpectedStatement[] {
-  return [
-    { ...mapping(), times: 2 },
-    {
-      statement: /^select "synced_at" from "billing_customer" where/,
-      answer: [{ synced_at: syncedAt }],
-    },
-    { ...inFlight(checkout), times: 2 },
-  ];
-}
-
-/** The service over scripted facts and a Stripe whose next request to each `failing` path fails. */
-function setup(
-  facts: readonly ExpectedStatement[] = [],
-  failing: readonly string[] = [],
-  fake = new FakeStripe(),
-  /** How much later the clock is after each request to Stripe. */
-  msPerRequest = 0,
-) {
-  const parts = billing(facts, fake);
-  const { db, client, projection, checkout, statements } = parts;
-  const repository = new EventRepository();
-  const warnings: unknown[] = [];
-  for (const path of failing) {
-    fake.fail(path, 'server_error');
-  }
-  return {
-    membershipService: new MembershipService(
-      projection,
-      checkout,
-      new StripeEventService(db, repository, client, projection, checkout),
-      () => new Date(NOW.getTime() + fake.requests.length * msPerRequest),
-      { warn: (...entry: readonly unknown[]) => void warnings.push(entry) },
-    ),
-    statements,
-    warnings,
-    requests: () =>
-      fake.requests.map(({ method, path }) => `${method} ${path}`),
-  };
-}
 
 test("BIL-21 BIL-98 BIL-169 the view is made of the account's own stored rows, without calling Stripe", async () => {
   const { membershipService, requests } = setup([
@@ -217,9 +167,7 @@ test('BIL-111 BIL-112 when Stripe does not give the subscriptions, the stored vi
   const view = await membershipService.refreshAccount(USER);
 
   expect(view).toStrictEqual({ ...MEMBER_VIEW, unconfirmed: true });
-  expect(warnings).toStrictEqual([
-    [{ code: 'api_error' }, 'membership not refreshed from stripe'],
-  ]);
+  expect(warnings).toStrictEqual([refused('api_error')]);
 });
 
 test('BIL-111 BIL-169 a checkout that cannot be settled after the subscriptions came is logged, and the view is not unconfirmed', async () => {
@@ -231,19 +179,73 @@ test('BIL-111 BIL-169 a checkout that cannot be settled after the subscriptions 
   const view = await membershipService.refreshAccount(USER);
 
   expect(view).toStrictEqual(MEMBER_VIEW);
-  expect(warnings).toStrictEqual([
-    [{ code: 'retry_later' }, 'membership not refreshed from stripe'],
-  ]);
+  expect(warnings).toStrictEqual([refused('retry_later')]);
 });
 
-test('BIL-170 a failure of the database during a refresh is thrown', async () => {
+test('BIL-112 a payment whose subscription cannot be read after its checkout completed leaves the view unconfirmed', async () => {
+  const fake = new FakeStripe();
+  fake.sessions.set('cs_gone', { status: 'complete', subscription: 'sub_1' });
+  const { membershipService, warnings } = setup(
+    [
+      { ...mapping(), times: 2 },
+      syncedAt(null),
+      inFlight(makeOpen()),
+      inFlight(),
+      { ...ticket, times: 2 },
+      synced,
+      found,
+      moves('succeeded'),
+      SUBSCRIPTIONS,
+    ],
+    ['/v1/subscriptions/'],
+    fake,
+  );
+
+  const view = await membershipService.refreshAccount(USER);
+
+  expect(view).toMatchObject({
+    membership: 'not_member',
+    canSubscribe: true,
+    unconfirmed: true,
+  });
+  expect(warnings).toStrictEqual([refused('api_error')]);
+});
+
+test('BIL-111 BIL-112 BIL-169 when the Price cannot be read, the view is unconfirmed and the code logged', async () => {
+  const { membershipService, warnings } = setup(
+    [...makeReads(null), ticket, owner(), ...MEMBER_ROWS],
+    ['/v1/prices'],
+    soldElsewhere(),
+  );
+
+  const view = await membershipService.refreshAccount(USER);
+
+  expect(view).toStrictEqual({ ...MEMBER_VIEW, unconfirmed: true });
+  expect(warnings).toStrictEqual([refused('api_error')]);
+});
+
+test('BIL-111 BIL-170 a Price that Stripe does not have is logged and thrown', async () => {
+  const fake = soldElsewhere();
+  fake.prices.set(PRICE, null);
+  const { membershipService, warnings } = setup(
+    [mapping(), syncedAt(null), inFlight(), ticket, owner()],
+    [],
+    fake,
+  );
+
+  const refreshed = membershipService.refreshAccount(USER);
+
+  await expect(refreshed).rejects.toMatchObject({
+    name: 'membership_price_missing',
+  });
+  expect(warnings).toStrictEqual([refused('membership_price_missing')]);
+});
+
+test('BIL-111 BIL-170 a failure of the database during a refresh is logged and thrown', async () => {
   const lost = new Error('connection lost');
-  const { membershipService } = setup([
-    { ...mapping() },
-    {
-      statement: /^select "synced_at" from "billing_customer" where/,
-      answer: [{ synced_at: null }],
-    },
+  const { membershipService, warnings } = setup([
+    mapping(),
+    syncedAt(null),
     inFlight(),
     { ...ticket, answer: lost },
   ]);
@@ -251,6 +253,7 @@ test('BIL-170 a failure of the database during a refresh is thrown', async () =>
   const refreshed = membershipService.refreshAccount(USER);
 
   await expect(refreshed).rejects.toMatchObject({ cause: lost });
+  expect(warnings).toStrictEqual([refused('Error')]);
 });
 
 test('BIL-24 BIL-117 BIL-165 BIL-167 a sweep with nothing to do asks for what was not delivered and for the events, and reports', async () => {
