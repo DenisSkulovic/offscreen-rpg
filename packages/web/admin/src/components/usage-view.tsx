@@ -71,6 +71,8 @@ function ModeFigures(figures: SpendingProps) {
   );
 }
 
+const AMOUNT_COLUMN = 'text-right tabular-nums';
+
 function LimitsTable({ name, mode }: { name: string; mode: ModeUsage }) {
   if (mode.limits.length === 0) {
     return <p>No limits are set in this mode.</p>;
@@ -83,11 +85,11 @@ function LimitsTable({ name, mode }: { name: string; mode: ModeUsage }) {
           <TableHead>Covers</TableHead>
           <TableHead>Version</TableHead>
           <TableHead>Period ends</TableHead>
-          <TableHead>Amount</TableHead>
-          <TableHead>Counted</TableHead>
-          <TableHead>Settled</TableHead>
-          <TableHead>Held</TableHead>
-          <TableHead>Remaining</TableHead>
+          <TableHead className={AMOUNT_COLUMN}>Amount</TableHead>
+          <TableHead className={AMOUNT_COLUMN}>Counted</TableHead>
+          <TableHead className={AMOUNT_COLUMN}>Settled</TableHead>
+          <TableHead className={AMOUNT_COLUMN}>Held</TableHead>
+          <TableHead className={AMOUNT_COLUMN}>Remaining</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -136,11 +138,21 @@ function LimitRow({ limit }: { limit: LimitUsage }) {
           <LocalTime iso={limit.periodEnd} />
         )}
       </TableCell>
-      <TableCell>{formatUsd(limit.limitMicrousd)}</TableCell>
-      <TableCell>{formatUsd(limit.countedMicrousd)}</TableCell>
-      <TableCell>{formatUsd(limit.settledMicrousd)}</TableCell>
-      <TableCell>{formatUsd(limit.heldMicrousd)}</TableCell>
-      <TableCell>{formatUsd(limit.remainingMicrousd)}</TableCell>
+      <TableCell className={AMOUNT_COLUMN}>
+        {formatUsd(limit.limitMicrousd)}
+      </TableCell>
+      <TableCell className={AMOUNT_COLUMN}>
+        {formatUsd(limit.countedMicrousd)}
+      </TableCell>
+      <TableCell className={AMOUNT_COLUMN}>
+        {formatUsd(limit.settledMicrousd)}
+      </TableCell>
+      <TableCell className={AMOUNT_COLUMN}>
+        {formatUsd(limit.heldMicrousd)}
+      </TableCell>
+      <TableCell className={AMOUNT_COLUMN}>
+        {formatUsd(limit.remainingMicrousd)}
+      </TableCell>
     </TableRow>
   );
 }
