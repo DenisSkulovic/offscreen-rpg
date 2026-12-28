@@ -9,7 +9,7 @@ import * as schema from '../db/auth.table.js';
 import { deriveOwnerTagKey } from '../session/owner-tag.rules.js';
 import type { SessionService } from '../session/session.service.js';
 import type { FailedCallbackClient } from './failed-callback.client.js';
-import { refuseSignInInput } from './sign-in.rules.js';
+import { isPossibleState, refuseSignInInput } from './sign-in.rules.js';
 
 /** What a host needs of the instance. */
 export type Auth = Pick<
@@ -46,7 +46,16 @@ export class BetterAuthClient {
       hooks: {
         before: createAuthMiddleware(async (context) => {
           if (context.path === '/sign-in/social') {
-            refuseSignInInput(context.body);
+            refuseSignInInput(context.body, this.config.origin);
+          }
+          const state: unknown = context.query?.state;
+          if (
+            context.path === '/callback/:id' &&
+            typeof state === 'string' &&
+            !isPossibleState(state)
+          ) {
+            // Before the SDK looks it up: it answers an empty state as it does an unknown one.
+            return { context: { query: { ...context.query, state: '' } } };
           }
           if (context.path === '/sign-out') {
             await this.sessions.revokeCurrentSession(context.headers);

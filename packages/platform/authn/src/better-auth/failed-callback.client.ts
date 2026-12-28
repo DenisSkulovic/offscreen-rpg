@@ -17,6 +17,7 @@ export class FailedCallbackClient {
   /** Runs after each operation; only a callback that redirects without a session has failed. */
   createHook(): ReturnType<typeof createAuthMiddleware> {
     return createAuthMiddleware(async (context) => {
+      await Promise.resolve();
       const location = context.context.responseHeaders?.get('location');
       if (
         context.path !== '/callback/:id' ||
@@ -27,18 +28,23 @@ export class FailedCallbackClient {
         return;
       }
       const address = new URL(location, this.origin);
-      await this.report(
+      this.report(
         address.searchParams.getAll('error').at(-1),
         context.query?.error,
       );
-      address.searchParams.delete('error_description');
-      address.searchParams.set('error', FAILED);
-      throw context.redirect(address.toString());
+      // A sign-in never leads to another site, whatever address its start stored.
+      const back =
+        address.origin === this.origin
+          ? address
+          : new URL('/sign-in', this.origin);
+      back.searchParams.delete('error_description');
+      back.searchParams.set('error', FAILED);
+      throw context.redirect(back.toString());
     });
   }
 
   /** A code that the request itself carried is the caller's word, not a failure of the store. */
-  private async report(code: string | undefined, sent: unknown): Promise<void> {
+  private report(code: string | undefined, sent: unknown): void {
     if (code === sent) {
       return;
     }
@@ -49,6 +55,5 @@ export class FailedCallbackClient {
     if (code === USER_NOT_STORED) {
       this.logger.error({}, 'sign-in failed: the new user was not stored');
     }
-    await Promise.resolve();
   }
 }

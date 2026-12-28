@@ -4,7 +4,6 @@ import type { RefusalCode } from '../http/problems/refusal.rules.js';
 const PUBLIC = { tags: ['Sign-in'], security: [] };
 const TEXT = { type: 'string' as const };
 
-/** Their own refusals, beside the shared ones the document adds. */
 /** A navigation: every failure and refusal of it is a redirect. */
 const REFUSES_NOTHING = { 'x-refusals': 'none' };
 const REFUSES_SIGN_OUT = {
