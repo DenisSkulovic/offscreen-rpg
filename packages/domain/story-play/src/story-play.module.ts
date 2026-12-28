@@ -23,6 +23,7 @@ import { createStoryServices } from '@offscreen/stories';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from './attempts/attempt.repository.js';
+import { AttemptReportService } from './attempts/attempt-report.service.js';
 import { AttemptService } from './attempts/attempt.service.js';
 import { StoryErasureService } from './erasure/story-erasure.service.js';
 import { StoryWordsRepository } from './erasure/story-words.repository.js';
@@ -144,11 +145,14 @@ export function createAttemptServices(
     },
     listeners,
   );
+  const attemptRecords = new AttemptRepository(db, clock);
   const attempts = new AttemptService(
-    new AttemptRepository(db, clock),
+    attemptRecords,
     spending,
     access,
     host,
+    texts,
+    new AttemptReportService(attemptRecords, spending, host),
   );
   const admission = new StepAdmissionService(
     access,

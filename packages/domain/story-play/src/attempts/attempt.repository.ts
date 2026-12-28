@@ -1,5 +1,4 @@
 import { asc, eq, inArray, and, isNull, sql } from 'drizzle-orm';
-import { textScope } from '@offscreen/text-versioning/db';
 import { z } from 'zod';
 import type { Db, Tx } from '@offscreen/db';
 import {
@@ -53,7 +52,7 @@ export class AttemptRepository {
         cancelRequestedAt: storyAttempt.cancelRequestedAt,
       })
       .from(storyAttempt)
-      .where(sql`${eq(storyAttempt.id, attemptId)} and not ${this.isErased()}`);
+      .where(eq(storyAttempt.id, attemptId));
     return row;
   }
 
@@ -118,9 +117,9 @@ export class AttemptRepository {
       .where(eq(storyAttempt.id, attemptId));
   }
 
-  /** Stores the proposal and seals a running attempt of a live story that nobody asked to cancel; false if it was not. */
-  async seal(attemptId: string, proposal: Proposal): Promise<boolean> {
-    const [sealed] = await this.db
+  /** Stores the proposal and seals a running attempt that nobody asked to cancel; false if it was not. */
+  async seal(tx: Tx, attemptId: string, proposal: Proposal): Promise<boolean> {
+    const [sealed] = await tx
       .update(storyAttempt)
       .set({
         state: 'sealed',
@@ -132,7 +131,6 @@ export class AttemptRepository {
           eq(storyAttempt.id, attemptId),
           eq(storyAttempt.state, 'running'),
           isNull(storyAttempt.cancelRequestedAt),
-          this.holdLiveStory(),
         ),
       )
       .returning({ id: storyAttempt.id });
@@ -196,19 +194,6 @@ export class AttemptRepository {
       .update(storyAttempt)
       .set({ state, updatedAt: this.clock().toISOString() })
       .where(eq(storyAttempt.id, attemptId));
-  }
-
-  /** True once the texts of the attempt's story are erased. */
-  private isErased() {
-    return sql`exists (select 1 from ${textScope} where ${textScope.id} = ${storyAttempt.storyId} and ${textScope.erasedAt} is not null)`;
-  }
-
-  /**
-   * True while the story's texts are live, held so until the statement's transaction ends: an
-   * erasure under way is waited for, and one that starts waits (SP-204, SP-318).
-   */
-  private holdLiveStory() {
-    return sql`exists (select 1 from ${textScope} where ${textScope.id} = ${storyAttempt.storyId} and ${textScope.erasedAt} is null for share)`;
   }
 
   private matchStory(storyId: string) {

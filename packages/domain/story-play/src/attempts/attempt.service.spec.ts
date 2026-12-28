@@ -13,6 +13,7 @@ import { modelCall } from '@offscreen/model-execution/db';
 import type { FakeUsage, SeededAttempt } from '@offscreen/usage/testing';
 import { AttemptCancellation } from './attempt-cancellation.state.js';
 import { AttemptRepository } from './attempt.repository.js';
+import { AttemptReportService } from './attempt-report.service.js';
 import { AttemptService } from './attempt.service.js';
 import type { Delivery } from './attempt.types.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.table.js';
@@ -132,9 +133,11 @@ function serviceOver(given: Case) {
     },
     [],
   );
+  const records = new AttemptRepository(db, () => NOW);
+  const spending = spendingOver(config);
   const service = new AttemptService(
-    new AttemptRepository(db, () => NOW),
-    spendingOver(config),
+    records,
+    spending,
     new StoryAccessService(
       db,
       stories,
@@ -145,6 +148,7 @@ function serviceOver(given: Case) {
     ),
     host,
     createTextStore(),
+    new AttemptReportService(records, spending, host),
   );
   return { service, statements, usage, done, reports };
 }
@@ -727,25 +731,6 @@ it('SP-112 an unfinished attempt is described by its step and mode, and a gone o
     await serviceOver({ gone: 'at once' }).service.describe(row),
     undefined,
   );
-});
-
-it('SP-224 a published continuation reports its kind and no reason', async () => {
-  const { reports } = await publish({ kind: 'choice' });
-  assert.equal(reports[0]?.stepKind, 'continuation');
-  assert.ok(reports.every((report) => !('reason' in report)));
-});
-
-it('SP-182 an attempt whose operation cannot be read gets no report and no error', async () => {
-  const { service, reports } = serviceOver({
-    state: 'admitted',
-    tell: (usage) => {
-      usage.answer('findOperation', new Error('unreadable'));
-    },
-  });
-  assert.deepEqual(await service.fail(unbound, 'deadline'), {
-    reason: 'deadline',
-  });
-  assert.deepEqual(reports, []);
 });
 
 it('SP-115 a model call Usage has no attempt for is an error', async () => {
