@@ -124,11 +124,11 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
 
 Off unless the environment turns it on with one value, `billing.enabled`. Constrained by [customer payments](../../../../docs/system/financial-integrity.md#required-behavior).
 
-- **WL-21** Where billing is on, the API receives Stripe's settings from one Secret named in values, the billing repair only those it uses, and no other workload any. (not built: the repair without the webhook secret)
+- **WL-21** Where billing is on, the API receives Stripe's settings from one Secret named in values, the billing repair only those it uses ([BIL-166](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)), and no other workload any.
   Where billing is off, nobody receives them and no repair exists.
   Without it, a break-in at the repair could forge Stripe's messages. (for WL-P2, WL-P6)
 - **WL-22** The billing repair runs periodically the `reconcile` command of the API image named for the release ([BIL-25](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)).
-  A run that fails is not retried, because the next takes the same items again, and the last three failed runs stay visible as failed Jobs. (for WL-P6)
+  A run that fails is not retried, because the next reads the same list and stored events again, and the last three failed runs stay visible as failed Jobs. (for WL-P6)
 - **WL-23** A scheduled run of the billing repair is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going.
   A CronJob can rarely start two all the same; that nothing is then done twice is Billing's (BIL-14). (for WL-P6)
 
@@ -207,7 +207,6 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 - **WL-35:** the API never gets `REDIS_URL`, also where Redis is attached from outside, so each of its copies counts the limits by itself. This was rendered.
 - **WL-28, WL-29:** the API gets no story setting but the directory, and no step publishes the Storytellers; no image carries either content ([IMG-12](../../../images/REQUIREMENTS.md)).
 - **WL-8:** the cluster deletes the migration Job, failed or not, 7 days after it ended. In an environment where no migration ever succeeded, the next image's apply deletes the failed one at once; later, Helm removes only the Job of the last migration that succeeded. This was read in Helm's source.
-- **WL-21:** Billing [refuses to run](../../../../packages/commerce/billing/REQUIREMENTS.md#defects-to-fix) with only a part of the three settings (BIL-36), so it is changed first.
 - The chart tells every Worker that its environment is called `staging`, also one where people tell stories. Nothing behaves differently today, because both names count as a release. Target: the environment's own name, as its telemetry carries it.
 
 ### Questions for the owner
