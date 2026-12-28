@@ -35,6 +35,7 @@ import {
   SUBSCRIPTIONS,
   soldElsewhere,
 } from '../../test/fixtures/membership-cases.js';
+import { FIRST_PAYMENT_REFRESHES } from '../../test/fixtures/first-payment-cases.js';
 import { MembershipService } from './membership.service.js';
 
 const INSERT = /^insert into "billing_event".*on conflict do nothing/;
@@ -58,22 +59,20 @@ test("BIL-21 BIL-98 BIL-169 the view is made of the account's own stored rows, w
   expect(requests()).toStrictEqual([]);
 });
 
-test('BIL-107 BIL-169 an account without a Customer is shown without calling Stripe', async () => {
-  const { membershipService, requests } = setup([
-    { ...mapping(null), times: 2 },
-    SUBSCRIPTIONS,
-    { ...inFlight(), times: 2 },
-  ]);
+test.each(FIRST_PAYMENT_REFRESHES)(
+  'BIL-107 BIL-111 BIL-112 BIL-169 BIL-190 BIL-191 without a Customer, $checkout',
+  async ({ facts, failing, seen }) => {
+    const { membershipService, requests, warnings } = setup(facts, failing);
 
-  const view = await membershipService.refreshAccount(USER);
+    const view = await membershipService.refreshAccount(USER);
 
-  expect(view).toMatchObject({
-    subscription: null,
-    canManage: false,
-    unconfirmed: false,
-  });
-  expect(requests()).toStrictEqual([]);
-});
+    const { unconfirmed } = view;
+    expect(view).toMatchObject({ subscription: null, canManage: false });
+    expect({ unconfirmed, asked: requests(), logged: warnings }).toStrictEqual(
+      seen,
+    );
+  },
+);
 
 test.each([
   { checkout: 'no checkout', row: undefined },
