@@ -3,7 +3,11 @@ import type Stripe from 'stripe';
 import type { Db, Tx } from '@offscreen/db';
 import type { OperationRequest } from '../db/tables/billing.table.js';
 import type { ProjectionService } from '../projection/projection.service.js';
-import { isMissing, toFailure } from '../stripe/stripe-error.rules.js';
+import {
+  isMissing,
+  stripeFailure,
+  toFailure,
+} from '../stripe/stripe-error.rules.js';
 import type { Failure } from '../stripe/stripe-error.rules.js';
 import type { BillingStripeClient } from '../stripe/stripe.client.js';
 import type { CheckoutRepository } from './checkout.repository.js';
@@ -70,7 +74,7 @@ export class CheckoutService {
       const result =
         operation === undefined
           ? await this.createCheckout(input, customer.customerId)
-          : await this.settleCheckout(operation);
+          : await this.settleForStart(operation);
       if (result !== 'settled') {
         return result;
       }
@@ -217,6 +221,20 @@ export class CheckoutService {
     }
     const { state } = await this.applySession(session);
     return resolvedSession(state, session.url);
+  }
+
+  /** As `settleCheckout`, with a failure of Stripe as the answer to the account (BIL-60, BIL-67). */
+  private async settleForStart(
+    operation: Operation,
+  ): Promise<CheckoutResult | 'settled'> {
+    try {
+      return await this.settleCheckout(operation);
+    } catch (error) {
+      if (stripeFailure(error) === undefined) {
+        throw error;
+      }
+      return toFailure(error);
+    }
   }
 
   /** Under the account lock: the one in flight, else a new one unless none is needed (BIL-7, BIL-45, BIL-55). */
