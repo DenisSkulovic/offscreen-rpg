@@ -1,11 +1,8 @@
 import type { UsageServices } from '@offscreen/usage/composition';
-import {
-  FAILURE_REASONS,
-  type storyStep,
-} from '../db/tables/progression.table.js';
+import { FAILURE_REASONS } from '../db/tables/progression.table.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import { stepKindSchema } from '../story/stored.schema.js';
-import type { StepKind } from '../story/story-play.types.js';
+import type { Finished, StepKind } from '../story/story-play.types.js';
 import type { AttemptRow, PublishOutcome } from './attempt.types.js';
 
 /**
@@ -39,18 +36,18 @@ export const wasSealedBy = (
   found.attempt.executionRef === execution;
 
 /**
- * The answer of an attempt that is not publishing now: the passage its step already has (SP-82),
+ * The answer of an attempt that is not publishing now: what its finished step published (SP-82),
  * or a refusal unless this execution sealed it (SP-80). Undefined when it is to be published.
  * It says whether the attempt was found ended (SP-257).
  */
 export function settledOutcome(
   attempt: Pick<AttemptRow, 'state' | 'executionRef'>,
-  step: Pick<typeof storyStep.$inferSelect, 'publishedPassage'>,
+  finished: Finished | undefined,
   execution: string,
 ): PublishOutcome | undefined {
   const found = hasEnded(attempt) ? ({ foundEnded: true } as const) : {};
-  if (step.publishedPassage !== null) {
-    return { state: 'published', passage: step.publishedPassage, ...found };
+  if (finished !== undefined) {
+    return { state: 'published', ...finished, ...found };
   }
   return attempt.state === 'sealed' && attempt.executionRef === execution
     ? undefined

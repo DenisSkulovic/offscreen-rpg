@@ -32,6 +32,7 @@ const step = {
 /** Each kind and mode has its own limits, told apart by their steps. */
 const limits = (steps: number) => ({ ...step, steps });
 const policy: ExecutionPolicy = {
+  setup: { live: limits(5), scripted: limits(6) },
   opening: { live: limits(1), scripted: limits(2) },
   continuation: { live: limits(3), scripted: limits(4) },
 };

@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, max } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import {
@@ -42,6 +42,35 @@ export class StepAdmissionRepository {
       storyId: step.storyId,
       base: 0,
       kind: 'opening',
+      configurationRevision: step.configuration.configurationRevision,
+      capture: toStepCapture(step.configuration),
+    });
+  }
+
+  /** The highest setup number of the story, 0 before its first setup step. */
+  async findLatestSetupNumber(tx: Tx, storyId: string): Promise<number> {
+    const [latest] = await tx
+      .select({ number: max(storyStep.setupNumber) })
+      .from(storyStep)
+      .where(eq(storyStep.storyId, storyId));
+    return latest?.number ?? 0;
+  }
+
+  async saveSetupStep(
+    tx: Tx,
+    step: {
+      stepId: string;
+      storyId: string;
+      number: number;
+      configuration: ConfigurationCapture;
+    },
+  ): Promise<void> {
+    await tx.insert(storyStep).values({
+      id: step.stepId,
+      storyId: step.storyId,
+      base: 0,
+      kind: 'setup',
+      setupNumber: step.number,
       configurationRevision: step.configuration.configurationRevision,
       capture: toStepCapture(step.configuration),
     });
