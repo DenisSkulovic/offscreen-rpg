@@ -4004,6 +4004,33 @@
         }
       },
       "indexes": {
+        "story_step_story_id_base_setup_number_idx": {
+          "name": "story_step_story_id_base_setup_number_idx",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "base",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "setup_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "story_step_story_id_base_key": {
           "name": "story_step_story_id_base_key",
           "columns": [

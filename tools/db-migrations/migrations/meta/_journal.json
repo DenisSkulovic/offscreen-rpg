@@ -407,6 +407,13 @@
       "when": 1798498995371,
       "tag": "0057_story_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798500190833,
+      "tag": "0058_story_step_latest",
+      "breakpoints": true
     }
   ]
 }
