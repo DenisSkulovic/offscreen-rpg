@@ -22,6 +22,7 @@ import { KeyRing } from './key-ring.rules.js';
 
 const UNUSABLE = decodeFailure('unknown key or malformed payload');
 const FORGED = decodeFailure('authentication failed');
+const UNENCRYPTED = decodeFailure('payload is not encrypted');
 const TWIN = { id: 'key-twin', key: keyA.key };
 const SEALED = sealByHand(small(), keyA);
 
@@ -197,16 +198,23 @@ test.each([
 );
 
 test.each([
-  { without: 'the encrypted label', payload: small() },
-  { without: 'any metadata', payload: { data: Buffer.from('plain') } },
+  { refused: 'labelled with another encoding', payload: small() },
+  { refused: 'without any metadata', payload: { data: Buffer.from(canary) } },
+  {
+    refused: 'whose label only starts like the encrypted one',
+    payload: {
+      metadata: { encoding: Buffer.from(`binary/encrypted-${canary}`) },
+      data: SEALED.data,
+    },
+  },
 ])(
-  'TP-7 a payload without $without passes decoding unchanged',
+  'TP-7 TP-28 a payload $refused is refused, by an error that holds none of it',
   async ({ payload }) => {
     const { encryptionCodec } = setup();
 
-    const decoded = await encryptionCodec.decode([payload]);
+    const decoded = encryptionCodec.decode([SEALED, payload]);
 
-    expect(decoded).toStrictEqual([payload]);
+    await expect(decoded).rejects.toMatchObject(UNENCRYPTED);
   },
 );
 

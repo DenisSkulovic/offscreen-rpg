@@ -18,6 +18,8 @@ export interface CustomerMapping {
 }
 
 interface StateChange extends OperationOutcome {
+  /** The state the caller read the operation in. */
+  readonly from: 'pending' | 'open';
   readonly state: Operation['state'];
 }
 
@@ -91,20 +93,21 @@ export class CheckoutRepository {
     return created;
   }
 
-  /** Only an operation still in flight moves; a settled one keeps its outcome. */
-  async setState(db: Executor, id: string, change: StateChange): Promise<void> {
-    await db
+  /** Moves the operation only while it is still in the state it was read in, and says whether it did (BIL-171). */
+  async setState(
+    db: Executor,
+    id: string,
+    { from, ...change }: StateChange,
+  ): Promise<boolean> {
+    const moved = await db
       .update(billingOperation)
       .set({ ...change, updatedAt: sql`now()` })
-      .where(
-        and(
-          eq(billingOperation.id, id),
-          inArray(billingOperation.state, IN_FLIGHT),
-        ),
-      );
+      .where(and(eq(billingOperation.id, id), eq(billingOperation.state, from)))
+      .returning({ id: billingOperation.id });
+    return moved.length > 0;
   }
 
-  /** The attempt's outcome is unknown: the state stays, its time and error are noted. */
+  /** The attempt's outcome is unknown: a still pending operation stays, its time and error are noted. */
   async recordAttempt(
     db: Executor,
     id: string,
@@ -113,7 +116,9 @@ export class CheckoutRepository {
     await db
       .update(billingOperation)
       .set({ errorCode, updatedAt: sql`now()` })
-      .where(eq(billingOperation.id, id));
+      .where(
+        and(eq(billingOperation.id, id), eq(billingOperation.state, 'pending')),
+      );
   }
 
   async recordFailure(
@@ -125,11 +130,11 @@ export class CheckoutRepository {
       await this.recordAttempt(db, id, errorCode);
       return;
     }
-    await this.setState(
-      db,
-      id,
-      errorCode === null ? { state } : { state, errorCode },
-    );
+    await this.setState(db, id, {
+      from: 'pending',
+      state,
+      ...(errorCode !== null && { errorCode }),
+    });
   }
 
   /** The id of the checkout operation that made the session. */

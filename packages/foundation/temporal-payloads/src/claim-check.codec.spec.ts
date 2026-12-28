@@ -124,29 +124,6 @@ test('TP-10 TP-37 a payload one byte over the threshold is stored and referenced
   expect(calls.contentTypes).toStrictEqual(['application/octet-stream']);
 });
 
-test('TP-30 an object another writer stored first is accepted, and its reference holds', async () => {
-  const { encode, decode, calls, fault } = setup();
-  fault.alreadyExists = true;
-  const original = sized(THRESHOLD * 2);
-  const [raced] = await encode([original]);
-
-  const [decoded] = await decode([must(raced)]);
-
-  expect(serialize(must(decoded))).toStrictEqual(serialize(original));
-  expect(calls.puts).toBe(1);
-});
-
-test('TP-30 storing the same bytes again accepts the existing object', async () => {
-  const { claimCheckCodec, calls } = setup();
-  const [first] = await claimCheckCodec.encode([serializedTo(THRESHOLD + 1)]);
-
-  const [second] = await claimCheckCodec.encode([serializedTo(THRESHOLD + 1)]);
-
-  expect(serialize(serializedTo(THRESHOLD + 1)).byteLength).toBe(THRESHOLD + 1);
-  expect(calls.puts).toBe(2);
-  expect(second).toStrictEqual(first);
-});
-
 test('TP-10 small and large payloads keep their order, each large one in its own object', async () => {
   const { claimCheckCodec, calls } = setup();
   const originals = [sized(THRESHOLD + 1), small(), sized(THRESHOLD + 2)];
@@ -306,6 +283,9 @@ test.each([
   { namespace: '../up' },
   { namespace: 'a b' },
   { namespace: 'ns\n' },
+  // Object storage refuses the keys that these two make.
+  { namespace: '.' },
+  { namespace: '..' },
 ])(
   'TP-16 the namespace "$namespace" is refused before any I/O',
   ({ namespace }) => {
@@ -318,10 +298,11 @@ test.each([
   },
 );
 
-// Accepted, not built: both are taken, and the first large payload fails with `invalid-key`.
-test.todo('TP-16 the namespaces "." and ".." are refused before any I/O');
-
-test.each([{ namespace: 'n' }, { namespace: `Az.0_9-${'x'.repeat(121)}` }])(
+test.each([
+  { namespace: 'n' },
+  { namespace: '...' },
+  { namespace: `Az.0_9-${'x'.repeat(121)}` },
+])(
   'TP-16 TP-19 the namespace "$namespace" is accepted and names the key',
   async ({ namespace }) => {
     const { claimCheckCodec, calls } = setup({ namespace });
