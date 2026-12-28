@@ -46,9 +46,7 @@ export class MigratorClient {
       await work(client);
     } finally {
       // Ending the session releases the advisory lock. The outcome is already settled above.
-      await client.end().catch(() => {
-        void 0;
-      });
+      await this.endWithin(client);
     }
   }
 
@@ -59,5 +57,22 @@ export class MigratorClient {
       migrationsSchema: 'drizzle',
       migrationsTable: '__drizzle_migrations',
     });
+  }
+
+  /** Ends the connection; a server that does not answer that gets its socket closed (DB-79). */
+  private async endWithin(client: Client): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const cut = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        client.connection.stream.destroy();
+        resolve();
+      }, this.settings.connectionTimeoutMillis);
+    });
+    // The run's outcome stands however the end went.
+    const ended = client.end().catch(() => {
+      void 0;
+    });
+    await Promise.race([ended, cut]);
+    clearTimeout(timer);
   }
 }

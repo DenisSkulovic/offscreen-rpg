@@ -23,7 +23,9 @@ export function readDatabaseConfig(
     : findForeignParameters(env.DATABASE_URL);
   if (!parsed.success || foreign.length > 0) {
     const address =
-      foreign.length > 0 ? [`DATABASE_URL${describeParameters(foreign)}`] : [];
+      foreign.length > 0
+        ? [`DATABASE_URL${describeParameters(foreign, env.DATABASE_URL)}`]
+        : [];
     throw new Error(
       `Invalid database configuration: ${[...address, ...invalid].join(', ')}`,
     );
@@ -54,8 +56,10 @@ function findForeignParameters(url: string | undefined): string[] {
 }
 
 /** The refused parameters by name, never by value (DB-78). */
-function describeParameters(names: readonly string[]): string {
-  if (!names.every((name) => PLAIN_NAME.test(name))) {
+function describeParameters(names: readonly string[], url = ''): string {
+  // An "@" after the "?" says that the "?" may stand inside an unencoded password.
+  const query = url.slice(url.indexOf('?'));
+  if (query.includes('@') || !names.every((name) => PLAIN_NAME.test(name))) {
     return '';
   }
   return ` (parameter${names.length === 1 ? '' : 's'} ${names.join(', ')})`;
