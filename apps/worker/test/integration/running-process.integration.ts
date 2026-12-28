@@ -58,7 +58,7 @@ beforeEach(async () => {
     TEMPORAL_ADDRESS: temporal.address,
     DATABASE_URL: url.href,
   });
-  await becomes(worker.ready, 200, 20);
+  await worker.serves(20);
 });
 
 test('WRK-76: a Worker told to stop while it starts ends with exit status zero', async () => {

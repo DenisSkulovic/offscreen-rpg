@@ -220,33 +220,28 @@ export class TurnService {
     return { ...step, exposure };
   }
 
-  /** AGT-5 to AGT-7, AGT-87 to AGT-89: one generation request, its failures, and its counted usage. */
+  /** AGT-5 to AGT-7, AGT-18, AGT-87 to AGT-89: one generation request, its failures, and its counted usage. */
   private async generate(
     turn: TurnState,
     step: Planned,
   ): Promise<Answer | Proposals | TurnCode> {
     const { instructions, limits, definition, turnId } = turn.admission;
     const stepId = `${turnId}:s${String(step.number)}`;
-    let observed: StepObservation;
-    try {
-      observed = await this.ports.generateStep({
-        stepId,
-        instructions: step.final
-          ? finalInstructions(instructions, turn.submission)
-          : instructions,
-        messages: turn.messages,
-        exposure: step.exposure,
-        finalOnly: step.final,
-        terminal: definition.terminal,
-        remaining: {
-          deadlineAt: limits.deadlineAt,
-          inputTokens: step.inputOffered,
-          outputTokens: step.outputOffered,
-        },
-      });
-    } catch {
-      return 'generation-failed';
-    }
+    const observed = await this.ports.generateStep({
+      stepId,
+      instructions: step.final
+        ? finalInstructions(instructions, turn.submission)
+        : instructions,
+      messages: turn.messages,
+      exposure: step.exposure,
+      finalOnly: step.final,
+      terminal: definition.terminal,
+      remaining: {
+        deadlineAt: limits.deadlineAt,
+        inputTokens: step.inputOffered,
+        outputTokens: step.outputOffered,
+      },
+    });
     if (observed.kind !== 'answer' && observed.kind !== 'proposals') {
       return unsuccessful(observed);
     }
@@ -362,7 +357,7 @@ export class TurnService {
     return undefined;
   }
 
-  /** One call through the port; a throw is an unknown effect (AGT-18). */
+  /** One call through the port; what it throws is the caller's to judge (AGT-18). */
   private async invoke(
     turn: TurnState,
     call: ProposedCall,
@@ -370,17 +365,13 @@ export class TurnService {
   ): Promise<ToolOutcome> {
     const effectKey = turn.effects.key(ordinal);
     turn.effects.reach(call);
-    try {
-      return await this.ports.invokeTool({
-        ordinal,
-        effectKey,
-        toolName: call.toolName,
-        toolCallId: call.toolCallId,
-        input: call.input,
-      });
-    } catch {
-      return { kind: 'unknown', recoveryRef: `recover:${effectKey}` };
-    }
+    return await this.ports.invokeTool({
+      ordinal,
+      effectKey,
+      toolName: call.toolName,
+      toolCallId: call.toolCallId,
+      input: call.input,
+    });
   }
 
   /** AGT-80, AGT-107, AGT-108: a submission that does not run is told and answered in words. */

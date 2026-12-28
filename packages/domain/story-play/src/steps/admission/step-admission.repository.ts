@@ -1,7 +1,6 @@
 import { and, desc, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { ConfigurationCapture } from '@offscreen/stories';
-import { agentTurn } from '../../db/tables/agent.table.js';
 import {
   storyAttempt,
   storyChoice,
@@ -121,14 +120,11 @@ export class StepAdmissionRepository {
     return attempt;
   }
 
-  /** A new attempt, admitted and waiting for the Worker; its turn first, with its id (SP-205). */
+  /** A new attempt, admitted and waiting for the Worker; its turn is opened before it (SP-205). */
   async saveAttempt(
     tx: Tx,
     attempt: Omit<typeof storyAttempt.$inferInsert, 'state'>,
   ): Promise<void> {
-    await tx
-      .insert(agentTurn)
-      .values({ id: attempt.id, scopeId: attempt.storyId });
     await tx.insert(storyAttempt).values({ ...attempt, state: 'admitted' });
   }
 }

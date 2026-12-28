@@ -1,8 +1,9 @@
 import * as cache from '@offscreen/cache';
 import { expect, test } from 'vitest';
 
-test('CA-23 the package exports exactly its four functions', () => {
+test('CA-23 the package exports exactly its four functions and LiveListeners', () => {
   expect(Object.keys(cache).sort()).toStrictEqual([
+    'LiveListeners',
     'createMemoryCache',
     'createRedisClient',
     'createSubscriber',
