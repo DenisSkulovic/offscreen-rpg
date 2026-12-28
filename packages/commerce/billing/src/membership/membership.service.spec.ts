@@ -148,19 +148,19 @@ test.each([
     asked: ['GET /v1/checkout/sessions/cs_gone'],
   },
 ])(
-  'BIL-106 after the subscriptions, a checkout $checkout',
+  'BIL-106 before the subscriptions, a checkout $checkout',
   async ({ row, state, asked }) => {
     const { membershipService, requests } = setup([
       ...makeReads(null, row),
+      moves(state),
       ticket,
       synced,
-      moves(state),
       SUBSCRIPTIONS,
     ]);
 
     await membershipService.refreshAccount(USER);
 
-    expect(requests()).toStrictEqual(['GET /v1/subscriptions', ...asked]);
+    expect(requests()).toStrictEqual([...asked, 'GET /v1/subscriptions']);
   },
 );
 
@@ -176,7 +176,7 @@ test('BIL-111 BIL-112 when Stripe does not give the subscriptions, the stored vi
   expect(warnings).toStrictEqual([refused('api_error')]);
 });
 
-test('BIL-111 BIL-169 a checkout that cannot be settled after the subscriptions came is logged, and the view is not unconfirmed', async () => {
+test('BIL-106 BIL-111 BIL-169 a checkout that cannot be settled is logged, the subscriptions are synced and the view is not unconfirmed', async () => {
   const { membershipService, warnings } = setup(
     [...makeReads(null, makeOpen()), ticket, synced, ...MEMBER_ROWS],
     ['/v1/checkout/sessions'],
@@ -188,16 +188,19 @@ test('BIL-111 BIL-169 a checkout that cannot be settled after the subscriptions 
   expect(warnings).toStrictEqual([refused('retry_later')]);
 });
 
-test('BIL-112 a payment whose subscription cannot be read after its checkout completed leaves the view unconfirmed', async () => {
-  const { membershipService, warnings } = setup(...completedCheckout());
+test('BIL-106 BIL-111 BIL-169 a subscription that cannot be read as its checkout is settled is logged, and the subscriptions are synced all the same', async () => {
+  const { membershipService, requests, warnings } = setup(
+    ...completedCheckout(),
+  );
 
   const view = await membershipService.refreshAccount(USER);
 
-  expect(view).toMatchObject({
-    membership: 'not_member',
-    canSubscribe: true,
-    unconfirmed: true,
-  });
+  expect(view).toMatchObject({ unconfirmed: false });
+  expect(requests()).toStrictEqual([
+    'GET /v1/checkout/sessions/cs_gone',
+    'GET /v1/subscriptions/sub_1',
+    'GET /v1/subscriptions',
+  ]);
   expect(warnings).toStrictEqual([refused('api_error')]);
 });
 
