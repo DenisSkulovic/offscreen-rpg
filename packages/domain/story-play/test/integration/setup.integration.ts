@@ -1,6 +1,121 @@
-import { describe, it } from 'vitest';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, it } from 'vitest';
+import { provision, type Harness } from '../fixtures/harness.js';
+
+let h: Harness;
+beforeAll(async () => {
+  h = await provision();
+});
+afterAll(async () => {
+  await h.cleanup();
+});
+
+async function startStory(): Promise<string> {
+  const { storyId } = await h.startedStory(await h.participant(), 1);
+  return storyId;
+}
+
+/** A step of the story as the database takes it, with what its opening was written with. */
+async function insertStep(
+  storyId: string,
+  step: {
+    readonly kind: string;
+    readonly base: number;
+    readonly number: number | null;
+  },
+): Promise<void> {
+  await h.exec(
+    `insert into story_step (id, story_id, base, kind, setup_number, configuration_revision, capture)
+     select $1, story_id, $2, $3, $4, configuration_revision, capture
+     from story_step where story_id = $5 and kind = 'opening'`,
+    [randomUUID(), step.base, step.kind, step.number, storyId],
+  );
+}
+
+const setupStep = (storyId: string, number: number) =>
+  insertStep(storyId, { kind: 'setup', base: 0, number });
+
+async function insertSetup(
+  storyId: string,
+  number: number,
+  atHand = '[]',
+): Promise<void> {
+  await h.exec(
+    `insert into story_setup (story_id, "number", library_edition, at_hand)
+     values ($1, $2, 1, $3)`,
+    [storyId, number, atHand],
+  );
+}
 
 describe('the setup', () => {
+  it('SP-376 the database takes any number of setup steps beside the one opening', async () => {
+    const storyId = await startStory();
+
+    await setupStep(storyId, 1);
+    await setupStep(storyId, 2);
+    await insertSetup(storyId, 1);
+    await insertSetup(storyId, 2);
+  });
+
+  it('SP-376 the database refuses a second opening, a repeated setup number and a setup of another story', async () => {
+    const [storyId, other] = [await startStory(), await startStory()];
+    await setupStep(storyId, 1);
+    await setupStep(other, 2);
+
+    await assert.rejects(
+      insertStep(storyId, { kind: 'opening', base: 0, number: null }),
+      /story_step_story_id_base_idx/,
+    );
+    await assert.rejects(
+      setupStep(storyId, 1),
+      /story_step_story_id_setup_number_key/,
+    );
+    await assert.rejects(insertSetup(storyId, 2), /story_setup_step_fkey/);
+    await insertSetup(storyId, 1);
+    await assert.rejects(insertSetup(storyId, 1), /story_setup_pkey/);
+  });
+
+  it('SP-376 the database numbers setup steps alone, from 1, before every passage', async () => {
+    const storyId = await startStory();
+    for (const [step, constraint] of [
+      [{ kind: 'setup', base: 0, number: null }, /setup_number_check/],
+      [{ kind: 'setup', base: 0, number: 0 }, /setup_number_check/],
+      [{ kind: 'setup', base: 1, number: 1 }, /kind_base_check/],
+      [{ kind: 'continuation', base: 1, number: 1 }, /setup_number_check/],
+      [{ kind: 'continuation', base: 0, number: null }, /kind_base_check/],
+      [{ kind: 'opening', base: 2, number: null }, /kind_base_check/],
+    ] as const) {
+      await assert.rejects(insertStep(storyId, step), constraint);
+    }
+  });
+
+  it('SP-377 an erasure empties the documents at hand of every setup, and nothing else changes them', async () => {
+    const storyId = await startStory();
+    for (const number of [1, 2]) {
+      await setupStep(storyId, number);
+      await insertSetup(storyId, number, '["people/ferryman.md"]');
+    }
+    const refusal = /only as an erasure/;
+    const emptying =
+      "update story_setup set at_hand = '[]' where story_id = $1";
+    const change =
+      'update story_setup set at_hand = \'["again.md"]\' where story_id = $1';
+    await assert.rejects(h.exec(emptying, [storyId]), refusal);
+    await assert.rejects(h.exec(change, [storyId]), refusal);
+
+    await h.play.eraseStory(storyId);
+
+    assert.deepEqual(
+      await h.rows(
+        'select at_hand from story_setup where story_id = $1 order by "number"',
+        [storyId],
+      ),
+      [{ at_hand: [] }, { at_hand: [] }],
+    );
+    await assert.rejects(h.exec(change, [storyId]), refusal);
+  });
+
   it.todo('SP-358 a start admits the first setup step and no opening step');
   it.todo(
     'SP-359 a setup ends with documents and no passage, and nothing starts after it',
@@ -50,12 +165,6 @@ describe('the setup', () => {
   );
   it.todo(
     'SP-375 the inspection of a setup shows what it published, also when it was replaced',
-  );
-  it.todo(
-    'SP-376 the database refuses a second opening, a repeated setup number and a setup of another story',
-  );
-  it.todo(
-    'SP-377 an erasure empties the documents at hand of every setup, and nothing else changes them',
   );
   it.todo(
     'SP-378 a start and the list tell a setup being written, ready and failed apart',
