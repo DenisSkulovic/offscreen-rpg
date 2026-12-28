@@ -7,13 +7,13 @@ import { must } from '../must';
 
 afterEach(cleanup);
 
-const view = (body: string) =>
+const view = (body: string, mode: 'markdown' | 'text' = 'markdown') =>
   render(
     <div style={{ width: 384 }}>
       <DocumentViewer
         body={body}
         label="Document"
-        mode="markdown"
+        mode={mode}
         headingLevel={1}
         state="ready"
       />
@@ -58,6 +58,16 @@ describe('the parts of a document', () => {
     expect(parseFloat(heading.fontSize)).toBeGreaterThan(
       parseFloat(text.fontSize),
     );
+  });
+
+  it('DV-22 two paragraphs of one list item stand apart', () => {
+    cleanup();
+    view(
+      '- The first paragraph of an item.\n\n  Another one of the same item.',
+    );
+    const first = box(at(/first paragraph/));
+    const second = box(at(/Another one/));
+    expect(second.top - first.bottom).toBeGreaterThanOrEqual(8);
   });
 
   it('DV-23 items carry a bullet or a number, and an inner list is indented', () => {
@@ -113,4 +123,68 @@ describe('the direction of a document', () => {
       box(at(/ring\(bell/)).bottom - 1,
     );
   });
+});
+
+const HEBREW = 'הדלת למגדל נפתחת לאט '.repeat(20).trim();
+const ENGLISH = 'The door to the tower opens slowly '.repeat(20).trim();
+
+/** Where the words of an element are drawn, line by line. */
+const drawn = (element: Element) => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return [...range.getClientRects()];
+};
+
+describe('a long line', () => {
+  it.each([
+    ['a code block', 'markdown', `\`\`\`\n${HEBREW}\n\`\`\``, /^הדלת/],
+    ['a code block', 'markdown', `\`\`\`\n${ENGLISH}\n\`\`\``, /^The door/],
+    ['a plain text', 'text', `one\n${HEBREW}`, /^הדלת/],
+    ['a plain text', 'text', `one\n${ENGLISH}`, /^The door/],
+    ['a plain text of one line', 'text', HEBREW, /^הדלת/],
+    ['a plain text of one line', 'text', ENGLISH, /^The door/],
+  ] as const)(
+    'DV-17 of %s in %s is all in view: %#',
+    (...[, mode, body, words]) => {
+      view(body, mode);
+      const block = closest(words, 'pre');
+      expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
+      for (const line of drawn(at(words))) {
+        expect(line.left).toBeGreaterThanOrEqual(box(block).left - 1);
+        expect(line.right).toBeLessThanOrEqual(box(block).right + 1);
+      }
+    },
+  );
+});
+
+describe('the mark of a quote or an item', () => {
+  it.each([
+    ['a code block before Hebrew', '> ```\n> x = 1\n> ```\n>\n> שלום'],
+    ['a Hebrew code block before Hebrew', '> ```\n> שלום\n> ```\n>\n> עולם'],
+    ['a paragraph without letters', '> 2024\n>\n> שלום'],
+    ['a picture', '> ![](x)\n>\n> שלום'],
+    ['a rule', '> ***\n>\n> שלום'],
+  ])(
+    'DV-24 a quote that begins with %s has its bar on the right',
+    (...[, body]) => {
+      view(body);
+      const quote = styleOf(must(document.querySelector('blockquote')));
+      expect(quote.borderRightWidth).toBe('4px');
+      expect(quote.borderLeftWidth).toBe('0px');
+    },
+  );
+
+  it('DV-24 an item that begins with a code block has its bullet where its words begin', () => {
+    view('- ```\n  x = 1\n  ```\n\n  שלום');
+    expect(styleOf(must(document.querySelector('li'))).direction).toBe('rtl');
+  });
+
+  it.fails(
+    'DV-24 a quote of Hebrew code alone has its bar on the right',
+    () => {
+      view('> ```\n> שלום\n> ```');
+      const quote = styleOf(must(document.querySelector('blockquote')));
+      expect(quote.borderRightWidth).toBe('4px');
+    },
+  );
 });

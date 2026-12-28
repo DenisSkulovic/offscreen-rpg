@@ -201,11 +201,12 @@ describe('reading', () => {
     expect(link).toHaveFocus();
   });
 
-  it('DV-17 a code block scrolls in its own keyboard-reachable region', () => {
-    view('```\nconst a = 1;\n```');
-    expect(screen.getByText('const a = 1;').closest('pre')).toHaveAttribute(
-      'tabindex',
-      '0',
+  it('DV-7 a heading with words that look like HTML is reached by them', () => {
+    view('[Go](#the-tower)\n\n## The <Tower>');
+    const heading = screen.getByRole('heading', { name: 'The <Tower>' });
+    expect(screen.getByRole('link', { name: 'Go' })).toHaveAttribute(
+      'href',
+      `#${heading.id}`,
     );
   });
 });
