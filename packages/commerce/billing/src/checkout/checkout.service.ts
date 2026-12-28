@@ -187,16 +187,17 @@ export class CheckoutService {
       session.id,
     );
     const { state, settled, subscriptionId } = readSession(session);
+    const outcome =
+      subscriptionId === null
+        ? 'synced'
+        : await this.projection.syncSubscription(subscriptionId);
+    // Only now: once the operation leaves flight, the subscription must already refuse a new one (BIL-173).
     if (settled !== undefined && operationId !== undefined) {
       await this.records.setState(this.db, operationId, {
         from: 'open',
         state: settled,
       });
     }
-    const outcome =
-      subscriptionId === null
-        ? 'synced'
-        : await this.projection.syncSubscription(subscriptionId);
     return { state, outcome };
   }
 
