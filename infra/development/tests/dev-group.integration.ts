@@ -352,6 +352,17 @@ test.each([
   },
 );
 
+test('OBG-37 the API’s record of an unreached Temporal is admitted, and dropped with a key beside it', async () => {
+  await group.arrived(
+    '{service_name="game-api"} |= "temporal cannot be reached"',
+  );
+  await group.arrived(`{service_name="game-api"} | requestId="${api}"`);
+  assert.deepEqual(
+    await group.logs('{service_name="game-api"} | undeclaredField="temporal"'),
+    [],
+  );
+});
+
 test.each(['game-api', 'game-worker'])(
   'OBG-37 the Model Execution records of %s are admitted with their fields',
   async (service) => {

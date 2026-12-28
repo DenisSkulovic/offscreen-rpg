@@ -2,7 +2,7 @@
 // Turbo and the applications. They note their exact arguments and the NAMES of the environment
 // variables they get, never the values. No daemon, no package manager, no real credential.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
@@ -388,4 +388,77 @@ export async function createLauncher(): Promise<Launcher> {
     postgresPort: DATABASE_PORT,
   });
   return launcher;
+}
+
+/** An openssl call that must work; it makes throwaway keys and certificates. */
+const openssl = (args: readonly string[]): void => {
+  execFileSync('openssl', args, { stdio: 'ignore' });
+};
+
+/**
+ * Replaces the certificate of a checkout with its own leaf that ran out long ago, and returns it.
+ * Only `openssl ca` takes both dates in every version; newer ones refuse a negative number of days.
+ */
+export function expireIdentity(root: string): string {
+  const { runtime, cert, key } = identityPaths(root);
+  const work = join(runtime, 'expired');
+  const request = join(work, 'request.csr');
+  const settings = join(work, 'ca.cnf');
+  mkdirSync(work);
+  writeFileSync(join(work, 'issued'), '');
+  writeFileSync(
+    settings,
+    [
+      '[ca]',
+      'default_ca=own',
+      '[own]',
+      `database=${join(work, 'issued')}`,
+      `new_certs_dir=${work}`,
+      'rand_serial=yes',
+      'default_md=sha256',
+      'policy=names',
+      'x509_extensions=leaf',
+      '[names]',
+      'commonName=supplied',
+      '[leaf]',
+      'subjectAltName=IP:127.0.0.1',
+      'basicConstraints=critical,CA:false',
+      'keyUsage=critical,digitalSignature',
+      'extendedKeyUsage=serverAuth',
+      '',
+    ].join('\n'),
+  );
+  openssl(['ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', key]);
+  openssl([
+    'req',
+    '-new',
+    '-key',
+    key,
+    '-subj',
+    `/CN=${projectName(root)}`,
+    '-out',
+    request,
+  ]);
+  openssl([
+    'ca',
+    '-batch',
+    '-selfsign',
+    '-notext',
+    '-config',
+    settings,
+    '-keyfile',
+    key,
+    '-in',
+    request,
+    '-startdate',
+    '20200101000000Z',
+    '-enddate',
+    '20210101000000Z',
+    '-out',
+    cert,
+  ]);
+  chmodSync(key, 0o600);
+  chmodSync(cert, 0o600);
+  rmSync(work, { recursive: true });
+  return readFileSync(cert, 'utf8');
 }

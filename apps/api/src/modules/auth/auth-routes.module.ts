@@ -7,6 +7,7 @@ import express, {
 } from 'express';
 import { toNodeHandler } from '@offscreen/authn';
 import type { Auth } from '@offscreen/authn';
+import { signOutTagRefusal } from '../../http/problems/refusal.rules.js';
 import type { ProblemClient } from '../../http/problems/problem.client.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthOperations } from './auth-operations.state.js';
@@ -35,8 +36,15 @@ export function mountAuthRoutes(
     handler: async (request) => {
       const answer = await auth.handler(request);
       if (answer.status >= 400) {
-        // Only the status: the SDK's own code and message stay inside (API-41, API-42).
-        throw new HttpException({}, answer.status);
+        // Only the status, and our own code where one says why (API-100): the SDK's own code and
+        // message stay inside (API-41, API-42).
+        const body: unknown = await answer.json().catch(() => null);
+        const code = signOutTagRefusal(
+          typeof body === 'object' && body !== null && 'code' in body
+            ? body.code
+            : undefined,
+        );
+        throw new HttpException(code ? { code } : {}, answer.status);
       }
       return answer;
     },

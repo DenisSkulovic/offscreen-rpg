@@ -76,13 +76,13 @@ Further tasks: [write stories locally](story-play.md), [check and test a change]
 
 ### Renew the API's certificate
 
-The checkout's API certificate is valid for 365 days and is not rotated for you. When it expires, stop `pnpm dev`, move `.offscreen-dev-runtime/host-tls/` to a private ignored location, then create a new one:
+The checkout's API certificate is valid for 365 days. When it has expired, the command that needs it says so. Stop `pnpm dev`, renew the certificate and start `pnpm dev` again:
 
 ```sh
 bash scripts/dev.sh host-identity
 ```
 
-It refuses while the old directory is still in place. Never copy the key to another checkout.
+The same command repairs a key that does not match the certificate. It replaces the two files and nothing else; a matching pair that has not expired is kept. Never copy the key to another checkout.
 
 ## Result
 

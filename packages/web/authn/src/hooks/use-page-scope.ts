@@ -12,12 +12,18 @@ export interface Scope {
 
 export const ScopeContext = createContext<Scope | null>(null);
 
-/** Whether a page belongs to the current scope; a page of another session ends the scope. */
-export function usePageScope(ownerTag: string): boolean {
+/** The scope around what renders; `consumer` names who cannot do without one. */
+export function useScope(consumer: string): Scope {
   const scope = use(ScopeContext);
   if (!scope) {
-    throw new Error('PageIdentity requires OwnerScope');
+    throw new Error(`${consumer} requires OwnerScope`);
   }
+  return scope;
+}
+
+/** Whether a page belongs to the current scope; a page of another session ends the scope. */
+export function usePageScope(ownerTag: string): boolean {
+  const scope = useScope('PageIdentity');
   const isCurrent = scope.ownerTag === ownerTag;
   useLayoutEffect(() => {
     if (!isCurrent) {

@@ -145,3 +145,31 @@ test.each([
     assert.equal(log, '');
   },
 );
+
+test.each(['up', 'stop-all'])(
+  'DEV-62 where Docker does not answer, each service that fails says so: %s',
+  async (action) => {
+    const launcher = await createLauncher();
+    launcher.setup('redis', 'observability');
+    const { status, stderr } = await launcher.run([action], {
+      docker: (state) => {
+        state.stopped = true;
+      },
+    });
+    assert.notEqual(status, 0);
+    assert.equal(stderr.match(/^dev: Docker does not answer\./gm)?.length, 3);
+    assert.doesNotMatch(stderr, /context|not confirmed/i);
+  },
+);
+
+test('DEV-49 DEV-62 status says once why its services are unknown', async () => {
+  const launcher = await createLauncher();
+  launcher.setup('redis', 'temporal', 'observability', 'phoenix');
+  const { stdout, stderr } = await launcher.succeeds(['status'], {
+    docker: (state) => {
+      state.stopped = true;
+    },
+  });
+  assert.equal(stdout.match(/ unknown$/gm)?.length, 5);
+  assert.match(stderr, /^dev: Docker does not answer\.[^\n]*\n$/);
+});

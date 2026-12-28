@@ -7,6 +7,7 @@ import { serialize } from './key-value-files.ts';
 import { exists, writeExclusive } from './private-files.ts';
 import {
   identityAbsent,
+  renewIdentity,
   setupIdentity,
   validateIdentity,
 } from '../host-identity.ts';
@@ -119,7 +120,10 @@ export function setupHost(
   return project;
 }
 
-/** Explicit upgrade action: all five roles must already agree on the new shape; nothing is rewritten. */
+/**
+ * Explicit action on a configuration whose five roles agree: creates the identity that an upgraded
+ * checkout lacks, or renews an expired one. No role file is rewritten.
+ */
 export function initializeHostIdentity(
   root: string,
   identityOptions?: IdentityOptions,
@@ -128,7 +132,11 @@ export function initializeHostIdentity(
     readRole(root, role);
   }
   const project = projectName(root);
-  setupIdentity(root, project, identityOptions);
+  if (identityAbsent(root)) {
+    setupIdentity(root, project, identityOptions);
+  } else {
+    renewIdentity(root, project, identityOptions);
+  }
   return project;
 }
 

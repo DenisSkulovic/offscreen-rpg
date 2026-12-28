@@ -76,8 +76,8 @@ export function validateObservabilityRole(
 ): void {
   const name = ROLE_FILES.observabilityPorts;
   assertOwnProject(name, values, compose);
-  const otlpPort = port(values.OTLP_PORT, 'OTLP_PORT');
-  const grafanaPort = port(values.GRAFANA_PORT, 'GRAFANA_PORT');
+  const otlpPort = port(values.OTLP_PORT, `${name}: OTLP_PORT`);
+  const grafanaPort = port(values.GRAFANA_PORT, `${name}: GRAFANA_PORT`);
   if (otlpPort === grafanaPort) {
     throw new Error(`${name}: OTLP_PORT and GRAFANA_PORT must differ`);
   }

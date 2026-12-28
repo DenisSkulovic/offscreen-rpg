@@ -15,13 +15,15 @@ import { SessionService } from './session.service.js';
 import type { SessionSource } from './session.types.js';
 
 const KEY = deriveOwnerTagKey('session-test-placeholder-secret-1234567');
-const HEADERS = new Headers({ cookie: 'session=1' });
 const NOW = new Date('2026-12-01T00:00:00Z');
 const LOST = new Error('connection lost');
 const FOUND = {
   user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' },
   session: { id: 'session-1', token: 'secret-token' },
 };
+const TAG = deriveOwnerTag(KEY, { userId: 'user-1', sessionId: 'session-1' });
+/** As the page of the found session sends them. */
+const HEADERS = new Headers({ cookie: 'session=1', 'x-offscreen-owner': TAG });
 const SIGN_OUT_UNAVAILABLE = {
   statusCode: 503,
   body: {
@@ -195,6 +197,32 @@ test('AN-27 a sign-out that carries no session succeeds and ends nothing', async
 });
 
 test.each([
+  { tags: [], statusCode: 428, code: 'OWNER_TAG_MISSING' },
+  { tags: ['v1.player.abc'], statusCode: 400, code: 'OWNER_TAG_MALFORMED' },
+  { tags: [TAG, TAG], statusCode: 400, code: 'OWNER_TAG_MALFORMED' },
+  {
+    tags: [deriveOwnerTag(KEY, { userId: 'user-1', sessionId: 'session-0' })],
+    statusCode: 409,
+    code: 'OWNER_TAG_CHANGED',
+  },
+])(
+  'AN-94 a sign-out is refused with $code and ends nothing',
+  async ({ tags, statusCode, code }) => {
+    const { sessions, revocations } = setup({});
+    const headers = new Headers([
+      ['cookie', 'session=1'],
+      ...tags.map((tag): [string, string] => ['x-offscreen-owner', tag]),
+    ]);
+
+    await expect(sessions.revokeCurrentSession(headers)).rejects.toMatchObject({
+      statusCode,
+      body: { code },
+    });
+    expect(revocations).toStrictEqual([]);
+  },
+);
+
+test.each([
   { failure: 'a failed search', given: { found: fail(LOST) } },
   { failure: 'a failed deletion', given: { revoked: fail(LOST) } },
   { failure: 'an unconfirmed deletion', given: { revoked: () => false } },
@@ -259,11 +287,6 @@ test.todo(
 );
 test.todo('AN-56 a change outside the allowed settings changes nothing');
 test.todo('AN-70 the projection carries the display settings of the user');
-
-// (not built) A page of another session cannot sign out the one of the cookie.
-test.todo(
-  'AN-94 a sign-out without the tag of its session is refused and ends nothing',
-);
 
 // (not built) An account can be closed, restored and deleted.
 test.todo('AN-95 closing an account ends all its sessions');

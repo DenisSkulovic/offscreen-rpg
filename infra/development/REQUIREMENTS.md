@@ -49,6 +49,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:db`, `pnpm dev:migrate`                                                                                                      | command   | DEV-3, DEV-9, DEV-10, DEV-66                                                          |
 | `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `temporal`, `objects`, `observability` and `phoenix` | command   | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59                                   |
 | `pnpm dev`                                                                                                                             | command   | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45                                                |
+| `bash scripts/dev.sh host-identity`                                                                                                    | command   | DEV-65                                                                                |
 | `pnpm dev:data query`, `map`, `connect`                                                                                                | command   | DEV-22 to DEV-25, DEV-38                                                              |
 | `pnpm dev:play prepare`, `provision-scripted`, `provision-live`                                                                        | command   | DEV-11, DEV-18, DEV-21                                                                |
 | `pnpm dev:admin setup`, `disable`                                                                                                      | command   | DEV-20, DEV-42                                                                        |
@@ -60,15 +61,16 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 
 Every refusal is one line that begins with `dev:`, and ends the command with a status other than zero.
 
-| Error                                                          | Means                                                         | What changed                       | Statements            |
-| -------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------- | --------------------- |
-| `… already exists; setup never overwrites …`                   | This checkout, or this service of it, was set up before       | Nothing                            | DEV-7                 |
-| `configuration for '<role>' is missing or invalid`             | A settings file is not in order                               | Nothing                            | DEV-35, DEV-28        |
-| `… is not running healthy; run: pnpm dev:up`                   | A service that the command needs is not there                 | Nothing                            | DEV-12                |
-| `… resource is not owned by this checkout`                     | A container, volume or network of that name is not recognized | Nothing                            | DEV-8, DEV-41         |
-| `<service> failed`, with the end of its own message            | That service did not start or stop                            | The others were started or stopped | DEV-3, DEV-26, DEV-27 |
-| `Stripe events are not forwarded: <why>`                       | Payments cannot be tried; `pnpm dev` itself goes on           | Nothing                            | DEV-52                |
-| `provision-live` names what is wrong with the e-mail or amount | Nobody signed up with it, or it is no amount in USD           | Nothing                            | DEV-18                |
+| Error                                                            | Means                                                                                        | What changed                       | Statements                     |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------ |
+| `… already exists; setup never overwrites …`                     | This checkout, or this service of it, was set up before                                      | Nothing                            | DEV-7                          |
+| `Docker does not answer …`, `the docker command was not found …` | Docker is not running or not there                                                           | Nothing                            | DEV-62                         |
+| `configuration for '<role>' is not in order: …`                  | A settings file, key or certificate is not in order; the rest of the line says which and why | Nothing                            | DEV-35, DEV-28, DEV-63, DEV-64 |
+| `… is not running healthy; run: pnpm dev:up`                     | A service that the command needs is not there                                                | Nothing                            | DEV-12                         |
+| `… resource is not owned by this checkout`                       | A container, volume or network of that name is not recognized                                | Nothing                            | DEV-8, DEV-41                  |
+| `<service> failed`, with the end of its own message              | That service did not start or stop                                                           | The others were started or stopped | DEV-3, DEV-26, DEV-27          |
+| `Stripe events are not forwarded: <why>`                         | Payments cannot be tried; `pnpm dev` itself goes on                                          | Nothing                            | DEV-52                         |
+| `provision-live` names what is wrong with the e-mail or amount   | Nobody signed up with it, or it is no amount in USD                                          | Nothing                            | DEV-18                         |
 
 ### Configuration
 
@@ -155,11 +157,12 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 ### Applications
 
 - **DEV-12** `pnpm dev` starts the API and Web, and the Worker where story writing is set up, against this checkout's running services.
-  If one that they need does not run, it starts nothing and names `pnpm dev:up`. (for DEV-P1)
+  If one that they need does not run, it starts nothing and names `pnpm dev:up`.
+  A faulty Admin or Worker setting stops it too. (for DEV-P1)
 - **DEV-42** Each process gets only what it needs: Web no service credential, none a password or signing secret of Grafana or Phoenix.
   The API and the Worker get the database login of running applications and no stronger one, except the API that of local Admin while it is on.
   Only the Worker gets a live model's key and Phoenix's. (for DEV-P5)
-- **DEV-13** Web reaches the API over TLS with a certificate that is made once for each checkout and that Web alone trusts.
+- **DEV-13** Web reaches the API over TLS with a certificate that is made for each checkout, that Web alone trusts and that only DEV-65 replaces.
   Without it, another program on that port could be handed somebody's sign-in. (for DEV-P3)
 - **DEV-43** While `pnpm dev` runs, an edit reaches the API and Web by itself, and one that does not compile leaves the version that runs as it is.
   The Worker, which may be in the middle of long work, is never restarted by an edit. (demonstration) (for DEV-P6)
@@ -168,6 +171,21 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Without it, the start of the Worker runs the same program eight times for one answer. (for DEV-P1)
 - **DEV-61** The launcher's own programs keep what Node compiled for them in `node_modules/.cache/offscreen-dev/`, and no application is told of it.
   Without it, each of the many programs of one start compiles the same files again, and the start of the Worker takes about twice as long. (for DEV-P1)
+
+### What a refusal says
+
+- **DEV-62** A command that needs Docker, while Docker does not answer or its command is not found, says so and how to start it.
+  It never reports this as a fault of the Docker context.
+  Without it, the developer looks for a fault in settings that have none. (for DEV-P1)
+- **DEV-63** A refusal of a settings file, a key or the certificate names the file, the setting or line and what is wrong, never a value.
+  For wrong rights it names the command that sets them.
+  It advises `pnpm dev:setup` only where nothing was set up.
+  Without it, the developer is sent to a command that refuses. (for DEV-P1, DEV-P5)
+- **DEV-64** A command that needs the API's certificate after it has expired says that it has, and names the command of DEV-65.
+  `pnpm dev` then starts nothing. (for DEV-P1)
+- **DEV-65** `bash scripts/dev.sh host-identity` replaces this checkout's certificate and key where the certificate has expired or the key does not match it, and changes nothing else.
+  Anything else it refuses and leaves as it is.
+  Without it, after a year or an interrupted renewal, files are moved by hand. (for DEV-P1, DEV-P2)
 
 ### Paying with test money
 
@@ -213,6 +231,7 @@ These commands use the login that may change the structure, which on a developer
   Without it, Docker refuses to start a member whose folder a pull has replaced, until somebody removes the member by hand. (for DEV-P1)
 - **DEV-27** `pnpm dev:stop` stops every service of this checkout; one that does not stop is named, and the others stop all the same. (for DEV-P1, DEV-P4)
 - **DEV-49** `pnpm dev:status` prints one line for each service: up, not healthy, stopped, not set up or unknown.
+  For the unknown ones it says each reason once.
   This, `ps` and `logs` only read. (for DEV-P1)
 - **DEV-14** No command but that of DEV-50 deletes a volume: stopping, restarting or replacing a service keeps its volumes. (for DEV-P2)
 - **DEV-50** Deleting the data of a checkout, its Grafana group and Phoenix included, is a command of its own, which names the projects and asks for confirmation. (not built)

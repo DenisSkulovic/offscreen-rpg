@@ -164,14 +164,21 @@ test('DEV-28 the Stripe settings and an inspector list go together', () => {
   assert.equal(api.STRIPE_SECRET_KEY, '');
 });
 
+const TOGETHER = `${STRIPE_NAMES.join(', ')} go all or none`;
+
 test.each([
-  ['the first line alone, in the API file', 'api', [0]],
-  ['the first line missing, in the API file', 'api', [1, 2]],
-  ['all lines in the Web file', 'web', [0, 1, 2]],
-  ['all lines in the migration file', 'migrate', [0, 1, 2]],
+  ['the first line alone, in the API file', 'api', [0], TOGETHER],
+  ['the first line missing, in the API file', 'api', [1, 2], TOGETHER],
+  ['all lines in the Web file', 'web', [0, 1, 2], 'line 3 is not one of them'],
+  [
+    'all lines in the migration file',
+    'migrate',
+    [0, 1, 2],
+    'line 4 is not one of them',
+  ],
 ])(
   'DEV-28 an incomplete set of Stripe lines, or one in another file, is refused: %s',
-  (_, role, kept) => {
+  (_, role, kept, why) => {
     const dir = playCheckout();
     const all = STRIPE_NAMES.map((name) => `${name}=secret-id`);
     addLines(
@@ -181,7 +188,7 @@ test.each([
     );
     // Its whole text, so no value is in it.
     assert.throws(() => emit(dir, role), {
-      message: `.env.${role} must contain exactly the expected keys`,
+      message: `.env.${role} must contain exactly the expected keys; ${why}`,
     });
   },
 );

@@ -7,7 +7,13 @@ const TEXT = { type: 'string' as const };
 /** A navigation: every failure and refusal of it is a redirect. */
 const REFUSES_NOTHING = { 'x-refusals': 'none' };
 const REFUSES_SIGN_OUT = {
-  'x-refusals': ['forbidden', 'unavailable'] satisfies RefusalCode[],
+  'x-refusals': [
+    'forbidden',
+    'unavailable',
+    'web_owner_required',
+    'web_owner_malformed',
+    'web_owner_changed',
+  ] satisfies RefusalCode[],
 };
 const REFUSES_SIGN_IN = {
   'x-refusals': [
@@ -90,6 +96,16 @@ export const AUTH_PATHS: OpenAPIObject['paths'] = {
       ...PUBLIC,
       operationId: 'signOut',
       summary: 'Ends the session',
+      parameters: [
+        {
+          name: 'X-Offscreen-Owner',
+          in: 'header' as const,
+          required: false,
+          description:
+            '`ownerTag` of `GET /api/me`; needed while there is a session.',
+          schema: TEXT,
+        },
+      ],
       responses: {
         200: {
           description: 'The answer.',

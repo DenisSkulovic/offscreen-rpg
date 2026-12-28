@@ -120,6 +120,17 @@
         "security": [],
         "operationId": "signOut",
         "summary": "Ends the session",
+        "parameters": [
+          {
+            "name": "X-Offscreen-Owner",
+            "in": "header",
+            "required": false,
+            "description": "`ownerTag` of `GET /api/me`; needed while there is a session.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The answer.",
@@ -137,8 +148,17 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/web_owner_malformed"
+          },
           "403": {
             "$ref": "#/components/responses/forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/web_owner_changed"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
           },
           "429": {
             "$ref": "#/components/responses/rate_limited"
