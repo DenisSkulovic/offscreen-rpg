@@ -214,16 +214,14 @@ Constrained by [health](../../docs/system/observability-and-operability.md#healt
 Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry); the signals are sent by [Observability](../../packages/foundation/observability/REQUIREMENTS.md).
 
 - **WEB-39** The server enrolls in the common telemetry as `game-web`, with export off unless it is enabled. (for WEB-P10)
-- **WEB-74** The server's loggers write from the level that `LOG_LEVEL` names. (not built)
+- **WEB-74** The server's loggers write from the level that `LOG_LEVEL` names.
   Without it, an operator cannot ask for more or less detail. (for WEB-P10)
 - **WEB-40** Each request for a page or a route handler records one duration observation with its method, route template, status, and whether it completed or was aborted.
   Static assets are not observed. (for WEB-P10)
 - **WEB-41** Each server-side request is one trace: a server span named by its route template, with a child span for each API call made while serving it, and that call carries the trace context to the API. (for WEB-P10)
-- **WEB-42** Each failed server-side request (an unexpected error, a status of `500` or above, or an abort) writes one log record with the route template, the status or abort, the error's class, its reference and the trace identifier.
-  What is missing from it while export is off is WEB-76. (for WEB-P10)
-- **WEB-43** The reference the error page shows (WEB-28) is the reference recorded for that failure (WEB-42), so a reference a person quotes finds its record.
-  While export is off, it does not yet (WEB-76). (for WEB-P10)
-- **WEB-76** While telemetry export is off, WEB-42 and WEB-43 hold too, except for the trace identifier: the record names the error's class and reference, and a page that fails after its header was sent has one. (not built)
+- **WEB-42** Each failed server-side request (an unexpected error, a status of `500` or above, or an abort) writes one log record with the route template, the status or abort, the error's class, its reference and the trace identifier. (for WEB-P10)
+- **WEB-43** The reference the error page shows (WEB-28) is the reference recorded for that failure (WEB-42), so a reference a person quotes finds its record. (for WEB-P10)
+- **WEB-76** While telemetry export is off, WEB-42 and WEB-43 hold too, except for the trace identifier: the record names the error's class and reference, and a page that fails after its header was sent has one.
   Without it, only what Next.js prints names the reference, beside the message and stack that WEB-81 forbids. (for WEB-P10)
 
 ### Reports from the browser
@@ -369,9 +367,7 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
 
 Here a page above this set says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** the server reads and checks `LOG_LEVEL` and then ignores it, so its log stays at `info`, whatever an operator sets. The API and the Worker follow it. Decides: the tech lead, how. Waits: WEB-P10, WEB-74.
-- **Defect:** when a page fails on the server, Next.js prints the error itself to the server's output, with its message and stack, beside our own record. [Logs never hold an error's message](../../docs/system/privacy-and-data-lifecycle.md#invariants). What is exported does not have it. Decides: the tech lead, how, together with the next one. Waits: WEB-P10, WEB-81.
-- **Defect:** while telemetry export is off, which is the default, our own record of a failed page lacks the error's class and the reference that the person sees, and there is none for a page that fails after its header was sent. A failure is joined to its request by the trace identifier, which is not made then. Local logging has to [stay intact](../../docs/system/observability-and-operability.md#telemetry) without central telemetry. Decides: the tech lead, how. Waits: WEB-P10, WEB-76.
+- **Defect:** when a page fails on the server, Next.js prints the error itself to the server's output, with its message and stack, beside our own record. [Logs never hold an error's message](../../docs/system/privacy-and-data-lifecycle.md#invariants). What is exported does not have it. Decides: the tech lead, how. Waits: WEB-P10, WEB-81.
 - **Defect:** the not-found page leads everybody to the start page, though [the signed-in experience does not lead back to it](../../docs/product/experience/first-contact.md#landing). Decides: the tech lead, how. Waits: WEB-P4, WEB-75.
 
 ### Questions for the owner
