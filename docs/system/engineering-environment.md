@@ -129,7 +129,7 @@ This table is exact, and every file of the repository has its row: the last one 
 
 Turbo reads the lockfile by package, which the check does not repeat: a new version of an outside package also starts the suites of the units that use it. One that the root itself installs, which is a tool of the whole repository, starts everything, and so does another `engines`.
 
-These are all the jobs. The same check compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, command or trigger fails it. Each workflow starts on a pull request, on a push to `main` and by hand.
+These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.check.ts) compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, command or trigger fails it. Each workflow starts on a pull request, on a push to `main` and by hand.
 
 | Job | Runs | Suites | Command |
 | --- | --- | --- | --- |
