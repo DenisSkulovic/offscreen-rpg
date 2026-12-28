@@ -53,9 +53,9 @@ Three services, because a call, its money and the later correction of an estimat
 | `CallBudgetService`         | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-20, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207                                                             | none                | Sending anything                             |
 | `CostReconciliationService` | Correcting estimated costs later                                                                     | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128                                                                                                                                          | none                | Open calls                                   |
 
-MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the package as a whole.
+MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-209 hold for the package as a whole.
 
-`ModelCallService` and `CallBudgetService` have five: the fifth is the text store (`texts`), where the first stores what a call sends and reads back what it recorded, and the second stores the result with its settlement and refuses an erased scope.
+`ModelCallService` and `CallBudgetService` have six: the fifth is the text store (`texts`), where the first stores what a call sends and reads back what it recorded, and the second stores the result with its settlement and refuses an erased scope; the sixth is the application's logger (MEX-208), which every service that logs receives itself.
 
 ## Files
 
@@ -88,7 +88,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the pac
 | `record/call.rules.ts`                          | Decisions about a call's keys, state, cutoff and refusals                                                                                         | Decisions about a reply's settlement: `settlement.rules.ts`                                                    |
 | `record/call-trace.state.ts`                    | The span of one running call and why it is held or refused (MEX-53)                                                                               | The span of a resolved call: `telemetry/call-telemetry.client.ts`                                              |
 | `budget/call-budget.service.ts`                 | `CallBudgetService`: the finance transactions of calls, each Usage step, the kept result, and the closing of an open call                         | The order of the send: `model-call.service.ts`                                                                 |
-| `budget/attempt-outcome.rules.ts`               | What a settlement states without a reply: the estimate at the reservation, decimal USD and the text of Usage's warnings                           | A Usage call: `budget/call-budget.service.ts`; a reply's rating: `charge.rules.ts`                             |
+| `budget/attempt-outcome.rules.ts`               | What a settlement states without a reply: the estimate at the reservation and decimal USD                                                         | A Usage call: `budget/call-budget.service.ts`; a reply's rating: `charge.rules.ts`                             |
 | `steps/step.mapper.ts`                          | An agent step request as a call input, and a call's result or stored result as an observation                                                     | Retries of a step: `model-call.service.ts`                                                                     |
 | `steps/step.types.ts`                           | What a consumer fixes for the steps of one turn                                                                                                   | A single call's input: `record/model-call.types.ts`                                                            |
 | `reconciliation/cost-reconciliation.service.ts` | `CostReconciliationService`: one bounded pass over the estimates due                                                                              | Closing open calls: `budget/call-budget.service.ts`                                                            |
@@ -239,6 +239,10 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the pac
 - **MEX-22** The main entry exports `createModelExecutionServices`, which creates the services of funded calls (`calls.runModelCall` and `calls.generateStep`, `budget.settleOpenCalls` and `budget.settleOpenCallsIn`, `reconciliation.reconcileCosts`), its policy constant `RECONCILIATION_BUDGET_MS` and the types its callers use, `ModelCallInput` among them.
   A single funded call is a one-step turn through `calls.generateStep`. (for MEX-P10)
 - **MEX-170** `./db` exports the table `modelCall`, for the migration registry and consumers' read-only joins. (for MEX-P10)
+- **MEX-208** `createModelExecutionServices` takes the application's logger, and everything this package logs is written through it, as a fixed message with its values in fields, among them the attempt's id or the call's operation and ordinal.
+  Without it, no search of the application's logs finds the line, and nobody can tell which call it is about. (for MEX-P9)
+- **MEX-209** A logger that throws changes nothing of a call, a settlement or a correction.
+  Without it, a fault in a line could leave a sent call unsettled, or undo its settlement. (for MEX-P3, MEX-P4)
 
 ## Owned data
 
@@ -304,12 +308,6 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 - Persistence of tool effects: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57).
 
 ## Open questions
-
-### Defects to fix
-
-Here a page above this set, or a statement of it, says one thing and the build does another. The target is settled; only the way there is open.
-
-- **Defect:** what this set says is logged is printed as plain text to the process's error output, not through the application's logger. It has no common form and is not exported, so whoever searches the logs of the development group never finds it ([structured logs](../../../docs/system/observability-and-operability.md#telemetry)). Decides: the tech lead, how. Waits: MEX-P9.
 
 ### For the tech lead to find out
 

@@ -91,6 +91,7 @@ The package reads no environment variable; a host gives these to `composeStoryPl
 | Whether built-in storytellers stay in memory                                                          | yes                                              | the type                    | SP-239                                |
 | Developers who may inspect                                                                            | no                                               | `inspectionConfigSchema`    | SP-140, SP-142                        |
 | Where illustrations are kept and how their work starts                                                | no: there are none without it                    | the type                    | SP-211                                |
+| The logger of the process                                                                             | yes                                              | the type                    | SP-342                                |
 | Suppliers whose costs are corrected later                                                             | no: none is corrected without it                 | the type                    | SP-316                                |
 
 ## Required behavior
@@ -442,6 +443,7 @@ The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Im
 
 - **SP-239** Within one process, every service reads a pinned storyteller through one Storyteller instance, which keeps the built-in ones in memory ([STL-48](../storyteller/REQUIREMENTS.md#required-behavior)) exactly when the host's `cacheBuiltinStorytellers` is on.
   Without it, many stories written at once would each load the same long texts from the database. (for SP-P9)
+- **SP-342** What Model Execution logs for Story Play is written through the logger the host gives. (for SP-P11)
 
 ### Erasure
 
@@ -579,7 +581,7 @@ These have five or six constructor dependencies:
 
 Two dependencies are lists of one shape, not bags: the Storyteller's tools (`ToolCallService`) and, for a story's end, what holds its content (`StoryErasureService`: the story's texts, then the illustrations). Recovery's upkeep is a third: tasks that each take the pass's row limit and signal (restarting pending illustrations, which is `IllustrationRecordsService` with the host's start, deleting disposed images, correcting costs). `StoryHostClient` is one boundary, what the application around Story Play does for it; it tells this process's listeners (`ProgressService`, `InspectionService`) through the listener type of `story/`, so no service is given either.
 
-These statements hold for the package as a whole: SP-39 and SP-272 (one closed refusal set), SP-121 (both modes use every mechanism), SP-150 (the public surface), SP-160 to SP-165 (owned data), SP-172, SP-174, SP-176 (invariants and lock order), SP-205 (same-story references), SP-239 (one Storyteller instance, which the wiring holds), SP-247 and SP-301 (a stop from outside), SP-270 (the shape of a writer route), SP-286, SP-287, SP-289 and SP-290 (what the tools say), and SP-242, SP-258 to SP-265 (the steps of an attempt and their limits, which its Workflow in `worker/` holds).
+These statements hold for the package as a whole: SP-39 and SP-272 (one closed refusal set), SP-121 (both modes use every mechanism), SP-150 (the public surface), SP-160 to SP-165 (owned data), SP-172, SP-174, SP-176 (invariants and lock order), SP-205 (same-story references), SP-239 (one Storyteller instance, which the wiring holds), SP-342 (the host's logger, which the wiring hands on), SP-247 and SP-301 (a stop from outside), SP-270 (the shape of a writer route), SP-286, SP-287, SP-289 and SP-290 (what the tools say), and SP-242, SP-258 to SP-265 (the steps of an attempt and their limits, which its Workflow in `worker/` holds).
 
 ## Files
 
