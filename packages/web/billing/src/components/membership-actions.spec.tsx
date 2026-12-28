@@ -57,11 +57,11 @@ describe('MembershipActions', () => {
     ['an ended membership', ended, true],
     ['a member', active, false],
   ])(
-    'BLW-36 %s reads the terms before Subscribe: %s',
+    'BLW-36 what %s reads about renewal before Subscribe',
     (_state, given, told) => {
       show(given);
       const terms = screen.queryByText(
-        'The membership renews monthly by itself. You can cancel it at any time.',
+        'The membership renews monthly by itself. You can cancel it at any time on this page.',
       );
       if (!told) {
         expect(terms).not.toBeInTheDocument();
@@ -74,6 +74,15 @@ describe('MembershipActions', () => {
       ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     },
   );
+
+  it('BLW-36 Subscribe is described by the renewal sentence', () => {
+    show();
+    expect(
+      screen.getByRole('button', { name: 'Subscribe' }),
+    ).toHaveAccessibleDescription(
+      'The membership renews monthly by itself. You can cancel it at any time on this page.',
+    );
+  });
 
   it('BLW-4 BLW-19 BLW-35 the invoices open the management page, and no second request follows', async () => {
     const post = holdPost('portal', () => HttpResponse.error());
