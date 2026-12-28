@@ -3,6 +3,8 @@ import type {
   EditionRef,
   ManagerContext,
   pathViolation,
+  ChangeIssue,
+  ChangeRefusalReason,
 } from '@offscreen/document-collections';
 import type { LiveDocument } from '../reading/library-reading.types.js';
 
@@ -90,11 +92,10 @@ export type EditionProblem =
       /** The index of the published entry. */
       readonly index: number;
       readonly part: 'title' | 'body' | 'path';
-      readonly reason?: 'nul' | 'ill_formed' | 'too_large';
-      /** What Document Collections says beyond the reason. */
-      readonly detail: string;
+      readonly reason: ChangeRefusalReason;
     }
-  | { readonly code: 'refused_edition'; readonly issue: string };
+  /** A refusal that is of no entry's title, text or path: a limit of the batch among them. */
+  | ({ readonly code: 'refused_edition' } & ChangeIssue);
 
 /** What a check finds: the current edition, its documents and what is wrong with the changes. */
 export interface LibraryCheck {

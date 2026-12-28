@@ -106,7 +106,7 @@ None: the package reads no setting; what it reads arrives with each call.
 - **LIB-34** A check names each path that [DC-17 or DC-86](../../platform/document-collections/REQUIREMENTS.md#documents-and-their-paths) refuses and, when every path is sound, one that would be both a document and the folder of another (DC-18). (for LIB-P5)
 - **LIB-35** A check names an entry whose text is that of another document that the Library holds, with that document, unless the changes remove it or give it another text: a move, a rollover or a swap.
   Without it, the Library fills with copies that later disagree. (for LIB-P5)
-- **LIB-36** Where a check finds no such problem and every entry has its text or an earlier path, it also names what Document Collections refuses in the edition a commit would make, a title or a limit of a batch among them (DC-85, DC-86). (for LIB-P5)
+- **LIB-36** Where a check finds no such problem and every entry has its text or an earlier path, it also names what Document Collections refuses in the edition a commit would make, a title or a limit of a batch among them (DC-85, DC-86), with its reason as data (DC-171). (for LIB-P5)
 - **LIB-37** A commit saves the changes as one edition of the Library, and answers its number. (for LIB-P5)
 - **LIB-38** In that edition an entry without an earlier path revises the document that stays at its path, or else creates a plain text document titled by the last part of the path, and a removed document is gone. (for LIB-P5)
 - **LIB-47** An entry with an earlier path keeps the document that was there: it is at the entry's path, with the entry's text, or its own where the entry has none, and titled by its last part when the path is another one.

@@ -377,8 +377,8 @@ test('DC-23 editing one document is a batch of one update without a base', async
 });
 
 test.each([
-  { input: { collectionId: COLLECTION }, named: /operationId: .*documentId: / },
-  { input: 'not an edit', named: /^\(input\): / },
+  { input: { collectionId: COLLECTION }, named: /"operationId".*"documentId"/ },
+  { input: 'not an edit', named: /^\[\{"reason":"malformed"\}\]$/ },
 ])(
   'DC-20 DC-83 editing one document with $input names the faults and opens no transaction',
   async ({ input, named }) => {
@@ -387,7 +387,7 @@ test.each([
     const result = await editionWritingService.editDocument(db, alice, input);
 
     expect.assert(result.kind === 'invalid_input');
-    expect(result.issues.join('|')).toMatch(named);
+    expect(JSON.stringify(result.issues)).toMatch(named);
     expect(statements).toStrictEqual([]);
   },
 );

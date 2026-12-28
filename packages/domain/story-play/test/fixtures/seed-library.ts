@@ -53,7 +53,9 @@ export async function seedLibrary(
         })),
       });
       if (prepared.kind !== 'ok') {
-        throw new Error(`harness seed refused: ${prepared.issues.join('; ')}`);
+        throw new Error(
+          `harness seed refused: ${JSON.stringify(prepared.issues)}`,
+        );
       }
       const committed =
         await createDocumentCollectionServices().managed.commitEdition(
