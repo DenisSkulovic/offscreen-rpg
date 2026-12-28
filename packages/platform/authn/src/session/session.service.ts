@@ -47,6 +47,7 @@ export class SessionService {
       found = await this.readSession(headers);
     } catch (error) {
       if (this.isStoreFailure(error)) {
+        this.reportFailedRead(error);
         return { kind: 'unavailable' };
       }
       throw error;
@@ -98,6 +99,28 @@ export class SessionService {
     );
   }
 
+  /** The SDK logs nothing here (AN-44), so only this says why. */
+  private reportFailedRead(error: unknown): void {
+    this.logger.warn({ code: this.readFailureCode(error) }, 'session not read');
+  }
+
+  /** The first code of the failure or of what it wraps: never a word of it (AN-108). */
+  private readFailureCode(error: unknown): string {
+    let layer = error;
+    // Bounded: a chain of causes may be a circle.
+    for (let depth = 0; depth < 5; depth += 1) {
+      if (typeof layer !== 'object' || layer === null) {
+        break;
+      }
+      const code: unknown = Reflect.get(layer, 'code');
+      if (typeof code === 'string') {
+        return code;
+      }
+      layer = Reflect.get(layer, 'cause');
+    }
+    return 'unknown';
+  }
+
   private toCurrentUser({ user, session }: FoundSession): CurrentUser {
     return currentUserSchema.parse({
       id: user.id,
@@ -115,7 +138,8 @@ export class SessionService {
   ): Promise<FoundSession | null> {
     try {
       return await this.readSession(headers);
-    } catch {
+    } catch (error) {
+      this.reportFailedRead(error);
       throw this.unconfirmed();
     }
   }
