@@ -121,16 +121,16 @@ describe('what a retry that failed says', () => {
     expect(retryProblem(new ApiError(409, code))).toMatch(words);
   });
 
-  // Not built: every refused retry but a changed maximum reads the same.
-  it.fails(
-    'STW-80 names an allowance that is not enough and writing that is paused',
-    () => {
-      expect(retryProblem(new ApiError(402, 'allowance_used_up'))).toMatch(
-        /allowance/,
-      );
-      expect(retryProblem(new ApiError(503, 'writing_paused'))).toMatch(
-        /paused/,
-      );
+  it.each([
+    ['allowance_used_up', 402, /allowance is not enough.*Retry the opening/],
+    ['writing_paused', 503, /paused.*Retry the opening after/],
+    ['writing_unavailable', 503, /unavailable.*Retry the opening soon/],
+  ])(
+    'STW-80 %s is named, with nothing started and when to retry',
+    (code, status, words) => {
+      const text = retryProblem(new ApiError(status, code));
+      expect(text).toMatch(words);
+      expect(text).toMatch(/Nothing was started/);
     },
   );
 

@@ -17,6 +17,30 @@ describe('what the status screen says', () => {
     );
   });
 
+  it.each([
+    ['work_limit', 'reached its work limit. Retry the opening to go on.'],
+    ['deadline', 'ran out of time. Retry the opening to go on.'],
+    ['invalid_proposal', 'the story cannot use. Retry the opening.'],
+    ['model_failure', 'The writing model failed. Retry the opening.'],
+    ['cancelled', 'The writing was cancelled. Retry the opening.'],
+    ['paused', 'Retry the opening after the pause is lifted.'],
+  ] as const)(
+    'STW-85 says that the opening failed with %s',
+    (reason, words) => {
+      const retry = { attemptId: 'a', maximum: '1' };
+      const text = toAnnouncement(
+        {
+          state: 'failed',
+          storyId: 's',
+          step: { state: 'failed', reason, retry },
+        },
+        false,
+      );
+      expect(text).toMatch(/^The opening of your story failed\. /);
+      expect(text).toContain(words);
+    },
+  );
+
   it('STW-20 STW-30 before any answer says only that it is checking', () => {
     expect(toAnnouncement(undefined, true)).toBe(
       'Checking whether your story started.',

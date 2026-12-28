@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 import {
   Alert,
@@ -8,6 +10,7 @@ import {
   TextLink,
 } from '@offscreen/design-system';
 import { launchStatusHref } from '../address';
+import { useOnline } from '../hooks/use-online';
 import type { StartRecord } from '../start.types';
 
 interface UnresolvedStartProps {
@@ -23,6 +26,7 @@ export function UnresolvedStart({
   status,
   onSendAgain,
 }: UnresolvedStartProps) {
+  const online = useOnline();
   return (
     <Alert role="alert">
       <AlertTitle>
@@ -35,6 +39,7 @@ export function UnresolvedStart({
         <Button
           size="touch"
           pending={status === 'pending'}
+          disabled={!online}
           onClick={onSendAgain}
         >
           Send the same start again

@@ -459,6 +459,22 @@ describe('useStart', () => {
     }
   });
 
+  it('STW-90 STW-20 an answer lost with the connection is uncertain at once, without waiting for it', async () => {
+    onPost(() => {
+      onlineManager.setOnline(false);
+      return lost();
+    });
+    onRead(lost);
+    try {
+      const hook = await started();
+      expect(lastOf(hook)?.outcome).toBe('unknown');
+      expect(storedRecord()).not.toBeNull();
+      expect(posts).toHaveLength(1);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   it('STW-21 an owner refusal keeps the record and reads nothing', async () => {
     onPost(() => refusal(409, 'web_owner_changed'));
     onRead(nothing);
