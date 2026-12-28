@@ -408,7 +408,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** only the read for a story and the default compare a text with its digest. A list, a member's read, a copy and a restore do not, so a damaged text is shown as sound, and a copy or a restore gives it a new, matching digest. The harm is small today: nobody but the owner of the database can change a stored revision. Decides: the tech lead, how. Waits: STL-P6, STL-53.
 - **Defect:** [every operator action is recorded](../../../docs/product/policies/operator-authority.md#invariants) with who did it and why, and here that is not so. A release records who and from which source, and not why. An archiving or restoring leaves no record at all: the command prints the operator's name and forgets it. Decides: the tech lead, where the record stands. Waits: STL-P8, STL-90.
 - **Defect:** a malformed id is not always refused here. One of an account, or given to the reads by number and of names, reaches the database, which answers with its own error; the revision that a reader names is checked only after the profile was read. No route passes on such an id unchecked today. Decides: the tech lead, how. Waits: STL-93.
-- **Defect:** when the database refuses a statement, its error can hold the instructions that were being stored. It is a defect of [db](../../foundation/db/REQUIREMENTS.md#open-questions) (DB-67) for every package.
 
 ### Questions for the owner
 

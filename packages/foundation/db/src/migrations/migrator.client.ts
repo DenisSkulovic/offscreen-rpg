@@ -2,7 +2,8 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import type { MigrationMeta } from 'drizzle-orm/migrator';
-import { Client } from 'pg';
+import type { Client } from 'pg';
+import { CleaningClient } from '../connection/cleaning.client.js';
 
 /** The bounds of one run's connection. */
 export interface MigrationSettings {
@@ -36,7 +37,11 @@ export class MigratorClient {
     connectionString: string,
     work: (connection: Client) => Promise<void>,
   ): Promise<void> {
-    const client = new Client({ connectionString, ...this.settings });
+    // A migration's own `RAISE` is how it says why it stopped (DB-82).
+    const client = new CleaningClient(
+      { connectionString, ...this.settings },
+      true,
+    );
     // A broken connection rejects the next query; an unhandled 'error' event would crash the process.
     client.on('error', () => {
       void 0;

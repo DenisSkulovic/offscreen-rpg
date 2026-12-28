@@ -79,7 +79,7 @@ The values and their defaults are in [`environments/defaults.yaml`](../../enviro
 - **PG-6** Each consumer gets its connection from a Secret with the keys `host`, `port`, `dbname`, `user`, `password` and `uri`, and the `uri` asks for encryption; a hosted PostgreSQL is attached with the same keys. (inspection) (for PG-P4)
 - **PG-7** The database takes connections only from the API, the Worker, the migration Job, the billing repair, Temporal, the operator, its own instances, its release test and the Collector of OBR-2. (not built: the Collector) (for PG-P3)
 - **PG-15** The server accepts no unencrypted connection over the network. (for PG-P3)
-- **PG-18** The server's log holds no row, no parameter and no value of a refused statement. (not built)
+- **PG-18** The server's log holds no row, no parameter and no value of a refused statement.
   Without it, a private text that the database refuses is written into the log. (for PG-P3)
 
 ### Backup and restore
@@ -163,7 +163,6 @@ None: a confirmed change is kept or its loss is bounded (PG-13).
 - **PG-8:** backups are off in every environment, and nothing refuses or warns ([release definition](../../REQUIREMENTS.md)).
 - **PG-10, PG-13, PG-14:** nothing can be restored. The chart only ever begins an empty database, and [no runbook](../../../../docs/runbooks/README.md) says how. A new environment with backups has besides no full one until 3:00 of its first night.
 - **PG-19:** what was erased since is known only to the database that was lost. Recommended: each erasure is also noted, by its identifier alone, outside the database, for as long as a backup is kept. Decides: the tech lead.
-- **PG-18:** when the server refuses a statement, it logs the whole row or a piece of the value, and nothing in the cluster changes that. `log_error_verbosity = terse` does not help here: the operator fixes the log to the CSV form, which holds the row all the same; this was tried on PostgreSQL 18.7. Target: `log_min_messages = log`, with which no line of a refused statement is written. The server's log then no longer shows such refusals, so the programs count them. The [development server](../../../../compose.yaml) logs the same. Decides: the tech lead.
 
 ### Questions for the owner
 
@@ -171,6 +170,7 @@ No question about a person, money or the product was found.
 
 ### For the tech lead to find out
 
+- **Needs clarification:** who sees that statements are refused? The server's log no longer shows them, nor its warnings (PG-18), and the programs do not count them yet ([issue 162](https://github.com/DenisSkulovic/offscreen-rpg/issues/162)). Decides: the tech lead. Waits: PG-18.
 - **Needs clarification:** does a change wait until a second instance has it? Without that, a takeover (PG-3) can lose the last changes; the affected work then [stops until it is reconciled](../../../../docs/system/durability-and-recovery.md#invariants). CloudNativePG offers [two ways](https://cloudnative-pg.io/documentation/current/replication/#data-durability-and-synchronous-replication): `required` loses nothing, but nothing can be saved while too few instances are there, so it wants three; `preferred` goes on alone, and what is saved meanwhile can be lost. Recommended: `required` with three instances. Decides: the tech lead, before an environment runs more than one. Waits: PG-3.
 - **Needs clarification:** are the disk and the backups encrypted where they lie? [db](../../../../packages/foundation/db/REQUIREMENTS.md#for-the-tech-lead-to-find-out) and [Text Versioning](../../../../packages/foundation/text-versioning/REQUIREMENTS.md) ask it too, and no page says so. Recommended: a system page demands both, as hosted databases do. Decides: the tech lead. Waits: PG-P3.
 - **Needs clarification:** who learns that the backups fail? Nobody is told, old ones then stay (PG-20), and the changes that wait to be archived fill the disk until the database stops. Recommended: an alert on the age of the last backup and of the last archived change, once the [release observability](../observability/REQUIREMENTS.md) exists. Decides: the tech lead. Waits: PG-13, PG-20.

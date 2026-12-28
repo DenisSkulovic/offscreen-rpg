@@ -104,6 +104,8 @@ These hold for the SQL of a migration, most of all where it is written by hand.
 
 - **MIG-17** When a migration moves stored records or texts to another place, each arrives with its content and its owner, and what was erased stays erased. (for MIG-P4)
 - **MIG-18** If stored data is not as a migration expects, the migration stops with the reason, and the database is as it was before the run. (for MIG-P4)
+- **MIG-26** What a migration's own `RAISE` names is printed to the operator ([DB-82](../../packages/foundation/db/REQUIREMENTS.md#applying-migrations)), so it holds counts, names of ours and ids of records, never other content of a row or anything a person wrote. (inspection)
+  Without it, a private text would reach the output of a release. (for MIG-P4)
 
 ## Services
 
@@ -167,7 +169,7 @@ None: a command does its work or ends with a status other than zero; that the hi
 | ------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Authorization             | None: a developer's commands run with the developer's rights and reach no database (MIG-20).            |
 | Untrusted input           | MIG-12; the rest is the repository's own files.                                                         |
-| Secrets and personal data | None: no command reads a secret or a database (MIG-20).                                                 |
+| Secrets and personal data | MIG-26; no command reads a secret or a database (MIG-20).                                               |
 | Concurrent calls          | None: each check only reads (MIG-19); two branches that both add a migration meet when Git merges them. |
 | Repetition and retry      | MIG-22                                                                                                  |
 | A dependency fails        | MIG-12 for Git; a generator that fails ends the command with its status.                                |

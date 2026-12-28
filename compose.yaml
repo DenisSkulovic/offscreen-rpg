@@ -19,6 +19,9 @@ services:
       - work_mem=4MB
       - -c
       - maintenance_work_mem=32MB
+      # No line about a refused statement: it would hold the values of the statement (DEV-66).
+      - -c
+      - log_min_messages=log
     ports:
       - '127.0.0.1:${POSTGRES_PORT:?required}:5432'
     volumes:

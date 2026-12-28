@@ -21,6 +21,8 @@ spec:
       max_connections: {{ .Values.maxConnections | quote }}
       # The recovery-point objective (PG-13): a WAL segment is archived at least every 5 minutes.
       archive_timeout: 5min
+      # No line about a refused statement: the CSV log holds the refused row (PG-18).
+      log_min_messages: log
     # Unencrypted connections are refused (PG-15); the operator's own rules come first.
     pg_hba:
       - hostnossl all all 0.0.0.0/0 reject

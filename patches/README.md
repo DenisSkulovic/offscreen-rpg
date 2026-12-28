@@ -4,13 +4,13 @@ pnpm applies these via `patchedDependencies` in `pnpm-workspace.yaml` on every i
 
 ## `drizzle-orm@0.45.2.patch`
 
-**Why:** Unpatched `drizzle-orm@0.45.2` node-postgres `transaction()` mishandles pooled connections: it can return a broken client to the pool, treat an acknowledged ROLLBACK as success, and fail to destroy unhealthy connections after a failed BEGIN or ambiguous COMMIT.
+**Why:** Unpatched `drizzle-orm@0.45.2` node-postgres `transaction()` mishandles pooled connections: it can return a broken client to the pool, treat an acknowledged ROLLBACK as success, and fail to destroy unhealthy connections after a failed BEGIN or ambiguous COMMIT. Its `DrizzleQueryError` also writes every parameter of a failed statement, which can be private text, into its message, its stack and `params`.
 
-**What it changes:** Only top-level `node-postgres/session.cjs` and `session.js`. Require acknowledged BEGIN/COMMIT, refuse ROLLBACK-as-success, listen for active-client errors, release once, and destroy (`release(true)`) when the connection is uncertain or broken.
+**What it changes:** top-level `node-postgres/session.cjs` and `session.js`: require acknowledged BEGIN/COMMIT, refuse ROLLBACK-as-success, listen for active-client errors, release once, and destroy (`release(true)`) when the connection is uncertain or broken. Top-level `errors.cjs` and `errors.js`: `DrizzleQueryError` holds the statement with its placeholders and no parameter. The driver's error below it is cleaned by `db` itself, not here.
 
-**Authority:** [database package requirements](../packages/foundation/db/REQUIREMENTS.md#required-behavior) (DB-11 to DB-16). Stable-first: install a compatible upstream artifact that passes the same transaction specification tests ([`database.client.spec.ts`](../packages/foundation/db/src/connection/database.client.spec.ts)) when one exists; keep this exact-version patch until then.
+**Authority:** [database package requirements](../packages/foundation/db/REQUIREMENTS.md#required-behavior) (DB-11 to DB-16, DB-67). Stable-first: install a compatible upstream artifact that passes the same transaction specification tests ([`database.client.spec.ts`](../packages/foundation/db/src/connection/database.client.spec.ts)) when one exists; keep this exact-version patch until then.
 
-**Remove when:** A compatible stable `drizzle-orm` (or later pin) passes those tests without this patch. Delete the file, drop the `patchedDependencies` entry, and reinstall so the lock no longer records a patch hash.
+**Remove when:** A compatible stable `drizzle-orm` (or later pin) passes those tests, and the DB-67 cases of [`cleaning.client.spec.ts`](../packages/foundation/db/src/connection/cleaning.client.spec.ts), without this patch. Delete the file, drop the `patchedDependencies` entry, and reinstall so the lock no longer records a patch hash.
 
 ## `@better-auth__core@1.7.30.patch`
 
