@@ -33,7 +33,6 @@ export const BOUNDS = {
   endpointPath: '/chat/completions' as const,
   maxRequestBytes: 64 * 1024,
   maxResponseBytes: 1024 * 1024,
-  effectIdHeaders: ['x-generation-id'],
 };
 export const GENERATION_ID = 'gen-fixture-1';
 

@@ -157,6 +157,39 @@ test('API-6 API-7 writer routes that are not JSON, or point elsewhere than chat 
   }
 });
 
+test('API-6 MOD-142 a writer route whose address is not HTTP or HTTPS is refused by name', () => {
+  const endpoint = 'ftp://secret-canary.invalid/v1/chat/completions';
+  assert.throws(
+    () =>
+      readStoryConfig({
+        ...DEVELOPMENT,
+        WRITER_ROUTES: JSON.stringify({
+          scripted: { ...scriptedRoute, endpoint },
+        }),
+      }),
+    (error: Error) =>
+      error.message.startsWith('Invalid API configuration: WRITER_ROUTES') &&
+      !error.message.includes('secret-canary'),
+  );
+});
+
+test('API-6 MOD-187 a writer route whose address holds a password is refused by name, without the address or the password', () => {
+  const endpoint =
+    'https://user:secret-canary@address-canary.invalid/v1/chat/completions';
+  assert.throws(
+    () =>
+      readStoryConfig({
+        ...DEVELOPMENT,
+        WRITER_ROUTES: JSON.stringify({
+          scripted: { ...scriptedRoute, endpoint },
+        }),
+      }),
+    (error: Error) =>
+      error.message.startsWith('Invalid API configuration: WRITER_ROUTES') &&
+      !error.message.includes('canary'),
+  );
+});
+
 test('API-7 API-29 story settings without the process Redis refuse startup', () => {
   assert.throws(
     () => readStoryConfig({ ...DEVELOPMENT, REDIS_URL: undefined }),

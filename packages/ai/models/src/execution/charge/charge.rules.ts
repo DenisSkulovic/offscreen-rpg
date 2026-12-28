@@ -1,4 +1,4 @@
-import type { UnitPrices } from '../step/quote.rules.js';
+import type { UnitPrices } from '../../schemas/model-settings.schema.js';
 import { validateUsdDecimalLexeme } from './usd-decimal.rules.js';
 
 export interface SupplierReply {

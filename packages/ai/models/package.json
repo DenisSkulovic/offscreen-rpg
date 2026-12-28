@@ -8,6 +8,10 @@
     "./execution": {
       "types": "./dist/src/execution/index.d.ts",
       "default": "./dist/src/execution/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/src/schemas/index.d.ts",
+      "default": "./dist/src/schemas/index.js"
     }
   },
   "scripts": {

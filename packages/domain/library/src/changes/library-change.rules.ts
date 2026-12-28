@@ -23,10 +23,13 @@ type Library = ReadonlyMap<string, LiveDocument>;
 
 /** Each path Document Collections' rule refuses. */
 function invalidPaths(
-  field: 'publish' | 'remove' | 'expected',
-  paths: readonly string[],
+  field: 'publish' | 'from' | 'remove' | 'expected',
+  paths: readonly (string | undefined)[],
 ): ChangeProblem[] {
   return paths.flatMap((path, index) => {
+    if (path === undefined) {
+      return [];
+    }
     const violation = pathViolation(path);
     return violation === undefined
       ? []
@@ -34,35 +37,68 @@ function invalidPaths(
   });
 }
 
-/** Changes that contradict each other or name a document that is not, or would not be, there. */
-function conflictingChanges(
-  { publish, remove, expected }: Asked,
+/** The documents that keep their path: neither removed nor moved away. */
+function staying({ publish, remove }: LibraryChanges, live: Library): string[] {
+  const leaving = new Set([...remove, ...publish.map((p) => p.from)]);
+  return [...live.keys()].filter((path) => !leaving.has(path));
+}
+
+/** LIB-49: each move that cannot be made. */
+function moveProblems(changes: LibraryChanges, live: Library): ChangeProblem[] {
+  const stays = new Set(staying(changes, live));
+  const froms = changes.publish.map((p) => p.from);
+  return changes.publish.flatMap<ChangeProblem>(({ path, from }, index) => {
+    if (from === undefined || pathViolation(from) !== undefined) {
+      return [];
+    }
+    if (!live.has(from)) {
+      return [{ code: 'nothing_to_move', index, path: from }];
+    }
+    if (froms.indexOf(from) < index) {
+      return [{ code: 'moved_twice', index, path: from }];
+    }
+    return stays.has(path) ? [{ code: 'occupied', index, path }] : [];
+  });
+}
+
+/** Each removal that is named twice, contradicts an entry or names no document. */
+function removalProblems(
+  { publish, remove }: LibraryChanges,
   live: Library,
 ): ChangeProblem[] {
-  const published = publish.map((p) => p.path);
-  const removed = new Set(remove);
-  const after = new Set([
-    ...[...live.keys()].filter((path) => !removed.has(path)),
-    ...published,
-  ]);
+  const moved = new Set(publish.map((p) => p.from));
+  const revised = new Set(
+    publish.filter((p) => p.from === undefined).map((p) => p.path),
+  );
+  return remove.flatMap<ChangeProblem>((path, index) => {
+    if (remove.indexOf(path) < index) {
+      return [{ code: 'removed_twice', index, path }];
+    }
+    if (moved.has(path)) {
+      return [{ code: 'also_moved', index, path }];
+    }
+    if (revised.has(path)) {
+      return [{ code: 'also_published', index, path }];
+    }
+    return live.has(path) || pathViolation(path) !== undefined
+      ? []
+      : [{ code: 'nothing_to_remove', index, path }];
+  });
+}
+
+/** Changes that contradict each other or name a document that is not, or would not be, there. */
+function conflictingChanges(changes: Asked, live: Library): ChangeProblem[] {
+  const published = changes.publish.map((p) => p.path);
+  const after = new Set([...staying(changes, live), ...published]);
   return [
     ...published.flatMap<ChangeProblem>((path, index) =>
       published.indexOf(path) < index
         ? [{ code: 'published_twice', index, path }]
         : [],
     ),
-    ...remove.flatMap<ChangeProblem>((path, index) => {
-      if (remove.indexOf(path) < index) {
-        return [{ code: 'removed_twice', index, path }];
-      }
-      if (published.includes(path)) {
-        return [{ code: 'also_published', index, path }];
-      }
-      return live.has(path) || pathViolation(path) !== undefined
-        ? []
-        : [{ code: 'nothing_to_remove', index, path }];
-    }),
-    ...expected.flatMap<ChangeProblem>((path, index) =>
+    ...moveProblems(changes, live),
+    ...removalProblems(changes, live),
+    ...changes.expected.flatMap<ChangeProblem>((path, index) =>
       after.has(path) || pathViolation(path) !== undefined
         ? []
         : [{ code: 'expected_absent', index, path }],
@@ -72,13 +108,12 @@ function conflictingChanges(
 
 /** A path that would be both a document and the folder of another. */
 function folderCollisions(
-  { publish, remove }: LibraryChanges,
+  changes: LibraryChanges,
   live: Library,
 ): ChangeProblem[] {
-  const removed = new Set(remove);
   const paths = new Set([
-    ...[...live.keys()].filter((path) => !removed.has(path)),
-    ...publish.map((p) => p.path),
+    ...staying(changes, live),
+    ...changes.publish.map((p) => p.path),
   ]);
   const collision = pathSetCollision([...paths]);
   return collision === undefined
@@ -94,15 +129,15 @@ function folderCollisions(
 
 /**
  * The path of another document that holds exactly this text and stays beside it: one the changes
- * neither remove nor publish with a different text.
+ * neither remove nor give a different text. `own` is the document the entry keeps, if any.
  */
 function findHolder(
   library: Library,
-  { path, text }: { path: string; text: string },
+  { own, text }: { own: LiveDocument | undefined; text: string },
   leaving: (path: string, text: string) => boolean,
 ): string | undefined {
   const digest = calculateDigest(text);
-  if (library.get(path)?.digest === digest) {
+  if (own?.digest === digest) {
     return undefined;
   }
   for (const [other, document] of library) {
@@ -113,30 +148,39 @@ function findHolder(
   return undefined;
 }
 
-/** LIB-35: each entry that copies a document the Library keeps to another path. */
+/** LIB-35: each entry that copies a document the Library keeps. */
 function copies(
   { publish, remove }: LibraryChanges,
   live: Library,
 ): ChangeProblem[] {
   const removed = new Set(remove);
-  const written = new Map(publish.map(({ path, text }) => [path, text]));
+  const moved = new Set(publish.map((p) => p.from));
+  /** The path now of the document an entry keeps; none when it can only be a new one. */
+  const keptFrom = ({ path, from }: LibraryChanges['publish'][number]) =>
+    from ?? (moved.has(path) ? undefined : path);
+  // By that path: the text the changes give the document, if they give one.
+  const written = new Map(publish.map((p) => [keptFrom(p), p.text]));
   const leaving = (path: string, text: string) =>
     removed.has(path) || (written.get(path) ?? text) !== text;
-  return publish.flatMap<ChangeProblem>(({ path, text }, index) => {
+  return publish.flatMap<ChangeProblem>((entry, index) => {
+    const { path, text } = entry;
+    const own = live.get(keptFrom(entry) ?? '');
     const holder =
-      text === undefined
-        ? undefined
-        : findHolder(live, { path, text }, leaving);
+      text === undefined ? undefined : findHolder(live, { own, text }, leaving);
     return holder === undefined ? [] : [{ code: 'copy', index, path, holder }];
   });
 }
 
-/** Everything the changes name wrongly, against the documents the Library holds (LIB-33 to LIB-35). */
+/** Everything the changes name wrongly, against the documents the Library holds (LIB-33 to LIB-35, LIB-49). */
 function findChangeProblems(changes: Asked, live: Library): ChangeProblem[] {
   const invalid = [
     ...invalidPaths(
       'publish',
       changes.publish.map((p) => p.path),
+    ),
+    ...invalidPaths(
+      'from',
+      changes.publish.map((p) => p.from),
     ),
     ...invalidPaths('remove', changes.remove),
     ...invalidPaths('expected', changes.expected),
@@ -216,7 +260,9 @@ export function judgeChanges(
   readonly editionProblems: EditionProblem[];
 } {
   const problems = findChangeProblems({ ...changes, expected }, live);
-  const complete = changes.publish.every(({ text }) => text !== undefined);
+  const complete = changes.publish.every(
+    ({ text, from }) => text !== undefined || from !== undefined,
+  );
   return {
     problems,
     editionProblems:

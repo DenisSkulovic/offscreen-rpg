@@ -9,16 +9,14 @@ import { bindLocalTool } from '@offscreen/agents/composition';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { StepSource } from '@offscreen/model-execution';
-import { quoteMicrousd } from '@offscreen/models/execution';
 import type { FundedStepOptions } from '../../../spending/spending.service.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import { ModelStepService, type ModelStepInput } from './model-step.service.js';
-import { toWriterModels } from './writer-model.rules.js';
+import type { Mode } from '../../../story/story-play.types.js';
 import {
-  route,
-  routes,
   invoker,
-  unitPrices,
+  models,
+  routes,
 } from '../../../../test/fixtures/writer-models.js';
 
 const attempt: RunningAttempt = {
@@ -38,6 +36,10 @@ type Answer = Parameters<NonNullable<StepSource['onResult']>>[0];
 
 interface Case {
   readonly answer?: Answer;
+  /** The attempt's mode; scripted by default. */
+  readonly mode?: Mode;
+  /** The modes this Worker writes in; the scripted one by default. */
+  readonly modes?: readonly Mode[];
   /** What the turn is given of the call; a cancellation by default. */
   readonly observed?: StepObservation;
   readonly fails?: Error;
@@ -72,6 +74,7 @@ function stepOver(given: Case) {
   const answered: unknown[] = [];
   const unrun: unknown[] = [];
   const funded: FundedStepOptions[] = [];
+  const invoked: unknown[] = [];
   let asked = 0;
   const admitted: unknown[] = [];
   const described: unknown[] = [];
@@ -85,7 +88,7 @@ function stepOver(given: Case) {
     {
       readOwned: (execution, mode) => {
         read.push([execution, mode]);
-        return Promise.resolve(attempt);
+        return Promise.resolve({ ...attempt, mode });
       },
       stopIfWithdrawn: (_attempt, cancellation) => {
         asked += 1;
@@ -100,7 +103,8 @@ function stepOver(given: Case) {
       },
     },
     {
-      fundModelSteps: (_attempt, _invoker, options) => {
+      fundModelSteps: (_attempt, steps, options) => {
+        invoked.push(steps);
         funded.push(options);
         return async () => {
           if (given.stoppedBy !== undefined) {
@@ -122,7 +126,9 @@ function stepOver(given: Case) {
         };
       },
     },
-    toWriterModels(routes, { scripted: invoker }),
+    Object.fromEntries(
+      (given.modes ?? ['scripted']).map((mode) => [mode, models[mode]]),
+    ),
     {
       openPreview: (id: string, step: number) => (text: string) => {
         offered.push([id, step, text]);
@@ -154,7 +160,7 @@ function stepOver(given: Case) {
       references: [],
       skillVersionIds: ['skill-1'],
       nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
-      mode: 'scripted' as const,
+      mode: given.mode ?? 'scripted',
     },
   };
   const request: StepRequest = {
@@ -178,6 +184,7 @@ function stepOver(given: Case) {
     answered,
     unrun,
     funded,
+    invoked,
     admitted,
     asked: () => asked,
     generate: () => service.generate(input, outer.signal),
@@ -295,18 +302,21 @@ it('SP-181 SP-69 a step is numbered by all the digits that end its name', async 
   ]);
 });
 
-it('SP-241: the call is funded with the route’s output limit, the one its quote is priced at', async () => {
-  const made = stepOver({});
-  await made.generate();
-  const [options] = made.funded;
-  assert.ok(options);
-  const { maxOutputTokensPerStep } = route;
-  assert.equal(options.maxOutputTokens, maxOutputTokensPerStep);
-  const priced = quoteMicrousd(unitPrices, {
-    maxOutputTokens: maxOutputTokensPerStep,
-  });
-  const wire = { bytes: new Uint8Array(100), sha256: '', size: 100 };
-  assert.equal(options.quote(wire), priced(wire));
+it('SP-202 SP-241 the call is funded with the route, the prices, the output limit and the quote of the model of the attempt’s mode', async () => {
+  for (const mode of ['scripted', 'live'] as const) {
+    const made = stepOver({ mode, modes: ['scripted', 'live'] });
+    await made.generate();
+    const [options] = made.funded;
+    assert.ok(options);
+    const model = models[mode];
+    assert.deepEqual(made.invoked, [invoker]);
+    assert.deepEqual(options.route, model.route);
+    assert.equal(options.route.provider, routes[mode]?.supplier);
+    assert.equal(options.route.host, routes[mode]?.providerId);
+    assert.deepEqual(options.prices, routes[mode]?.unitPrices);
+    assert.equal(options.maxOutputTokens, routes[mode]?.maxOutputTokensPerStep);
+    assert.equal(options.quote, model.quote);
+  }
 });
 
 it('SP-64 a step that finds the attempt withdrawn answers so', async () => {

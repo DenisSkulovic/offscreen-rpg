@@ -29,16 +29,23 @@ const ABOUT = {
   title: `Optional title of the passage, at most ${String(MAX_TITLE)} characters.`,
   options: `The intentions offered to the participant after the passage: between ${String(MIN_OPTIONS)} and ${String(MAX_OPTIONS)} of them.`,
   publish:
-    "Workspace files to put into the story's Library with this passage, as new or revised documents. Only what is listed here is kept for later passages. Documents already in the Library stay as they are: publish only new or changed ones. The passage is kept by itself and is not published. Empty to publish none.",
+    "Documents to put into the story's Library with this passage: new, revised, renamed or moved. Only workspace files listed here are kept for later passages. Documents already in the Library stay as they are: publish only new or changed ones. The passage is kept by itself and is not published. Empty to publish none.",
   publishFile: `The path of the workspace file you wrote, at most ${String(MAX_PATH)} characters.`,
+  publishFrom:
+    'To rename or move a document, give from: the Library path it has now, and do not list it in remove. Leave out file to keep its text.',
   publishPath: `The Library path to publish the file to, ${LIBRARY_PATH_FORM}, for example "characters/keeper.md"; its last part becomes the document's title. No document may also be the folder of another. A new path creates a document; the path of an existing one revises it with the file's full text.`,
   remove:
-    "Library paths of existing documents to remove from the story's Library, each once and none of them also published. Empty to remove none.",
+    "Library paths of existing documents to remove from the story's Library, each once and none of them also revised or moved. Empty to remove none.",
   atHand: `Library paths of the documents whose full text you are given with the next passage, at most ${String(MAX_AT_HAND)}. It replaces the whole list each time, so name again every document that should stay. Each must be in the Library once this submission is published. ${NEXT_INPUT}`,
 } as const;
 
 const passageFileSchema = z.strictObject({
   file: pathSchema.describe(ABOUT.passageFile),
+});
+const publishEntrySchema = z.strictObject({
+  file: pathSchema.describe(ABOUT.publishFile).optional(),
+  from: libraryPathSchema.describe(ABOUT.publishFrom).optional(),
+  path: libraryPathSchema.describe(ABOUT.publishPath),
 });
 const passageText = z.string().min(1);
 const title = z.string().min(1);
@@ -59,14 +66,7 @@ export const submitInputSchema = z.strictObject({
     .describe(ABOUT.passage),
   title: title.describe(ABOUT.title).optional(),
   options: options.describe(ABOUT.options),
-  publish: z
-    .array(
-      z.strictObject({
-        file: pathSchema.describe(ABOUT.publishFile),
-        path: libraryPathSchema.describe(ABOUT.publishPath),
-      }),
-    )
-    .describe(ABOUT.publish),
+  publish: z.array(publishEntrySchema).describe(ABOUT.publish),
   remove: z.array(libraryPathSchema).describe(ABOUT.remove),
   atHand: atHand.describe(ABOUT.atHand),
 });
@@ -86,6 +86,17 @@ export const proposalSchema = submitInputSchema.extend({
     ])
     .describe(ABOUT.passage),
   title: title.max(MAX_TITLE).describe(ABOUT.title).optional(),
+  publish: z
+    .array(
+      publishEntrySchema.refine(
+        ({ file, from }) => file !== undefined || from !== undefined,
+        {
+          error:
+            'name the workspace file that holds the text, or from to move a document unchanged',
+        },
+      ),
+    )
+    .describe(ABOUT.publish),
   options: options.min(MIN_OPTIONS).max(MAX_OPTIONS).describe(ABOUT.options),
   atHand: atHand.max(MAX_AT_HAND).describe(ABOUT.atHand),
 });
@@ -95,7 +106,13 @@ export const proposalSchema = submitInputSchema.extend({
  * of a document to publish that a proposal no longer has is dropped, not refused.
  */
 export const sealedProposalSchema = proposalSchema.extend({
-  publish: z.array(z.object({ file: pathSchema, path: libraryPathSchema })),
+  publish: z.array(
+    z.object({
+      file: pathSchema.optional(),
+      from: libraryPathSchema.optional(),
+      path: libraryPathSchema,
+    }),
+  ),
 });
 
 export interface Proposal {
@@ -103,7 +120,8 @@ export interface Proposal {
   readonly title?: string | undefined;
   readonly options: readonly Option[];
   readonly publish: readonly {
-    readonly file: string;
+    readonly file?: string | undefined;
+    readonly from?: string | undefined;
     readonly path: string;
   }[];
   readonly remove: readonly string[];

@@ -7,7 +7,7 @@ import {
   WRITER_ROUTES_LIVE,
   without,
 } from '../../test/fixtures/env.js';
-import { schema, SEND_PATH } from './env.schema.js';
+import { schema } from './env.schema.js';
 
 /** The settings the shape refuses, by name. */
 const refused = (given: Record<string, string>) => {
@@ -124,7 +124,6 @@ test('WRK-51: writer routes have no default and must be JSON of the routes', () 
 });
 
 test('WRK-51: either route is refused unless its endpoint ends in the send path', () => {
-  assert.equal(SEND_PATH, '/chat/completions');
   for (const [mode, route] of [
     ['live', liveWriterRoute],
     ['scripted', scriptedWriterRoute],
@@ -132,6 +131,8 @@ test('WRK-51: either route is refused unless its endpoint ends in the send path'
     for (const endpoint of [
       'https://provider.invalid/v1/completions',
       'https://provider.invalid/v1/chat/completions/x',
+      // MOD-142: not an HTTP or HTTPS address.
+      'ftp://provider.invalid/v1/chat/completions',
     ]) {
       assert.deepEqual(
         refused({

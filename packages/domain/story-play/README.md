@@ -53,7 +53,7 @@ The recorder runs the real Workflows on a test server of its own with stand-in A
 | Import         | Used by               | Contents                                                                                                           |
 | -------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `.`            | API, Worker           | `createStoryPlay`, `composeStoryPlayConfig`, the three error classes                        |
-| `./worker`     | Worker                | Activities, recovery schedule, start, lookup, `createStoryPlayWorkerServices`, `toWriterModels`, `providerRouting` |
+| `./worker`     | Worker                | Activities, recovery schedule, start, lookup, `createStoryPlayWorkerServices` |
 | `./workflows`  | Worker                | the registered workflows (resolved with `import.meta.resolve`)                                                     |
 | `./inspection` | API, Worker           | `InspectionService`'s type and shapes, `PreviewPublisherClient`                                                    |
 | `./schemas`    | anyone (browser safe) | request and response shapes and the refusal codes, Zod only                                                                              |
