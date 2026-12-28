@@ -13,11 +13,13 @@ import {
 import { createLibraryTools } from '@offscreen/library/agent-tools';
 import type { AttemptService } from './attempts/attempt.service.js';
 import { IllustrationAnswerService } from './illustrations/illustration-answer.service.js';
+import { IllustrationDescriptionService } from './illustrations/illustration-description.service.js';
 import { IllustrationRepository } from './illustrations/passage-illustration/illustration.repository.js';
 import { IllustrationJobService } from './illustrations/passage-illustration/jobs/illustration-job.service.js';
 import type { IllustrationRecordsService } from './illustrations/passage-illustration/records/illustration-records.service.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import type { StoryHostClient } from './story/story-host.client.js';
+import type { WriterModels } from './story/writer-model.types.js';
 import { BriefingRepository } from './writing/briefing/briefing.repository.js';
 import { BriefingService } from './writing/briefing/briefing.service.js';
 import { PassageReadTool } from './writing/publication/passage-read.tool.js';
@@ -32,7 +34,6 @@ import { SubmissionCheckService } from './writing/publication/submission-check.s
 import { RecoveryService } from './writing/recovery/recovery.service.js';
 import type { UpkeepTask } from './writing/recovery/recovery.types.js';
 import { ModelStepService } from './writing/turn/model-step/model-step.service.js';
-import type { WriterModels } from './writing/turn/model-step/writer-model.types.js';
 import { WritePassageService } from './writing/write-passage.service.js';
 import {
   createSharedServices,
@@ -44,10 +45,14 @@ export type StoryPlayWorkerServices = ReturnType<
   typeof createStoryPlayWorkerServices
 >;
 
-/** Creates the services of the Worker and connects them: only it has models to write passages with. */
+/**
+ * Creates the services of the Worker and connects them: only it has models, to write passages with
+ * and, under settings of their own, to describe a scene with (SP-357).
+ */
 export function createStoryPlayWorkerServices(
   config: StoryPlayConfig,
   models: WriterModels,
+  describers: WriterModels,
 ) {
   const { db, clock } = config;
   const shared = createSharedServices(config);
@@ -73,6 +78,12 @@ export function createStoryPlayWorkerServices(
           shared.illustrationPassages,
           shared.texts,
           host,
+        ),
+        new IllustrationDescriptionService(
+          shared.library,
+          shared.spending,
+          describers,
+          clock,
         ),
       ),
     });

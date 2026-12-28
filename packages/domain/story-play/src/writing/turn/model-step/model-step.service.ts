@@ -15,7 +15,10 @@ import type { Mode } from '../../../story/story-play.types.js';
 import type { BriefedToolContext } from '../../../tools/story-tool.types.js';
 import type { ToolCallService } from '../tool-calls/tool-call.service.js';
 import type { ModelStepAnswer } from '../turn.types.js';
-import type { WriterModel, WriterModels } from './writer-model.types.js';
+import type {
+  WriterModel,
+  WriterModels,
+} from '../../../story/writer-model.types.js';
 
 type ModelAnswer = Parameters<NonNullable<StepSource['onResult']>>[0];
 type FailedAnswer = Extract<ModelAnswer, { kind: 'failed' }>;

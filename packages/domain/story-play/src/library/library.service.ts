@@ -95,6 +95,22 @@ export class LibraryService {
 
   /** SP-53: every document at hand for the passage, with its text at that passage's Library edition. */
   async readAtHand(storyId: string, passage: number): Promise<AtHand[]> {
+    return await this.readAtHandAfter(storyId, passage, [passage]);
+  }
+
+  /**
+   * SP-351: the documents at hand after the passage, then those after the one before it, which its
+   * writer had at hand; each at the passage's own Library edition.
+   */
+  async readAroundPassage(storyId: string, passage: number): Promise<AtHand[]> {
+    return await this.readAtHandAfter(storyId, passage, [passage, passage - 1]);
+  }
+
+  private async readAtHandAfter(
+    storyId: string,
+    passage: number,
+    sources: readonly number[],
+  ): Promise<AtHand[]> {
     return await this.access.inSnapshot(async (tx) => {
       const row = await this.records.findPassage(tx, storyId, passage);
       const libraryId = await this.access.readLibraryId(tx, storyId);
@@ -105,7 +121,14 @@ export class LibraryService {
         collectionId: libraryId,
         edition: row.libraryEdition ?? 0,
       };
-      const paths = [...new Set(pathsSchema.parse(row.atHand))].sort();
+      const paths = new Set<string>();
+      for (const source of sources) {
+        const { atHand: named = [] } =
+          (await this.records.findPassage(tx, storyId, source)) ?? {};
+        for (const path of pathsSchema.parse(named).sort()) {
+          paths.add(path);
+        }
+      }
       const atHand: AtHand[] = [];
       for (const path of paths) {
         atHand.push(...(await this.readAtHandEntry(tx, ref, path)));
