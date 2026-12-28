@@ -185,9 +185,10 @@ A turn is the work on one task. It goes in steps: in each, the model gives an an
   Limits are refused, never set right. (for AGT-P2, AGT-P12)
 - **AGT-83** If the turn id is missing or empty, or the instructions or the input are missing, empty or not well-formed text, the turn ends with `invalid-admission`. (for AGT-P12)
 - **AGT-84** If a turn is given a context cap that is unknown or no whole number, it ends with `invalid-admission`.
-  Without it, a mistyped cap would bound nothing. (for AGT-P2, AGT-P12)
+  Without it, a mistyped cap would bound nothing.
+  Any other unknown key of the definition is ignored, so that a task recorded with `limits` there still runs. (for AGT-P2, AGT-P12)
 - **AGT-3** A definition can lower the context caps, and never raises them. (for AGT-P2)
-- **AGT-85** If the task's limits leave no step, no output beyond the final reserve, or under a tool terminal no step or attempt beyond the reserved submissions, the turn ends with `invalid-admission`. (for AGT-P3, AGT-P12)
+- **AGT-85** If the task's limits leave no output beyond the final reserve, or under a tool terminal no step or attempt beyond the reserved submissions, the turn ends with `invalid-admission`. (for AGT-P3, AGT-P12)
 - **AGT-4** If the first context is over a context cap, the turn ends with `context-limit`. (for AGT-P2)
 - **AGT-86** A turn that is refused, or whose first context is too large, has called no port.
   Without it, money could be spent on work that is refused. (for AGT-P12)
@@ -385,8 +386,10 @@ Consumers keep these: today [Story Play](../../domain/story-play/REQUIREMENTS.md
 - **AGT-46** The outcome holds an accepted text, object or submission output only with the code `ok`. (for AGT-P1)
 - **AGT-19** The outcome lists, in the order proposed, every call that a step proposed and that never reached the tool port, also of a batch of which no call ran, each with its key `<turnId>:s<n>:c<i>` (`i` counts from 0 in the batch), its tool name and its input.
   Without it, nobody could record that these calls never ran (SP-250). (for AGT-P11)
-- **AGT-20** The outcome lists the effect keys of the calls known to have changed something, which are a write that ended as `ok` and an outcome that says `applied`, and the recovery reference of every call that ended as `unknown`. (for AGT-P6)
-- **AGT-130** The outcome holds the number of steps sent and of tool attempts used up, and the tokens counted. (no reason found)
+- **AGT-20** The outcome lists the effect keys of the calls known to have changed something, which are a write that ended as `ok` and an outcome that says `applied`, and the recovery reference of every call that ended as `unknown`.
+  Story Play reads neither: they are for [other agents](https://github.com/DenisSkulovic/offscreen-rpg/issues/166) than the one that writes passages. (for AGT-P6)
+- **AGT-130** The outcome holds the number of steps sent and of tool attempts used up, and the tokens counted.
+  They are for agents other than the one that writes passages. (for AGT-P12)
 
 ### Tools whose work the domain writes
 
@@ -421,7 +424,8 @@ Consumers keep these: today [Story Play](../../domain/story-play/REQUIREMENTS.md
 - **AGT-57** The result of an invocation holds the reported effect beside the outcome that the model sees.
   Without it, the caller could not record that a call which failed did change something. (for AGT-P6)
 - **AGT-76** `invocationSettlement.settle` applies AGT-49 to AGT-53, AGT-55 to AGT-57, AGT-136 to AGT-138 and AGT-159 to an operation that checks its own input.
-  Without it, such a tool would tell what it changed by rules of its own. (for AGT-P6)
+  Without it, such a tool would tell what it changed by rules of its own.
+  It is for agents other than the one that writes passages. (for AGT-P6)
 
 ### Long texts in pages
 
@@ -651,7 +655,7 @@ The limits of a task come with it, never from the model. The limits that Usage s
 - **AGT-74** **Limit:** the context: the bytes of the instructions, of the input, of each step's whole context and of a call id, and the depth and number of nodes of each JSON value. (for AGT-P2)
 - **AGT-75** **Limit:** a definition: the number of its tools, the size of each, and its whole serialized size.
   The size of a tool is the bytes of all that the model sees of it, and its descriptor carries it. (for AGT-P2, AGT-P12)
-- **AGT-199** **Limit:** the limits of a task allow at most 10,000 steps and 10,000 tool attempts. (for AGT-P2)
+- **AGT-199** **Limit:** the limits of a task allow 1 to 10,000 steps and at most 10,000 tool attempts. (for AGT-P2)
 
 | Policy value                                                                    | Value                                                                               | Serves                                                                   |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -711,7 +715,5 @@ No question about a person, money or the product was found that a product page d
 
 ### For the tech lead to find out
 
-- **Needs clarification:** who reads the rest of the outcome? Story Play reads the code and the calls that never ran. Nobody was found who reads the changes made, the steps and attempts used, or the tokens counted. The tokens leave out a last step that failed or whose outcome is unknown, although it may have been sent. Recommended: drop what stays unread. Decides: the tech lead. Waits: AGT-20, AGT-130.
-- **Needs clarification:** who needs the custody of a file call? The decision for Mastra's tools has [both inputs recorded](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#consequences). Story Play keeps only the digest of tool, version and input, and nobody was found who compares or reads it. Recommended: keep with the call what an operator needs to see, and drop the rest. Decides: the tech lead. Waits: AGT-62, AGT-66.
-- **Needs clarification:** who needs to settle a call from outside? `invocationSettlement` is offered for tools that check their own input, and nothing in production uses it. Decides: the tech lead. Waits: AGT-76.
+- **Needs clarification:** who needs the custody of a file call? The decision for Mastra's tools has [both inputs recorded](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#consequences). Story Play keeps only the digest of tool, version and input, and nobody was found who compares or reads it. Recommended: keep with the call what an operator needs to see, and drop the rest. Decides: the tech lead. Waits: AGT-62.
 - **Needs clarification:** how much of a file does the model see at once? Mastra cuts what `read_file` shows after about 2,000 tokens, and a file is read on by lines, so the rest of a single very long line cannot be read. This set does not say so, and Story Play counts on reading whatever was written (SP-288). A read that was cut, or whose result was too large to be shown, still counts as read, so the file can then be overwritten unseen. Recommended: set the bound in `WORKSPACE_TOOLS_CONFIG`, state it, and settle when a file counts as read. Decides: the tech lead. Waits: AGT-P9, AGT-58.
