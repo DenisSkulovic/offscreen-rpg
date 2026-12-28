@@ -66,12 +66,24 @@ export function startProblem(outcome: StartOutcome | null): string | null {
     : null;
 }
 
+/** What a refused retry says, where the reason has a next step of its own (STW-80). */
+const RETRY_REFUSALS: Readonly<Partial<Record<PreAdmissionRefusal, string>>> = {
+  maximum_changed:
+    'Something changed, so nothing was started. Retry the opening again.',
+  allowance_used_up:
+    'Your allowance is not enough to write this opening. Nothing was started. Retry the opening when your allowance can cover it.',
+  writing_paused:
+    'Writing is paused for now. Nothing was started. Retry the opening after the pause is lifted.',
+  writing_unavailable:
+    'Writing is unavailable right now. Nothing was started. Retry the opening soon.',
+};
+
 /** Only a refusal made before admission proves that the retry started nothing (STW-78). */
 export function retryProblem(error: unknown): string {
   if (!isPreAdmissionRefusal(error)) {
     return 'It is not yet known whether your retry was received. Retrying again cannot start it twice.';
   }
-  return error.code === 'maximum_changed'
-    ? 'Something changed, so nothing was started. Retry the opening again.'
-    : 'The retry was refused. Nothing was started.';
+  return (
+    RETRY_REFUSALS[error.code] ?? 'The retry was refused. Nothing was started.'
+  );
 }

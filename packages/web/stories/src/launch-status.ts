@@ -1,4 +1,10 @@
-import type { Activity, StartState } from '@offscreen/story-play/schemas';
+import type {
+  Activity,
+  StartState,
+  StepState,
+} from '@offscreen/story-play/schemas';
+
+type FailureReason = Extract<StepState, { state: 'failed' }>['reason'];
 
 const ACTIVITY_LABEL: Record<Activity, string> = {
   orienting: 'getting oriented',
@@ -9,6 +15,18 @@ const ACTIVITY_LABEL: Record<Activity, string> = {
   submitting: 'finishing',
 };
 
+/** Why the opening failed, as the server reports it, and what to do next (STW-85). */
+const FAILURE: Record<FailureReason, string> = {
+  work_limit:
+    'The Storyteller reached its work limit. Retry the opening to go on.',
+  deadline: 'The Storyteller ran out of time. Retry the opening to go on.',
+  invalid_proposal:
+    'The Storyteller proposed something the story cannot use. Retry the opening.',
+  model_failure: 'The writing model failed. Retry the opening.',
+  cancelled: 'The writing was cancelled. Retry the opening.',
+  paused: 'Writing was paused. Retry the opening after the pause is lifted.',
+};
+
 const ANNOUNCEMENT: Record<StartState['state'], string> = {
   not_found: 'This start is not found yet.',
   being_started: 'Your story is being written.',
@@ -16,10 +34,13 @@ const ANNOUNCEMENT: Record<StartState['state'], string> = {
   playable: 'Your story is ready.',
 };
 
-/** The Storyteller's activity, only while the server reports the start as being written. */
-function toActivitySentence(state: StartState): string {
-  return state.state === 'being_started' && state.step?.state === 'writing'
-    ? ` The Storyteller is ${ACTIVITY_LABEL[state.step.activity]}.`
+/** What the server reports of the step: the activity of a start being written, or why one failed. */
+function toStepSentence(state: StartState): string {
+  if (state.state === 'being_started' && state.step?.state === 'writing') {
+    return ` The Storyteller is ${ACTIVITY_LABEL[state.step.activity]}.`;
+  }
+  return state.state === 'failed' && state.step?.state === 'failed'
+    ? ` ${FAILURE[state.step.reason]}`
     : '';
 }
 
@@ -31,7 +52,7 @@ export function toAnnouncement(
   if (!state) {
     return checking ? 'Checking whether your story started.' : '';
   }
-  return `${ANNOUNCEMENT[state.state]}${toActivitySentence(state)}`;
+  return `${ANNOUNCEMENT[state.state]}${toStepSentence(state)}`;
 }
 
 /** A check is offered until an answer settles the start, so it stays while it is pressed (STW-30). */

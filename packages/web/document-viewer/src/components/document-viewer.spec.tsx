@@ -59,9 +59,12 @@ describe('modes', () => {
     expect(screen.getByRole('link', { name: 'Go' })).toBe(link);
   });
 
-  it.fails('DV-19 each line of a plain text has its own direction', () => {
+  it('DV-19 each line of a plain text has its own direction', () => {
     view('one\nقلعة', { mode: 'text' });
-    expect(screen.getByText('قلعة')).toHaveAttribute('dir', 'auto');
+    expect(screen.getByText('قلعة').parentElement).toHaveAttribute(
+      'dir',
+      'auto',
+    );
   });
 });
 
