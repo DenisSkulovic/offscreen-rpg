@@ -105,12 +105,11 @@ export class WorkerHostService {
     try {
       const settings = composition.readSettings(env);
       const create = () =>
-        composition.createRole(
-          env,
-          settings,
-          this.roleLog(logger),
-          this.attemptEndLog(logger),
-        );
+        composition.createRole(env, settings, {
+          log: this.roleLog(logger),
+          attemptEnded: this.attemptEndLog(logger),
+          logger,
+        });
       const openQueue = async (role: HostedRole) => {
         const queue = composition.createTaskQueue(settings, logger);
         await queue.open(role);

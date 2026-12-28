@@ -147,6 +147,7 @@ export class StoryRuntimeService {
         routes: config.writerRoutes,
         cacheBuiltinStorytellers: config.cacheBuiltinStorytellers,
         inspectors,
+        logger: this.logger,
         illustrations: this.illustrations(objects, workflows),
         // A failed start is left to recovery (API-33); only this fixed text is logged.
         startAttempt: (attemptId) =>

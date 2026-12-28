@@ -2,6 +2,7 @@ import type { Db } from '@offscreen/db';
 import type { ImageGenerator } from '@offscreen/images';
 import type { CostSupplier } from '@offscreen/model-execution';
 import type { ObjectStorage } from '@offscreen/object-storage';
+import type { Logger } from '@offscreen/observability';
 import type { UsageServices } from '@offscreen/usage/composition';
 import type { WriterRoutes } from './schemas/writer-routes.schema.js';
 import type { StoryHost } from './story/story-host.types.js';
@@ -11,6 +12,8 @@ import type { ExecutionPolicy, Mode } from './story/story-play.types.js';
 export interface StoryPlayEnvironment extends StoryHost {
   readonly db: Db;
   readonly deployment: 'development' | 'release';
+  /** The logger of the process, which Model Execution writes to (SP-342). */
+  readonly logger: Pick<Logger, 'warn' | 'error'>;
   /** The writer routes; admission declares the Usage route derived from the mode's route (SP-202). */
   readonly routes: WriterRoutes;
   /** SP-239: whether this process keeps built-in storytellers in memory. */

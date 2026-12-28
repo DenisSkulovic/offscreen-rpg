@@ -8,6 +8,7 @@ import type {
   FinanceLock,
   UsageServices,
 } from '@offscreen/usage/composition';
+import type { CallLogClient } from '../telemetry/call-log.client.js';
 import { SCOPE } from '../telemetry/telemetry.types.js';
 import type { CostSupplier } from './reconciliation.types.js';
 
@@ -23,6 +24,7 @@ export class CostReconciliationService {
     private readonly db: Db,
     private readonly usage: Pick<UsageServices, 'finance' | 'settlement'>,
     private readonly suppliers: readonly CostSupplier[],
+    private readonly log: CallLogClient,
   ) {}
 
   /** Up to `rows` of each supplier, for at most `budgetMs` in all. A claim commits before anything is read. */
@@ -110,7 +112,7 @@ export class CostReconciliationService {
         ? this.correct(due, record.costUsd)
         : this.postpone(due, record.kind === 'other_identity'));
     } catch {
-      this.warn(due, 'the answer was not recorded');
+      this.log.correction(due.attemptId, 'reconciled answer not recorded');
       return 'failed';
     }
   }
@@ -126,17 +128,23 @@ export class CostReconciliationService {
     switch (answer.kind) {
       case 'corrected':
         if (answer.costMicrousd > due.amountMicrousd) {
-          this.warn(due, 'the cost is above the reservation');
+          this.log.correction(
+            due.attemptId,
+            'reconciled cost is above the reservation',
+          );
         }
         return 'corrected';
       case 'conflict':
-        this.warn(due, 'the record contradicts the cost already reported');
+        this.log.correction(
+          due.attemptId,
+          'supplier record contradicts the reported cost',
+        );
         return 'unchanged';
       case 'existing':
         return 'unchanged';
       case 'refused':
         // Such as a cost larger than Usage holds: read again later, and never after a day (USG-75).
-        this.warn(due, 'the cost was refused');
+        this.log.correction(due.attemptId, 'reconciled cost refused');
         return this.postpone(due, false);
     }
   }
@@ -155,14 +163,12 @@ export class CostReconciliationService {
       throw new Error(answer.code);
     }
     if (otherIdentity) {
-      this.warn(due, 'the record is of another model or host');
+      this.log.correction(
+        due.attemptId,
+        'supplier record is of another model or host',
+      );
     }
     return answer.kind;
-  }
-
-  /** A fixed text and the attempt's id, never a record or an error's text. */
-  private warn({ attemptId }: DueReconciliation, text: string) {
-    console.warn(`reconciliation: attempt ${attemptId}: ${text}`);
   }
 
   /** The body's value; anything but a commit is an error. */
