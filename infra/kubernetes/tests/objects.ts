@@ -77,7 +77,15 @@ const container = z.object({
       }),
     )
     .default([]),
-  ports: z.array(z.object({ hostPort: z.number().optional() })).default([]),
+  ports: z
+    .array(
+      z.object({
+        name: z.string().optional(),
+        containerPort: z.number().optional(),
+        hostPort: z.number().optional(),
+      }),
+    )
+    .default([]),
   resources: resources.optional(),
   securityContext: securityContext.optional(),
   startupProbe: probe.optional(),
@@ -159,7 +167,15 @@ export const SERVICE = {
     type: z.string().optional(),
     externalTrafficPolicy: z.string().optional(),
     selector: strings,
-    ports: z.array(z.object({ name: z.string().optional() })).default([]),
+    ports: z
+      .array(
+        z.object({
+          name: z.string().optional(),
+          port: z.number(),
+          targetPort: z.union([z.number(), z.string()]).optional(),
+        }),
+      )
+      .default([]),
   }),
 };
 export const POD_DISRUPTION_BUDGET = {
@@ -170,13 +186,40 @@ export const POD_DISRUPTION_BUDGET = {
   }),
 };
 /** Whom a rule admits, whole: a field these tests do not expect must show up in a comparison. */
-const peer = z.record(z.string(), z.unknown());
+const peer = z.looseObject({
+  namespaceSelector: z.lazy(() => labelSelector).optional(),
+  podSelector: z.lazy(() => labelSelector).optional(),
+});
+const labelSelector = z.looseObject({
+  matchLabels: z.record(z.string(), z.string()).optional(),
+  matchExpressions: z
+    .array(
+      z.object({
+        key: z.string(),
+        operator: z.string(),
+        values: z.array(z.string()).default([]),
+      }),
+    )
+    .optional(),
+});
+export type LabelSelector = z.infer<typeof labelSelector>;
+const rulePorts = z
+  .array(z.object({ port: z.union([z.number(), z.string()]).optional() }))
+  .optional();
+const rule = z.object({
+  from: z.array(peer).optional(),
+  to: z.array(peer).optional(),
+  ports: rulePorts,
+});
+/** One ingress or egress rule, with the namespace of its policy where the reader adds it. */
+export type NetworkRule = z.infer<typeof rule> & { namespace?: string };
 export const NETWORK_POLICY = {
   name: 'NetworkPolicy',
   spec: z.object({
-    podSelector: z.record(z.string(), z.unknown()),
+    podSelector: labelSelector,
     policyTypes: z.array(z.string()).default([]),
-    ingress: z.array(z.object({ from: z.array(peer).optional() })).default([]),
+    ingress: z.array(rule).default([]),
+    egress: z.array(rule).default([]),
   }),
 };
 export const VOLUME_CLAIM = {

@@ -15,6 +15,7 @@ import {
   NETWORK_POLICY,
   type Container,
 } from '../../../tests/objects.ts';
+import { Network } from '../../../tests/network.ts';
 import {
   applicationOf,
   byName,
@@ -169,24 +170,52 @@ describe.each([
   },
 );
 
-test('WL-13 Web and the API admit only the Gateway; the Worker admits nothing', () => {
-  const admitted = ofKind(apps(), NETWORK_POLICY).map(({ spec }) => ({
-    to: spec.podSelector,
-    from: spec.ingress.map((rule) => rule.from),
-  }));
+test('WL-13 Web admits only the Gateway, the API also Web at its port; the Worker admits nothing', () => {
+  const admitted = ofKind(apps(), NETWORK_POLICY).flatMap(({ spec }) =>
+    spec.ingress.map(({ from, ports }) => ({
+      to: spec.podSelector,
+      from,
+      ports,
+    })),
+  );
   const gateway = {
     namespaceSelector: {
       matchLabels: { 'kubernetes.io/metadata.name': 'edge' },
     },
     podSelector: { matchLabels: { 'app.kubernetes.io/name': 'traefik' } },
   };
+  const named = (name: string) => ({
+    matchLabels: { 'app.kubernetes.io/name': name },
+  });
   // The namespace denies every other ingress (KUB-25), the Worker's included.
+  assert.deepEqual(admitted, [
+    { to: named('api'), from: [gateway], ports: [{ port: 3001 }] },
+    {
+      to: named('api'),
+      from: [{ podSelector: named('web') }],
+      ports: [{ port: 3001 }],
+    },
+    { to: named('web'), from: [gateway], ports: [{ port: 3000 }] },
+  ]);
+});
+
+test('WL-13 WL-31 a program reaches every address of the cluster that the chart gives it', () => {
+  const values = { ...WITH_WORKER, ...WITH_BILLING };
+  const objects = render(values);
+  const network = new Network(
+    [
+      ...ofRelease(objects, 'storyhand'),
+      ...ofRelease(objects, 'storyhand-migration'),
+      // The namespaces and their default deny (KUB-25).
+      ...ofRelease(objects, 'base'),
+    ],
+    'storyhand',
+  );
+  const given = network.addresses();
+  assert.ok(given.length > 0, 'no address of the cluster was found');
   assert.deepEqual(
-    admitted,
-    ['api', 'web'].map((name) => ({
-      to: { matchLabels: { 'app.kubernetes.io/name': name } },
-      from: [[gateway]],
-    })),
+    given.flatMap((address) => network.refusals(address)),
+    [],
   );
 });
 
