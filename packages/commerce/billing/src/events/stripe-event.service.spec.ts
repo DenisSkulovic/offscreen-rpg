@@ -3,22 +3,23 @@ import { expect, test, vi } from 'vitest';
 import {
   billing,
   CUSTOMER,
-  eventRow,
+  makeClaim,
+  makeDelivery,
+  makeFinish,
+  makeInsert,
+  signBody,
+  SIGNED_AT,
   moves,
   owner,
   PRICE,
   projected,
   projectedInvoice,
-  SECRET,
   ticket,
   USER,
 } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { EventRepository } from './event.repository.js';
 import { StripeEventService } from './stripe-event.service.js';
-
-/** Unix seconds, as Stripe counts. */
-const SIGNED_AT = 1_800_000_000;
 
 const ACCEPTED = { kind: 'accepted', eventId: 'evt_1', duplicate: false };
 const INVALID = { kind: 'refused', code: 'invalid_signature' };
@@ -30,58 +31,6 @@ const SESSION_OPERATION = {
   statement: /^select "id" from "billing_operation"/,
   answer: [{ id: 'op' }],
 };
-
-/** The claim of the event, answered with its row. */
-function makeClaim(
-  values: Parameters<typeof eventRow>[0] = {},
-): ExpectedStatement {
-  return {
-    statement: /^update "billing_event" set "claimed_at" = now\(\).*returning/,
-    values: ['evt_1'],
-    answer: [eventRow(values)],
-  };
-}
-
-function makeFinish(outcome: string): ExpectedStatement {
-  return {
-    statement:
-      /^update "billing_event" set "claimed_at" = \$1, "processed_at" = now\(\), "outcome"/,
-    values: [outcome],
-  };
-}
-
-function makeInsert(
-  answer: ExpectedStatement['answer'] = [{ stripe_event_id: 'evt_1' }],
-): ExpectedStatement {
-  return {
-    statement: /^insert into "billing_event".*on conflict do nothing/,
-    answer,
-  };
-}
-
-/** A delivery of `evt_1` as Stripe signs it at `SIGNED_AT`. */
-function makeDelivery({
-  livemode = false,
-  secret = SECRET,
-}: { readonly livemode?: boolean; readonly secret?: string } = {}) {
-  const body = JSON.stringify({
-    id: 'evt_1',
-    object: 'event',
-    type: 'customer.subscription.updated',
-    created: 1_799_999_000,
-    livemode,
-    data: { object: { id: 'sub_1', object: 'subscription', status: 'due' } },
-  });
-  return { body, signature: signBody(body, secret) };
-}
-
-function signBody(payload: string, secret = SECRET): string {
-  return new FakeStripe().client().webhooks.generateTestHeaderString({
-    payload,
-    secret,
-    timestamp: SIGNED_AT,
-  });
-}
 
 /** The fake with the subscription `sub_1` of our Customer and its invoice `in_2`. */
 function makeStripe(status = 'active'): FakeStripe {
@@ -381,7 +330,7 @@ test.each([
   },
 );
 
-test('BIL-24 the unprocessed events are asked for up to the limit', async () => {
+test('BIL-167 the unprocessed events are asked for up to the limit', async () => {
   const { stripeEventService } = setup([
     {
       statement: /^select "stripe_event_id" from "billing_event" where/,
@@ -393,4 +342,35 @@ test('BIL-24 the unprocessed events are asked for up to the limit', async () => 
   const events = await stripeEventService.listUnprocessed(3);
 
   expect(events).toStrictEqual([{ id: 'evt_1' }]);
+});
+
+test('BIL-160 BIL-161 of a page of undelivered events, those of an applied type are stored, and the stored ones counted as old', async () => {
+  const fake = new FakeStripe();
+  fake.undelivered('invoice.paid', { id: 'in_1' }, 'evt_old');
+  fake.undelivered('customer.created', { id: 'cus_1' }, 'evt_other');
+  fake.undelivered('checkout.session.completed', { id: 'cs_1' }, 'evt_new');
+  const { stripeEventService, statements } = setup(
+    [makeInsert(), makeInsert([])],
+    fake,
+  );
+
+  const page = await stripeEventService.storeUndelivered(undefined);
+
+  expect(page).toStrictEqual({ listed: 3, stored: 1, next: undefined });
+  expect(statements.map(({ values }) => values[0])).toStrictEqual([
+    'evt_new',
+    'evt_old',
+  ]);
+});
+
+test('BIL-160 a page that has more names the event the next one starts after', async () => {
+  const fake = new FakeStripe();
+  fake.undeliveredMany(101, 'customer.created', { id: 'cus_1' });
+  const { stripeEventService } = setup([], fake);
+
+  const first = await stripeEventService.storeUndelivered(undefined);
+  const second = await stripeEventService.storeUndelivered(first.next);
+
+  expect(first).toStrictEqual({ listed: 100, stored: 0, next: 'evt_1' });
+  expect(second).toStrictEqual({ listed: 1, stored: 0, next: undefined });
 });
