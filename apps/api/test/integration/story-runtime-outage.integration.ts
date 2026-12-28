@@ -348,7 +348,9 @@ describe('while Temporal does not work', { timeout: 30_000 }, () => {
       api.proxy.become(mode);
       const leaving = new AbortController();
       const answer = api.choose(leaving.signal).catch(() => 'left');
-      await expect.poll(api.admitted, { timeout: 10_000 }).toHaveLength(1);
+      await expect
+        .poll(() => api.admitted(), { timeout: 10_000 })
+        .toHaveLength(1);
       leaving.abort();
       assert.equal(await answer, 'left');
 
