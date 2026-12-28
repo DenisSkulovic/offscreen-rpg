@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { libraryArgument } from './library-list.tool.js';
 import type { LibraryToolsService } from './library-tools.service.js';
 import {
+  ANSWER_BYTES,
   CALL_INPUT_BYTES,
   type LibraryTool,
   type LibraryToolScope,
@@ -47,7 +48,7 @@ export class LibrarySearchTool implements LibraryTool {
           }),
           outputSchema: searchOutput,
           maxInputBytes: CALL_INPUT_BYTES,
-          maxOutputBytes: 32 * 1024,
+          maxOutputBytes: ANSWER_BYTES,
         },
         (input) => this.library.searchDocuments(scope, input),
       ),

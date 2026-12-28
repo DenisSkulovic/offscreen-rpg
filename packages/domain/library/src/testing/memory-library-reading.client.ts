@@ -85,11 +85,11 @@ export class MemoryLibraryReading implements LibraryReading {
     );
   }
 
-  /** Newest first, one version a page. */
+  /** Newest first, one version a page where the caller asks no number. */
   readDocumentHistory(
     ...[, ref, documentId, options]: Asked<'readDocumentHistory'>
   ): Answered<'readDocumentHistory'> {
-    const { beforeEdition } = options;
+    const { beforeEdition, limit = 1 } = options;
     const all = (this.libraries[ref.collectionId] ?? []).filter(
       ({ id }) => id === documentId,
     );
@@ -99,27 +99,27 @@ export class MemoryLibraryReading implements LibraryReading {
         from <= ref.edition &&
         from < (beforeEdition ?? Infinity),
     );
-    const newest = versions.at(-1);
-    if (newest === undefined) {
+    if (versions.length === 0) {
       return Promise.resolve(
         beforeEdition === undefined
           ? gone
           : { kind: 'ok' as const, versions: [] },
       );
     }
+    const page = versions.slice(-Math.min(limit, this.pageAtMost)).reverse();
+    const oldest = page.at(-1);
     return Promise.resolve({
       kind: 'ok' as const,
-      versions: [
-        {
-          documentId,
-          versionId: this.versionIdOf(newest),
-          fromEdition: newest.from,
-          toEdition: all[all.indexOf(newest) + 1]?.from ?? null,
-          path: newest.path,
-          title: newest.id,
-        },
-      ],
-      ...(versions.length > 1 && { nextBeforeEdition: newest.from }),
+      versions: page.map((version) => ({
+        documentId,
+        versionId: this.versionIdOf(version),
+        fromEdition: version.from,
+        toEdition: all[all.indexOf(version) + 1]?.from ?? null,
+        path: version.path,
+        title: version.id,
+      })),
+      ...(versions.length > page.length &&
+        oldest && { nextBeforeEdition: oldest.from }),
     });
   }
 
