@@ -3,13 +3,32 @@ import { APIError } from 'better-auth/api';
 
 import type { CurrentUser } from '../schemas/current-user.schema.js';
 import { currentUserSchema } from '../schemas/current-user.schema.js';
-import { deriveOwnerTag } from './owner-tag.rules.js';
+import {
+  checkOwnerTag,
+  deriveOwnerTag,
+  OWNER_TAG_HEADER,
+} from './owner-tag.rules.js';
+import type { OwnerTagRefusal } from './owner-tag.rules.js';
 import type { SessionRepository } from './session.repository.js';
 import type {
   FoundSession,
   SessionResolution,
   SessionSource,
 } from './session.types.js';
+
+const TAG_REFUSALS: Readonly<
+  Record<
+    OwnerTagRefusal,
+    Readonly<{
+      readonly status: 'PRECONDITION_REQUIRED' | 'BAD_REQUEST' | 'CONFLICT';
+      readonly code: string;
+    }>
+  >
+> = {
+  missing: { status: 'PRECONDITION_REQUIRED', code: 'OWNER_TAG_MISSING' },
+  malformed: { status: 'BAD_REQUEST', code: 'OWNER_TAG_MALFORMED' },
+  changed: { status: 'CONFLICT', code: 'OWNER_TAG_CHANGED' },
+};
 
 /** Who is asking: the verified, stored session and its end. */
 export class SessionService {
@@ -39,15 +58,21 @@ export class SessionService {
   }
 
   /**
-   * Runs before the SDK's own sign-out, which ignores a failed deletion. Any doubt that the session
+   * Runs before the SDK's own sign-out, which ignores a failed deletion. A request without a valid
+   * session has nothing to end; one with a session needs its tag (AN-94). Any doubt that the session
    * is gone throws the refusal, and the cookie stays for another try (AN-28).
    */
   async revokeCurrentSession(headers: Headers | undefined): Promise<void> {
-    if (headers === undefined || !(await this.isSessionEnded(headers))) {
-      throw new APIError('SERVICE_UNAVAILABLE', {
-        code: 'SIGN_OUT_UNAVAILABLE',
-        message: 'Sign-out could not be confirmed',
-      });
+    if (headers === undefined) {
+      throw this.unconfirmed();
+    }
+    const found = await this.readSessionToEnd(headers);
+    if (found === null) {
+      return;
+    }
+    this.requireOwnTag(headers, found);
+    if (!(await this.isRevoked(headers, found))) {
+      throw this.unconfirmed();
     }
   }
 
@@ -85,21 +110,52 @@ export class SessionService {
     });
   }
 
-  /** True when the request carries no valid session, or its session is confirmed deleted. */
-  private async isSessionEnded(headers: Headers): Promise<boolean> {
+  private async readSessionToEnd(
+    headers: Headers,
+  ): Promise<FoundSession | null> {
     try {
-      const found = await this.readSession(headers);
-      if (found === null) {
-        return true;
-      }
-      // The SDK deletes the row and reads it back. The token is the one the server found.
+      return await this.readSession(headers);
+    } catch {
+      throw this.unconfirmed();
+    }
+  }
+
+  private requireOwnTag(headers: Headers, found: FoundSession): void {
+    // Repeated headers arrive joined, which is no tag.
+    const sent = headers.get(OWNER_TAG_HEADER);
+    const refusal = checkOwnerTag(
+      sent === null ? [] : [sent],
+      this.toCurrentUser(found).ownerTag,
+    );
+    if (refusal !== undefined) {
+      const { status, code } = TAG_REFUSALS[refusal];
+      throw new APIError(status, {
+        code,
+        message: 'Sign-out does not carry the tag of its session',
+      });
+    }
+  }
+
+  /** The SDK deletes the row and reads it back. The token is the one the server found. */
+  private async isRevoked(
+    headers: Headers,
+    { session }: FoundSession,
+  ): Promise<boolean> {
+    try {
       const { status } = await this.auth().api.revokeSession({
         headers,
-        body: { token: found.session.token },
+        body: { token: session.token },
       });
       return status;
     } catch {
       return false;
     }
+  }
+
+  private unconfirmed(): APIError {
+    return new APIError('SERVICE_UNAVAILABLE', {
+      code: 'SIGN_OUT_UNAVAILABLE',
+      message: 'Sign-out could not be confirmed',
+    });
   }
 }

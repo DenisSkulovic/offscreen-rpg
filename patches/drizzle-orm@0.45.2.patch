@@ -1,3 +1,39 @@
+diff --git a/errors.cjs b/errors.cjs
+index b593f0da263a7ad7904f44e89f1c0992c39c4aad..9122d8b0ad40884d55b71a12c87ae2de94ff627d 100644
+--- a/errors.cjs
++++ b/errors.cjs
+@@ -34,10 +34,10 @@ class DrizzleError extends Error {
+ }
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
+-    super(`Failed query: ${query}
+-params: ${params}`);
++    // The values can be private text: no error holds them.
++    super(`Failed query: ${query}`);
+     this.query = query;
+-    this.params = params;
++    this.params = [];
+     this.cause = cause;
+     Error.captureStackTrace(this, DrizzleQueryError);
+     if (cause) this.cause = cause;
+diff --git a/errors.js b/errors.js
+index 6db8b6365e30f239bf2738504937ed81733e82dd..0d55a514a0f0e8276aaa40c26311e5fe921a7211 100644
+--- a/errors.js
++++ b/errors.js
+@@ -9,10 +9,10 @@ class DrizzleError extends Error {
+ }
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
+-    super(`Failed query: ${query}
+-params: ${params}`);
++    // The values can be private text: no error holds them.
++    super(`Failed query: ${query}`);
+     this.query = query;
+-    this.params = params;
++    this.params = [];
+     this.cause = cause;
+     Error.captureStackTrace(this, DrizzleQueryError);
+     if (cause) this.cause = cause;
 diff --git a/node-postgres/session.cjs b/node-postgres/session.cjs
 index 8ef1fbdb684c7b9a8fb0e832f9470659707905f9..51ef652aad42d80289a29f12eb49e857f5ac4ebc 100644
 --- a/node-postgres/session.cjs

@@ -17,6 +17,7 @@ import {
   ORIGIN,
   SIGNED_IN,
   withApp,
+  type Served,
   type Lookup,
 } from '../fixtures/api-app.js';
 import { inMemory, settle, type Client } from '../fixtures/in-memory.js';
@@ -85,7 +86,7 @@ function abandonedStreams() {
 const cookie = 'x.session_token=SECRET-COOKIE';
 
 /** Sends one request of each outcome, in order, and answers their statuses. */
-async function sendEach({ fetch, url }: Client): Promise<number[]> {
+async function sendEach({ fetch, url, owner }: Served): Promise<number[]> {
   const call = async (
     method: string,
     path: string,
@@ -113,8 +114,9 @@ async function sendEach({ fetch, url }: Client): Promise<number[]> {
       headers: json,
       body: '{SECRET-BODY',
     }),
+    // With the tag of the session the lookup finds, so that it reaches the deletion (AN-28).
     await call('POST', '/api/auth/sign-out', {
-      headers: json,
+      headers: { ...json, 'x-offscreen-owner': owner },
       body: '{"SECRET-BODY":1}',
     }),
     await call('GET', `/api/stories/${FIRST}/passages/7`),
@@ -173,9 +175,9 @@ describe('one request of each outcome', () => {
           dev: { inspectors: [], inspection: stub<Inspection>({ events }) },
         },
       },
-      async ({ owner, ...client }) => {
+      async (client) => {
         await sendEach(client);
-        const leave = leaving(client, owner);
+        const leave = leaving(client, client.owner);
         await leave(FIRST, () => reached);
         // The client sees its abort before the server records it; the spans are compared in order.
         await recorded(9);

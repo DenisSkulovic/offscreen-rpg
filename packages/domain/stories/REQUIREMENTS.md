@@ -357,7 +357,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** every story has the same title, `Untitled story`, which Story Play gives it and nothing changes, while a person is to [choose among their stories by title](../../../docs/product/experience/stories-home.md#my-stories). Decides: the owner, [where the name comes from](#questions-for-the-owner). Waits: STY-P7.
 - **Defect:** a member change for an account id with a broken character or NUL is not refused, and reaches the database. Decides: the tech lead, how. Waits: STY-70.
 - **Defect:** a person who has just been removed can still get a passage that is published a moment later, because a participant's read and the check before it do not see one state. It is a defect of [Story Play](../story-play/REQUIREMENTS.md#defects-to-fix) (SP-99).
-- **Defect:** when the database refuses a statement, its error can hold the Story Prompt that was being stored. It is a defect of [db](../../foundation/db/REQUIREMENTS.md#open-questions) (DB-67) for every package.
 
 ### Questions for the owner
 

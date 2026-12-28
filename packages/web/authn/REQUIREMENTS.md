@@ -16,7 +16,7 @@ Consumers: the Web application (the pages and the scope around them), and every 
   For: [signing in](../../../docs/product/experience/first-contact.md#signing-in), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-15, WEB-57, WEB-58).
 - **AW-P2** **Signed out only when it is so.** The page says that somebody is signed out only after the server has confirmed it. Otherwise it says that they may still be signed in. The page they signed out from shows nothing private when the browser's Back button returns to it.
   For: [authentication](../../../docs/system/identity-and-access.md#authentication), [Authn](../../platform/authn/REQUIREMENTS.md) (AN-P4).
-- **AW-P3** **A page belongs to one session.** What it shows and sends are those of the session it was opened under. Once it learns that this session is over or another has begun, everything private disappears. These pages store nothing in the browser themselves, and never touch what keeps a person signed in. Two defects remain: a page learns of the change only when it next asks the server, and signing out from an old page can end a newer session.
+- **AW-P3** **A page belongs to one session.** What it shows and sends are those of the session it was opened under. Once it learns that this session is over or another has begun, everything private disappears. These pages store nothing in the browser themselves, and never touch what keeps a person signed in. One defect remains: a page learns of the change only when it next asks the server.
   For: [a browser never acts under another session, and the session credential](../../../docs/system/identity-and-access.md#authentication), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [server code and secrets stay on the server](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Library screens](../library/REQUIREMENTS.md) (LW-20).
 - **AW-P4** **A change is sent once, and what became of it is told truly.** Nothing that a person sent is sent again by itself, also not when the connection returns. When a page ends before the outcome of a change is known, it says so. It still says it too seldom and too often, which is a defect.
   For: [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior), [operator changes](../admin/REQUIREMENTS.md) (ADW-28), [membership](../billing/REQUIREMENTS.md) (BLW-25).
@@ -43,10 +43,10 @@ Consumers: the Web application (the pages and the scope around them), and every 
 
 ### Errors
 
-| Error                       | Means                                       | What changed                         | Statements |
-| --------------------------- | ------------------------------------------- | ------------------------------------ | ---------- |
-| `Error` from `PageIdentity` | The page is not inside an owner scope       | Nothing; the page is not shown       | AW-37      |
-| An aborted `meta.scope`     | The scope ended while a command was running | Unknown: the command may have worked | AW-19      |
+| Error                                          | Means                                       | What changed                         | Statements |
+| ---------------------------------------------- | ------------------------------------------- | ------------------------------------ | ---------- |
+| `Error` from `PageIdentity` or `AccountScreen` | The page is not inside an owner scope       | Nothing; the page is not shown       | AW-37      |
+| An aborted `meta.scope`                        | The scope ended while a command was running | Unknown: the command may have worked | AW-19      |
 
 ### Configuration
 
@@ -78,7 +78,7 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
   Without the full load, private data would stay in the memory of the page. (for AW-P2)
 - **AW-7** If a sign-out is refused, fails or gets no answer, the page stays, says in an alert that it could not be confirmed, and offers it again. (for AW-P2)
 - **AW-8** While a sign-out is pending, the control shows and announces it, and a further press sends nothing. (for AW-P4, AW-P6)
-- **AW-29** A sign-out carries the owner tag of the page it was pressed on. (not built)
+- **AW-29** A sign-out carries the owner tag of the page it was pressed on.
   Without it, an old page ends the session of whoever has signed in since ([Authn](../../platform/authn/REQUIREMENTS.md), AN-94). (for AW-P3)
 
 ### Coming back with the Back button
@@ -156,7 +156,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `components/page-identity.tsx`   | A page's content, shown only under the scope of the session it was rendered for (AW-16)                                                   | When another session ends the scope (`hooks/use-page-scope.ts`)                                                   |
 | `components/sign-in-button.tsx`  | The sign-in control and its wording, on the design system's ActionButton (AW-1 to AW-3, AW-14)                                            | The request and its guard (`hooks/use-sign-in.ts`)                                                                |
 | `components/sign-out-button.tsx` | The sign-out control and its wording, on the design system's ActionButton (AW-7, AW-8, AW-14)                                             | The request and leaving the page (`hooks/use-sign-out.ts`)                                                        |
-| `hooks/use-page-scope.ts`        | The context of the current scope, and whether a page belongs to it (AW-16, AW-37)                                                         | What ending the scope does (`components/owner-scope.tsx`)                                                         |
+| `hooks/use-page-scope.ts`        | The context of the current scope, what it offers, and whether a page belongs to it (AW-16, AW-29, AW-37)                                  | What ending the scope does (`components/owner-scope.tsx`)                                                         |
 | `hooks/use-sign-in.ts`           | One sign-in at a time, outside the owner scope and so without a query client (AW-1 to AW-4, AW-32, AW-33)                                 | Reading the address (`address.ts`)                                                                                |
 | `hooks/use-sign-out.ts`          | The sign-out command: one at a time, and leaving only once it is confirmed (AW-6 to AW-8, AW-29, AW-32)                                   | Clearing the scope's cache: the new document does it (`components/owner-scope.tsx` when a scope ends)             |
 | `screens/account-screen.tsx`     | The account page: name, email, membership link and the sign-out control (AW-9)                                                            | The sign-out request (`hooks/use-sign-out.ts`)                                                                    |
@@ -216,7 +216,6 @@ Here a page above this set says one thing and the build does another. The target
 
 - **Defect:** some failed sign-ins lose the destination and lead home, although the [product](../../../docs/product/experience/first-contact.md#signing-in) returns the visitor to where they were: a spent or unknown state, a callback that breaks off, and one that our server does not take. Decides: the tech lead, how. Waits: AW-P1.
 
-- **Defect:** signing out from an old page ends the session of whoever has signed in since ([Authn](../../platform/authn/REQUIREMENTS.md#defects-to-fix)). Decides: the tech lead, how. Waits: AW-P3, AW-29.
 - **Defect:** when a session changes underneath an open page, that page goes on showing what is private until it next asks the server; the account page never asks by itself. The [system](../../../docs/system/identity-and-access.md#authentication) says that it stops. Recommended: pages of one browser tell each other that a session has ended or begun. Decides: the tech lead, how. Waits: AW-P3, AW-31.
 - **Defect:** when a page ends right after a change was refused, the notice says that the change may have taken effect, which is wrong. After a change that got no answer, also one that another package's screen has recorded as unknown, it says nothing, although the outcome is [unknown](../../../docs/system/durability-and-recovery.md#required-behavior). Decides: the tech lead, how. Waits: AW-P4, AW-26.
 

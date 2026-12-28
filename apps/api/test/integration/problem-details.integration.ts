@@ -4,8 +4,13 @@ import { NotFoundException } from '@nestjs/common';
 import { AuthorityDenied } from '@offscreen/stories';
 import { z } from 'zod';
 import { RefusalError } from '../../src/http/problems/refusal.errors.js';
-import { COOKIE, ORIGIN, signedIn, withApp } from '../fixtures/api-app.js';
-import type { Client } from '../fixtures/in-memory.js';
+import {
+  COOKIE,
+  ORIGIN,
+  signedIn,
+  withApp,
+  type Served,
+} from '../fixtures/api-app.js';
 import { capturedLog } from '../fixtures/observation-log.js';
 
 type Answer = Readonly<{ status: number; type: string; text: string }>;
@@ -84,11 +89,16 @@ test('API-21 denied authority and a missing resource are byte-identical apart fr
 
 /** Sends a command to the authentication mount as a browser with a session would. */
 const authCommand =
-  ({ fetch, url }: Client) =>
+  ({ fetch, url, owner }: Served) =>
   async (path: string, body: object, origin = ORIGIN): Promise<Answer> => {
     const response = await fetch(`${url}/api/auth/${path}`, {
       method: 'POST',
-      headers: { origin, cookie: COOKIE, 'content-type': 'application/json' },
+      headers: {
+        origin,
+        cookie: COOKIE,
+        'x-offscreen-owner': owner,
+        'content-type': 'application/json',
+      },
       body: JSON.stringify(body),
     });
     return {

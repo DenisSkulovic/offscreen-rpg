@@ -183,6 +183,7 @@ export const postStart = (ownerTag: string, input: StartInput) =>
     ...request(ownerTag, STORIES_PATH, startStateSchema),
     method: 'POST',
     body: input,
+    expectedStatus: 202,
   });
 
 /** The attempt that failed, and the maximum the server reported for writing it again. */
@@ -207,5 +208,6 @@ export const postRetry = (
     ),
     method: 'POST',
     body: { maximum },
+    expectedStatus: 202,
     ...(signal && { signal }),
   });
