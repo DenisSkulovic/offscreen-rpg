@@ -214,7 +214,8 @@ Constrained by [starting](../../../docs/product/experience/story-creation.md#sta
   Until one is answered, the screen keeps saying that it is checking and that the status could not be read. (for STW-P7)
 - **STW-92** While a start is being written, the status screen listens to its story's stream of changes ([SP-100](../../domain/story-play/REQUIREMENTS.md#progress)).
   It reads the start again at each message and each opening, beside the reads of STW-26.
-  Without it, a first passage could stay unseen for 15 seconds, or in a hidden tab until the participant returns. (for STW-P7)
+  A refused read ends the listening.
+  Without it, a first passage could stay unseen for 15 seconds, or in a hidden tab for longer. (for STW-P7)
 - **STW-93** The tab's title says that the story is ready, or that its opening failed, once a read reports it, also in a hidden tab.
   It does not say that the opening failed while the latest read failed.
   Without it, a person who turned to another tab would have to come back to look. (for STW-P7)
