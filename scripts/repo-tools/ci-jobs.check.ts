@@ -22,6 +22,7 @@ import {
 } from './ci-table.ts';
 
 const workflowSchema = z.object({
+  name: z.string(),
   on: z.unknown(),
   jobs: z.record(
     z.string(),
@@ -86,6 +87,29 @@ const listed = jobTable.map((line) => {
   return { name: toCode(name, true).join(), runs, limit, names, commands };
 });
 
+const ANSWER = workflows.find(({ jobs: own }) => 'passed' in own)?.jobs ?? {};
+
+/** What a job looks like that no suite starts. */
+const CONDITIONS: Record<string, object | undefined> = {
+  always: { needs: undefined, if: undefined },
+  'after all others': {
+    needs: Object.keys(ANSWER).filter((id) => id !== 'passed'),
+    if: '${{ always() }}',
+  },
+  // A fork's pull request can come from a branch called main, so only pushes count.
+  'when `main` is red': {
+    needs: undefined,
+    if: "${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success' }}",
+  },
+};
+
+/** The answer is given by an expression that is too long for the table. */
+const runs = (text: string, command: string) =>
+  command === 'jq --exit-status'
+    ? text ===
+      `jq --exit-status 'map_values(.result) | debug | all(.[]; . == "success" or . == "skipped")' <<< "$RESULTS"`
+    : text === command;
+
 test('every suite has exactly one job, which runs when the suite is reached', () => {
   expectNone(
     suites.flatMap(({ taskId }) => {
@@ -106,12 +130,9 @@ test.each(listed)('$name runs when its row says, what its row says', (row) => {
   const job = jobs.find(({ name }) => name === row.name);
   assert.ok(job);
   assert.equal(`${String(job['timeout-minutes'])} minutes`, row.limit);
-  if (row.runs === 'always') {
-    assert.deepEqual(conditionOf(job), {
-      needs: undefined,
-      if: undefined,
-      matrix: undefined,
-    });
+  const condition = CONDITIONS[row.runs];
+  if (condition) {
+    assert.deepEqual(conditionOf(job), { matrix: undefined, ...condition });
   } else {
     assert.equal(row.runs, 'when reached');
   }
@@ -125,7 +146,8 @@ test.each(listed)('$name runs when its row says, what its row says', (row) => {
   const run = job.steps.flatMap((step) => step.run?.trim() ?? []);
   expectNone(
     toCode(row.commands, false).filter(
-      (command) => command !== 'ci-scope.ts' && !run.includes(command),
+      (command) =>
+        command !== 'ci-scope.ts' && !run.some((text) => runs(text, command)),
     ),
   );
 });
@@ -147,12 +169,20 @@ test('the scope job compares a pull request, starts all else, and says all it fo
   );
 });
 
-test('every workflow starts on a pull request, on a push to main and by hand', () => {
-  for (const workflow of workflows) {
+test('every workflow starts on a pull request, on a push to main and by hand, and one follows them', () => {
+  const others = workflows.filter(({ name }) => name !== 'Red main');
+  for (const workflow of others) {
     assert.deepEqual(workflow.on, {
       push: { branches: ['main'] },
       pull_request: null,
       workflow_dispatch: null,
     });
   }
+  assert.deepEqual(workflows.find(({ name }) => name === 'Red main')?.on, {
+    workflow_run: {
+      workflows: others.map(({ name }) => name),
+      types: ['completed'],
+      branches: ['main'],
+    },
+  });
 });

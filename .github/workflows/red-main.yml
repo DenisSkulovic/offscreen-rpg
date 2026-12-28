@@ -1,0 +1,32 @@
+name: Red main
+# Whoever merged does not wait for the runs on main; this tells of a red one (red-main.ts).
+on:
+  workflow_run:
+    workflows: [Code checks, Documentation checks, Structure gate]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  pull-requests: read
+  issues: write
+jobs:
+  red:
+    name: Tell that main is red
+    # A fork's pull request can come from a branch called main, so only pushes count.
+    if: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          filter: '{.}' # the tools of the root, not the workspaces
+          task-cache: 'false'
+      - name: Open an issue, or comment on the open one
+        run: node scripts/repo-tools/red-main.ts "$GITHUB_EVENT_PATH"
+        env:
+          GH_TOKEN: ${{ github.token }}
