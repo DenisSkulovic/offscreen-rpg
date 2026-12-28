@@ -184,6 +184,7 @@ export class UsageReportRepository {
       .selectDistinctOn([accountId], { accountId, frozen })
       .from(usageFreezeChange)
       .where(inArray(accountId, [...accountIds]))
+      // Both descending: the unique index on account and version, read backwards.
       .orderBy(desc(accountId), desc(version));
   }
 
