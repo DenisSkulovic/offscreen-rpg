@@ -12,40 +12,26 @@ const run = {
 };
 
 test.each([
-  ['a failed run', {}, 'newer', true],
-  ['a run past its time', { conclusion: 'timed_out' }, 'newer', true],
+  ['a failed run', {}, ['Unit tests'], true],
+  ['a run that could not start', { conclusion: 'startup_failure' }, [], true],
   [
-    'a run that could not start',
-    { conclusion: 'startup_failure' },
-    'newer',
+    'a job stopped at its time limit',
+    { conclusion: 'cancelled' },
+    ['structure'],
     true,
   ],
-  [
-    'a cancelled run of the newest commit',
-    { conclusion: 'cancelled' },
-    'abc123',
-    true,
-  ],
-  [
-    'a cancelled run that a newer commit replaced',
-    { conclusion: 'cancelled' },
-    'newer',
-    false,
-  ],
-  ['a successful run', { conclusion: 'success' }, 'abc123', false],
+  ['a run that a newer push replaced', { conclusion: 'cancelled' }, [], false],
+  ['a successful run', { conclusion: 'success' }, [], false],
   [
     'a pull request from the main branch of a fork',
     { event: 'pull_request' },
-    'abc123',
+    ['Unit tests'],
     false,
   ],
-  ['another branch', { head_branch: 'change/1-x' }, 'abc123', false],
-])(
-  '%s: %o with %s as the newest commit is red: %s',
-  (_, change, newest, red) => {
-    assert.equal(isRed({ ...run, ...change }, newest), red);
-  },
-);
+  ['another branch', { head_branch: 'change/1-x' }, ['Unit tests'], false],
+])('%s: %o with failed jobs %o is red: %s', (_, change, failed, red) => {
+  assert.equal(isRed({ ...run, ...change }, failed), red);
+});
 
 test('the text names the run, the commit and each failed job, and which the pull request had not run', () => {
   const text = describeRun(
