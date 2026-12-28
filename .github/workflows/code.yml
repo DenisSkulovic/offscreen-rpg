@@ -19,7 +19,7 @@ jobs:
   scope:
     name: Which tests the change can reach
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     outputs:
       integration: ${{ steps.scope.outputs.integration }}
       infrastructure: ${{ steps.scope.outputs.infrastructure }}
@@ -41,7 +41,7 @@ jobs:
   static:
     name: Static checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 7
     env:
       TURBO_RUN_SUMMARY: 'true'
     steps:
@@ -68,7 +68,7 @@ jobs:
   format:
     name: Static checks (formatting)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,7 +86,7 @@ jobs:
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 7
     env:
       TURBO_RUN_SUMMARY: 'true'
     steps:
@@ -132,7 +132,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.integration != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -160,7 +160,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.infrastructure == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -186,7 +186,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.tools == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -201,7 +201,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.components == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
@@ -222,7 +222,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.journeys != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
