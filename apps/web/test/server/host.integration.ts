@@ -182,7 +182,7 @@ test.describe('a running server', () => {
     } finally {
       api.meStatus = 200;
     }
-    await expect.poll(record).toContain('"errorClass":"Error"');
+    await expect.poll(record).toContain('"errorClass":"SessionBackendError"');
     expect(record()).toMatch(/"reference":"\d+"/);
   });
 
