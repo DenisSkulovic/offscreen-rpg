@@ -87,7 +87,6 @@ export function createBillingParts({
     records,
     client,
     projection,
-    config.offer.stripePriceId,
     clock,
     logger,
   );

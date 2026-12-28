@@ -57,8 +57,6 @@ export class CheckoutService {
     private readonly records: CheckoutRepository,
     private readonly stripe: BillingStripeClient,
     private readonly projection: ProjectionService,
-    /** The Price a checkout sells (BIL-51). */
-    private readonly offerPriceId: string,
     private readonly clock: () => Date,
     private readonly logger: Pick<Logger, 'warn'> | undefined,
   ) {}
@@ -386,7 +384,7 @@ export class CheckoutService {
           userId,
           returnUrl,
           customerId,
-          priceId: this.offerPriceId,
+          priceId: this.projection.offerPriceId,
           createdAt,
         }),
       }),
