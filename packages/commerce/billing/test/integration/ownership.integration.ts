@@ -6,7 +6,7 @@ import {
   billingEvent,
   billingInvoice,
   billingSubscription,
-} from '../../src/db/tables/billing.table.js';
+} from '../../src/db/tables/index.js';
 import { newUser, openWorld } from '../fixtures/billing-world.js';
 import type { World } from '../fixtures/billing-world.js';
 import { RETURN_URL } from '../fixtures/facts.js';

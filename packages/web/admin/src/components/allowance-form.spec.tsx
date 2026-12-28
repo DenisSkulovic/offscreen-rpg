@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AccountUsage } from '@offscreen/admin/schemas';
 import {
   amountField,
+  fillDraft,
   paste,
   queryRetryButton,
   retryButton,
@@ -78,6 +79,15 @@ describe('AllowanceForm', () => {
       expectedVersion: null,
       limitMicrousd: '5000000',
     });
+  });
+
+  it('ADW-84 previews the change from the limit of the chosen mode', async () => {
+    const { user } = show();
+    await chooseLive(user);
+    await fillDraft(user, '500');
+    expect(
+      screen.getByText('Lifetime limit from $10.00 to $500.00.'),
+    ).toBeInTheDocument();
   });
 
   it('ADW-20 ADW-28 ADW-55 a refusal is not saved: the figures are read again and nothing is sent by itself', async () => {

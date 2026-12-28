@@ -10,8 +10,8 @@ import type {
 import { EventRepository } from './events/event.repository.js';
 import { StripeEventService } from './events/stripe-event.service.js';
 import { MembershipService } from './membership/membership.service.js';
-import { ProjectionRepository } from './projection/projection.repository.js';
-import { ProjectionService } from './projection/projection.service.js';
+import { ProjectionRepository } from './subscriptions/projection.repository.js';
+import { ProjectionService } from './subscriptions/projection.service.js';
 import { BillingStripeClient } from './stripe/stripe.client.js';
 
 /**

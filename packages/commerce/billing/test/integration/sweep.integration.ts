@@ -12,7 +12,7 @@ import { PRICE } from '../fixtures/facts.js';
 
 const RECONCILE = resolve(
   import.meta.dirname,
-  '../../dist/src/reconciling/reconcile.entry.js',
+  '../../dist/src/reconcile.entry.js',
 );
 const OFFLINE = resolve(
   import.meta.dirname,

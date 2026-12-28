@@ -1,6 +1,6 @@
 # Configuration
 
-**Type:** story specification. **Owns:** how a story begins (a Story Prompt), what a story's configuration consists of, how its parts combine, and what holds when it changes during the story. **Does not own:** the Storyteller profiles ([profiles and settings](../storyteller/profiles-and-settings.md)), the rules a rules family applies ([mechanics](mechanics.md)), or the screens for creating a story ([story creation](../experience/story-creation.md)).
+**Type:** story specification. **Owns:** how a story begins (a Story Prompt, a setup, then a first passage), what a story's configuration consists of, how its parts combine, and what holds when it changes during the story. **Does not own:** the Storyteller profiles ([profiles and settings](../storyteller/profiles-and-settings.md)), the rules a rules family applies ([mechanics](mechanics.md)), or the screens for creating a story ([story creation](../experience/story-creation.md)).
 
 ## Purpose
 
@@ -14,8 +14,18 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 - A **story preset** offers a ready-made Story Prompt. Choosing one only fills the field: the participant edits the text freely, and the story keeps the text, not the preset.
 - A Storyteller profile likewise offers ready-made instructions. The participant may leave them, or edit them freely for this story ([profiles and settings](../storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction)).
 - A participant may attach library collections as the story's reference material ([library and workbench](../storyteller/library-and-workbench.md)).
-- Nothing else is required before the first passage: no title, character sheet, rules family, Storyteller profile, mode or other classification. Anything the participant leaves open is the Storyteller's to interpret.
+- Nothing else is required of the participant before the first passage: no title, character sheet, rules family, Storyteller profile, mode or other classification. Anything the participant leaves open is the Storyteller's to interpret.
 - A Story Prompt is kept exactly as written. It is the participant's intent, not a fact of the story: the Storyteller interprets it, and nothing in it becomes established until a passage establishes it.
+
+### Setup and first passage
+
+A story begins in two stages, and each runs only when the participant asks for it.
+
+- **The setup comes first.** The Storyteller writes the documents that the story rests on, and stops. `(not built)`
+- **Then the story waits.** Nothing runs or is charged until the participant asks. They can read the setup, change the Story Prompt, ask for another setup, or ask for the first passage. `(not built)`
+- **Another setup replaces the one before only when it succeeds.** Until then, and when it fails, the story keeps the one it has. `(not built)`
+- **When the Story Prompt changes after a setup exists,** nothing starts and nothing is lost. The participant decides between keeping the setup, asking for a new one and undoing the change. The first passage waits for that decision. `(not built)`
+- **The story begins when the participant asks for the first passage.** From then on the Story Prompt and the setup it rests on are fixed. A first passage that fails changes neither. `(not built)`
 
 ### The story's direction
 
@@ -26,7 +36,7 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 
 ### Changing the configuration
 
-- What a story is stays fixed once it begins: its Story Prompt, its storyteller prompt while the profile stays the same, its reference material and its rules family. A participant cannot rewrite them during the story.
+- What a story is stays fixed: its Story Prompt once the story [begins](#setup-and-first-passage); its storyteller prompt while the profile stays the same, its reference material and its rules family from the first setup on. A participant cannot rewrite them during the story.
 - A story keeps its rules family as it was when the story began. A later change to that rules family never changes a story already begun.
 - A participant can make a small set of adjustments during the story, as in a game that lets you switch its storyteller but little else. Switching the Storyteller profile is one of them. The full set is defined with the profiles ([profiles and settings](../storyteller/profiles-and-settings.md)).
 - An adjustment governs the passages written after it. It never changes a published passage, and a continuation already being written is not discarded or redone because of it.
@@ -34,6 +44,7 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 ## Invariants
 
 - **Intent is not canon.** No part of a story's direction or configuration is established in the story until a passage establishes it.
+- **Nothing is written unasked.** A setup and a first passage are each written only at the participant's request, and once for each request. `(not built)`
 - **Configuration never grants authority.** Nothing written in a Story Prompt or in guidance can override what a rules family settles, change what the story has established, or widen what a participant may spend.
 
 ## Bounds
@@ -42,6 +53,6 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 
 ## Not required
 
-- A setup wizard, a preview the participant must approve before play, or a mandatory review step.
+- A setup wizard, or a duty to read or approve the setup: the participant can ask for the first passage as soon as the setup is there.
 - A separate setting for each aspect of the experience. Wishes are expressed as direction, in words.
 - Changing what a story is after it began. Starting a new story is the way to a different one.

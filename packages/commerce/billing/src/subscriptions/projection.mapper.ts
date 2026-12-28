@@ -2,7 +2,7 @@ import type Stripe from 'stripe';
 import type {
   billingInvoice,
   billingSubscription,
-} from '../db/tables/billing.table.js';
+} from '../db/tables/index.js';
 import { idOf } from '../stripe/stripe-object.rules.js';
 import { subscriptionFacts } from './projection.rules.js';
 import type { OfferAtStripe } from './projection.rules.js';

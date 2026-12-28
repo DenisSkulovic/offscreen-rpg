@@ -352,7 +352,7 @@ test('WL-10 WL-22 the billing repair runs the command of the API image and is ne
   assert.equal(container.image, application('api').container.image);
   assert.deepEqual(container.command, [
     'node',
-    'packages/commerce/billing/dist/src/reconciling/reconcile.entry.js',
+    'packages/commerce/billing/dist/src/reconcile.entry.js',
   ]);
   const database = container.env.find(({ name }) => name === 'DATABASE_URL');
   assert.equal(

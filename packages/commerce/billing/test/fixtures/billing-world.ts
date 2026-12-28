@@ -12,7 +12,7 @@ import {
   billingCustomer,
   billingEvent,
   billingOperation,
-} from '../../src/db/tables/billing.table.js';
+} from '../../src/db/tables/index.js';
 import { PRICE, RETURN_URL, SECRET } from './facts.js';
 import { FakeStripe } from './fake-stripe.js';
 import { must } from './must.js';

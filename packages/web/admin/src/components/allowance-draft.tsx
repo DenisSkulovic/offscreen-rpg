@@ -3,6 +3,7 @@
 import { useState, type SubmitEvent } from 'react';
 import {
   setAllowanceSchema,
+  type LimitUsage,
   type SetAllowance,
 } from '@offscreen/admin/schemas';
 import {
@@ -25,8 +26,8 @@ export type ChangeTarget = Pick<
 
 export interface AllowanceDraftProps {
   target: ChangeTarget;
-  /** What the chosen limit already counts; undefined while the limit is not set. */
-  countedMicrousd: string | undefined;
+  /** The chosen limit as just read; undefined while it is not set. */
+  current: Pick<LimitUsage, 'limitMicrousd' | 'countedMicrousd'> | undefined;
   availability: ChangeAvailability;
   /** A change is in doubt: nothing here can be edited. */
   isLocked: boolean;
@@ -36,7 +37,7 @@ export interface AllowanceDraftProps {
 /** The typed limit and its reason, checked when the button is pressed (ADW-13 to ADW-15, ADW-18). */
 export function AllowanceDraft({
   target,
-  countedMicrousd,
+  current,
   availability,
   isLocked,
   onSubmit,
@@ -46,7 +47,7 @@ export function AllowanceDraft({
   // Which limit was confirmed, so another amount needs confirming again.
   const [confirmedLimit, setConfirmedLimit] = useState<string | null>(null);
   const [isPressed, setIsPressed] = useState(false);
-  const draft = readDraft(amount, reason, countedMicrousd, confirmedLimit);
+  const draft = readDraft(amount, reason, current, confirmedLimit);
   const problems = isPressed ? draft.problems : [];
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -84,6 +85,7 @@ export function AllowanceDraft({
         disabled={isLocked}
         onChange={setReason}
       />
+      <LimitChange from={current?.limitMicrousd} to={draft.limit} />
       <Headroom
         draft={draft}
         invalid={problems.includes('confirmation')}
@@ -104,13 +106,13 @@ const remainingAfter = (limit?: string, countedMicrousd?: string) =>
 function readDraft(
   amount: string,
   typedReason: string,
-  countedMicrousd: string | undefined,
+  current: AllowanceDraftProps['current'],
   confirmedLimit: string | null,
 ) {
   const { limitMicrousd, reason } = setAllowanceSchema.shape;
   const limit = limitMicrousd.safeParse(usdToMicrousd(amount)).data;
   const valid = reason.safeParse(typedReason).data;
-  const remaining = remainingAfter(limit, countedMicrousd);
+  const remaining = remainingAfter(limit, current?.countedMicrousd);
   const isBelowCounted = remaining !== undefined && remaining < 0n;
   const isConfirmed = !isBelowCounted || confirmedLimit === limit;
   return {
@@ -128,6 +130,26 @@ function readDraft(
         ? undefined
         : { limitMicrousd: limit, reason: valid },
   };
+}
+
+/** Which limit the typed amount replaces, or that there is none to replace (ADW-84). */
+function LimitChange({
+  from,
+  to,
+}: {
+  from: string | undefined;
+  to: string | undefined;
+}) {
+  if (to === undefined) {
+    return null;
+  }
+  return (
+    <p>
+      {from === undefined
+        ? `No lifetime limit is set in this mode yet. The first one will be ${formatUsd(to)}.`
+        : `Lifetime limit from ${formatUsd(from)} to ${formatUsd(to)}.`}
+    </p>
+  );
 }
 
 interface HeadroomProps {

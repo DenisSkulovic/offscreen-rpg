@@ -1,7 +1,7 @@
 // What a sweep reads, writes and reports in the unit cases.
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import type { MembershipService } from '../../src/membership/membership.service.js';
-import type { SweepReport } from '../../src/membership/sweep.rules.js';
+import type { SweepReport } from '../../src/events/sweep.rules.js';
 import { eventRow, ticket } from './facts.js';
 
 export const NOTHING_DONE = {

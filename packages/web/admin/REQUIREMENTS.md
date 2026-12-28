@@ -35,14 +35,14 @@ Consumers: the `/control` pages of `apps/web`.
 
 ### Offers
 
-| Name                         | Kind      | Statements                                                                                    |
-| ---------------------------- | --------- | --------------------------------------------------------------------------------------------- |
-| `AccountListScreen`          | screen    | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-63, ADW-81, ADW-82                        |
-| `AccountDetailScreen`        | screen    | ADW-5 to ADW-26, ADW-35, ADW-36, ADW-42, ADW-47 to ADW-65, ADW-67 to ADW-71, ADW-77 to ADW-80 |
-| `ControlShell`               | component | ADW-72                                                                                        |
-| `ControlLoading`             | component | ADW-9, ADW-68                                                                                 |
-| `ControlUnavailable`         | component | ADW-2                                                                                         |
-| `loadAdminEntry`, `./server` | function  | ADW-1: whether Control may open, and what this operator may do                                |
+| Name                         | Kind      | Statements                                                                                                    |
+| ---------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `AccountListScreen`          | screen    | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-63, ADW-81 to ADW-83                                      |
+| `AccountDetailScreen`        | screen    | ADW-5 to ADW-26, ADW-35, ADW-36, ADW-42, ADW-47 to ADW-65, ADW-67 to ADW-71, ADW-77 to ADW-80, ADW-83, ADW-84 |
+| `ControlShell`               | component | ADW-72                                                                                                        |
+| `ControlLoading`             | component | ADW-9, ADW-68                                                                                                 |
+| `ControlUnavailable`         | component | ADW-2                                                                                                         |
+| `loadAdminEntry`, `./server` | function  | ADW-1: whether Control may open, and what this operator may do                                                |
 
 ### Errors
 
@@ -103,6 +103,8 @@ Constrained by [reading spending](../../../docs/product/experience/operator-acco
 - **ADW-47** When part of a mode's spending is an estimate that may still change, one line beside the spending says so with its amount, on both pages; when none is, nothing is said. (for ADW-P2)
 - **ADW-7** Every amount shown as a fact is exactly the one that the API sent, from its whole microdollars, with its sign and without rounding; what is left stays negative when it is negative.
   The browser computes no cap, balance or affordability, except the preview (ADW-15). (for ADW-P2)
+- **ADW-83** Every amount that Control shows has its thousands separated by commas, as in `$1,000,000.00`; in a table, amounts stand right-aligned in columns, with digits of equal width.
+  Without it, one amount could easily be read as another ten times as large. (for ADW-P2)
 - **ADW-8** A limit or an allowance that is not set reads "not set", never zero.
   If a mode has no limits, or the user has no usage account, the page says just that; without an account it shows no figure at all. (for ADW-P2)
 - **ADW-9** While something is read, the screen says so; if the read fails, it says that it could not be loaded and offers to try again.
@@ -128,6 +130,8 @@ Constrained by [setting the limit](../../../docs/product/experience/operator-acc
   From then on the messages follow what is typed. (for ADW-P4, ADW-P8)
 - **ADW-15** The form shows what the new limit would leave after all that the mode already counts (settled and held), labelled as a preview, not a reservation.
   If that is less than nothing, nothing is sent until the operator confirms that those amounts remain owed; another amount needs a new confirmation. (for ADW-P4)
+- **ADW-84** Once it accepts the typed amount, the form also says the lifetime limit it changes from and to, as in "from $50.00 to $500.00"; for a mode without that limit, it says in words that none is set yet.
+  Without the old amount, a slip of one digit would look right. (for ADW-P4)
 - **ADW-79** ADW-15 holds also for a first limit of a mode that has already spent. (not built)
   Without it, an operator could give an account a first limit so that it can spend, and not notice that it still cannot. (for ADW-P4)
 

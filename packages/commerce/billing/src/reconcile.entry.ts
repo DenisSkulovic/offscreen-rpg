@@ -1,7 +1,7 @@
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { createBillingParts, createStripeClient } from '../billing.module.js';
-import { findRepairConfig } from '../configuration/billing-config.rules.js';
-import { errorCode } from '../stripe/stripe-error.rules.js';
+import { createBillingParts, createStripeClient } from './billing.module.js';
+import { findRepairConfig } from './configuration/billing-config.rules.js';
+import { errorCode } from './stripe/stripe-error.rules.js';
 
 /** `pnpm --filter @offscreen/billing reconcile`: one bounded sweep, then exit (BIL-25, BIL-123, BIL-124). */
 async function main(): Promise<number> {
