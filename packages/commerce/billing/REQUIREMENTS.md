@@ -116,7 +116,8 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 
 - **BIL-5** When `checkout.startCheckout` has a Checkout Session for the account, it returns `redirect` with the URL of that Stripe-hosted session. (for BIL-P5)
 - **BIL-51** The session is in `subscription` mode, for one unit of the membership offer's Price. (for BIL-P3, BIL-P5)
-- **BIL-152** The session is for the account's linked Customer. For an account without one it names none, and [Stripe creates one when the person pays](https://docs.stripe.com/api/checkout/sessions/create). (for BIL-P3, BIL-P5)
+- **BIL-152** The session is for the account's linked Customer.
+  For an account without one it names none, and [Stripe creates one when the person pays](https://docs.stripe.com/api/checkout/sessions/create). (for BIL-P3, BIL-P5)
 - **BIL-52** The session gives its subscription the account as `storyhand_user_id` in the subscription's metadata.
   Without it, a subscription placed under the wrong Customer would not be noticed (BIL-95). (for BIL-P3)
 - **BIL-148** The session carries the account in `client_reference_id`, and as `storyhand_user_id` in its own metadata. (no reason found)
