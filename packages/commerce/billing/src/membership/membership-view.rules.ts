@@ -73,6 +73,7 @@ export function accountView(facts: AccountFacts, now: Date): BillingView {
     checkoutInProgress: canSubscribe && isInProgress(facts.checkout, now),
     canSubscribe,
     canManage: facts.hasCustomer,
+    unconfirmed: false,
   };
 }
 
