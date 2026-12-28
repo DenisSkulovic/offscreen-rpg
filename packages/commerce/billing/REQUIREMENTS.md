@@ -429,7 +429,8 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 - **BIL-41** **Limit:** the client of `createStripeClient` retries a request at most 2 times over the network. (for BIL-P9)
 - **BIL-42** **Limit:** the client of `createStripeClient` gives up an attempt after 20 seconds without a word from Stripe; calls under BIL-175 have less. (for BIL-P9)
 - **BIL-175** **Limit:** one call of `startCheckout`, `openPortal` or `refreshAccount` waits for Stripe no longer than until 10 seconds after it began, all its Stripe calls together.
-  The page gives up after 15; 10 leave 5 for our database and the network. Without it, the page cannot say what happened. (for BIL-P9)
+  The page gives up after 15; 10 leave 5 for our database and the network.
+  Without it, the page cannot say what happened. (for BIL-P9)
 - **BIL-178** **Limit:** `refreshAccount` spends at most 5 of those 10 seconds on settling the checkout.
   Without it, one slow answer would keep the subscriptions from being listed (BIL-106), and a payment unseen. (for BIL-P6)
 - **BIL-54** **Limit:** a Checkout Session expires one hour after its operation was created.
