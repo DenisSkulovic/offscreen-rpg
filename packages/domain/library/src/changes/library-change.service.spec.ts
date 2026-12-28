@@ -187,3 +187,11 @@ test('LIB-40 changes that Document Collections refuses commit no edition', async
   await expect(refused).rejects.toThrow(/^Library edition refused: /);
   expect(committed).toStrictEqual([]);
 });
+
+test.todo('LIB-52 a replacement leaves only the documents it publishes');
+test.todo(
+  'LIB-53 a replacement is checked and saved by the rules of other changes, and revises what is at its path',
+);
+test.todo(
+  'LIB-54 a check of a replacement names an earlier path and a path to remove',
+);

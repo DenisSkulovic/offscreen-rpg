@@ -205,3 +205,13 @@ test('STL-73 composing writes nothing to the console, and a refusal names no sto
     [],
   );
 });
+
+test.todo(
+  'STL-94 the task of a setup asks for documents and says that no passage is written yet',
+);
+test.todo(
+  'STL-95 the first message of a setup says that its own Library is still empty',
+);
+test.todo(
+  'STL-96 the opening of a story with a setup asks for the passage and introduces the documents of the setup',
+);
