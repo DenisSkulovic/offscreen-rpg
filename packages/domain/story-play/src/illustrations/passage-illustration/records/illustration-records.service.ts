@@ -31,9 +31,6 @@ interface Price {
   readonly allocations: OpenInput['allocations'];
 }
 
-/** The calls one picture's operation allows (SP-212). */
-const MAX_ATTEMPTS = 4;
-
 /** A passage's illustration and its funded image job: opened, found, read, started again and erased. */
 export class IllustrationRecordsService {
   constructor(
@@ -183,7 +180,7 @@ export class IllustrationRecordsService {
       mode,
       accountId,
       allocations,
-      maxAttempts: MAX_ATTEMPTS,
+      maxAttempts: 1,
       // The job's own lifetime (IMJ-89).
       deadline: new Date(
         this.records.now().getTime() + IMAGE_JOB_LIFETIME_MS,
