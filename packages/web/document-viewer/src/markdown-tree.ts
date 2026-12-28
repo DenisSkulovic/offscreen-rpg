@@ -1,0 +1,81 @@
+/*
+ * The two changes made to a parsed Markdown body before it is drawn. Each visits every node once and
+ * goes no deeper than the parser's own tree.
+ */
+
+/** A node of the Markdown tree or of the HTML tree made from it, as far as these changes read it. */
+interface TreeNode {
+  type: string;
+  value?: string;
+  tagName?: string;
+  properties?: object;
+  data?: object;
+  children?: TreeNode[];
+}
+
+/** The Markdown nodes whose raw HTML is a block of its own; anywhere else it is part of a line. */
+const HOLDS_BLOCKS = new Set(['root', 'blockquote', 'listItem']);
+
+/** Raw HTML becomes the text it is, so that nothing is left that could be read as markup (DV-18). */
+export function remarkHtmlAsText() {
+  return function asText(node: TreeNode): void {
+    node.children?.forEach((child, index, children) => {
+      if (child.type !== 'html') {
+        asText(child);
+        return;
+      }
+      const text = { type: 'text', value: child.value ?? '' };
+      children[index] = HOLDS_BLOCKS.has(node.type)
+        ? // A `div`, not a `p`: a tight list drops its paragraphs, and the lines of the block with it.
+          { type: 'paragraph', data: { hName: 'div' }, children: [text] }
+        : text;
+    });
+  };
+}
+
+/** The elements that take the direction of their own text. A list takes none: each item has its own. */
+const DIRECTED = /^(p|div|li|h[1-6]|blockquote)$/;
+/** The elements whose own direction places a mark: the first text inside follows them. */
+const MARKED = new Set(['li', 'blockquote']);
+
+/**
+ * Gives each block, and each line of a code block, the direction of its own text (DV-19, DV-24).
+ * `dir="auto"` passes over every descendant that has a `dir`, so what a list item or a quote begins
+ * with is left without one: otherwise the item or the quote would find no text and run left to right,
+ * with its bullet or bar on the wrong side.
+ */
+export function rehypeDirection() {
+  return (tree: TreeNode): void => {
+    direct(tree, false);
+  };
+}
+
+function direct(node: TreeNode, leadInherits: boolean): void {
+  const lead = node.children?.find(
+    (child) => child.type !== 'text' || child.value?.trim() !== '',
+  );
+  for (const child of node.children ?? []) {
+    const tag = child.tagName ?? '';
+    const inherits = leadInherits && child === lead;
+    if (node.tagName === 'pre') {
+      cutIntoLines(child);
+      continue;
+    }
+    if (!inherits && DIRECTED.test(tag)) {
+      child.properties = { ...child.properties, dir: 'auto' };
+    }
+    direct(child, inherits || MARKED.has(tag));
+  }
+}
+
+/** Each line of a code block becomes an element of its own, its line break included. */
+function cutIntoLines(code: TreeNode): void {
+  const source =
+    code.children?.map((child) => child.value ?? '').join('') ?? '';
+  code.children = (source.match(/[^\n]*\n|[^\n]+/g) ?? []).map((line) => ({
+    type: 'element',
+    tagName: 'span',
+    properties: { dir: 'auto' },
+    children: [{ type: 'text', value: line }],
+  }));
+}

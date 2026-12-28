@@ -59,7 +59,7 @@ function TextBody({ body }: { body: string }) {
 
 function TextLine({ lineNumber, text }: { lineNumber: number; text: string }) {
   return (
-    <span>
+    <span dir="auto" className="block">
       <span
         aria-hidden
         className="me-3 inline-block w-8 text-end text-muted-foreground select-none"
@@ -126,7 +126,7 @@ export function DocumentViewer({
         <>
           {range ? <RangeStartMarker range={range} /> : null}
           {mode === 'markdown' ? (
-            <div data-testid="document-viewer-markdown">
+            <div data-testid="document-viewer-markdown" className="space-y-4">
               <MarkdownBody body={body} headingLevel={headingLevel} />
             </div>
           ) : (

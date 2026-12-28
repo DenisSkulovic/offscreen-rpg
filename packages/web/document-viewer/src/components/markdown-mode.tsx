@@ -1,11 +1,12 @@
-import {
-  type ComponentPropsWithoutRef,
-  createElement,
-  type ReactNode,
-} from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import { createElement, type JSX, type ReactNode } from 'react';
+import ReactMarkdown, {
+  type Components,
+  type ExtraProps,
+  type Options,
+} from 'react-markdown';
 import { slug } from 'github-slugger';
 import rehypeSlug from 'rehype-slug';
+import { rehypeDirection, remarkHtmlAsText } from '../markdown-tree';
 import { Preformatted } from './preformatted';
 
 /** Heading identifiers derived from a document carry this prefix, so they never collide with the host page (GitHub's convention). */
@@ -98,17 +99,44 @@ const HEADING_CLASS = [
 function headingAt(level: HeadingLevel, depth: number) {
   const rank = Math.min(level + depth, 6);
   const tag = HEADING_TAGS[rank - 1] ?? 'h6';
-  return function Heading({ id, children }: ComponentPropsWithoutRef<'h1'>) {
-    return createElement(
-      tag,
-      { id, className: `${HEADING_CLASS[rank] ?? ''} font-semibold` },
-      children,
-    );
+  return styled(tag, `${HEADING_CLASS[rank] ?? ''} font-semibold`);
+}
+
+/** `tag` with the look of its part; it keeps what the tree gave it, such as `id`, `dir` or `start`. */
+function styled<Tag extends keyof JSX.IntrinsicElements>(
+  tag: Tag,
+  className: string,
+) {
+  return function Part({
+    node: _node,
+    ...props
+  }: JSX.IntrinsicElements[Tag] & ExtraProps) {
+    return createElement<object>(tag, { ...props, className });
   };
 }
 
+// Preflight takes away what tells the parts of a text apart (DV-22, DV-23). The sides are logical,
+// so that a bar, a bullet or a number stands where its text begins (DV-24).
+const PARTS: Components = {
+  p: styled('p', ''),
+  // Only a block of raw HTML arrives as a `div`; its lines are kept (DV-18).
+  div: styled('div', 'whitespace-pre-wrap'),
+  ul: styled('ul', 'list-disc space-y-1'),
+  ol: styled('ol', 'list-decimal space-y-1'),
+  li: styled('li', 'ms-8 space-y-1'),
+  blockquote: styled(
+    'blockquote',
+    'space-y-4 border-s-4 border-muted-foreground ps-4',
+  ),
+  code: styled('code', 'rounded-sm bg-muted px-1 font-mono'),
+  // A line of a code block has its own direction only as a block.
+  span: styled('span', 'block'),
+  hr: styled('hr', 'border-border'),
+};
+
 function componentsFor(level: HeadingLevel): Components {
   return {
+    ...PARTS,
     a: ({ href, children }) => <Link href={href}>{children}</Link>,
     img: ({ alt, src }) => <ImageAsText alt={alt} src={src} />,
     h1: headingAt(level, 1),
@@ -133,11 +161,15 @@ const COMPONENTS: Record<HeadingLevel, Components> = {
   5: componentsFor(5),
 };
 
-const REHYPE_PLUGINS: NonNullable<
-  Parameters<typeof ReactMarkdown>[0]['rehypePlugins']
-> = [[rehypeSlug, { prefix: ID_PREFIX }]];
+const REMARK_PLUGINS: NonNullable<Options['remarkPlugins']> = [
+  remarkHtmlAsText,
+];
+const REHYPE_PLUGINS: NonNullable<Options['rehypePlugins']> = [
+  [rehypeSlug, { prefix: ID_PREFIX }],
+  rehypeDirection,
+];
 
-/** Markdown without raw HTML, remote images or unsafe links. */
+/** Markdown with raw HTML as text, without remote images or unsafe links. */
 export function MarkdownBody({
   body,
   headingLevel,
@@ -147,7 +179,7 @@ export function MarkdownBody({
 }) {
   return (
     <ReactMarkdown
-      skipHtml
+      remarkPlugins={REMARK_PLUGINS}
       rehypePlugins={REHYPE_PLUGINS}
       components={COMPONENTS[headingLevel]}
     >
