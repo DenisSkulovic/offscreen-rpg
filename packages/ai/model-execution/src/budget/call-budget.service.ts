@@ -26,9 +26,11 @@ import type {
 import type { CallLogClient } from '../telemetry/call-log.client.js';
 import type { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
 import { toReservationOutcome } from './attempt-outcome.rules.js';
-
-/** The tries of a finance transaction that must not be left to a rerun (MEX-109). */
-const BUSY_TRIES = 5;
+import {
+  isRepeatableError,
+  isRepeatableResult,
+} from './settlement-repeat.rules.js';
+import { SettlementRepeatState } from './settlement-repeat.state.js';
 
 /** What closing one open call needs to know of its consumer. */
 type OpenCall = Pick<ModelCallInput, 'operationId' | 'execution' | 'scope'>;
@@ -158,9 +160,12 @@ export class CallBudgetService {
    * B: settles the sent call and accepts its result with the settlement; a refusal of Usage leaves
    * it open (MEX-16, MEX-73).
    */
-  settleSent(call: AuthorizedCall, closing: Closing) {
-    const { input, usageAttemptId } = call;
-    return this.commitWhenFree('the settlement', async (tx, fin) => {
+  settleSent(call: AuthorizedCall, closing: Closing, clock: () => Date) {
+    const { input, row, usageAttemptId } = call;
+    const body: Body<Closed | { readonly kind: 'usage-refused' }> = async (
+      tx,
+      fin,
+    ) => {
       await input.scope.lock(tx);
       // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-70).
       const stopped =
@@ -172,8 +177,15 @@ export class CallBudgetService {
       });
       return settled.kind === 'settled'
         ? this.closeRow(tx, call, { ...closing, stopped })
-        : ({ kind: 'usage-refused' } as const);
-    });
+        : { kind: 'usage-refused' };
+    };
+    // The answer is held in memory while the database is briefly gone (MEX-109).
+    const repeat = new SettlementRepeatState(
+      clock,
+      Date.parse(row.deadline),
+      input.request.abortSignal,
+    );
+    return this.commitRepeating('the settlement', body, repeat);
   }
 
   /** MEX-18: closes each open call of the operation from Usage's record. */
@@ -249,30 +261,41 @@ export class CallBudgetService {
   }
 
   /**
-   * The committed value, tried again while the transaction is refused as `busy`: its body never ran, and each
-   * try waits for Usage's lock itself. An unacknowledged commit is answered as it is.
+   * The committed value, tried again for as long as `repeat` allows while another try can succeed
+   * (MEX-109, MEX-110, MEX-210). No transaction is open between two tries (MEX-213). The body must
+   * read what is stored before it writes, because an earlier try may have committed.
    */
-  async commitWhenFree<T>(what: string, body: Body<T>): Promise<T> {
-    let result = await this.transaction(body);
-    for (
-      let tried = 1;
-      tried < BUSY_TRIES && result.kind === 'refused' && result.code === 'busy';
-      tried += 1
-    ) {
-      result = await this.transaction(body);
-    }
-    return this.requireCommitted(result, what);
-  }
-
-  /** MEX-109: declared for its specification; not built. */
-  commitRepeating<T>(
+  async commitRepeating<T>(
     what: string,
     body: Body<T>,
-    repeat: { waitForNextTry(): Promise<boolean> },
+    repeat: Pick<SettlementRepeatState, 'waitForNextTry'>,
   ): Promise<T> {
-    return Promise.reject(
-      new Error(`not built: ${what} ${typeof body} ${typeof repeat}`),
-    );
+    for (;;) {
+      let thrown: unknown;
+      const watched: Body<T> = async (tx, fin) => {
+        try {
+          return await body(tx, fin);
+        } catch (error) {
+          thrown = error;
+          throw error;
+        }
+      };
+      let result: FinanceResult<T>;
+      try {
+        result = await this.transaction(watched);
+      } catch (error) {
+        if (isRepeatableError(error) && (await repeat.waitForNextTry())) {
+          continue;
+        }
+        throw error;
+      }
+      if (
+        !isRepeatableResult(result, thrown) ||
+        !(await repeat.waitForNextTry())
+      ) {
+        return this.requireCommitted(result, what);
+      }
+    }
   }
 
   /**
@@ -291,6 +314,14 @@ export class CallBudgetService {
         evidence,
       });
       return { kind: stopped ? 'stopped' : 'settled' };
+    }
+    // An earlier try may have committed this very result with its answer lost (MEX-110).
+    const standing = await this.rows.find(input, tx);
+    if (
+      standing?.state === 'accepted' &&
+      standing.resultDigest === prepared.digest
+    ) {
+      return { kind: 'accepted', digest: prepared.digest };
     }
     const resultTextId = await this.texts.putText(tx, input.scope.id, prepared);
     if (resultTextId === undefined) {
