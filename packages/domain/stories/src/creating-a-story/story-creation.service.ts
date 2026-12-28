@@ -8,9 +8,7 @@ import type { ConfigurationService } from '../configuration/configuration.servic
 import {
   deriveManagedCollectionOperationId,
   deriveStoryId,
-  intentDigest,
-  requestIntent,
-  type ReceiptIntent,
+  requestDigest,
 } from '../receipts/identity.rules.js';
 import type { RequestReceiptService } from '../receipts/request-receipt.service.js';
 import { issuesOf } from '../story/invalid-input.mapper.js';
@@ -28,10 +26,10 @@ type ManagedCollections = DocumentCollectionServices['managed'];
 
 type CreationInput = z.infer<typeof createStorySchema>;
 
-/** One creation: the input, its intent and the story it names. */
+/** One creation: the input, its fingerprint and the story it names. */
 interface Creation {
   readonly input: CreationInput;
-  readonly request: ReceiptIntent;
+  readonly digest: string;
   readonly storyId: string;
 }
 
@@ -67,9 +65,9 @@ export class StoryCreationService {
 
   /**
    * Order:
-   *   1. receipt lookup by (actor, action, key): an identical intent replays the stored
+   *   1. receipt lookup by (actor, action, key): an identical request replays the stored
    *      result after a current-membership check and never re-admits sources; a different
-   *      intent is `operation-conflict`. Nothing is written yet;
+   *      request is `operation-conflict`. Nothing is written yet;
    *   2. the managed collection, under an operation id derived from actor and key under its
    *      own label. Its creation namespace is the unique (creator, operationId) key: a concurrent
    *      identical request blocks on it until the winner commits, then replays;
@@ -111,23 +109,23 @@ export class StoryCreationService {
       return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
     }
     const { operationId, title, profile, direction, references } = parsed.data;
-    const intent = requestIntent('create-story', actor, {
+    const digest = requestDigest('create-story', actor, {
       title,
       profile,
       direction,
       references,
-      // Absent stays absent, so an intent without one reads as it did before the field.
+      // Absent stays absent, so a request without one has the fingerprint it had before the field.
       storytellerPrompt: parsed.data.storytellerPrompt,
     });
     return {
       input: parsed.data,
-      request: { intent, digest: intentDigest(intent) },
+      digest,
       storyId: deriveStoryId(actor, operationId),
     };
   }
 
-  private replayEarlier(tx: Tx, actor: Actor, { input, request }: Creation) {
-    return this.receipts.replayCreation(tx, actor, input.operationId, request);
+  private replayEarlier(tx: Tx, actor: Actor, { input, digest }: Creation) {
+    return this.receipts.replayCreation(tx, actor, input.operationId, digest);
   }
 
   private async writeStory(
@@ -135,7 +133,7 @@ export class StoryCreationService {
     actor: Actor,
     creation: Creation,
   ): Promise<CreateStoryResult> {
-    const { input, request, storyId } = creation;
+    const { input, digest, storyId } = creation;
     const managed = await this.createLibrary(tx, actor, creation);
     // Both outcomes below precede this function's first write.
     if (managed.kind === 'operation_conflict') {
@@ -154,7 +152,7 @@ export class StoryCreationService {
     const recorded = await this.receipts.record(tx, actor, {
       key: input.operationId,
       action: 'create-story',
-      request,
+      digest,
       storyId,
       configurationRevision: 1,
     });

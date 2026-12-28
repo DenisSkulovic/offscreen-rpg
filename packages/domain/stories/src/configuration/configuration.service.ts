@@ -1,10 +1,6 @@
 import type { Actor } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import {
-  intentDigest,
-  requestIntent,
-  type ReceiptIntent,
-} from '../receipts/identity.rules.js';
+import { requestDigest } from '../receipts/identity.rules.js';
 import type { RequestReceiptService } from '../receipts/request-receipt.service.js';
 import { issuesOf } from '../story/invalid-input.mapper.js';
 import {
@@ -77,18 +73,17 @@ export class ConfigurationService {
       return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
     }
     const save = parsed.data;
-    const intent = requestIntent('save-configuration', actor, {
+    const digest = requestDigest('save-configuration', actor, {
       storyId: save.storyId,
       expectedRevision: save.expectedRevision,
       profilePin: save.profilePin ?? null,
       direction: save.direction,
       references: save.references,
     });
-    const request = { intent, digest: intentDigest(intent) };
 
     try {
       return await db.transaction((tx) =>
-        this.saveRevision(tx, actor, save, request),
+        this.saveRevision(tx, actor, save, digest),
       );
     } catch (error) {
       if (error instanceof SaveRefused) {
@@ -127,9 +122,9 @@ export class ConfigurationService {
     tx: Tx,
     actor: Actor,
     save: SaveConfigurationInput,
-    request: ReceiptIntent,
+    digest: string,
   ): Promise<SaveConfigurationResult> {
-    const admitted = await this.receipts.admitSave(tx, actor, save, request);
+    const admitted = await this.receipts.admitSave(tx, actor, save, digest);
     if (admitted.kind !== 'admitted') {
       return admitted;
     }
@@ -143,7 +138,7 @@ export class ConfigurationService {
       return appended;
     }
     await this.recordReceipt(tx, actor, save, {
-      request,
+      digest,
       revision: appended.revision,
     });
     return {
@@ -216,12 +211,12 @@ export class ConfigurationService {
     tx: Tx,
     actor: Actor,
     { key, storyId }: SaveConfigurationInput,
-    saved: { request: ReceiptIntent; revision: number },
+    saved: { digest: string; revision: number },
   ): Promise<void> {
     const recorded = await this.receipts.record(tx, actor, {
       key,
       action: 'save-configuration',
-      request: saved.request,
+      digest: saved.digest,
       storyId,
       configurationRevision: saved.revision,
     });

@@ -10,7 +10,6 @@ import {
   type CreateStoryResult,
   type SaveConfigurationResult,
 } from '../story/story.types.js';
-import { sameIntent, type ReceiptIntent } from './identity.rules.js';
 import type { NewReceipt, ReceiptRepository } from './receipt.repository.js';
 
 export type CreationRead =
@@ -63,7 +62,7 @@ export class RequestReceiptService {
     tx: Tx,
     actor: Actor,
     key: string,
-    request: ReceiptIntent,
+    digest: string,
   ): Promise<CreateStoryResult | undefined> {
     const receipt = await this.receipts.find(tx, actor, 'create-story', key);
     if (!receipt) {
@@ -79,7 +78,7 @@ export class RequestReceiptService {
     if (!(await this.lockMembership(tx, receipt.storyId, actor))) {
       return NOT_AVAILABLE;
     }
-    if (!sameIntent(receipt, request)) {
+    if (receipt.digest !== digest) {
       return OPERATION_CONFLICT;
     }
     return {
@@ -92,15 +91,15 @@ export class RequestReceiptService {
 
   /**
    * Whether a save may write. In order: story root FOR NO KEY UPDATE; current authority
-   * (member row, `can_admin`); receipt lookup (an equal intent replays the stored result, a
-   * different one conflicts); compare-and-set on the current revision. A missing story, a
+   * (member row, `can_admin`); receipt lookup (an equal fingerprint replays the stored result,
+   * a different one conflicts); compare-and-set on the current revision. A missing story, a
    * non-member and a non-admin are all `not-available`. Nothing is written.
    */
   async admitSave(
     tx: Tx,
     actor: Actor,
     save: SaveConfigurationInput,
-    request: ReceiptIntent,
+    digest: string,
   ): Promise<AdmittedSave | SaveConfigurationResult> {
     const { storyId, expectedRevision } = save;
     const root = await this.stories.lock(tx, storyId, 'no key update');
@@ -111,7 +110,7 @@ export class RequestReceiptService {
     if (!member?.canAdmin) {
       return NOT_AVAILABLE;
     }
-    const earlier = await this.replaySave(tx, actor, save, request);
+    const earlier = await this.replaySave(tx, actor, save, digest);
     if (earlier !== undefined) {
       return earlier;
     }
@@ -143,7 +142,7 @@ export class RequestReceiptService {
     tx: Tx,
     actor: Actor,
     { storyId, key }: SaveConfigurationInput,
-    request: ReceiptIntent,
+    digest: string,
   ): Promise<SaveConfigurationResult | undefined> {
     const receipt = await this.receipts.find(
       tx,
@@ -155,7 +154,7 @@ export class RequestReceiptService {
       return undefined;
     }
     if (
-      !sameIntent(receipt, request) ||
+      receipt.digest !== digest ||
       receipt.storyId !== storyId ||
       receipt.resultConfigurationRevision === null
     ) {

@@ -29,7 +29,7 @@ with frozen collection references, and idempotency receipts.
 - **Revisions.** `story.current_configuration_revision` has no foreign key (the
   story row precedes its first configuration in one transaction); it is read and
   advanced under the story root lock. A save is a compare-and-set on it.
-- **Save transaction.** `ConfigurationService` validates, builds the intent and runs
+- **Save transaction.** `ConfigurationService` validates, fingerprints the request and runs
   the revision append in one native transaction (no savepoint). Refusals decided
   before the first write return. The two that can come after it throw the private
   `SaveRefused` and are returned outside the transaction, which rolls back
@@ -47,8 +47,8 @@ with frozen collection references, and idempotency receipts.
   refusals.
 - **Aliases.** Slugified from the edition title when the reference is admitted,
   with `-2`, `-3`, ... on a collision; carried references keep theirs.
-- **Receipts.** `story_receipt(actor_user_id, action, key)` stores the canonical
-  JSON intent (`v: 2`) and its SHA-256. Equal digest and equal text replay.
+- **Receipts.** `story_receipt(actor_user_id, action, key)` stores the SHA-256 of the
+  canonical JSON of the request (`v: 2`) and none of its text. An equal digest replays.
 - **Serialization.** Membership changes and saves take the story root
   `FOR NO KEY UPDATE`, like Story Play's `stories.lockRoot`.
   `members.requireCurrent` takes no lock of its own: a caller that needs the answer
