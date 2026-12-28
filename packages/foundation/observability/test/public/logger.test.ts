@@ -247,6 +247,26 @@ test('OBS-66 the largest record there can be still reaches stdout', () => {
   expect(writes).toStrictEqual([expect.stringContaining('[cut]')]);
 });
 
+test("OBS-61 a child logger's fields set later are read as those of a log call", () => {
+  const entry = record((logger) => {
+    const child = logger.child({});
+    child.setBindings({ ctx: { failed: failure() } });
+    child.error('x');
+  });
+
+  expect(entry).toMatchObject({ ctx: { failed: SUMMARY } });
+});
+
+test('OBS-56 a log call whose line the logger cannot make leaves a fixed line', () => {
+  const entry = record((logger) => {
+    logger
+      .child({}, { serializers: { field: unreadable } })
+      .info({ field: 1 }, 'kept');
+  });
+
+  expect(entry).toMatchObject({ msg: 'log record could not be written' });
+});
+
 test('OBS-56 a line below the level reads nothing of what it is given', () => {
   const read = vi.fn();
   const fields = Object.defineProperty({}, 'bad', {
