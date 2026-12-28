@@ -35,7 +35,7 @@ test('DB-41 the run works on a connection of its own, which ends only after the 
   expect(end.mock.calls).toHaveLength(1);
 });
 
-test('DB-41 the connection goes to the target, bounded in connecting, statements and idle time', async () => {
+test('DB-41 DB-70 the connection goes to the target, bounded in connecting, statements, idle time and waiting for an answer', async () => {
   const { MigratorClient: migrator, seen } = setup();
 
   await migrator.onDedicatedConnection(URL, () => Promise.resolve());
@@ -45,6 +45,7 @@ test('DB-41 the connection goes to the target, bounded in connecting, statements
     database: 'game',
     statement_timeout: 60_000,
     idle_in_transaction_session_timeout: 60_000,
+    query_timeout: 61_000,
   });
   expect(Reflect.get(client, '_connectionTimeoutMillis')).toBe(5000);
 });
@@ -100,8 +101,3 @@ test('DB-30 a connection error between queries does not crash the process', asyn
 
   await expect(run).resolves.toBeUndefined();
 });
-
-// (not built)
-test.todo(
-  'DB-70 a run whose server stops answering ends by a deadline of its own',
-);
