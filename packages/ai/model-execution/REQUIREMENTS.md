@@ -240,7 +240,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-22** The main entry exports `createModelExecutionServices`, which creates the services of funded calls (`calls.runModelCall` and `calls.generateStep`, `budget.settleOpenCalls` and `budget.settleOpenCallsIn`, `reconciliation.reconcileCosts`), its policy constant `RECONCILIATION_BUDGET_MS` and the types its callers use, `ModelCallInput` among them.
   A single funded call is a one-step turn through `calls.generateStep`. (for MEX-P10)
 - **MEX-170** `./db` exports the table `modelCall`, for the migration registry and consumers' read-only joins. (for MEX-P10)
-- **MEX-208** `createModelExecutionServices` takes the application's logger, and everything this package logs is written through it, as a fixed message with its values in fields, among them the attempt's id or the call's operation and ordinal.
+- **MEX-208** `createModelExecutionServices` takes the application's logger, and everything this package logs is written through it, as a fixed message with its values in fields, among them Usage's attempt id as `usageAttemptId` or the call's operation and ordinal.
   Without it, no search of the application's logs finds the line, and nobody can tell which call it is about. (for MEX-P9)
 - **MEX-209** A logger that throws changes nothing of a call, a settlement or a correction.
   Without it, a fault in a line could leave a sent call unsettled, or undo its settlement. (for MEX-P3, MEX-P4)
