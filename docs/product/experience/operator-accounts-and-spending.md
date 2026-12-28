@@ -35,8 +35,8 @@ An operator must be able to answer "why can't this participant continue?" and co
 
 ### Features
 
-- For an account, the operator sees each feature, whether the account holds it, its configuration, and who last changed it, when and why ([access and entitlements](../policies/access-and-entitlements.md)).
-- An operator can grant or revoke a feature for an account, or change its configuration, as a recorded change with its reason. The change shows its outcome as it actually is: saved, refused or unknown.
+- For an account, the operator sees each feature, whether the account holds it, its configuration, and who last changed it, when and why ([access and entitlements](../policies/access-and-entitlements.md)). (not built, [issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160))
+- An operator can grant or revoke a feature for an account, or change its configuration, as a recorded change with its reason. The change shows its outcome as it actually is: saved, refused or unknown. (not built, [issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160))
 
 ## Invariants
 
