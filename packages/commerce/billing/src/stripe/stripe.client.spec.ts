@@ -25,16 +25,8 @@ function setup(laterS = 0) {
   };
 }
 
-/** The client with the time limit that these cases specify. */
-interface LimitedClient extends BillingStripeClient {
-  withinTimeLimit: <T>(ms: number, work: () => Promise<T>) => Promise<T>;
-}
-
 /** The client as the application creates it, over a Stripe of its own and a clock that is stepped. */
-function setupTimed(): {
-  billingStripeClient: LimitedClient;
-  fake: FakeStripe;
-} {
+function setupTimed() {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
   const fake = new FakeStripe();
   const stripe = fake.client({ timeout: 20_000, maxNetworkRetries: 2 });
