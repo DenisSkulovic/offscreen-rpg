@@ -16,7 +16,7 @@ Consumers: the browser through the [web packages](../../docs/architecture/buildi
   For: [authentication](../../docs/system/identity-and-access.md#authentication), [authorization](../../docs/system/identity-and-access.md#authorization), [who sees a story](../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [Web](../web/REQUIREMENTS.md) (WEB-10 to WEB-12).
 - **API-P2** **Nobody acts through somebody else's browser.** A page that was opened under an earlier sign-in is refused and learns why, and hears nothing more. Another website can neither change anything in a person's name nor read their answers.
   For: [a browser never acts under another session](../../docs/system/identity-and-access.md#authentication), [web-http](../../packages/web/http/REQUIREMENTS.md) (WH-2, WH-23, WH-34), [authn-web](../../packages/web/authn/REQUIREMENTS.md) (AW-17).
-- **API-P3** **Private things stay private.** An answer holds only what was agreed for it, and nothing on the way may keep a copy. A refusal tells nothing of what went wrong inside. What the application writes down about its work holds nothing that a person wrote or sent, and does not say who they are.
+- **API-P3** **Private things stay private.** An answer holds only what was agreed for it, and nothing on the way may keep a copy; only the reader's own browser may keep a story's picture, and asks before a page shows it again. A refusal tells nothing of what went wrong inside. What the application writes down about its work holds nothing that a person wrote or sent, and does not say who they are.
   For: [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries), [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants), [sanitized errors](../../docs/system/security-boundaries.md#trust-boundaries).
 - **API-P4** **A refusal says why.** It has one form and one of a fixed list of reasons, so that a page can say: sign in again, reload, wait this long, your allowance is used up. Trouble on our side never looks like a mistake of the person, or like something that does not exist. A sign-in that fails at its last step leads back to the sign-in page instead.
   For: [states](../../docs/product/experience/reading-and-choosing.md#states), [signing in](../../docs/product/experience/first-contact.md#signing-in), [the membership page](../../docs/product/experience/membership.md#required-behavior), [web-http](../../packages/web/http/REQUIREMENTS.md) (WH-13, WH-26).
@@ -41,18 +41,18 @@ Consumers: the browser through the [web packages](../../docs/architecture/buildi
 
 ### Offers
 
-| Name                                                                                        | Kind                  | Statements                                            |
-| ------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------- |
-| [`openapi.json`](openapi.json): every route, with its input, answers and refusals           | generated description | API-80, API-81                                        |
-| Its area Sign-in: signing in and out, and `GET /api/me`                                     | routes                | API-17, API-22, API-68, API-88                        |
-| Its areas Stories, Story library, Story catalogue and Collections                           | routes                | API-1, API-4, API-31 to API-33, API-79, API-87        |
-| `GET /api/stories/:storyId/events`                                                          | event stream          | API-24, API-25, API-38, API-39, API-66, API-99        |
-| Its area Billing: the membership routes and Stripe's webhook                                | routes                | API-70, API-71, API-75 to API-77, API-92              |
-| Its areas Local inspection and Local staff                                                  | routes, local only    | API-2, API-3, API-26, API-40, API-67, API-74, API-103 |
-| `/healthz/live`, `/healthz/ready`                                                           | probes                | API-54, API-55                                        |
-| `/api/docs`, `/api/docs/json`                                                               | page, local only      | API-82                                                |
-| `X-Request-Id` on every answer                                                              | header                | API-47                                                |
-| `@offscreen/api/app`: `createApp`, `SERVER_TIMEOUTS`; `@offscreen/api/config`: four readers | exports               | API-72                                                |
+| Name                                                                                        | Kind                  | Statements                                                         |
+| ------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------ |
+| [`openapi.json`](openapi.json): every route, with its input, answers and refusals           | generated description | API-80, API-81                                                     |
+| Its area Sign-in: signing in and out, and `GET /api/me`                                     | routes                | API-17, API-22, API-68, API-88                                     |
+| Its areas Stories, Story library, Story catalogue and Collections                           | routes                | API-1, API-4, API-31 to API-33, API-79, API-87, API-111 to API-113 |
+| `GET /api/stories/:storyId/events`                                                          | event stream          | API-24, API-25, API-38, API-39, API-66, API-99                     |
+| Its area Billing: the membership routes and Stripe's webhook                                | routes                | API-70, API-71, API-75 to API-77, API-92                           |
+| Its areas Local inspection and Local staff                                                  | routes, local only    | API-2, API-3, API-26, API-40, API-67, API-74, API-103              |
+| `/healthz/live`, `/healthz/ready`                                                           | probes                | API-54, API-55                                                     |
+| `/api/docs`, `/api/docs/json`                                                               | page, local only      | API-82                                                             |
+| `X-Request-Id` on every answer                                                              | header                | API-47                                                             |
+| `@offscreen/api/app`: `createApp`, `SERVER_TIMEOUTS`; `@offscreen/api/config`: four readers | exports               | API-72                                                             |
 
 ### Errors
 
@@ -261,7 +261,8 @@ Constrained by [effect identity](../../docs/system/data-integrity.md#required-be
 Constrained by [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
 
 - **API-34** A success body carries only the fields of the route's public response schema; what else an operation returns, such as the kind of its result, is not sent. (for API-P3)
-- **API-35** Every response under `/api` carries `Cache-Control` with `no-store`; a route may add `private`. (for API-P3)
+- **API-35** Every response under `/api` carries `Cache-Control` with `no-store`; a route may add `private`.
+  The one exception is API-111. (for API-P3)
 - **API-36** Every response carries `X-Content-Type-Options: nosniff`.
   Without it, one mistake in an answer would be enough to run somebody's text as a page of ours. (for API-P2)
 - **API-93** No response carries `X-Powered-By`. (no reason found)
@@ -269,7 +270,15 @@ Constrained by [what a response carries](../../docs/system/privacy-and-data-life
 - **API-37** No response carries CORS headers: the API serves only its own Web origin.
   Without it, a page at another address of our own domain could read a signed-in person's answers. (for API-P2)
 - **API-79** An illustration that is shown answers with its stored bytes and the content type that Story Play read ([SP-217](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)). (for API-P7)
+- **API-111** A shown illustration's `200` and `304` carry `Cache-Control: private, no-cache` and an `ETag` of the digest that Story Play read, not `no-store`.
+  Without it, a picture that the browser already has would be read from storage and sent again at every view. (for API-P3, API-P7)
+- **API-112** When `If-None-Match` names that tag, as HTTP compares it ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match)), the answer is `304` without the stored image being read. (for API-P7)
+- **API-113** A refused request for an illustration is checked and answered the same with `If-None-Match` as without it, with `no-store` and no `ETag`. (for API-P3)
 - **API-87** While the stored image cannot be read for now ([SP-240](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)), its route answers `503` `unavailable`, never `404`. (for API-P4)
+
+The kept picture is the one cache of this set, in the reader's browser and in no shared one.
+Its key is the picture's address, and the browser chooses how long it keeps it and how much.
+It is never used unasked, so it is never older than the server's answer, and nothing has to remove it.
 
 ### Event streams
 

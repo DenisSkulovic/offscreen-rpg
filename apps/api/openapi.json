@@ -3541,6 +3541,7 @@
         "tags": ["Stories"]
       },
       "get": {
+        "description": "Answers 304 without a body when If-None-Match names the ETag of the image.",
         "operationId": "StoryIllustrationController_illustration",
         "parameters": [
           {

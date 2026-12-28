@@ -390,7 +390,7 @@ describe('a step that keeps failing', () => {
     assert.deepEqual((await stepsOf(temporal, attemptId)).at(-1), [
       'attemptToolCall',
       `${attemptId}:e0`,
-      3,
+      5,
     ]);
     assert.equal(await stateOf(h, attemptId), 'running');
     await h.runRecovery();
@@ -399,6 +399,31 @@ describe('a step that keeps failing', () => {
       reason: 'model_failure',
     });
     assert.deepEqual(turnSpansOf(attemptId), []);
+  }, 20_000);
+});
+
+describe('a database away for a while', () => {
+  const held = harness();
+
+  // The waits between the tries are cut short on this server; SP-258 above holds their length.
+  it('SP-348 a tool step that succeeds on its fifth try publishes its passage', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    let away = 4;
+    h.atStep({ part: 'toolCall', when: 'before' }, () => {
+      if (away === 0) {
+        return Promise.resolve();
+      }
+      away -= 1;
+      return Promise.reject(new Error('the database is away'));
+    });
+    await h.execute(attemptId, h.storyteller(submitting({ text: 'Back.' })));
+
+    assert.equal(await closedAs(temporal, attemptId), 'COMPLETED');
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'published',
+      passage: 1,
+    });
   }, 20_000);
 });
 
