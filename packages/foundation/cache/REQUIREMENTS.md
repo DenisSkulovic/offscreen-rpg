@@ -103,8 +103,8 @@ The client's type is the official SDK's own, exported from [`src/command.client.
 
 ### Outage report
 
-- **CA-9** When a connection stops being ready, or cannot first be made, and its caller has not ended it, `report` is called once, with one cause of CA-59 and nothing else.
-  It is not called again for that outage, so minutes without Redis do not fill the log. (for CA-P5, CA-P6)
+- **CA-9** When a connection stops being ready, or cannot first be made, and its caller has not ended it, `report` is called once, with the one cause of CA-59 that the outage began with.
+  A different failure before the connection is back reports nothing, so an outage stays one. (for CA-P5, CA-P6)
 - **CA-59** The cause is one of `unreachable` (no connection can be made), `rejected` (Redis answers the connecting with an error, as to a wrong login), `silent` (Redis stops answering) and `lost` (a ready connection is closed or fails).
   Without it, an operator could not tell a wrong password from a dead server. (for CA-P6)
 - **CA-60** When a connection whose outage was reported is ready again, `report` is called once with `restored`.
