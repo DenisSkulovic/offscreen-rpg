@@ -67,6 +67,16 @@ describe('useRefreshOnReturn', () => {
     expect(client.getQueryData(KEY)).toEqual(PAYING);
   });
 
+  it('BLW-27 BLW-29 an unconfirmed answer replaces the view and ends in an error', async () => {
+    const stored = { ...active, unconfirmed: true };
+    holdPost('refresh', () => HttpResponse.json(stored)).release();
+    const { client, result } = opened({ returned: true });
+    await waitFor(() => {
+      expect(result.current).toBe('error');
+    });
+    expect(client.getQueryData(KEY)).toEqual(stored);
+  });
+
   it('BLW-5 sends nothing when the page was not opened from the payment pages', () => {
     const sent = vi.spyOn(window, 'fetch');
     const { result } = opened({ returned: false });
