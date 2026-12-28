@@ -127,14 +127,14 @@ The package reads no environment (MOD-28). These are the members of `ModelServic
 The interface specification is [`model-settings.schema.ts`](src/schemas/model-settings.schema.ts).
 A package that needs more beside them, such as a limit of its own on spending, adds it to this shape.
 
-- **MOD-179** If a model's settings lack or leave empty the supplier, the host, the model, the endpoint, the price of input, the price of output or the output limit, or name a supplier of more than 256 characters, `modelSettingsSchema` refuses them.
+- **MOD-179** If a model's settings lack or leave empty the supplier, the host, the model, the endpoint, the price of input, the price of output or the output limit, `modelSettingsSchema` refuses them.
   Without it, a call could be booked under no name, sent to any host, or priced at nothing. (for MOD-P4, MOD-P11)
-- **MOD-180** If a price in a model's settings is not a whole number of at most 19 digits, or a limit is not a whole number above zero, `modelSettingsSchema` refuses them.
-  Without it, no amount to hold could be worked out. (for MOD-P4, MOD-P11)
+- **MOD-180** If a price in a model's settings is not a whole number of at most 19 digits, a limit is not a whole number above zero, or the supplier has more than 256 characters, `modelSettingsSchema` refuses them.
+  Without it, no amount to hold could be worked out, or nothing booked under the name. (for MOD-P4, MOD-P11)
 - **MOD-142** If the endpoint in a model's settings is not an HTTP or HTTPS URL, `modelSettingsSchema` refuses them. (for MOD-P11)
 - **MOD-143** If the endpoint in a model's settings does not end with `/chat/completions`, `modelSettingsSchema` refuses them. (for MOD-P11)
 - **MOD-183** The input limit in a model's settings is the most input tokens that its host accepts, as the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) says. (inspection)
-  Without it, a message could cost more than was held for it. A host refuses a longer message, which then costs nothing (MOD-66); the exception is a defect under [Open questions](#open-questions). (for MOD-P4)
+  Without it, a message could cost more than was held for it. (for MOD-P4)
 - **MOD-182** `toModelRoute(settings)` names the source `llm`, the supplier and the model that the cost of the model's calls is booked under, and the host that carries them out.
   Without it, each caller would make up the name, and one call's money could be held under one and booked under another. (for MOD-P11)
 - **MOD-181** If a model's settings name another supplier than the one its transport bills through (MOD-38), `createModelServices` throws a `TypeError`.
