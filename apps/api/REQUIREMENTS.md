@@ -189,7 +189,7 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
   A missing one answers `428` `web_owner_required`, a malformed or repeated one `400` `web_owner_malformed`, and one that is not the verified session's `409` `web_owner_changed`. (for API-P2)
 - **API-24** An event stream and an illustration name the tag in the query field `owner` instead, because a browser sends no header for them; the same refusals apply. (for API-P2)
 - **API-25** Work that outlives this check, such as an event stream or an answer to staff, looks the session up again before it releases an answer or a notice, and stops when it is no longer the session that opened it. (for API-P1, API-P2)
-- **API-99** An event stream whose session has ended closes within a fixed time, also while there is no notice, and gives its place back. (not built)
+- **API-99** An event stream whose session has ended closes within a fixed time, also while there is no notice, and gives its place back.
   Without it, pages that were signed out keep the places that others need (API-66). (for API-P2, API-P6)
 - **API-100** A sign-out that AuthN refuses for its tag ([AN-94](../../packages/platform/authn/REQUIREMENTS.md)) answers with the codes of API-23. (not built)
   Without it, the page would not learn that it is an old one ([WH-23](../../packages/web/http/REQUIREMENTS.md)), and would stay open. (for API-P2)
@@ -488,7 +488,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `modules/dev-stories/dev-events.controller.ts`        | The developer's event stream with previews (API-40)                                                                                              | Making its frames (`modules/dev-stories/dev-frames.state.ts`)                 |
 | `modules/story-play/story-play.schema.ts`             | The path and query shapes the story routes share                                                                                                 | A body, which is Story Play's                                                 |
 | `modules/story-play/refusal.mapper.ts`                | Story Play itself, or a result of it, as its value or the refusal to throw                                                                       | The refusal's status                                                          |
-| `modules/story-play/event-stream.state.ts`            | One open event stream: paced by the socket, ended when its session no longer stands or the drain begins (API-25, API-38, API-39, API-65)         | What the events are                                                           |
+| `modules/story-play/event-stream.state.ts`            | One open event stream: paced by the socket, ended when its session no longer stands or the drain begins (API-25, API-38, API-39, API-65, API-99) | What the events are                                                           |
 | `modules/story-play/event-stream-drain.state.ts`      | `EventStreamDrain`: the signal that the drain has begun, for every open event stream (API-65)                                                    | Ending a stream (`modules/story-play/event-stream.state.ts`)                  |
 | `modules/story-play/event-stream-drain.module.ts`     | Its one instance for the whole application                                                                                                       | Anything else                                                                 |
 | `modules/dev-stories/dev-frames.state.ts`             | The frames of one developer stream: heartbeats, sources in arrival order, previews (API-40, API-103)                                             | Who may see them                                                              |
@@ -513,7 +513,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 - **API-65** **Limit:** a stop ends within the drain deadline.
   Open event streams end when it begins, without a payload.
   Work that still runs at the deadline is abandoned, its outcome left to the recovery of its owner, and the process exits nonzero. (for API-P12)
-- **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a participant's stream at its limit per process, or per user and story, the API answers `429` `rate_limited` before any byte of the stream. (for API-P4, API-P6)
+- **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a participant's stream at its limit per process, per user, or per user and story, the API answers `429` `rate_limited` before any byte of the stream. (for API-P4, API-P6)
 
 | Policy value                                                                                                                                                | Value                                       | Serves  |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------- |
@@ -526,6 +526,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts)                                                                                                                 | Headers 10 s, request 30 s, keep-alive 65 s | API-64  |
 | `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts)                                                                                | 20 s, within a grace period of 30 s         | API-65  |
 | `HEARTBEAT_MS` in [`dev-frames.state.ts`](src/modules/dev-stories/dev-frames.state.ts)                                                                      | 15 s                                        | API-103 |
+| `SESSION_CHECK_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): time between two looks at the session of an open stream      | 15 s                                        | API-99  |
 | `API_TRUSTED_PROXY_HOPS`                                                                                                                                    | 1 in release (the Gateway), else 0          | API-30  |
 
 ## Best effort
@@ -570,7 +571,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** a sign-in that fails at its last step ends on a page of raw text: when the database cannot be asked, when GitHub answers with something unexpected, and when the address is over its limit. The [product](../../docs/product/experience/first-contact.md#signing-in) brings the visitor back to where they were. [AuthN](../../packages/platform/authn/REQUIREMENTS.md#defects-to-fix) names further cases of its own. Decides: the tech lead, how. Waits: API-P4, API-88.
 - **Defect:** when Stripe does not answer a refresh, the API answers `200` with the old state, as if it had just been confirmed. It is a [defect of Billing](../../packages/commerce/billing/REQUIREMENTS.md#open-questions), whose view does not say it; the answer here follows. Waits: API-P4, API-97.
 - **Defect:** an old page can sign out whoever has signed in since. The page does not send its tag ([AW-29](../../packages/web/authn/REQUIREMENTS.md)) and AuthN does not ask for it ([AN-94](../../packages/platform/authn/REQUIREMENTS.md)). Both together are not enough: of a refusal by AuthN only the status is kept, so the page would read `409` `invalid_request` and stay open. Decides: the tech lead, how. Waits: API-P2, API-100.
-- **Defect:** one account can take every place for event streams. [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-198) allows two for one user and story and twenty in a process, but sets no limit for one user, so ten open stories of one account shut everybody else out. A page that was signed out keeps its place too, until the next notice. Decides: the tech lead, how. Waits: API-P6, API-99.
 - **Defect:** an encoded body is unpacked at three addresses, a sign-in, a sign-out and Stripe's webhook, where the other routes refuse it. Decides: the tech lead, how. Waits: API-12, API-77, API-98.
 
 ### Questions for the owner
