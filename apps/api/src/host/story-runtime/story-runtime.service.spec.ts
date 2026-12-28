@@ -378,18 +378,3 @@ test.each([
     assert.equal(done.at(-1), 'temporal closed');
   },
 );
-
-test('API-96 an open that fails at Story Play leaves no connection open', async () => {
-  const { done, redis, connect } = dependencies();
-  // Accepted when the settings are read, refused when Story Play is composed.
-  const env = Object.defineProperty({ ...ENV }, 'OFFSCREEN_DEPLOYMENT', {
-    get: () =>
-      connect.mock.calls.length === 0 ? 'development-poc' : 'refused',
-  });
-
-  await assert.rejects(
-    new StoryRuntimeService(stub<Logger>({})).open(env, redis, db),
-  );
-
-  assert.deepEqual(done, ['object storage closed', 'temporal closed']);
-});

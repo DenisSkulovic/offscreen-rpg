@@ -311,6 +311,39 @@ function sendAttempt(): void {
 }
 
 /**
+ * What the API writes of a report of a Redis connection (API-105), and the Worker (WRK-89). After
+ * them, undeclared: a key beside them, a word no report has, and the messages they replaced.
+ */
+function sendRedisReports(): void {
+  if (service === 'game-api') {
+    for (const connection of ['commands', 'story notices', 'previews']) {
+      log.warn({ report: marker }, `redis ${connection} connection`);
+    }
+    log.warn(
+      { report: `${marker}-extra-key`, undeclaredField: 'x' },
+      'redis commands connection',
+    );
+    log.warn('redis connection error');
+    return;
+  }
+  for (const connection of ['commands', 'previews']) {
+    for (const word of [
+      'unreachable',
+      'rejected',
+      'silent',
+      'lost',
+      'restored',
+    ]) {
+      log.error(`redis ${connection} connection ${word}`);
+    }
+  }
+  log.error({ undeclaredField: 'redis' }, 'redis commands connection lost');
+  log.error('redis commands connection flapping');
+  log.error('redis error');
+  log.error('redis connection error');
+}
+
+/**
  * A record whose resource carries a detected attribute, which the group removes (OBG-3). Built with
  * the SDK directly: the package never sends one.
  */
@@ -348,6 +381,7 @@ if (service === 'game-worker') {
 if (service === 'game-api' || service === 'game-worker') {
   sendCacheUse();
   sendStorageCall();
+  sendRedisReports();
 }
 sendRequest();
 await telemetry.shutdown();

@@ -497,7 +497,7 @@ test('WRK-2 WRK-35: a configuration refusal is printed locally and not logged', 
   assert.doesNotMatch(h.log.lines.join(''), /WORKER_ROLE/);
 });
 
-test('WRK-36: declared role messages keep their text and others become worker diagnostic', async () => {
+test('WRK-36 WRK-89: declared role messages keep their text and others become worker diagnostic', async () => {
   printed();
   const known = [
     'database connection error',
@@ -527,7 +527,10 @@ test('WRK-36: declared role messages keep their text and others become worker di
   });
   await h.run();
   assert.deepEqual(levelsAndMessages(h.log.records().slice(1, -1)), [
-    ...known.map((message) => ['error', message]),
+    ...known.map((message) => [
+      message.endsWith(' restored') ? 'info' : 'error',
+      message,
+    ]),
     ['error', 'worker diagnostic'],
   ]);
   assert.doesNotMatch(h.log.lines.join(''), /secret-/);

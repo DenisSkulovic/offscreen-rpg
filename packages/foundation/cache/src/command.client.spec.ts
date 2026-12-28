@@ -1,3 +1,4 @@
+import { ErrorReply, TimeoutError, TimeoutReadError } from 'redis';
 import { expect, test, vi } from 'vitest';
 
 import { CommandClient } from './command.client.js';
@@ -29,12 +30,26 @@ function watched({
     state.open = true;
     return Promise.resolve(client);
   });
+  /** The ping that proves life, and the options it was sent with. */
+  const answer = vi.fn((): Promise<string> => new Promise(() => undefined));
+  const options = vi.spyOn(client, 'withCommandOptions');
+  options.mockImplementation(() => client);
+  vi.spyOn(client, 'ping').mockImplementation(answer);
   const becomeReady = () => {
     state.ready = true;
     client.emit('ready');
   };
   const words = () => reporter.mock.calls.flat();
-  return { client, state, destroy, connect, becomeReady, words };
+  return {
+    client,
+    state,
+    destroy,
+    connect,
+    answer,
+    options,
+    becomeReady,
+    words,
+  };
 }
 
 test('CA-5 creating a client opens no connection', () => {
@@ -97,19 +112,20 @@ test('CA-9 an error of a ready or an ended connection reports nothing, and an ou
   expect(words()).toStrictEqual(['lost', 'restored']);
 });
 
-test('CA-47 CA-58 a ready connection with no answered ping for 30 s is given up and opened again, as silent', () => {
+test('CA-47 CA-58 every 10 s a ping is sent that may wait the whole idle limit of 30 s', async () => {
   vi.useFakeTimers();
-  const { destroy, connect, becomeReady, words } = watched();
+  const { answer, options, becomeReady } = watched();
   becomeReady();
 
-  vi.advanceTimersByTime(29_999);
-  const before = destroy.mock.calls.length;
-  vi.advanceTimersByTime(1);
+  await vi.advanceTimersByTimeAsync(9999);
+  const early = answer.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(1);
 
-  expect(before).toBe(0);
-  expect(destroy.mock.calls).toHaveLength(1);
-  expect(connect.mock.calls).toHaveLength(1);
-  expect(words()).toStrictEqual(['silent']);
+  expect(early).toBe(0);
+  expect(answer.mock.calls).toHaveLength(1);
+  expect(options.mock.calls).toStrictEqual([
+    [{ timeout: 30_000, rejectInFlight: true }],
+  ]);
 });
 
 test('CA-58 the two pings are 10 s apart, and the idle limit of the socket is 30 s', () => {
@@ -119,52 +135,97 @@ test('CA-58 the two pings are 10 s apart, and the idle limit of the socket is 30
   expect(client.options.socket?.socketTimeout).toBe(30_000);
 });
 
-test('CA-47 each answered ping starts the idle limit anew', () => {
-  vi.useFakeTimers();
-  const { client, destroy, becomeReady } = watched();
-  becomeReady();
-
-  vi.advanceTimersByTime(20_000);
-  client.emit('ping-interval', 'PONG');
-  vi.advanceTimersByTime(29_999);
-  const before = destroy.mock.calls.length;
-  vi.advanceTimersByTime(1);
-
-  expect(before).toBe(0);
-  expect(destroy.mock.calls).toHaveLength(1);
-});
-
-test.each(['reconnecting', 'end'])(
-  'CA-47 after %s no connection is left to be given up',
-  (event) => {
+test.each<{ when: string; error: Error }>([
+  { when: 'once sent', error: new TimeoutReadError(30_000) },
+  { when: 'before it is sent', error: new TimeoutError('waiting') },
+])(
+  'CA-47 a ping that gets no answer in time, $when, ends the connection and opens it again, as silent',
+  async ({ error }) => {
     vi.useFakeTimers();
-    const { client, destroy, connect, becomeReady } = watched();
+    const { answer, destroy, connect, becomeReady, words } = watched();
+    answer.mockRejectedValue(error);
     becomeReady();
 
-    client.emit(event);
-    vi.advanceTimersByTime(60_000);
+    await vi.advanceTimersByTimeAsync(10_000);
 
-    expect(destroy.mock.calls.length + connect.mock.calls.length).toBe(0);
+    expect(destroy.mock.calls).toHaveLength(1);
+    expect(connect.mock.calls).toHaveLength(1);
+    expect(words()).toStrictEqual(['silent']);
   },
 );
 
-test('CA-47 a connection given up once is left alone, also when its error arrives late', () => {
+test.each([
+  { answer: 'a reply', give: () => Promise.resolve('PONG') },
+  {
+    answer: 'a refusal',
+    give: () => Promise.reject(new ErrorReply('NOPERM')),
+  },
+  {
+    answer: 'no room for it',
+    give: () => Promise.reject(new Error('The queue is full')),
+  },
+])(
+  'CA-47 after $answer the connection stays, and the next ping follows',
+  async ({ give }) => {
+    vi.useFakeTimers();
+    const { answer, destroy, becomeReady } = watched();
+    answer.mockImplementation(give);
+    becomeReady();
+
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(answer.mock.calls).toHaveLength(2);
+    expect(destroy.mock.calls).toHaveLength(0);
+  },
+);
+
+test.each(['reconnecting', 'end'])(
+  'CA-47 after %s no ping is sent and nothing is given up',
+  async (event) => {
+    vi.useFakeTimers();
+    const { client, answer, destroy, becomeReady } = watched();
+    becomeReady();
+
+    client.emit(event);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(answer.mock.calls.length + destroy.mock.calls.length).toBe(0);
+  },
+);
+
+test('CA-47 a ping of a connection that was lost meanwhile ends nothing', async () => {
   vi.useFakeTimers();
-  const { client, destroy, becomeReady, words } = watched();
+  const { state, answer, destroy, becomeReady } = watched();
+  answer.mockImplementation(() => {
+    state.ready = false;
+    return Promise.reject(new TimeoutReadError(30_000));
+  });
   becomeReady();
 
-  vi.advanceTimersByTime(30_000);
+  await vi.advanceTimersByTimeAsync(60_000);
+
+  expect(answer.mock.calls).toHaveLength(1);
+  expect(destroy.mock.calls).toHaveLength(0);
+});
+
+test('CA-47 a connection given up once is left alone, also when its error arrives late', async () => {
+  vi.useFakeTimers();
+  const { client, answer, destroy, becomeReady, words } = watched();
+  answer.mockRejectedValue(new TimeoutReadError(30_000));
+  becomeReady();
+
+  await vi.advanceTimersByTimeAsync(10_000);
   client.emit('error', new Error('the old ping, rejected'));
-  vi.advanceTimersByTime(60_000);
+  await vi.advanceTimersByTimeAsync(60_000);
 
   expect(destroy.mock.calls).toHaveLength(1);
   expect(words()).toStrictEqual(['silent']);
 });
 
-test('CA-47 a reporter that ends the client has the last word: nothing opens it again', () => {
+test('CA-47 a reporter that ends the client has the last word: nothing opens it again', async () => {
   vi.useFakeTimers();
   let end = (): void => undefined;
-  const { client, state, becomeReady } = watched({
+  const { client, state, answer, becomeReady } = watched({
     report: (): undefined => {
       end();
     },
@@ -172,9 +233,10 @@ test('CA-47 a reporter that ends the client has the last word: nothing opens it 
   end = () => {
     client.destroy();
   };
+  answer.mockRejectedValue(new TimeoutReadError(30_000));
   becomeReady();
 
-  vi.advanceTimersByTime(30_000);
+  await vi.advanceTimersByTimeAsync(10_000);
 
   expect(state.open).toBe(false);
 });

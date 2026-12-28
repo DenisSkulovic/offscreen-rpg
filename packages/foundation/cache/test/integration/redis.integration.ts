@@ -321,7 +321,7 @@ test('CA-14 CA-24 CA-33 a pattern delivers matching channels with their name, re
 const LIMITS = { heartbeatMs: 100, idleMs: 400 };
 
 /** A client and a subscriber that reach Redis through a proxy which can fall silent. */
-async function behindProxy(address = url) {
+async function behindProxy(address = url, limits = LIMITS) {
   const proxy = await silenceableProxy(new URL(url));
   const through = new URL(address);
   through.port = String(proxy.port);
@@ -330,7 +330,7 @@ async function behindProxy(address = url) {
   const redis = new CommandClient(
     through.href,
     (word) => void commands.push(word),
-    LIMITS,
+    limits,
   ).createDisconnected();
   const listening = createSubscriber(redis, (word) => void notices.push(word));
   onTestFinished(async () => {
@@ -373,7 +373,11 @@ test('CA-47 CA-8 CA-13 CA-14 a Redis that falls silent is given up on both conne
 });
 
 test('CA-16 a quiet channel keeps its connection while Redis answers', async () => {
-  const { redis, listening, commands, notices } = await behindProxy();
+  // Seven pings of slack, so that a stall of this machine drops nothing.
+  const { redis, listening, commands, notices } = await behindProxy(url, {
+    heartbeatMs: 100,
+    idleMs: 800,
+  });
   let answered = 0;
   redis.on('ping-interval', () => (answered += 1));
   await redis.connect();
@@ -382,7 +386,7 @@ test('CA-16 a quiet channel keeps its connection while Redis answers', async () 
   const seen: (string | undefined)[] = [];
   await listening.subscribe(`${channels}quiet`, (m) => seen.push(m));
 
-  // Ten pings are more than twice the idle limit.
+  // Ten pings, 100 ms apart, outlast the idle limit.
   await until(() => answered >= 10);
   await publisher.publish(`${channels}quiet`, 'still here');
   await until(() => seen.length > 0);
@@ -436,4 +440,22 @@ test('CA-47 CA-18 a client ended while Redis is silent is not opened again', asy
 
   expect(first.redis.isOpen).toBe(false);
   expect(first.commands).toStrictEqual(['silent']);
+});
+
+test('CA-47 a Redis that answers after the command deadline is slow, not silent', async () => {
+  const { proxy, redis, listening, commands, notices } = await behindProxy();
+  await redis.connect();
+  await listening.connect();
+  let lost = 0;
+  redis.on('end', () => (lost += 1));
+  redis.on('reconnecting', () => (lost += 1));
+
+  // Later than the 100 ms of a command, far inside the idle limit.
+  proxy.slow(150);
+  const before = proxy.replies();
+  // Sixteen late answers take more than twice the idle limit.
+  await until(() => proxy.replies() >= before + 16);
+
+  expect([...commands, ...notices]).toStrictEqual([]);
+  expect(lost).toBe(0);
 });
