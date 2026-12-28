@@ -142,9 +142,9 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 ### Changing the Story Prompt before the story begins
 
-- **STY-74** A caller that holds the story's lock can save another Story Prompt in its own transaction, naming the revision it is based on; it becomes the next revision, with all else unchanged.
-  A text that a creation would refuse is refused. (not built)
+- **STY-74** A caller that holds the story's lock can save another Story Prompt in its own transaction, naming the revision it is based on; it becomes the next revision, with all else unchanged. (not built)
   Whether the actor may, and whether the story has begun, [Story Play](../story-play/REQUIREMENTS.md) has decided under that lock. (for STY-P1, STY-P5)
+- **STY-76** A Story Prompt that a creation would refuse is refused here as well, and nothing changes. (not built) (for STY-P3, STY-P10)
 - **STY-75** If the current revision already has exactly that Story Prompt, that revision is the answer, whichever one was named, and nothing changes; otherwise STY-32 applies.
   Without it, a change sent again after a lost answer would be told that it is out of date. (not built) (for STY-P2)
 
@@ -208,16 +208,16 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 Stories is these seven services, and an eighth when drafts are built ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because different consumers call them in different transactions: Story Play's launch creates a story inside its own transaction (`StoryCreationService`), its start asks about an earlier creation before anything is resolved (`RequestReceiptService`), admission captures settings while it holds the story (`AdmissionCaptureService`), every command and read checks membership (`MembershipService`) and reads or locks the story (`StoryReadingService`), and a settings save has a transaction of its own (`ConfigurationService`) and shares the choice of exact versions with creation (`ConfigurationChoiceService`).
 
-| Service                      | Responsible for                                                               | Statements                                                      | May call                                              | Not its job                   |
-| ---------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
-| `StoryCreationService`       | Creating a story, all or nothing                                              | STY-11 to STY-14                                                | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
-| `RequestReceiptService`      | Recognising a repeated request and returning its first result                 | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53, STY-73         | none                                                  | Writing a story or a revision |
-| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included           | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56, STY-74, STY-75 | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
-| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions                 | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45                   | none                                                  | Writing the revision          |
-| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                                 | STY-23                                                          | none                                                  | Choosing or changing settings |
-| `MembershipService`          | Who may administer, read or play                                              | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-70                | none                                                  | Invitations                   |
-| `StoryReadingService`        | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63, STY-65                            | none                                                  | Deciding who may read         |
-| `DraftService` (not built)   | Unfinished Story Prompts                                                      | STY-33, STY-34, STY-36, STY-37                                  | none                                                  | Started stories               |
+| Service                      | Responsible for                                                               | Statements                                                        | May call                                              | Not its job                   |
+| ---------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| `StoryCreationService`       | Creating a story, all or nothing                                              | STY-11 to STY-14                                                  | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
+| `RequestReceiptService`      | Recognising a repeated request and returning its first result                 | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53, STY-73           | none                                                  | Writing a story or a revision |
+| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included           | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56, STY-74 to STY-76 | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
+| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions                 | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45                     | none                                                  | Writing the revision          |
+| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                                 | STY-23                                                            | none                                                  | Choosing or changing settings |
+| `MembershipService`          | Who may administer, read or play                                              | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-70                  | none                                                  | Invitations                   |
+| `StoryReadingService`        | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63, STY-65                              | none                                                  | Deciding who may read         |
+| `DraftService` (not built)   | Unfinished Story Prompts                                                      | STY-33, STY-34, STY-36, STY-37                                    | none                                                  | Started stories               |
 
 Every other statement holds for the package as a whole.
 
