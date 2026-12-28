@@ -339,3 +339,7 @@ describe('Start status', () => {
     expect(reads).toBe(1);
   });
 });
+
+it.todo(
+  'STW-98 a start tells its setup as being written, failed with its retry, or ready',
+);
