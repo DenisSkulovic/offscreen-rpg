@@ -16,10 +16,8 @@ import {
   OTHERS,
   toNames,
   jobTable,
-  toCells,
-  toCode,
-  expectNone,
 } from './ci-table.ts';
+import { expectNone, toCells, toCode } from './requirement-table.ts';
 
 const workflowSchema = z.object({
   name: z.string(),
