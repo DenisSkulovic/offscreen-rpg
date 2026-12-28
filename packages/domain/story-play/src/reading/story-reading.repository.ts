@@ -39,7 +39,10 @@ export class StoryReadingRepository {
         ),
       )
       .where(
-        and(inArray(storyStep.storyId, [...storyIds]), eq(storyStep.base, 0)),
+        and(
+          inArray(storyStep.storyId, [...storyIds]),
+          eq(storyStep.kind, 'opening'),
+        ),
       )
       .orderBy(storyStep.storyId, desc(storyAttempt.number));
   }

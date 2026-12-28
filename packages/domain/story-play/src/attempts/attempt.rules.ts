@@ -100,6 +100,6 @@ export const describeUncommitted = (
     ? 'the publication outcome is unknown; publish again'
     : `publication not committed: ${kind}`;
 
-/** A step's stored kind: every step after the opening is a continuation. */
+/** A step's stored kind; any other value is the word of a choice, a continuation. */
 export const toStepKind = (kind: string): StepKind =>
-  kind === 'opening' ? 'opening' : 'continuation';
+  kind === 'setup' || kind === 'opening' ? kind : 'continuation';

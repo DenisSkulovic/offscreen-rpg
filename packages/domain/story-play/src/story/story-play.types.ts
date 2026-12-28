@@ -2,7 +2,9 @@ import type { RefusalCode } from '../schemas/refusals.schema.js';
 import type { Microusd } from '../schemas/shapes.schema.js';
 
 export type Mode = 'live' | 'scripted';
-export type StepKind = 'opening' | 'continuation';
+export type StepKind = 'setup' | 'opening' | 'continuation';
+/** The kinds that are admitted and written today; a setup step is neither yet. */
+export type WrittenStepKind = Exclude<StepKind, 'setup'>;
 
 export interface StepPolicy {
   readonly cap: Microusd;

@@ -5,7 +5,7 @@ import type {
   ExecutionPolicy,
   Mode,
   Refusal,
-  StepKind,
+  WrittenStepKind,
   StepPolicy,
 } from '../../story/story-play.types.js';
 
@@ -29,7 +29,7 @@ export interface AdmissionSettings {
 }
 
 export interface AdmissionRequest {
-  readonly kind: StepKind;
+  readonly kind: WrittenStepKind;
   readonly mode: Mode;
   /** The most the participant agreed to spend, as the client was last told it. */
   readonly maximum: string;
@@ -92,7 +92,7 @@ export function toUsageAllocation(
 
 /** Per mode and step kind: the route's cap and the package's work limits. */
 export function derivePolicy(routes: WriterRoutes): ExecutionPolicy {
-  const read = (mode: Mode, kind: StepKind): StepPolicy => ({
+  const read = (mode: Mode, kind: WrittenStepKind): StepPolicy => ({
     cap: routes[mode]?.capMicrousd[kind] ?? '0',
     ...STEP_LIMITS,
   });

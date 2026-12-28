@@ -4004,8 +4004,8 @@
         }
       },
       "indexes": {
-        "story_step_story_id_base_idx": {
-          "name": "story_step_story_id_base_idx",
+        "story_step_story_id_base_key": {
+          "name": "story_step_story_id_base_key",
           "columns": [
             {
               "expression": "story_id",

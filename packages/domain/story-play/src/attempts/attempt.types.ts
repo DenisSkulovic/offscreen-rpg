@@ -1,7 +1,7 @@
 import type { Tx } from '@offscreen/db';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
-import type { Mode, StepKind } from '../story/story-play.types.js';
+import type { Mode, WrittenStepKind } from '../story/story-play.types.js';
 import type {
   storyAttempt,
   storyStep,
@@ -72,7 +72,7 @@ export type Delivery = (
 /** An unfinished attempt's step and how it is paid for. */
 export interface AttemptDescription {
   readonly storyId: string;
-  readonly kind: StepKind;
+  readonly kind: WrittenStepKind;
   readonly mode: Mode;
 }
 

@@ -51,7 +51,9 @@ export class StepAdmissionRepository {
     const [step] = await tx
       .select()
       .from(storyStep)
-      .where(and(eq(storyStep.storyId, storyId), eq(storyStep.base, 0)));
+      .where(
+        and(eq(storyStep.storyId, storyId), eq(storyStep.kind, 'opening')),
+      );
     return step;
   }
 

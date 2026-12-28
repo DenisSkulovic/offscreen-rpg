@@ -11,7 +11,7 @@ import type {
   Actor,
   Mode,
   Result,
-  StepKind,
+  WrittenStepKind,
 } from '../../story/story-play.types.js';
 import type { TurnRecordService } from '@offscreen/agents/persistence';
 import {
@@ -55,7 +55,7 @@ interface NewAttempt {
   readonly stepId: string;
   /** 1 for a new step, one more for each retry of it. */
   readonly number: number;
-  readonly kind: StepKind;
+  readonly kind: WrittenStepKind;
   readonly mode: Mode;
 }
 
@@ -186,7 +186,7 @@ export class StepAdmissionService {
     return { attemptId: newAttemptId, replayed: false };
   }
 
-  readMaximum(kind: StepKind, mode: Mode): string {
+  readMaximum(kind: WrittenStepKind, mode: Mode): string {
     return this.settings.policy[kind][mode].cap;
   }
 
