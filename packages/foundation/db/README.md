@@ -27,9 +27,13 @@ The migration lock is free once the server has ended the run's session. After a 
 
 `createTestDatabase()` copies a migrated template on the server of `scripts/test-services.sh`, in tens of milliseconds. The first call on a server creates the two roles and, for each content of the history, the template, under one advisory lock. A finished template accepts no connections, which is also its mark. Templates and roles stay until the server goes: never drop them from a test.
 
-## Drizzle transaction patch
+## Errors
 
-`patches/drizzle-orm@0.45.2.patch` (pnpm `patchedDependencies`, CJS and ESM) corrects only the top-level `NodePgSession.transaction`: a pooled connection is reused only after an acknowledged BEGIN and COMMIT or ROLLBACK with no client error, otherwise it is destroyed; a `ROLLBACK` answer to COMMIT rejects with `TransactionRollbackError`; the callback's original error is never masked. Drizzle 0.45.3 and 0.45.4 ship an identical `session.cjs`, so there is no upstream fix to take instead. [src/connection/database.client.spec.ts](src/connection/database.client.spec.ts) fails if the patch is lost. Drop the patch when upstream fixes the seam.
+The pool's connections and the migration's connection are a `CleaningClient`, pg's client whose failed query gives an error without the server's or the driver's words; [statement-error.rules.ts](src/connection/statement-error.rules.ts) says what stays. The patch below keeps the parameters out of Drizzle's own error.
+
+## Drizzle patch
+
+`patches/drizzle-orm@0.45.2.patch` (pnpm `patchedDependencies`, CJS and ESM) corrects only the top-level `NodePgSession.transaction`: a pooled connection is reused only after an acknowledged BEGIN and COMMIT or ROLLBACK with no client error, otherwise it is destroyed; a `ROLLBACK` answer to COMMIT rejects with `TransactionRollbackError`; the callback's original error is never masked. Drizzle 0.45.3 and 0.45.4 ship an identical `session.cjs`, so there is no upstream fix to take instead. [src/connection/database.client.spec.ts](src/connection/database.client.spec.ts) fails if the patch is lost. The same patch keeps every parameter out of `DrizzleQueryError` ([patches](../../../patches/README.md)). Drop the patch when upstream fixes both.
 
 ## Migration artifacts
 

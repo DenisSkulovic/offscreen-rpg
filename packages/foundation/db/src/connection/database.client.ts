@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import type { QueryConfig } from 'pg';
+import { CleaningClient } from './cleaning.client.js';
 import type { DatabaseConfig } from './database-config.schema.js';
 
 export type Database = DatabaseClient;
@@ -31,7 +32,7 @@ export class DatabaseClient {
     config: DatabaseConfig,
     onBackgroundError: (error: Error) => void,
   ) {
-    const pool = new Pool(config);
+    const pool = new Pool({ ...config, Client: CleaningClient });
     // Required: an unhandled 'error' on an idle client would crash the process.
     pool.on('error', (error) => {
       try {
