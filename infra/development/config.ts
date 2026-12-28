@@ -4,6 +4,7 @@
 // config/, one file for each subject.
 import process from 'node:process';
 import { setupHost, initializeHostIdentity, ready } from './config/host.ts';
+import { identityAbsent } from './host-identity.ts';
 import { isServiceRequest, setupService } from './config/services.ts';
 import { playConfigured } from './config/play-files.ts';
 import { setupPlay } from './config/play.ts';
@@ -55,9 +56,14 @@ const COMMANDS: Readonly<
       : `Created story play configuration for ${setupPlay(root, args[0])}.\n`;
   },
   'host-identity'(root, args) {
-    return args.length === 0
-      ? `Initialized host identity for project ${initializeHostIdentity(root)}.\n`
-      : undefined;
+    if (args.length !== 0) {
+      return undefined;
+    }
+    const renews = !identityAbsent(root);
+    const project = initializeHostIdentity(root);
+    return renews
+      ? `Replaced the expired certificate of project ${project}. Restart pnpm dev if it runs.\n`
+      : `Initialized host identity for project ${project}.\n`;
   },
   async ready(root, args) {
     if (args.length !== 0) {

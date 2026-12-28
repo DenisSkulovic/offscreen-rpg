@@ -11,6 +11,7 @@ import {
   writeSync,
 } from 'node:fs';
 import type { Stats } from 'node:fs';
+import { relative } from 'node:path';
 import process from 'node:process';
 import { codeOf } from '../errors.ts';
 
@@ -69,10 +70,16 @@ export function ownDirectory(path: string, label: string): Stats {
   return stat;
 }
 
+/** The command that gives a file or folder its rights, as seen from where this command runs. */
+export const chmodAdvice = (path: string, mode: string): string =>
+  `run: chmod ${mode} ${relative(process.cwd(), path)}`;
+
 /** Requires a real directory of this user that nobody else can open. */
 export function privateDirectory(path: string, label: string): void {
   if ((ownDirectory(path, label).mode & 0o077) !== 0) {
-    throw new Error(`${label} must not be accessible by group or others`);
+    throw new Error(
+      `${label} must not be accessible by group or others; ${chmodAdvice(path, '700')}`,
+    );
   }
 }
 
@@ -87,8 +94,15 @@ export function readPrivateFile(path: string, label: string): string {
       path,
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
     );
-  } catch {
-    throw new Error(`${label} must be a readable regular file`);
+  } catch (error) {
+    const code = codeOf(error);
+    if (code === 'ENOENT') {
+      throw new Error(`${label} is missing`, { cause: error });
+    }
+    const advice = code === 'EACCES' ? `; ${chmodAdvice(path, '600')}` : '';
+    throw new Error(`${label} must be a readable regular file${advice}`, {
+      cause: error,
+    });
   }
   try {
     const stat = fstatSync(fd);
@@ -99,10 +113,14 @@ export function readPrivateFile(path: string, label: string): string {
       throw new Error(`${label} must be owned by this user`);
     }
     if ((stat.mode & 0o077) !== 0) {
-      throw new Error(`${label} must not be readable by group or others`);
+      throw new Error(
+        `${label} must not be readable by group or others; ${chmodAdvice(path, '600')}`,
+      );
     }
     if ((stat.mode & 0o777) !== 0o600 && (stat.mode & 0o777) !== 0o400) {
-      throw new Error(`${label} must have mode 0600 or 0400`);
+      throw new Error(
+        `${label} must have mode 0600 or 0400; ${chmodAdvice(path, '600')}`,
+      );
     }
     if (stat.size > MAX_PRIVATE_FILE_BYTES) {
       throw new Error(`${label} is too large`);

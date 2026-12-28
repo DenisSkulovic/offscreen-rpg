@@ -29,14 +29,18 @@ function parseLiteral(text: string, label: string): Record<string, string> {
     throw new Error(`${label} must be literal KEY=value lines`);
   }
   const values: Record<string, string> = {};
-  for (const line of text.slice(0, -1).split('\n')) {
+  // A line is named by its number: what stands on a faulty one may be a secret.
+  for (const [index, line] of text.slice(0, -1).split('\n').entries()) {
+    const number = String(index + 1);
     const [, key, value] =
       /^([A-Z][A-Z0-9_]*)=([^\s"'`$#\\]*)$/.exec(line) ?? [];
     if (key === undefined || value === undefined) {
-      throw new Error(`${label} must be literal KEY=value lines`);
+      throw new Error(
+        `${label} must be literal KEY=value lines; line ${number} is not`,
+      );
     }
     if (Object.hasOwn(values, key)) {
-      throw new Error(`${label} must not repeat a key`);
+      throw new Error(`${label} must not repeat a key; line ${number} does`);
     }
     values[key] = value;
   }
@@ -44,19 +48,30 @@ function parseLiteral(text: string, label: string): Record<string, string> {
 }
 
 /** Every required key, and each group of optional ones whole or not at all; nothing else. */
-function hasExactly<K extends string>(
+function assertExactly<K extends string>(
   values: Readonly<Record<string, string>>,
   required: readonly K[],
   optional: readonly (readonly string[])[],
-): values is FileValues<K> {
-  const groups = optional.filter((group) =>
-    group.every((key) => Object.hasOwn(values, key)),
-  );
-  const allowed = new Set<string>([...required, ...groups.flat()]);
-  return (
-    required.every((key) => Object.hasOwn(values, key)) &&
-    Object.keys(values).every((key) => allowed.has(key))
-  );
+  label: string,
+): asserts values is FileValues<K> {
+  const refusal = `${label} must contain exactly the expected keys`;
+  const missing = required.filter((key) => !Object.hasOwn(values, key));
+  if (missing.length > 0) {
+    throw new Error(`${refusal}; ${missing.join(', ')} is missing`);
+  }
+  const partial = optional.find((group) => {
+    const found = group.filter((key) => Object.hasOwn(values, key)).length;
+    return found > 0 && found < group.length;
+  });
+  if (partial) {
+    throw new Error(`${refusal}; ${partial.join(', ')} go all or none`);
+  }
+  const allowed = new Set<string>([...required, ...optional.flat()]);
+  // A file has no empty line, so a key's place is its line. The name itself may be a pasted secret.
+  const extra = Object.keys(values).findIndex((key) => !allowed.has(key));
+  if (extra >= 0) {
+    throw new Error(`${refusal}; line ${String(extra + 1)} is not one of them`);
+  }
 }
 
 /** The checkout itself is a real directory of this user. */
@@ -82,10 +97,11 @@ export function readPrivateNamed<K extends string>(
   optional: readonly (readonly string[])[] = [],
 ): FileValues<K> {
   assertOwnRoot(root);
-  const values = parseLiteral(readPrivateFile(join(root, name), name), name);
-  if (!hasExactly(values, required, optional)) {
-    throw new Error(`${name} must contain exactly the expected keys`);
-  }
+  const values: Readonly<Record<string, string>> = parseLiteral(
+    readPrivateFile(join(root, name), name),
+    name,
+  );
+  assertExactly(values, required, optional, name);
   for (const [key, value] of Object.entries<string>(values)) {
     if (value === '' && !EMPTY_ALLOWED.has(key)) {
       throw new Error(`${name}: ${key} must not be empty`);

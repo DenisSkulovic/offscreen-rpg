@@ -1,10 +1,17 @@
 // Checkout-local native host identity: one self-signed loopback certificate for the development API,
-// and derived emission paths. Node built-ins and the system `openssl` only; knows nothing about Docker,
-// frameworks or product code. Error messages never carry file contents, OpenSSL output or caller input.
+// its renewal once expired, and derived emission paths. Node built-ins and the system `openssl` only; knows
+// nothing about Docker, frameworks or product code. Error messages never carry file contents, OpenSSL output or caller input.
 import { X509Certificate, createPrivateKey } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import {
@@ -29,6 +36,7 @@ interface IdentityPaths {
 export interface IdentityOptions {
   /** The program that makes the certificate. */
   readonly openssl?: string;
+  readonly now?: number;
 }
 
 export function identityPaths(root: string): IdentityPaths {
@@ -49,8 +57,8 @@ export function identityAbsent(root: string): boolean {
 }
 
 /**
- * Create the identity exclusively. Never adopts, rotates or replaces; on failure the partial private
- * files stay in place and any later setup refuses because the directory exists.
+ * Create the identity exclusively. Never adopts or replaces (see renewIdentity); on failure the partial
+ * private files stay in place and any later setup refuses because the directory exists.
  */
 export function setupIdentity(
   root: string,
@@ -135,12 +143,8 @@ function makeCertificate(
   }
 }
 
-/** The one leaf in the text, made for this project and valid at `now`. */
-function readLeaf(
-  certPem: string,
-  project: string,
-  now: number,
-): X509Certificate {
+/** The one leaf in the text, made for this project and signed by itself, whatever its dates. */
+function readOwnLeaf(certPem: string, project: string): X509Certificate {
   const blocks = certPem.match(/-----BEGIN [A-Z ]+-----/g) ?? [];
   if (blocks.length !== 1 || blocks[0] !== '-----BEGIN CERTIFICATE-----') {
     throw new Error('host certificate must be exactly one PEM leaf');
@@ -154,13 +158,21 @@ function readLeaf(
   if (!isOwnLeaf(cert, project)) {
     throw new Error('host certificate does not match this checkout identity');
   }
-  if (now < Date.parse(cert.validFrom) || now > Date.parse(cert.validTo)) {
-    throw new Error('host certificate is not currently valid');
-  }
   if (!cert.verify(cert.publicKey)) {
     throw new Error('host certificate is not validly self-signed');
   }
   return cert;
+}
+
+const hasExpired = (cert: X509Certificate, now: number): boolean =>
+  now > Date.parse(cert.validTo);
+
+function assertStarted(cert: X509Certificate, now: number): void {
+  if (now < Date.parse(cert.validFrom)) {
+    throw new Error(
+      "the API's certificate is not valid yet; check this computer's clock",
+    );
+  }
 }
 
 /** Node leaves the usage out for a certificate that states none, which its types do not say. */
@@ -181,6 +193,14 @@ function isOwnLeaf(cert: X509Certificate, project: string): boolean {
   );
 }
 
+/** The folder that Web trusts beside the certificate holds nothing. */
+function assertEmptyTrust({ trust }: IdentityPaths): void {
+  privateDirectory(trust, 'host trust directory');
+  if (readdirSync(trust).length !== 0) {
+    throw new Error('host trust directory must be empty');
+  }
+}
+
 /**
  * Validate the existing identity. `key: true` (API only) also reads the private key and proves it matches
  * the leaf; Web validation never opens the key.
@@ -193,26 +213,74 @@ export function validateIdentity(
   const paths = identityPaths(root);
   privateDirectory(paths.runtime, RUNTIME_DIR);
   privateDirectory(paths.dir, 'host identity directory');
-  privateDirectory(paths.trust, 'host trust directory');
-  if (readdirSync(paths.trust).length !== 0) {
-    throw new Error('host trust directory must be empty');
-  }
+  assertEmptyTrust(paths);
   const certPem = readPrivateFile(paths.cert, 'host certificate');
-  const cert = readLeaf(certPem, project, now);
+  const cert = readOwnLeaf(certPem, project);
+  assertStarted(cert, now);
+  if (hasExpired(cert, now)) {
+    throw new Error(
+      "the API's certificate has expired; run: bash scripts/dev.sh host-identity, then start pnpm dev again",
+    );
+  }
   if (key) {
     assertKeyOf(cert, readPrivateFile(paths.key, 'host private key'));
   }
   return { ...paths, certPem };
 }
 
-function assertKeyOf(cert: X509Certificate, keyPem: string): void {
-  let privateKey: KeyObject;
+function readKey(keyPem: string): KeyObject {
   try {
-    privateKey = createPrivateKey(keyPem);
+    return createPrivateKey(keyPem);
   } catch {
     throw new Error('host private key is malformed');
   }
-  if (!cert.checkPrivateKey(privateKey)) {
+}
+
+/**
+ * Replace the certificate and key of an identity of this project whose certificate has expired. Anything
+ * else is refused and left as it is. The key is put in place first: a run that stops between the two
+ * leaves an expired certificate, which the next run replaces.
+ */
+export function renewIdentity(
+  root: string,
+  project: string,
+  { openssl = 'openssl', now = Date.now() }: IdentityOptions = {},
+): void {
+  const paths = identityPaths(root);
+  privateDirectory(paths.runtime, RUNTIME_DIR);
+  privateDirectory(paths.dir, 'host identity directory');
+  assertEmptyTrust(paths);
+  const cert = readOwnLeaf(
+    readPrivateFile(paths.cert, 'host certificate'),
+    project,
+  );
+  assertStarted(cert, now);
+  if (!hasExpired(cert, now)) {
+    throw new Error(
+      'host identity already exists and its certificate has not expired; it is kept',
+    );
+  }
+  // Not compared with the certificate: a renewal that stopped half way left a newer one.
+  readKey(readPrivateFile(paths.key, 'host private key'));
+  const made = mkdtempSync(join(paths.runtime, 'host-tls-new-'));
+  try {
+    const next = {
+      ...paths,
+      cert: join(made, 'cert.pem'),
+      key: join(made, 'key.pem'),
+    };
+    makeCertificate(openssl, project, next);
+    chmodSync(next.key, 0o600);
+    chmodSync(next.cert, 0o600);
+    renameSync(next.key, paths.key);
+    renameSync(next.cert, paths.cert);
+  } finally {
+    rmSync(made, { recursive: true, force: true });
+  }
+}
+
+function assertKeyOf(cert: X509Certificate, keyPem: string): void {
+  if (!cert.checkPrivateKey(readKey(keyPem))) {
     throw new Error('host private key does not match the certificate');
   }
 }

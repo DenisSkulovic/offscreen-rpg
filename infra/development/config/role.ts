@@ -120,14 +120,16 @@ function validateWeb(values: RoleValues<'web'>, { web, api }: Compose): void {
 }
 
 function validatePostgres(values: RoleValues<'postgres'>): void {
-  const passwords = Object.values<string>(values);
-  if (
-    new Set(passwords).size !== 3 ||
-    !passwords.every((value) => SECRET.test(value))
-  ) {
+  const name = ROLE_FILES.postgres;
+  const entries = Object.entries<string>(values);
+  const [malformed] = entries.find(([, value]) => !SECRET.test(value)) ?? [];
+  if (malformed !== undefined) {
     throw new Error(
-      '.env.postgres needs three distinct generated base64url passwords',
+      `${name}: ${malformed} is not a generated base64url password`,
     );
+  }
+  if (new Set(entries.map(([, value]) => value)).size !== 3) {
+    throw new Error(`${name} needs three distinct generated passwords`);
   }
 }
 
