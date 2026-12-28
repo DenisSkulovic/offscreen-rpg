@@ -76,6 +76,19 @@ describe('the setup', () => {
     await assert.rejects(insertSetup(storyId, 1), /story_setup_pkey/);
   });
 
+  it('SP-376 the database refuses a passage on a setup step', async () => {
+    const storyId = await startStory();
+    await setupStep(storyId, 1);
+
+    await assert.rejects(
+      h.exec(
+        `update story_step set published_passage = 1
+        where story_id = $1 and kind = 'setup'`,
+        [storyId],
+      ),
+      /story_step_setup_passage_check/,
+    );
+  });
   it('SP-376 the database numbers setup steps alone, from 1, before every passage', async () => {
     const storyId = await startStory();
     for (const [step, constraint] of [

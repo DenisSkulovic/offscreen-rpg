@@ -132,7 +132,7 @@ async function startAgain(
       },
       {
         statement: 'from "story_step" where ("story_step"."story_id" = $1',
-        values: [STORY, 'opening'],
+        values: [STORY, 0, 'opening'],
         answer: storedRows(stepExists ? [rowOf(storyStep, { id: STEP })] : []),
         optional: true,
       },
