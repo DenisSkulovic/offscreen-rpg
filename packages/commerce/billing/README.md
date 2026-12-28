@@ -10,11 +10,12 @@
 startCheckout ─► billing_operation (key + exact request, committed) ─► Stripe create ─► operation open, URL
 Stripe webhook ─► receiveEvent: verify signature on raw bytes ─► billing_event (committed) ─► 200
                └► processEvent: claim ─► re-read object from Stripe ─► billing_subscription / billing_invoice
-refreshAccount / reconcileBilling ─► list the Customer's subscriptions from Stripe ─► same projection
+refreshAccount ─► list the Customer's subscriptions from Stripe ─► same projection
+reconcileBilling ─► list the events Stripe could not deliver ─► billing_event ─► processEvent
 readBilling ─► projection only
 ```
 
-- **Idempotency.** Every create that can lose its response (Customer, Checkout Session) is a `billing_operation` row whose key, `storyhand-billing-<operation id>`, and exact request are committed before the first send. A retry replays both. A Customer operation is replayed for 23 hours (Stripe keeps keys at least 24); after that Billing searches Stripe for the Customer by `storyhand_user_id`. A checkout operation is replayed for 25 minutes, then abandoned. Stripe saves a server error (`api_error`) under the key like any result, so replaying it is pointless: a checkout is abandoned at once and a Customer is searched for, with "not found" trusted only 5 minutes later because search lags. Only `startCheckout` starts a Customer operation; the sweep may send a pending one again.
+- **Idempotency.** Every create that can lose its response (Customer, Checkout Session) is a `billing_operation` row whose key, `storyhand-billing-<operation id>`, and exact request are committed before the first send. A retry replays both. A Customer operation is replayed for 23 hours (Stripe keeps keys at least 24); after that Billing searches Stripe for the Customer by `storyhand_user_id`. A checkout operation is replayed for 25 minutes, then abandoned. Stripe saves a server error (`api_error`) under the key like any result, so replaying it is pointless: a checkout is abandoned at once and a Customer is searched for, with "not found" trusted only 5 minutes later because search lags. Only `startCheckout` starts a Customer operation or sends a pending one again.
 - **One in flight.** A partial unique index allows one pending or open operation per account and kind, and an advisory lock per account serializes their creation, so concurrent submits share one key and one session.
 - **Ordering.** A projection write carries a ticket from `billing_sync_ticket`, taken before its Stripe read, and never replaces a row with a higher ticket.
 - **No Stripe call inside a transaction.** Each step commits the intent, calls Stripe, then commits the outcome.
@@ -51,14 +52,14 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
    STRIPE_MEMBERSHIP_PRICE_ID=price_…
    ```
 
-   A restricted `rk_test_…` key works too; it needs to read Prices, or members at an earlier Price are not brought up to date. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
+   A restricted `rk_test_…` key works too; it needs to read Prices, or members at an earlier Price are not brought up to date, and events, or the repair finds nothing. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
 
 5. **Subscribe.** Open `/account/billing`, choose **Subscribe**, pay with `4242 4242 4242 4242`. Back on the page it shows "Confirming…", then active. The output of `pnpm dev` shows `checkout.session.completed`, `customer.subscription.created` and `invoice.paid` answered `200`.
 6. **Failure cases.**
    - A card that attaches and then declines, `4000 0000 0000 0341`: Checkout says the card was declined and stays open; the page says a checkout is in progress, and **Subscribe** returns to the same one, where another card pays.
    - Manage membership, then cancel in the Portal: the page shows when it ends; after "cancel immediately" it shows ended and offers Subscribe again.
    - Renewal failure: needs a [test clock](https://docs.stripe.com/billing/testing/test-clocks), which Stripe only accepts when a Customer is created. Create a clock and a Customer on it with the metadata `storyhand_user_id`, insert its row into `billing_customer` before the first **Subscribe**, pay, attach `pm_card_chargeCustomerFail` to the Customer, make the payment method that returns the subscription's default and advance the clock two hours past the period: `past_due`, and the page says it needs attention.
-7. **Replays and missed events.** `stripe events resend <evt_…>` must change nothing visible. Stop `pnpm dev`, cancel in the Portal, start it again: the page stays stale until `pnpm --filter @offscreen/billing reconcile` runs (with `DATABASE_URL` and the three settings) or the page is opened with `?checkout=returned`.
+7. **Replays and missed events.** `stripe events resend <evt_…>` must change nothing visible. `pnpm --filter @offscreen/billing reconcile` (with `DATABASE_URL`, `STRIPE_SECRET_KEY` and `STRIPE_MEMBERSHIP_PRICE_ID`) takes what Stripe lists as not delivered to a webhook endpoint. Whether that includes what `stripe listen` missed while `pnpm dev` was stopped is not verified; opening the page with `?checkout=returned` reads the membership from Stripe either way.
 8. **Signature.** `curl -k -X POST https://127.0.0.1:<api-port>/api/billing/webhook -H 'content-type: application/json' -d '{}'` answers `400 invalid_signature`.
 
 ## Known gaps
@@ -66,10 +67,11 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
 Production hardening, in rough priority order:
 
 - **`reconcile` has not run on a cluster yet.** The release definition runs it every 5 minutes where billing is on ([WL-22](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)); in development it is run by hand.
-- **The repair is slow for many customers and long outages.** One run reads the 25 Customers synced longest ago, so an event Stripe never delivered is made good within minutes for the first few hundred members and within hours for thousands. An event is given up after ten attempts, about 50 minutes of a Stripe outage; the Customer's turn in the sweep then corrects the membership. A run stopped at its time limit prints no report.
-- **The repair receives the webhook secret without using it,** because the settings are read as one set (BIL-1).
+- **The repair works off a long backlog slowly.** It takes one event at a time and starts none 3 minutes after it began, so thousands of missed messages need several runs. It reads at most what Stripe lists in 2 minutes, from the newest: of a longer list the oldest are not reached, and the report says `cut_off`.
+- **An event given up is not tried again.** After 900 attempts, about three days of failing Stripe reads at one try in each run of the repair, only a later event, or asking Stripe for the account when the person comes back from its pages or subscribes, corrects the membership. The same holds for a message that was confirmed and then lost in a database restore.
 - **No operator view or alert** for events ending `failed`, `owner_mismatch` or `unmapped_customer`, operations stuck pending, or a second live subscription on one Customer.
 - **Events are processed in the API process after the response.** A crash in between leaves them to the sweep; a Worker consumer would take this load off the API.
+- **The index `billing_operation_state_idx` has no reader** since the repair no longer goes through operations.
 - **Stripe rate limits** (lower in test mode) are not budgeted; `refreshAccount` is bounded only by the route rate limit and a 10-second quiet period.
 - **A reused checkout URL is not re-checked** while more than a minute of its hour remains; if that session completed but its events were lost and the subscription was then cancelled, the person reaches a finished session until it expires.
 - **Webhook endpoint configuration** (the event types sent, secret rotation with two secrets) is manual.

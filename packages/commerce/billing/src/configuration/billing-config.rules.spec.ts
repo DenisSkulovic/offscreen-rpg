@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { findBillingConfig } from './billing-config.rules.js';
+import { findBillingConfig, findRepairConfig } from './billing-config.rules.js';
 
 const VALID = {
   STRIPE_SECRET_KEY: 'sk_test_51abc',
@@ -10,6 +10,11 @@ const EMPTY = {
   STRIPE_SECRET_KEY: '',
   STRIPE_WEBHOOK_SECRET: '',
   STRIPE_MEMBERSHIP_PRICE_ID: '',
+};
+
+const REPAIR = {
+  STRIPE_SECRET_KEY: 'sk_test_51abc',
+  STRIPE_MEMBERSHIP_PRICE_ID: 'price_1abc',
 };
 
 test.each([
@@ -101,4 +106,44 @@ test('BIL-39 BIL-40 BIL-149 a Price that is not a Price ID is refused by its set
   expect(() => findBillingConfig(env)).toThrow(
     /^(?!.*prod_1).*STRIPE_MEMBERSHIP_PRICE_ID/,
   );
+});
+
+test.each([
+  { given: 'no webhook secret', env: REPAIR },
+  {
+    given: 'a webhook secret that is none',
+    env: { ...REPAIR, STRIPE_WEBHOOK_SECRET: 'nonsense' },
+  },
+])(
+  'BIL-166 the repair is configured with $given, and takes none',
+  ({ env }) => {
+    const config = findRepairConfig(env);
+
+    expect(Object.keys(config ?? {})).toStrictEqual(['secretKey', 'offer']);
+  },
+);
+
+test('BIL-166 the repair is not configured while neither of its two settings is set', () => {
+  const config = findRepairConfig({ STRIPE_WEBHOOK_SECRET: 'whsec_abc' });
+
+  expect(config).toBeUndefined();
+});
+
+test.each([
+  {
+    env: { STRIPE_SECRET_KEY: 'sk_test_51abc' },
+    message: 'Billing settings missing: STRIPE_MEMBERSHIP_PRICE_ID',
+  },
+  {
+    env: { STRIPE_MEMBERSHIP_PRICE_ID: 'price_1abc' },
+    message: 'Billing settings missing: STRIPE_SECRET_KEY',
+  },
+  {
+    env: { ...REPAIR, STRIPE_SECRET_KEY: 'sk_live_51abc' },
+    message: 'STRIPE_SECRET_KEY is not a Stripe test-mode key',
+  },
+])('BIL-166 the repair is refused: $message', ({ env, message }) => {
+  const read = () => findRepairConfig(env);
+
+  expect(read).toThrow(new Error(message));
 });
