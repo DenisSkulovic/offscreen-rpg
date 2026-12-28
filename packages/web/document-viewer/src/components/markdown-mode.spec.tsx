@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { expectNothingLoaded, watchLoading } from '../../test/fixtures/loading';
 import { type HeadingLevel, MarkdownBody } from './markdown-mode';
@@ -42,20 +43,100 @@ describe('untrusted content', () => {
   });
 });
 
+// Hostile Markdown, each with a piece of it that must be readable on the page.
+const HOSTILE: readonly (readonly [
+  name: string,
+  body: string,
+  shown: string,
+])[] = [
+  ['a script', '<script>alert(1)</script>', '<script>alert(1)</script>'],
+  [
+    'an image with a handler',
+    '<img src="https://evil.example/x" onerror="alert(1)">',
+    'onerror="alert(1)"',
+  ],
+  [
+    'a frame',
+    '<iframe src="https://evil.example/"></iframe>',
+    '<iframe src="https://evil.example/">',
+  ],
+  ['a drawing', '<svg onload="alert(1)"><use href="#x"/></svg>', '<svg'],
+  [
+    'a style attribute',
+    'A <b style="position:fixed">bold</b> word',
+    '<b style="position:fixed">',
+  ],
+  [
+    'a script address',
+    '<a href="javascript:alert(1)">open</a>',
+    'href="javascript:alert(1)"',
+  ],
+  ['an unclosed tag', '<div onclick="x()"\nstill open', '<div onclick="x()"'],
+  [
+    'markup inside a link text',
+    '[<img src=x onerror=alert(1)>](https://example.com/)',
+    '<img src=x onerror=alert(1)>',
+  ],
+  ['a comment', '<!-- <script>alert(1)</script> -->', '<!--'],
+  ['markup in a list', '- <script>alert(1)</script>', '<script>'],
+  [
+    'markup in a line like a table row',
+    '| <script>alert(1)</script> | x |',
+    '<script>',
+  ],
+];
+
+/** Elements and attributes that only the raw HTML above asks for. */
+const FORBIDDEN =
+  'script, img, iframe, svg, use, b, [onerror], [onload], [onclick], [style], [src], a[href^="javascript"]';
+
+describe('hostile raw HTML', () => {
+  it.each(HOSTILE)(
+    'DV-1 DV-18 %s is shown as text and becomes nothing else',
+    (...[, body, shown]) => {
+      const { container } = view(body);
+      expect(container.textContent).toContain(shown);
+      expect(container.querySelector(FORBIDDEN)).toBeNull();
+      expectNothingLoaded();
+    },
+  );
+
+  it.each(HOSTILE)(
+    'DV-1 DV-18 %s is text in the server HTML too',
+    (...[, body, shown]) => {
+      const page = document.createElement('template');
+      page.innerHTML = renderToStaticMarkup(
+        <MarkdownBody body={body} headingLevel={1} />,
+      );
+      expect(page.content.textContent).toContain(shown);
+      expect(page.content.querySelector(FORBIDDEN)).toBeNull();
+    },
+  );
+});
+
 describe('reading', () => {
-  it.fails('DV-18 words that look like raw HTML are shown as text', () => {
-    view('The door to <The Tower> opens.');
-    expect(
-      screen.getByText('The door to <The Tower> opens.'),
-    ).toBeInTheDocument();
+  it.each([
+    'The door to <The Tower> opens.',
+    '<The Tower> stands alone.',
+    '<The Tower>',
+    'She wrote <!-- not yet --> and left.',
+  ])('DV-18 words that look like raw HTML are shown as text: %s', (body) => {
+    view(body);
+    expect(screen.getByText(body)).toBeInTheDocument();
   });
 
-  it.fails.each([
+  it.each([
     ['paragraph', 'قلعة'],
     ['heading', '# قلعة'],
     ['list item', '- قلعة'],
   ])('DV-19 a %s has its own direction', (...[, body]) => {
     view(body);
+    expect(screen.getByText('قلعة')).toHaveAttribute('dir', 'auto');
+  });
+
+  it('DV-19 each line of a code block has its own direction', () => {
+    view('```\nfirst\nقلعة\n```');
+    expect(screen.getByText('first')).toHaveAttribute('dir', 'auto');
     expect(screen.getByText('قلعة')).toHaveAttribute('dir', 'auto');
   });
 

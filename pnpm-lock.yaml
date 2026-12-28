@@ -1682,6 +1682,9 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
+      '@offscreen/document-viewer':
+        specifier: workspace:*
+        version: link:../document-viewer
       '@storybook/addon-a11y':
         specifier: 10.6.10
         version: 10.6.10(storybook@10.6.10(@types/react@19.3.0)(prettier@3.9.7)(react@19.3.0))
