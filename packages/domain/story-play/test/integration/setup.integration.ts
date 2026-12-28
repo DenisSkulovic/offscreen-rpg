@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { provision, type Harness } from '../fixtures/harness.js';
+import {
+  MODEL_FAILURE,
+  provision,
+  submitting,
+  type Harness,
+} from '../fixtures/harness.js';
+import { isRefusal } from '../fixtures/target.js';
 
 let h: Harness;
 beforeAll(async () => {
@@ -16,7 +22,36 @@ async function startStory(): Promise<string> {
   return storyId;
 }
 
-/** A step of the story as the database takes it, with what its opening was written with. */
+function openingAttempt(): string {
+  const id = h.started.at(-1);
+  assert.ok(id !== undefined);
+  return id;
+}
+
+/** The story as a start of the two stages will leave it: its one step is setup 1. */
+async function turnIntoSetup(storyId: string): Promise<void> {
+  await h.exec(
+    `update story_step set kind = 'setup', setup_number = 1 where story_id = $1`,
+    [storyId],
+  );
+}
+
+/** A new configuration revision with this Story Prompt, as a save would append it. */
+async function changePrompt(storyId: string, prompt: string): Promise<void> {
+  await h.exec(
+    `insert into story_configuration
+       (story_id, revision, profile_id, profile_revision_id, direction, storyteller_prompt)
+     select story_id, 2, profile_id, profile_revision_id, $2, storyteller_prompt
+     from story_configuration where story_id = $1 and revision = 1`,
+    [storyId, JSON.stringify(prompt)],
+  );
+  await h.exec(
+    'update story set current_configuration_revision = 2 where id = $1',
+    [storyId],
+  );
+}
+
+/** A step of the story as the database takes it, with what its first step was written with. */
 async function insertStep(
   storyId: string,
   step: {
@@ -28,7 +63,7 @@ async function insertStep(
   await h.exec(
     `insert into story_step (id, story_id, base, kind, setup_number, configuration_revision, capture)
      select $1, story_id, $2, $3, $4, configuration_revision, capture
-     from story_step where story_id = $5 and kind = 'opening'`,
+     from story_step where story_id = $5 order by created_at limit 1`,
     [randomUUID(), step.base, step.kind, step.number, storyId],
   );
 }
@@ -142,9 +177,29 @@ describe('the setup', () => {
   it.todo(
     'SP-362 a setup is checked against the replacement to be published and for its fit into the first passage',
   );
-  it.todo(
-    'SP-363 a published setup finishes its step in every read, in a repeated publication and in recovery',
-  );
+  it('SP-363 a published setup finishes its step in every read, in a repeated publication and in recovery', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 0);
+    const attemptId = openingAttempt();
+    await h.runAttempt(attemptId, h.storyteller(submitting({})), {
+      at: 'after_seal',
+    });
+    await turnIntoSetup(storyId);
+    await insertSetup(storyId, 1);
+
+    const view = await h.play.readStory(owner, storyId);
+    assert.ok(!isRefusal(view));
+    assert.equal(view.continuation, null);
+
+    await h.recover({ executionEnded: true });
+
+    assert.deepEqual(
+      await h.rows('select 1 from story_passage where story_id = $1', [
+        storyId,
+      ]),
+      [],
+    );
+  });
   it.todo(
     'SP-364 another setup names the latest setup step and is written with the current prompt',
   );
@@ -163,9 +218,39 @@ describe('the setup', () => {
   it.todo(
     'SP-369 each command sent again is answered as before, also when the state has moved on',
   );
-  it.todo(
-    'SP-370 an old retry of a setup is refused once it could replace what came later',
-  );
+  it('SP-370 an old retry of a setup is refused once it could replace what came later', async () => {
+    const owner = await h.participant();
+    const admitRetry = async (change?: (storyId: string) => Promise<void>) => {
+      const { storyId } = await h.startedStory(owner, 0);
+      const attemptId = openingAttempt();
+      await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
+      await turnIntoSetup(storyId);
+      await change?.(storyId);
+      const maximum = h.policy.setup.scripted.cap;
+      const retry = () => h.play.retry(owner, { storyId, attemptId, maximum });
+      return { storyId, retry };
+    };
+    const outOfDate = { refused: 'out_of_date' };
+
+    const later = await admitRetry((storyId) => setupStep(storyId, 2));
+    assert.deepEqual(await later.retry(), outOfDate);
+    const begun = await admitRetry((storyId) =>
+      insertStep(storyId, { kind: 'opening', base: 0, number: null }),
+    );
+    assert.deepEqual(await begun.retry(), outOfDate);
+    const changed = await admitRetry((storyId) =>
+      changePrompt(storyId, 'Another beginning.'),
+    );
+    assert.deepEqual(await changed.retry(), outOfDate);
+
+    const saved = await admitRetry((storyId) =>
+      changePrompt(storyId, 'A lighthouse keeper finds a door.'),
+    );
+    const first = await saved.retry();
+    assert.ok(!isRefusal(first));
+    await setupStep(saved.storyId, 2);
+    assert.deepEqual(await saved.retry(), { ...first, replayed: true });
+  });
   it.todo('SP-371 passage 0 stands for the current setup');
   it.todo(
     'SP-372 only the newest version by the current setup is given, with passage 0',

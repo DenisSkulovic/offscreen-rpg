@@ -13,7 +13,7 @@ import {
 } from './attempt.rules.js';
 
 const mine = { state: 'sealed', executionRef: 'run-1' } as const;
-const open = { publishedPassage: null };
+const open = undefined;
 
 it('SP-80 an attempt its own execution sealed goes on; any other execution or state is refused', () => {
   assert.equal(settledOutcome(mine, open, 'run-1'), undefined);
@@ -33,11 +33,7 @@ it('SP-257 an answer for an attempt that is failed, fenced or published says it 
     });
   }
   assert.deepEqual(
-    settledOutcome(
-      { ...mine, state: 'published' },
-      { publishedPassage: 3 },
-      'run-1',
-    ),
+    settledOutcome({ ...mine, state: 'published' }, { passage: 3 }, 'run-1'),
     { state: 'published', passage: 3, foundEnded: true },
   );
 });
@@ -47,11 +43,18 @@ it('SP-82 a step that has its passage answers with it, whoever asks', () => {
     [mine, 'run-2'],
     [{ ...mine, state: 'running' }, 'run-1'],
   ] as const) {
-    assert.deepEqual(
-      settledOutcome(attempt, { publishedPassage: 3 }, execution),
-      { state: 'published', passage: 3 },
-    );
+    assert.deepEqual(settledOutcome(attempt, { passage: 3 }, execution), {
+      state: 'published',
+      passage: 3,
+    });
   }
+});
+
+it('SP-363 a step with a published setup answers with its number, whoever asks', () => {
+  assert.deepEqual(settledOutcome(mine, { setup: 2 }, 'run-2'), {
+    state: 'published',
+    setup: 2,
+  });
 });
 
 it('SP-80 publication needs the operation clear: closed it is cancelled, anything else is a defect and never waits', () => {
