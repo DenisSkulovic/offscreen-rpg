@@ -76,6 +76,13 @@ export const saveConfigurationSchema = z.strictObject({
 });
 export type SaveConfigurationInput = z.infer<typeof saveConfigurationSchema>;
 
+export const changeDirectionSchema = saveConfigurationSchema.pick({
+  storyId: true,
+  expectedRevision: true,
+  direction: true,
+});
+export type ChangeDirectionInput = z.infer<typeof changeDirectionSchema>;
+
 export const actorSchema = z.strictObject({
   userId: z
     .string()

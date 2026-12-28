@@ -44,6 +44,7 @@ Consumers: `@offscreen/story-play` (everything but the member changes and the ad
 | `creation`: `create`, `createInTransaction`                                      | methods   | STY-5, STY-11 to STY-17, STY-29                |
 | `receipts.readCreation`                                                          | method    | STY-4                                          |
 | `configurations.save`                                                            | method    | STY-10, STY-18, STY-19, STY-32, STY-55, STY-56 |
+| `configurations.changeDirection`                                                 | method    | STY-74 to STY-76                               |
 | `captures.readForAdmission`                                                      | method    | STY-23, STY-71                                 |
 | `members.requireCurrent`                                                         | method    | STY-25, STY-61                                 |
 | `members`: `setCapabilities`, `remove`                                           | methods   | STY-26, STY-60                                 |
@@ -142,11 +143,11 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 ### Changing the Story Prompt before the story begins
 
-- **STY-74** A caller that holds the story's lock can save another Story Prompt in its own transaction, naming the revision it is based on; it becomes the next revision, with all else unchanged. (not built)
+- **STY-74** A caller that holds the story's lock can save another Story Prompt in its own transaction, naming the revision it is based on; it becomes the next revision, with all else unchanged.
   Whether the actor may, and whether the story has begun, [Story Play](../story-play/REQUIREMENTS.md) has decided under that lock. (for STY-P1, STY-P5)
-- **STY-76** A Story Prompt that a creation would refuse is refused here as well, and nothing changes. (not built) (for STY-P3, STY-P10)
+- **STY-76** A Story Prompt that a creation would refuse is refused here as well, and nothing changes. (for STY-P3, STY-P10)
 - **STY-75** If the current revision already has exactly that Story Prompt, that revision is the answer, whichever one was named, and nothing changes; otherwise STY-32 applies.
-  Without it, a change sent again after a lost answer would be told that it is out of date. (not built) (for STY-P2)
+  Without it, a change sent again after a lost answer would be told that it is out of date. (for STY-P2)
 
 ### The settings a passage is written with
 
@@ -206,7 +207,7 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 ## Services
 
-Stories is these seven services, and an eighth when drafts are built ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because different consumers call them in different transactions: Story Play's launch creates a story inside its own transaction (`StoryCreationService`), its start asks about an earlier creation before anything is resolved (`RequestReceiptService`), admission captures settings while it holds the story (`AdmissionCaptureService`), every command and read checks membership (`MembershipService`) and reads or locks the story (`StoryReadingService`), and a settings save has a transaction of its own (`ConfigurationService`) and shares the choice of exact versions with creation (`ConfigurationChoiceService`).
+Stories is these seven services, and an eighth when drafts are built ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because different consumers call them in different transactions: Story Play's launch creates a story inside its own transaction (`StoryCreationService`), its start asks about an earlier creation before anything is resolved (`RequestReceiptService`), admission captures settings while it holds the story (`AdmissionCaptureService`), every command and read checks membership (`MembershipService`) and reads or locks the story (`StoryReadingService`), and a settings save has a transaction of its own and a changed Story Prompt is saved in the caller's (both `ConfigurationService`), which shares the choice of exact versions with creation (`ConfigurationChoiceService`).
 
 | Service                      | Responsible for                                                               | Statements                                                        | May call                                              | Not its job                   |
 | ---------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
@@ -248,9 +249,9 @@ Stories is exactly these files ([what this section is](../../../.agents/rules/se
 | `story/story-scope.rules.ts`                    | The name of the scope a story manages its Library in                                                                      | Creating the Library, which is `creating-a-story/story-creation.service.ts`             |
 | `story/story-title.rules.ts`                    | What title a blank one reads as                                                                                           | Title limits, which are `story/operation.schema.ts`                                     |
 | `story/well-formed.rules.ts`                    | Whether text is well-formed Unicode, and without NUL                                                                      | Length bounds, which are `story/operation.schema.ts`                                    |
-| `story/story.types.ts`                          | The result values of creation and save, and the refusals they share                                                       | Errors that are thrown, which are `story/story.errors.ts`                               |
+| `story/story.types.ts`                          | The result values of creation, save and a changed Story Prompt, and the refusals they share                               | Errors that are thrown, which are `story/story.errors.ts`                               |
 | `story/story.errors.ts`                         | `StoryCreationRefused`                                                                                                    | A save's refusal, which is `configuration/configuration.errors.ts`                      |
-| `story/operation.schema.ts`                     | The accepted shapes of a creation, a save, a list request, a client key and an actor                                      | Member change shapes, which are `members/participant.schema.ts`                         |
+| `story/operation.schema.ts`                     | The accepted shapes of a creation, a save, a changed Story Prompt, a list request, a client key and an actor              | Member change shapes, which are `members/participant.schema.ts`                         |
 | `story/invalid-input.mapper.ts`                 | A schema error as the issues a refusal lists                                                                              | Validation, which is `story/operation.schema.ts`                                        |
 | `members/membership.service.ts`                 | `MembershipService`: capability checks, capability changes and removal, never the last administrator                      | Writing the first member, which is `story/story.repository.ts`                          |
 | `members/member.repository.ts`                  | Reads, locks and changes of member rows                                                                                   | The list of a member's stories, which is `story/story.repository.ts`                    |
@@ -260,7 +261,7 @@ Stories is exactly these files ([what this section is](../../../.agents/rules/se
 | `receipts/request-receipt.service.ts`           | `RequestReceiptService`: replay or conflict of a creation or a save after current authority, and writing its receipt      | Fingerprinting a new request, which the operation's own service does                    |
 | `receipts/receipt.repository.ts`                | Reads and writes of receipt rows                                                                                          | Comparing fingerprints, which is `receipts/request-receipt.service.ts`                  |
 | `receipts/identity.rules.ts`                    | Derived identifiers and the fingerprint of a request                                                                      | Reading or writing receipts, which is `receipts/receipt.repository.ts`                  |
-| `configuration/configuration.service.ts`        | `ConfigurationService`: a save as one transaction, the next revision and a story's first                                  | Resolving profiles or sources, which is `configuration/configuration-choice.service.ts` |
+| `configuration/configuration.service.ts`        | `ConfigurationService`: a save as one transaction, a changed Story Prompt, the next revision and a story's first          | Resolving profiles or sources, which is `configuration/configuration-choice.service.ts` |
 | `configuration/configuration.repository.ts`     | Revision and reference rows                                                                                               | The story's current revision, which is `story/story.repository.ts`                      |
 | `configuration/configuration-choice.service.ts` | `ConfigurationChoiceService`: the profile pin and reference editions a choice means, admitted for the actor               | Writing revisions, which is `configuration/configuration.service.ts`                    |
 | `configuration/admission-capture.service.ts`    | `AdmissionCaptureService`: the exact configuration of one revision                                                        | Changing a revision, which is `configuration/configuration.service.ts`                  |
