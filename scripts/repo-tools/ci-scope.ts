@@ -1,5 +1,5 @@
-// Which test jobs of code.yml a pull request needs (docs/system/engineering-environment.md, "Quality
-// admission by the target"). Turbo gives every suite a hash of its inputs; a suite with the same hash
+// Which test jobs of code.yml a pull request needs (docs/system/engineering-environment.md, "What CI
+// runs"). Turbo gives every suite a hash of its inputs; a suite with the same hash
 // on the base cannot have another result, so it is left out. On a push, after a change of CI itself
 // and whenever the base cannot be read, every suite runs.
 //
@@ -69,7 +69,7 @@ const dryRunSchema = z.object({
 
 /** Whether one of the files, one a line, decides what CI runs. */
 export function changesCi(files: string): boolean {
-  return /^(?:\.github\/|(?:turbo\.json|scripts\/repo-tools\/ci-scope\.ts)$)/mu.test(
+  return /^(?:\.github\/(?:workflows|actions)\/|(?:turbo\.json|scripts\/repo-tools\/ci-scope\.ts)$)/mu.test(
     files,
   );
 }

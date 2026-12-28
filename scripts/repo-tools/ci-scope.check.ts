@@ -266,7 +266,7 @@ test('a job that runs only when reached waits for a suite, and hears of it', () 
     `\${{ steps.scope.outputs.${output} }}`,
   ]);
   assert.deepEqual(
-    jobs.flatMap((job) => job.outputs ?? []),
+    jobs.flatMap(({ outputs: own }) => (own ? [own] : [])),
     [Object.fromEntries(outputs)],
   );
 });
