@@ -1,6 +1,6 @@
 // Child processes of the stack: own process group, explicit environment, output to a log file.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { closeSync, openSync } from 'node:fs';
+import { closeSync, openSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { onExit } from 'signal-exit';
@@ -17,6 +17,9 @@ export interface ProcessSpec {
 
 const READY_TIMEOUT_MS = 90_000;
 const POLL_MS = 200;
+/** How much of its log a process that did not start shows. Its settings are made for the run. */
+const LOG_LINES = 40;
+const LOG_CHARACTERS = 8_000;
 
 /**
  * A child's environment. Next types `NODE_ENV` as always present in a process environment; a child's
@@ -135,7 +138,32 @@ export class ManagedProcess {
       }
       await pause(POLL_MS);
     }
-    throw new Error(`${this.spec.name} did not become ready; see ${logPath}`);
+    throw this.notReady(logPath, spawnError);
+  }
+
+  /** Says what became of the process, and what it printed: its log may be gone with the machine. */
+  private notReady(logPath: string, spawnError: Error | undefined): Error {
+    const lines = readFileSync(logPath, 'utf8').trimEnd().split('\n');
+    const printed = lines.join('')
+      ? `The end of its log:\n${lines.slice(-LOG_LINES).join('\n').slice(-LOG_CHARACTERS)}`
+      : 'It printed nothing.';
+    return new Error(
+      `${this.spec.name} did not become ready: ${this.outcome(spawnError)}; see ${logPath}\n${printed}`,
+      { cause: spawnError },
+    );
+  }
+
+  private outcome(spawnError: Error | undefined): string {
+    if (spawnError) {
+      return `it could not be spawned: ${spawnError.message}`;
+    }
+    if (!this.exited) {
+      return `it gave no answer within ${String(READY_TIMEOUT_MS / 1000)} s`;
+    }
+    const { exitCode, signalCode } = this.child ?? {};
+    return signalCode
+      ? `it was ended by ${signalCode}`
+      : `it ended with code ${String(exitCode)}`;
   }
 
   private readonly end = (): void => {
