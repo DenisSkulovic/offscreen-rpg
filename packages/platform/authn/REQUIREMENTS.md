@@ -44,8 +44,8 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 | -------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
 | `readAuthConfig`, `AuthConfig`                                                                           | function  | AN-1 to AN-5, AN-61 to AN-64, AN-88                                                                           |
 | `createAuthnServices`, `AuthnServices`, `Auth`                                                           | function  | AN-78                                                                                                         |
-| `auth.handler`: `POST /sign-in/social`, `GET /callback/github`, `POST /sign-out`, all under `/api/auth`  | operation | AN-6 to AN-16, AN-26 to AN-30, AN-65 to AN-68, AN-92 to AN-94, AN-96, AN-99, AN-100, AN-102, AN-104 to AN-107 |
-| `sessions.resolveSession`, `SessionService`, `SessionResolution`                                         | method    | AN-17 to AN-21, AN-41, AN-95                                                                                  |
+| `auth.handler`: `POST /sign-in/social`, `GET /callback/github`, `POST /sign-out`, all under `/api/auth`  | operation | AN-6 to AN-16, AN-26 to AN-30, AN-65 to AN-68, AN-92 to AN-94, AN-96, AN-99, AN-100, AN-102, AN-104 to AN-108 |
+| `sessions.resolveSession`, `SessionService`, `SessionResolution`                                         | method    | AN-17 to AN-21, AN-41, AN-95, AN-108                                                                          |
 | `users.listSummaries`, `users.findSummary`, `users.findUserIdByEmail`, `UserDirectoryService`            | method    | AN-31 to AN-34, AN-77                                                                                         |
 | `createUserDirectory`, `UserSummaryForAdmin`                                                             | function  | AN-85                                                                                                         |
 | `checkOwnerTag`, `OwnerTagRefusal`, `OWNER_TAG_HEADER`                                                   | function  | AN-25, AN-74 to AN-76                                                                                         |
@@ -68,7 +68,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 | 428 `OWNER_TAG_MISSING`, 400 `OWNER_TAG_MALFORMED`, 409 `OWNER_TAG_CHANGED` | The sign-out does not carry the tag of its session                | Nothing                                          | AN-94                                                      |
 | A rejection of `auth.handler`                                               | A failure without a refusal of its own                            | No response, and possibly a user without session | AN-15, AN-16                                               |
 | `unauthenticated`                                                           | No valid session stands behind the request                        | Nothing                                          | AN-18                                                      |
-| `unavailable`                                                               | The identity store cannot answer                                  | Nothing                                          | AN-19                                                      |
+| `unavailable`                                                               | The identity store cannot answer                                  | Nothing                                          | AN-19, AN-108                                              |
 | `missing`, `malformed`, `changed`                                           | The caller's tag is absent, unreadable or that of another session | Nothing                                          | AN-25, AN-74, AN-75                                        |
 | The database's own error, from `users`                                      | The identity store cannot answer                                  | Nothing                                          | AN-34                                                      |
 
@@ -162,6 +162,9 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-20** If any other failure occurs, or the session's user does not fit the projection, `resolveSession` rejects. (for AN-P1, AN-P10)
 - **AN-21** Every read verifies the session in the database, on whichever instance it runs; no cached session is used.
   Without it, a session that was ended would live on in another process. (for AN-P4)
+- **AN-108** If the read that finds a session fails, also at a sign-out, the host's logger receives one warning with one code only.
+  The code is the SQLSTATE, else `NO_ANSWER` or `CONNECTION_LOST`, else the database failure's kind ([DB-80](../../foundation/db/REQUIREMENTS.md#required-behavior)), else `unknown`.
+  Without it, nobody could tell why the store could not be read. (for AN-P6, AN-P10)
 
 ### The projection of the user
 
@@ -244,10 +247,10 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 A statement no row names is met by the Better Auth instance, which `BetterAuthClient` sets up.
 The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-95 to AN-98, AN-102, AN-103), all not built, are in no row either: building them needs its own decision on this list.
 
-| Service                | Responsible for                                                                                                          | Statements                                                               | May call | Not its job                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------- | ----------------------------------------- |
-| `SessionService`       | Who is asking: verifies the session, confirms its end before sign-out, removes the sessions and OAuth state that expired | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-51, AN-52, AN-73, AN-84, AN-94 | none     | Setting up sign-in, which is the client's |
-| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email                                 | AN-31 to AN-34, AN-77                                                    | none     | Deciding who may ask, which is Admin's    |
+| Service                | Responsible for                                                                                                          | Statements                                                                       | May call | Not its job                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
+| `SessionService`       | Who is asking: verifies the session, confirms its end before sign-out, removes the sessions and OAuth state that expired | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-51, AN-52, AN-73, AN-84, AN-94, AN-108 | none     | Setting up sign-in, which is the client's |
+| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email                                 | AN-31 to AN-34, AN-77                                                            | none     | Deciding who may ask, which is Admin's    |
 
 ## Files
 
@@ -349,7 +352,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 | Secrets and personal data | AN-22, AN-24, AN-43, AN-44, AN-50, AN-64, AN-80                                                                              |
 | Concurrent calls          | AN-29, AN-38                                                                                                                 |
 | Repetition and retry      | AN-13, AN-15, AN-27, AN-28                                                                                                   |
-| A dependency fails        | AN-13 to AN-16, AN-19, AN-28, AN-34, AN-49, AN-84                                                                            |
+| A dependency fails        | AN-13 to AN-16, AN-19, AN-28, AN-34, AN-49, AN-84, AN-108                                                                    |
 | Atomicity                 | AN-10, AN-14, AN-15                                                                                                          |
 | Retention and erasure     | AN-51, AN-52, AN-79, AN-97, AN-98, AN-101 to AN-103 and the [defects](#defects-to-fix)                                       |
 | Telemetry                 | AN-44, AN-45, AN-84; the API records each request                                                                            |
@@ -381,6 +384,8 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** each sign-in looks through all stored sessions and all stored states to delete those that have expired, without an index and without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Decides: the tech lead, how. Waits: AN-P9, AN-51, AN-52.
 
 - **Defect:** a sign-in that fails because of GitHub or of our credentials there, such as a refused code or a profile that GitHub does not give, comes back to the sign-in page and leaves no line for an operator. Which failures are recorded is [issue 321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321). Decides: the tech lead, how. Waits: AN-P10.
+
+- **Defect:** when the store fails after a sign-out has found its session, the log says nothing: the SDK reads and deletes the session itself and drops part of the reasons. Recommended: log the reason where the SDK still gives one. Decides: the tech lead, when. Waits: AN-108.
 
 ### Questions for the owner
 
