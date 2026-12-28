@@ -3,12 +3,14 @@ import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import {
   createModelServices,
   type ModelServices,
+  type ModelServicesConfig,
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
 import { type Mode } from '@offscreen/story-play';
 import {
   createStoryPlayWorkerServices,
   createStoryWorkflowClient,
+  toDescriberSettings,
 } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
@@ -28,31 +30,47 @@ import {
 } from './story-play-settings.rules.js';
 import { createStoryPlayWorkload } from './story-play-workload.module.js';
 
-/** The model of each configured route, made by Models from its settings with the key or the script. */
+type RouteModels = Partial<Record<Mode, ModelServices>>;
+
+/** The models of a route: the one that writes, and the same one as it describes a scene (SP-357). */
+const createRouteModels = (
+  mode: Mode,
+  { settings, transport }: Pick<ModelServicesConfig, 'settings' | 'transport'>,
+) =>
+  acceptRoute(mode, () => ({
+    writer: createModelServices({ settings, transport }),
+    describer: createModelServices({
+      settings: toDescriberSettings(settings),
+      transport,
+    }),
+  }));
+
+/** The models of each configured route, made by Models from its settings with the key or the script. */
 async function createModels(config: WorkerConfig) {
   const { live, scripted } = config.writerRoutes;
-  const models: Partial<Record<Mode, ModelServices>> = {};
+  const writers: RouteModels = {};
+  const describers: RouteModels = {};
   if (live) {
     const apiKey = requireSetting(config.MODELS_API_KEY, 'MODELS_API_KEY');
-    models.live = acceptRoute('live', () =>
-      createModelServices({
-        settings: live,
-        transport: { kind: 'live', apiKey },
-      }),
-    );
+    const models = createRouteModels('live', {
+      settings: live,
+      transport: { kind: 'live', apiKey },
+    });
+    writers.live = models.writer;
+    describers.live = models.describer;
   }
   if (scripted) {
     const answers = await new ScriptModuleClient().load(
       config.MODELS_SCRIPT_MODULE,
     );
-    models.scripted = acceptRoute('scripted', () =>
-      createModelServices({
-        settings: scripted,
-        transport: { kind: 'scripted', ...answers },
-      }),
-    );
+    const models = createRouteModels('scripted', {
+      settings: scripted,
+      transport: { kind: 'scripted', ...answers },
+    });
+    writers.scripted = models.writer;
+    describers.scripted = models.describer;
   }
-  return models;
+  return { writers, describers };
 }
 
 /** Every connection the role holds, opened in this order; Temporal's is the only one waited for. */
@@ -125,7 +143,7 @@ export async function createStoryPlayRole(
   { log, attemptEnded, logger }: RoleReports,
 ): Promise<HostedRole> {
   const databaseConfig = readDatabaseSettings(env);
-  const models = await createModels(config);
+  const { writers, describers } = await createModels(config);
   const resources = await openResources(databaseConfig, config, log);
   const { client, database, dataConverter } = resources;
   await confirmHistoryRetention(config, client);
@@ -139,11 +157,15 @@ export async function createStoryPlayRole(
     settings: config,
     workflows,
     notices: resources.notices,
-    suppliers: Object.values(models).map((model) => model.charges),
+    suppliers: Object.values(writers).map((model) => model.charges),
     attemptEnded,
     logger,
   });
-  const services = createStoryPlayWorkerServices(storyPlay, models);
+  const services = createStoryPlayWorkerServices(
+    storyPlay,
+    writers,
+    describers,
+  );
   return {
     dataConverter,
     ...createStoryPlayWorkload({ workflows, services }),

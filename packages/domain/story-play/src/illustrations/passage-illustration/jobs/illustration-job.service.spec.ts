@@ -1,10 +1,14 @@
 // Specification: the image job's hooks over a stub record and a stub story: what the package decides
-// itself, and what it asks of the story (SP-215, SP-216).
+// itself, and what it asks of the story and the describer (SP-215, SP-216, SP-313, SP-350).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import type { IllustratedStory } from '../illustration.types.js';
+import type {
+  IllustratedStory,
+  PassageDescriber,
+  Scene,
+} from '../illustration.types.js';
 import { IllustrationJobService } from './illustration-job.service.js';
 
 /** A transaction for a service whose own dependencies are stubs. */
@@ -22,7 +26,24 @@ const RECORD = {
   updatedAt: '2026-06-01T12:00:00.000Z',
 };
 
-function jobOver(gone = false) {
+const SCENE: Scene = { mode: 'scripted', text: 'A fox.', premise: 'A wood.' };
+const CALL = {
+  operationId: 'operation',
+  execution: 'image-job:1',
+  deadline: new Date('2026-06-01T12:08:00.000Z'),
+};
+const { signal } = new AbortController();
+
+function jobOver({
+  gone = false,
+  scene = SCENE,
+  admission = 'stop',
+}: {
+  gone?: boolean;
+  scene?: Scene | 'none';
+  admission?: 'continue' | 'stop' | 'gone';
+} = {}) {
+  const described: Parameters<PassageDescriber['describe']>[] = [];
   const asked: unknown[][] = [];
   const finished: unknown[][] = [];
   const story: IllustratedStory = {
@@ -32,11 +53,11 @@ function jobOver(gone = false) {
     },
     admit: (_tx, of) => {
       asked.push(['admit', of]);
-      return Promise.resolve('stop');
+      return Promise.resolve(admission);
     },
-    readPassageText: (storyId, passage) => {
+    readScene: (storyId, passage) => {
       asked.push(['read', storyId, passage]);
-      return Promise.resolve('A fox.');
+      return Promise.resolve(scene === 'none' ? undefined : scene);
     },
     notify: (storyId) => {
       asked.push(['notify', storyId]);
@@ -53,8 +74,14 @@ function jobOver(gone = false) {
       },
     },
     story,
+    {
+      describe: (...given) => {
+        described.push(given);
+        return Promise.resolve('Illustration. A fox.');
+      },
+    },
   );
-  return { job, asked, finished };
+  return { job, asked, finished, described };
 }
 
 it('SP-215 SP-216 each hook asks the story of the illustration’s record', async () => {
@@ -62,8 +89,8 @@ it('SP-215 SP-216 each hook asks the story of the illustration’s record', asyn
   await inTx((tx) => run.job.lock(tx, 'illustration'));
   assert.equal(await inTx((tx) => run.job.admit(tx, 'illustration')), 'stop');
   assert.equal(
-    await run.job.prompt('illustration'),
-    'Illustration of this story passage: A fox.',
+    await run.job.prompt('illustration', CALL, signal),
+    'Illustration. A fox.',
   );
   await run.job.notify('illustration');
   assert.deepEqual(run.asked, [
@@ -83,10 +110,32 @@ it('SP-216 the end of a job is recorded on its illustration', async () => {
 });
 
 it('SP-216 a record that is gone is gone to the job, and the story is asked nothing', async () => {
-  const run = jobOver(true);
+  const run = jobOver({ gone: true });
   await inTx((tx) => run.job.lock(tx, 'illustration'));
   assert.equal(await inTx((tx) => run.job.admit(tx, 'illustration')), 'gone');
-  assert.equal(await run.job.prompt('illustration'), undefined);
+  assert.equal(await run.job.prompt('illustration', CALL, signal), undefined);
   await run.job.notify('illustration');
-  assert.deepEqual(run.asked, []);
+  assert.deepEqual([run.asked, run.described], [[], []]);
+});
+
+it('SP-313 SP-350 the scene is described on the call of the job, and paid only while the job may go on', async () => {
+  for (const [admission, admitted] of [
+    ['continue', true],
+    ['stop', false],
+    ['gone', false],
+  ] as const) {
+    const run = jobOver({ admission });
+    await run.job.prompt('illustration', CALL, signal);
+    const [scene, call, given] = run.described[0] ?? assert.fail('no call');
+    const { admit, ...what } = scene;
+    assert.deepEqual(what, { ...SCENE, storyId: 'story', passage: 4 });
+    assert.deepEqual([call, given], [CALL, signal]);
+    assert.equal(await inTx(admit), admitted);
+  }
+});
+
+it('SP-353 a passage with no text to describe has no description, and nothing is asked for one', async () => {
+  const run = jobOver({ scene: 'none' });
+  assert.equal(await run.job.prompt('illustration', CALL, signal), undefined);
+  assert.deepEqual(run.described, []);
 });

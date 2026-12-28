@@ -31,7 +31,12 @@ type Access = Pick<
   'inTransaction' | 'inSnapshot' | 'mayRead' | 'readLibraryId'
 >;
 
-function readsOver(given: { libraryId?: string | undefined } = {}) {
+function readsOver(
+  given: {
+    libraryId?: string | undefined;
+    records?: typeof records;
+  } = {},
+) {
   const { db } = scriptedDatabase([]);
   const libraryId = 'libraryId' in given ? given.libraryId : OWN;
   const access: Access = {
@@ -42,7 +47,7 @@ function readsOver(given: { libraryId?: string | undefined } = {}) {
   };
   return new LibraryService(
     createLibraryServices({ reading, managed }).reading,
-    records,
+    given.records ?? records,
     access,
   );
 }
@@ -159,6 +164,32 @@ it('SP-278 the documents at hand are read as of their passage; one that is gone 
     service.readAtHand(STORY, 3),
     /document at hand torn\.md cannot be read/,
   );
+});
+
+it('SP-351 around a passage: its documents at hand, then those of the passage before it, each once, at its own edition and only where it is there', async () => {
+  const atHand: Record<number, string[]> = {
+    1: ['stray.md', 'notes/bell.md', 'gone.md'],
+    2: ['places/map.md', 'notes/bell.md'],
+  };
+  const around = readsOver({
+    records: {
+      ...records,
+      findPassage: async (tx, storyId, number) => {
+        const row = await records.findPassage(tx, storyId, number);
+        return row && { ...row, atHand: atHand[number] };
+      },
+    },
+  });
+  assert.deepEqual(await around.readAroundPassage(STORY, 2), [
+    { path: 'notes/bell.md', text: '\nIt rings.\nTwice.' },
+    { path: 'places/map.md', text: 'The harbor.' },
+    { path: 'stray.md', text: 'A stray note.' },
+  ]);
+  assert.deepEqual(await around.readAroundPassage(STORY, 1), [
+    { path: 'notes/bell.md', text: 'A bell.' },
+    { path: 'stray.md', text: 'A stray note.' },
+  ]);
+  assert.deepEqual(await around.readAroundPassage(STORY, 9), []);
 });
 
 const content = createDocumentCollectionServices();

@@ -64,6 +64,7 @@ export async function requested(
   return { h, generator, owner, storyId, illustrationId, storage };
 }
 
+/** The operation of an illustration and its image's attempt. */
 export async function operationOf(h: DurableHarness, illustrationId: string) {
   const [row] = await h.rows<{
     closed: boolean;
@@ -79,7 +80,7 @@ export async function operationOf(h: DurableHarness, illustrationId: string) {
        from story_illustration i
        join model_image_job j on j.id = i.job_id
        join usage_operation o on o.id = j.operation_id
-       join usage_attempt a on a.operation_id = o.id
+       join usage_attempt a on a.operation_id = o.id and a.source = 'image'
       where i.id = $1`,
     [illustrationId],
   );

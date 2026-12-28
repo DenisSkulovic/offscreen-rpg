@@ -30,6 +30,8 @@ export const OPERATION = '00000000-0000-4000-8000-0000000000b2';
 export const PAID = '00000000-0000-4000-8000-0000000000b3';
 /** Not 1: a read's own limit of one row must not stand for the passage's number. */
 export const PASSAGE = 4;
+/** The configuration revision that the passage was written under. */
+export const REVISION = 3;
 export const ROUTE = { source: 'story', provider: 'scripted', item: 'model' };
 export const NOW = new Date('2026-06-01T12:00:00.000Z');
 
@@ -76,6 +78,11 @@ function storyStatements(tables: Tables): Extra {
       'from "story_passage" where ("story_passage"."story_id" = $1 and "story_passage"."number" = $2)',
       [STORY, PASSAGE],
       tables.story_passage,
+    ),
+    on(
+      'from "story_step" where ("story_step"."story_id" = $1 and "story_step"."published_passage" = $2)',
+      [STORY, PASSAGE],
+      tables.story_step,
     ),
     on(
       `${illustration} "story_illustration"."id" = $1`,
@@ -206,6 +213,8 @@ export async function passageOf(
   return {
     tables: {
       story_passage: [{ number: PASSAGE, text_id: TEXT }],
+      story_step: [{ configuration_revision: REVISION }],
+      story_setting: [settingRow()],
       story_member: [memberRow(true)],
     },
     extra: [

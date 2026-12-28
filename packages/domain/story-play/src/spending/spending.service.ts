@@ -28,7 +28,7 @@ export interface FundedTransaction {
   readonly financeLock: FinanceLock;
 }
 
-/** An attempt as Usage knows it: its operation and the execution that spends from it. */
+/** What spends for a story, as Usage knows it: an operation and the execution that draws from it. */
 export interface AttemptSpending {
   readonly storyId: string;
   readonly operationId: string;
@@ -176,6 +176,18 @@ export class SpendingService {
     return this.modelExecution.calls.generateStep(invoker, {
       ...this.identifyCalls(attempt),
       ...options,
+    });
+  }
+
+  /** One model call paid for from the operation, apart from a turn (SP-350). */
+  async callModel(
+    spender: AttemptSpending,
+    invoker: StepInvoker,
+    call: Omit<ModelCallInput, 'operationId' | 'execution' | 'scope'>,
+  ): ReturnType<ModelCallService['runModelCall']> {
+    return await this.modelExecution.calls.runModelCall(invoker, {
+      ...this.identifyCalls(spender),
+      ...call,
     });
   }
 
