@@ -347,6 +347,7 @@ it('SP-213: a player is offered none with the quote, or a failed one with the qu
   assert.equal(await offeredOver(failed, reader), undefined);
 });
 
+const DIGEST = 'a'.repeat(64);
 const IMAGE = { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' };
 
 async function readOver(
@@ -354,11 +355,14 @@ async function readOver(
     rows?: readonly Record<string, unknown>[];
     erased?: boolean;
     input?: unknown;
+    holds?: (digest: string) => boolean;
   } = {},
 ) {
   const { db, statements } = serverOf(
     {
-      story_illustration: options.rows ?? [illustration({ state: 'shown' })],
+      story_illustration: options.rows ?? [
+        { ...illustration({ state: 'shown' }), image_sha256: DIGEST },
+      ],
     },
     options.erased ? [erasedScope] : [],
   );
@@ -366,13 +370,14 @@ async function readOver(
   const result = await over.service.readImage(
     actor,
     options.input ?? { storyId: STORY, passage: PASSAGE },
+    options.holds,
   );
   return { ...over, result, statements };
 }
 
 it('SP-217: the shown illustration of the passage is read with its bytes and content type', async () => {
   const run = await readOver();
-  assert.deepEqual(run.result, IMAGE);
+  assert.deepEqual(run.result, { ...IMAGE, digest: DIGEST });
   assert.deepEqual(run.jobs.reads, [JOB]);
   const select = run.statements.find((s) =>
     s.text.includes('"story_illustration"'),
@@ -390,6 +395,38 @@ it('SP-217, SP-99: an invalid address, a story the actor cannot read, an erased 
     const run = await readOver(options);
     assert.deepEqual(run.result, { refused: 'not_found' });
     assert.deepEqual(run.jobs.reads, []);
+  }
+});
+
+it('SP-347: a reader who holds the recorded digest is told it is unchanged, and no image is read', async () => {
+  const named: string[] = [];
+  const run = await readOver({
+    holds: (digest) => named.push(digest) > 0,
+  });
+  assert.deepEqual(run.result, { digest: DIGEST, unchanged: true });
+  assert.deepEqual(named, [DIGEST]);
+  assert.deepEqual(run.jobs.reads, []);
+});
+
+it('SP-347: a reader who holds another image is given the stored one', async () => {
+  const run = await readOver({ holds: () => false });
+  assert.deepEqual(run.result, { ...IMAGE, digest: DIGEST });
+  assert.deepEqual(run.jobs.reads, [JOB]);
+});
+
+it('SP-347, SP-217: a refused read is refused the same to a reader who holds the image, and is never asked', async () => {
+  for (const options of [
+    { access: { mayRead: false } },
+    { erased: true },
+    { rows: [] },
+  ]) {
+    const named: string[] = [];
+    const run = await readOver({
+      ...options,
+      holds: (digest) => named.push(digest) > 0,
+    });
+    assert.deepEqual(run.result, { refused: 'not_found' });
+    assert.deepEqual(named, []);
   }
 });
 
