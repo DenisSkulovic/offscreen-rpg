@@ -607,10 +607,6 @@ describe('the answer from the record', () => {
       { row: acceptedRow(), resultText: { text: STORED, erased: true } },
       { row: acceptedRow(), resultText: undefined },
       { row: acceptedRow({ resultTextId: null }), resultText: undefined },
-      {
-        row: acceptedRow({ resultDigest: null }),
-        resultText: { text: STORED },
-      },
     ];
     for (const world of cases) {
       const s = await scenario({ world });
@@ -743,7 +739,7 @@ describe('which results are kept', () => {
     const update = issued(s.statements, 'update "model_call"').at(-1);
     assert.ok(update?.values.includes('accepted'));
     assert.deepEqual(Object.keys(result), ['kind', 'resultText']);
-    assert.ok(!update.text.includes('result_digest'));
+    assert.ok(!update?.text.includes('result_digest'));
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 1);
   });
 
@@ -988,7 +984,6 @@ describe('the step adapter', () => {
           state: 'accepted',
           usageAttemptId: ATTEMPT,
           resultTextId: RESULT_TEXT,
-          resultDigest: 'a'.repeat(64),
         }),
       },
     });
