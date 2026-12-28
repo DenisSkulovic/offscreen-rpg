@@ -224,6 +224,8 @@ verify_local_docker_context() {
   local ctx_out host skip_tls answer
   command -v docker >/dev/null \
     || refuse "the docker command was not found. Start Docker Desktop, or install Docker, then run the command again."
+  # Under WSL a stopped Docker Desktop can leave a command of that name that only says it is missing.
+  timeout --kill-after=5 15 docker --version >/dev/null 2>&1 || refuse_silent_docker
   ctx_out="$(timeout --kill-after=5 15 docker context inspect "$DOCKER_CONTEXT" \
     --format '{{.Endpoints.docker.Host}}|{{.Endpoints.docker.SkipTLSVerify}}' 2>/dev/null)" \
     || refuse "Docker has no readable context under the name in DOCKER_CONTEXT of .env.compose; list them with: docker context ls"

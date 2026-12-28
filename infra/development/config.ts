@@ -62,7 +62,7 @@ const COMMANDS: Readonly<
     const renews = !identityAbsent(root);
     const project = initializeHostIdentity(root);
     return renews
-      ? `Replaced the expired certificate of project ${project}. Restart pnpm dev if it runs.\n`
+      ? `Replaced the certificate and key of project ${project}. Restart pnpm dev if it runs.\n`
       : `Initialized host identity for project ${project}.\n`;
   },
   async ready(root, args) {

@@ -26,7 +26,9 @@ function parseLiteral(text: string, label: string): Record<string, string> {
     throw new Error(`${label} contains forbidden characters`);
   }
   if (!text.endsWith('\n') || text.endsWith('\n\n')) {
-    throw new Error(`${label} must be literal KEY=value lines`);
+    throw new Error(
+      `${label} must be literal KEY=value lines; it must end with exactly one newline`,
+    );
   }
   const values: Record<string, string> = {};
   // A line is named by its number: what stands on a faulty one may be a secret.

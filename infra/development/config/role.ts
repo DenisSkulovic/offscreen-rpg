@@ -53,7 +53,9 @@ function validateDatabaseUrl(
       ? bootstrap.GAME_RUNTIME_PASSWORD
       : bootstrap.GAME_MIGRATE_PASSWORD;
   if (password !== expected) {
-    throw new Error(`${name}: credential does not match .env.postgres`);
+    throw new Error(
+      `${name}: DATABASE_URL credential does not match .env.postgres`,
+    );
   }
 }
 
