@@ -37,7 +37,6 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41, LIB-52 to LIB-54 |
 | `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32                     |
 | `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36, LIB-49           |
-| `ReplacementProblem`: why changes cannot replace all documents                          | type     | LIB-54                             |
 | `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13                      |
 | `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29                     |
 | `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44                   |
@@ -198,6 +197,7 @@ Library is exactly these files ([what this section is](../../../.agents/rules/se
 | `reading/library-reading.types.ts`         | Declares what is read of Document Collections and what the reads answer.                                                                               | Shapes a browser parses (Story Play's `schemas/reads.schema.ts`)  |
 | `changes/library-change.service.ts`        | `LibraryChangeService`: the current edition of a Library, the check of changes against it and their commit.                                            | Words about a proposal (Story Play)                               |
 | `changes/library-change.rules.ts`          | What a check finds wrong, as codes, and the prepared edition a check judges and a commit saves.                                                        | Reading or writing anything (`changes/library-change.service.ts`) |
+| `changes/library-replacement.rules.ts`     | A replacement of all documents: the removals it makes and what it cannot take.                                                                         | What any change finds wrong (`changes/library-change.rules.ts`)   |
 | `changes/library-change.mapper.ts`         | Changes as the edition changes of Document Collections, against the live documents.                                                                    | Committing them (`changes/library-change.service.ts`)             |
 | `changes/library-change.types.ts`          | Declares a managed Library, its changes, a check and the problems of one, and what is asked of Document Collections to save.                           | What the reads answer (`reading/library-reading.types.ts`)        |
 | `agent-tools/index.ts`                     | The public surface of `./agent-tools` (LIB-29).                                                                                                        | Any logic                                                         |
