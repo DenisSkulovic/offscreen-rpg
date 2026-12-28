@@ -205,8 +205,10 @@ test.each(['before the refresh', 'between its two calls to Stripe'])(
     }
 
     const first = await world.membership.refreshAccount(userId);
+    const second = await world.membership.refreshAccount(userId);
 
-    expect(first).toMatchObject({ ...MEMBER, unconfirmed: false });
+    const shown = { ...MEMBER, unconfirmed: false };
+    expect([first, second]).toMatchObject([shown, shown]);
   },
 );
 
@@ -216,8 +218,10 @@ test('BIL-106 BIL-169 a session that can never be read does not keep a payment f
   world.fake.fail(SESSIONS, 'server_error', 100);
 
   const first = await world.membership.refreshAccount(userId);
+  const second = await world.membership.refreshAccount(userId);
 
-  expect(first).toMatchObject({ ...MEMBER, unconfirmed: false });
+  const shown = { ...MEMBER, unconfirmed: false };
+  expect([first, second]).toMatchObject([shown, shown]);
   expect(await world.listOperations(userId)).toMatchObject([{ state: 'open' }]);
 });
 
@@ -241,6 +245,19 @@ test('BIL-108 BIL-112 when only the listing fails, the view is unconfirmed and t
   expect(second).toMatchObject({ ...MEMBER, unconfirmed: false });
 });
 
+test('BIL-108 BIL-112 when the subscription can be neither read nor listed, the next refresh asks again and shows it', async () => {
+  const { world, userId, pay } = await atExpiry();
+  pay();
+  // The read of the subscription, then the listing.
+  world.fake.fail(LISTING, 'server_error', 2);
+
+  const first = await world.membership.refreshAccount(userId);
+  const second = await world.membership.refreshAccount(userId);
+
+  expect(first).toMatchObject({ membership: 'not_member', unconfirmed: true });
+  expect(second).toMatchObject({ ...MEMBER, unconfirmed: false });
+});
+
 test('BIL-106 two refreshes at once, one of whose reads of the subscription fails, both show the payment', async () => {
   const { world, userId, pay } = await atExpiry();
   pay();
@@ -251,7 +268,9 @@ test('BIL-106 two refreshes at once, one of whose reads of the subscription fail
     world.membership.refreshAccount(userId),
   ]);
 
-  expect(views).toMatchObject([MEMBER, MEMBER]);
+  const later = await world.membership.refreshAccount(userId);
+
+  expect([...views, later]).toMatchObject([MEMBER, MEMBER, MEMBER]);
 });
 
 test('BIL-170 a failure of settling that is not Stripe’s is thrown, and nothing is listed', async () => {
@@ -268,4 +287,7 @@ test('BIL-170 a failure of settling that is not Stripe’s is thrown, and nothin
     name: 'membership_price_missing',
   });
   expect(listed()).toBe(before);
+  await expect(world.membership.refreshAccount(userId)).rejects.toMatchObject({
+    name: 'membership_price_missing',
+  });
 });
