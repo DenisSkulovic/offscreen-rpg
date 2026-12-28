@@ -15,22 +15,22 @@ test.each([
     state: 'pending',
     errorCode: 'api_error',
     set: 'set "error_code" = $1, "updated_at" = now()',
-    values: ['api_error', 'op_1'],
+    values: ['api_error', 'op_1', 'pending'],
   },
   {
     state: 'failed',
     errorCode: 'card_declined',
     set: 'set "state" = $1, "error_code" = $2, "updated_at" = now()',
-    values: ['failed', 'card_declined', 'op_1', 'pending', 'open'],
+    values: ['failed', 'card_declined', 'op_1', 'pending'],
   },
   {
     state: 'abandoned',
     errorCode: null,
     set: 'set "state" = $1, "updated_at" = now()',
-    values: ['abandoned', 'op_1', 'pending', 'open'],
+    values: ['abandoned', 'op_1', 'pending'],
   },
 ] as const)(
-  'BIL-8 BIL-62 BIL-66 a failure that leaves the operation $state writes its state only when it moves',
+  'BIL-8 BIL-62 BIL-66 BIL-171 a failure that leaves the operation $state changes only a pending one, and writes its state only when it moves',
   async ({ state, errorCode, set, values }) => {
     const { checkoutRepository, db, statements } = setup();
 
