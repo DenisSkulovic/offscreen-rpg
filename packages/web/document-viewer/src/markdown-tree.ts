@@ -46,14 +46,17 @@ const MARKED = new Set(['li', 'blockquote']);
  */
 export function rehypeDirection() {
   return (tree: TreeNode): void => {
-    direct(tree, false);
+    direct(tree, false, new WeakMap());
   };
 }
 
-function direct(node: TreeNode, leadInherits: boolean): void {
-  const lead = node.children?.find(
-    (child) => child.type !== 'text' || child.value?.trim() !== '',
-  );
+function direct(
+  node: TreeNode,
+  leadInherits: boolean,
+  lettered: WeakMap<TreeNode, boolean>,
+): void {
+  // The first text that has a direction: code and rules give their block none.
+  const lead = node.children?.find((child) => holdsLetter(child, lettered));
   for (const child of node.children ?? []) {
     const tag = child.tagName ?? '';
     const inherits = leadInherits && child === lead;
@@ -64,8 +67,25 @@ function direct(node: TreeNode, leadInherits: boolean): void {
     if (!inherits && DIRECTED.test(tag)) {
       child.properties = { ...child.properties, dir: 'auto' };
     }
-    direct(child, inherits || MARKED.has(tag));
+    direct(child, inherits || MARKED.has(tag), lettered);
   }
+}
+
+/** Whether there is a letter outside code blocks; each node is looked through once. */
+function holdsLetter(
+  node: TreeNode,
+  lettered: WeakMap<TreeNode, boolean>,
+): boolean {
+  let found = lettered.get(node);
+  if (found === undefined) {
+    found =
+      node.tagName !== 'pre' &&
+      (/\p{L}/u.test(node.value ?? '') ||
+        (node.children?.some((child) => holdsLetter(child, lettered)) ??
+          false));
+    lettered.set(node, found);
+  }
+  return found;
 }
 
 /** Each line of a code block becomes an element of its own, its line break included. */

@@ -118,7 +118,8 @@ function styled<Tag extends keyof JSX.IntrinsicElements>(
 // Preflight takes away what tells the parts of a text apart (DV-22, DV-23). The sides are logical,
 // so that a bar, a bullet or a number stands where its text begins (DV-24).
 const PARTS: Components = {
-  p: styled('p', ''),
+  // Also inside a list item, whose own spacing is narrower.
+  p: styled('p', 'not-first:mt-4'),
   // Only a block of raw HTML arrives as a `div`; its lines are kept (DV-18).
   div: styled('div', 'whitespace-pre-wrap'),
   ul: styled('ul', 'list-disc space-y-1'),

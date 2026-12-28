@@ -59,10 +59,11 @@ function TextBody({ body }: { body: string }) {
 
 function TextLine({ lineNumber, text }: { lineNumber: number; text: string }) {
   return (
-    <span dir="auto" className="block">
+    // A wrapped line goes on under its words, not under its number.
+    <span dir="auto" className="block ps-11 -indent-11">
       <span
         aria-hidden
-        className="me-3 inline-block w-8 text-end text-muted-foreground select-none"
+        className="me-3 inline-block w-8 text-end indent-0 text-muted-foreground select-none"
       >
         {lineNumber}
       </span>
