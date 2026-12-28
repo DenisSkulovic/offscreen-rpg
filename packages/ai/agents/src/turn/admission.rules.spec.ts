@@ -92,6 +92,17 @@ test('AGT-2 each limit must be given, and is refused below its least value, neve
   }
 });
 
+test('AGT-84 a definition recorded with limits is admitted, and those limits are ignored', () => {
+  const recorded = {
+    ...createDefinition(),
+    limits: { maxSteps: 1, maxToolCalls: 0 },
+  };
+  const result = admit(recorded, createAdmitted());
+  assert.ok(typeof result !== 'string', JSON.stringify(result));
+  assert.deepEqual(result.limits, LIMITS);
+  assert.deepEqual(Object.keys(result.definition), ['tools', 'terminal']);
+});
+
 test('AGT-85 limits that leave no usable turn are refused', () => {
   for (const scenario of unusableAdmissions()) {
     assert.equal(

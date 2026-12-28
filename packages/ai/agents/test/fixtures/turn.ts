@@ -305,7 +305,6 @@ export function unusableAdmissions(): readonly Readonly<{
     terminal: { tool: 'submit' },
   };
   return [
-    scenario({}, { maxSteps: 0 }),
     scenario({}, { finalOutputTokens: 1024 }), // no ordinary output allowance
     scenario({}, { finalOutputTokens: 2000 }),
     scenario(submit, { submissionAttempts: 3, maxSteps: 3 }),
