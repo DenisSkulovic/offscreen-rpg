@@ -1,5 +1,5 @@
 // Specification: how a turn is conducted over the steps it is given: when it stops, what its tool
-// calls count for and how it ends (SP-46, SP-50, SP-60, SP-64, SP-226, SP-245, SP-255). Agents' real
+// calls count for and how it ends (SP-46, SP-50, SP-60, SP-64, SP-226, SP-245, SP-250, SP-255, SP-340). Agents' real
 // turn runs over a scripted model and tools.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -215,7 +215,7 @@ it('SP-275 work that ran out is an invalid proposal only when its last call was 
   assert.deepEqual(refused.finished.tally, { toolCalls: 3, refusedCalls: 3 });
 
   const worked = await conducted({
-    steps: [['submit'], ['write_file'], ['write_file']],
+    steps: [['submit'], ['write_file'], ['write_file'], ['write_file']],
     answers: [refusal],
     maxSteps: 4,
   });
@@ -238,32 +238,59 @@ it('SP-226 SP-255 calls Agents refuses are counted and answered with the time of
   assert.deepEqual(done, ['submit']);
 });
 
-it('SP-226 a refused call of a name that is no tool of the turn is called unknown', async () => {
-  // Agents refuses such a batch whole today, so a stand-in turn tells of the refusal.
-  const service = new StorytellerTurnService(
-    (ports) => ({
-      takeTurn: async (definition, turn) => {
-        ports.callRefused?.({
-          ordinal: 0,
-          toolName: 'made_up',
-          code: 'tool-limit',
-        });
-        return await createTurnService(ports).takeTurn(definition, turn);
-      },
-    }),
-    () => 0,
-  );
-  const finished = await service.conduct(preparedTurn(1, 1_000_000), {
-    generate: () =>
-      Promise.resolve({
-        observation: callsOf(1, ['submit']),
-        withdrawn: false,
-      }),
-    invokeTool: () =>
-      Promise.resolve({ outcome: OK, filesRead: [], withdrawn: false }),
-    isCancelled: () => false,
+it('SP-226 a refused call of a name that is no tool of the turn is called unknown, and one that the final step held back by its name', async () => {
+  const { finished, done } = await conducted({
+    steps: [['made_up'], ['write_file'], ['write_file'], ['submit']],
+    maxSteps: 4,
+    now: 7,
   });
-  assert.equal(finished.refused[0]?.tool, 'unknown');
+  assert.deepEqual(finished.refused, [
+    { ordinal: 0, tool: 'unknown', code: 'tool-not-offered', atMs: 7 },
+    { ordinal: 1, tool: 'write_file', code: 'tool-not-offered', atMs: 7 },
+  ]);
+  assert.deepEqual(finished.tally, { toolCalls: 4, refusedCalls: 2 });
+  assert.deepEqual(done, ['write_file', 'submit']);
+});
+
+/** A step that calls one tool under an id that the step before it used. */
+const repeatingAnId = (tool: string) => (): ModelStepAnswer => ({
+  observation: callsOf(1, [tool]),
+  withdrawn: false,
+});
+
+it('SP-340 an attempt whose Storyteller names a wrong tool, repeats a call id and gets a result that is too large still submits', async () => {
+  const { finished, done, requests } = await conducted({
+    steps: [
+      ['write_file'],
+      repeatingAnId('write_file'),
+      ['made_up'],
+      ['submit'],
+    ],
+    answers: [{ kind: 'ok', output: { text: 'x'.repeat(70_000) } }],
+    maxSteps: 8,
+  });
+  assert.equal(finished.kind, 'sealed');
+  assert.deepEqual(done, ['write_file', 'submit']);
+  const told = requests
+    .slice(1)
+    .map((request) => JSON.stringify(request.messages.at(-1)));
+  assert.match(String(told[0]), /result-too-large.*change was made/);
+  assert.match(String(told[1]), /call-id-repeated/);
+  assert.match(String(told[2]), /tool-not-offered.*write_file/);
+  assert.doesNotMatch(told.join(), /made_up|xxx/);
+});
+
+it('SP-340 SP-60 SP-275 a Storyteller that repeats such a mistake for ever ends at the work limit', async () => {
+  for (const mistake of [['made_up'], repeatingAnId('submit')]) {
+    const { finished, done, requests } = await conducted({
+      steps: [['write_file'], ...Array.from({ length: 5 }, () => mistake)],
+      maxSteps: 6,
+    });
+    assert.ok(finished.kind === 'failed');
+    assert.equal(finished.reason, 'work_limit');
+    assert.equal(requests.length, 6);
+    assert.deepEqual(done, ['write_file']);
+  }
 });
 
 it('SP-250 every call that never ran is answered with the turn, under its step and place, and a name that is no tool is called unknown', async () => {
@@ -277,7 +304,7 @@ it('SP-250 every call that never ran is answered with the turn, under its step a
       input: {},
     })),
   );
-  const unoffered = await conducted({ steps: [['made_up']] });
+  const unoffered = await conducted({ steps: [['made_up'], ['submit']] });
   assert.deepEqual(unoffered.finished.unrun, [
     { effectKey: 'attempt:s1:c0', tool: 'unknown', input: {} },
   ]);
