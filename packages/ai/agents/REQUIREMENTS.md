@@ -477,7 +477,8 @@ The tools are those of Mastra's workspace ([decision](../../../docs/decisions/00
   Without it, the model would take a part of the files for all of them. (for AGT-P8)
 - **AGT-154** An error of Mastra's own that a read tool passes over leaves the result standing.
   Without it, every listing would fail, since Mastra first looks for a `.gitignore` that is seldom there. (for AGT-P9)
-- **AGT-66** `MASTRA_TOOL_VERSION` equals the installed version of `@mastra/core`. (no reason found)
+- **AGT-66** `MASTRA_TOOL_VERSION` equals the installed version of `@mastra/core`.
+  Without it, a change of Mastra would leave the version of its tools, and so their digests, as they were. (for AGT-P4)
 
 ### Skills
 
