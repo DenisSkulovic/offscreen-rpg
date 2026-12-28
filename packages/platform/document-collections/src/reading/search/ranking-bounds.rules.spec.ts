@@ -104,6 +104,13 @@ test.each([
   },
 );
 
+test('DC-170 a stored body larger than a write now admits is still ranked', () => {
+  const prepared = workingChunkRows(makeTexts(1, 'x'.repeat(MiB)));
+
+  expect.assert('rows' in prepared);
+  expect(prepared.rows).toHaveLength(256);
+});
+
 test('DC-59 DC-89 500 working texts are accepted', () => {
   const prepared = workingChunkRows(makeTexts(500, 'x'));
 

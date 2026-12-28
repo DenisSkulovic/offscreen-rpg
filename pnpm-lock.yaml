@@ -1868,6 +1868,9 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
+      '@offscreen/document-collections':
+        specifier: workspace:*
+        version: link:../../platform/document-collections
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.1

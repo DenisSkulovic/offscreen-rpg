@@ -1,4 +1,5 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
+import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import { ApiError } from '@offscreen/web-http';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -44,6 +45,29 @@ describe('archive reads', () => {
       `${base}/1/library/${KEPT}?versionId=${V1}`,
       `${base}/1/library/${KEPT}/history`,
     ]);
+  });
+
+  it('LW-37 DC-84 opens the largest document that may be written, in the characters that take most room on the way', async () => {
+    const limits: { readonly pathUnits: number; readonly bodyBytes?: number } =
+      DOCUMENT_LIMITS;
+    // JSON writes each of these bytes as six; a path holds no control character, so quotes.
+    const largest = {
+      documentId: KEPT,
+      versionId: V1,
+      path: '"'.repeat(limits.pathUnits),
+      text: '\u0001'.repeat(limits.bodyBytes ?? 0),
+      content: 'present',
+    };
+    server.use(
+      http.get(`*${base}/1/library/${KEPT}`, () => HttpResponse.json(largest)),
+    );
+
+    const opened = await scopedQueryClient().query(
+      documentOptions(archive, 1, { documentId: KEPT, versionId: V1 }),
+    );
+
+    expect(opened.text.length).toBe(limits.bodyBytes);
+    expect(opened).toEqual(largest);
   });
 
   it('LW-20 sends the owner scope with every read', async () => {
