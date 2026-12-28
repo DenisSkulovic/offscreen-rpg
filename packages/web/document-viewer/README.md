@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Read-only rendering of one Markdown document, whole or as a range, with sanitized links.
+Read-only rendering of one Markdown document, whole or as a range, with sanitized links. Raw HTML is shown as the text it is.
 
 ## Entry points
 
@@ -17,6 +17,7 @@ Every file and its job: [REQUIREMENTS.md, Files](REQUIREMENTS.md#files).
 ## Development
 
 `pnpm test:unit --filter=@offscreen/document-viewer` runs the specification tests, each beside the file it proves (the export test is in `test/public/`) and titled by the `DV` IDs they prove; expected failures mark `(not built)` statements.
+The look of a document and the direction of its text are proven in a real browser, with committed pictures, in the [design system's workshop](../design-system/README.md) (`pnpm test:integration --filter=@offscreen/design-system`).
 
 ## Known gaps
 

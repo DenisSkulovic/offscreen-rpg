@@ -18,7 +18,7 @@ Consumers: `@offscreen/web` (the archive page of a story).
   For: [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [the workspace is never the story](../../../docs/product/storyteller/library-and-workbench.md#invariants).
 - **LW-P3** **A place in the archive is found again.** A reload, the Back button and a kept address lead to the same passage, document and version, and the story itself is one step away.
   For: [getting around](../../../docs/product/experience/getting-around.md#purpose), [signing in leads back to the page that was asked for](../../../apps/web/REQUIREMENTS.md) (WEB-57).
-- **LW-P4** **The reader knows what they are looking at.** Still loading, failed, empty, erased and not available are told apart; only an empty document still shows nothing at all. A part that fails leaves the others usable, and can be tried again where that can help.
+- **LW-P4** **The reader knows what they are looking at.** Still loading, failed, empty, erased and not available are told apart. A part that fails leaves the others usable, and can be tried again where that can help.
   For: [states of the story context](../../../docs/product/experience/story-context.md#states), [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior), [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-P1).
 - **LW-P5** **Looking changes nothing.** Reading the archive never continues the story, writes anything or spends anything.
   For: [revisiting changes nothing](../../../docs/product/story/continuity-and-history.md#invariants), [looking is not steering](../../../docs/product/experience/story-context.md#invariants).
@@ -62,7 +62,7 @@ None: the package reads no setting; the API's address arrives with the call of `
 - **LW-13** A passage with no documents to show says that, and points to the way back to the story. (for LW-P4)
 - **LW-27** If the text of a version was erased or cannot be read, the open document says which of the two it is.
   Without it, the document would look empty. (for LW-P4)
-- **LW-35** If the text of a version is empty, the open document says so. (not built)
+- **LW-35** If the text of a version is empty, the open document says so.
   Without it, nobody could tell an empty document from one that is not shown. (for LW-P4)
 
 ### Navigation
@@ -190,9 +190,7 @@ None: whatever the screen could not read or show, it says so.
 
 ### Defects to fix
 
-- **Defect:** an empty document shows nothing below its name, or an empty box when it is plain text. An [empty text is allowed](../../foundation/text-versioning/REQUIREMENTS.md) (TV-2), and the archive tells the viewer that every text is ready. Recommended: tell it that the text is empty; the viewer has the words for that (DV-12). Decides: the tech lead, when. Waits: LW-P4, LW-35.
 - **Defect:** when "Try again" succeeds, the button goes away with the keyboard focus, and nothing puts the focus anywhere. That holds for every region of the archive, and for every other screen that uses the [design system's](../design-system/REQUIREMENTS.md) first read (DS-54). Recommended: solve it there once. Decides: the tech lead, how. Waits: LW-P7, LW-36.
-- **Defect:** words inside or beside raw HTML are missing from a Markdown document without a notice. It is a defect of the [document viewer](../document-viewer/REQUIREMENTS.md#defects-to-fix) (DV-18).
 
 ### Questions for the owner
 

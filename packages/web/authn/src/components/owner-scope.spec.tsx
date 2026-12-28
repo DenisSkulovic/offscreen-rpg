@@ -6,12 +6,14 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@offscreen/web-http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { authOperation } from '../../test/fixtures/auth-api';
 import { OwnerScope } from './owner-scope';
 import { PageIdentity } from './page-identity';
+import { SignOutButton } from './sign-out-button';
 
 const reload = vi.fn();
 // A test document cannot be reloaded; the setup removes the stub.
@@ -388,8 +390,89 @@ describe('OwnerScope', () => {
       );
     },
   );
+});
 
-  it.todo(
-    'AW-31 a page still open shows nothing private once its session ended in another tab (browser suite)',
+/** Another tab of this browser: a scope in a document tree of its own. */
+function tab(tag: string, text: string, children?: React.ReactNode) {
+  return render(
+    <OwnerScope ownerTag={tag}>
+      <p>{text}</p>
+      {children}
+    </OwnerScope>,
   );
+}
+
+/** What the tabs of this browser are told, as one more of them hears it. */
+function listen() {
+  const heard: unknown[] = [];
+  const channel = new BroadcastChannel('offscreen.session');
+  channel.onmessage = ({ data }) => {
+    heard.push(data);
+  };
+  return { heard, channel };
+}
+
+const settle = () =>
+  act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+describe('OwnerScope beside another tab', () => {
+  it('AW-31 a page of another session opened in another tab ends this one, without a request', async () => {
+    const run = vi.fn(() => Promise.resolve('mine'));
+    const old = tab('a', 'private of a', <Query id="kept" run={run} />);
+    await within(old.container).findByText('kept:success');
+    const requests = run.mock.calls.length;
+    tab('b', 'private of b');
+    expect(await within(old.container).findByRole('alert')).toHaveTextContent(
+      NOTICE,
+    );
+    expect(
+      within(old.container).queryByText('private of a'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('private of b')).toBeInTheDocument();
+    expect(run.mock.calls.length).toBe(requests);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('AW-31 a second tab of the same session ends nothing', async () => {
+    tab('a', 'first');
+    tab('a', 'second');
+    await settle();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('AW-31 a confirmed sign-out ends the other tabs, and not the one it was pressed in', async () => {
+    const signOut = authOperation('sign-out', 'accepted');
+    vi.stubGlobal('location', { reload, assign: vi.fn() });
+    const other = tab('a', 'other tab');
+    const pressed = tab('a', 'this tab', <SignOutButton />);
+    await userEvent
+      .setup()
+      .click(
+        within(pressed.container).getByRole('button', { name: 'Sign out' }),
+      );
+    await waitFor(() => {
+      expect(signOut.sent).toHaveLength(1);
+    });
+    expect(await within(other.container).findByRole('alert')).toHaveTextContent(
+      NOTICE,
+    );
+    expect(
+      within(pressed.container).queryByRole('alert'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('AW-40 a tab is told only the owner tag that opened, or that a session ended', async () => {
+    authOperation('sign-out', 'accepted');
+    vi.stubGlobal('location', { reload, assign: vi.fn() });
+    const { heard, channel } = listen();
+    tab('a', 'this tab', <SignOutButton />);
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Sign out' }));
+    // Effects run twice here, as in development, so an opening is told twice.
+    await waitFor(() => {
+      expect(new Set(heard)).toEqual(new Set(['a', null]));
+    });
+    channel.close();
+  });
 });

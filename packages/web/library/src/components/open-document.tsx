@@ -35,7 +35,7 @@ export function OpenDocument({ document }: OpenDocumentProps) {
               headingLevel={2}
               body={text}
               mode={isMarkdownPath(path) ? 'markdown' : 'text'}
-              state="ready"
+              state={text === '' ? 'empty' : 'ready'}
             />
           </TextBoundary>
         ) : (
