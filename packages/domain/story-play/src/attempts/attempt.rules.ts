@@ -4,6 +4,7 @@ import {
   type storyStep,
 } from '../db/tables/progression.table.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
+import { stepKindSchema } from '../story/stored.schema.js';
 import type { StepKind } from '../story/story-play.types.js';
 import type { AttemptRow, PublishOutcome } from './attempt.types.js';
 
@@ -100,6 +101,6 @@ export const describeUncommitted = (
     ? 'the publication outcome is unknown; publish again'
     : `publication not committed: ${kind}`;
 
-/** A step's stored kind: every step after the opening is a continuation. */
+/** A step's stored kind. */
 export const toStepKind = (kind: string): StepKind =>
-  kind === 'opening' ? 'opening' : 'continuation';
+  stepKindSchema.parse(kind);

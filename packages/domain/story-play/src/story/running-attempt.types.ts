@@ -1,11 +1,11 @@
-import type { Mode, StepKind } from './story-play.types.js';
+import type { Mode, WrittenStepKind } from './story-play.types.js';
 
 /** An attempt as its execution reads it, running, sealed or ended: who it is for, what pays for it and when it began. */
 export interface RunningAttempt {
   readonly attemptId: string;
   readonly storyId: string;
   readonly stepId: string;
-  readonly kind: StepKind;
+  readonly kind: WrittenStepKind;
   readonly mode: Mode;
   readonly actorId: string;
   readonly operationId: string;

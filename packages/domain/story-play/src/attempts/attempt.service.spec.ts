@@ -187,7 +187,7 @@ it('SP-50 an admitted attempt is bound to its execution, set running and answere
 it('SP-51 the same execution delivered again continues, and binds and writes nothing', async () => {
   const { service, statements, usage } = serviceOver({
     boundTo: 'run-1',
-    kind: 'choice',
+    kind: 'continuation',
   });
   const answer = await service.begin(run, writer);
   assert.ok(answer.kind === 'running');
@@ -724,7 +724,7 @@ it('SP-116 the unfinished attempts are listed with a limit and marked examined',
 it('SP-112 an unfinished attempt is described by its step and mode, and a gone one by nothing', async () => {
   const row = { id: ATTEMPT, operationId: OPERATION };
   assert.deepEqual(
-    await serviceOver({ kind: 'choice' }).service.describe(row),
+    await serviceOver({ kind: 'continuation' }).service.describe(row),
     { storyId: STORY, kind: 'continuation', mode: 'scripted' },
   );
   assert.equal(

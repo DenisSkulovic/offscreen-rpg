@@ -75,7 +75,7 @@ it('SP-224 SP-227 a failed attempt is reported with its reason, its totals and i
 
 it('SP-224 a published continuation is reported with its kind and no reason', () => {
   const report = describeAttemptEnd(
-    endedStep('choice'),
+    endedStep('continuation'),
     { mode: 'scripted', attempts: [] },
     { outcome: 'published', tally: { toolCalls: 1, refusedCalls: 1 } },
   );

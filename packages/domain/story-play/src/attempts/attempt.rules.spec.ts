@@ -106,7 +106,9 @@ it('SP-46 SP-82 SP-131 only an admitted, running or failed attempt can fail, wit
   );
 });
 
-it('SP-224 every step after the opening is reported as a continuation', () => {
+it('SP-224 a report names the stored kind of its step, a setup too', () => {
   assert.equal(toStepKind('opening'), 'opening');
-  assert.equal(toStepKind('choice'), 'continuation');
+  assert.equal(toStepKind('setup'), 'setup');
+  assert.equal(toStepKind('continuation'), 'continuation');
+  assert.throws(() => toStepKind('choice'));
 });

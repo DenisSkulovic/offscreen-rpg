@@ -62,6 +62,7 @@ const step = (kind: string, publishedPassage: number | null) => ({
   configurationRevision: 1,
   capture: { profile: { profileId: STORY, revisionId: STEP } },
   publishedPassage,
+  setupNumber: null,
   createdAt: NOW.toISOString(),
 });
 

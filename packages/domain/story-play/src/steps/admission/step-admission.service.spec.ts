@@ -66,6 +66,7 @@ const retried = (state: string, number: number, kind: string): Retried => ({
     configurationRevision: 1,
     capture: {},
     publishedPassage: null,
+    setupNumber: null,
     createdAt: NOW.toISOString(),
   },
 });

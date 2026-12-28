@@ -16,6 +16,7 @@ const step = (id: string, rest: Partial<Step> = {}): Step => ({
   configurationRevision: 7,
   capture: {},
   publishedPassage: null,
+  setupNumber: null,
   createdAt: '',
   ...rest,
 });

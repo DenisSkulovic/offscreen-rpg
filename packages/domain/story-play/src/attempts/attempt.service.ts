@@ -23,9 +23,9 @@ import {
   decideFailureReason,
   describeUncommitted,
   settledOutcome,
-  toStepKind,
   wasSealedBy,
 } from './attempt.rules.js';
+import { writtenKindSchema } from '../story/stored.schema.js';
 import type {
   AttemptDescription,
   AttemptExecution,
@@ -100,7 +100,7 @@ export class AttemptService {
       attemptId,
       storyId: step.storyId,
       stepId: step.id,
-      kind: toStepKind(step.kind),
+      kind: writtenKindSchema.parse(step.kind),
       mode,
       actorId: attempt.actorId,
       operationId,
@@ -254,7 +254,7 @@ export class AttemptService {
     }
     const { mode } = await this.spending.readOperation(row.id, row.operationId);
     const { storyId, kind } = found.step;
-    return { storyId, kind: toStepKind(kind), mode };
+    return { storyId, kind: writtenKindSchema.parse(kind), mode };
   }
 
   /** Under the story's lock, so that no proposal is stored after its erasure (SP-204, SP-318). */

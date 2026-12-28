@@ -14,6 +14,7 @@ export {
   storyChoice,
   storyPassage,
   storySetting,
+  storySetup,
   storyStep,
 } from './progression.table.js';
 export {

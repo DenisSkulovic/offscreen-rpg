@@ -19,10 +19,13 @@ import {
   type Page,
   type Mode,
   type Result,
-  type StepKind,
+  type WrittenStepKind,
 } from '../story/story-play.types.js';
 import { readsById } from '../story/stored-text.rules.js';
-import { pinnedCaptureSchema } from '../story/stored.schema.js';
+import {
+  pinnedCaptureSchema,
+  writtenKindSchema,
+} from '../story/stored.schema.js';
 import type { StoryReadingRepository } from './story-reading.repository.js';
 import {
   isWriting,
@@ -177,13 +180,18 @@ export class StoryReadingService {
     if (attempt === undefined) {
       return null;
     }
-    const kind = pending.kind === 'opening' ? 'opening' : 'continuation';
-    return (await this.readStepState(tx, { kind, mode }, attempt)) ?? null;
+    return (
+      (await this.readStepState(
+        tx,
+        { kind: writtenKindSchema.parse(pending.kind), mode },
+        attempt,
+      )) ?? null
+    );
   }
 
   private async readStepState(
     tx: Tx,
-    step: { readonly kind: StepKind; readonly mode: Mode },
+    step: { readonly kind: WrittenStepKind; readonly mode: Mode },
     attempt: AttemptRow,
   ): Promise<StepState | undefined> {
     const calls = isWriting(attempt)
