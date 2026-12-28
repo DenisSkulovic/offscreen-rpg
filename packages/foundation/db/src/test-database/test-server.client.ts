@@ -106,8 +106,8 @@ export class TestServerClient {
       expectedDatabase: name,
       expectedRole: MIGRATOR,
     };
-    await this.histories.lendAsFolder(history, (folder) =>
-      this.migrations.applyMigrations(target, folder),
-    );
+    await this.histories.lendAsFolder(history, async (folder) => {
+      await this.migrations.applyMigrations(target, folder);
+    });
   }
 }

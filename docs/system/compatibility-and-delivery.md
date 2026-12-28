@@ -10,8 +10,9 @@ Let every application, schema and durable-execution change be delivered to devel
 
 ### Schema changes
 
-- **An explicit step.** Schema changes are applied by a dedicated migration step, separate from application rollout and serialized per store. They are never applied at application startup or by an edit, and an application is admitted only against the schema it expects.
-- **History is exact.** Before applying anything, the applied migration history must be an exact prefix of the reviewed history; after applying, the full history is checked again before success is reported.
+- **An explicit step.** Schema changes are applied by a dedicated migration step, separate from application rollout and serialized per store. They are never applied at application startup or by an edit, and an application is admitted only against the schema it expects, or against a later one that only added to it.
+- **History is exact.** Before applying anything, the applied migration history and the reviewed history of the build must agree wherever both have an entry; after applying, the full history is checked again before success is reported.
+- **An earlier build can be brought back.** When the applied history holds the whole reviewed one and further entries, the database is ahead of the build: the migration step changes nothing, succeeds and says so. It cannot tell what the further entries did, so a person confirms that they only added something before the earlier build is deployed.
 - **Incompatible changes are staged.** An incompatible change is delivered as expand, roll out compatible readers and writers, backfill, validate, then contract only after the old consumers are retired.
 - **Backfills are bounded and resumable.** A backfill is explicitly authorized, keyed by stable progress identities, idempotent, and bounded in rows, time and locks per invocation. Writes arriving during it must stay compatible, or its final validation fails.
 - **Unknown outcomes are reconciled.** An uncertain migration or backfill result is observed and reconciled before anything proceeds; it is never repeated blindly.

@@ -10,6 +10,7 @@ import {
   toFailure,
 } from '../stripe/stripe-error.rules.js';
 import type { Failure } from '../stripe/stripe-error.rules.js';
+import { PERSON_LIMIT_MS } from '../stripe/stripe.client.js';
 import type { BillingStripeClient } from '../stripe/stripe.client.js';
 import type { CheckoutRepository } from './checkout.repository.js';
 import {
@@ -64,7 +65,10 @@ export class CheckoutService {
   ) {}
 
   async startCheckout(input: CheckoutInput): Promise<CheckoutResult> {
-    const result = await this.reachCheckout(input);
+    const result = await this.stripe.withinTimeLimit(
+      PERSON_LIMIT_MS,
+      async () => await this.reachCheckout(input),
+    );
     // Here, not where Stripe answers: a refresh logs its own failures (BIL-111, BIL-174).
     if (result.kind === 'failed') {
       this.logger?.warn({ code: result.code }, 'checkout failed');
@@ -74,19 +78,10 @@ export class CheckoutService {
 
   /** A Stripe-hosted Customer Portal session for the account's own Customer (BIL-10). */
   async openPortal(input: CheckoutInput): Promise<PortalResult> {
-    const customer = await this.findCustomerId(input.userId);
-    if (customer === undefined) {
-      return { kind: 'no_customer' };
-    }
-    try {
-      const session = await this.stripe.createPortalSession({
-        customer,
-        returnUrl: toReturnedUrl(input.returnUrl),
-      });
-      return { kind: 'redirect', url: session.url };
-    } catch (error) {
-      return toFailure(error);
-    }
+    return await this.stripe.withinTimeLimit(
+      PERSON_LIMIT_MS,
+      async () => await this.reachPortal(input),
+    );
   }
 
   async findCustomerId(userId: string): Promise<string | undefined> {
@@ -207,6 +202,22 @@ export class CheckoutService {
     }
     const { state } = await this.applySession(session);
     return resolvedSession(state, session.url);
+  }
+
+  private async reachPortal(input: CheckoutInput): Promise<PortalResult> {
+    const customer = await this.findCustomerId(input.userId);
+    if (customer === undefined) {
+      return { kind: 'no_customer' };
+    }
+    try {
+      const session = await this.stripe.createPortalSession({
+        customer,
+        returnUrl: toReturnedUrl(input.returnUrl),
+      });
+      return { kind: 'redirect', url: session.url };
+    } catch (error) {
+      return toFailure(error);
+    }
   }
 
   private async reachCheckout(input: CheckoutInput): Promise<CheckoutResult> {
