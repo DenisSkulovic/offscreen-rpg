@@ -109,9 +109,15 @@ export interface SentCall {
   readonly cancelled: boolean;
 }
 
-/** What closes a sent call's row. */
+/** What the settlement transaction made of a sent call. */
+export type Closed =
+  | { readonly kind: 'accepted'; readonly digest: string }
+  | { readonly kind: 'settled' | 'stopped' | 'changed' | 'usage-refused' };
+
+/** What settles a sent call and closes its row. */
 export interface Closing {
+  readonly charge: Outcome;
   readonly evidence: object;
-  readonly stopped: boolean;
+  /** The result to keep, encoded before the lock; none when it may not be kept. */
   readonly prepared: PreparedText | undefined;
 }
