@@ -193,7 +193,7 @@ function isRequestStart(published: unknown): published is {
  * route template, status and outcome; one new trace whose server span is the parent of
  * everything Next and `fetch` do for it; and one log record if it failed. The URL is read only to
  * find the route template. Next offers no hook around a whole request, hence Node's channel.
- * Call once, after telemetry has started; with telemetry off it records nothing.
+ * Call once, after telemetry has started; with export off only the failure record is written.
  */
 export function observeRequests(logger: Logger): void {
   const instruments: Instruments = {
