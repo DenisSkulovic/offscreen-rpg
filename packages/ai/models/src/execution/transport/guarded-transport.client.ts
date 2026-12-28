@@ -94,7 +94,7 @@ export class GuardedTransportClient {
   }
 
   private reportEffectId(ctx: SendContext, response: Response): void {
-    const id = findEffectId(response.headers, this.bounds.effectIdHeaders);
+    const id = findEffectId(response.headers);
     if (id !== undefined) {
       // A failing port never changes the exchange (MOD-62).
       Promise.resolve(ctx.onEffectId(id)).catch(() => {

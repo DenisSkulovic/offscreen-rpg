@@ -15,8 +15,7 @@ import type { Mode } from '../../../story/story-play.types.js';
 import type { BriefedToolContext } from '../../../tools/story-tool.types.js';
 import type { ToolCallService } from '../tool-calls/tool-call.service.js';
 import type { ModelStepAnswer } from '../turn.types.js';
-import { requireWriterModel } from './writer-model.rules.js';
-import type { WriterModels } from './writer-model.types.js';
+import type { WriterModel, WriterModels } from './writer-model.types.js';
 
 type ModelAnswer = Parameters<NonNullable<StepSource['onResult']>>[0];
 type FailedAnswer = Extract<ModelAnswer, { kind: 'failed' }>;
@@ -46,7 +45,7 @@ export class ModelStepService {
 
   /** Refuses a mode this Worker has no route for (SP-202). */
   requireWriter(mode: Mode): void {
-    requireWriterModel(this.models, mode);
+    this.writerOf(mode);
   }
 
   async generate(
@@ -90,6 +89,14 @@ export class ModelStepService {
     };
   }
 
+  private writerOf(mode: Mode): WriterModel {
+    const model = this.models[mode];
+    if (model === undefined) {
+      throw new Error(`this Worker has no ${mode} route`);
+    }
+    return model;
+  }
+
   /** `onFailed` tells the rest of Story Play of a failed answer; the turn reads only the recorded call. */
   private async callModel(
     attempt: RunningAttempt,
@@ -104,9 +111,10 @@ export class ModelStepService {
       readonly onFailed: (answer: FailedAnswer) => Promise<void>;
     },
   ): Promise<StepObservation> {
-    const { invoker, route, quote, maxOutputTokens, prices } =
-      requireWriterModel(this.models, attempt.mode);
-    const callFunded = this.spending.fundModelSteps(attempt, invoker, {
+    const { steps, route, quote, maxOutputTokens, prices } = this.writerOf(
+      attempt.mode,
+    );
+    const callFunded = this.spending.fundModelSteps(attempt, steps, {
       admit: (tx) => this.attempts.mayContinue(tx, attempt),
       route,
       quote,

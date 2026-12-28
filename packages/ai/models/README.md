@@ -9,17 +9,16 @@ One generation step through OpenRouter's chat completions API, by way of the AI 
 ```ts
 import { createModelServices } from '@offscreen/models/execution';
 
-const { steps, charges } = createModelServices({
-  transport,
-  model,
-  routing,
-  caps,
+const { steps, charges, quote, route } = createModelServices({
+  settings, // as `modelSettingsSchema` of `@offscreen/models/schemas` reads them
+  transport: { kind: 'live', apiKey },
 });
-const wire = await steps.prepareWire(request); // the exact bytes, for the quote
+const wire = await steps.prepareWire(request); // the exact bytes
+const held = quote(wire); // the micro-USD to reserve for them, booked under `route`
 const outcome = await steps.invoke(request, { deadlineAt, consume });
 ```
 
-The Worker creates the services of each route ([story-play.module.ts](../../../apps/worker/src/roles/story-play.module.ts)), and Model Execution calls them. Workflow code never imports this Node package.
+The Worker creates the services of each configured model ([story-play.module.ts](../../../apps/worker/src/roles/story-play.module.ts)), and Model Execution calls them. Workflow code never imports this Node package.
 
 A quote bounds the input by the wire's byte length because a token is never shorter than a byte (MOD-63, MOD-158).
 
