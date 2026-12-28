@@ -10,7 +10,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 
 | Export | Compiled path | Role |
 | --- | --- | --- |
-| `@offscreen/db` | `dist/src/index.js` | `createDatabase`, `readDatabaseConfig` and the types `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig` |
+| `@offscreen/db` | `dist/src/index.js` | `createDatabase`, `readDatabaseConfig`, `readDatabaseFailure` and the types `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`, `DatabaseFailure` |
 | `@offscreen/db/migrate` | `dist/src/migrations/index.js` | `createMigrationService`, `MigrationService`, `MigrationTarget` and the two migration errors |
 | `@offscreen/db/test-database` | `dist/src/test-database/index.js` | `createTestDatabase`: the private database of an integration test, and the type `TestDatabase` |
 | `node dist/src/migrations/migrate.entry.js <folder>` | `dist/src/migrations/migrate.entry.js` | The `migrate` command, given the folder of the history; `pnpm dev:migrate` and the release migration Job run it |
@@ -29,7 +29,7 @@ The migration lock is free once the server has ended the run's session. After a 
 
 ## Errors
 
-The pool's connections and the migration's connection are a `CleaningClient`, pg's client whose failed query gives an error without the server's or the driver's words; [statement-error.rules.ts](src/connection/statement-error.rules.ts) says what stays. The patch below keeps the parameters out of Drizzle's own error.
+The pool's connections and the migration's connection are a `CleaningClient`, pg's client whose failed query gives an error without the server's or the driver's words; [statement-error.rules.ts](src/connection/statement-error.rules.ts) says what stays. A connection that could not be had or that ended gets a code of db's own, and [database-failure.rules.ts](src/connection/database-failure.rules.ts) says which kind of failure an error is. The patch below keeps the parameters out of Drizzle's own error.
 
 ## Drizzle patch
 
