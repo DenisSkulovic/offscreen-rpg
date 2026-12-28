@@ -1,4 +1,4 @@
-// A checkout on the real database: its one Customer, its operations and the subscriptions that refuse it.
+// A checkout on the real database: its operations, the Customer a payment links and the subscriptions that refuse it.
 import { sql } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
 import {
@@ -13,16 +13,15 @@ import { must } from '../fixtures/must.js';
 
 const SESSIONS = '/v1/checkout/sessions';
 
-test('BIL-3 BIL-54 BIL-55 a checkout stores the one Customer of the account and the operation as it was sent', async () => {
+test('BIL-54 BIL-55 BIL-152 a first checkout names no Customer, links none, and stores the operation as it was sent', async () => {
   const world = await openWorld();
   const userId = newUser();
 
   const url = await world.redirect(userId);
 
   const session = must(world.fake.sessions.get(sessionId(url)));
-  expect(await world.listMappings()).toStrictEqual([
-    { userId, customerId: session.customer },
-  ]);
+  expect(session.customer).toBeNull();
+  expect(await world.listMappings()).toStrictEqual([]);
   const [operation, ...others] = await world.listOperations(userId);
   expect(others).toStrictEqual([]);
   expect(operation).toMatchObject({ state: 'open', url });
@@ -32,37 +31,7 @@ test('BIL-3 BIL-54 BIL-55 a checkout stores the one Customer of the account and 
   expect(world.fake.requests.at(-1)?.key).toBe(idempotencyKey);
 });
 
-test('BIL-43 BIL-141 a Customer of another account that Stripe answers with stays with that account, and no session is made', async () => {
-  const world = await openWorld();
-  const { fake } = world;
-  const holder = await world.subscribe();
-  const userId = newUser();
-  fake.fail('/v1/customers', 'drop_after_effect');
-  await world.startCheckout(userId);
-  // The create is too old to be sent again, and the search answers with the holder's Customer.
-  await world.ageOperations(userId, { createdAt: ago('24 hours') });
-  const customerId = holder.subscription.customer;
-  const answered = must(fake.customers.get(customerId));
-  fake.customers.clear();
-  fake.customers.set(customerId, {
-    ...answered,
-    metadata: { storyhand_user_id: userId },
-  });
-
-  const answer = await world.startCheckout(userId);
-
-  const code = 'customer_of_another_account';
-  expect(answer).toStrictEqual({ kind: 'failed', code });
-  expect(fake.sessions.size).toBe(1);
-  expect(await world.listOperations(userId, 'customer')).toMatchObject([
-    { state: 'failed', errorCode: code },
-  ]);
-  expect(await world.listMappings()).toStrictEqual([
-    { userId: holder.userId, customerId },
-  ]);
-});
-
-test('BIL-3 BIL-7 two submissions at once share one Customer and one Checkout Session', async () => {
+test('BIL-7 two submissions at once share one Checkout Session', async () => {
   const world = await openWorld();
   const userId = newUser();
   // Holds both calls where each would start the account's operation.
@@ -79,7 +48,6 @@ test('BIL-3 BIL-7 two submissions at once share one Customer and one Checkout Se
   expect([{ kind: 'redirect', url }, { kind: 'retry_later' }]).toEqual(
     expect.arrayContaining([...answers]),
   );
-  expect(world.fake.customers.size).toBe(1);
   expect(world.fake.sessions.size).toBe(1);
   expect(await world.listOperations(userId)).toHaveLength(1);
 });
@@ -124,25 +92,6 @@ test('BIL-65 BIL-66 a refused session leaves a failed operation, and the next ca
   ]);
 });
 
-test('BIL-50 after a failed create of a Customer a sweep and a refresh start none, and the next checkout does', async () => {
-  const world = await openWorld();
-  const userId = newUser();
-  world.fake.fail('/v1/customers', 'invalid_request');
-  await world.startCheckout(userId);
-
-  const report = await world.membership.reconcileBilling(() => undefined);
-  await world.membership.refreshAccount(userId);
-  const sentBefore = world.fake.count('POST', '/v1/customers');
-  await world.redirect(userId);
-
-  expect(report).toMatchObject({ due: 0, failures: {} });
-  expect(sentBefore).toBe(1);
-  expect(await world.listOperations(userId, 'customer')).toMatchObject([
-    { state: 'failed' },
-    { state: 'succeeded' },
-  ]);
-});
-
 test.each([
   { status: 'past_due', kind: 'already_subscribed', asked: 0 },
   { status: 'canceled', kind: 'redirect', asked: 2 },
@@ -179,6 +128,7 @@ function atSessionRead(world: World, id: string, before: () => void): void {
 async function atExpiry() {
   const world = await openWorld();
   const userId = newUser();
+  await world.link(userId, `cus_${userId}`);
   const id = sessionId(await world.redirect(userId));
   await world.ageOperations(userId, { expiresAt: ago('1 second') });
   await world.ageCustomer(userId, ago('1 hour'));
@@ -315,4 +265,123 @@ test('BIL-60 a failure of settling in a checkout that is not Stripe’s is throw
   await expect(started).rejects.toMatchObject({
     name: 'membership_price_missing',
   });
+});
+
+/** An account that paid on its page; Stripe made the Customer, and no message has arrived. */
+async function pay(world: World) {
+  const userId = newUser();
+  const url = await world.redirect(userId);
+  const subscription = world.fake.completeCheckout(sessionId(url), {
+    priceId: PRICE,
+  });
+  const link = { userId, customerId: subscription.customer };
+  return { userId, subscription, link, url };
+}
+
+test.each([
+  { first: 'customer.subscription.created', of: 'subscription' as const },
+  { first: 'invoice.paid', of: 'invoice' as const },
+  { first: 'checkout.session.completed', of: 'session' as const },
+])(
+  'BIL-186 BIL-189 when $first arrives first, the Customer is linked and the membership projected',
+  async ({ first, of }) => {
+    const world = await openWorld();
+    const { userId, subscription, link, url } = await pay(world);
+    const ids = {
+      subscription: subscription.id,
+      invoice: must(subscription.latest_invoice),
+      session: sessionId(url),
+    };
+
+    await world.deliver(first, { id: ids[of] });
+
+    expect(await world.listMappings()).toStrictEqual([link]);
+    expect(await world.membership.readBilling(userId)).toMatchObject({
+      membership: 'member',
+      latestInvoice: { status: 'paid' },
+    });
+    expect(await world.startCheckout(userId)).toStrictEqual({
+      kind: 'already_subscribed',
+    });
+    expect(world.fake.sessions.size).toBe(1);
+  },
+);
+
+test('BIL-186 BIL-190 BIL-191 a return from the payment page asks for the session, not more than every 10 seconds', async () => {
+  const world = await openWorld();
+  const { userId, link } = await pay(world);
+
+  const early = await world.membership.refreshAccount(userId);
+  const askedEarly = world.fake.count('GET', SESSIONS);
+  await world.ageOperations(userId, { updatedAt: ago('1 minute') });
+  const view = await world.membership.refreshAccount(userId);
+
+  expect(early).toMatchObject({ membership: 'not_member', unconfirmed: true });
+  expect(askedEarly).toBe(0);
+  expect(view).toMatchObject({ membership: 'member', unconfirmed: false });
+  expect(await world.listMappings()).toStrictEqual([link]);
+});
+
+test.each([
+  { claim: 'no account', metadata: {} },
+  { claim: 'an account without a checkout', metadata: undefined },
+  { claim: 'a live-mode object', livemode: true },
+])(
+  'BIL-17 BIL-186 BIL-187 a subscription of $claim links no Customer',
+  async ({ claim, metadata, livemode }) => {
+    const world = await openWorld();
+    const userId = newUser();
+    if (claim === 'a live-mode object') {
+      await world.redirect(userId);
+    }
+    const subscription = world.fake.subscription({
+      customer: 'cus_new',
+      priceId: PRICE,
+      status: 'active',
+      metadata: metadata ?? { storyhand_user_id: userId },
+      livemode: livemode ?? false,
+    });
+
+    await world.deliver('customer.subscription.created', {
+      id: subscription.id,
+    });
+
+    expect(await world.listMappings()).toStrictEqual([]);
+  },
+);
+
+test('BIL-3 BIL-188 a subscription of another Customer leaves the link of its account as it is', async () => {
+  const world = await openWorld();
+  const { userId, link } = await pay(world);
+  await world.link(userId, 'cus_first');
+  const [subscription] = [...world.fake.subscriptions.keys()];
+
+  await world.deliver('customer.subscription.created', { id: subscription });
+
+  expect(await world.listMappings()).toStrictEqual([
+    { ...link, customerId: 'cus_first' },
+  ]);
+  expect(await world.membership.readBilling(userId)).toMatchObject({
+    membership: 'not_member',
+  });
+});
+
+test('BIL-43 BIL-188 a Customer of one account is not linked to another that a subscription names', async () => {
+  const world = await openWorld();
+  const holder = await pay(world);
+  await world.deliver('customer.subscription.created', holder.subscription);
+  const other = newUser();
+  await world.redirect(other);
+  const subscription = world.fake.subscription({
+    customer: holder.link.customerId,
+    priceId: PRICE,
+    status: 'active',
+    metadata: { storyhand_user_id: other },
+  });
+
+  await world.deliver('customer.subscription.created', {
+    id: subscription.id,
+  });
+
+  expect(await world.listMappings()).toStrictEqual([holder.link]);
 });

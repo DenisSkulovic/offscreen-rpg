@@ -7,13 +7,6 @@ import Stripe from 'stripe';
 
 type Json = Record<string, unknown>;
 
-/** The account a fake Customer was created for, from its metadata. */
-export function ownerOf(customer: Json): unknown {
-  const metadata = customer.metadata;
-  return typeof metadata === 'object' && metadata !== null
-    ? Reflect.get(metadata, 'storyhand_user_id')
-    : undefined;
-}
 type Fault = 'drop_after_effect' | 'server_error' | 'invalid_request';
 
 export interface FakeSubscription extends Json {
@@ -37,7 +30,6 @@ export interface FakeSubscription extends Json {
 }
 
 export class FakeStripe {
-  readonly customers = new Map<string, Json>();
   readonly sessions = new Map<string, Json>();
   readonly subscriptions = new Map<string, FakeSubscription>();
   readonly invoices = new Map<string, Json>();
@@ -141,6 +133,8 @@ export class FakeStripe {
     if (!session) {
       throw new Error(`no session ${sessionId}`);
     }
+    // Checkout creates the Customer at payment when the session named none.
+    session.customer ??= this.id('cus');
     const customer = String(session.customer);
     const subscription = this.subscription({
       customer,
@@ -342,28 +336,6 @@ export class FakeStripe {
         data: all.slice(from, to),
         has_more: to < all.length,
       });
-    }
-    if (method === 'POST' && path === '/v1/customers') {
-      const id = this.id('cus');
-      const customer = {
-        id,
-        object: 'customer',
-        livemode: false,
-        metadata: {
-          storyhand_user_id: form.get('metadata[storyhand_user_id]'),
-        },
-      };
-      this.customers.set(id, customer);
-      return ok(customer);
-    }
-    if (method === 'GET' && path === '/v1/customers/search') {
-      const wanted = /metadata\['storyhand_user_id'\]:'(.*)'/.exec(
-        url.searchParams.get('query') ?? '',
-      )?.[1];
-      const data = [...this.customers.values()].filter(
-        (c) => ownerOf(c) === wanted,
-      );
-      return ok({ object: 'search_result', data, has_more: false });
     }
     if (method === 'POST' && path === '/v1/checkout/sessions') {
       const id = this.id('cs_test');

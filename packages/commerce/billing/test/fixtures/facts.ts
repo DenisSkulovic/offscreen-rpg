@@ -92,28 +92,25 @@ const OPERATION_ID = '00000000-0000-4000-8000-000000000001';
 export const OPERATION_KEY = `storyhand-billing-${OPERATION_ID}`;
 
 /** An operation in flight, created `age` minutes ago. */
-export function operationRow(
-  kind: 'customer' | 'checkout',
-  { age = 0, ...values }: Row & { readonly age?: number } = {},
-): Row {
+export function operationRow({
+  age = 0,
+  ...values
+}: Row & { readonly age?: number } = {}): Row {
   return rowOf(billingOperation, {
     id: OPERATION_ID,
     userId: USER,
-    kind,
+    kind: 'checkout',
     state: 'pending',
     idempotencyKey: OPERATION_KEY,
-    request:
-      kind === 'customer'
-        ? { customer: { metadata: { storyhand_user_id: USER } } }
-        : {
-            checkout: {
-              mode: 'subscription',
-              customer: CUSTOMER,
-              client_reference_id: USER,
-              line_items: [{ price: PRICE, quantity: 1 }],
-              expires_at: Math.floor(Date.now() / 1000) + 3600 - age * 60,
-            },
-          },
+    request: {
+      checkout: {
+        mode: 'subscription',
+        customer: CUSTOMER,
+        client_reference_id: USER,
+        line_items: [{ price: PRICE, quantity: 1 }],
+        expires_at: Math.floor(Date.now() / 1000) + 3600 - age * 60,
+      },
+    },
     createdAt: ago(age),
     updatedAt: ago(age),
     ...values,
@@ -228,27 +225,23 @@ export const CHECKOUT_REQUEST = {
 } satisfies Stripe.Checkout.SessionCreateParams;
 
 /** A pending operation created and last attempted `ageMs` before `AT`. */
-export function makeOperation(
-  kind: Operation['kind'],
-  { ageMs = 0, ...changes }: Partial<Operation> & { ageMs?: number } = {},
-): Operation {
+export function makeOperation({
+  ageMs = 0,
+  ...changes
+}: Partial<Operation> & { ageMs?: number } = {}): Operation {
   const createdAt = new Date(AT.getTime() - ageMs);
   return {
     id: OPERATION_ID,
     userId: USER,
-    kind,
+    kind: 'checkout',
     state: 'pending',
     idempotencyKey: OPERATION_KEY,
-    request:
-      kind === 'customer'
-        ? { customer: { metadata: { storyhand_user_id: USER } } }
-        : {
-            checkout: {
-              ...CHECKOUT_REQUEST,
-              expires_at:
-                CHECKOUT_REQUEST.expires_at - Math.floor(ageMs / 1000),
-            },
-          },
+    request: {
+      checkout: {
+        ...CHECKOUT_REQUEST,
+        expires_at: CHECKOUT_REQUEST.expires_at - Math.floor(ageMs / 1000),
+      },
+    },
     stripeObjectId: null,
     url: null,
     expiresAt: null,

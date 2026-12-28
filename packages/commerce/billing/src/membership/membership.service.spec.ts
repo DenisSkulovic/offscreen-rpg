@@ -62,7 +62,7 @@ test('BIL-107 BIL-169 an account without a Customer is shown without calling Str
   const { membershipService, requests } = setup([
     { ...mapping(null), times: 2 },
     SUBSCRIPTIONS,
-    inFlight(),
+    { ...inFlight(), times: 2 },
   ]);
 
   const view = await membershipService.refreshAccount(USER);
@@ -77,7 +77,7 @@ test('BIL-107 BIL-169 an account without a Customer is shown without calling Str
 
 test.each([
   { checkout: 'no checkout', row: undefined },
-  { checkout: 'a pending checkout', row: operationRow('checkout') },
+  { checkout: 'a pending checkout', row: operationRow() },
 ])(
   'BIL-108 BIL-110 BIL-169 a Customer synced 3 seconds ago with $checkout is not read from Stripe',
   async ({ row }) => {
@@ -138,7 +138,7 @@ test('BIL-23 BIL-169 each subscription Stripe lists is synced and the view retur
 test.each([
   {
     checkout: 'pending is sent again',
-    row: operationRow('checkout'),
+    row: operationRow(),
     state: 'open',
     asked: ['POST /v1/checkout/sessions'],
   },

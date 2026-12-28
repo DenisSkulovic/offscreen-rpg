@@ -142,8 +142,8 @@ test('BIL-16 BIL-145 a subscription Stripe has not invoiced yet is written witho
 test('BIL-17 a subscription and an invoice of an unmapped Customer are not projected', async () => {
   const { projectionService, paths } = setup(
     [
-      { ...ticket, times: 2 },
-      { ...owner(null), times: 2 },
+      { ...ticket, times: 3 },
+      { ...owner(null), times: 3 },
     ],
     makeStripe(),
   );
@@ -157,12 +157,16 @@ test('BIL-17 a subscription and an invoice of an unmapped Customer are not proje
   expect(paths()).toStrictEqual([
     '/v1/subscriptions/sub_1',
     '/v1/invoices/in_2',
+    '/v1/subscriptions/sub_1',
   ]);
 });
 
 test('BIL-17 an invoice that names no Customer is not projected', async () => {
   const fake = makeStripe();
-  Object.assign(fake.invoices.get('in_2') ?? {}, { customer: null });
+  Object.assign(fake.invoices.get('in_2') ?? {}, {
+    customer: null,
+    parent: null,
+  });
   const { projectionService } = setup([ticket], fake);
 
   const outcome = await projectionService.syncInvoice('in_2');

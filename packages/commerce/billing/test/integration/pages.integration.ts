@@ -20,6 +20,7 @@ const SUBSCRIPTION = '/v1/subscriptions/';
 async function paidMeanwhile() {
   const world = await openWorld();
   const userId = newUser();
+  await world.link(userId, `cus_${userId}`);
   const listing = world.fake.hold(LISTING);
   const late = world.startCheckout(userId);
   await listing.read;
@@ -171,14 +172,22 @@ test('BIL-171 a failure that arrives after the page was handed out does not give
 
 test('BIL-57 BIL-173 a paid checkout whose subscription Stripe no longer has succeeds, and the next call lists the subscriptions and starts afresh', async () => {
   const world = await openWorld();
-  const { userId, subscription, session } = await world.subscribe();
+  // A Customer that an earlier payment linked.
+  const earlier = newUser();
+  await world.link(earlier, `cus_${earlier}`);
+  const url0 = await world.redirect(earlier);
+  const subscription = world.fake.completeCheckout(sessionId(url0), {
+    priceId: PRICE,
+  });
+  const userId = earlier;
+  const session = must(world.fake.sessions.get(sessionId(url0)));
   world.fake.subscriptions.delete(subscription.id);
   await world.deliver('checkout.session.completed', session);
   const before = world.fake.requests.length;
 
   const url = await world.redirect(userId);
 
-  expect(sessionId(url)).not.toBe(session.id);
+  expect(sessionId(url)).not.toBe(sessionId(url0));
   expect(
     world.fake.requests
       .slice(before)

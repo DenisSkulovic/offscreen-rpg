@@ -90,9 +90,9 @@ export function soldElsewhere() {
 }
 
 /** A checkout whose session Stripe no longer has. */
-export function makeOpen(values: Parameters<typeof operationRow>[1] = {}) {
+export function makeOpen(values: Parameters<typeof operationRow>[0] = {}) {
   const stripeObjectId = 'cs_gone';
-  return operationRow('checkout', { state: 'open', stripeObjectId, ...values });
+  return operationRow({ state: 'open', stripeObjectId, ...values });
 }
 
 /** What a refresh and its view read: the Customer, its last sync, and the checkout before and after. */
