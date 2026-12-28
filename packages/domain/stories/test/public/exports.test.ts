@@ -28,6 +28,7 @@ test('STY-1 STY-27 the factory holds exactly the operations, and none of them ad
   );
   const published = [
     'captures.readForAdmission',
+    'configurations.changeDirection',
     'configurations.save',
     'creation.create',
     'creation.createInTransaction',
