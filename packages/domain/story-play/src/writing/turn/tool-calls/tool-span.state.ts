@@ -34,7 +34,7 @@ export class ToolSpanState {
           outcome = answer.outcome;
           return answer;
         } finally {
-          // A tool that throws leaves its effect unknown (AGT-18).
+          // A tool that throws leaves its effect unknown.
           span.setAttributes({
             'offscreen.tool.outcome': outcome?.kind ?? 'unknown',
             ...(outcome !== undefined &&

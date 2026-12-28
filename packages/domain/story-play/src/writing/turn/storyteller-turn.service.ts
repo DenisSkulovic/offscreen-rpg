@@ -33,7 +33,10 @@ export class StorytellerTurnService {
     private readonly now: () => number,
   ) {}
 
-  /** What a step throws is thrown after the turn, and nothing is answered. */
+  /**
+   * A step that throws leaves its outcome unknown: the turn throws it on (AGT-18) and nothing is
+   * answered, so the execution ends and recovery decides (SP-246).
+   */
   async conduct(
     { definition, turn }: PreparedTurn,
     steps: TurnSteps,
@@ -48,7 +51,6 @@ export class StorytellerTurnService {
       this.connect(conducted),
     ).takeTurn(definition, turn);
     const { progress, tally, toolNames } = conducted;
-    progress.rethrowKept();
     const end = decideTurnEnd({
       turnCode,
       modelFailure: progress.failureReason,
@@ -85,30 +87,20 @@ export class StorytellerTurnService {
     { steps, progress }: Turn,
     request: StepRequest,
   ): Promise<StepObservation> {
-    try {
-      const answer = await steps.generate(request);
-      progress.note(answer);
-      return answer.observation;
-    } catch (error) {
-      progress.keepError(error);
-      return { kind: 'cancelled', code: 'step-error' };
-    }
+    const answer = await steps.generate(request);
+    progress.note(answer);
+    return answer.observation;
   }
 
   private async invokeTool(
     { steps, progress, tally }: Turn,
     call: ToolInvocation,
   ): Promise<ToolOutcome> {
-    try {
-      const answer = await steps.invokeTool(call, progress.filesRead);
-      progress.note(answer);
-      progress.holdFilesRead(answer.filesRead);
-      tally.countAnswered(call.toolName, answer.outcome.kind);
-      return answer.outcome;
-    } catch (error) {
-      progress.keepError(error);
-      return { kind: 'cancelled', effect: 'none' };
-    }
+    const answer = await steps.invokeTool(call, progress.filesRead);
+    progress.note(answer);
+    progress.holdFilesRead(answer.filesRead);
+    tally.countAnswered(call.toolName, answer.outcome.kind);
+    return answer.outcome;
   }
 
   /** A call Agents refused before it ran. */

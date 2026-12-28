@@ -12,7 +12,7 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools and the si
 
 ## Promises
 
-- **AGT-P1** **It ends, and says how.** Work given to a model ends as finished, with the result that was asked for and accepted, or as stopped, with one named reason. Half-finished work never passes for finished, and once the work has ended, nothing changes how.
+- **AGT-P1** **It ends, and says how.** Work given to a model ends as finished, with the result that was asked for and accepted, or as stopped, with one named reason. Half-finished work never passes for finished, and once the work has ended, nothing changes how. When the caller's own step or call breaks with a throw, the caller gets that back and no outcome.
   For: [unfinished work never becomes success](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [what a research assistant returns](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-46, SP-61).
 - **AGT-P2** **Never more work than was allowed.** How many steps, tool calls, tokens and bytes a task may use, and until when, is set before it starts. What reaches a limit is stopped or refused, and nothing that the model does raises one. What a step reads is known only when it has been sent, so the last step can pass that one allowance.
   For: [one admitted allowance](../../../docs/system/financial-integrity.md#bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-60, SP-197).
@@ -89,6 +89,7 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools and the si
 ### Errors
 
 A turn answers its code in the outcome, and a tool call its kind and code in the result. Neither is thrown.
+What a port of the turn throws is thrown on as it was (AGT-18).
 
 | Error                                                                             | Means                                                                                         | What changed                                             | Statements                                |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------- |
@@ -102,12 +103,13 @@ A turn answers its code in the outcome, and a tool call its kind and code in the
 | Turn code `generation-unresolved`                                                 | Nobody knows whether the step was sent                                                        | What the calls before it did stands                      | AGT-87                                    |
 | Turn code `effect-denied`                                                         | The owner of a tool refused the right to use it                                               | What the calls before it did stands                      | AGT-16                                    |
 | Turn code `effect-failed`                                                         | A tool failed, or its result is unusable or too large                                         | The call may have changed something; the outcome says so | AGT-16, AGT-17                            |
-| Turn code `unknown-effect`                                                        | Nobody knows whether a call changed something                                                 | Unknown; the recovery reference is given                 | AGT-16, AGT-18, AGT-20                    |
+| Turn code `unknown-effect`                                                        | Nobody knows whether a call changed something                                                 | Unknown; the recovery reference is given                 | AGT-16, AGT-20                            |
 | Turn code `step-limit`                                                            | No step is left                                                                               | What the calls before it did stands                      | AGT-33                                    |
 | Turn code `generation-limit`                                                      | The tokens are used up, or the caller refused the step for it                                 | What the calls before it did stands                      | AGT-38, AGT-88                            |
 | Turn code `capacity-limit`                                                        | The caller refused the step for lack of room                                                  | What the calls before it did stands                      | AGT-88                                    |
 | Turn code `deadline`                                                              | The deadline has come                                                                         | What the calls before it did stands                      | AGT-115                                   |
 | Turn code `cancelled`                                                             | The caller cancelled                                                                          | What the calls before it did stands                      | AGT-16, AGT-32, AGT-89                    |
+| What a port threw, as it was                                                      | The port that generates a step, or runs a call, threw                                         | Unknown; no outcome is given                             | AGT-18                                    |
 | `text-too-large`, `invalid-input`, `invalid-unicode`, `caps-invalid`              | `assembleModelContext`: the text is too large, empty or not well formed, or a cap is unusable | Nothing                                                  | AGT-25, AGT-74                            |
 | `tool-collision`, `allowlist-unknown-tool`                                        | `composeAgent`: two tools of one name, or an allowed tool that is not bound                   | Nothing                                                  | AGT-41, AGT-119                           |
 | `malformed`, `oversized`, `duplicate`, `invalid-terminal`                         | `composeAgent`: the definition is refused                                                     | Nothing                                                  | AGT-42, AGT-75, AGT-122 to AGT-124        |
@@ -132,7 +134,8 @@ Constrained by [model tools and agent execution](../../../docs/system/security-b
 The interface specification is the types that [`src/turn/index.ts`](src/turn/index.ts) exports.
 A turn is the work on one task. It goes in steps: in each, the model gives an answer or proposes a batch of tool calls. The terminal says what finishes the work: a text, an object, or an accepted call of one tool, the submission.
 
-- **AGT-1** When a turn is taken, it resolves to one outcome with one code of `TurnCode`, whatever the model answers and whatever the ports that generate a step or run a tool answer or throw.
+- **AGT-1** When a turn is taken, it resolves to one outcome with one code of `TurnCode`, whatever the model answers and whatever the ports that generate a step or run a tool answer.
+  A port that throws is the one exception (AGT-18).
   The caller's clock and its answer about cancellation are plain reads, and must not throw. (for AGT-P1)
 - **AGT-2** If a limit of the task is missing, unknown, no safe whole number, or outside its range, the turn ends with `invalid-admission`.
   Only `textReminders` may be missing, and `submissionAttempts` is 1 to 3; both exist only under a tool terminal.
@@ -151,7 +154,7 @@ A turn is the work on one task. It goes in steps: in each, the model gives an an
 - **AGT-5** Each step makes exactly one generation request through its port, and each tool call is given to the tool port at most once.
   Without it, one step could be paid twice, or one change made twice. (for AGT-P5)
 - **AGT-6** A step request carries the step id, the instructions, the context messages, the names of the tools offered, whether the step is final, the terminal, the deadline and the tokens offered. (for AGT-P2, AGT-P7)
-- **AGT-7** If the port says that a step failed, or throws, the turn ends with `generation-failed`. (for AGT-P1)
+- **AGT-7** If the port says that a step failed, the turn ends with `generation-failed`. (for AGT-P1)
 - **AGT-87** If the port says that the outcome of a step is unknown, the turn ends with `generation-unresolved`.
   Without it, a step that may have been sent would count as one that failed. (for AGT-P6)
 - **AGT-88** If the port refuses a step with `generation-limit`, `capacity-limit` or `context-limit`, the turn ends with that code, and with `generation-failed` for any other refusal. (for AGT-P1)
@@ -191,7 +194,8 @@ A batch is all the calls that one step proposes. It is admitted whole or not at 
 - **AGT-16** When a call ends as `denied`, `failed`, `cancelled` or `unknown`, the turn ends with `effect-denied`, `effect-failed`, `cancelled` or `unknown-effect`, and no later call of the batch runs.
   Without it, work could be built on a change that nobody is sure of. (for AGT-P1, AGT-P6)
 - **AGT-17** If an `ok` output is no JSON, or is over the limit of one result or of all results of the task together, the turn ends with `effect-failed`. (for AGT-P2)
-- **AGT-18** If the tool port throws, the outcome of the call is `unknown`, with the recovery reference `recover:<effect key>`. (for AGT-P6)
+- **AGT-18** If the port that generates a step or the one that runs a tool call throws, the turn calls no port again, and `takeTurn` rejects with what was thrown, unchanged.
+  Without it, the caller would read an outcome for work whose fate only the caller can find out. (for AGT-P6)
 - **AGT-80** Each call that is answered with `too-many-calls`, `tool-limit`, `submission-not-run` or `several-submissions` is told to the caller's optional port `callRefused`, with its tool name, its code and the ordinal that it has or would have had.
   A throw of the port changes nothing. (for AGT-P11)
 
@@ -548,8 +552,7 @@ No question about a person, money or the product was found that a product page d
 
 ### For the tech lead to find out
 
-- **Needs clarification:** which small faults may still end the whole work? A tool name that the model made up, a call id that an earlier step already used, a result that is too large, and a read that failed because the database was busy for a moment each end the turn, although nothing was changed; the work fails and what it cost counts. Recommended: tell the model and go on, as for the other mistakes. Decides: the tech lead. Waits: AGT-P8, AGT-9, AGT-11, AGT-17, AGT-18, AGT-138.
-- **Needs clarification:** is a step whose port throws failed, or unknown? The turn ends with `generation-failed`, though the step may have been sent, while a tool port that throws gives `unknown`. In Story Play nobody is misled: it keeps the error, throws it again after the turn, so that Temporal runs the attempt again and recovery decides if that does not help. Another caller would read a failure. Recommended: `generation-unresolved`. Decides: the tech lead. Waits: AGT-P6, AGT-7.
+- **Needs clarification:** which small faults may still end the whole work? A tool name that the model made up, a call id that an earlier step already used, a result that is too large, and a read that failed because the database was busy for a moment each end the turn, although nothing was changed; the work fails and what it cost counts. Recommended: tell the model and go on, as for the other mistakes. Decides: the tech lead. Waits: AGT-P8, AGT-9, AGT-11, AGT-17, AGT-138.
 - **Needs clarification:** who reads the rest of the outcome? Story Play reads the code and the calls that never ran. Nobody was found who reads the changes made, the steps and attempts used, or the tokens counted. The tokens leave out a last step that failed or whose outcome is unknown, although it may have been sent. Recommended: drop what stays unread. Decides: the tech lead. Waits: AGT-20, AGT-130.
 - **Needs clarification:** who needs the custody of a file call? The decision for Mastra's tools has [both inputs recorded](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#consequences). Story Play keeps only the digest of tool, version and input, and nobody was found who compares or reads it. Recommended: keep with the call what an operator needs to see, and drop the rest. Decides: the tech lead. Waits: AGT-62, AGT-66.
 - **Needs clarification:** who needs to settle a call from outside? `invocationSettlement` is offered for tools that check their own input, and nothing in production uses it. Decides: the tech lead. Waits: AGT-76.

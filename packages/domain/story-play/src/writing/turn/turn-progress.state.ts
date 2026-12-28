@@ -5,14 +5,13 @@ import type { RefusedCall } from './turn.types.js';
 /** What one turn has gathered from its steps so far. */
 export class TurnProgressState {
   private failure: FailureReason | undefined;
-  private error: { readonly thrown: unknown } | undefined;
   private withdrawn = false;
   private read: readonly FileRead[] = [];
   private readonly refused: RefusedCall[] = [];
 
   /** True once the turn may ask for nothing more. */
   get isStopped(): boolean {
-    return this.withdrawn || this.error !== undefined;
+    return this.withdrawn;
   }
 
   get failureReason(): FailureReason | undefined {
@@ -42,19 +41,5 @@ export class TurnProgressState {
 
   addRefused(call: RefusedCall): void {
     this.refused.push(call);
-  }
-
-  keepError(error: unknown): void {
-    this.error ??= { thrown: error };
-  }
-
-  /**
-   * Agents ends a turn whose step throws as if the step had failed. The throw leaves the step's
-   * outcome unknown, so it is thrown again after the turn: the execution ends and recovery decides.
-   */
-  rethrowKept(): void {
-    if (this.error !== undefined) {
-      throw this.error.thrown;
-    }
   }
 }
