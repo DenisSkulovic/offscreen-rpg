@@ -39,7 +39,7 @@ export async function createSessions(
     authOptions: (
       db: unknown,
       config: Record<string, string>,
-      logger: { warn: () => void },
+      logger: { warn: () => void; error: () => void },
     ) => Record<string, unknown>;
   }>(authn, './dist/src/index.js', ['authOptions']);
   const { betterAuth } = await loadFrom<{
@@ -63,7 +63,7 @@ export async function createSessions(
         githubClientId: 'e2e-unused',
         githubClientSecret: 'e2e-unused',
       },
-      { warn: () => undefined },
+      { warn: () => undefined, error: () => undefined },
     ),
     plugins: [testUtils()],
   });

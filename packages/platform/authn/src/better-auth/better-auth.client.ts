@@ -8,7 +8,8 @@ import type { AuthConfig } from '../config/auth-config.rules.js';
 import * as schema from '../db/auth.table.js';
 import { deriveOwnerTagKey } from '../session/owner-tag.rules.js';
 import type { SessionService } from '../session/session.service.js';
-import { refuseSignInInput } from './sign-in.rules.js';
+import type { FailedCallbackClient } from './failed-callback.client.js';
+import { isPossibleState, refuseSignInInput } from './sign-in.rules.js';
 
 /** What a host needs of the instance. */
 export type Auth = Pick<
@@ -35,21 +36,32 @@ export class BetterAuthClient {
       SessionService,
       'revokeCurrentSession' | 'removeExpired'
     >,
+    private readonly failedCallback: Pick<FailedCallbackClient, 'createHook'>,
   ) {}
 
-  /** The instance the host mounts, with the refusals that run before the SDK's own operations. */
+  /** The instance the host mounts, with what runs before and after the SDK's own operations. */
   createInstance(): Auth {
     const { handler, api } = betterAuth<BetterAuthOptions>({
       ...this.options(),
       hooks: {
         before: createAuthMiddleware(async (context) => {
           if (context.path === '/sign-in/social') {
-            refuseSignInInput(context.body);
+            refuseSignInInput(context.body, this.config.origin);
+          }
+          const state: unknown = context.query?.state;
+          if (
+            context.path === '/callback/:id' &&
+            typeof state === 'string' &&
+            !isPossibleState(state)
+          ) {
+            // Before the SDK looks it up: it answers an empty state as it does an unknown one.
+            return { context: { query: { ...context.query, state: '' } } };
           }
           if (context.path === '/sign-out') {
             await this.sessions.revokeCurrentSession(context.headers);
           }
         }),
+        after: this.failedCallback.createHook(),
       },
     });
     return {
@@ -115,8 +127,9 @@ export class BetterAuthClient {
       logger: { disabled: true },
       telemetry: { enabled: false },
       // The SDK's refusals still become responses. Anything else reaches the host's sanitized
-      // error instead of the SDK's console output (AN-16, AN-44).
-      onAPIError: { throw: true },
+      // error instead of the SDK's console output (AN-16, AN-44). A callback that knows no error
+      // URL of its start goes to the sign-in page instead of a page of the SDK (AN-93).
+      onAPIError: { throw: true, errorURL: `${origin}/sign-in` },
     };
   }
   private async withoutTokens<Account extends object>(

@@ -11,6 +11,7 @@ import {
   count,
   instance,
   Jar,
+  ORIGIN,
   sessions,
   sql,
   tokenOf,
@@ -47,6 +48,11 @@ async function onEach(
 }
 const RAISE = `RAISE EXCEPTION '${SENTINEL}'`;
 const person = { id: 110, email: 'a110@example.test' };
+/** A host logger that keeps what it is told at either level. */
+function recording(calls: unknown[]) {
+  const keep = (...call: unknown[]) => void calls.push(call);
+  return { warn: keep, error: keep };
+}
 async function kindOf(jar: Jar): Promise<string> {
   const read = await auth.sessions.resolveSession(
     new Headers({ cookie: jar.header() }),
@@ -102,7 +108,7 @@ test('AN-84 a sign-in succeeds with one warning when an expired session cannot b
   );
   await onEach('DELETE ON session', RAISE);
   const warnings: unknown[] = [];
-  auth = instance({ warn: (...call: unknown[]) => void warnings.push(call) });
+  auth = instance(recording(warnings));
   const later = await client(auth).signIn(person);
   assert.equal(await kindOf(later.jar), 'authenticated');
   assert.deepEqual(warnings, [[{}, 'expired sign-in records not removed']]);
@@ -128,8 +134,35 @@ test('AN-84 a sign-in succeeds with one warning when expired OAuth state cannot 
     `IF OLD.id = 'stale' THEN ${RAISE}; END IF; RETURN OLD`,
   );
   const warnings: unknown[] = [];
-  auth = instance({ warn: (...call: unknown[]) => void warnings.push(call) });
+  auth = instance(recording(warnings));
   const { jar } = await client(auth).signIn(person);
   assert.equal(await kindOf(jar), 'authenticated');
   assert.deepEqual(warnings, [[{}, 'expired sign-in records not removed']]);
 });
+
+test('AN-105 a new user that cannot be stored leaves the host one error', async () => {
+  await onEach('INSERT ON account', RAISE);
+  const errors: unknown[] = [];
+  auth = instance(recording(errors));
+  const { response } = await client(auth).signIn(person);
+  assert.equal(
+    response.headers.get('location'),
+    `${ORIGIN}/sign-in?error=signin`,
+  );
+  assert.deepEqual(errors, [
+    [{}, 'sign-in failed: the new user was not stored'],
+  ]);
+});
+
+test.each([{ table: 'verification' }, { table: 'account' }])(
+  'AN-16 AN-44 a callback that cannot read `$table` rejects in silence',
+  async ({ table }) => {
+    const jar = new Jar();
+    const { callbackPath } = await github.authorize(person, jar);
+    await sql(`ALTER TABLE ${table} RENAME TO gone`);
+    const { output } = await captureOutput(() =>
+      assert.rejects(github.callback(jar, callbackPath)),
+    );
+    assert.equal(output, '');
+  },
+);

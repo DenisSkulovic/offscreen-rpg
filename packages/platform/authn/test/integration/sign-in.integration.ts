@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import type { Client, Instance } from './fixture.js';
 import {
   Jar,
+  ORIGIN,
   SESSION_COOKIE,
   client,
   count,
@@ -217,4 +218,108 @@ test('AN-50 the store keeps no GitHub token, at first or later sign-in', async (
     ),
     [{ access_token: null, refresh_token: null, id_token: null }],
   );
+});
+
+/** Addresses that do not stay on our site once resolved. */
+const AWAY = [
+  '/.//other.example/x',
+  '/a/..//other.example',
+  '/..//other.example',
+  '/%2e//other.example',
+  '/a/%2E%2E//other.example',
+  '//other.example',
+  '/\\other.example',
+  '/\t/other.example',
+  `${ORIGIN}//other.example`,
+  `${ORIGIN}/.//other.example`,
+  'https://other.example',
+];
+const states = 'SELECT count(*)::int n FROM verification';
+
+test.each([
+  { field: 'callbackURL' },
+  { field: 'errorCallbackURL' },
+  { field: 'newUserCallbackURL' },
+])(
+  'AN-9 a start whose $field does not stay on our site is refused and stores nothing',
+  async ({ field }) => {
+    const before = await count(states);
+    for (const address of AWAY) {
+      const response = await github.startSignIn(new Jar(), {
+        [field]: address,
+      });
+      assert.equal(response.status, 403, address);
+    }
+    assert.equal(await count(states), before);
+  },
+);
+
+/** A sign-in whose stored state names `address`, as a start before this rule could have. */
+async function startStored(
+  field: 'callbackURL' | 'errorURL' | 'newUserURL',
+  address: string,
+  id: number,
+) {
+  const jar = new Jar();
+  const { callbackPath } = await github.authorize(
+    { id, email: `a${String(id)}@example.test` },
+    jar,
+  );
+  const state = new URL(callbackPath, ORIGIN).searchParams.get('state') ?? '';
+  await sql(
+    `UPDATE verification SET value = jsonb_set(value::jsonb, '{${field}}', to_jsonb('${address}'::text))::text WHERE identifier = 'auth-state:${state}'`,
+  );
+  return { jar, callbackPath };
+}
+
+/** Where a browser goes that follows the answer to this sign-in's callback. */
+function destinationOf(response: Response): URL {
+  assert.equal(response.status, 302);
+  return new URL(response.headers.get('location') ?? '', ORIGIN);
+}
+
+test.each([
+  { address: '/.//other.example/x', id: 130 },
+  { address: '/a/..//other.example', id: 131 },
+])(
+  'AN-106 a failed callback over $address leads to our sign-in page',
+  async ({ address, id }) => {
+    const bare = await startStored('errorURL', address, id);
+    const own = await startStored('errorURL', address, id);
+
+    const answers = [
+      await github.callback(new Jar(), bare.callbackPath),
+      await github.callback(own.jar, `${own.callbackPath}&error=access_denied`),
+    ];
+
+    assert.deepEqual(
+      answers.map((answer) => destinationOf(answer).href),
+      [`${ORIGIN}/sign-in?error=signin`, `${ORIGIN}/sign-in?error=signin`],
+    );
+  },
+);
+
+test.each([
+  { field: 'callbackURL' as const, id: 132 },
+  { field: 'newUserURL' as const, id: 133 },
+])(
+  'AN-106 a sign-in that succeeds over a stored $field stays on our site',
+  async ({ field, id }) => {
+    const { jar, callbackPath } = await startStored(
+      field,
+      '/.//other.example/x',
+      id,
+    );
+
+    const response = await github.callback(jar, callbackPath);
+
+    assert.ok(sessionCookieSet(response));
+    assert.equal(destinationOf(response).origin, ORIGIN);
+  },
+);
+
+test('AN-107 a callback with a state that no start makes is answered like an unknown one', async () => {
+  const response = await github.call('/callback/github?code=x&state=%00');
+
+  assert.equal(destinationOf(response).href, `${ORIGIN}/sign-in?error=signin`);
 });

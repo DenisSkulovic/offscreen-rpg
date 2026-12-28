@@ -171,8 +171,9 @@ function completeOperation(
     (requirement) => Object.keys(requirement).length > 0,
   );
   const completed = { ...operation, security };
-  // The probes are outside `/api` and nothing stands before them.
-  if (!path.startsWith('/api/')) {
+  // The probes are outside `/api` and nothing stands before them. A route that states `none` sends
+  // no problem body at all: its refusals leave as a redirect (API-88).
+  if (!path.startsWith('/api/') || own === 'none') {
     return completed;
   }
   const ownCodes = Array.isArray(own) ? own.filter(isRefusalCode) : [];

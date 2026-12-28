@@ -7,6 +7,7 @@ export interface Answer {
   type?: string;
   headers: Record<string, unknown>;
   body?: unknown;
+  location?: string;
   ended?: true;
 }
 
@@ -35,6 +36,12 @@ export function recordingResponse(
       answer.body = JSON.parse(String(body));
       return response;
     },
+    redirect(statusOrAddress: number | string, address?: string) {
+      answer.status = Number(statusOrAddress);
+      if (address !== undefined) {
+        answer.location = address;
+      }
+    },
     end() {
       answer.ended = true;
       return response;
@@ -43,6 +50,6 @@ export function recordingResponse(
   return { response, answer };
 }
 
-/** A request with only what its case gives it; `id` is absent unless given. */
+/** A request with only what its case gives it; `id` and `method` are absent unless given. */
 export const incoming = (parts: Partial<Request>): Request =>
-  stub<Request>(Object.assign({ id: undefined }, parts));
+  stub<Request>(Object.assign({ id: undefined, method: undefined }, parts));
