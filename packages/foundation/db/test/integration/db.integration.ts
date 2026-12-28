@@ -1167,7 +1167,7 @@ test.each([
   { name: 'gets no answer', end: false },
   { name: 'ends the connection', end: true },
 ])(
-  'DB-71 DB-81 a commit that the server stored and that $name is unanswered',
+  'DB-71 DB-83 a commit that the server stored and that $name is unanswered',
   async ({ end }) => {
     const f = await provision();
     await noteTable(f.target.connectionString);
@@ -1203,7 +1203,7 @@ test.each([
   },
 );
 
-test('DB-71 DB-81 a connection that the server or the network ends is unanswered, in a transaction too', async () => {
+test('DB-71 DB-83 a connection that the server or the network ends is unanswered, in a transaction too', async () => {
   const f = await provision();
   const database = limitedDatabase(f.target.connectionString, 8000);
   const end = (pid: number) =>

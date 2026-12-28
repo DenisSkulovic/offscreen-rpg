@@ -34,23 +34,16 @@ test.each([
 });
 
 test.each([
+  { code: '57P01', severity: 'FATAL' },
+  // Said only where a connection is asked for, which db has coded before this is read.
   { code: '57P03', severity: 'FATAL' },
   { code: '53300', severity: 'FATAL' },
-])('DB-81 $code says that no connection could be had', ({ code, severity }) => {
-  expect(readDatabaseFailure(refusal(code, severity))).toStrictEqual({
-    kind: 'no_connection',
-    sqlstate: code,
-  });
-});
-
-test.each([
-  { code: '57P01', severity: 'FATAL' },
   { code: '25P04', severity: 'FATAL' },
   { code: 'XX000', severity: 'PANIC' },
   { code: '08006', severity: 'ERROR' },
   { code: '40003', severity: 'ERROR' },
 ])(
-  'DB-81 the server’s $severity $code leaves the outcome open: unanswered',
+  'DB-83 the server’s $severity $code leaves the outcome open: unanswered',
   ({ code, severity }) => {
     expect(readDatabaseFailure(refusal(code, severity))).toStrictEqual({
       kind: 'unanswered',
@@ -60,7 +53,7 @@ test.each([
 );
 
 test.each(['NO_ANSWER', 'CONNECTION_LOST'])(
-  'DB-81 %s is unanswered, without a sqlstate',
+  'DB-83 %s is unanswered, without a sqlstate',
   (code) => {
     expect(readDatabaseFailure(coded(code))).toStrictEqual({
       kind: 'unanswered',

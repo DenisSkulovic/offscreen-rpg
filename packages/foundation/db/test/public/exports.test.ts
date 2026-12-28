@@ -22,7 +22,7 @@ test('DB-45 ./migrate exposes exactly the service factory and its two errors', (
   ]);
 });
 
-test('DB-45 ./testing exposes exactly the database stub and its stored rows', () => {
+test('DB-84 ./testing exposes exactly the database stub and its stored rows', () => {
   expect(Object.keys(testing).sort()).toStrictEqual([
     'scriptedDatabase',
     'storedRow',
@@ -30,7 +30,7 @@ test('DB-45 ./testing exposes exactly the database stub and its stored rows', ()
   ]);
 });
 
-test('DB-45 ./test-database exposes exactly the test database', () => {
+test('DB-84 ./test-database exposes exactly the test database', () => {
   expect(Object.keys(testDatabase).sort()).toStrictEqual([
     'createTestDatabase',
   ]);
