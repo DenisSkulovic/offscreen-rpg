@@ -29,6 +29,8 @@ import { StoryRuntimeService } from './story-runtime.service.js';
 
 const ENV: Record<string, string | undefined> = {
   ...STORY_ENV,
+  // Nothing listens here: a case that reached a real Temporal would show it.
+  TEMPORAL_ADDRESS: '127.0.0.1:1',
   OFFSCREEN_DEPLOYMENT: 'development-poc',
   DEV_INSPECTORS: 'user-1',
 };
@@ -38,11 +40,15 @@ const db = stub<Db>({});
 function recordingLogger() {
   const lines: unknown[] = [];
   const record = (message: unknown) => void lines.push(message);
-  return { lines, logger: stub<Logger>({ warn: record }) };
+  return { lines, logger: stub<Logger>({ warn: record, error: record }) };
 }
 
 /** Stands in what an open reaches, and records what was done with it. */
-function dependencies({ temporal = 'answers' } = {}) {
+function dependencies({
+  temporal = 'readable',
+  /** The look at Temporal when the connection is made. */
+  reach = (): Promise<void> => Promise.resolve(),
+} = {}) {
   const wire = redisWithSubscriber();
   const { connection, done } = wire;
   vi.spyOn(connection, 'isReady', 'get').mockImplementation(() => true);
@@ -71,20 +77,29 @@ function dependencies({ temporal = 'answers' } = {}) {
   vi.spyOn(Object.getPrototypeOf(storage), 'destroy').mockImplementation(() => {
     done.push('object storage closed');
   });
-  const connect = vi.spyOn(Connection, 'connect').mockImplementation(() => {
-    if (temporal !== 'answers') {
-      return Promise.reject(new Error('temporal unreachable'));
+  /** The deadline of each call made under one. */
+  const deadlines: number[] = [];
+  const connect = vi.spyOn(Connection, 'lazy').mockImplementation(() => {
+    if (temporal !== 'readable') {
+      throw new Error('temporal address unreadable');
     }
-    const answered = stub<Connection>({
+    return stub<Connection>({
       plugins: [],
+      ensureConnected: reach,
+      withDeadline: <Answer>(
+        deadline: number | Date,
+        call: () => Promise<Answer>,
+      ) => {
+        deadlines.push(Number(deadline));
+        return call();
+      },
       close: () => {
         done.push('temporal closed');
         return Promise.resolve();
       },
     });
-    return Promise.resolve(answered);
   });
-  return { ...wire, release, read, connect };
+  return { ...wire, release, read, connect, deadlines };
 }
 
 test('API-4 without story settings nothing is opened', async () => {
@@ -126,11 +141,11 @@ test('API-29 story settings without the process Redis client refuse before anyth
   assert.equal(read.mock.calls.length + connect.mock.calls.length, 0);
 });
 
-test('API-59 an unreachable Temporal fails the open before any Redis connection is made', async () => {
-  const { done, redis } = dependencies({ temporal: 'refuses' });
+test('API-59 a Temporal address that cannot be read fails the open before any Redis connection is made', async () => {
+  const { done, redis } = dependencies({ temporal: 'unreadable' });
   await assert.rejects(
     new StoryRuntimeService(stub<Logger>({})).open(ENV, redis, db),
-    { message: 'temporal unreachable' },
+    { message: 'temporal address unreadable' },
   );
   assert.deepEqual(done, []);
 });
@@ -144,7 +159,15 @@ test('API-4 API-59 API-83 an open serves the starter release and Story Play, and
   assert.equal(opened.dev?.inspection, opened.storyPlay.inspection);
   assert.deepEqual(opened.dev.inspectors, ['user-1']);
   assert.deepEqual(read.mock.calls, [['/srv/starter']]);
-  assert.deepEqual(connect.mock.calls, [[{ address: '127.0.0.1:7233' }]]);
+  assert.deepEqual(connect.mock.calls, [
+    [
+      {
+        address: '127.0.0.1:1',
+        connectTimeout: 5000,
+        channelArgs: { 'grpc.max_reconnect_backoff_ms': 5000 },
+      },
+    ],
+  ]);
   await Promise.all([opened.close?.(), opened.close?.()]);
   await opened.close?.();
   assert.deepEqual(
@@ -413,3 +436,86 @@ test.each([
     assert.equal(done.at(-1), 'temporal closed');
   },
 );
+
+/** A promise that the case settles itself. */
+function held() {
+  let release: () => void = () => undefined;
+  const promise = new Promise<void>((resolve) => (release = resolve));
+  return { promise, release };
+}
+
+test('API-107 an open does not wait for Temporal', async () => {
+  const { redis } = dependencies({ reach: never });
+  const opening = new StoryRuntimeService(stub<Logger>({})).open(
+    ENV,
+    redis,
+    db,
+  );
+  const opened = await opening;
+  assert.ok(opened.storyPlay);
+});
+
+test('API-108 a Temporal that cannot be reached is reported once, with nothing of the error', async () => {
+  const { redis } = dependencies({
+    reach: () => Promise.reject(new Error('SECRET-CANARY')),
+  });
+  const { lines, logger } = recordingLogger();
+  const opened = await new StoryRuntimeService(logger).open(ENV, redis, db);
+  await opened.close?.();
+  assert.deepEqual(lines, ['temporal cannot be reached']);
+});
+
+test('API-33 each start of a passage or a picture is given 2 s', async () => {
+  const { redis, deadlines } = dependencies();
+  for (const method of ['startAttempt', 'startIllustration'] as const) {
+    vi.spyOn(StoryWorkflowClient.prototype, method).mockImplementation(() =>
+      Promise.resolve(),
+    );
+  }
+  const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+    ENV,
+    redis,
+    db,
+  );
+  assert.ok(opened.storyPlay);
+  const host = member(opened.storyPlay.illustrations, 'host', isHost);
+  vi.spyOn(Date, 'now').mockReturnValue(1000);
+  await host.startAttempt('attempt-1');
+  await host.startIllustration({ illustrationId: 'i-1', jobId: 'j-1' });
+  assert.deepEqual(deadlines, [3000, 3000]);
+  await opened.close?.();
+});
+
+test('API-109 a close waits for the look at Temporal and for every start in flight', async () => {
+  const look = held();
+  const attempt = held();
+  const picture = held();
+  const { done, redis } = dependencies({ reach: () => look.promise });
+  vi.spyOn(StoryWorkflowClient.prototype, 'startAttempt').mockImplementation(
+    () => attempt.promise,
+  );
+  vi.spyOn(
+    StoryWorkflowClient.prototype,
+    'startIllustration',
+  ).mockImplementation(() => picture.promise);
+  const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+    ENV,
+    redis,
+    db,
+  );
+  assert.ok(opened.storyPlay);
+  const host = member(opened.storyPlay.illustrations, 'host', isHost);
+  const starts = Promise.all([
+    host.startAttempt('attempt-1'),
+    host.startIllustration({ illustrationId: 'i-1', jobId: 'j-1' }),
+  ]);
+
+  const closing = opened.close?.();
+  for (const call of [look, attempt, picture]) {
+    assert.equal(await ended(closing), false);
+    assert.ok(!done.includes('temporal closed'));
+    call.release();
+  }
+  await Promise.all([starts, closing]);
+  assert.equal(done.at(-1), 'temporal closed');
+});
