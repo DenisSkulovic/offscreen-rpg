@@ -48,6 +48,18 @@ export function eventObject({
   return type.startsWith('invoice.') ? { kind: 'invoice', id } : undefined;
 }
 
+/** Whether a delivered event is of a type that changes anything (BIL-15, BIL-160). */
+export function isApplied({
+  type,
+  data,
+}: {
+  readonly type: string;
+  readonly data: { readonly object: unknown };
+}): boolean {
+  const objectId = findObjectId(data.object) ?? null;
+  return eventObject({ type, objectId }) !== undefined;
+}
+
 /** What an error while handling an event's `attempts`-th attempt means for it (BIL-84, BIL-86, BIL-88). */
 export function afterEventError(
   attempts: number,

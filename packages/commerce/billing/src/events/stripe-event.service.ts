@@ -13,12 +13,14 @@ import {
   afterEventError,
   eventObject,
   findObjectId,
+  isApplied,
   MAX_ATTEMPTS,
 } from './event.rules.js';
 import type {
   EventOutcome,
   ProcessResult,
   ReceiveResult,
+  UndeliveredPage,
 } from './event.types.js';
 
 /**
@@ -60,6 +62,22 @@ export class StripeEventService {
       return { kind: 'processed', outcome: 'failed' };
     }
     return await this.applyClaimed(claimed);
+  }
+
+  /** Stores a page of what Stripe could not deliver, as a delivery is stored (BIL-160, BIL-161). */
+  async storeUndelivered(after: string | undefined): Promise<UndeliveredPage> {
+    const page = await this.stripe.listUndeliveredEvents(after);
+    let stored = 0;
+    for (const event of page.data) {
+      if (isApplied(event) && (await this.store(event))) {
+        stored += 1;
+      }
+    }
+    return {
+      listed: page.data.length,
+      stored,
+      next: page.has_more ? page.data.at(-1)?.id : undefined,
+    };
   }
 
   async listUnprocessed(limit: number): Promise<readonly EventReference[]> {

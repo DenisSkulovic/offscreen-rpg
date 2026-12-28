@@ -1,38 +1,58 @@
-/** What one phase of a sweep did: how many items it took and the code of each that failed (BIL-117). */
-export interface PhaseCount {
+import type { ProcessResult } from '../events/event.types.js';
+
+/** What a sweep has done until now (BIL-117). */
+export interface SweepReport {
+  /** Messages Stripe listed as not delivered, and how many of them were new. */
+  readonly listed: number;
+  readonly stored: number;
+  readonly listing: Progress | 'failed';
+  /** Stored events that were unprocessed, and how many of them were taken. */
+  readonly due: number;
   readonly taken: number;
-  readonly failures: readonly string[];
+  /** How many failed with each code. */
+  readonly failures: Readonly<Record<string, number>>;
+  readonly sweep: Progress;
 }
 
-/** What working one item off answered; `undefined` when it has nothing to say. */
-export type ItemAnswer =
-  | string
-  | {
-      readonly kind: string;
-      readonly code?: string;
-      readonly outcome?: string;
-    }
-  | undefined;
+type Progress = 'running' | 'complete' | 'cut_off';
 
-const MAX_LIMIT = 500;
+/** A sweep asks for no further page after this (BIL-162). */
+export const LISTING_TIME_MS = 2 * 60_000;
+/** A sweep starts no further event after this, before the release stops it (BIL-163). */
+export const WORK_TIME_MS = 3 * 60_000;
+export const EVENTS_PER_REPORT = 25;
+/** The most stored events one sweep takes (BIL-167). */
+export const MAX_EVENTS = 10_000;
 
-/** How many items of each kind one sweep takes (BIL-35, BIL-132). */
-export function readSweepLimit(limit: number): number {
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
-    throw new RangeError(
-      `limit must be a whole number from 1 to ${String(MAX_LIMIT)}`,
-    );
-  }
-  return limit;
+export function startReport(): SweepReport {
+  return {
+    listed: 0,
+    stored: 0,
+    listing: 'running',
+    due: 0,
+    taken: 0,
+    failures: {},
+    sweep: 'running',
+  };
 }
 
-/** The code of an item that failed, or `undefined` when it did not (BIL-118 to BIL-120). */
-export function failureCode(answer: ItemAnswer): string | undefined {
-  if (answer === undefined || typeof answer === 'string') {
-    return undefined;
+export function hasTime(startedAt: Date, now: Date, limitMs: number): boolean {
+  return now.getTime() - startedAt.getTime() < limitMs;
+}
+
+export function countFailure(
+  failures: SweepReport['failures'],
+  code: string,
+): SweepReport['failures'] {
+  return { ...failures, [code]: (failures[code] ?? 0) + 1 };
+}
+
+/** The code of an event that failed, or `undefined` when it did not (BIL-118, BIL-119). */
+export function failureCode(answer: ProcessResult): string | undefined {
+  if (answer.kind === 'failed') {
+    return answer.code;
   }
-  if (answer.kind === 'failed' || answer.kind === 'retry_later') {
-    return answer.code ?? answer.kind;
-  }
-  return answer.outcome === 'failed' ? 'event_given_up' : undefined;
+  return answer.kind === 'processed' && answer.outcome === 'failed'
+    ? 'event_given_up'
+    : undefined;
 }
