@@ -33,17 +33,21 @@ export interface LibraryChanges {
     readonly text: string | undefined;
   }[];
   readonly remove: readonly string[];
-  /**
-   * The published documents are then all that the Library holds; every other one is removed. No
-   * earlier path and no path to remove is given.
-   */
-  readonly replaceAll?: boolean | undefined;
+}
+
+/** All documents of a Library: every one that is not among them is removed. */
+export interface LibraryReplacement {
+  readonly replaceWith: readonly {
+    readonly path: string;
+    /** Without it, no edition is made of the replacement. */
+    readonly text: string | undefined;
+  }[];
 }
 
 /** Changes, and the operation that would save them. */
 export interface LibraryCommit {
   readonly operationId: string;
-  readonly changes: LibraryChanges;
+  readonly changes: LibraryChanges | LibraryReplacement;
 }
 
 /** A commit to check, and the paths its caller expects the Library to hold afterwards. */
@@ -90,16 +94,6 @@ export type ChangeProblem =
       readonly holder: string;
     };
 
-/** Why changes cannot replace all documents. */
-export type ReplacementProblem =
-  | {
-      /** An entry's earlier path, or a path to remove. */
-      readonly code: 'earlier_path' | 'removal_given';
-      readonly index: number;
-      readonly path: string;
-    }
-  | { readonly code: 'nothing_published' };
-
 /** One refusal of Document Collections' own rules on the edition the changes make. */
 export type EditionProblem =
   | {
@@ -118,6 +112,4 @@ export interface LibraryCheck {
   readonly live: ReadonlyMap<string, LiveDocument>;
   readonly problems: readonly ChangeProblem[];
   readonly editionProblems: readonly EditionProblem[];
-  /** Only of a replacement. */
-  readonly replacementProblems?: readonly ReplacementProblem[];
 }

@@ -3,6 +3,7 @@ import type { EditionRef } from '@offscreen/document-collections';
 import { missingEdition } from '../reading/library-reading.rules.js';
 import type { LibraryReadingService } from '../reading/library-reading.service.js';
 import type { LiveDocument } from '../reading/library-reading.types.js';
+import { toNamedChanges } from './library-change.mapper.js';
 import { judgeChanges, prepareEdition } from './library-change.rules.js';
 import type {
   LibraryCheck,
@@ -11,7 +12,6 @@ import type {
   ManagedLibrary,
   ProposedCommit,
 } from './library-change.types.js';
-import { resolveChanges } from './library-replacement.rules.js';
 
 /** Checks proposed changes of a Library and saves them, in the caller's transaction. */
 export class LibraryChangeService {
@@ -34,7 +34,7 @@ export class LibraryChangeService {
         operationId,
         baseEdition: ref.edition,
       },
-      { changes, expected },
+      { changes: toNamedChanges(changes, live), expected },
       live,
     );
     return { ref, live, ...found };
@@ -47,10 +47,6 @@ export class LibraryChangeService {
     { operationId, changes }: LibraryCommit,
   ): Promise<number> {
     const { ref, live } = await this.readCurrent(tx, library);
-    const { resolved, refused } = resolveChanges(changes, live);
-    if (refused?.length) {
-      throw new Error(`Library edition refused: ${JSON.stringify(refused)}`);
-    }
     const prepared = prepareEdition(
       library.manager,
       {
@@ -58,7 +54,7 @@ export class LibraryChangeService {
         operationId,
         baseEdition: ref.edition,
       },
-      resolved,
+      toNamedChanges(changes, live),
       live,
     );
     if (prepared.kind !== 'ok') {

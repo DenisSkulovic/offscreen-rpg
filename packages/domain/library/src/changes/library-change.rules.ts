@@ -15,9 +15,7 @@ import type {
   EditionProblem,
   LibraryChanges,
   ProposedCommit,
-  ReplacementProblem,
 } from './library-change.types.js';
-import { resolveChanges } from './library-replacement.rules.js';
 
 /** Changes, and the paths their caller expects the Library to hold afterwards. */
 type Asked = LibraryChanges & { readonly expected: readonly string[] };
@@ -249,24 +247,24 @@ function findEditionProblems(
 export function judgeChanges(
   manager: ManagerContext,
   at: EditionAt,
-  { changes, expected }: Pick<ProposedCommit, 'changes' | 'expected'>,
+  {
+    changes,
+    expected,
+  }: { readonly changes: LibraryChanges } & Pick<ProposedCommit, 'expected'>,
   live: Library,
 ): {
   readonly problems: ChangeProblem[];
   readonly editionProblems: EditionProblem[];
-  readonly replacementProblems?: ReplacementProblem[];
 } {
-  const { resolved, refused } = resolveChanges(changes, live);
-  const problems = findChangeProblems({ ...resolved, expected }, live);
-  const complete = resolved.publish.every(
+  const problems = findChangeProblems({ ...changes, expected }, live);
+  const complete = changes.publish.every(
     ({ text, from }) => text !== undefined || from !== undefined,
   );
   return {
     problems,
     editionProblems:
-      problems.length === 0 && !refused?.length && complete
-        ? findEditionProblems(manager, at, resolved, live)
+      problems.length === 0 && complete
+        ? findEditionProblems(manager, at, changes, live)
         : [],
-    ...(refused && { replacementProblems: refused }),
   };
 }
