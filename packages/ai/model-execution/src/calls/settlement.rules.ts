@@ -1,13 +1,8 @@
 import type { StepOutcome } from '@offscreen/models/execution';
-import type { ModelCallResult } from './record/model-call.types.js';
+import type { Closed, ModelCallResult } from './record/model-call.types.js';
 
 /** A sent call whose settlement is decided: its result, or why it has none yet. */
 export type Settled = ModelCallResult | 'changed' | 'usage-refused';
-
-/** What the settlement transaction did to the call's row. */
-export type Closed =
-  | { readonly kind: 'accepted'; readonly digest: string }
-  | { readonly kind: 'settled' | 'stopped' | 'changed' | 'usage-refused' };
 
 /** Whether the output of a sent call may continue the step at all (MEX-70). */
 export const isAcceptable = (outcome: StepOutcome, cancelled: boolean) =>

@@ -1,5 +1,5 @@
 // Server services and their result types. Browser-safe definitions (limits and
-// read shapes) are exported only by `./schemas`.
+// the fallback title) are exported only by `./schemas`.
 export { createStoryServices } from './stories.module.js';
 export type { StoryServices } from './stories.module.js';
 export type {
@@ -14,7 +14,6 @@ export type {
   MembershipService,
 } from './members/membership.service.js';
 export { AuthorityDenied } from './members/participant.errors.js';
-export type { CreationRequest } from './receipts/creation.rules.js';
 export type {
   CreationRead,
   RequestReceiptService,

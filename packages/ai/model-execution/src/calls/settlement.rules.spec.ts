@@ -4,11 +4,8 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { StepOutcome } from '@offscreen/models/execution';
 import { sentOutcome } from '../../test/fixtures/call-world.js';
-import {
-  isAcceptable,
-  toSettledResult,
-  type Closed,
-} from './settlement.rules.js';
+import { isAcceptable, toSettledResult } from './settlement.rules.js';
+import type { Closed } from './record/model-call.types.js';
 
 const proposals = {
   kind: 'proposals' as const,

@@ -43,13 +43,6 @@ const storedIntent = JSON.stringify({
   },
 });
 
-const promptRequest = {
-  title: 'T',
-  profile: 'default',
-  direction: 'D',
-  references: [],
-};
-
 /** A key used once, for a story whose creator still is, or no longer is, a member. */
 function creationDb(isMember: boolean, intent = storedIntent) {
   const used = {
@@ -72,54 +65,34 @@ function creationDb(isMember: boolean, intent = storedIntent) {
   ]);
 }
 
-test('STY-4 STY-51 readCreation replays a request that agrees on the fields it names, and writes nothing', async () => {
-  const { db, statements } = creationDb(true);
-  for (const request of [undefined, promptRequest]) {
-    assert.deepEqual(
-      await db.transaction((tx) =>
-        service.readCreation(tx, { userId: 'u' }, 'key-1', request),
-      ),
-      { kind: 'replayed', storyId: id(7) },
+test('STY-4 readCreation asks only whether the key was used: it replays whatever request was recorded, and writes nothing', async () => {
+  for (const intent of [storedIntent, 'an earlier format']) {
+    const { db, statements } = creationDb(true, intent);
+    const read = await db.transaction(
+      async (tx): Promise<unknown> =>
+        // A request handed in beside the key is nothing Stories compares.
+        await Reflect.apply(service.readCreation.bind(service), undefined, [
+          tx,
+          { userId: 'u' },
+          'key-1',
+          { title: 'Other' },
+        ]),
     );
+    assert.deepEqual(read, { kind: 'replayed', storyId: id(7) });
+    assert.deepEqual(steps(statements), [
+      'begin',
+      'select story_receipt',
+      'select story_member',
+      'commit',
+    ]);
   }
-  assert.deepEqual(steps(statements).slice(0, 4), [
-    'begin',
-    'select story_receipt',
-    'select story_member',
-    'commit',
-  ]);
-});
-
-test('STY-51 readCreation reports a conflict when a field differs', async () => {
-  const { db } = creationDb(true);
-  for (const request of [
-    { ...promptRequest, title: 'Other' },
-    { ...promptRequest, direction: 'Elsewhere.' },
-  ]) {
-    assert.deepEqual(
-      await db.transaction((tx) =>
-        service.readCreation(tx, { userId: 'u' }, 'key-1', request),
-      ),
-      { kind: 'conflict' },
-    );
-  }
-});
-
-test('STY-51 readCreation never replays an intent stored in an earlier format', async () => {
-  const { db } = creationDb(true, storedIntent.replace('"v":2', '"v":1'));
-  assert.deepEqual(
-    await db.transaction((tx) =>
-      service.readCreation(tx, { userId: 'u' }, 'key-1', promptRequest),
-    ),
-    { kind: 'conflict' },
-  );
 });
 
 test('STY-4 readCreation is none for a removed member, an unused key and an invalid key', async () => {
   const removed = creationDb(false);
   assert.deepEqual(
     await removed.db.transaction((tx) =>
-      service.readCreation(tx, { userId: 'u' }, 'key-1', promptRequest),
+      service.readCreation(tx, { userId: 'u' }, 'key-1'),
     ),
     { kind: 'none' },
   );

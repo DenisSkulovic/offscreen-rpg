@@ -1,5 +1,6 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { PreparedWire } from '@offscreen/models/execution';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type {
   FinanceLock,
   FinanceResult,
@@ -9,11 +10,15 @@ import type {
 import { toFinalRefusal } from '../record/call.rules.js';
 import {
   ModelCallUnacknowledged,
+  ScopeErased,
   ScopeMismatch,
 } from '../record/model-call.errors.js';
 import type { ModelCallRepository } from '../record/model-call.repository.js';
 import type {
+  AuthorizedCall,
   Call,
+  Closed,
+  Closing,
   ModelCallInput,
   ModelCallResult,
   Row,
@@ -65,6 +70,7 @@ export class CallBudgetService {
     >,
     private readonly rows: ModelCallRepository,
     private readonly telemetry: CallTelemetryClient,
+    private readonly texts: Pick<TextStoreService, 'isScopeErased' | 'putText'>,
   ) {}
 
   /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5, MEX-97). */
@@ -120,7 +126,10 @@ export class CallBudgetService {
         execution: input.execution,
       };
       await input.scope.lock(tx);
-      const admitted = await input.admit(tx);
+      // An erased scope is refused as `admit` refuses (MEX-207).
+      const admitted =
+        !(await this.texts.isScopeErased(tx, input.scope.id)) &&
+        (await input.admit(tx));
       const granted = admitted
         ? await this.usage.attempts.authorizeAttempt(tx, fin, request)
         : undefined;
@@ -143,6 +152,28 @@ export class CallBudgetService {
       return granted === undefined
         ? ({ kind: 'revoked' } as const)
         : ({ kind: 'refused', reason: granted.code } as const);
+    });
+  }
+
+  /**
+   * B: settles the sent call and accepts its result with the settlement; a refusal of Usage leaves
+   * it open (MEX-16, MEX-73).
+   */
+  settleSent(call: AuthorizedCall, closing: Closing) {
+    const { input, usageAttemptId } = call;
+    return this.commitWhenFree('the settlement', async (tx, fin) => {
+      await input.scope.lock(tx);
+      // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-70).
+      const stopped =
+        (await this.texts.isScopeErased(tx, input.scope.id)) ||
+        !(await input.admit(tx));
+      const settled = await this.settle(tx, fin, {
+        attemptId: usageAttemptId,
+        outcome: closing.charge,
+      });
+      return settled.kind === 'settled'
+        ? this.closeRow(tx, call, { ...closing, stopped })
+        : ({ kind: 'usage-refused' } as const);
     });
   }
 
@@ -234,6 +265,39 @@ export class CallBudgetService {
       result = await this.transaction(body);
     }
     return this.requireCommitted(result, what);
+  }
+
+  /**
+   * MEX-16, MEX-70: the row's final state, with the result when it is kept. When another run closed
+   * the row first, a kept result has to be read back (`changed`).
+   */
+  private async closeRow(
+    tx: Tx,
+    { input, row }: Call,
+    closing: Closing & { readonly stopped: boolean },
+  ): Promise<Closed> {
+    const { evidence, stopped, prepared } = closing;
+    if (prepared === undefined || stopped) {
+      await this.rows.moveState(tx, row, 'authorized', {
+        state: 'settled',
+        evidence,
+      });
+      return { kind: stopped ? 'stopped' : 'settled' };
+    }
+    const resultTextId = await this.texts.putText(tx, input.scope.id, prepared);
+    if (resultTextId === undefined) {
+      // Not expected: `stopped` read the scope under the same lock.
+      throw new ScopeErased(input.scope.id);
+    }
+    const moved = await this.rows.moveState(tx, row, 'authorized', {
+      state: 'accepted',
+      resultTextId,
+      resultDigest: prepared.digest,
+      evidence,
+    });
+    return moved
+      ? { kind: 'accepted', digest: prepared.digest }
+      : { kind: 'changed' };
   }
 
   /** The calls still open; all calls of the operation must be of the scope. */

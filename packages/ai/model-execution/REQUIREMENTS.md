@@ -48,15 +48,15 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 
 Three services, because a call, its money and the later correction of an estimate have different transactions.
 
-| Service                     | Responsible for                                                                                      | Statements                                                                                                                                     | May call            | Not its job                                  |
-| --------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------- |
-| `ModelCallService`          | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-4, MEX-8, MEX-9, MEX-11 to MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-77, MEX-79 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
-| `CallBudgetService`         | A call's money: reserve, authorize, release, and the closing of an open call from its records        | MEX-5, MEX-6, MEX-10, MEX-18, MEX-20, MEX-26, MEX-54, MEX-97 to MEX-111, MEX-113 to MEX-115, MEX-190                                           | none                | Sending anything                             |
-| `CostReconciliationService` | Correcting estimated costs later                                                                     | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128                                                                                       | none                | Open calls                                   |
+| Service                     | Responsible for                                                                                      | Statements                                                                                                                                                                                        | May call            | Not its job                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------- |
+| `ModelCallService`          | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-4, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-77, MEX-79 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
+| `CallBudgetService`         | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-20, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207                                                             | none                | Sending anything                             |
+| `CostReconciliationService` | Correcting estimated costs later                                                                     | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128                                                                                                                                          | none                | Open calls                                   |
 
 MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the package as a whole.
 
-`ModelCallService` has five: the fifth is the text store (`texts`), where it stores what a call sent and got and finds the result of a replayed call.
+`ModelCallService` and `CallBudgetService` have five: the fifth is the text store (`texts`), where the first stores what a call sends and reads back what it recorded, and the second stores the result with its settlement and refuses an erased scope.
 
 ## Files
 
@@ -81,7 +81,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the pac
 | `telemetry/telemetry.types.ts`                  | The instrumentation scope's name                                                                                                                  | Span attributes: the file that writes the span                                                                 |
 | `telemetry/call-telemetry.client.ts`            | The span of a call resolved after its run ended (MEX-54)                                                                                          | The span of a running call: `calls/record/call-trace.state.ts`                                                 |
 | `money/attempt-outcome.rules.ts`                | What a settlement states without a reply: the estimate at the reservation, decimal USD and the text of Usage's warnings                           | A Usage call: `calls/budget/call-budget.service.ts`; a reply's rating: `calls/charge.rules.ts`                 |
-| `calls/model-call.service.ts`                   | `ModelCallService`: a call's record, its one send and the settlement of the reply, the answer of a replayed call, and an agent step as such calls | A Usage call: `calls/budget/call-budget.service.ts`                                                            |
+| `calls/model-call.service.ts`                   | `ModelCallService`: a call's record, its one send and the settlement of the reply, the answer of a replayed call, and an agent step as such calls | A Usage call or a transaction with one: `calls/budget/call-budget.service.ts`                                  |
 | `calls/charge.rules.ts`                         | What a sent call cost, from its reply (MEX-13, MEX-14)                                                                                            | A settlement without a reply: `money/attempt-outcome.rules.ts`                                                 |
 | `calls/settlement.rules.ts`                     | Whether a reply's output may be kept and what the settlement makes of the call (MEX-15)                                                           | The price of the reply: `calls/charge.rules.ts`                                                                |
 | `calls/early-effects.state.ts`                  | The provider ids one stream has named and their pending records                                                                                   | The record itself: `calls/budget/call-budget.service.ts`                                                       |
@@ -92,7 +92,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the pac
 | `calls/record/model-call.repository.ts`         | Reads and writes of `model_call`, by text id, and its operation lock                                                                              | Opening a transaction, reading or storing a text, or deciding what a row means: the service that owns the step |
 | `calls/record/call.rules.ts`                    | Decisions about a call's keys, state, cutoff and refusals                                                                                         | Decisions about a reply's settlement: `calls/settlement.rules.ts`                                              |
 | `calls/record/call-trace.state.ts`              | The span of one running call and why it is held or refused (MEX-53)                                                                               | The span of a resolved call: `telemetry/call-telemetry.client.ts`                                              |
-| `calls/budget/call-budget.service.ts`           | `CallBudgetService`: the finance transactions of calls, every Usage step of one, and the closing of an open call from its records                 | The order of the send: `calls/model-call.service.ts`                                                           |
+| `calls/budget/call-budget.service.ts`           | `CallBudgetService`: the finance transactions of calls, each Usage step, the kept result, and the closing of an open call                         | The order of the send: `calls/model-call.service.ts`                                                           |
 | `reconciliation/cost-reconciliation.service.ts` | `CostReconciliationService`: one bounded pass over the estimates due                                                                              | Closing open calls: `calls/budget/call-budget.service.ts`                                                      |
 | `reconciliation/reconciliation.types.ts`        | The pass's budget and what a supplier is (MEX-56)                                                                                                 | A supplier's client, which Models provides                                                                     |
 
@@ -135,7 +135,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the pac
   Without it, a call could go out for something that was erased. (for MEX-P2, MEX-P7)
 - **MEX-190** The consumer's `admit` only reads and makes no Usage call. (inspection) (no reason found)
 - **MEX-8** A call is sent at most once per authorization, through Models with a one-use permit bound to the sha256 of the exact wire. (for MEX-P1, MEX-P2)
-- **MEX-106** Every stop before the send (deadline, cancellation, a refused authorization) leaves the call unsent and releases its reservation exactly once. (for MEX-P2)
+- **MEX-106** Every stop before the send (deadline, cancellation, a refused authorization) leaves the call unsent and releases its reservation exactly once; a refused input (MEX-206) releases nothing. (for MEX-P2)
 - **MEX-107** A release counts as done only when Usage acknowledges it.
   Without it, a call would be reported as over while its money stays held. (for MEX-P2, MEX-P5)
 - **MEX-9** A call reaching its deadline before its send is never sent, and no new authorization is created for it. (for MEX-P2)
@@ -144,6 +144,11 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the pac
 - **MEX-62** A later run of a released call may reserve again, under the next key.
   Without it, a call that was stopped before it was sent could never be made. (for MEX-P5)
 - **MEX-63** A call that may have been sent is never sent again. (for MEX-P1)
+- **MEX-206** A call not yet sent, or released, goes out only with its recorded input (MEX-2).
+  Otherwise, or with that record missing or damaged, the run fails as `model_failure`, sends nothing, asks Usage nothing and logs which, without content.
+  Without it, the supplier is asked one question and the record shows another. (for MEX-P1, MEX-P9)
+- **MEX-207** A call whose scope is erased before its authorization is not sent: it is released and fails as `cancelled`, as when `admit` returns false.
+  Its recorded input can no longer be compared (MEX-206). (for MEX-P7)
 - **MEX-11** The call path holds no database transaction open while the provider is called. (inspection)
   Without it, everybody's paid work would wait for one supplier's answer. (for MEX-P11)
 
@@ -212,7 +217,9 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the pac
   Without it, a stopped process would look like a supplier that has no record. (for MEX-P3)
 - **MEX-125** With no supplier, `reconcileCosts` does nothing.
   Without it, a process that has no supplier's key would fail at each pass. (for MEX-P10)
-- **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`. (for MEX-P5)
+- **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`.
+  When a write of the call's record fails, the error's cause has the database's message and code and none of the statement's values.
+  Without them nobody could tell what failed, and the values hold private text. (for MEX-P5, MEX-P8)
 
 **Agent steps.** For SP-58 and MEX-04.
 
@@ -304,8 +311,6 @@ The schema is `modelCall` in [`src/db/index.ts`](src/db/index.ts). Its privacy i
 
 Here a page above this set, or a statement of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** a step is interrupted before its question was sent, and is taken up again with a different question, for example because a new version of the consumer words it differently. The new question is sent, while the record still shows the old one, which was never sent. The [system](../../../docs/system/data-integrity.md#required-behavior) refuses the same identity with a different intent. The money is right either way, since what is held and charged is that of the question sent; it is the record that is untrue. A question taken up after a release (MEX-62) has the same fault. Target: only the recorded question is ever sent. Decides: the tech lead, how. Waits: MEX-1, MEX-2.
-- **Defect:** when the database is busy at the moment a call is first recorded, the consumer receives the database's own error instead of the one that says that the call can be run again. Nothing is lost, because the Workflow tries again. It is already listed in [service structure](https://github.com/DenisSkulovic/offscreen-rpg/issues/164). Decides: the tech lead, how. Waits: MEX-20.
 - **Defect:** what this set says is logged is printed as plain text to the process's error output, not through the application's logger. It has no common form and is not exported, so whoever searches the logs of the development group never finds it ([structured logs](../../../docs/system/observability-and-operability.md#telemetry)). Decides: the tech lead, how. Waits: MEX-P9.
 
 ### For the tech lead to find out
