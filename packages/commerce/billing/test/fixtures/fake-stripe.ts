@@ -68,8 +68,8 @@ export class FakeStripe {
   /** Checkout Sessions created from now on are live-mode ones, as a wrong key would make them. */
   liveSessions = false;
 
-  /** An SDK client of this stand-in; no retries, so tests see each fault. */
-  client(): Stripe {
+  /** An SDK client of this stand-in; no retries, so tests see each fault, unless a case asks. */
+  client(limits: Stripe.StripeConfig = {}): Stripe {
     return new Stripe('sk_test_fake', {
       apiVersion: '2026-12-16.endive',
       httpClient: Stripe.createFetchHttpClient(async (url, init) => {
@@ -89,6 +89,7 @@ export class FakeStripe {
       }),
       maxNetworkRetries: 0,
       timeout: 2000,
+      ...limits,
     });
   }
 

@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { AT, CUSTOMER, SECRET, USER } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
+import { watch } from '../../test/fixtures/watch.js';
 import { BillingStripeClient } from './stripe.client.js';
 
 const BODY = '{"id":"evt_1","object":"event","type":"invoice.paid"}';
@@ -21,6 +22,25 @@ function setup(laterS = 0) {
         secret,
         timestamp: SIGNED_AT,
       }),
+  };
+}
+
+/** The client with the time limit that these cases specify. */
+interface LimitedClient extends BillingStripeClient {
+  withinTimeLimit: <T>(ms: number, work: () => Promise<T>) => Promise<T>;
+}
+
+/** The client as the application creates it, over a Stripe of its own and a clock that is stepped. */
+function setupTimed(): {
+  billingStripeClient: LimitedClient;
+  fake: FakeStripe;
+} {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const fake = new FakeStripe();
+  const stripe = fake.client({ timeout: 20_000, maxNetworkRetries: 2 });
+  return {
+    billingStripeClient: new BillingStripeClient(stripe, SECRET),
+    fake,
   };
 }
 
@@ -188,3 +208,147 @@ test.each([
     ]);
   },
 );
+
+test.each([
+  { limits: 'one limit', outer: 10_000, inner: 30_000 },
+  { limits: 'a shorter one inside', outer: 30_000, inner: 10_000 },
+])(
+  'BIL-175 BIL-176 a call without an answer ends as a lost connection when the time of $limits does, not before',
+  async ({ outer, inner }) => {
+    const { billingStripeClient, fake } = setupTimed();
+    fake.hold('/v1/prices');
+
+    const call = watch(
+      billingStripeClient.withinTimeLimit(
+        outer,
+        async () =>
+          await billingStripeClient.withinTimeLimit(
+            inner,
+            async () => await billingStripeClient.readPrice('price_1'),
+          ),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(9999);
+    const before = call.state();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(before).toBe('waiting');
+    expect(call.error()).toMatchObject({ type: 'StripeConnectionError' });
+  },
+);
+
+test('BIL-176 a call that is not sent when the time ends is never sent', async () => {
+  const { billingStripeClient, fake } = setupTimed();
+
+  const call = watch(
+    billingStripeClient.withinTimeLimit(10_000, async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+      return await billingStripeClient.readPrice('price_1');
+    }),
+  );
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(call.error()).toMatchObject({ type: 'StripeConnectionError' });
+  expect(fake.requests).toStrictEqual([]);
+});
+
+test('BIL-176 a list asks for no further page once the time has ended', async () => {
+  const { billingStripeClient, fake } = setupTimed();
+  Array.from({ length: 41 }, () =>
+    fake.subscription({
+      customer: CUSTOMER,
+      priceId: 'price_1',
+      status: 'canceled',
+    }),
+  );
+  const first = fake.hold('/v1/subscriptions');
+  const second = fake.hold('/v1/subscriptions');
+
+  const call = watch(
+    billingStripeClient.withinTimeLimit(
+      10_000,
+      async () => await billingStripeClient.listSubscriptions(CUSTOMER),
+    ),
+  );
+  first.release();
+  await second.read;
+  await vi.advanceTimersByTimeAsync(10_000);
+  second.release();
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(call.state()).toBe('failed');
+  expect(fake.requests).toHaveLength(2);
+});
+
+test('BIL-175 an answered call leaves no timer behind', async () => {
+  const { billingStripeClient } = setupTimed();
+
+  await billingStripeClient.withinTimeLimit(
+    10_000,
+    async () => await billingStripeClient.readPrice('price_1'),
+  );
+
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test('BIL-177 a call under a limit is sent once, also after a server error', async () => {
+  const { billingStripeClient, fake } = setupTimed();
+  fake.fail('/v1/prices', 'server_error', 3);
+
+  const call = watch(
+    billingStripeClient.withinTimeLimit(
+      10_000,
+      async () => await billingStripeClient.readPrice('price_1'),
+    ),
+  );
+  await vi.advanceTimersByTimeAsync(10_000);
+
+  expect(call.state()).toBe('failed');
+  expect(fake.requests).toHaveLength(1);
+});
+
+test('BIL-41 BIL-42 BIL-175 the limit of one call does not touch another made at the same time', async () => {
+  const { billingStripeClient, fake } = setupTimed();
+  fake.hold('/v1/invoices');
+  fake.fail('/v1/prices', 'server_error', 2);
+  const slow = fake.hold('/v1/subscriptions');
+
+  const limited = watch(
+    billingStripeClient.withinTimeLimit(
+      10_000,
+      async () => await billingStripeClient.readInvoice('in_1'),
+    ),
+  );
+  const retried = watch(billingStripeClient.readPrice('price_1'));
+  const patient = watch(billingStripeClient.listSubscriptions(CUSTOMER));
+  await vi.advanceTimersByTimeAsync(15_000);
+  slow.release();
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(limited.state()).toBe('failed');
+  expect(retried.state()).toBe('answered');
+  expect(patient.state()).toBe('answered');
+});
+
+test('BIL-41 BIL-175 a call made by work that outlived its limited request is retried as any other', async () => {
+  const { billingStripeClient, fake } = setupTimed();
+  fake.fail('/v1/prices', 'server_error', 2);
+  let resume: () => void = () => undefined;
+  const answered = new Promise<void>((resolve) => (resume = resolve));
+
+  const left = await billingStripeClient.withinTimeLimit(10_000, () =>
+    Promise.resolve({
+      call: watch(
+        answered.then(
+          async () => await billingStripeClient.readPrice('price_1'),
+        ),
+      ),
+    }),
+  );
+  await vi.advanceTimersByTimeAsync(20_000);
+  resume();
+  await vi.advanceTimersByTimeAsync(2000);
+
+  expect(left.call.state()).toBe('answered');
+  expect(fake.requests).toHaveLength(3);
+});
