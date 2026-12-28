@@ -46,12 +46,12 @@ export interface ModelServices {
 }
 
 /** Bounds of one provider exchange; the request bound exceeds the step input bound. */
-export const EXCHANGE = {
+const EXCHANGE = {
   maxRequestBytes: 2 * 1024 * 1024,
   maxResponseBytes: 8 * 1024 * 1024,
 } as const;
 /** Bounds of one step's stream (MOD-29). */
-export const STREAM_CAPS = {
+const STREAM_CAPS = {
   events: 200_000,
   textUnits: 1024 * 1024,
   metadataBytes: 2 * 1024 * 1024,
