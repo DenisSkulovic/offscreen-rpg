@@ -2,6 +2,7 @@
 
 import type { BillingView } from '@offscreen/billing/schemas';
 import { ActionButton } from '@offscreen/design-system';
+import { useId } from 'react';
 import { useMembershipAction } from '../hooks/use-membership-action';
 import { refusalText } from '../refusals';
 
@@ -17,6 +18,7 @@ interface MembershipActionsProps {
 export function MembershipActions({ ownerTag, view }: MembershipActionsProps) {
   // One command for both buttons, so that the page sends one request (BLW-19).
   const { status, page, failure, open } = useMembershipAction(ownerTag);
+  const termsId = useId();
   if (!view.canSubscribe && !view.canManage) {
     return null;
   }
@@ -31,15 +33,16 @@ export function MembershipActions({ ownerTag, view }: MembershipActionsProps) {
   return (
     <>
       {view.canSubscribe && (
-        <p>
-          The membership renews monthly by itself. You can cancel it at any
-          time.
+        <p id={termsId}>
+          The membership renews monthly by itself. You can cancel it at any time
+          on this page.
         </p>
       )}
       <ActionButton
         {...outcome}
         status={isForInvoices ? 'idle' : status}
         variant={view.canSubscribe ? 'default' : 'outline'}
+        aria-describedby={view.canSubscribe ? termsId : undefined}
         onClick={() => {
           open(view.canSubscribe ? 'checkout' : 'portal');
         }}
