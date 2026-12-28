@@ -41,7 +41,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    scripts/test-services.sh stop
    ```
 
-   `pnpm test:integration:root` runs the infrastructure and repository tools' tests; they need Helm, Helmfile and the services started above. An interrupted run needs no new set.
+   `pnpm exec turbo run test:integration:infra` runs the infrastructure's tests and `pnpm exec turbo run test:integration:tools` those of the repository tools; they need Helm, Helmfile and the services started above. An interrupted run needs no new set.
 
    To run every unit's integration tests, two units at a time, run `pnpm test:integration` with Docker running and Chromium installed (step 5). It starts its own services and removes them when it ends or you press Ctrl-C; services you have already started in the same terminal are used and left running. After `scripts/test-services.sh stop`, use a new terminal: the old one still names the removed services.
 

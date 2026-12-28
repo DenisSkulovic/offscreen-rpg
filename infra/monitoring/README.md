@@ -18,7 +18,7 @@ The Python companion modules in this directory are installed to `/usr/local/lib/
 
 Supplemental records use `schemaVersion=1`. The kinds are listed in `records.py::RECORD_KINDS`, and their meaning is in [what a figure means](REQUIREMENTS.md#what-a-figure-means).
 
-The tests are the Python suite under `tests/`. It includes a staged `install.sh --apply --confirm` under `OFFSCREEN_MONITOR_FIXTURE=1` temporary roots, which runs the installed `collector.py --config`. `pnpm test:integration:root` and `pnpm infra:verify --suite diagnostic` run it. The operation records have Vitest cases beside it. A Python case names the statements it proves in its first line; [`python.integration.ts`](tests/python.integration.ts) repeats them in its title, where the trace check reads them.
+The tests are the Python suite under `tests/`. It includes a staged `install.sh --apply --confirm` under `OFFSCREEN_MONITOR_FIXTURE=1` temporary roots, which runs the installed `collector.py --config`. `pnpm exec turbo run test:integration:infra` and `pnpm infra:verify --suite diagnostic` run it. The operation records have Vitest cases beside it. A Python case names the statements it proves in its first line; [`python.integration.ts`](tests/python.integration.ts) repeats them in its title, where the trace check reads them.
 
 ## Operating
 
