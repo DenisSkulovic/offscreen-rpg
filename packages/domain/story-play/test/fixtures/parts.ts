@@ -11,6 +11,7 @@ import { createModelExecutionServices } from '@offscreen/model-execution';
 import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from '../../src/attempts/attempt.repository.js';
+import { AttemptReportService } from '../../src/attempts/attempt-report.service.js';
 import { AttemptService } from '../../src/attempts/attempt.service.js';
 import { SpendingService } from '../../src/spending/spending.service.js';
 import { quietLogger } from './illustration-config.js';
@@ -42,11 +43,15 @@ export function partsOf(config: StoryPlayConfig) {
     createModelExecutionServices({ db, usage, clock, logger: quietLogger }),
     access,
   );
+  const attemptRecords = new AttemptRepository(db, clock);
+  const host = new StoryHostClient(config, []);
   const attempts = new AttemptService(
-    new AttemptRepository(db, clock),
+    attemptRecords,
     spending,
     access,
-    new StoryHostClient(config, []),
+    host,
+    texts,
+    new AttemptReportService(attemptRecords, spending, host),
   );
   const turns = createTurnRecords(db);
   /** Nobody is told of a recorded call here. */

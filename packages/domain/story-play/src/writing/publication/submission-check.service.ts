@@ -52,7 +52,10 @@ interface Judged {
 /** Whether a submission could publish (SP-61, SP-62, SP-192, SP-193, SP-231). */
 export class SubmissionCheckService {
   constructor(
-    private readonly texts: Pick<TextStoreService, 'readTexts'>,
+    private readonly texts: Pick<
+      TextStoreService,
+      'readTexts' | 'isScopeErased'
+    >,
     private readonly workspace: Pick<WorkspaceService, 'listLive'>,
     private readonly library: Pick<LibraryReadingService, 'readText'>,
     private readonly changes: Pick<LibraryChangeService, 'check'>,
@@ -96,7 +99,7 @@ export class SubmissionCheckService {
   ): Promise<ProposalTexts> {
     const held = new Map(listed.map((f) => [f.path, f]));
     const read = (path: string) =>
-      this.readFile(storyId, path, held.get(normalize(path)));
+      this.readFile(storyId, held.get(normalize(path)));
     const files = new Map<string, string>();
     for (const { file } of proposal.publish) {
       if (file !== undefined) {
@@ -112,7 +115,6 @@ export class SubmissionCheckService {
 
   private async readFile(
     storyId: string,
-    path: string,
     file: CurrentFile | undefined,
   ): Promise<string> {
     const [stored] =
@@ -121,14 +123,30 @@ export class SubmissionCheckService {
         : await this.access.inTransaction((tx) =>
             this.texts.readTexts(tx, storyId, [file.textId]),
           );
-    if (stored?.state === 'erased') {
-      throw new StoryErased(storyId);
-    }
     const text = readText(stored);
     if (text === undefined) {
-      throw new Error(`sealed proposal file ${path} is not readable`);
+      return await this.refuseUnreadable(storyId, stored?.state);
     }
     return text;
+  }
+
+  /**
+   * SP-204: an erasure may run between the listing and the read, and then gives the files other
+   * paths. No message names the file: it would carry the story's words into the failure history.
+   */
+  private async refuseUnreadable(
+    storyId: string,
+    state: string | undefined,
+  ): Promise<never> {
+    const erased =
+      state === 'erased' ||
+      (await this.access.inTransaction((tx) =>
+        this.texts.isScopeErased(tx, storyId),
+      ));
+    if (erased) {
+      throw new StoryErased(storyId);
+    }
+    throw new Error('a file of the sealed proposal is not readable');
   }
 
   private async findProblems(
