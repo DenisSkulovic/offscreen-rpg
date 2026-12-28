@@ -25,6 +25,7 @@ import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from './attempts/attempt.repository.js';
 import { AttemptService } from './attempts/attempt.service.js';
 import { StoryErasureService } from './erasure/story-erasure.service.js';
+import { StoryWordsRepository } from './erasure/story-words.repository.js';
 import { IllustrationPassageRepository } from './illustrations/illustration-passage.repository.js';
 import { IllustrationService } from './illustrations/illustration.service.js';
 import { IllustrationRepository } from './illustrations/passage-illustration/illustration.repository.js';
@@ -220,6 +221,7 @@ export function createStoryPlay(config: StoryPlayConfig) {
     /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
     erasure: new StoryErasureService(access, attempts, host, [
       texts,
+      new StoryWordsRepository(),
       shared.illustrationRecords,
     ]),
     /** Null unless the deployment is development (SP-140). */
