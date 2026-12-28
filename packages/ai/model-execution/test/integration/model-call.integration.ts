@@ -2,10 +2,14 @@
 // migration history and a scripted provider. Each test makes its own operation and scope.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import { afterAll, beforeAll, describe, it, vi } from 'vitest';
 import { jsonSchema, tool } from 'ai';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import { runModelCall, settleOpenCalls } from '../fixtures/services.js';
+import {
+  reconcileCosts,
+  runModelCall,
+  settleOpenCalls,
+} from '../fixtures/services.js';
 import { ModelCallUnacknowledged } from '../../src/calls/record/model-call.errors.js';
 import {
   attemptsOf,
@@ -16,7 +20,7 @@ import {
   ledgerOf,
   wrapped,
 } from '../fixtures/call.js';
-import { funded } from '../fixtures/funded.js';
+import { funded, openAgain } from '../fixtures/funded.js';
 import {
   createTestDatabase,
   type TestDatabase,
@@ -275,6 +279,73 @@ describe('provider identity and settlement', () => {
       [{ effect_id: null, reconcile_after: null }],
     );
   });
+
+  it.each([
+    { how: 'stated by the reply', cost: '0.005', basis: 'reported' },
+    { how: 'worked out from the tokens', cost: null, basis: 'estimated' },
+  ])(
+    'MEX-13 MOD-67 MOD-69 a cost above the reservation, $how, is booked in full at once and counted once',
+    async ({ cost, basis }) => {
+      const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {
+        void 0;
+      });
+      const f = await funded(fx, { cap: 2_000n, allowance: 3_000n });
+      const provider = scripted([{ kind: 'answer', cost }, ANSWER]);
+      // 4 input and 3 output tokens at these prices are 5,000 micro-USD, as the stated cost is.
+      const input = callInput(f, newScope(), {
+        prices: {
+          inputMicrousdPerMillionTokens: '500000000',
+          outputMicrousdPerMillionTokens: '1000000000',
+        },
+      });
+      const result = await runModelCall(deps(fx, provider.invoker), input);
+      assert.equal(result.kind, 'accepted');
+      assert.deepEqual(await costOf(f.operationId), { basis, cost: '5000' });
+      assert.match(String(warnings.mock.calls[0]?.[0]), /overrun/);
+      warnings.mockRestore();
+
+      // Both are refused before any correction, so the first booking is what counts.
+      const next = await runModelCall(deps(fx, provider.invoker), {
+        ...input,
+        ordinal: 2,
+      });
+      assert.deepEqual(next, { kind: 'failed', reason: 'work_limit' });
+      assert.equal(provider.sends(), 1);
+      assert.deepEqual(await openAgain(fx, f.operationId), {
+        kind: 'refused',
+        code: 'account_limit_exceeded',
+      });
+
+      // The supplier's record of the same cost changes nothing that is counted.
+      await reconcileCosts(
+        {
+          db: fx.db,
+          suppliers: [
+            {
+              supplier: 'openrouter',
+              resolveCharge: ({ effectId }) =>
+                Promise.resolve(
+                  effectId === provider.effectIds()[0]
+                    ? { kind: 'cost', costUsd: '0.005' }
+                    : { kind: 'unavailable', code: 'no_cost' },
+                ),
+            },
+          ],
+        },
+        { rows: 100, budgetMs: 30_000 },
+        new AbortController().signal,
+      );
+      assert.deepEqual(
+        await rowsOf(
+          fx,
+          `select settled_microusd::text as settled, reserved_microusd::text as reserved
+             from usage_allocation where operation_id = $1`,
+          [f.operationId],
+        ),
+        [{ settled: '5000', reserved: '0' }],
+      );
+    },
+  );
 
   it('MEX-15 MEX-25 MEX-72 a scope erased during the send still settles, and the proposals come back unused', async () => {
     const tools: Step = {
