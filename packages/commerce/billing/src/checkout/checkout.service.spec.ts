@@ -29,7 +29,6 @@ function setup(script: readonly ExpectedStatement[], fake = new FakeStripe()) {
     records,
     client,
     projection,
-    PRICE,
     clock,
     logger,
   );

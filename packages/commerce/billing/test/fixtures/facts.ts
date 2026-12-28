@@ -53,7 +53,6 @@ export function billing(
     records,
     client,
     projection,
-    PRICE,
     clock,
     undefined,
   );
