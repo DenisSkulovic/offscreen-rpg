@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { isStatementTimeout } from './statement-timeout.rules.js';
+import { errorField, isStatementTimeout } from './statement-timeout.rules.js';
 
 const canceled = { code: '57014', severity: 'ERROR' };
 
@@ -23,5 +23,16 @@ test.each([
   'DC-78 whether $name is a statement timeout is $timeout',
   ({ error, timeout }) => {
     expect(isStatementTimeout(error)).toBe(timeout);
+  },
+);
+
+test.each([
+  { name: 'an object', thrown: { code: 'x' }, field: 'code', value: 'x' },
+  { name: 'a text', thrown: 'text', field: 'length', value: undefined },
+  { name: 'null', thrown: null, field: 'code', value: undefined },
+])(
+  'DC-78 a field read from $name that was thrown is $value',
+  ({ thrown, field, value }) => {
+    expect(errorField(thrown, field)).toBe(value);
   },
 );
