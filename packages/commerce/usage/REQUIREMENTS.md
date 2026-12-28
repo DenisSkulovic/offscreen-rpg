@@ -570,7 +570,8 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-268** **Limit:** the duration of an elapsed window is 60 to 527,040 minutes. (no reason found)
 - **USG-269** If a call is outside a limit of USG-46, USG-47, USG-263 to USG-268, USG-276, USG-277, it refuses with `invalid_input` and writes nothing. (for USG-P11)
 - **USG-279** **Limit:** a correction takes at most 1000000000000000 micro-USD, one billion US dollars; a larger one refuses with `invalid_input`, writes nothing and leaves the estimate.
-  Without it, one wrong figure could fill a total, and no later cost of any account would be booked. (for USG-P4)
+  [MOD-178](../../ai/models/REQUIREMENTS.md#bounds) bounds which reply cost is believed; this one guards the totals, whoever calls.
+  Without it, one wrong figure could stop every later booking. (for USG-P4)
 - **USG-271** If a source, provider or item of a scope or an allocation holds the character U+001F, which separates the parts of a stored scope, the call refuses with `invalid_input`.
   Without it, two different scopes could be stored as one. (for USG-P4)
 - **USG-67** **Limit:** at most 32 limits are active per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound` and writes nothing. (for USG-P11)
@@ -639,3 +640,4 @@ None: every change is recorded or refused, every read answers from committed rec
 - **Needs clarification:** what bounds a whole change once it holds Usage's lock? USG-48 bounds the wait, [DB-4](../../foundation/db/REQUIREMENTS.md) each statement, and Admin its own changes; nothing bounds the rest. Decides: the tech lead. Waits: USG-P11.
 - **Needs clarification:** what does a caller learn when the connection is lost inside a change? USG-258 needs the server's error code, so a connection that just ends is thrown as any other error. Decides: the tech lead. Waits: USG-257, USG-258.
 - **Needs clarification:** may one limit cover a model that two suppliers sell? The [product](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much) says "on one model"; USG-84 needs its supplier too. Decides: the owner. Waits: USG-84.
+- **Needs clarification:** may the first booking of a cost stay without a bound here? `settleAttempt` on an authorized attempt books any storable amount. No live path reaches it today: text is bounded ([MOD-178](../../ai/models/REQUIREMENTS.md#bounds)) and live images state no exact cost. The first image supplier that states one makes it real. Recommended: one bound in Usage for every cost, added with that supplier. Decides: the owner. Waits: USG-22, USG-279.
