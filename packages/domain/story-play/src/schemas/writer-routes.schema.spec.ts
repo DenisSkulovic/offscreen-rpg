@@ -51,3 +51,16 @@ it('SP-341 a route is read in the flat form that the setting has', () => {
   const given = { live: route({ maxInputTokensPerStep: 4000 }) };
   assert.deepEqual(writerRoutesSchema.parse(given), given);
 });
+
+it('SP-341 a description cap may be absent, and a given one is a whole number of at most 19 digits', () => {
+  const cap = { opening: '1000', continuation: '500' };
+  for (const value of ['', '1'.repeat(20), '1.5', '-1', 1000]) {
+    assert.deepEqual(
+      acceptsBoth({ capMicrousd: { ...cap, illustration: value } }),
+      NONE,
+      String(value),
+    );
+  }
+  const given = { live: route({ capMicrousd: { ...cap, illustration: '7' } }) };
+  assert.deepEqual(writerRoutesSchema.parse(given), given);
+});

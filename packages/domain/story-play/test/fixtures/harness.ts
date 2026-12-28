@@ -350,6 +350,11 @@ export function illustrationGenerator(
 /** The scripted generator's price per megapixel; an illustration is one megapixel at most (IMJ-86). */
 export const ILLUSTRATION_UNIT_PRICE_MICROUSD = 40_000;
 
+/** The harness routes' cap of a description, and the maximum that an illustration's request carries (SP-210). */
+export const ILLUSTRATION_DESCRIPTION_CAP_MICROUSD = 100_000;
+export const ILLUSTRATION_MAXIMUM_MICROUSD =
+  ILLUSTRATION_UNIT_PRICE_MICROUSD + ILLUSTRATION_DESCRIPTION_CAP_MICROUSD;
+
 export interface ProvisionOptions {
   readonly modes?: readonly Mode[];
   readonly deployment?: 'development' | 'release';
@@ -477,6 +482,7 @@ function harnessRoutes(policy: ExecutionPolicy): HarnessRoutes {
     capMicrousd: {
       opening: policy.opening[mode].cap,
       continuation: policy.continuation[mode].cap,
+      illustration: String(ILLUSTRATION_DESCRIPTION_CAP_MICROUSD),
     },
   });
   return {
