@@ -67,6 +67,8 @@ export class FakeStripe {
   private seq = 0;
   /** Checkout Sessions created from now on are live-mode ones, as a wrong key would make them. */
   liveSessions = false;
+  /** The search shows nothing yet, as Stripe's index lags. */
+  hidden = false;
   /** Each list of subscriptions is answered with an empty page that says more follow. */
   emptyPages = false;
 
@@ -111,6 +113,15 @@ export class FakeStripe {
     const released = new Promise<void>((resolve) => (release = resolve));
     this.held.push({ prefix, read, released });
     return { read: reading, release };
+  }
+
+  /** Customers of the account that Stripe has, as made outside the case. */
+  addCustomers(count: number, userId: string): void {
+    for (let at = 0; at < count; at += 1) {
+      const id = `cus_added_${String(at)}`;
+      const metadata = { storyhand_user_id: userId };
+      this.customers.set(id, { id, object: 'customer', metadata });
+    }
   }
 
   count(method: string, prefix: string): number {
@@ -270,7 +281,11 @@ export class FakeStripe {
       Object.fromEntries([...url.searchParams, ...new URLSearchParams(raw)]),
     );
     const fault = this.faults.find(
-      (f) => f.times > 0 && url.pathname.startsWith(f.prefix),
+      (f) =>
+        f.times > 0 &&
+        url.pathname.startsWith(f.prefix) &&
+        // A fault of the create of a Customer is none of its search.
+        url.pathname.endsWith('/search') === f.prefix.endsWith('/search'),
     );
     if (fault) {
       fault.times -= 1;
@@ -361,9 +376,16 @@ export class FakeStripe {
         url.searchParams.get('query') ?? '',
       )?.[1];
       const data = [...this.customers.values()].filter(
-        (c) => ownerOf(c) === wanted,
+        (c) => !this.hidden && ownerOf(c) === wanted,
       );
-      return ok({ object: 'search_result', data, has_more: false });
+      const from = Number(url.searchParams.get('page') ?? 0);
+      const to = from + Number(url.searchParams.get('limit') ?? 10);
+      return ok({
+        object: 'search_result',
+        data: data.slice(from, to),
+        has_more: to < data.length,
+        next_page: to < data.length ? String(to) : null,
+      });
     }
     if (method === 'POST' && path === '/v1/checkout/sessions') {
       const id = this.id('cs_test');

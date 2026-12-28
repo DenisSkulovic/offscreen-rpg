@@ -93,7 +93,7 @@ test("BIL-77 a signature older than Stripe's five minutes is refused", () => {
   );
 });
 
-test('BIL-45 BIL-55 a create is sent with the given key and request', async () => {
+test('BIL-55 BIL-180 a create is sent with the given key and request', async () => {
   const { billingStripeClient, fake } = setup();
 
   await billingStripeClient.createCustomer(
@@ -115,7 +115,7 @@ test('BIL-45 BIL-55 a create is sent with the given key and request', async () =
   ]);
 });
 
-test('BIL-46 the search is for the account as one quoted value, whatever it holds', async () => {
+test('BIL-182 the search is for the account as one quoted value, whatever it holds', async () => {
   const { billingStripeClient, fake } = setup();
 
   await billingStripeClient.searchCustomersByUser("a'b\\c");
@@ -124,8 +124,21 @@ test('BIL-46 the search is for the account as one quoted value, whatever it hold
     { method: 'GET', path: '/v1/customers/search', key: undefined },
   ]);
   expect(fake.sent).toStrictEqual([
-    { query: "metadata['storyhand_user_id']:'a\\'b\\\\c'" },
+    {
+      query: "metadata['storyhand_user_id']:'a\\'b\\\\c'",
+      limit: '100',
+    },
   ]);
+});
+
+test('BIL-182 the search reads every page of what it finds', async () => {
+  const { billingStripeClient, fake } = setup();
+  fake.addCustomers(101, USER);
+
+  const found = await billingStripeClient.searchCustomersByUser(USER);
+
+  expect(found).toHaveLength(101);
+  expect(fake.requests).toHaveLength(2);
 });
 
 test('BIL-10 the portal is opened for the Customer, returning to the given URL', async () => {

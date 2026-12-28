@@ -6,7 +6,6 @@ import {
   CHECKOUT_REQUEST,
   CUSTOMER,
   inFlight,
-  keepsPending,
   lock,
   makeOperation,
   mapping,
@@ -33,7 +32,11 @@ export const OWNED = { 'metadata[storyhand_user_id]': USER };
 
 /** The requests of a checkout as Stripe receives them; `cs_old` is the session of `makeOpen`. */
 export const CALL = {
-  customer: { method: 'POST', path: '/v1/customers', key: OPERATION_KEY },
+  customer: {
+    method: 'POST',
+    path: '/v1/customers',
+    key: `storyhand-billing-customer-${USER}`,
+  },
   search: {
     method: 'GET',
     path: '/v1/customers/search',
@@ -108,7 +111,7 @@ export const SESSION_OPERATION = {
   answer: [{ id: 'op_old' }],
 };
 /** The Customer Stripe answered with is mapped. */
-export const RECORDING = [MAPPED, mapping(), moves('succeeded', CUSTOMER)];
+export const RECORDING = [MAPPED, mapping()];
 /** The account's active subscription `sub_1` is synced with its invoice. */
 export const SYNCING = [
   { ...owner(), times: 2 },
@@ -136,20 +139,7 @@ export const STARTING = [
   moves('open', 'cs_test_1', ANSWER.newSession.url, '2026-12-22T13:00:00.000Z'),
 ];
 /** A new Customer is made and mapped. */
-export const CREATING = [
-  { ...mapping(null), times: 2 },
-  lock,
-  inFlight(),
-  stored(toOperationRow(makeOperation('customer'))),
-  ...RECORDING,
-];
-
-export function makeResuming(
-  changes: Parameters<typeof makeOperation>[1] = {},
-): ExpectedStatement[] {
-  const row = toOperationRow(makeOperation('customer', changes));
-  return [mapping(null), lock, inFlight(row)];
-}
+export const CREATING = [mapping(null), ...RECORDING];
 
 /** What is read before the checkout operation in flight is settled. */
 export function makeInFlight(
@@ -249,16 +239,6 @@ export const FAILED = moves('failed', 'parameter_invalid_empty');
 export const MAY_READ_OPERATION = { ...SESSION_OPERATION, optional: true };
 /** The whole row each kind of new operation is stored as. */
 export const INSERTED = {
-  customer: [
-    'ID',
-    USER,
-    'customer',
-    'pending',
-    'storyhand-billing-ID',
-    '{"customer":{"metadata":{"storyhand_user_id":"user_1"}}}',
-    STORED_AT,
-    STORED_AT,
-  ],
   checkout: [
     'ID',
     USER,
@@ -271,23 +251,7 @@ export const INSERTED = {
   ],
 };
 
-/** Another call maps the account's Customer while this one waits for the lock. */
-export function makeLocked(customerId: string): ExpectedStatement[] {
-  return [
-    mapping(null),
-    lock,
-    inFlight(),
-    { ...mapping(customerId), times: 2 },
-  ];
-}
-
-/** Another resume of the same operation maps its Customer first. */
-export function makeMappedByAnother(customerId: string): ExpectedStatement[] {
-  return [...makeResuming(), MAPPED, mapping(customerId), moves('succeeded')];
-}
-
-/** A Customer create, and a session create, that was just committed and is sent. */
-export const RESUMING = makeResuming();
+/** A session create that was just committed and is sent. */
 export const SENDING = makeInFlight();
 /** A first checkout of an account that has its Customer. */
 export const NEW_CHECKOUT = [mapping(), ...STARTING];
@@ -303,7 +267,6 @@ export const SENT_PORTAL = {
   return_url: `${RETURN_URL}?checkout=returned`,
 };
 
-export const NOTED = keepsPending('api_error');
 export const ABANDONED = moves('abandoned');
 /** No operation of Billing made the session, whose subscription is synced. */
 export const UNKNOWN = [
@@ -311,31 +274,6 @@ export const UNKNOWN = [
   ticket,
   ...SYNCING,
 ];
-
-/** A search after a saved server error, whose code each failed search keeps. */
-export function makeSearches() {
-  const saved = { ageMs: 5 * MINUTE_MS - 1, errorCode: 'api_error' };
-  const kept = [...makeResuming(saved), keepsPending('api_error')];
-  return [
-    {
-      result: 'may lag',
-      script: makeResuming(saved),
-      answer: ANSWER.retryLater,
-    },
-    {
-      result: 'got no answer',
-      script: kept,
-      fake: makeFailing(CALL.search, 'drop_after_effect'),
-      answer: ANSWER.retryLater,
-    },
-    {
-      result: 'is refused',
-      script: kept,
-      fake: makeFailing(CALL.search, 'invalid_request'),
-      answer: ANSWER.refused,
-    },
-  ];
-}
 
 export const REFUSAL_WARNING = [
   { code: 'parameter_invalid_empty' },
@@ -347,4 +285,34 @@ export function makeLogger() {
   const warnings: unknown[] = [];
   const warn = (...entry: readonly unknown[]) => void warnings.push(entry);
   return { logger: { warn }, warnings };
+}
+
+/** The mapping of the account to `customerId` is written. */
+export function mapped(customerId: string): ExpectedStatement {
+  return { ...MAPPED, values: [USER, customerId] };
+}
+
+/** A Stripe with two Customers of the account, the older one `member` when it has a membership. */
+export function makeStripeWithTwo(member?: string): FakeStripe {
+  const fake = new FakeStripe();
+  for (const [id, created] of [
+    [CUSTOMER, 1],
+    ['cus_new', 2],
+  ] as const) {
+    fake.customers.set(id, {
+      id,
+      object: 'customer',
+      livemode: false,
+      created,
+      metadata: { storyhand_user_id: USER },
+    });
+  }
+  if (member !== undefined) {
+    fake.subscription({
+      customer: member,
+      priceId: PRICE,
+      status: 'past_due',
+    });
+  }
+  return fake;
 }

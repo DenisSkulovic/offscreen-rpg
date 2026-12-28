@@ -186,6 +186,15 @@ function ageRows({ owner }: TestDatabase) {
         .set(age)
         .where(eq(billingOperation.userId, userId));
     },
+    /** As a database restored from before the account's first press: its link is gone. */
+    forgetAccount: async (userId: string) => {
+      await owner
+        .delete(billingOperation)
+        .where(eq(billingOperation.userId, userId));
+      await owner
+        .delete(billingCustomer)
+        .where(eq(billingCustomer.userId, userId));
+    },
     ageCustomer: async (userId: string, syncedAt: SQL | null) => {
       await owner
         .update(billingCustomer)

@@ -37,10 +37,6 @@ test('BIL-43 BIL-141 a Customer of another account that Stripe answers with stay
   const { fake } = world;
   const holder = await world.subscribe();
   const userId = newUser();
-  fake.fail('/v1/customers', 'drop_after_effect');
-  await world.startCheckout(userId);
-  // The create is too old to be sent again, and the search answers with the holder's Customer.
-  await world.ageOperations(userId, { createdAt: ago('24 hours') });
   const customerId = holder.subscription.customer;
   const answered = must(fake.customers.get(customerId));
   fake.customers.clear();
@@ -54,12 +50,28 @@ test('BIL-43 BIL-141 a Customer of another account that Stripe answers with stay
   const code = 'customer_of_another_account';
   expect(answer).toStrictEqual({ kind: 'failed', code });
   expect(fake.sessions.size).toBe(1);
-  expect(await world.listOperations(userId, 'customer')).toMatchObject([
-    { state: 'failed', errorCode: code },
-  ]);
   expect(await world.listMappings()).toStrictEqual([
     { userId: holder.userId, customerId },
   ]);
+});
+
+test('BIL-47 BIL-182 BIL-183 an account whose link was lost is linked to its Customer again and sold no second membership', async () => {
+  const world = await openWorld();
+  const { fake } = world;
+  const userId = newUser();
+  await world.redirect(userId);
+  const [linked] = await world.listMappings();
+  const customerId = must(linked).customerId;
+  fake.subscription({ customer: customerId, priceId: PRICE, status: 'active' });
+  await world.forgetAccount(userId);
+  const made = fake.count('POST', '/v1/customers');
+
+  const answer = await world.startCheckout(userId);
+
+  expect(answer).toStrictEqual({ kind: 'already_subscribed' });
+  expect(await world.listMappings()).toStrictEqual([{ userId, customerId }]);
+  expect(fake.count('POST', '/v1/customers')).toBe(made);
+  expect(fake.sessions.size).toBe(1);
 });
 
 test('BIL-3 BIL-7 two submissions at once share one Customer and one Checkout Session', async () => {
@@ -124,9 +136,10 @@ test('BIL-65 BIL-66 a refused session leaves a failed operation, and the next ca
   ]);
 });
 
-test('BIL-50 after a failed create of a Customer a sweep and a refresh start none, and the next checkout does', async () => {
+test('BIL-50 after a refused create of a Customer a sweep and a refresh make none, and the next checkout does', async () => {
   const world = await openWorld();
   const userId = newUser();
+  // Refused before Stripe saves anything under the key, so the next press may succeed.
   world.fake.fail('/v1/customers', 'invalid_request');
   await world.startCheckout(userId);
 
@@ -137,10 +150,7 @@ test('BIL-50 after a failed create of a Customer a sweep and a refresh start non
 
   expect(report).toMatchObject({ due: 0, failures: {} });
   expect(sentBefore).toBe(1);
-  expect(await world.listOperations(userId, 'customer')).toMatchObject([
-    { state: 'failed' },
-    { state: 'succeeded' },
-  ]);
+  expect(await world.listMappings()).toHaveLength(1);
 });
 
 test.each([

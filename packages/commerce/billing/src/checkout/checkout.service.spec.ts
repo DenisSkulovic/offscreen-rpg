@@ -6,7 +6,6 @@ import {
   billing,
   clock,
   keepsPending,
-  makeOperation,
   mapping,
   moves,
   PRICE,
@@ -17,7 +16,7 @@ import {
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { CheckoutService } from './checkout.service.js';
 
-const { ANSWER, CALL, HOUR_MS, INPUT, MINUTE_MS } = given;
+const { ANSWER, CALL, INPUT, MINUTE_MS } = given;
 
 /** Every write is scripted, so a case with none shows that nothing was written. */
 function setup(script: readonly ExpectedStatement[], fake = new FakeStripe()) {
@@ -44,11 +43,10 @@ async function start(...input: Parameters<typeof setup>) {
 
 test.each([
   { when: 'before', script: [mapping('cus_9')], requests: [] },
-  { when: 'in the lock', script: given.makeLocked('cus_9'), requests: [] },
   {
-    when: 'by a faster resume',
-    script: given.makeMappedByAnother('cus_9'),
-    requests: [CALL.customer],
+    when: 'by another call meanwhile',
+    script: [mapping(null), given.MAPPED, mapping('cus_9')],
+    requests: [CALL.search, CALL.customer],
   },
 ])(
   'BIL-3 an account whose Customer was mapped $when keeps that one',
@@ -62,122 +60,120 @@ test.each([
   },
 );
 
-test('BIL-44 BIL-45 BIL-150 a new Customer carries only the user id, and its operation is stored with the key and that request', async () => {
-  const { checkoutService, fake, statements } = setup(given.CREATING);
+test('BIL-44 BIL-150 BIL-180 BIL-182 Stripe is searched, then a Customer is made with only the user id and the key of the account', async () => {
+  const { checkoutService, fake } = setup(given.CREATING);
 
   const answer = await checkoutService.ensureCustomer(USER);
 
   expect(answer).toStrictEqual(ANSWER.ownCustomer);
-  expect(fake.requests).toStrictEqual([CALL.customer]);
-  expect(fake.sent).toStrictEqual([given.OWNED]);
-  expect(given.toInserted(statements)).toStrictEqual(given.INSERTED.customer);
+  expect(fake.requests).toStrictEqual([CALL.search, CALL.customer]);
+  expect(fake.sent.at(-1)).toStrictEqual(given.OWNED);
 });
 
-test.each([
-  { create: 'Customer', script: given.CREATING.slice(0, 4), requests: [] },
-  {
-    create: 'session',
-    script: given.NEW_CHECKOUT.slice(0, -1),
-    requests: [CALL.listSubscriptions],
-  },
-])(
-  'BIL-45 BIL-55 a $create whose operation was not committed is not sent',
-  async ({ script, requests }) => {
-    const { checkoutService, fake } = setup([...script, given.LOST_COMMIT]);
+test('BIL-55 a session whose operation was not committed is not sent', async () => {
+  const script = [...given.NEW_CHECKOUT.slice(0, -1), given.LOST_COMMIT];
+  const { checkoutService, fake } = setup(script);
 
-    const answer = checkoutService.startCheckout(INPUT);
+  const answer = checkoutService.startCheckout(INPUT);
 
-    await expect(answer).rejects.toHaveProperty('cause.message', 'lost');
-    expect(fake.requests).toStrictEqual(requests);
-  },
-);
+  await expect(answer).rejects.toHaveProperty('cause.message', 'lost');
+  expect(fake.requests).toStrictEqual([CALL.listSubscriptions]);
+});
 
-test('BIL-4 BIL-8 BIL-60 a Customer whose answer was lost is asked for again with the same key and request, and made once', async () => {
+test('BIL-60 BIL-180 a Customer whose answer was lost is asked for again with the same key, and made once', async () => {
   const fake = given.makeFailing(CALL.customer, 'drop_after_effect');
-  const reads = given.makeResuming({ ageMs: 23 * HOUR_MS - 1 });
-  const lost = setup([...reads, keepsPending(null)], fake);
-  const again = setup([...reads, ...given.RECORDING], fake);
+  // The search does not show the new Customer yet.
+  fake.hidden = true;
+  const lost = setup([mapping(null)], fake);
+  const again = setup(given.CREATING, fake);
 
   const first = await lost.checkoutService.startCheckout(INPUT);
   const second = await again.checkoutService.ensureCustomer(USER);
 
   expect(first).toStrictEqual(ANSWER.retryLater);
   expect(second).toStrictEqual(ANSWER.ownCustomer);
-  expect(fake.requests).toStrictEqual([CALL.customer, CALL.customer]);
-  expect(fake.sent).toStrictEqual([given.OWNED, given.OWNED]);
+  expect(fake.requests.filter(({ key }) => key !== undefined)).toStrictEqual([
+    CALL.customer,
+    CALL.customer,
+  ]);
   expect(fake.customers.size).toBe(1);
 });
 
-test.each([
-  { ageMs: 23 * HOUR_MS, errorCode: null },
-  { ageMs: 0, errorCode: 'api_error' },
-])(
-  'BIL-46 BIL-47 BIL-151 a create $ageMs ms old with the error $errorCode is searched for, not sent again, and what is found is mapped',
-  async (operation) => {
-    const script = [...given.makeResuming(operation), ...given.RECORDING];
-    const stripe = given.makeStripeWithCustomer();
-    const { checkoutService, fake } = setup(script, stripe);
-
-    const answer = await checkoutService.ensureCustomer(USER);
-
-    expect(answer).toStrictEqual(ANSWER.ownCustomer);
-    expect(fake.requests).toStrictEqual([CALL.search]);
-  },
-);
-
-test.each(given.makeSearches())(
-  'BIL-48 BIL-135 BIL-142 while the search $result the operation stays pending, and no create is sent',
-  async ({ script, fake, answer }) => {
-    const started = await start(script, fake);
-
-    expect(started).toStrictEqual([answer, CALL.search]);
-  },
-);
-
-test('BIL-49 BIL-50 a resumed create that is not found after 5 minutes is abandoned, and no other is started', async () => {
-  const { checkoutService, fake } = setup([moves('abandoned')]);
-  const saved = { ageMs: 5 * MINUTE_MS, errorCode: 'api_error' };
-  const operation = makeOperation('customer', saved);
-
-  const answer = await checkoutService.resumeCustomer(operation);
-
-  expect(answer).toStrictEqual({ kind: 'abandoned' });
-  expect(fake.requests).toStrictEqual([CALL.search]);
-});
-
-test('BIL-50 a caller that needs a Customer starts a new create after an abandoned one', async () => {
-  const reads = given.makeResuming({ ageMs: 23 * HOUR_MS });
-  const script = [...reads, moves('abandoned'), ...given.CREATING];
-  const { checkoutService, fake } = setup(script);
+test('BIL-181 after a server error saved under the key of the account, a new key makes the Customer', async () => {
+  const fake = given.makeFailing(CALL.customer, 'server_error');
+  const { checkoutService } = setup(given.CREATING, fake);
 
   const answer = await checkoutService.ensureCustomer(USER);
 
   expect(answer).toStrictEqual(ANSWER.ownCustomer);
-  expect(fake.requests).toStrictEqual([CALL.search, CALL.customer]);
+  const [, first, second] = fake.requests;
+  expect(first).toStrictEqual(CALL.customer);
+  expect(second?.path).toBe('/v1/customers');
+  expect(second?.key).toBeDefined();
+  expect(second?.key).not.toBe(first?.key);
 });
+
+test.each([
+  { which: 'the only one', fake: given.makeStripeWithCustomer() },
+  {
+    which: 'the one with a membership',
+    fake: given.makeStripeWithTwo('cus_1'),
+  },
+  {
+    which: 'the newest when none has one',
+    fake: given.makeStripeWithTwo(),
+    chosen: 'cus_new',
+  },
+])(
+  'BIL-47 BIL-183 of the Customers found, $which is mapped, and none is made',
+  async ({ fake, chosen = 'cus_1' }) => {
+    const script = [mapping(null), given.mapped(chosen), mapping(chosen)];
+    const { checkoutService } = setup(script, fake);
+
+    const answer = await checkoutService.ensureCustomer(USER);
+
+    expect(answer).toStrictEqual({ kind: 'customer', customerId: chosen });
+    expect(fake.requests.map(({ method }) => method)).not.toContain('POST');
+  },
+);
+
+test.each([CALL.search, CALL.listSubscriptions])(
+  'BIL-184 when $path fails, no Customer is made or mapped',
+  async (call) => {
+    const fake = given.makeStripeWithTwo('cus_1');
+    fake.fail(call.path, 'drop_after_effect');
+    const { checkoutService } = setup([mapping(null)], fake);
+
+    const answer = await checkoutService.startCheckout(INPUT);
+
+    expect(answer).toStrictEqual(ANSWER.retryLater);
+    expect(fake.requests.map(({ method }) => method)).not.toContain('POST');
+  },
+);
 
 test.each([
   {
     code: 'livemode_refused',
-    script: given.makeResuming({ ageMs: 23 * HOUR_MS }),
+    script: [mapping(null)],
     fake: given.makeStripeWithCustomer(true),
   },
   {
     code: 'customer_of_another_account',
-    script: [...given.RESUMING, given.MAPPED, mapping(null)],
+    script: [mapping(null), given.MAPPED, mapping(null)],
   },
   { code: 'unexpected_session', script: given.SENDING, fake: given.makeLive() },
 ])(
-  'BIL-134 BIL-137 BIL-141 an answer of Stripe that is $code is not used, and fails its operation and the checkout',
+  'BIL-134 BIL-137 BIL-141 an answer of Stripe that is $code is not used, and fails the checkout',
   async ({ code, script, fake }) => {
-    const [answer] = await start([...script, moves('failed', code)], fake);
+    const failed = code === 'unexpected_session' ? [moves('failed', code)] : [];
+    const [answer] = await start([...script, ...failed], fake);
 
     expect(answer).toStrictEqual({ kind: 'failed', code });
   },
 );
 
 test.each([
-  { call: CALL.customer, script: [...given.RESUMING, given.FAILED] },
+  { call: CALL.customer, script: [mapping(null)] },
   { call: CALL.createSession, script: [...given.SENDING, given.FAILED] },
   { call: CALL.listSubscriptions, script: given.LISTING },
   { call: CALL.readSession, script: given.OPENED },
@@ -190,18 +186,22 @@ test.each([
 
     const answer = await checkoutService.startCheckout(INPUT);
 
-    expect([answer, ...fake.requests]).toStrictEqual([ANSWER.refused, call]);
+    const searched = call === CALL.customer ? [CALL.search] : [];
+    expect([answer, ...fake.requests]).toStrictEqual([
+      ANSWER.refused,
+      ...searched,
+      call,
+    ]);
     expect(warnings).toStrictEqual([given.REFUSAL_WARNING]);
   },
 );
 
 test.each([
-  { call: CALL.customer, script: [...given.RESUMING, given.NOTED] },
   { call: CALL.createSession, script: [...given.SENDING, given.ABANDONED] },
   { call: CALL.listSubscriptions, script: given.LISTING },
   { call: CALL.readSession, script: given.OPENED },
 ])(
-  'BIL-8 BIL-46 BIL-57 BIL-60 BIL-62 a server error at $call.path is retry_later: a Customer stays pending with the error noted, a new session is abandoned',
+  'BIL-8 BIL-57 BIL-60 BIL-62 a server error at $call.path is retry_later, and a new session is abandoned',
   async ({ call, script }) => {
     const fake = given.makeFailing(call, 'server_error');
 
