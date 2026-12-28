@@ -11,6 +11,7 @@ interface Room {
  * The bounds of one log call (OBS-66). The text is chosen for the two ways out: escaped, at most
  * six bytes a character, a line stays within the 64 KiB of stdout; as UTF-8, at most three, a full
  * export batch stays within the 4 MiB that the Collector receives in one message.
+ * This holds for the fields of a call: those of a child logger have a room of their own.
  */
 const MAX_RECORD_CHARS = 8192;
 const MAX_TEXT_CHARS = 4096;
@@ -61,16 +62,16 @@ export function toWritableFields(fields: object): object {
 }
 
 function openRoom(): Room {
-  let chars = MAX_RECORD_CHARS - SHORT_ROOM_CHARS;
-  let shortChars = SHORT_ROOM_CHARS;
+  let chars = MAX_RECORD_CHARS;
   let values = MAX_VALUES;
   return {
     takeText(wanted) {
-      if (wanted <= SHORT_TEXT_CHARS && wanted <= shortChars) {
-        shortChars -= wanted;
-        return wanted;
-      }
-      const length = Math.min(wanted, MAX_TEXT_CHARS, chars);
+      // A long text leaves the room of the short ones (OBS-67).
+      const kept = wanted <= SHORT_TEXT_CHARS ? 0 : SHORT_ROOM_CHARS;
+      const length = Math.max(
+        0,
+        Math.min(wanted, MAX_TEXT_CHARS, chars - kept),
+      );
       chars -= length;
       return length;
     },
