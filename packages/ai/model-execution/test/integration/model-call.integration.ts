@@ -181,6 +181,33 @@ describe('dispatch', () => {
     );
   });
 
+  it('MEX-206 a released call taken up with another input sends nothing; taken up with the recorded one it sends once', async () => {
+    const { f, scope, provider } = await setup();
+    let withheld = true;
+    const invoker = wrapped(provider.invoker, {
+      invoke: (request, ctx) =>
+        provider.invoker.invoke(request, {
+          ...ctx,
+          consume: (bytes) => !withheld && ctx.consume(bytes),
+        }),
+    });
+    const input = callInput(f, scope);
+    await runModelCall(deps(fx, invoker), input);
+    withheld = false;
+    assert.deepEqual(
+      await runModelCall(deps(fx, invoker), {
+        ...input,
+        inputText: JSON.stringify({ instructions: 'Be long', prompt: 'hi' }),
+      }),
+      { kind: 'failed', reason: 'model_failure' },
+    );
+    assert.equal(provider.sends(), 0);
+    assert.equal((await attemptsOf(fx, f.operationId)).length, 1);
+    const result = await runModelCall(deps(fx, invoker), input);
+    assert.equal(result.kind, 'accepted');
+    assert.equal(provider.sends(), 1);
+  });
+
   it('MEX-11 no database transaction is open while the provider is called', async () => {
     const { f, scope, provider } = await setup();
     let open = -1;
