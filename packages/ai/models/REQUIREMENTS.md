@@ -102,7 +102,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 
 ### Configuration
 
-The package reads no environment (MOD-28). These are the members of `ModelServicesConfig`.
+The package reads no environment (MOD-28). These are the members of `ModelServicesConfig`. `createModelServices` takes `settings` that `modelSettingsSchema` has parsed, and does not check them again.
 
 | Setting                           | Required                      | Checked by                                   | Statements                         |
 | --------------------------------- | ----------------------------- | -------------------------------------------- | ---------------------------------- |
@@ -132,7 +132,8 @@ A package that needs more beside them, such as a limit of its own on spending, a
 - **MOD-180** If a price in a model's settings is not a whole number of at most 19 digits, a limit is not a whole number above zero, or the supplier has more than 256 characters, `modelSettingsSchema` refuses them.
   Without it, no amount to hold could be worked out, or nothing booked under the name. (for MOD-P4, MOD-P11)
 - **MOD-142** If the endpoint in a model's settings is not an HTTP or HTTPS URL, `modelSettingsSchema` refuses them. (for MOD-P11)
-- **MOD-143** If the endpoint in a model's settings does not end with `/chat/completions`, `modelSettingsSchema` refuses them. (for MOD-P11)
+- **MOD-143** If the endpoint in a model's settings, or the path in it, does not end with `/chat/completions`, `modelSettingsSchema` refuses them.
+  Without it, those last words could be the host or the query, and every request would go to another path. (for MOD-P11)
 - **MOD-183** The input limit in a model's settings is the most input tokens that its host accepts, as the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) says. (inspection)
   Without it, a message could cost more than was held for it. (for MOD-P4)
 - **MOD-182** `toModelRoute(settings)` names the source `llm`, the supplier and the model that the cost of the model's calls is booked under, and the host that carries them out.
