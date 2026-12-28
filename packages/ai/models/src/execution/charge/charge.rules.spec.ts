@@ -42,7 +42,8 @@ test.each([
   { cost: '1' },
   { cost: '1e3' },
   { cost: '0.0000011e3' },
-  { cost: '9223372036854.775807' },
+  { cost: '1000000000' },
+  { cost: '1000000000.000000' },
 ])(
   'MOD-42 MOD-67 MOD-178 the stated cost $cost, above the reservation, is reported in full',
   ({ cost }) => {
@@ -58,7 +59,9 @@ test.each([
   { cost: '-1' },
   { cost: 'abc' },
   { cost: `0.0001${'0'.repeat(60)}` },
-  { cost: '9223372036854.775808' },
+  { cost: '1000000000.000000000001' },
+  { cost: '1000000001' },
+  { cost: '9223372036854.775807' },
   { cost: '1e18' },
 ])(
   'MOD-42 MOD-69 the unusable stated cost $cost is replaced by the tokens at the prices',
@@ -220,14 +223,25 @@ test.each([
   },
 );
 
-test('MOD-69 MOD-70 MOD-178 tokens whose price is above the largest amount cost the whole reservation', () => {
-  const prices = {
-    ...PRICES,
-    outputMicrousdPerMillionTokens: '9223372036854775807',
-  };
+// At one micro-USD for each output token, 10^15 tokens are the cost bound.
+test('MOD-69 MOD-178 tokens that cost the bound are booked in full', () => {
+  const prices = { ...PRICES, outputMicrousdPerMillionTokens: '1000000' };
 
   const charge = decideCharge(prices, RESERVED, {
-    usage: { input: 0, output: 2_000_000 },
+    usage: { input: 0, output: 1_000_000_000_000_000 },
+  });
+
+  expect(charge).toStrictEqual({
+    costUsd: '1000000000.000000000000',
+    basis: 'estimated',
+  });
+});
+
+test('MOD-70 MOD-178 tokens that cost more than the bound cost the whole reservation', () => {
+  const prices = { ...PRICES, outputMicrousdPerMillionTokens: '1000000' };
+
+  const charge = decideCharge(prices, RESERVED, {
+    usage: { input: 0, output: 1_000_000_000_000_001 },
   });
 
   expect(charge).toStrictEqual(WHOLE_RESERVATION);

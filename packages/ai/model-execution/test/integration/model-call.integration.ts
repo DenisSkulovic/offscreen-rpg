@@ -262,7 +262,7 @@ describe('provider identity and settlement', () => {
       const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {
         void 0;
       });
-      const f = await funded(fx, { cap: 2_000n, allowance: 2_000n });
+      const f = await funded(fx, { cap: 2_000n, allowance: 3_000n });
       const provider = scripted([{ kind: 'answer', cost }, ANSWER]);
       // 4 input and 3 output tokens at these prices are 5,000 micro-USD, as the stated cost is.
       const input = callInput(f, newScope(), {
@@ -276,6 +276,18 @@ describe('provider identity and settlement', () => {
       assert.deepEqual(await costOf(f.operationId), { basis, cost: '5000' });
       assert.match(String(warnings.mock.calls[0]?.[0]), /overrun/);
       warnings.mockRestore();
+
+      // Both are refused before any correction, so the first booking is what counts.
+      const next = await runModelCall(deps(fx, provider.invoker), {
+        ...input,
+        ordinal: 2,
+      });
+      assert.deepEqual(next, { kind: 'failed', reason: 'work_limit' });
+      assert.equal(provider.sends(), 1);
+      assert.deepEqual(await openAgain(fx, f.operationId), {
+        kind: 'refused',
+        code: 'account_limit_exceeded',
+      });
 
       // The supplier's record of the same cost changes nothing that is counted.
       await reconcileCosts(
@@ -305,17 +317,6 @@ describe('provider identity and settlement', () => {
         ),
         [{ settled: '5000', reserved: '0' }],
       );
-
-      const next = await runModelCall(deps(fx, provider.invoker), {
-        ...input,
-        ordinal: 2,
-      });
-      assert.deepEqual(next, { kind: 'failed', reason: 'work_limit' });
-      assert.equal(provider.sends(), 1);
-      assert.deepEqual(await openAgain(fx, f.operationId), {
-        kind: 'refused',
-        code: 'account_limit_exceeded',
-      });
     },
   );
 
