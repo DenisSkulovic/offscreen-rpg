@@ -1,7 +1,7 @@
+import { createSkillService } from '@offscreen/agents/skills';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { createStorytellerServices } from '@offscreen/storyteller';
 import { contentRoot } from '../../test/fixtures/content.js';
 import { ReleaseTreeService } from '../release-tree/release-tree.service.js';
 import type { ValidatedProfile } from '../release-tree/release-tree.types.js';
@@ -14,7 +14,7 @@ import {
 
 const releaseTree = new ReleaseTreeService(
   new SourceFileClient(),
-  createStorytellerServices().skills,
+  createSkillService(),
 );
 
 /** A handle that connects to nothing: every database step here is a stand-in. */

@@ -11,7 +11,7 @@ const columns = (table: PgTable) =>
     .columns.map((column) => column.name)
     .sort();
 
-test('STL-1 eight relations with the specified columns', () => {
+test('STL-1 six relations with the specified columns', () => {
   const expected = new Map<PgTable, [string, string[]]>([
     [
       tables.storytellerProfile,
@@ -63,17 +63,6 @@ test('STL-1 eight relations with the specified columns', () => {
       ],
     ],
     [
-      tables.skillVersion,
-      [
-        'skill_version',
-        ['created_at', 'digest', 'id', 'name', 'tree', 'version'],
-      ],
-    ],
-    [
-      tables.skillBlob,
-      ['skill_blob', ['content', 'created_at', 'hash', 'mime_type', 'size']],
-    ],
-    [
       tables.storytellerProfileRevisionSkill,
       [
         'storyteller_profile_revision_skill',
@@ -96,7 +85,7 @@ test('STL-1 eight relations with the specified columns', () => {
       ],
     ],
   ]);
-  assert.equal(expected.size, 8);
+  assert.equal(expected.size, 6);
   for (const [table, [name, cols]] of expected) {
     assert.equal(getTableConfig(table).name, name);
     assert.deepEqual(columns(table), cols);
@@ -183,7 +172,7 @@ test('STL-23 STL-32 builtin release keys and checks are named in the schema', ()
   ]);
 });
 
-test('STL-32 no foreign key of the eight tables cascades a delete or an update', () => {
+test('STL-32 no foreign key of the six tables cascades a delete or an update', () => {
   const keys = Object.values(tables)
     .filter((each) => is(each, PgTable))
     .flatMap((table) => getTableConfig(table).foreignKeys);

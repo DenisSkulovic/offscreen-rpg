@@ -19,7 +19,7 @@ test('STL-1 the root exposes exactly the one service factory, the pure functions
   ]);
 });
 
-test('STL-1 the factory needs no database and creates the six services with their operations', () => {
+test('STL-1 the factory needs no database and creates the five services with their operations', () => {
   const services = root.createStorytellerServices();
   const operations = Object.fromEntries(
     Object.entries<object>({ ...services }).map(([name, service]) => [
@@ -55,7 +55,6 @@ test('STL-1 the factory needs no database and creates the six services with thei
       'requireSelectable',
     ],
     builtins: ['publish', 'readRelease', 'resolveRelease', 'setArchived'],
-    skills: ['persist', 'prepare', 'publish'],
   })) {
     for (const method of methods) {
       assert.ok(operations[name]?.includes(method), `${name}.${method}`);
@@ -67,14 +66,11 @@ test('STL-1 the factory needs no database and creates the six services with thei
     'creation',
     'pins',
     'reading',
-    'skills',
   ]);
 });
 
-test('STL-1 ./db exposes exactly the eight tables', () => {
+test('STL-1 ./db exposes exactly the six tables', () => {
   assert.deepEqual(Object.keys(db).sort(), [
-    'skillBlob',
-    'skillVersion',
     'storytellerBuiltinRelease',
     'storytellerProfile',
     'storytellerProfileMember',

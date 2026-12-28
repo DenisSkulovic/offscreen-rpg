@@ -1,12 +1,12 @@
 // Prepared built-in releases, as the publish tool hands them to the package.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { createSkillService } from '@offscreen/agents/skills';
 import {
   builtinManifestSchema,
-  createStorytellerServices,
   type PreparedBuiltinProfile,
 } from '../../src/index.js';
-import { memorySource, skillMd } from './skills/memory-source.js';
+import { skillSource } from './skills/skill-source.js';
 
 /** A release of the built-in `key` whose manifest is true of its body; it has no skill. */
 export const builtin = (
@@ -34,8 +34,8 @@ export async function withFixtureSkills(
 ): Promise<PreparedBuiltinProfile> {
   const skills = await Promise.all(
     names.map(async (name) => {
-      const prepared = await createStorytellerServices().skills.prepare(
-        memorySource({ [`${name}/SKILL.md`]: skillMd(name) }),
+      const prepared = await createSkillService().prepare(
+        skillSource(name),
         name,
       );
       assert.ok(prepared.status === 'prepared', name);
