@@ -87,7 +87,7 @@ Constrained by [no private content in ordinary telemetry](../../../docs/system/p
   Without it, a mistake in a log line could end the request that it only describes. (for OBS-P2)
 - **OBS-65** When something given to a log call cannot be written, the record is still written and holds a mark in its place.
   Without it, one bad field would take the whole line, and nobody would learn what was missing. (for OBS-P1, OBS-P2)
-- **OBS-61** Of an error, a log record holds only the class and the code, wherever in the call or in a child logger's fields the error stands.
+- **OBS-61** Of an error, a log record holds only the class and the code, wherever in a log call the error stands, and where it is a field of a child logger.
   Neither its message, its causes, its stack nor its other fields are written. (for OBS-P4)
 
 ### Configuration reading
