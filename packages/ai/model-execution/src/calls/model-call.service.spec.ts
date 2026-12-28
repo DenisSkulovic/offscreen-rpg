@@ -2,6 +2,7 @@
 // database scripted and Usage's fake holding the attempts (MEX-1 to MEX-4, MEX-8 to MEX-17, MEX-21,
 // MEX-53). Its repository, its budget and its rules run for real. Provider-free.
 import assert from 'node:assert/strict';
+import { inspect } from 'node:util';
 import { beforeEach, describe, it, onTestFinished } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { StepRequest } from '@offscreen/agents/turn';
@@ -241,6 +242,7 @@ describe('the recorded input', () => {
       assert.deepEqual(issued(s.statements, 'update "model_call"'), []);
       assert.equal(log.lines().length, 1);
       assert.match(log.lines()[0] ?? '', new RegExp(s.input.operationId, 'u'));
+      assert.match(log.lines()[0] ?? '', /with another input/u);
       assert.doesNotMatch(log.lines().join(), /Be brief|hi|yo/u);
 
       await runModelCall(s.deps, { ...s.input, inputText: recordedText });
@@ -265,6 +267,8 @@ describe('the recorded input', () => {
     });
     assert.deepEqual(await runModelCall(s.deps, s.input), refused);
     assert.equal(s.seen.invoked, 0);
+    assert.match(log.lines().join(), /missing or damaged/u);
+    assert.doesNotMatch(log.lines().join(), /another input/u);
   });
 
   it('MEX-207 a call whose scope was erased after it was recorded is released and cancelled, never sent', async () => {
@@ -282,6 +286,26 @@ describe('the recorded input', () => {
     assert.equal(s.seen.invoked, 0);
     assert.equal(s.usage.inputsOf('releaseAttempt').length, 1);
     assert.deepEqual(s.usage.inputsOf('authorizeAttempt'), []);
+  });
+
+  it('MEX-20 a failed write of the record keeps the database message and code as its cause, and no value of the statement', async () => {
+    // The statement's values hold the input; the database's own detail may hold a row.
+    const failure = Object.assign(
+      new Error('canceling statement due to lock timeout'),
+      { code: '55P03', detail: 'Failing row contains (Be brief).' },
+    );
+    const s = await scenario({
+      world: {
+        failing: new Map([['insert into "stored_text"', failure]]),
+      },
+    });
+    await assert.rejects(runModelCall(s.deps, s.input), (error) => {
+      assert.ok(error instanceof ModelCallUnacknowledged);
+      assert.equal(field(error.cause, 'message'), failure.message);
+      assert.equal(field(error.cause, 'code'), '55P03');
+      assert.doesNotMatch(inspect(error, { depth: 10 }), /Be brief/u);
+      return true;
+    });
   });
 
   it('MEX-20 a busy database at the first record or at the reset of a released call throws ModelCallUnacknowledged', async () => {
