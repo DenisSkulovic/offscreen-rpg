@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { type RefObject, StrictMode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { useFocusHandover } from './use-focus-handover';
 
 function Control({ to }: { to: RefObject<HTMLElement | null> }) {
@@ -24,6 +24,10 @@ function page(shown: boolean, to: RefObject<HTMLElement | null>) {
 function target() {
   const element = document.body.appendChild(document.createElement('h2'));
   element.tabIndex = -1;
+  // Files share one page, and the cleanup only removes what was rendered.
+  onTestFinished(() => {
+    element.remove();
+  });
   return { current: element };
 }
 
