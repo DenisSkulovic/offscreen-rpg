@@ -64,19 +64,19 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 
 ### Configuration
 
-| Setting                                  | Required                                                  | Checked by                                  | Statements               |
-| ---------------------------------------- | --------------------------------------------------------- | ------------------------------------------- | ------------------------ |
-| `DATABASE_URL`                           | Yes                                                       | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
-| `DB_POOL_MAX`                            | No                                                        | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_CONNECT_TIMEOUT_MS`                  | No                                                        | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_STATEMENT_TIMEOUT_MS`                | No                                                        | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_IDLE_TRANSACTION_TIMEOUT_MS`         | No                                                        | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_TRANSACTION_TIMEOUT_MS`              | No; `turbo serve` does not pass it, so 60 s applies there | `readDatabaseConfig`                        | DB-1, DB-2, DB-76        |
-| `DB_MIGRATE_EXPECTED_DATABASE`           | For `migrate`                                             | the `migrate` command                       | DB-31                    |
-| `DB_MIGRATE_EXPECTED_ROLE`               | For `migrate`                                             | the `migrate` command                       | DB-31                    |
-| The folder of the history (the argument) | For `migrate`                                             | the `migrate` command                       | DB-31                    |
-| `DB_TEST_ADMIN_URL`                      | For `createTestDatabase`                                  | `createTestDatabase`                        | DB-54                    |
-| `DB_TEST_MIGRATIONS`                     | For `createTestDatabase`                                  | `createTestDatabase`                        | DB-75                    |
+| Setting                                  | Required                 | Checked by                                  | Statements               |
+| ---------------------------------------- | ------------------------ | ------------------------------------------- | ------------------------ |
+| `DATABASE_URL`                           | Yes                      | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
+| `DB_POOL_MAX`                            | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_CONNECT_TIMEOUT_MS`                  | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_STATEMENT_TIMEOUT_MS`                | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_IDLE_TRANSACTION_TIMEOUT_MS`         | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_TRANSACTION_TIMEOUT_MS`              | No                       | `readDatabaseConfig`                        | DB-1, DB-2, DB-76        |
+| `DB_MIGRATE_EXPECTED_DATABASE`           | For `migrate`            | the `migrate` command                       | DB-31                    |
+| `DB_MIGRATE_EXPECTED_ROLE`               | For `migrate`            | the `migrate` command                       | DB-31                    |
+| The folder of the history (the argument) | For `migrate`            | the `migrate` command                       | DB-31                    |
+| `DB_TEST_ADMIN_URL`                      | For `createTestDatabase` | `createTestDatabase`                        | DB-54                    |
+| `DB_TEST_MIGRATIONS`                     | For `createTestDatabase` | `createTestDatabase`                        | DB-75                    |
 
 The source map, development notes and known gaps are in the [README](README.md).
 
