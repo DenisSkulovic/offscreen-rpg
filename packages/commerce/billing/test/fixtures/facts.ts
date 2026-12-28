@@ -183,6 +183,7 @@ export function moves(state: string, ...values: unknown[]): ExpectedStatement {
   return {
     statement: /^update "billing_operation" set "state"/,
     values: [state, ...values],
+    answer: [{ id: OPERATION_ID }],
   };
 }
 
