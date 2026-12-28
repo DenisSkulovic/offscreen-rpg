@@ -200,6 +200,7 @@ const workflowSchema = z.object({
     z.object({
       name: z.string().optional(),
       if: z.string().optional(),
+      'timeout-minutes': z.number().optional(),
       outputs: z.record(z.string(), z.string()).optional(),
     }),
   ),
@@ -222,18 +223,22 @@ const conditionsFor = (taskId: string) =>
     .filter(([, value]) => (Array.isArray(value) ? value.length > 0 : value))
     .map(([output, value]) => conditionOf(output, value));
 
-test('the jobs are the listed ones, and each runs when its row says', () => {
+test('the jobs are the listed ones, and each runs and stops when its row says', () => {
   const listed = lines.flatMap(
     (line) =>
-      /^\| `(.+?)` +\| (always|when reached) +\|/u
+      /^\| `(.+?)` +\| (always|when reached) +\| .+ \| (\d+ minutes) +\|$/u
         .exec(line)
         ?.slice(1)
-        .join(': ') ?? [],
+        .join(', ') ?? [],
   );
   assert.deepEqual(
     jobs
-      .map(
-        ({ name, if: when }) => `${name}: ${when ? 'when reached' : 'always'}`,
+      .map(({ name, if: when, 'timeout-minutes': limit }) =>
+        [
+          name,
+          when ? 'when reached' : 'always',
+          `${String(limit)} minutes`,
+        ].join(', '),
       )
       .sort(),
     listed.sort(),
