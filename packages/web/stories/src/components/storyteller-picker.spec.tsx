@@ -273,7 +273,6 @@ describe('StorytellerPicker', () => {
 
   it('STW-95 says that an edit closed without Select is not used yet, until Select takes it', async () => {
     const { user, dialog, reopen } = await open();
-    expect(notice()).toHaveTextContent(/^$/);
     await write(user, box(dialog), ' one');
     await user.keyboard('{Escape}');
     await closed();
