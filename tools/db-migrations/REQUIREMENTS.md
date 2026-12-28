@@ -16,11 +16,11 @@ Consumers: developers and reviewers of a schema change, and `@offscreen/db`, whi
 - **MIG-P1** **The history stays whole.** A new migration is added behind the earlier ones and leaves them as they are. A history with a piece missing, damaged or out of order is refused. Nobody can rewrite, remove or reorder an earlier migration unseen: such a change is refused.
   For: [applied history is never rewritten](../../docs/system/compatibility-and-delivery.md#invariants), [db](../../packages/foundation/db/REQUIREMENTS.md) (DB-26).
 - **MIG-P2** **The database gets the tables that the packages declare.** A table that a package adds, changes or removes without a migration is found before the change is accepted, and no table is left that nobody declares, except the old records of Usage, which are kept apart.
-  For: [an application meets the schema it expects](../../docs/system/compatibility-and-delivery.md#schema-changes), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-170), [Billing](../../packages/commerce/billing/REQUIREMENTS.md).
+  For: [an application meets the schema it expects](../../docs/system/compatibility-and-delivery.md#schema-changes), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-170), [Image Jobs](../../packages/ai/image-jobs/REQUIREMENTS.md) (IMJ-77), [Billing](../../packages/commerce/billing/REQUIREMENTS.md).
 - **MIG-P3** **A reviewer sees what a change may do.** Before a migration is applied, a reviewer can see which risky steps its SQL seems to hold and what to check by hand. The tool never says that a migration is safe, and never applies one.
   For: [an explicit step, and a reviewed history](../../docs/system/compatibility-and-delivery.md#schema-changes).
 - **MIG-P4** **A change keeps what people have stored.** When a migration moves stored records to another place, they all arrive, and what was erased stays erased. If something is not as the migration expects, it stops and changes nothing.
-  For: [occupied conversions preserve data](../../docs/system/compatibility-and-delivery.md#schema-changes), [Text Versioning](../../packages/foundation/text-versioning/REQUIREMENTS.md), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md).
+  For: [occupied conversions preserve data](../../docs/system/compatibility-and-delivery.md#schema-changes), [Text Versioning](../../packages/foundation/text-versioning/REQUIREMENTS.md), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md), [Image Jobs](../../packages/ai/image-jobs/REQUIREMENTS.md).
 
 ## Interface
 

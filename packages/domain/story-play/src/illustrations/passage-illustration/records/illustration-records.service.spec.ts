@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/model-execution';
+import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/image-jobs';
 import type { FinanceLock } from '@offscreen/usage/composition';
 import { fakeUsage } from '@offscreen/usage/testing';
 import { IllustrationRecordsService } from './illustration-records.service.js';

@@ -111,7 +111,7 @@ jobs:
       matrix:
         include:
           - units: documents, commerce and models
-            filters: --filter=@offscreen/document-collections --filter=@offscreen/usage --filter=@offscreen/billing --filter=@offscreen/entitlements --filter=@offscreen/model-execution
+            filters: --filter=@offscreen/document-collections --filter=@offscreen/usage --filter=@offscreen/billing --filter=@offscreen/entitlements --filter=@offscreen/model-execution --filter=@offscreen/image-jobs
           - units: stories and applications
             filters: --filter=@offscreen/story-play --filter=@offscreen/stories --filter=@offscreen/storyteller --filter=@offscreen/db-migrations --filter=@offscreen/api --filter=@offscreen/worker
           - units: Web server
@@ -119,7 +119,7 @@ jobs:
             filters: --filter=@offscreen/web
           # Everything else, so a new unit is never left out; the design system has its own job.
           - units: all other units
-            filters: --filter=!@offscreen/web --filter=!@offscreen/design-system --filter=!@offscreen/document-collections --filter=!@offscreen/usage --filter=!@offscreen/billing --filter=!@offscreen/entitlements --filter=!@offscreen/model-execution --filter=!@offscreen/story-play --filter=!@offscreen/stories --filter=!@offscreen/storyteller --filter=!@offscreen/db-migrations --filter=!@offscreen/api --filter=!@offscreen/worker
+            filters: --filter=!@offscreen/web --filter=!@offscreen/design-system --filter=!@offscreen/document-collections --filter=!@offscreen/usage --filter=!@offscreen/billing --filter=!@offscreen/entitlements --filter=!@offscreen/model-execution --filter=!@offscreen/image-jobs --filter=!@offscreen/story-play --filter=!@offscreen/stories --filter=!@offscreen/storyteller --filter=!@offscreen/db-migrations --filter=!@offscreen/api --filter=!@offscreen/worker
     steps:
       - uses: actions/checkout@v4
         with:

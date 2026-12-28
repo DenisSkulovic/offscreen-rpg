@@ -7,15 +7,13 @@ export type TurnCode =
   | 'ok'
   /** The definition, the admitted task or its limits were refused; no port was called. */
   | 'invalid-admission'
-  /** A proposal batch was malformed, called a tool not offered, or came in a tool-free final step. */
+  /** A proposal batch was malformed, or came in a step that offered no tool. */
   | 'invalid-proposal'
   /** The answer did not have the form the terminal requires. */
   | 'invalid-answer'
-  /** A call id repeated one already proposed. */
-  | 'duplicate-conflict'
   /** The tool's owner refused authority. */
   | 'effect-denied'
-  /** A tool failed, or its output was not JSON or over a result limit. */
+  /** A tool failed, or its output was not JSON. */
   | 'effect-failed'
   /** A tool call may have applied an effect; it is listed as unresolved. */
   | 'unknown-effect'

@@ -1,4 +1,4 @@
-// What a step adds to the context (AGT-22 to AGT-24): its response messages, accepted only in the
+// What a step adds to the context (AGT-22 to AGT-24, AGT-181, AGT-182): its response messages, accepted only in the
 // shape the turn expects. Workflow-safe: types only from `ai`.
 import type { JSONValue, ModelMessage } from 'ai';
 import { canonicalJson } from '../canonical-json.mapper.js';
@@ -124,4 +124,56 @@ export function acceptResponse(
   } catch (error) {
     return rejectionOf(error);
   }
+}
+
+/** What the calls of a batch are labelled against. */
+type Labels = Readonly<{
+  step: number;
+  usedIds: ReadonlySet<string>;
+  toolNames: readonly string[];
+}>;
+
+/**
+ * The calls as the context shows them (AGT-181, AGT-182): each under an id of its own, and under
+ * the name of a tool, or `unknown`. A new id comes from the step and the place, so no two meet.
+ */
+export function labelCalls(
+  calls: readonly ProposedCall[],
+  { step, usedIds, toolNames }: Labels,
+): ProposedCall[] {
+  const ids = calls.map((call) => call.toolCallId);
+  const taken = new Set([...usedIds, ...ids]);
+  return calls.map((call, place) => {
+    let { toolCallId } = call;
+    if (usedIds.has(toolCallId) || ids.indexOf(toolCallId) < place) {
+      toolCallId = `call_s${String(step)}_c${String(place)}`;
+      while (taken.has(toolCallId)) {
+        toolCallId += '_';
+      }
+    }
+    const known = toolNames.includes(call.toolName);
+    return { ...call, toolCallId, toolName: known ? call.toolName : 'unknown' };
+  });
+}
+
+/** Accepted messages with the ids and names of `calls`, which are their tool calls in order. */
+export function relabel(
+  messages: readonly ModelMessage[],
+  calls: readonly ProposedCall[],
+): ModelMessage[] {
+  const next = calls.values();
+  return messages.map((message) =>
+    message.role !== 'assistant' || typeof message.content === 'string'
+      ? message
+      : {
+          ...message,
+          content: message.content.map((part) => {
+            if (part.type !== 'tool-call') {
+              return part;
+            }
+            const { toolCallId, toolName } = next.next().value ?? part;
+            return { ...part, toolCallId, toolName };
+          }),
+        },
+  );
 }

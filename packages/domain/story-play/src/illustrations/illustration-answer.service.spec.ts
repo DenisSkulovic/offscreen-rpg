@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { storedRows } from '@offscreen/db/testing';
-import { modelImageJob } from '@offscreen/model-execution/db';
+import { modelImageJob } from '@offscreen/image-jobs/db';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../db/tables/illustration.table.js';
 import { IllustrationAnswerService } from './illustration-answer.service.js';

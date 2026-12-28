@@ -8,26 +8,26 @@
 ## Purpose
 
 Object Storage keeps large, unchanging bytes in a private S3-compatible bucket, so that a capability can keep them out of its other stores.
-Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which moves large payloads out of workflow history (TP-10 to TP-14, TP-30 to TP-32, TP-37); [Model Execution](../../ai/model-execution/REQUIREMENTS.md#image-jobs), which stores, reads and deletes the images of image jobs (MEX-157, MEX-46, MEX-160); the API and Worker composition roots, which build it; and the tests of both packages, through the test double.
+Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which moves large payloads out of workflow history (TP-10 to TP-14, TP-30 to TP-32, TP-37); [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md#required-behavior), which stores, reads and deletes the images of image jobs (IMJ-42, IMJ-52, IMJ-61); the API and Worker composition roots, which build it; and the tests of both packages, through the test double.
 
 ## Promises
 
 - **OBJ-P1** **Stored once, read back whole.** What is stored under a name stays as it is, to the last byte, until somebody deletes it or a rule of the bucket lets it expire. When two store under the same name, one of them does and the other learns that the name is taken. A reader gets the whole object or a failure, never a part of it.
-  For: [write-once objects](../../../.agents/rules/stack-server.md#object-storage), [decision 0010](../../../docs/decisions/0010-s3-object-storage.md#decision-drivers), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-11, TP-17), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-46, MEX-158).
+  For: [write-once objects](../../../.agents/rules/stack-server.md#object-storage), [decision 0010](../../../docs/decisions/0010-s3-object-storage.md#decision-drivers), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-11, TP-17), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md) (IMJ-52, IMJ-43).
 - **OBJ-P2** **It never passes a guess for a fact.** When nobody can tell whether something was stored or deleted, the caller is told just that. An object counts as absent only when the store itself says so: a store that is down, or refuses, does not make it absent.
-  For: [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-12, TP-13), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-59, MEX-165).
+  For: [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-12, TP-13), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md) (IMJ-56, IMJ-53).
 - **OBJ-P3** **Deleted means gone.** A deletion that succeeds has removed the object. One that fails says so, and can be repeated until it succeeds. This holds for a bucket that keeps no old versions, which nothing checks yet.
-  For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-160).
+  For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md) (IMJ-61).
 - **OBJ-P4** **Open to our own processes only.** Nothing that is stored here gets a public address, and to know its name opens nothing: it goes only to a process that holds the credentials of the storage, and these stand in none of its settings. A storage does not reach the objects of another that has a bucket or a prefix of its own; two exceptions remain: a storage without a prefix reaches the whole bucket, and one prefix can lie inside another. No failure holds any of the stored bytes. The bytes are stored as they are given: who needs them encrypted does that before.
-  For: [media is never at a public address](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-157).
+  For: [media is never at a public address](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md) (IMJ-42).
 - **OBJ-P5** **No call without end.** Every call has a limit on its time and its size, is tried once, ends when the caller gives it up, and leaves nothing running behind it. A process that stops can close its storage, which then keeps no connection open.
-  For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-159), [the API](../../../apps/api/REQUIREMENTS.md) (API-83), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-22).
+  For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md) (IMJ-60), [the API](../../../apps/api/REQUIREMENTS.md) (API-83), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-22).
 - **OBJ-P6** **An operator sees how the storage is doing.** How many calls there were, how long they took and how they ended can be read at any time, without a name or a person in it. Why a call failed is not shown yet.
   For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#required-behavior), [bounded vocabularies](../../../docs/system/observability-and-operability.md#invariants), [the development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md) (OBG-37).
 - **OBJ-P7** **One small way to store, wherever the store is.** Any server-side package stores, reads and deletes through the same three operations, and another S3-compatible store takes only other settings. A wrong setup or a wrong name is refused before anything is sent.
-  For: [decision 0010](../../../docs/decisions/0010-s3-object-storage.md#decision-drivers), [the object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) (OS-4), [the API](../../../apps/api/REQUIREMENTS.md), [the Worker](../../../apps/worker/REQUIREMENTS.md), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), [Model Execution](../../ai/model-execution/REQUIREMENTS.md).
+  For: [decision 0010](../../../docs/decisions/0010-s3-object-storage.md#decision-drivers), [the object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) (OS-4), [the API](../../../apps/api/REQUIREMENTS.md), [the Worker](../../../apps/worker/REQUIREMENTS.md), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md).
 - **OBJ-P8** **Tests need no store.** A stand-in that keeps everything in memory behaves as the real storage does towards one caller, and can let an object disappear.
-  For: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-12), [Model Execution](../../ai/model-execution/REQUIREMENTS.md) (MEX-160).
+  For: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-12), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md) (IMJ-61).
 
 ## Interface
 
@@ -126,7 +126,7 @@ Constrained by [no unbounded reads](../../../docs/system/performance-and-capacit
 
 ### Delete
 
-Consumer: Model Execution's disposal of an image job's stored image (MEX-160).
+Consumer: Image Jobs' disposal of a job's stored image (IMJ-61).
 
 - **OBJ-34** `delete(key)` removes the object under the key, and succeeds also when there is none.
   Without the latter, a deletion whose answer was lost could be repeated for ever and never succeed. (for OBJ-P3)
@@ -162,7 +162,7 @@ Constrained by [useful diagnostic coverage](../../../docs/system/observability-a
 
 ### Test double
 
-Consumers: the tests of Temporal Payloads, including the expiry of a referenced object (TP-12), and of Model Execution's image jobs. Exported from `./testing`.
+Consumers: the tests of Temporal Payloads, including the expiry of a referenced object (TP-12), and of Image Jobs. Exported from `./testing`.
 
 - **OBJ-26** `new MemoryObjectStorage()` keeps objects in memory and meets OBJ-7, OBJ-9 to OBJ-11, OBJ-14 to OBJ-18, OBJ-20, OBJ-21, OBJ-34 and OBJ-41.
   Without it, a test could pass with a stand-in that behaves unlike the store. (for OBJ-P8)

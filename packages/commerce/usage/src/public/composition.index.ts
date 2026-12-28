@@ -1,5 +1,5 @@
 // `@offscreen/usage/composition`: funded work composed into the caller's own transaction.
-// dependency-cruiser limits importers to Story Play and model execution (`pnpm lint:deps`).
+// dependency-cruiser limits importers to Story Play, model execution and image jobs (`pnpm lint:deps`).
 export { createUsageServices } from '../usage.module.js';
 export type { UsageServices } from '../usage-services.types.js';
 export type { FinanceTransactionService } from '../transaction/finance-transaction.service.js';

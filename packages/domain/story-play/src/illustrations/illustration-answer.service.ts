@@ -1,5 +1,5 @@
 import type { Tx } from '@offscreen/db';
-import type { Admission } from '@offscreen/model-execution';
+import type { Admission } from '@offscreen/image-jobs';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
