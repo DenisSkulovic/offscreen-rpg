@@ -1,6 +1,6 @@
 # GitHub issues | how work is tracked
 
-**Owns:** what gets an issue, how one is written, labelled, ordered, chosen, where the direction stands, worked on, handed over and closed, how the list is kept true, and whose words in it count. **Does not own:** the kinds of work, their states and the Definitions of Ready and Done ([process model](../../WORKFLOW.md#work-items)), what one pull request holds ([pull requests](pull-requests.md)), branches and merging ([Git lifecycle](git-lifecycle.md)), or how work is broken down ([planning](../references/planning.md)).
+**Owns:** what gets an issue, how one is written, labelled, ranked, chosen, how large and small work are balanced, where the direction stands, worked on, handed over and closed, how the list is kept true, and whose words in it count. **Does not own:** the kinds of work, their states and the Definitions of Ready and Done ([process model](../../WORKFLOW.md#work-items)), what one pull request holds ([pull requests](pull-requests.md)), branches and merging ([Git lifecycle](git-lifecycle.md)), or how work is broken down ([planning](../references/planning.md)).
 
 **(B) The [issues of this repository](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work.** No file, folder, chat or agent memory plans, queues or logs work beside them. What must stay true after the work is done goes into the specifications, never only into an issue.
 
@@ -65,17 +65,53 @@ A spike has the kind of the work that it prepares, and its title is the question
 
 **(B) Where an issue stands is shown by its column on the [board](https://github.com/users/DenisSkulovic/projects/1), and nowhere else:** no label and no sentence in the text repeats it. The board is private to the owner.
 
-| Column              | Holds                                                                            | Who moves an issue there                     |
-| ------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- |
-| **Backlog**         | Not now. When it was put off on purpose, its text says what would bring it back  | GitHub, when the issue is added to the board |
-| **Next**            | The owner has chosen it. The top one comes first; there is no label for priority | The owner, or an agent on the owner's word   |
-| **In progress**     | An agent works on it                                                             | The agent that starts                        |
-| **Waiting for you** | Its pull request is green and waits for the owner to merge it                    | The agent that hands it over                 |
-| **Done**            | Closed                                                                           | GitHub, when the issue is closed             |
+| Column              | Holds                                                                           | Who moves an issue there                     |
+| ------------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Backlog**         | Not now. When it was put off on purpose, its text says what would bring it back | GitHub, when the issue is added to the board |
+| **Next**            | The owner has chosen it. At most ten; the top one comes first                   | The owner, or an agent on the owner's word   |
+| **In progress**     | An agent works on it now. Between two parts it goes back to Next or Backlog     | The agent that starts                        |
+| **Waiting for you** | Its pull request is green and waits for the owner to merge it                   | The agent that hands it over                 |
+| **Done**            | Closed                                                                          | GitHub, when the issue is closed             |
 
 - **Every open issue is on the board.** Whoever creates one adds it (`--project Storyhand`).
 - **Never move an issue to Done by hand:** GitHub then closes it, also when its work is not on `main`.
 - **Without access to the board,** an agent says which column is due, and works only on what the owner named.
+
+## Priority
+
+**(B) Every open issue has a priority, in the field Priority of the board.** Whoever creates an issue sets it, with the reason in one sentence of its Why. It says how much it matters that this is done, not how easy or how pleasant it is.
+
+| Priority | Means                                                                                                                              | Then                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| **P0**   | Harm now: `main` is broken, data or money is being lost, something private is exposed                                              | Everything else stops                                               |
+| **P1**   | The features we have chosen and what blocks them, and defects that people meet on the way through a story or that spend real money | It is in Next, or comes there soon. About fifteen at most           |
+| **P2**   | Worth doing, and not now. What must be true before other people come in is P2 until the owner decides to let them in               | It waits in Backlog. It is started when a feature touches it anyway |
+| **P3**   | An idea, a rare case, or neatness inside                                                                                           | Nobody starts it. A review of the list raises it or closes it       |
+
+- **Judge by who is affected today.** Storyhand has no public users. A rare case that needs many of them is P3, however serious it sounds.
+- **Four questions, in this order:** What harm comes if it stays? What can a person do afterwards that they cannot do now? What does it unblock, or teach us? What does it cost? Of two that are equal, the smaller comes first.
+- **Kind is not priority.** A small defect can be P0, and a large feature P3. A long and careful text does not raise an issue either.
+- **Not everything found becomes an issue.** A P3 finding about one unit goes under the open questions of its requirement set ([what gets an issue](#what-gets-an-issue)).
+- **(B) The owner agrees P1; an agent only proposes it.** The proposal is a short list in plain words, with what is left out. An agent sets P2 and P3 itself, and P0 at once when something is broken now, and says so.
+
+## A healthy mix
+
+Repairs are easy to find, easy to split and never run out. Left alone they push out everything large. These limits hold against that:
+
+- **(B) One large feature is always under way,** and it is served first. At most two are.
+- **(B) At most five issues are in progress,** the feature included. Finish or put back before you start.
+- **(D) About 60% of the work goes into features** and what they need, about 40% into defects, upkeep and rules, counted in merged pull requests over two weeks. The figure is [GitLab's](https://handbook.gitlab.com/handbook/product/product-processes/cross-functional-prioritization/); it is a compass, not a quota.
+- **(B) Free agents are no reason to start small work.** A repair starts when it is P0 or P1, blocks the feature, or lies in code that the feature changes anyway.
+- **(B) Next always holds two large features that are ready to begin,** beside smaller work. With fewer than two, the next task is to plan one with the owner, before any further repair.
+
+**Review the list** when a large feature is finished, and at least every two weeks. It takes minutes:
+
+1. What was finished: how many features, how many repairs? What can a person do now that they could not before?
+2. Is every priority still true? Raise, lower, or close as not planned. A P3 that nobody missed for three months is closed; it can be opened again.
+3. Do Next and In progress keep the limits above?
+4. Tell the owner in a few plain sentences, with the one or two features you recommend next.
+
+This follows common practice: levels with a stated meaning ([Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/guide/issue-triage.md), [GitLab](https://handbook.gitlab.com/handbook/product-development/how-we-work/issue-triage/), [Apache Beam](https://beam.apache.org/contribute/issue-priorities/)), a limit on work in progress and pulling new work only when there is room ([Kanban Guide](https://kanbanguides.org/english/)), and betting on a few large things instead of tending a long list ([Shape Up](https://basecamp.com/shapeup/2.1-chapter-07)).
 
 ## State
 
@@ -111,7 +147,8 @@ GitHub shows the [states](../../WORKFLOW.md#work-items) like this. Nobody writes
 
 - **Only the owner chooses,** by moving an issue to Next or by naming it. An agent moves one there when the owner has said so in the conversation, and says so in a comment. An issue that is open, ready, labelled or old is not thereby chosen.
 - A choice covers the routine work of that issue through its pull request. It does not cover other issues, spending, live systems or destructive steps ([decision rights](decision-rights.md#selection-and-authorization)). Choosing an epic chooses its parts.
-- Asked what comes next, recommend one issue with the reason: harm to people or data first, then what blocks other work, then the owner's product goals.
+- **From Next, take the top one** that keeps [the mix](#a-healthy-mix), not the one that is easiest to run beside others.
+- Asked what comes next, recommend one issue with the reason, by its [priority](#priority).
 
 ## Working on an issue
 
@@ -181,5 +218,12 @@ The repository is public, so everybody reads the issues, and anybody can write o
 | Drop one                     | `gh issue close <number> --reason "not planned" --comment "<why>"`                                             |
 
 The commands of the board need a login with the scope `project`, which only the owner grants: `gh auth refresh -s project`.
+
+**(B) GitHub limits how much we may ask, so ask little.** There are two separate hourly limits of 5,000. `gh issue`, `gh pr` and `gh project` mostly use the first (GraphQL), which counts by how much is read. When it is used up, everybody's commands stop until the hour is over.
+
+- Read the list once and work from that copy: `gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" > <file>`. This uses the other limit (REST), as does every `gh api repos/...`.
+- Change many issues in one request that names them all (`gh api graphql` with one alias for each), about 20 at a time. Never run a command for each issue in a loop.
+- Wait for checks with one watcher for all pull requests, not one for each, and not more often than once a minute.
+- Before a change of more than 20 issues, look at what is left: `gh api rate_limit`.
 
 A client that only reads GitHub hands over the text, and an agent with write access saves it.
