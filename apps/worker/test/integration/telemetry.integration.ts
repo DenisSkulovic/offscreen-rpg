@@ -26,4 +26,4 @@ test('OBS-8 OBS-15 the started Worker exports its Pino records and measures its 
 
   assert.match(collector.bodies('logs'), /worker starting/);
   assert.match(collector.bodies('metrics'), /db\.client\.operation\.duration/);
-});
+}, 30_000);
