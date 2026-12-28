@@ -6,11 +6,12 @@ import { EventEmitter, once } from 'node:events';
 import { createServer } from 'node:net';
 import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, test } from 'vitest';
+import { afterAll, beforeAll, describe, onTestFinished, test } from 'vitest';
 import {
   createTestDatabase,
   type TestDatabase,
 } from '@offscreen/db/test-database';
+import { otlpReceiver } from '../fixtures/otlp-receiver.js';
 
 const MAIN = fileURLToPath(new URL('../../dist/src/main.js', import.meta.url));
 
@@ -184,6 +185,33 @@ describe('with a database', () => {
     await holder.query('commit');
     assert.equal((await waiting).status, 401);
     assert.deepEqual(await ended, [0, null], output());
+  });
+});
+
+describe('with telemetry on', () => {
+  let fx: TestDatabase;
+  beforeAll(async () => {
+    fx = await createTestDatabase();
+  });
+  afterAll(() => fx.close());
+
+  test('OBS-8 OBS-15 the started API exports its Pino records and measures its pg statements', async () => {
+    const collector = await otlpReceiver();
+    const { url, child, ended, output } = await startProcess({
+      DATABASE_URL: fx.urls.runtime,
+      OTEL_SDK_DISABLED: 'false',
+      OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
+      DEPLOYMENT_ENVIRONMENT: 'development',
+    });
+    onTestFinished(() => void child.kill('SIGKILL'));
+    // Readiness asks the database (API-55); a stop sends what is queued.
+    assert.equal((await fetch(`${url}/healthz/ready`)).status, 200);
+
+    child.kill('SIGTERM');
+    assert.deepEqual(await ended, [0, null], output());
+
+    assert.match(collector.bodies(), /api listening/);
+    assert.match(collector.bodies(), /db\.client\.operation\.duration/);
   });
 });
 

@@ -105,6 +105,25 @@ test('OBS-8 the import hook is registered unless the host turns it off', () => {
   ]);
 });
 
+test('OBS-62 the import hook prepares only the modules that the instrumentations of this start name', () => {
+  const register = vi
+    .spyOn(nodeModule, 'register')
+    .mockImplementation(() => void 0);
+  nodeModule.syncBuiltinESMExports();
+  onTestFinished(() => {
+    register.mockRestore();
+    nodeModule.syncBuiltinESMExports();
+  });
+
+  setup({ esmHook: undefined });
+  setup({ esmHook: undefined, traces: true, fetch: true, postgres: true });
+
+  expect(register.mock.calls.map((call) => call[2])).toStrictEqual([
+    { data: { include: ['pino'] } },
+    { data: { include: ['pino', 'pg', 'pg-pool'] } },
+  ]);
+});
+
 test('OBS-9 every span carries exactly the service name, a new instance id and the deployment', async () => {
   const first = await exportedSpan({ deployment: 'development' });
 
