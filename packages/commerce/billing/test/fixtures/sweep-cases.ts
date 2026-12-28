@@ -38,7 +38,7 @@ export function makeWork(
     ticket,
     {
       statement: /^update "billing_event" set .*"outcome"/,
-      values: outcome === 'gone' ? ['gone', id] : undefined,
+      ...(outcome === 'gone' && { values: ['gone', id] }),
     },
   ];
 }

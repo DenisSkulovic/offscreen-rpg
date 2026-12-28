@@ -128,12 +128,12 @@ test('BIL-50 after a failed create of a Customer a sweep and a refresh start non
   world.fake.fail('/v1/customers', 'invalid_request');
   await world.startCheckout(userId);
 
-  const { operations } = await world.membership.reconcileBilling();
+  const report = await world.membership.reconcileBilling(() => undefined);
   await world.membership.refreshAccount(userId);
   const sentBefore = world.fake.count('POST', '/v1/customers');
   await world.redirect(userId);
 
-  expect(operations).toStrictEqual({ taken: 0, failures: [] });
+  expect(report).toMatchObject({ due: 0, failures: {} });
   expect(sentBefore).toBe(1);
   expect(await world.listOperations(userId, 'customer')).toMatchObject([
     { state: 'failed' },
