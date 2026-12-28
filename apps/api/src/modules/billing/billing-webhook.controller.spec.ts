@@ -15,8 +15,10 @@ import { stub } from '../../../test/fixtures/stub.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import { AuthGuard } from '../auth/auth.guard.js';
+import { AuthOperations } from '../auth/auth-operations.state.js';
 import type { SessionCheckService } from '../auth/session-check.service.js';
 import { BillingWebhookController } from './billing-webhook.controller.js';
+import type { BillingRuntime } from './billing.providers.js';
 
 type Events = BillingServices['stripeEvents'];
 type Received = Awaited<ReturnType<Events['receiveEvent']>>;
@@ -37,7 +39,8 @@ function webhook({
 } = {}) {
   const calls: unknown[][] = [];
   const warnings: unknown[] = [];
-  const controller = new BillingWebhookController({
+  const operations = new AuthOperations();
+  const billing: BillingRuntime = {
     returnUrl: 'unused',
     logger: logged
       ? stub<Logger>({
@@ -57,7 +60,8 @@ function webhook({
         },
       }),
     }),
-  });
+  };
+  const controller = new BillingWebhookController(billing, operations);
   const finished = new EventEmitter();
   const response = stub<Response>(finished as object as Partial<Response>);
   const deliver = (body: unknown, signature?: string) => {
@@ -68,7 +72,7 @@ function webhook({
     }
     return controller.receive(incoming({ body, header }), response);
   };
-  return { deliver, finished, calls, warnings };
+  return { deliver, finished, calls, warnings, operations };
 }
 
 const refusal = (code: string) => (error: unknown) =>
@@ -135,6 +139,22 @@ test('API-92 a failure to process is one fixed warning, with or without a logger
       logged ? ['billing event processing failed'] : [],
     );
   }
+});
+
+test('API-58 a stop waits for the event being processed, also one acknowledged after it began', async () => {
+  let processed: () => void = () => undefined;
+  const { deliver, finished, operations } = webhook({
+    processing: () => new Promise<void>((resolve) => (processed = resolve)),
+  });
+  await deliver(BODY);
+  operations.beforeApplicationShutdown();
+  finished.emit('finish');
+  let stopped = false;
+  const stopping = operations.settled().then(() => (stopped = true));
+  await turn();
+  assert.equal(stopped, false);
+  processed();
+  await stopping;
 });
 
 test('API-77 the webhook needs no session and no owner tag, and answers 200', async () => {

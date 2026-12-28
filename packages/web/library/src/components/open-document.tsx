@@ -2,6 +2,7 @@
 
 import type { UseQueryResult } from '@tanstack/react-query';
 import { catchError } from 'next/error';
+import type { Ref } from 'react';
 import {
   DefectNotice,
   Loading,
@@ -13,16 +14,19 @@ import type { LibraryDocument } from '@offscreen/story-play/schemas';
 
 interface OpenDocumentProps {
   document: UseQueryResult<LibraryDocument>;
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 /** The open document region: one exact version, never refreshed because it cannot change. */
-export function OpenDocument({ document }: OpenDocumentProps) {
+export function OpenDocument({ document, headingRef }: OpenDocumentProps) {
   if (document.data) {
     const { path, versionId, text, content } = document.data;
     return (
       <section aria-labelledby="archive-document-title" className="space-y-4">
         <h2
           id="archive-document-title"
+          ref={headingRef}
+          tabIndex={-1}
           dir="auto"
           className="font-semibold wrap-anywhere"
         >

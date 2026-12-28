@@ -43,6 +43,8 @@ const MODEL_CALL_MESSAGES = [
   'model call early provider id not recorded',
   'model call route is not an allocation of its operation',
   'usage warned of a model call settlement',
+  'model call settlement closed after repeats',
+  'model call settlement given up',
   'reconciled answer not recorded',
   'reconciled cost is above the reservation',
   'supplier record contradicts the reported cost',
@@ -189,6 +191,8 @@ function sendModelCallRecords(): void {
     source: 'llm',
     provider: 'openrouter',
     item: 'probe-model',
+    tries: 2,
+    failure: 'lock_timeout',
   };
   for (const message of MODEL_CALL_MESSAGES) {
     log.warn(fields, message);

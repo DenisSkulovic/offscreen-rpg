@@ -22,6 +22,7 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Have a passage illustrated | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a passage is illustrated on request` |
 | Reread an earlier passage | [Journal and return](../../../docs/product/experience/journal-and-return.md) | `the Journal opens an earlier passage in its published text` |
 | Read what the story wrote down | [Library](../../../docs/product/storyteller/library-and-workbench.md) | `the Archive opens a document the story wrote` |
+| Read it on a phone, and come back to the same place in the list | [Accessibility](../../../docs/product/policies/accessibility.md) | `on a phone an Archive document takes the place of the list` |
 | Keep a story private | [Privacy and data](../../../docs/product/policies/privacy-and-data.md) | `a story of someone else is not available` |
 | Never spend beyond the allowance | [Charges and spending](../../../docs/product/policies/charges-and-spending.md) | `a used-up allowance begins no story` |
 | Become a member | [Membership](../../../docs/product/experience/membership.md) | `a person subscribes, pays and comes back a member` |

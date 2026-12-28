@@ -75,6 +75,8 @@ export interface World {
   resultText: { text: string; erased?: boolean } | undefined;
   /** The attempts Usage holds; without it, what each call's own state says of its attempt. */
   attempts?: readonly SeededAttempt[];
+  /** What the server answers to the next move of a row, once. */
+  moveError?: Error;
   /** Whether `update model_call` moved a row. */
   updateMoves: boolean;
   /** Whether the row is erased before it can be read back after the insert. */
@@ -198,6 +200,11 @@ const movedCall = (world: World): ExpectedStatement => ({
     const ids = [CALL_ID, ...world.calls.map(({ id }) => id)];
     if (!ids.some((id) => statement.values.includes(id))) {
       throw new Error('a call was moved without naming it');
+    }
+    const { moveError } = world;
+    if (moveError !== undefined) {
+      delete world.moveError;
+      return moveError;
     }
     if (!world.updateMoves) {
       return [];
