@@ -1,13 +1,15 @@
 import { randomBytes } from 'node:crypto';
 
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
+import { CommandClient } from '../../src/command.client.js';
 import { createRedisClient } from '../../src/command.module.js';
 import type { RedisClient } from '../../src/command.client.js';
 import { findRedisConfig } from '../../src/redis-config.rules.js';
 import { createSubscriber } from '../../src/subscriber.module.js';
 import type { RedisSubscriber } from '../../src/subscriber.types.js';
 import { must } from '../fixtures/must.js';
+import { silenceableProxy } from '../fixtures/silenceable-proxy.js';
 
 // The client and subscriber statements that depend on what Redis and the SDK do on a connection.
 // Requires CACHE_TEST_ADMIN_URL, the administrator of a disposable loopback Redis. The suite creates
@@ -161,18 +163,19 @@ test('CA-6 CA-27 a command while not connected rejects at once and is never sent
 });
 
 test('CA-48 connecting tries again until its caller ends it, while nothing listens at the address', async () => {
-  let failures = 0;
+  let attempts = 0;
   // Port 1 of the loopback has no listener.
-  const redis = createRedisClient('redis://cache:pw@127.0.0.1:1', () => {
-    failures += 1;
-    return undefined;
-  });
+  const redis = createRedisClient(
+    'redis://cache:pw@127.0.0.1:1',
+    () => undefined,
+  );
+  redis.on('reconnecting', () => (attempts += 1));
   const outcomes: string[] = [];
   const connecting = redis.connect().then(
     () => outcomes.push('connected'),
     () => outcomes.push('refused'),
   );
-  await until(() => failures >= 3);
+  await until(() => attempts >= 3);
   const whileTrying = [...outcomes];
 
   redis.destroy();
@@ -197,10 +200,6 @@ test('CA-7 CA-26 a sent command without a reply within the deadline rejects, and
   // The late command ran.
   expect(await redis.get(`${keys}late`)).toBe('1');
 });
-
-test.todo(
-  'CA-47 a connection that answers nothing for the idle limit counts as dropped',
-);
 
 test('CA-8 CA-27 a dropped connection rejects its waiting command, does not send it again and reconnects', async () => {
   const redis = await client();
@@ -316,4 +315,147 @@ test('CA-14 CA-24 CA-33 a pattern delivers matching channels with their name, re
     ['2', `${channels}b:hint`],
   ]);
   expect(released).toStrictEqual(['1']);
+});
+
+// Short limits, so that a case sits out milliseconds instead of CA-58's seconds.
+const LIMITS = { heartbeatMs: 100, idleMs: 400 };
+
+/** A client and a subscriber that reach Redis through a proxy which can fall silent. */
+async function behindProxy(address = url, limits = LIMITS) {
+  const proxy = await silenceableProxy(new URL(url));
+  const through = new URL(address);
+  through.port = String(proxy.port);
+  const commands: string[] = [];
+  const notices: string[] = [];
+  const redis = new CommandClient(
+    through.href,
+    (word) => void commands.push(word),
+    limits,
+  ).createDisconnected();
+  const listening = createSubscriber(redis, (word) => void notices.push(word));
+  onTestFinished(async () => {
+    listening.close();
+    if (redis.isOpen) {
+      redis.destroy();
+    }
+    await proxy.close();
+  });
+  return { proxy, redis, listening, commands, notices };
+}
+
+test('CA-47 CA-8 CA-13 CA-14 a Redis that falls silent is given up on both connections, and found again', async () => {
+  const { proxy, redis, listening, commands, notices } = await behindProxy();
+  await redis.connect();
+  await listening.connect();
+  const publisher = await client();
+  const channel = `${channels}silent`;
+  const kept: (string | undefined)[] = [];
+  const released: (string | undefined)[] = [];
+  await listening.subscribe(channel, (message) => kept.push(message));
+  const release = await listening.subscribe(channel, (m) => released.push(m));
+
+  proxy.silence();
+  // Whether it succeeds or fails, its listener is not called again (CA-14).
+  const releasing = release().catch(() => undefined);
+  await until(() => commands.includes('silent') && notices.includes('silent'));
+  await expect(redis.get(`${keys}silent`)).rejects.toThrow('offline');
+  await releasing;
+  proxy.answer();
+  await until(() => commands.includes('restored'));
+  await until(() => kept.includes(undefined));
+
+  expect(await redis.get(`${keys}silent`)).toBeNull();
+  await publisher.publish(channel, 'after');
+  await until(() => kept.includes('after'));
+  expect(commands).toStrictEqual(['silent', 'restored']);
+  expect(notices).toStrictEqual(['silent', 'restored']);
+  expect(released).toStrictEqual([]);
+});
+
+test('CA-16 a quiet channel keeps its connection while Redis answers', async () => {
+  // Seven pings of slack, so that a stall of this machine drops nothing.
+  const { redis, listening, commands, notices } = await behindProxy(url, {
+    heartbeatMs: 100,
+    idleMs: 800,
+  });
+  let answered = 0;
+  redis.on('ping-interval', () => (answered += 1));
+  await redis.connect();
+  await listening.connect();
+  const publisher = await client();
+  const seen: (string | undefined)[] = [];
+  await listening.subscribe(`${channels}quiet`, (m) => seen.push(m));
+
+  // Ten pings, 100 ms apart, outlast the idle limit.
+  await until(() => answered >= 10);
+  await publisher.publish(`${channels}quiet`, 'still here');
+  await until(() => seen.length > 0);
+
+  expect(seen).toStrictEqual(['still here']);
+  expect([...commands, ...notices]).toStrictEqual([]);
+});
+
+test('CA-9 CA-59 CA-60 an outage of many attempts is reported once when it begins and once when it is over', async () => {
+  const { proxy, redis, commands } = await behindProxy();
+  let attempts = 0;
+  redis.on('reconnecting', () => (attempts += 1));
+  await redis.connect();
+
+  proxy.cut();
+  await until(() => attempts >= 4);
+  const during = [...commands];
+  proxy.mend();
+  await until(() => commands.includes('restored'));
+
+  expect(during).toStrictEqual(['lost']);
+  expect(commands).toStrictEqual(['lost', 'restored']);
+});
+
+test('CA-9 CA-59 a refused login is reported as rejected, once', async () => {
+  const wrong = new URL(url);
+  wrong.password = 'not-it';
+  const { redis, commands } = await behindProxy(wrong.href);
+  let attempts = 0;
+  redis.on('reconnecting', () => (attempts += 1));
+
+  redis.connect().catch(() => undefined);
+  await until(() => attempts >= 3);
+
+  expect(commands).toStrictEqual(['rejected']);
+});
+
+test('CA-47 CA-18 a client ended while Redis is silent is not opened again', async () => {
+  const first = await behindProxy();
+  const second = await behindProxy();
+  await first.redis.connect();
+  first.proxy.silence();
+  await until(() => first.commands.includes('silent'));
+
+  first.redis.destroy();
+  // A later client sits out the same limit, so the ended one had its time to come back.
+  await second.redis.connect();
+  second.proxy.silence();
+  await until(() => second.commands.includes('silent'));
+  first.proxy.answer();
+
+  expect(first.redis.isOpen).toBe(false);
+  expect(first.commands).toStrictEqual(['silent']);
+});
+
+test('CA-47 a Redis that answers after the command deadline is slow, not silent', async () => {
+  const { proxy, redis, listening, commands, notices } = await behindProxy();
+  await redis.connect();
+  await listening.connect();
+  let lost = 0;
+  redis.on('end', () => (lost += 1));
+  redis.on('reconnecting', () => (lost += 1));
+
+  // Later than the 100 ms of a command, far inside the idle limit.
+  proxy.slow(150);
+  const before = proxy.replies();
+  // Sixteen late answers take more than twice the idle limit.
+  await until(() => proxy.replies() >= before + 16);
+
+  expect([...commands, ...notices]).toStrictEqual([]);
+  expect(lost).toBe(0);
 });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import type { RedisReport } from '@offscreen/cache';
 import { StoryNoticesClient } from './story-notices.client.js';
 
 const CACHE = 'redis://cache@redis.test';
@@ -12,15 +13,15 @@ function notices(
 ) {
   const logged: string[] = [];
   const done: string[] = [];
-  const errors = new Map<string, () => void>();
+  const reports = new Map<string, (word: RedisReport) => void>();
   const answer = () =>
     failing ? Promise.reject(new Error('secret')) : Promise.resolve(1);
   const client = new StoryNoticesClient(
     config,
     (message) => logged.push(message),
-    (url, onError) => {
-      errors.set(url, () => {
-        onError();
+    (url, report) => {
+      reports.set(url, (word) => {
+        report(word);
       });
       return {
         connect: () => {
@@ -37,7 +38,7 @@ function notices(
       };
     },
   );
-  return { client, logged, done, errors };
+  return { client, logged, done, reports };
 }
 
 test('WRK-52: the cache and the previews each connect as their own user, and both are closed', () => {
@@ -76,18 +77,26 @@ test('SP-180: a hint is content-free on the story’s channel of the cache', asy
   assert.equal(client.previews, undefined);
 });
 
-test('WRK-31 WRK-36 SP-180: a Redis that fails is a fixed diagnostic and fails nothing', async () => {
-  const { client, logged, errors } = notices(
+test('WRK-31 SP-180: a Redis that fails fails nothing', async () => {
+  const { client, logged } = notices(
     { REDIS_URL: CACHE, PREVIEW_REDIS_URL: PREVIEWS },
     true,
   );
   await client.publishHint('story-1');
+  assert.deepEqual(logged, ['story notice not sent']);
+});
+
+test('WRK-89: each report of a connection is one record that names the connection and the word', () => {
+  const { logged, reports } = notices({
+    REDIS_URL: CACHE,
+    PREVIEW_REDIS_URL: PREVIEWS,
+  });
+  reports.get(CACHE)?.('lost');
+  reports.get(PREVIEWS)?.('rejected');
+  reports.get(CACHE)?.('restored');
   assert.deepEqual(logged, [
-    'redis connection error',
-    'redis connection error',
-    'story notice not sent',
+    'redis commands connection lost',
+    'redis previews connection rejected',
+    'redis commands connection restored',
   ]);
-  errors.get(CACHE)?.();
-  errors.get(PREVIEWS)?.();
-  assert.deepEqual(logged.slice(3), ['redis error', 'redis error']);
 });

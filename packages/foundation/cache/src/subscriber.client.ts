@@ -1,4 +1,6 @@
 import type { RedisClient } from './command.client.js';
+import { ConnectionReport } from './connection-report.state.js';
+import type { RedisReport } from './connection-report.state.js';
 import type {
   PatternListener,
   RedisSubscriber,
@@ -22,20 +24,10 @@ export class SubscriberClient implements RedisSubscriber {
   }>();
   private connected = false;
 
-  constructor(client: RedisClient, report: () => undefined) {
-    // A quiet subscription is healthy (CA-16).
-    const { socketTimeout: _ignored, ...socket } = client.options.socket ?? {};
-    this.connection = client.duplicate({
-      commandOptions: {},
-      socket,
-    });
-    this.connection.on('error', () => {
-      try {
-        report();
-      } catch {
-        // A failing reporter must never escape into the SDK event loop.
-      }
-    });
+  constructor(client: RedisClient, report: (word: RedisReport) => undefined) {
+    // The socket's idle limit stays: the pings of a quiet channel are answered (CA-16, CA-47).
+    this.connection = client.duplicate({ commandOptions: {} });
+    new ConnectionReport(report).follow(this.connection);
     // The SDK resubscribes itself before `ready`; the first `ready` is the initial connection.
     this.connection.on('ready', () => {
       this.restore();
@@ -89,12 +81,17 @@ export class SubscriberClient implements RedisSubscriber {
       throw new Error('Redis subscriber is not connected');
     }
     const subscription = { listener };
+    let released = false;
     const on: Deliver = (message, channel) => {
-      this.deliver(listener, message, channel);
+      // A release that fails leaves the SDK's subscription, which it restores (CA-14).
+      if (!released) {
+        this.deliver(listener, message, channel);
+      }
     };
     await wire.open(on);
     this.subscriptions.add(subscription);
     return async () => {
+      released = true;
       this.subscriptions.delete(subscription);
       await wire.close(on);
     };
