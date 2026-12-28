@@ -79,10 +79,14 @@ type Started = Readonly<{
   output: () => string;
 }>;
 
-/** The release entry as a process that listens. */
+/** The release entry as a process that has written `reported`: by default, that it listens. */
 async function startProcess(
   env: Record<string, string> = {},
-  { node = [], args = [] }: { node?: string[]; args?: string[] } = {},
+  {
+    node = [],
+    args = [],
+    reported = 'api listening',
+  }: { node?: string[]; args?: string[]; reported?: string } = {},
 ): Promise<Started> {
   const port = String(await freePort());
   const child = spawn(process.execPath, [...node, MAIN, ...args], {
@@ -107,7 +111,7 @@ async function startProcess(
       assert.ok(more, `ended without "${text}": ${output}`);
     }
   };
-  await wrote('api listening');
+  await wrote(reported);
   return {
     url: `http://127.0.0.1:${port}`,
     child,
@@ -308,19 +312,15 @@ describe('with story settings and a Redis that never answers', () => {
   test('API-96 a start that fails still exits', async () => {
     const taken = createServer();
     const port = String(await listening(taken));
-    const child = spawn(process.execPath, [MAIN], {
-      env: { ...API_ENV, ...env, API_PORT: port, OTEL_SDK_DISABLED: 'true' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let output = '';
-    child.stdout.on('data', (chunk) => (output += String(chunk)));
-    const ended = once(child, 'close');
+    const { child, ended, output } = await startProcess(
+      { ...env, API_PORT: port },
+      { reported: 'api startup failed' },
+    );
 
     const result = await endedInTime(ended);
     child.kill('SIGKILL');
     taken.close();
 
-    assert.match(output, /api startup failed/);
-    assert.deepEqual(result, [1, null], output);
+    assert.deepEqual(result, [1, null], output());
   });
 });
