@@ -43,6 +43,15 @@ export interface OpenCallsInput extends OpenCall {
 
 type Body<T> = (tx: Tx, fin: FinanceLock) => Promise<T>;
 
+type Tried<T> =
+  | { readonly committed: true; readonly value: T }
+  | {
+      readonly committed: false;
+      readonly failure: string | undefined;
+      readonly repeatable: boolean;
+      readonly cause: unknown;
+    };
+
 type Reservation =
   | { readonly kind: 'reserved'; readonly usageAttemptId: string }
   | ModelCallResult;
@@ -281,9 +290,8 @@ export class CallBudgetService {
   }
 
   /**
-   * The committed value, tried again for as long as `repeat` allows while another try can succeed
-   * (MEX-109, MEX-110, MEX-210). No transaction is open between two tries (MEX-213). The body must
-   * read what is stored before it writes, because an earlier try may have committed.
+   * The committed value, tried again while `repeat` allows and a try can succeed (MEX-109, MEX-210),
+   * with no transaction open in between (MEX-213). The body reads before it writes (MEX-110).
    */
   async commitRepeating<T>(
     what: string,
@@ -297,45 +305,57 @@ export class CallBudgetService {
   ): Promise<T> {
     let failure: string | undefined;
     for (let tries = 1; ; tries += 1) {
-      let thrown: unknown;
-      const watched: Body<T> = async (tx, fin) => {
-        try {
-          return await body(tx, fin);
-        } catch (error) {
-          thrown = error;
-          throw error;
-        }
-      };
-      let result: FinanceResult<T>;
-      try {
-        result = await this.transaction(watched);
-      } catch (error) {
-        failure = toFailureKind(undefined, error);
-        if (isRepeatableError(error) && (await repeat.waitForNextTry())) {
-          continue;
-        }
-        // Anything but a database failure is a defect, and goes on as it is.
-        if (failure === undefined) {
-          throw error;
-        }
-        ended(tries, failure, false);
-        throw new ModelCallUnacknowledged(what, error);
-      }
-      if (result.kind === 'committed') {
+      const tried = await this.tryCommit(body);
+      if (tried.committed) {
         if (tries > 1) {
           ended(tries, failure, true);
         }
-        return result.value;
+        return tried.value;
       }
-      failure = toFailureKind(result, thrown);
-      if (
-        !isRepeatableResult(result, thrown) ||
-        !(await repeat.waitForNextTry())
-      ) {
-        ended(tries, failure, false);
-        throw new ModelCallUnacknowledged(what, thrown);
+      failure = tried.failure;
+      if (tried.repeatable && (await repeat.waitForNextTry())) {
+        continue;
       }
+      // Anything but a database failure is a defect, and goes on as it is.
+      if (failure === undefined) {
+        throw tried.cause;
+      }
+      ended(tries, failure, false);
+      throw new ModelCallUnacknowledged(what, tried.cause);
     }
+  }
+
+  /** One try of `commitRepeating`: its value, or its failure and whether that may pass. */
+  private async tryCommit<T>(body: Body<T>): Promise<Tried<T>> {
+    let thrown: unknown;
+    const watched: Body<T> = async (tx, fin) => {
+      try {
+        return await body(tx, fin);
+      } catch (error) {
+        thrown = error;
+        throw error;
+      }
+    };
+    let result: FinanceResult<T>;
+    try {
+      result = await this.transaction(watched);
+    } catch (error) {
+      return {
+        committed: false,
+        failure: toFailureKind(undefined, error),
+        repeatable: isRepeatableError(error),
+        cause: error,
+      };
+    }
+    if (result.kind === 'committed') {
+      return { committed: true, value: result.value };
+    }
+    return {
+      committed: false,
+      failure: toFailureKind(result, thrown),
+      repeatable: isRepeatableResult(result, thrown),
+      cause: thrown,
+    };
   }
 
   /**
