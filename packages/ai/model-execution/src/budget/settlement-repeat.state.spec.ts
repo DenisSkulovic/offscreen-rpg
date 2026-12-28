@@ -31,6 +31,18 @@ async function triesOf(repeat: SettlementRepeatState): Promise<number[]> {
   }
 }
 
+/** What the next `times` asks answer, none of them waiting. */
+async function allowed(
+  repeat: SettlementRepeatState,
+  times: number,
+): Promise<boolean[]> {
+  const answers: boolean[] = [];
+  for (let asked = 0; asked < times; asked += 1) {
+    answers.push(await repeat.waitForNextTry());
+  }
+  return answers;
+}
+
 describe('the tries of a settlement', () => {
   it('MEX-211 MEX-212 the waits grow to 5 s and the last try is made as the 45 s end', async () => {
     assert.deepEqual(
@@ -46,22 +58,26 @@ describe('the tries of a settlement', () => {
     assert.deepEqual(await triesOf(repeatOf(0)), [500, 1_500, 3_500, 5_000]);
   });
 
-  it('MEX-214 an abort ends the wait at once, and one last try follows', async () => {
+  it('MEX-214 an abort ends the wait at once, and the tries up to five follow without one', async () => {
     const abort = new AbortController();
     const repeat = repeatOf(600_000, abort.signal);
     const waiting = repeat.waitForNextTry();
     abort.abort();
     assert.equal(await waiting, true);
+    assert.deepEqual(await allowed(repeat, 4), [true, true, true, false]);
     assert.equal(Date.now(), 0);
-    assert.equal(await repeat.waitForNextTry(), false);
+    assert.equal(vi.getTimerCount(), 0);
   });
 
-  it('MEX-214 with the signal aborted before, one try follows without a wait', async () => {
+  it('MEX-214 an abort after many tries is followed by one more', async () => {
     const abort = new AbortController();
-    abort.abort();
     const repeat = repeatOf(600_000, abort.signal);
-    assert.equal(await repeat.waitForNextTry(), true);
-    assert.equal(await repeat.waitForNextTry(), false);
-    assert.equal(vi.getTimerCount(), 0);
+    for (let waited = 0; waited < 6; waited += 1) {
+      const next = repeat.waitForNextTry();
+      await vi.advanceTimersToNextTimerAsync();
+      await next;
+    }
+    abort.abort();
+    assert.deepEqual(await allowed(repeat, 2), [true, false]);
   });
 });

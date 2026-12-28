@@ -1081,7 +1081,7 @@ describe('a settlement that meets a short disturbance', () => {
     assert.deepEqual(waits, ['rollback']);
   });
 
-  it('MEX-214 with the call aborted, one last try follows at once', async () => {
+  it('MEX-214 with the call aborted, five tries follow one another without a wait', async () => {
     const abort = new AbortController();
     const { tries, run } = await disturbed({
       signal: abort.signal,
@@ -1092,7 +1092,7 @@ describe('a settlement that meets a short disturbance', () => {
       times: Infinity,
     });
     await assert.rejects(run(), /no connection/);
-    assert.deepEqual(tries, [0, 0]);
+    assert.deepEqual(tries, [0, 0, 0, 0, 0]);
   });
 
   it('MEX-110 a result this settlement already stored is answered and not stored again', async () => {
