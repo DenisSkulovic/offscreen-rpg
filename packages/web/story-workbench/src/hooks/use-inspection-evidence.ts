@@ -36,11 +36,18 @@ export function useInspectionEvidence({
     ownerTag,
     attempt: running,
   });
+  // The query counts failed reads for good, so what had failed by the last success is left out.
+  const [forgotten, setForgotten] = useState(0);
   const steps = useQuery({
     ...stepsOptions(ownerTag, storyId),
     refetchInterval: ({ state }) =>
-      !live && pollInterval(state.data, state.errorUpdateCount),
+      !live && pollInterval(state.data, state.errorUpdateCount - forgotten),
   });
+  // The count is lower than what is forgotten once the stream's loss has reset the query.
+  const failed = steps.errorUpdateCount;
+  if (failed !== forgotten && (steps.isSuccess || failed < forgotten)) {
+    setForgotten(failed);
+  }
   // A failed re-read may mean the grant changed: show nothing until one succeeds.
   const attempts = steps.isSuccess ? listAttempts(steps.data) : [];
   const chosen = chosenAttempt(attempts, attempt);
