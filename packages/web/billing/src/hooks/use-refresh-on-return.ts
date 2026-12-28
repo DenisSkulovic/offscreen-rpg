@@ -9,7 +9,8 @@ type ReturnStatus = 'none' | 'idle' | 'pending' | 'success' | 'error';
 
 /**
  * After the payment pages, asks the server once to confirm with the payment service; the return
- * itself proves nothing (BLW-5). The answer replaces the membership read before.
+ * itself proves nothing (BLW-5). The answer replaces the membership read before; one that the
+ * payment service did not confirm ends in `error`, as no answer does (BLW-29).
  */
 export function useRefreshOnReturn(
   ownerTag: string,
@@ -17,7 +18,7 @@ export function useRefreshOnReturn(
 ): ReturnStatus {
   const client = useQueryClient();
   const sentRef = useRef(false);
-  const { mutate, status } = useMutation({
+  const { mutate, status, data } = useMutation({
     mutationFn: (_: null, { meta }) =>
       confirmMembership({ ownerTag, signal: meta?.scope }),
     onSuccess: async (view) => {
@@ -35,5 +36,9 @@ export function useRefreshOnReturn(
     }
   }, [returned, mutate]);
 
-  return returned ? status : 'none';
+  if (!returned) {
+    return 'none';
+  }
+  // Held here, not read from the membership: a later read would take the word back.
+  return data?.unconfirmed ? 'error' : status;
 }

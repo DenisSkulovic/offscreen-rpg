@@ -37,6 +37,18 @@ export class SkillRepository {
     return row?.version ?? 0;
   }
 
+  /** The names of the stored versions among `ids`; no read for none. */
+  async listNames(tx: Tx, ids: readonly string[]): Promise<string[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await tx
+      .select({ name: skillVersion.name })
+      .from(skillVersion)
+      .where(inArray(skillVersion.id, [...ids]));
+    return rows.map((row) => row.name);
+  }
+
   async insertVersion(
     tx: Tx,
     row: typeof skillVersion.$inferInsert,

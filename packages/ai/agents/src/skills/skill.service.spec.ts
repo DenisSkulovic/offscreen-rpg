@@ -7,11 +7,11 @@ import {
   memorySource,
   skillMd,
 } from '../../test/fixtures/skills/memory-source.js';
-import { skillBlob } from '../db/tables/index.js';
-import { SkillPublishingService } from './skill-publishing.service.js';
+import { skillBlob, skillVersion } from '../db/tables/index.js';
 import { SkillRepository } from './skill.repository.js';
+import { SkillService } from './skill.service.js';
 
-const service = new SkillPublishingService(new SkillRepository());
+const service = new SkillService(new SkillRepository());
 const bundle = (extra: Record<string, string> = {}, name = 'pacing') => ({
   [`${name}/SKILL.md`]: skillMd(name),
   [`${name}/references/beats.md`]: '# Beats\nOne beat per scene.\n',
@@ -48,7 +48,7 @@ const storedBlobs = (
   ),
 });
 
-test('STL-30 same input gives the same digest and tree, independent of read order and time', async () => {
+test('AGT-190 same input gives the same digest and tree, independent of read order and time', async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: 0 });
   onTestFinished(() => {
     vi.useRealTimers();
@@ -74,7 +74,21 @@ test('STL-30 same input gives the same digest and tree, independent of read orde
   assert.notEqual(changed.digest, a.digest);
 });
 
-test('STL-30 the pinned tree reads back exact bytes through a blob store, and nothing else', async () => {
+// The identity of what is already stored: the digest holds the file types that Mastra detects.
+test('AGT-190 a skill of several files keeps the digest it has always had', async () => {
+  const skill = await prepared(
+    bundle({
+      'pacing/assets/notes.txt': 'Plain notes: é 😀\n',
+      'pacing/assets/data/beats.json': '{"beats": 1}\n',
+    }),
+  );
+  assert.equal(
+    skill.digest,
+    '06f6e0a8d04e3a116ba3432786cf488778b17ba8f7a53ed3604214aa291a3a66',
+  );
+});
+
+test('AGT-190 the pinned tree reads back exact bytes through a blob store, and nothing else', async () => {
   const skill = await prepared(bundle());
   const blobs = new InMemoryBlobStore();
   await blobs.putMany(skill.blobs);
@@ -91,7 +105,7 @@ test('STL-30 the pinned tree reads back exact bytes through a blob store, and no
   );
 });
 
-test('STL-30 STL-32 STL-44 a new skill version takes the next number of its name, and none is recorded over altered stored bytes', async () => {
+test('AGT-190 AGT-192 AGT-191 a new skill version takes the next number of its name, and none is recorded over altered stored bytes', async () => {
   const skill = await prepared(bundle());
   const persist = (alter: (content: string) => string, recorded: boolean) => {
     const script = scriptedDatabase([
@@ -134,7 +148,7 @@ test('STL-30 STL-32 STL-44 a new skill version takes the next number of its name
   assert.equal(refused.script.statements.at(-1)?.text, 'rollback');
 });
 
-test('STL-30 an identical version is returned as it is, with nothing written', async () => {
+test('AGT-190 an identical version is returned as it is, with nothing written', async () => {
   const skill = await prepared(bundle());
   const { db } = scriptedDatabase([
     {
@@ -167,7 +181,7 @@ test('STL-30 an identical version is returned as it is, with nothing written', a
   });
 });
 
-test('STL-44 reusing a stored version refuses a tree its digest does not name, before any blob is read', async () => {
+test('AGT-191 reusing a stored version refuses a tree its digest does not name, before any blob is read', async () => {
   const skill = await prepared(bundle());
   const existing = {
     id: 'v',
@@ -202,7 +216,7 @@ test('STL-44 reusing a stored version refuses a tree its digest does not name, b
   });
 });
 
-test('STL-44 a prepared skill that is not intact is refused before any query', async () => {
+test('AGT-191 a prepared skill that is not intact is refused before any query', async () => {
   const skill = await prepared(bundle());
   const { db, statements } = scriptedDatabase();
   assert.deepEqual(
@@ -212,7 +226,7 @@ test('STL-44 a prepared skill that is not intact is refused before any query', a
   assert.deepEqual(statements, []);
 });
 
-test('STL-30 a database failure is thrown, not turned into a refusal', async () => {
+test('AGT-190 a database failure is thrown, not turned into a refusal', async () => {
   const skill = await prepared(bundle());
   const lost = new Error('connection lost');
   const { db } = scriptedDatabase([
@@ -224,7 +238,7 @@ test('STL-30 a database failure is thrown, not turned into a refusal', async () 
   );
 });
 
-test('STL-30 STL-44 publishing prepares and then persists, and stores nothing of a refused skill', async () => {
+test('AGT-190 AGT-191 publishing prepares and then persists, and stores nothing of a refused skill', async () => {
   const skill = await prepared(bundle());
   const { db } = scriptedDatabase([
     { statement: 'pg_advisory_xact_lock' },
@@ -244,7 +258,7 @@ test('STL-30 STL-44 publishing prepares and then persists, and stores nothing of
   assert.deepEqual(none.statements, []);
 });
 
-test('STL-44 a script file is refused', async () => {
+test('AGT-191 a script file is refused', async () => {
   const result = await refusal(
     bundle({ 'pacing/scripts/run.sh': 'echo hi\n' }),
   );
@@ -259,7 +273,7 @@ test('STL-44 a script file is refused', async () => {
   assert.ok(['binary-file', 'script-or-unsupported-file'].includes(png.code));
 });
 
-test('STL-85 an oversize file, an oversize bundle and too many files are refused', async () => {
+test('AGT-197 an oversize file, an oversize bundle and too many files are refused', async () => {
   const big = 'x'.repeat(32 * 1024 + 1);
   assert.equal(
     (await refusal(bundle({ 'pacing/references/big.md': big }))).code,
@@ -281,7 +295,7 @@ test('STL-85 an oversize file, an oversize bundle and too many files are refused
   assert.equal((await refusal(bundle(heavy))).code, 'bundle-too-large');
 });
 
-test('STL-44 a missing SKILL.md and a bad name are refused', async () => {
+test('AGT-191 a missing SKILL.md and a bad name are refused', async () => {
   assert.equal(
     (await refusal({ 'pacing/references/a.md': 'x\n' })).code,
     'missing-skill-md',
@@ -293,7 +307,7 @@ test('STL-44 a missing SKILL.md and a bad name are refused', async () => {
   );
 });
 
-test('STL-44 a skill whose files cannot be read is refused as unreadable, not as missing', async () => {
+test('AGT-191 a skill whose files cannot be read is refused as unreadable, not as missing', async () => {
   const source = {
     ...memorySource(bundle()),
     readFile: () => Promise.reject(new Error('EACCES')),
@@ -304,7 +318,7 @@ test('STL-44 a skill whose files cannot be read is refused as unreadable, not as
   });
 });
 
-test('STL-44 a path the profile refuses is named in the refusal', async () => {
+test('AGT-191 a path the profile refuses is named in the refusal', async () => {
   for (const path of [
     `references/${'a'.repeat(250)}.md`,
     'references/a/b/c/d.md',
@@ -319,7 +333,7 @@ test('STL-44 a path the profile refuses is named in the refusal', async () => {
   }
 });
 
-test('STL-44 STL-85 SKILL.md over 64 KiB and a blank or over-long description are refused', async () => {
+test('AGT-191 AGT-197 SKILL.md over 64 KiB and a blank or over-long description are refused', async () => {
   const big = await refusal({
     'pacing/SKILL.md': skillMd('pacing', 'x'.repeat(64 * 1024)),
   });
@@ -331,3 +345,85 @@ test('STL-44 STL-85 SKILL.md over 64 KiB and a blank or over-long description ar
     assert.equal(result.code, 'invalid-description');
   }
 });
+
+const version = (name: string, ident: string) =>
+  storedRow(skillVersion, {
+    id: ident,
+    name,
+    tree: { entries: {} },
+    created_at: '2026-12-09 10:00:00+00',
+  });
+
+test('AGT-193 opening refuses a missing version and two versions of one skill name', async () => {
+  const open = (names: readonly string[], ids: readonly string[]) =>
+    service.openSkills(
+      scriptedDatabase([
+        {
+          statement: 'from "skill_version"',
+          answer: storedRows(names.map((name, i) => version(name, String(i)))),
+        },
+      ]).db,
+      ids,
+    );
+  await assert.rejects(open([], ['a']), /skill version missing/);
+  await assert.rejects(
+    open(['craft', 'craft'], ['a', 'b']),
+    /share one skill name/,
+  );
+});
+
+test('AGT-193 opening holds exactly the versions asked for, by name, each asked once', async () => {
+  const { db } = scriptedDatabase([
+    {
+      statement: 'from "skill_version"',
+      values: ['b', 'a'],
+      answer: ({ text, values }) => {
+        assert.equal(values.length, 2);
+        return storedRows([version('voice', 'b'), version('beats', 'a')])({
+          text,
+          values,
+        });
+      },
+    },
+  ]);
+  const source = await service.openSkills(db, ['b', 'a', 'b']);
+  assert.deepEqual(
+    (await source.readdir('/')).map((entry) => entry.name),
+    ['beats', 'voice'],
+  );
+});
+
+test('AGT-194 the names of the stored versions among those asked about, one for each', async () => {
+  const { db } = scriptedDatabase([
+    {
+      statement: 'from "skill_version"',
+      values: ['a', 'b', 'gone'],
+      answer: [{ name: 'pacing' }, { name: 'pacing' }],
+    },
+  ]);
+  await db.transaction(async (tx) => {
+    assert.deepEqual(await service.listNames(tx, ['a', 'b', 'gone']), [
+      'pacing',
+      'pacing',
+    ]);
+  });
+});
+
+test('AGT-194 no version asks the database nothing', async () => {
+  const { db, queries } = scriptedDatabase();
+  await db.transaction(async (tx) => {
+    assert.deepEqual(await service.listNames(tx, []), []);
+  });
+  assert.deepEqual(queries(), []);
+});
+
+// (not built)
+test.todo('AGT-195 a stored version gives its name, description and files');
+
+// (not built)
+test.todo('AGT-196 what has to go is erased from every version that holds it');
+
+// (not built)
+test.todo(
+  'AGT-198 a stored file that does not match its digest is not passed on',
+);

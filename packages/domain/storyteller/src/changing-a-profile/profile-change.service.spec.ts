@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
+import { createSkillService } from '@offscreen/agents/skills';
 import {
   scriptedDatabase,
   storedRow,
@@ -38,6 +39,7 @@ const changes = new ProfileChangeService(
   new ProfileRepository(),
   new RevisionRepository(),
   new ReceiptRepository(),
+  createSkillService(),
 );
 const scope = { actorId: 'alice', profileId, requestKey: 'k' };
 const content = profileContentSchema.parse({

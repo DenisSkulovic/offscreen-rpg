@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 /**
  * Deterministic JSON: object keys sorted, `undefined` members dropped, only
- * safe integers as numbers. Used for request digests and skill tree identity.
+ * safe integers as numbers. Used for request and release digests.
  * Built as text so integer-like keys keep their sorted order.
  */
 export function canonicalJson(value: unknown): string {
