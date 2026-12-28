@@ -279,7 +279,7 @@ The store is the authority for scopes and stored texts. The schema is [`src/stor
 ## Bounds
 
 - **TV-20** **Limit:** a text is at most `MAX_TEXT_BYTES`, 8 MiB of UTF-8, on encoding and on decoding.
-  It is at least the largest text a consumer stores: a document body ([DC-84](../../platform/document-collections/REQUIREMENTS.md#bounds)) and a working file in [Story Play](../../domain/story-play/REQUIREMENTS.md#bounds), both 8 MiB. (for TV-P7)
+  It is at least the largest text a consumer stores or still holds: a document body stored when more was admitted ([DC-170](../../platform/document-collections/REQUIREMENTS.md#bounds)), 8 MiB. (for TV-P7)
 - **TV-21** **Limit:** decoding never uses a window larger than 128 MiB (2^27).
   A frame that requires more fails as corrupt instead of allocating. (for TV-P7)
 - **TV-42** **Limit:** `readTexts` reads at most 33 rows per chain. (for TV-P7)

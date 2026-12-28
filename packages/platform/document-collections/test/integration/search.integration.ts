@@ -140,9 +140,25 @@ describe('content search', () => {
   });
 
   test('DC-50 every word of a body too large for one search vector is found', async () => {
-    // PostgreSQL refuses a vector over 1 MiB; these 200,000 distinct words need more.
-    const words = Array.from({ length: 200_000 }, (_, i) => `w${String(i)}x`);
-    const { id, ref } = await editionOf({ 'big.md': words.join(' ') });
+    // As many hyphenated words of distinct halves as a written body holds (DC-84). PostgreSQL keeps
+    // the whole word and each half, so the vector outgrows the text threefold.
+    const half = (letter: number, i: number) =>
+      (letter * 36 ** 3 + i).toString(36);
+    const words = Array.from(
+      { length: 52_428 },
+      (_, i) => `${half(10, i)}-${half(20, i)}`,
+    );
+    const body = words.join(' ');
+    // PostgreSQL refuses a vector over 1 MiB, and one of the whole body would be larger.
+    await assert.rejects(
+      store.rows(sql`
+        SELECT
+          to_tsvector('simple', ${body})
+      `),
+      // 54000: a limit of PostgreSQL itself is exceeded.
+      (error: Error) => String(error.cause).includes('database error 54000'),
+    );
+    const { id, ref } = await editionOf({ 'big.md': body });
     const [indexed] = await store.rows<{ n: number }>(sql`
       SELECT
         count(DISTINCT word)::int n
@@ -152,7 +168,7 @@ describe('content search', () => {
       WHERE
         collection_id = ${id}
     `);
-    assert.equal(must(indexed).n, words.length);
+    assert.equal(must(indexed).n, words.length * 3);
     assert.deepEqual(await found(ref, must(words.at(-1))), ['big.md']);
   });
 

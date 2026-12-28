@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { MAX_TEXT_BYTES } from '@offscreen/text-versioning';
-import { MAX_BODY_BYTES } from '../db/index.js';
+import { MAX_STORED_BODY_BYTES } from '../db/search.table.js';
 import { chunkBounds, chunkTexts, prepareBody } from './body.rules.js';
 
 test('DC-19 DC-67 a body keeps its BOM, CRLF and final newline, its size is in UTF-8 bytes', () => {
@@ -27,13 +27,13 @@ test.each([
   { name: 'with a lone surrogate', text: 'ok\ud800', reason: 'ill_formed' },
   { name: 'with NUL', text: 'a\0b', reason: 'nul' },
   {
-    name: 'over 8 MiB',
-    text: 'a'.repeat(8_388_609),
+    name: 'over 512 KiB',
+    text: 'a'.repeat(524_289),
     reason: 'too_large',
   },
   {
-    name: 'over 8 MiB in bytes alone',
-    text: '世'.repeat(2_796_203),
+    name: 'over 512 KiB in bytes alone',
+    text: '世'.repeat(174_763),
     reason: 'too_large',
   },
 ])(
@@ -43,15 +43,15 @@ test.each([
   },
 );
 
-test('DC-84 a body of exactly 8 MiB is admitted whole', () => {
-  const checked = prepareBody('a'.repeat(8_388_608));
+test('DC-84 a body of exactly 512 KiB is admitted whole', () => {
+  const checked = prepareBody('a'.repeat(524_288));
 
   expect.assert(checked.kind === 'ok');
-  expect(checked.body.text.length).toBe(8_388_608);
+  expect(checked.body.text.length).toBe(524_288);
 });
 
-test('DC-84 TV-20 the text store accepts every body that a collection admits', () => {
-  expect(MAX_BODY_BYTES).toBeLessThanOrEqual(MAX_TEXT_BYTES);
+test('DC-170 TV-20 the text store holds every body that may stand stored', () => {
+  expect(MAX_TEXT_BYTES).toBeGreaterThanOrEqual(MAX_STORED_BODY_BYTES);
 });
 
 test.each([

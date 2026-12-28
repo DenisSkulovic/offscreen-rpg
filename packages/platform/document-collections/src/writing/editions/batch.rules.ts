@@ -1,7 +1,6 @@
 import { toInvalidInput } from '../../operations/invalid-input.mapper.js';
 import { prepareBody } from '../../texts/body.rules.js';
 import type { PreparedBody } from '../../texts/body.rules.js';
-import { MAX_BODY_BYTES } from '../../db/index.js';
 import { batchSchema } from './changes.schema.js';
 import type { BatchInput, ChangeInput } from './changes.schema.js';
 import type { PreparedChange, PrepareResult } from './changes.types.js';
@@ -16,7 +15,8 @@ interface CheckedChange {
 /** Capacity starting points, enforced before any effect; not product quotas. */
 export const MAX_BATCH_CHANGES = 256;
 
-export const MAX_BATCH_BYTES = MAX_BODY_BYTES;
+/** DC-85: of all bodies together; not the limit of one (DC-84), since a batch holds many. */
+export const MAX_BATCH_BYTES = 8 * 1024 * 1024;
 
 /**
  * Pure validation outside the transaction: shape, path envelope, one change per

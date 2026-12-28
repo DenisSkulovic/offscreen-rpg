@@ -84,6 +84,7 @@ None: the package reads no setting; the API's address arrives with the call of `
   It offers the latest passage where one can exist, and no retry, which could not succeed. (for LW-P4)
 - **LW-24** If showing a document's text breaks, the region says that this version cannot be shown, and the rest of the archive stays usable, other versions included.
   The defect is reported once to the browser ([DS-55](../design-system/REQUIREMENTS.md)), where [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51) hears of it. (for LW-P4)
+- **LW-37** A document as large as may be written ([DC-84](../../platform/document-collections/REQUIREMENTS.md#bounds)) is opened whole, whatever characters it holds. (for LW-P1)
 - **LW-15** A response for an earlier selection never replaces what is shown for the current one. (for LW-P1)
 - **LW-16** The passages and the documents are read a page at a time, since [no read is unbounded](../../../docs/system/performance-and-capacity.md#invariants), and each further page when the reader asks for it.
   Without a way to ask, what lies beyond the first page could not be reached. (for LW-P1)
