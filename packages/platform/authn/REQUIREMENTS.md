@@ -113,7 +113,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-8** If a start request carries scopes, authorization parameters, a login hint, an ID token or additional data, it is refused with 400 `SIGN_IN_PARAMETER_REFUSED`.
   No OAuth state is stored and GitHub is not contacted.
   Without it, a caller could make us ask GitHub for more rights than we need. (for AN-P6)
-- **AN-9** If the callback, new-user or error URL of a start request is not, once resolved, an address on the trusted origin whose path begins with a single `/`, or cannot be matched against that origin, the request is refused with 403.
+- **AN-9** If a redirect URL of a start request does not resolve to a path on the trusted origin that begins with a single `/`, the request is refused with 403.
   No OAuth state is stored.
   Without it, a sign-in could end on the page of a stranger that looks like ours. (for AN-P1, AN-P3)
 - **AN-66** If the callback, new-user or error URL of a start request passes AN-9 and cannot be sent as a `Location` header, the request is refused with 400 `INVALID_REDIRECT_URL`.
