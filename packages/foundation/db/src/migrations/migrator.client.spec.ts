@@ -2,7 +2,12 @@ import type { Client } from 'pg';
 import { expect, test } from 'vitest';
 
 import { must } from '../../test/fixtures/must.js';
-import { spyOnConnect, spyOnEnd } from '../../test/fixtures/pg-calls.js';
+import {
+  spyOnConnect,
+  spyOnEnd,
+  spyOnFailingQuery,
+} from '../../test/fixtures/pg-calls.js';
+import { allOf, serverRefusal } from '../../test/fixtures/server-refusal.js';
 import { MigratorClient } from './migrator.client.js';
 
 const URL = 'postgresql://game_migrate:x@127.0.0.1:1/game';
@@ -131,3 +136,28 @@ test('DB-30 a connection error between queries does not crash the process', asyn
 
   await expect(run).resolves.toBeUndefined();
 });
+
+test.each([
+  ['raised by a migration itself', 'P0001', 'invalid input: "2 rows"'],
+  ['of the server', '23505', 'database error 23505'],
+])(
+  'DB-67 DB-82 a refusal %s keeps the message only where the migration wrote it, and never the detail',
+  async (_, code, message) => {
+    const { MigratorClient: migrator } = setup();
+    spyOnFailingQuery(serverRefusal('2 rows', code));
+
+    const run = migrator.onDedicatedConnection(URL, async (connection) => {
+      await connection.query(`
+        SELECT
+          1
+      `);
+    });
+
+    const failure: unknown = await run.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toHaveProperty('message', expect.stringContaining(message));
+    expect(allOf(failure)).not.toContain('Failing row');
+  },
+);

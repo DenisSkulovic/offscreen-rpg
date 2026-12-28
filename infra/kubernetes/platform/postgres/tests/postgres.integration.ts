@@ -1,9 +1,11 @@
 // Specification tests of the PostgreSQL platform: platform/postgres/REQUIREMENTS.md (PG).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import {
   DATABASE,
@@ -229,15 +231,101 @@ test('PG-21 no setting gives up what was confirmed for speed', () => {
   }
 });
 
-test.fails('PG-18 the server writes no line about a refused statement', () => {
-  const { parameters } = clusterOf().postgresql;
-  assert.ok(parameters.max_connections, 'the settings are read');
-  // The operator fixes the log to CSV, which holds the refused row whatever log_error_verbosity says.
-  assert.ok(
-    ['log', 'fatal', 'panic'].includes(parameters.log_min_messages ?? ''),
-    `log_min_messages is ${parameters.log_min_messages ?? 'the default, warning'}`,
+/** A value that the server's log may not hold. */
+const PRIVATE = 'private-words-424242';
+
+const docker = (...args: string[]) =>
+  spawnSync('docker', args, { encoding: 'utf8' });
+
+/** The log of a disposable server with `settings`, after it refused two statements that hold `PRIVATE`. */
+async function logOfRefusals(settings: readonly string[]) {
+  const name = `pg-log-${randomUUID()}`;
+  const started = docker(
+    'run',
+    '-d',
+    '--name',
+    name,
+    '--tmpfs',
+    '/var/lib/postgresql',
+    '-e',
+    'POSTGRES_PASSWORD=local-test-only',
+    'postgres:18.7-trixie',
+    ...settings.flatMap((setting) => ['-c', setting]),
   );
-});
+  assert.equal(started.status, 0, started.stderr);
+  try {
+    const psql = (statement: string) =>
+      docker(
+        'exec',
+        name,
+        'psql',
+        '-h',
+        '127.0.0.1',
+        '-U',
+        'postgres',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        statement,
+      );
+    // Over TCP: during its first start the server listens on its socket only.
+    await vi.waitFor(
+      () => {
+        assert.equal(
+          psql(`
+  SELECT
+    1
+`).status,
+          0,
+        );
+      },
+      {
+        timeout: 30_000,
+        interval: 200,
+      },
+    );
+    // A refused row, and a value of the wrong type.
+    for (const statement of [
+      `CREATE TABLE once (words text CHECK (words IS NULL)); INSERT INTO once VALUES ('${PRIVATE}')`,
+      `SELECT '${PRIVATE}'::int`,
+    ]) {
+      assert.match(psql(statement).stderr, /ERROR/);
+    }
+    const { stdout, stderr } = docker('logs', name);
+    return `${stdout}${stderr}`;
+  } finally {
+    docker('rm', '-f', '-v', name);
+  }
+}
+
+/** The settings that the release gives its server, and that the development file gives its own. */
+const releaseSettings = () =>
+  Object.entries(clusterOf().postgresql.parameters).map(
+    ([name, value]) => `${name}=${value}`,
+  );
+const developmentSettings = () =>
+  [
+    ...readFileSync(join(root, '../../compose.yaml'), 'utf8').matchAll(
+      /- -c\n\s+- (\S+)/g,
+    ),
+  ].map(([, setting = '']) => setting);
+
+test.each([
+  ['PG-18 the release', releaseSettings],
+  ['DEV-66 development', developmentSettings],
+])(
+  '%s server writes no line about a refused statement',
+  { timeout: 60_000 },
+  async (_, settingsOf) => {
+    const settings = settingsOf();
+    assert.ok(settings.length > 0, 'the settings are read');
+
+    const log = await logOfRefusals(settings);
+
+    assert.match(log, /database system is ready to accept connections/);
+    assert.doesNotMatch(log, new RegExp(PRIVATE));
+  },
+);
 
 test('PG-11 the release test runs a query as the runtime role', () => {
   const hooks = postgres().filter(
