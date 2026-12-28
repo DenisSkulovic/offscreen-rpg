@@ -203,10 +203,10 @@ Story Workbench is exactly these files ([what this section is](../../../.agents/
 
 ## Bounds
 
-| Policy value                                      | Value                                                                                                                            | Serves |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `POLL_RUNNING_MS`, `POLL_OTHER_MS`, `POLL_MAX_MS` | 2 s while an attempt runs, 15 s otherwise, doubled for each failure, at most 30 s, in [`poll-interval.ts`](src/poll-interval.ts) | SWB-9  |
-| `SILENCE_LIMIT_MS`                                | 30 s, longer than Story Play's heartbeat, in [`use-dev-events.ts`](src/hooks/use-dev-events.ts)                                  | SWB-8  |
+| Policy value                                      | Value                                                                                                                                                   | Serves |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `POLL_RUNNING_MS`, `POLL_OTHER_MS`, `POLL_MAX_MS` | 2 s while an attempt runs, 15 s otherwise, doubled for each failure since the last success, at most 30 s, in [`poll-interval.ts`](src/poll-interval.ts) | SWB-9  |
+| `SILENCE_LIMIT_MS`                                | 30 s, longer than Story Play's heartbeat, in [`use-dev-events.ts`](src/hooks/use-dev-events.ts)                                                         | SWB-8  |
 
 Every inspection read is an exception to the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20): it is never tried once more by itself and never becomes stale by time (SWB-43), and nothing of it stays cached (SWB-23).
 

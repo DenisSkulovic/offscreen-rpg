@@ -154,6 +154,21 @@ describe('ChoiceList', () => {
     expect(other).not.toHaveTextContent('received');
   });
 
+  it('SPW-86 an option is described by its risk and by the words that it was received', () => {
+    render(
+      <ChoiceList
+        view={view({ ...current, chosen: 0 })}
+        command={commandState()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Open the door' }),
+    ).toHaveAccessibleDescription('Your choice was received');
+    expect(
+      screen.getByRole('button', { name: 'Walk away' }),
+    ).toHaveAccessibleDescription('Costly');
+  });
+
   // Not built: a passage without options leaves an empty list and no way on.
   it.fails(
     'SPW-55 offers to read on where the passage offers no options',

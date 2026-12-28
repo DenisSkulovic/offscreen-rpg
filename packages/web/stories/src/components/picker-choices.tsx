@@ -8,7 +8,6 @@ import {
   DialogFooter,
   FirstRead,
   Loading,
-  ReadFailure,
   Skeleton,
 } from '@offscreen/design-system';
 
@@ -55,7 +54,11 @@ export function PickerChoices({
     return (
       <>
         <div className="flex min-h-0 flex-col gap-4">
-          {read.isError && <ReadFailure {...failure} />}
+          {(read.data === undefined || read.isError) && (
+            <FirstRead failed={read.isError} {...failure}>
+              {null}
+            </FirstRead>
+          )}
           <div className="grid min-h-0 grid-rows-[minmax(6rem,auto)_minmax(8rem,1fr)] gap-4 overflow-y-auto sm:h-[50dvh] sm:grid-cols-[14rem_minmax(0,1fr)] sm:grid-rows-1">
             <ItemList
               label={label}
