@@ -17,6 +17,7 @@ import {
   storyMember,
   storyReceipt,
 } from '../../src/db/stories.table.js';
+import { canonicalJson } from '../../src/receipts/identity.rules.js';
 
 export const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -88,18 +89,25 @@ export const unused = (action: string): ExpectedStatement => ({
   values: ['alice', action, 'k'],
 });
 
+/**
+ * The fingerprint of a request of alice, computed beside the code under test: SHA-256 of its canonical
+ * text, in `version` 2 as every release since has recorded it.
+ */
+export const digestOf = (action: string, input: object, version = 2) =>
+  createHash('sha256')
+    .update(canonicalJson({ v: version, action, actor: 'alice', input }))
+    .digest('hex');
+
 /** A receipt under alice's key `k`, of a result at revision 2 of the story. */
 export const receipt = (
   action: string,
-  intent: string,
-  digest = createHash('sha256').update(intent).digest('hex'),
+  digest: string,
   result: { story_id?: string | null; revision?: number | null } = {},
 ): ExpectedStatement => ({
   statement: 'from "story_receipt"',
   values: ['alice', action, 'k'],
   answer: storedRows([
     storedRow(storyReceipt, {
-      intent,
       digest,
       story_id: result.story_id === undefined ? storyId : result.story_id,
       result_configuration_revision:
@@ -107,7 +115,6 @@ export const receipt = (
     }),
   ]),
 });
-export const asV1 = (intent: string) => intent.replace(/"v":2}$/, '"v":1}');
 
 export const save = {
   storyId,

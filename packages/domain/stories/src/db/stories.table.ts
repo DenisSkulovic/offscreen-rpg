@@ -102,7 +102,14 @@ export const storyMember = pgTable(
     })
       .onDelete('restrict')
       .onUpdate('restrict'),
-    index('story_member_user_id_story_id_idx').on(t.userId, t.storyId),
+    // The order of a member's story list, behind the two values it is filtered on, so that a page
+    // reads only its own rows.
+    index('story_member_user_id_can_read_created_at_story_id_idx').on(
+      t.userId,
+      t.canRead,
+      t.createdAt,
+      t.storyId,
+    ),
     check(
       'story_member_user_id_check',
       sql`char_length(user_id) between 1 and 256`,
@@ -212,8 +219,9 @@ export const storyConfigurationReference = pgTable(
 
 /**
  * Idempotency receipt scoped by actor, action and client key (the same key under
- * another action is an independent operation). A replay with an identical intent
- * returns the stored result; a different intent is an operation conflict.
+ * another action is an independent operation). Of the request it holds the key and the
+ * fingerprint only, never its words. A replay with the same fingerprint returns the stored result;
+ * a different one is an operation conflict.
  * `story_id` is the result reference: required for save-configuration and
  * nullable otherwise at the schema level (a create receipt is written in the
  * same transaction as the story).
@@ -224,9 +232,7 @@ export const storyReceipt = pgTable(
     actorUserId: text('actor_user_id').notNull(),
     key: text('key').notNull(),
     action: text('action').$type<ReceiptAction>().notNull(),
-    /** Canonical JSON of the request intent: the authoritative replay comparison (exact equality). */
-    intent: text('intent').notNull(),
-    /** SHA-256 hex of `intent`: the accelerating fast path only. */
+    /** SHA-256 hex of the canonical request: what decides whether two requests are the same. */
     digest: text('digest').notNull(),
     storyId: uuid('story_id'),
     resultConfigurationRevision: integer('result_configuration_revision'),
@@ -247,7 +253,6 @@ export const storyReceipt = pgTable(
     index('story_receipt_story_id_idx').on(t.storyId),
     check('story_receipt_action_check', inList('action', RECEIPT_ACTIONS)),
     check('story_receipt_digest_check', hex64('digest')),
-    check('story_receipt_intent_check', sql`char_length(intent) >= 1`),
     check(
       'story_receipt_actor_user_id_check',
       sql`char_length(actor_user_id) between 1 and 256`,

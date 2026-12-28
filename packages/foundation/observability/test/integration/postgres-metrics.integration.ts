@@ -1,7 +1,7 @@
 // Needs ONE disposable PostgreSQL in DB_TEST_ADMIN_URL. Writes only a temporary table.
 import { expect, test } from 'vitest';
 import { startTelemetry } from '../../src/telemetry/telemetry.module.js';
-import { grpcReceiver } from '../otlp-receivers.js';
+import { grpcReceiver } from '../../src/testing/otlp-receiver.module.js';
 
 const url = process.env.DB_TEST_ADMIN_URL ?? '';
 if (url === '') {

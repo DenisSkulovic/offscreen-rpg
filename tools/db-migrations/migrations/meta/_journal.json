@@ -365,6 +365,20 @@
       "when": 1798458688806,
       "tag": "0051_drop_entitlement_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798462367768,
+      "tag": "0052_story_list_order_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798463929073,
+      "tag": "0053_drop_receipt_request_text",
+      "breakpoints": true
     }
   ]
 }

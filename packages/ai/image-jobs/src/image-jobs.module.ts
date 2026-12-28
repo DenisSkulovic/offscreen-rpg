@@ -1,16 +1,13 @@
 import type { Db } from '@offscreen/db';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import type { UsageServices } from '@offscreen/usage/composition';
-import { ImageJobCompletionService } from './images/completion/image-job-completion.service.js';
-import { ImageJobRecordsService } from './images/image-job-records.service.js';
-import { ImageJobRepository } from './images/image-job.repository.js';
-import { ImageJobService } from './images/image-job.service.js';
-import type {
-  ImageGenerators,
-  ImageJobConsumer,
-} from './images/image-job.types.js';
-import { StoredImageService } from './images/storage/stored-image.service.js';
-import { ImageJobSubmissionService } from './images/submission/image-job-submission.service.js';
+import { ImageJobCompletionService } from './image-job-completion.service.js';
+import { ImageJobRecordsService } from './image-job-records.service.js';
+import { ImageJobRepository } from './image-job.repository.js';
+import { ImageJobTransactionService } from './image-job-transaction.service.js';
+import type { ImageGenerators, ImageJobConsumer } from './image-job.types.js';
+import { StoredImageService } from './stored-image.service.js';
+import { ImageJobSubmissionService } from './image-job-submission.service.js';
 
 /** What the application supplies to read and write the records of image jobs. */
 interface ImageJobRecordSetup {
@@ -68,15 +65,25 @@ export function createImageJobServices({
   consumer,
 }: ImageJobSetup): ImageJobServices {
   const jobs = new ImageJobRepository(db, clock);
-  const records = new ImageJobService(db, usage, consumer, jobs);
+  const transactions = new ImageJobTransactionService(
+    db,
+    usage,
+    consumer,
+    jobs,
+  );
   const completion = new ImageJobCompletionService(
-    records,
+    transactions,
     jobs,
     generators,
     new StoredImageService(jobs, generators, storage),
   );
   return {
-    submission: new ImageJobSubmissionService(records, jobs, generators, clock),
+    submission: new ImageJobSubmissionService(
+      transactions,
+      jobs,
+      generators,
+      clock,
+    ),
     completion,
   };
 }

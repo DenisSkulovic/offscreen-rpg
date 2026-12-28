@@ -30,6 +30,10 @@
     "./agent-tracing": {
       "types": "./dist/src/agent-tracing/agent-tracing.module.d.ts",
       "default": "./dist/src/agent-tracing/agent-tracing.module.js"
+    },
+    "./testing": {
+      "types": "./dist/src/testing/index.d.ts",
+      "default": "./dist/src/testing/index.js"
     }
   },
   "scripts": {

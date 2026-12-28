@@ -7,7 +7,7 @@ import {
 import {
   administrator,
   alice,
-  asV1,
+  digestOf,
   creation,
   id,
   member,
@@ -21,7 +21,6 @@ import {
 } from '../../test/fixtures/scripted.js';
 import { MemberRepository } from '../members/member.repository.js';
 import { StoryRepository } from '../story/story.repository.js';
-import { intentDigest, requestIntent } from './identity.rules.js';
 import { ReceiptRepository } from './receipt.repository.js';
 import { RequestReceiptService } from './request-receipt.service.js';
 
@@ -31,23 +30,12 @@ const service = new RequestReceiptService(
   new MemberRepository(),
 );
 
-const storedIntent = JSON.stringify({
-  v: 2,
-  action: 'create-story',
-  actor: 'u',
-  input: {
-    title: 'T',
-    profile: 'default',
-    direction: 'D',
-    references: [],
-  },
-});
+const storedDigest = 'a'.repeat(64);
 
 /** A key used once, for a story whose creator still is, or no longer is, a member. */
-function creationDb(isMember: boolean, intent = storedIntent) {
+function creationDb(isMember: boolean, digest = storedDigest) {
   const used = {
-    intent,
-    digest: 'd',
+    digest,
     storyId: id(7),
     resultConfigurationRevision: 1,
   };
@@ -66,8 +54,8 @@ function creationDb(isMember: boolean, intent = storedIntent) {
 }
 
 test('STY-4 readCreation asks only whether the key was used: it replays whatever request was recorded, and writes nothing', async () => {
-  for (const intent of [storedIntent, 'an earlier format']) {
-    const { db, statements } = creationDb(true, intent);
+  for (const digest of [storedDigest, 'of an earlier format']) {
+    const { db, statements } = creationDb(true, digest);
     const read = await db.transaction(
       async (tx): Promise<unknown> =>
         // A request handed in beside the key is nothing Stories compares.
@@ -125,48 +113,48 @@ test('STY-4 readCreation is none for a removed member, an unused key and an inva
   ]);
 });
 
-const creationIntent = requestIntent('create-story', alice, creation);
+const creationDigest = digestOf('create-story', creation);
 const replayOfCreation = async (facts: ExpectedStatement[]) => {
   const { db, statements } = scriptedDatabase(facts);
   const result = await db.transaction((tx) =>
-    service.replayCreation(tx, alice, 'k', {
-      intent: creationIntent,
-      digest: intentDigest(creationIntent),
-    }),
+    service.replayCreation(tx, alice, 'k', creationDigest),
   );
   return { result, statements };
 };
 
-test('STY-29 STY-31 STY-52 Idempotency: a creation replays for a current member, conflicts on another intent, and tells a removed member nothing', async () => {
-  const again = async (intent: string, can?: Capabilities) => {
+test('STY-29 STY-30 STY-31 STY-52 Idempotency: a creation replays for a current member on its fingerprint alone, conflicts on another, and tells a removed member nothing', async () => {
+  const again = async (digest: string, can?: Capabilities) => {
     const { result } = await replayOfCreation([
-      receipt('create-story', intent),
+      receipt('create-story', digest),
       root(3),
       member('alice', can),
     ]);
     return result;
   };
   const reader: Capabilities = [false, true, false];
-  assert.deepEqual(await again(creationIntent, reader), {
+  assert.deepEqual(await again(creationDigest, reader), {
     kind: 'created',
     storyId,
     configurationRevision: 2,
     replayed: true,
   });
-  const other = creationIntent.replace('Begin.', 'Changed.');
-  for (const intent of [other, asV1(creationIntent)]) {
-    assert.deepEqual(await again(intent, reader), {
+  const other = digestOf('create-story', {
+    ...creation,
+    direction: 'Begin!',
+  });
+  for (const digest of [other, digestOf('create-story', creation, 1)]) {
+    assert.deepEqual(await again(digest, reader), {
       kind: 'operation-conflict',
     });
   }
-  for (const intent of [creationIntent, other]) {
-    assert.deepEqual(await again(intent), { kind: 'not-available' });
+  for (const digest of [creationDigest, other]) {
+    assert.deepEqual(await again(digest), { kind: 'not-available' });
   }
 });
 
 test('STY-31 STY-41 a creation replay share-locks the story root, then the member row', async () => {
   const { statements } = await replayOfCreation([
-    receipt('create-story', creationIntent),
+    receipt('create-story', creationDigest),
     root(3),
     member('alice', [false, true, false]),
   ]);
@@ -181,7 +169,7 @@ test('STY-31 STY-41 a creation replay share-locks the story root, then the membe
 
 test('STY-31 STY-44 a creation replay of a missing story is not-available, and an unused key is no replay', async () => {
   const gone = await replayOfCreation([
-    receipt('create-story', creationIntent),
+    receipt('create-story', creationDigest),
     root(),
   ]);
   assert.deepEqual(gone.result, { kind: 'not-available' });
@@ -192,53 +180,48 @@ test('STY-31 STY-44 a creation replay of a missing story is not-available, and a
 test('STY-58 a creation receipt without a result is an integrity failure', async () => {
   for (const result of [{ story_id: null }, { revision: null }]) {
     await assert.rejects(
-      replayOfCreation([receipt('create-story', creationIntent, 'd', result)]),
+      replayOfCreation([receipt('create-story', creationDigest, result)]),
       { message: 'create-story receipt without a result' },
     );
   }
 });
 
 const { key: _, ...saved } = save;
-const saveIntent = requestIntent('save-configuration', alice, {
+const saveDigest = digestOf('save-configuration', {
   ...saved,
   profilePin: null,
 });
-const request = { intent: saveIntent, digest: intentDigest(saveIntent) };
 const admit = async (facts: ExpectedStatement[]) => {
   const { db, statements } = scriptedDatabase(facts);
   const result = await db.transaction((tx) =>
-    service.admitSave(tx, alice, save, request),
+    service.admitSave(tx, alice, save, saveDigest),
   );
   return { result, statements };
 };
 
-test('STY-29 STY-30 STY-52 Idempotency: a save replays its first result after later revisions; a different or earlier-format intent conflicts, whatever its digest', async () => {
+test('STY-29 STY-30 STY-52 Idempotency: a save replays its first result after later revisions; a different or earlier-format fingerprint conflicts', async () => {
   const after = async (stored: ExpectedStatement) =>
     (await admit([root(3), administrator, stored])).result;
-  assert.deepEqual(await after(receipt('save-configuration', saveIntent)), {
+  assert.deepEqual(await after(receipt('save-configuration', saveDigest)), {
     kind: 'saved',
     storyId,
     configurationRevision: 2,
     replayed: true,
   });
-  const other = saveIntent.replace('Begin.', 'Changed.');
-  for (const stored of [
-    receipt('save-configuration', other),
-    receipt('save-configuration', other, intentDigest(saveIntent)),
-    receipt('save-configuration', asV1(saveIntent)),
+  const input = { ...saved, profilePin: null };
+  for (const digest of [
+    digestOf('save-configuration', { ...input, direction: 'Begin!' }),
+    digestOf('save-configuration', input, 1),
   ]) {
-    assert.deepEqual(await after(stored), { kind: 'operation-conflict' });
+    assert.deepEqual(await after(receipt('save-configuration', digest)), {
+      kind: 'operation-conflict',
+    });
   }
 });
 
 test('STY-52 a save receipt of another story, or without a result, conflicts', async () => {
   for (const result of [{ story_id: id(99) }, { revision: null }]) {
-    const stored = receipt(
-      'save-configuration',
-      saveIntent,
-      request.digest,
-      result,
-    );
+    const stored = receipt('save-configuration', saveDigest, result);
     assert.deepEqual(
       (await admit([root(3), administrator, stored])).result,
       { kind: 'operation-conflict' },
@@ -296,7 +279,7 @@ test('STY-29 recording answers whether the receipt was written', async () => {
         service.record(tx, alice, {
           key: 'k',
           action: 'save-configuration',
-          request,
+          digest: saveDigest,
           storyId,
           configurationRevision: 2,
         }),

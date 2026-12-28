@@ -2,13 +2,13 @@ import { and, eq } from 'drizzle-orm';
 import type { Actor } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import { storyReceipt, type ReceiptAction } from '../db/stories.table.js';
-import type { ReceiptIntent } from './identity.rules.js';
 
 /** What one operation of an actor leaves on record. */
 export interface NewReceipt {
   readonly key: string;
   readonly action: ReceiptAction;
-  readonly request: ReceiptIntent;
+  /** The fingerprint of the request. */
+  readonly digest: string;
   readonly storyId: string;
   readonly configurationRevision: number;
 }
@@ -18,7 +18,6 @@ export class ReceiptRepository {
   async find(tx: Tx, actor: Actor, action: ReceiptAction, key: string) {
     const [row] = await tx
       .select({
-        intent: storyReceipt.intent,
         digest: storyReceipt.digest,
         storyId: storyReceipt.storyId,
         resultConfigurationRevision: storyReceipt.resultConfigurationRevision,
@@ -42,8 +41,7 @@ export class ReceiptRepository {
         actorUserId: actor.userId,
         key: receipt.key,
         action: receipt.action,
-        intent: receipt.request.intent,
-        digest: receipt.request.digest,
+        digest: receipt.digest,
         storyId: receipt.storyId,
         resultConfigurationRevision: receipt.configurationRevision,
       })

@@ -2,7 +2,7 @@
 // image is deleted and the provider confirms (IMJ-41, IMJ-59, IMJ-62).
 import assert from 'node:assert/strict';
 import { it, onTestFinished, vi } from 'vitest';
-import { modelImageJobDisposal } from '../../db/index.js';
+import { modelImageJobDisposal } from './db/tables/index.js';
 import {
   JOB,
   delegatingTo,
@@ -14,9 +14,9 @@ import {
   serverOf,
   writes,
   type JobDeps,
-} from '../../../test/fixtures/image-job.js';
-import { ImageJobRepository } from '../image-job.repository.js';
-import { DISPOSAL_BUDGET_MS } from '../image-job-policy.rules.js';
+} from '../test/fixtures/image-job.js';
+import { ImageJobRepository } from './image-job.repository.js';
+import { DISPOSAL_BUDGET_MS } from './image-job-policy.rules.js';
 import { StoredImageService } from './stored-image.service.js';
 
 const imagesOf = (deps: JobDeps) =>
