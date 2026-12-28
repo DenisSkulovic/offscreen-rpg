@@ -8,6 +8,12 @@
         "$TURBO_ROOT$/content/storyteller/**",
         "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml"
       ]
+    },
+    "test:unit": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml"
+      ]
     }
   }
 }
