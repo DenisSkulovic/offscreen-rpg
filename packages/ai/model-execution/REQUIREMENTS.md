@@ -12,7 +12,6 @@ These are the component requirements of `@offscreen/model-execution`. Statement 
 - membership, cancellation policy and what a result means: the consumer;
 - money: [Usage](../../commerce/usage/REQUIREMENTS.md);
 - the provider protocol, the wire and the supplier's evidence: [Models](../models/REQUIREMENTS.md);
-- paid image jobs: [Image Jobs](../image-jobs/REQUIREMENTS.md);
 - the turn loop: [Agents](../agents/REQUIREMENTS.md);
 - text storage and erasure: [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md);
 - tool effects and workspaces.
@@ -60,40 +59,39 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the pac
 
 ## Files
 
-| Folder            | Holds                                                       | May import from                         |
-| ----------------- | ----------------------------------------------------------- | --------------------------------------- |
-| `./`              | The public surface and the wiring                           | every folder                            |
-| `db/`             | The tables and the closed set they enforce                  | none                                    |
-| `telemetry/`      | The instrumentation scope and the span of a resolved call   | none                                    |
-| `money/`          | What a settlement of an attempt states                      | none                                    |
-| `calls/`          | The call as its consumer runs it, alone or as an agent step | `calls/record/`, `calls/budget/`        |
-| `calls/record/`   | The record of a funded call and what one run of it carries  | `db/`, `telemetry/`                     |
-| `calls/budget/`   | A call's money in Usage and its answer from the records     | `calls/record/`, `money/`, `telemetry/` |
-| `reconciliation/` | Estimates corrected from the suppliers' records             | `telemetry/`                            |
+| Folder            | Holds                                                                         | May import from            |
+| ----------------- | ----------------------------------------------------------------------------- | -------------------------- |
+| `./`              | The public surface, the wiring, and `ModelCallService` with what only it uses | every folder               |
+| `db/tables/`      | The tables and the closed set they enforce                                    | none                       |
+| `telemetry/`      | The instrumentation scope and the span of a resolved call                     | none                       |
+| `record/`         | The record of a funded call and what one run of it carries                    | `db/tables/`, `telemetry/` |
+| `budget/`         | A call's money in Usage and its answer from the records                       | `record/`, `telemetry/`    |
+| `steps/`          | An agent's step as a call, and the call's result as the step's observation    | `record/`                  |
+| `reconciliation/` | Estimates corrected from the suppliers' records                               | `telemetry/`               |
 
 | File                                            | Its job                                                                                                                                           | Must not hold                                                                                                  |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `index.ts`                                      | The package's named exports (MEX-22)                                                                                                              | Construction, which is `model-execution.module.ts`                                                             |
 | `model-execution.module.ts`                     | The `createModelExecutionServices` function that constructs and connects the services                                                             | A choice made from a value of a request: its service                                                           |
-| `db/index.ts`                                   | The `./db` entry: the table                                                                                                                       | A table declaration, which is its `*.table.ts`                                                                 |
-| `db/model-call.table.ts`                        | `model_call` (MEX-23)                                                                                                                             | A query: `calls/record/model-call.repository.ts`                                                               |
-| `db/timestamp.table.ts`                         | The one column shape of a time                                                                                                                    | A table                                                                                                        |
+| `model-call.service.ts`                         | `ModelCallService`: a call's record, its one send and the settlement of the reply, the answer of a replayed call, and an agent step as such calls | A Usage call or a transaction with one: `budget/call-budget.service.ts`                                        |
+| `charge.rules.ts`                               | What a sent call cost, from its reply (MEX-13, MEX-14)                                                                                            | A settlement without a reply: `budget/attempt-outcome.rules.ts`                                                |
+| `settlement.rules.ts`                           | Whether a reply's output may be kept and what the settlement makes of the call (MEX-15)                                                           | The price of the reply: `charge.rules.ts`                                                                      |
+| `early-effects.state.ts`                        | The provider ids one stream has named and their pending records                                                                                   | The record itself: `budget/call-budget.service.ts`                                                             |
+| `db/tables/index.ts`                            | The `./db` entry: the table                                                                                                                       | A table declaration, which is its `*.table.ts`                                                                 |
+| `db/tables/model-call.table.ts`                 | `model_call` (MEX-23)                                                                                                                             | A query: `record/model-call.repository.ts`                                                                     |
+| `db/tables/timestamp.table.ts`                  | The one column shape of a time                                                                                                                    | A table                                                                                                        |
 | `telemetry/telemetry.types.ts`                  | The instrumentation scope's name                                                                                                                  | Span attributes: the file that writes the span                                                                 |
-| `telemetry/call-telemetry.client.ts`            | The span of a call resolved after its run ended (MEX-54)                                                                                          | The span of a running call: `calls/record/call-trace.state.ts`                                                 |
-| `money/attempt-outcome.rules.ts`                | What a settlement states without a reply: the estimate at the reservation, decimal USD and the text of Usage's warnings                           | A Usage call: `calls/budget/call-budget.service.ts`; a reply's rating: `calls/charge.rules.ts`                 |
-| `calls/model-call.service.ts`                   | `ModelCallService`: a call's record, its one send and the settlement of the reply, the answer of a replayed call, and an agent step as such calls | A Usage call or a transaction with one: `calls/budget/call-budget.service.ts`                                  |
-| `calls/charge.rules.ts`                         | What a sent call cost, from its reply (MEX-13, MEX-14)                                                                                            | A settlement without a reply: `money/attempt-outcome.rules.ts`                                                 |
-| `calls/settlement.rules.ts`                     | Whether a reply's output may be kept and what the settlement makes of the call (MEX-15)                                                           | The price of the reply: `calls/charge.rules.ts`                                                                |
-| `calls/early-effects.state.ts`                  | The provider ids one stream has named and their pending records                                                                                   | The record itself: `calls/budget/call-budget.service.ts`                                                       |
-| `calls/step.mapper.ts`                          | An agent step request as a call input, and a call's result or stored result as an observation                                                     | Retries of a step: `calls/model-call.service.ts`                                                               |
-| `calls/step.types.ts`                           | What a consumer fixes for the steps of one turn                                                                                                   | A single call's input: `calls/record/model-call.types.ts`                                                      |
-| `calls/record/model-call.types.ts`              | A call's input, result, row and the value one run carries                                                                                         | Step shapes of an agent turn: `calls/step.types.ts`                                                            |
-| `calls/record/model-call.errors.ts`             | The errors a call throws (MEX-3, MEX-20)                                                                                                          | A result a call answers: `calls/record/model-call.types.ts`                                                    |
-| `calls/record/model-call.repository.ts`         | Reads and writes of `model_call`, by text id, and its operation lock                                                                              | Opening a transaction, reading or storing a text, or deciding what a row means: the service that owns the step |
-| `calls/record/call.rules.ts`                    | Decisions about a call's keys, state, cutoff and refusals                                                                                         | Decisions about a reply's settlement: `calls/settlement.rules.ts`                                              |
-| `calls/record/call-trace.state.ts`              | The span of one running call and why it is held or refused (MEX-53)                                                                               | The span of a resolved call: `telemetry/call-telemetry.client.ts`                                              |
-| `calls/budget/call-budget.service.ts`           | `CallBudgetService`: the finance transactions of calls, each Usage step, the kept result, and the closing of an open call                         | The order of the send: `calls/model-call.service.ts`                                                           |
-| `reconciliation/cost-reconciliation.service.ts` | `CostReconciliationService`: one bounded pass over the estimates due                                                                              | Closing open calls: `calls/budget/call-budget.service.ts`                                                      |
+| `telemetry/call-telemetry.client.ts`            | The span of a call resolved after its run ended (MEX-54)                                                                                          | The span of a running call: `record/call-trace.state.ts`                                                       |
+| `record/model-call.types.ts`                    | A call's input, result, row and the value one run carries                                                                                         | Step shapes of an agent turn: `steps/step.types.ts`                                                            |
+| `record/model-call.errors.ts`                   | The errors a call throws (MEX-3, MEX-20)                                                                                                          | A result a call answers: `record/model-call.types.ts`                                                          |
+| `record/model-call.repository.ts`               | Reads and writes of `model_call`, by text id, and its operation lock                                                                              | Opening a transaction, reading or storing a text, or deciding what a row means: the service that owns the step |
+| `record/call.rules.ts`                          | Decisions about a call's keys, state, cutoff and refusals                                                                                         | Decisions about a reply's settlement: `settlement.rules.ts`                                                    |
+| `record/call-trace.state.ts`                    | The span of one running call and why it is held or refused (MEX-53)                                                                               | The span of a resolved call: `telemetry/call-telemetry.client.ts`                                              |
+| `budget/call-budget.service.ts`                 | `CallBudgetService`: the finance transactions of calls, each Usage step, the kept result, and the closing of an open call                         | The order of the send: `model-call.service.ts`                                                                 |
+| `budget/attempt-outcome.rules.ts`               | What a settlement states without a reply: the estimate at the reservation, decimal USD and the text of Usage's warnings                           | A Usage call: `budget/call-budget.service.ts`; a reply's rating: `charge.rules.ts`                             |
+| `steps/step.mapper.ts`                          | An agent step request as a call input, and a call's result or stored result as an observation                                                     | Retries of a step: `model-call.service.ts`                                                                     |
+| `steps/step.types.ts`                           | What a consumer fixes for the steps of one turn                                                                                                   | A single call's input: `record/model-call.types.ts`                                                            |
+| `reconciliation/cost-reconciliation.service.ts` | `CostReconciliationService`: one bounded pass over the estimates due                                                                              | Closing open calls: `budget/call-budget.service.ts`                                                            |
 | `reconciliation/reconciliation.types.ts`        | The pass's budget and what a supplier is (MEX-56)                                                                                                 | A supplier's client, which Models provides                                                                     |
 
 ## Required behavior
@@ -244,7 +242,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188 and MEX-193 hold for the pac
 
 ## Owned data
 
-The schema is `modelCall` in [`src/db/index.ts`](src/db/index.ts). Its privacy is covered by [privacy and erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
+The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts). Its privacy is covered by [privacy and erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 
 - **MEX-23** A `model_call` row is identified by its id and, uniquely, by its operation and ordinal.
   Without it, two runs at the same moment could each record the same call, and each could send it. (for MEX-P1)
@@ -302,7 +300,7 @@ The schema is `modelCall` in [`src/db/index.ts`](src/db/index.ts). Its privacy i
 - Giving back what was held for a call that was reserved and never came to its send: [Usage](../../commerce/usage/REQUIREMENTS.md) does it when the consumer closes the operation (USG-199).
 - Working out what a request costs at most, and what a reply cost: [Models](../models/REQUIREMENTS.md).
 - Starting recovery and cost correction: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
-- Funded calls that are neither one synchronous model step; a paid image job is [Image Jobs'](../image-jobs/REQUIREMENTS.md).
+- Funded calls that are not one synchronous model step.
 - Persistence of tool effects: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57).
 
 ## Open questions
