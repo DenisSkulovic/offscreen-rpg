@@ -64,4 +64,28 @@ test('API-45 a busy codec is content_busy', () => {
   classifies([[new CodecBusyError(), 503, 'content_busy']]);
 });
 
-test.todo('API-102 no free database connection in time is unavailable');
+test('API-102 a database connection that could not be had is unavailable, also when the failure is wrapped', () => {
+  const failure = Object.assign(new Error('no database connection'), {
+    code: 'NO_CONNECTION',
+  });
+
+  classifies([
+    [failure, 503, 'unavailable'],
+    [new Error('Failed query', { cause: failure }), 503, 'unavailable'],
+  ]);
+});
+
+test('API-43 API-102 any other database failure stays internal_error', () => {
+  classifies([
+    [
+      Object.assign(new Error('lost'), { code: 'CONNECTION_LOST' }),
+      500,
+      'internal_error',
+    ],
+    [
+      Object.assign(new Error('x'), { code: '40001', severity: 'ERROR' }),
+      500,
+      'internal_error',
+    ],
+  ]);
+});
