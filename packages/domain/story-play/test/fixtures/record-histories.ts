@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import type { ImageJobActivities } from '@offscreen/model-execution/worker';
+import type { ImageJobActivities } from '@offscreen/image-jobs/worker';
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure, Client } from '@temporalio/client';
 import { historyToJSON } from '@temporalio/common/lib/proto-utils.js';

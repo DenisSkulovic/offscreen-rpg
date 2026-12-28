@@ -58,7 +58,7 @@ export interface Funded {
 }
 
 interface Allocation {
-  readonly source: 'llm' | 'image';
+  readonly source: 'llm';
   readonly provider: string;
   readonly item: string;
   readonly maxMicrousd: bigint;
@@ -69,6 +69,7 @@ export async function openFunded(
   fx: TestDatabase,
   allocation: Allocation,
   maxAttempts: number,
+  allowance = 1_000_000_000n,
 ): Promise<string> {
   const account = await run(fx.db, (tx, fin) =>
     seeding.accounts.createAccount(tx, fin, `user-${randomUUID()}`),
@@ -79,7 +80,7 @@ export async function openFunded(
   const { accountId } = account;
   await limit(fx, 'lifetime', null, 1_000_000_000n);
   await limit(fx, 'day', null, 1_000_000_000n);
-  await limit(fx, 'lifetime', accountId, 1_000_000_000n);
+  await limit(fx, 'lifetime', accountId, allowance);
   const opened = await run(fx.db, (tx, fin) =>
     usage.operations.openOperation(tx, fin, {
       taskKey: `task/${randomUUID()}`,
@@ -102,7 +103,12 @@ export async function openFunded(
 /** An open scripted operation for model calls, bound to a fresh execution. */
 export async function funded(
   fx: TestDatabase,
-  options: { readonly cap?: bigint; readonly maxAttempts?: number } = {},
+  options: {
+    readonly cap?: bigint;
+    readonly maxAttempts?: number;
+    /** The account's lifetime limit, in micro-USD. */
+    readonly allowance?: bigint;
+  } = {},
 ): Promise<Funded> {
   const operationId = await openFunded(
     fx,
@@ -113,12 +119,42 @@ export async function funded(
       maxMicrousd: options.cap ?? 1_000_000n,
     },
     options.maxAttempts ?? 5,
+    options.allowance,
   );
   const execution = `exec-${randomUUID()}`;
   await run(fx.db, (tx, fin) =>
     usage.operations.bindExecution(tx, fin, { operationId, execution }),
   );
   return { operationId, execution };
+}
+
+/** What opening one more small task for the operation's account answers. */
+export async function openAgain(fx: TestDatabase, operationId: string) {
+  const [row] = await rowsOf(
+    fx,
+    'select account_id from usage_operation where id = $1',
+    [operationId],
+  );
+  return run(fx.db, (tx, fin) =>
+    usage.operations.openOperation(tx, fin, {
+      taskKey: `task/${randomUUID()}`,
+      mode: 'scripted',
+      accountId: String(row?.account_id),
+      allocations: [
+        {
+          source: 'llm',
+          provider: 'openrouter',
+          item: 'model-a',
+          maxMicrousd: 1n,
+        },
+      ],
+      maxAttempts: 1,
+      deadline: new Date(Date.now() + 86_400_000).toISOString(),
+      actorId: 'actor',
+      purpose: 'model-execution test',
+      storyId: null,
+    }),
+  );
 }
 
 /** Freezes the platform's spending, inside no transaction of the code under test (USG-70). */

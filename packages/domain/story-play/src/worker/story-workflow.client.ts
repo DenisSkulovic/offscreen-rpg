@@ -4,7 +4,7 @@ import {
   WorkflowNotFoundError,
   type Client,
 } from '@temporalio/client';
-import type { ImageJobWorkflowClient } from '@offscreen/model-execution/worker';
+import type { ImageJobWorkflowClient } from '@offscreen/image-jobs/worker';
 import type {
   IllustrationStart,
   StoryHost,

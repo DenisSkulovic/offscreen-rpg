@@ -87,7 +87,7 @@ export async function operationOf(h: DurableHarness, illustrationId: string) {
   return row;
 }
 
-/** MEX-132, MEX-133: a possibly submitted job costs its quote, estimated and final. */
+/** IMJ-33, IMJ-34: a possibly submitted job costs its quote, estimated and final. */
 export function assertCostsQuote(
   operation: Awaited<ReturnType<typeof operationOf>>,
 ): void {
@@ -121,7 +121,7 @@ export async function stored(
   }
 }
 
-/** Waits until the erased illustration's job has met the erasure and ended (MEX-137). */
+/** Waits until the erased illustration's job has met the erasure and ended (IMJ-46). */
 export async function awaitDeleted(h: DurableHarness, illustrationId: string) {
   const until = Date.now() + 30_000;
   for (;;) {
@@ -137,7 +137,7 @@ export async function awaitDeleted(h: DurableHarness, illustrationId: string) {
   }
 }
 
-/** Brings the job's deadline to now, so that the Workflow's next poll finds it past (MEX-39). */
+/** Brings the job's deadline to now, so that the Workflow's next poll finds it past (IMJ-30). */
 export async function endDeadline(h: DurableHarness, illustrationId: string) {
   await h.exec(
     'update model_image_job set deadline = now() where subject = $1',

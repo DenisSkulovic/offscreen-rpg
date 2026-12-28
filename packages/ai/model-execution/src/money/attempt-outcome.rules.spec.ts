@@ -1,14 +1,13 @@
-// Specification: what a settlement without a reply states: the estimate at the reservation, an
-// image job's stated cost, decimal USD and the text of Usage's warnings (MEX-13, MEX-18, MEX-40).
+// Specification: what a settlement without a reply states: the estimate at the reservation, decimal
+// USD and the text of Usage's warnings (MEX-13, MEX-18, MEX-111).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import {
   toReservationOutcome,
   toSettlementWarning,
-  toStatedOutcome,
 } from './attempt-outcome.rules.js';
 
-it('MEX-111 MEX-132 MEX-133 what nothing states costs the reservation, estimated, as exact decimal USD', () => {
+it('MEX-111 what nothing states costs the reservation, estimated, as exact decimal USD', () => {
   for (const [micro, costUsd] of [
     [0n, '0.000000000000'],
     [1n, '0.000001000000'],
@@ -22,18 +21,6 @@ it('MEX-111 MEX-132 MEX-133 what nothing states costs the reservation, estimated
       effectId: null,
     });
   }
-});
-
-it('MEX-40 MEX-132 only an exact cost is a stated one, zero included', () => {
-  assert.deepEqual(
-    toStatedOutcome({ state: 'exact', costUsd: '0', effectId: 'r' }),
-    { costUsd: '0', basis: 'reported', effectId: 'r' },
-  );
-  assert.equal(
-    toStatedOutcome({ state: 'unresolved', effectId: 'r' }),
-    undefined,
-  );
-  assert.equal(toStatedOutcome(undefined), undefined);
 });
 
 it('MEX-169 a warning names the attempt, every warning, the cost and the effect id', () => {
