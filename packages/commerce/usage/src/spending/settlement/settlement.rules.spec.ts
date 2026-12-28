@@ -389,8 +389,12 @@ test.each([
   },
 );
 
-test('USG-265 USG-269 a correction beyond the largest amount is refused', () => {
-  const decided = decideCorrection(makeSettled('estimated', null), '1e13');
-
-  expect(decided).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+test('USG-269 USG-279 a correction is taken at one billion USD and refused above, also reported', () => {
+  const estimate = makeSettled('estimated', null);
+  const report = makeReport({ costUsd: '1000000000.000001' });
+  const taken = decideCorrection(estimate, '1000000000');
+  const stated = decideCorrection(estimate, report.costUsd);
+  const reported = decideSettlement(estimate, report, false);
+  expect(taken).toMatchObject({ costMicrousd: 10n ** 15n });
+  expect([stated.kind, reported.kind]).toStrictEqual(['refused', 'refused']);
 });
