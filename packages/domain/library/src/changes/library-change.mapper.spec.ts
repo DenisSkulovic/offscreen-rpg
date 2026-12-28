@@ -102,3 +102,28 @@ it('LIB-38 LIB-48 earlier and removed paths name the documents as they were: a p
     { kind: 'remove', documentId: 'then', expectedVersionId: 'then-v1' },
   ]);
 });
+
+it('LIB-39 LIB-47 a move to the document’s own path without a text asks for no new title and no body', () => {
+  const changes = toEditionChanges(
+    {
+      publish: [{ from: 'a.md', path: 'a.md', text: undefined }],
+      remove: [],
+    },
+    new Map([['a.md', held('a')]]),
+  );
+
+  assert.deepEqual(changes, [update('a', 'a.md')]);
+});
+
+it('LIB-51 a move from a path where no document is fails, and creates nothing in its place', () => {
+  const changes = () =>
+    toEditionChanges(
+      {
+        publish: [{ from: 'gone.md', path: 'b.md', text: undefined }],
+        remove: [],
+      },
+      new Map(),
+    );
+
+  assert.throws(changes, /no document to move at gone\.md/);
+});

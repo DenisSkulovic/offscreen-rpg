@@ -55,3 +55,8 @@ it('SP-229 submit says how a document is renamed or moved', () => {
   assert.match(told, /To rename or move a document, give from/);
   assert.match(told, /Leave out file to keep its text/);
 });
+
+it('SP-229 submit says which documents cannot also be removed', () => {
+  const { remove } = z.toJSONSchema(submitInputSchema).properties ?? {};
+  assert.match(JSON.stringify(remove), /none of them also revised or moved/);
+});
