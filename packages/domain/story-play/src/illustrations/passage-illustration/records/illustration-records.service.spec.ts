@@ -169,7 +169,7 @@ it('SP-212 an operation that Usage already has is a defect', async () => {
   );
 });
 
-it('SP-212 SP-349 opens one operation with the image’s and the description’s amounts and one attempt, the job and the record', async () => {
+it('SP-212 SP-349 opens one operation with the image’s and the description’s amounts and four attempts, the job and the record', async () => {
   const run = recordsOver();
   const opened = await funded((tx, lock) =>
     run.records.open(tx, lock, REQUEST),
@@ -191,7 +191,7 @@ it('SP-212 SP-349 opens one operation with the image’s and the description’s
           maxMicrousd: DESCRIPTION,
         },
       ],
-      maxAttempts: 1,
+      maxAttempts: 4,
       deadline: new Date(NOW.getTime() + IMAGE_JOB_LIFETIME_MS).toISOString(),
       actorId: 'actor',
       purpose: 'story-illustration',

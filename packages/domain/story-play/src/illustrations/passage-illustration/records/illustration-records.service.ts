@@ -25,6 +25,9 @@ import type {
 
 type Jobs = ImageJobRecordServices['imageJobs'];
 
+/** SP-212: the image, and its description, which is sent again only when proven unsent. */
+const OPERATION_ATTEMPTS = 4;
+
 /** The most a new picture costs, and what is held of it: the image's amount and the description's. */
 interface Price {
   readonly maximum: bigint;
@@ -180,7 +183,7 @@ export class IllustrationRecordsService {
       mode,
       accountId,
       allocations,
-      maxAttempts: 1,
+      maxAttempts: OPERATION_ATTEMPTS,
       // The job's own lifetime (IMJ-89).
       deadline: new Date(
         this.records.now().getTime() + IMAGE_JOB_LIFETIME_MS,

@@ -17,6 +17,7 @@ import {
   JOB,
   OPERATION,
   PASSAGE,
+  REVISION,
   STORY,
   USER,
   erasedScope,
@@ -69,17 +70,17 @@ async function answerOver(
   );
   const access = fakeAccess(db, options.access);
   const host = hostOver();
-  const answer = new IllustrationJobService(
-    recordsOver(db),
-    new IllustrationAnswerService(
-      access,
-      passagesOver(),
-      createTextStore(),
-      host.client,
-    ),
+  const story = new IllustrationAnswerService(
+    access,
+    passagesOver(),
+    createTextStore(),
+    host.client,
   );
+  const answer = new IllustrationJobService(recordsOver(db), story, {
+    describe: () => assert.fail('nothing is described here'),
+  });
   const inTx = <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work);
-  return { answer, inTx, statements, access, host };
+  return { answer, story, inTx, statements, access, host };
 }
 
 const noPassage = (t: Tables) => ({ ...t, story_passage: [] });
@@ -100,44 +101,31 @@ it('SP-214: the record, the story, the passage and the requester decide whether 
   }
 });
 
-const promptOver = async (
+const sceneOver = async (
   text: string,
   options: Parameters<typeof answerOver>[1] = {},
 ) => {
   const h = await answerOver(text, options);
-  return h.answer.prompt(ILLUSTRATION);
+  return { scene: await h.story.readScene(STORY, PASSAGE), access: h.access };
 };
 
-it('SP-313: the prompt is the published passage text behind a fixed prefix', async () => {
-  assert.equal(
-    await promptOver('The fox crossed the river.'),
-    'Illustration of this story passage: The fox crossed the river.',
-  );
+it('SP-351 the scene is the passage with the Story Prompt it was written under and the mode of its story', async () => {
+  const { scene, access } = await sceneOver('The fox crossed the river.');
+  assert.deepEqual(scene, {
+    mode: 'scripted',
+    text: 'The fox crossed the river.',
+    premise: 'A wood in autumn.',
+  });
+  assert.deepEqual(access.revisionsRead, [REVISION]);
 });
 
-it('SP-313: control characters other than a line feed are replaced by spaces', async () => {
-  assert.equal(
-    await promptOver('one\u0007two\nthree\u007Ffour'),
-    'Illustration of this story passage: one two\nthree four',
-  );
-});
-
-it('SP-313: a long passage is cut to the prompt bound at a character boundary', async () => {
-  const prompt = await promptOver('é'.repeat(3000));
-  assert.ok(prompt !== undefined);
-  assert.ok(Buffer.byteLength(prompt, 'utf8') <= 2000);
-  assert.ok(!prompt.includes('\uFFFD'));
-  assert.ok(prompt.startsWith('Illustration of this story passage: éé'));
-});
-
-it('SP-313: a passage whose text is erased, blank or missing, or a record that is gone, gives no prompt', async () => {
+it('SP-353 a passage whose text is erased, blank or missing is no scene', async () => {
   for (const [text, options] of [
     ['gone', { erasedText: true }],
     ['   \n ', {}],
     ['text', { change: noPassage }],
-    ['text', { noRecord: true }],
   ] as const) {
-    assert.equal(await promptOver(text, options), undefined);
+    assert.equal((await sceneOver(text, options)).scene, undefined);
   }
 });
 
@@ -200,7 +188,7 @@ it('SP-212 SP-218: authorizing the job of an illustration that is gone ends it, 
     },
   ]);
   const { config } = configOver(db, { usage });
-  const { imageJobs } = createStoryPlayWorkerServices(config, {});
+  const { imageJobs } = createStoryPlayWorkerServices(config, {}, {});
   assert.ok(imageJobs !== undefined);
   const result = await imageJobs.submission.authorize(JOB);
   assert.deepEqual(result, { next: 'end' });

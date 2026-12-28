@@ -250,7 +250,7 @@ it('SP-212: a first request opens one funded operation, the job and the illustra
         purpose: 'story-illustration',
         actorId: USER,
         storyId: STORY,
-        maxAttempts: 1,
+        maxAttempts: 4,
         caps: [40_000n, 100_000n],
       },
     ],

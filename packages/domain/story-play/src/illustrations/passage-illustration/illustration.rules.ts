@@ -1,4 +1,3 @@
-import { fitPrompt } from '@offscreen/images';
 import type { ImageJobConsumer } from '@offscreen/image-jobs';
 import { toModelRoute } from '@offscreen/models/schemas';
 import type { Illustration } from './illustration.schema.js';
@@ -6,8 +5,6 @@ import type { DescribingRoute } from './illustration.types.js';
 
 /** The key under which these image jobs are opened and listed (IMJ-1, IMJ-64). */
 export const ILLUSTRATION_CONSUMER = 'story-illustration';
-
-const PROMPT_PREFIX = 'Illustration of this story passage: ';
 
 /** The amount of a description on the mode's writer route; none without a cap above zero (SP-211, SP-349). */
 export function toDescriptionAllocation(route: DescribingRoute | undefined) {
@@ -41,9 +38,3 @@ export function toProgress(
     ? { state: 'shown', width: row.width, height: row.height }
     : undefined;
 }
-
-/** The prompt of a passage's text; none when there is no text to draw. */
-export const toPrompt = (text: string | undefined): string | undefined =>
-  text === undefined || text.trim() === ''
-    ? undefined
-    : fitPrompt(PROMPT_PREFIX + text);

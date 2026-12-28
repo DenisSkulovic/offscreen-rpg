@@ -1,6 +1,7 @@
 // Integration and durable harness for the Story Play specification tests.
 // Its signatures are the contract the tests use; construction writes the bodies.
 // Until then every helper fails its test with the same not-built reason.
+import type { Describer } from './describer-model.js';
 import { quietLogger } from './illustration-config.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -395,6 +396,8 @@ export type LostAt = number | { readonly sentCall: number } | StepAt;
 export interface DurableHarness extends Harness {
   /** The task queue of this harness's Workers. */
   readonly taskQueue: string;
+  /** The model that describes the scenes of its pictures. */
+  readonly describer: Describer;
   /** Starts the attempt's real workflow. */
   execute(attemptId: string, storyteller: ScriptedStoryteller): Promise<void>;
   awaitEnd(attemptId: string): Promise<AttemptEnd>;
