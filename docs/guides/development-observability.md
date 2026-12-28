@@ -133,7 +133,7 @@ Two API warnings concern story writing:
 | Warning | Meaning |
 | --- | --- |
 | `story play attempt start failed; left to recovery` | The command was admitted but its Workflow did not start; the Worker's recovery pass retries. Look for the Worker's `activity` records |
-| `temporal cannot be reached` | The API started and Temporal did not answer, so its address may be wrong. Written once. Reading goes on; new writing waits for Temporal |
+| `temporal cannot be reached` | The API started and Temporal did not answer, so its address may be wrong. Written once. Reading goes on; new writing waits for Temporal. A wrong namespace is not seen at the start: each start then writes the `left to recovery` warning |
 | `redis commands connection`, `redis story notices connection`, `redis previews connection` | A connection of the API to Redis: `report` says why an outage began (`unreachable`, `rejected`, `silent`, `lost`), once, and `restored` (at info level) when it is over. Meanwhile live progress hints may stop; reload to read the current state |
 
 ## Troubleshooting

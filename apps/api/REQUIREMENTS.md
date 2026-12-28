@@ -520,22 +520,23 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
   Work that still runs at the deadline is abandoned, its outcome left to the recovery of its owner, and the process exits nonzero. (for API-P12)
 - **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a participant's stream at its limit per process, per user, or per user and story, the API answers `429` `rate_limited` before any byte of the stream. (for API-P4, API-P6)
 
-| Policy value                                                                                                                                                | Value                                       | Serves  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------- |
-| Body of a story start, so that the longest prompts fit in any script and fully escaped: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts) | 256 KiB                                     | API-12  |
-| Raw body of Stripe's webhook: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts)                                                           | 256 KiB                                     | API-12  |
-| Any other body: the same file and [`auth-routes.module.ts`](src/modules/auth/auth-routes.module.ts)                                                         | 64 KiB                                      | API-12  |
-| `RATE_LIMITS` in [`rate-limit.rules.ts`](src/http/limits/rate-limit.rules.ts), per minute: each route                                                       | 300                                         | API-28  |
-| `RATE_LIMITS`: story work                                                                                                                                   | 20 an account, 60 an address                | API-27  |
-| `RATE_LIMITS`: each authentication operation                                                                                                                | 30 an address                               | API-28  |
-| `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts)                                                                                                                 | Headers 10 s, request 30 s, keep-alive 65 s | API-64  |
-| `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts)                                                                                | 20 s, within a grace period of 30 s         | API-65  |
-| `HEARTBEAT_MS` in [`dev-frames.state.ts`](src/modules/dev-stories/dev-frames.state.ts)                                                                      | 15 s                                        | API-103 |
-| `SESSION_CHECK_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): time between two looks at the session of an open stream      | 15 s                                        | API-99  |
-| `START_DEADLINE_MS` in [`story-runtime.service.ts`](src/host/story-runtime/story-runtime.service.ts): one start of a passage or a picture                   | 2 s                                         | API-33  |
-| `REACH_DEADLINE_MS` in the same file: the look at Temporal when the API starts                                                                              | 5 s                                         | API-108 |
-| `RECONNECT_WAIT_MS` in the same file: the longest wait between two tries to connect to Temporal                                                             | 5 s                                         | API-110 |
-| `API_TRUSTED_PROXY_HOPS`                                                                                                                                    | 1 in release (the Gateway), else 0          | API-30  |
+| Policy value                                                                                                                                                | Value                                       | Serves          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------- |
+| Body of a story start, so that the longest prompts fit in any script and fully escaped: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts) | 256 KiB                                     | API-12          |
+| Raw body of Stripe's webhook: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts)                                                           | 256 KiB                                     | API-12          |
+| Any other body: the same file and [`auth-routes.module.ts`](src/modules/auth/auth-routes.module.ts)                                                         | 64 KiB                                      | API-12          |
+| `RATE_LIMITS` in [`rate-limit.rules.ts`](src/http/limits/rate-limit.rules.ts), per minute: each route                                                       | 300                                         | API-28          |
+| `RATE_LIMITS`: story work                                                                                                                                   | 20 an account, 60 an address                | API-27          |
+| `RATE_LIMITS`: each authentication operation                                                                                                                | 30 an address                               | API-28          |
+| `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts)                                                                                                                 | Headers 10 s, request 30 s, keep-alive 65 s | API-64          |
+| `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts)                                                                                | 20 s, within a grace period of 30 s         | API-65          |
+| `HEARTBEAT_MS` in [`dev-frames.state.ts`](src/modules/dev-stories/dev-frames.state.ts)                                                                      | 15 s                                        | API-103         |
+| `SESSION_CHECK_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): time between two looks at the session of an open stream      | 15 s                                        | API-99          |
+| `START_DEADLINE_MS` in [`story-runtime.service.ts`](src/host/story-runtime/story-runtime.service.ts): one start of a passage or a picture                   | 2 s                                         | API-33          |
+| `REACH_DEADLINE_MS` in the same file: the look at Temporal when the API starts                                                                              | 5 s                                         | API-108         |
+| `RECONNECT_WAIT_MS` in the same file: the longest wait between two tries to connect to Temporal                                                             | 5 s                                         | API-110         |
+| `RETRY_WAIT_MS` in the same file: the longest pause before a call that failed is tried again                                                                | 1 s                                         | API-33, API-108 |
+| `API_TRUSTED_PROXY_HOPS`                                                                                                                                    | 1 in release (the Gateway), else 0          | API-30          |
 
 ## Best effort
 
@@ -543,11 +544,12 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
   The notices and previews of that time are lost; a page learns of a change with its next read ([SP-180](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)). (for API-P7)
 - **API-107** While Temporal cannot be reached or does not answer, the API starts, people are let in and read their stories, and a choice is received.
   The command answers as API-33 says. (for API-P5, API-P7)
-- **API-108** A Temporal that cannot be reached at the start is reported once, within 5 seconds, by one record under a fixed text of its own, with nothing of the error.
+- **API-108** A Temporal that cannot be reached at the start is reported once, within 7 seconds, by one record under a fixed text of its own, with nothing of the error.
   Without it, a wrong address would go unnoticed. (for API-P9, API-P10)
 - **API-109** A stop and a failed start close the connection to Temporal only after every call on it has ended, each within its deadline, and then end as they otherwise would.
   Without it, a call still being tried ends the process as damaged. (for API-P9, API-P12)
-- **API-110** Once Temporal can be reached again, the API's starts reach it within 10 seconds.
+- **API-110** Once a Temporal that refused connections accepts them again, the API's starts reach it within 10 seconds.
+  Where a try to connect hangs instead, as when packets are dropped, no time is promised, and recovery starts the work (API-33).
   Without it, choices made after an outage would still wait for recovery. (for API-P5)
 
 ## Concerns
