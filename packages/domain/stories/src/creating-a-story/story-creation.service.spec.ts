@@ -14,6 +14,7 @@ import {
   defaultHead,
   digestOf,
   id,
+  member,
   noCollection,
   noRole,
   profileRoot,
@@ -107,6 +108,36 @@ test('STY-30 STY-52 STY-53 a record that holds only the fingerprint of the versi
   ]) {
     assert.deepEqual(await again(changed), { kind: 'operation-conflict' });
   }
+});
+
+// The literal is `printf '%s' '<text>' | sha256sum` of this canonical text, on one line:
+// {"action":"create-story","actor":"bob","input":{"direction":"Begin.",
+// "profile":{"profileId":"00000000-0000-4000-8000-000000000007","revisionId":"00000000-0000-4000-8000-000000000008"},
+// "references":["00000000-0000-4000-8000-000000000009","00000000-0000-4000-8000-000000000010"],
+// "storytellerPrompt":"Like a pirate.","title":"A story"},"v":2}
+test('STY-30 STY-53 a start with a pinned profile, references and a storyteller prompt keeps its recorded fingerprint, which names its user', async () => {
+  const stored =
+    'f0a91c9ed34e3d34594375fb87b292eb00f15b3609d76a5758d166e7da99a927';
+  const { db } = scriptedDatabase([
+    {
+      ...receipt('create-story', stored),
+      values: ['bob', 'create-story', 'k'],
+    },
+    root(3),
+    member('bob', [true, true, true]),
+  ]);
+  assert.deepEqual(
+    await service.create(
+      db,
+      { userId: 'bob' },
+      {
+        ...pinned,
+        references: [id(9), id(10)],
+        storytellerPrompt: 'Like a pirate.',
+      },
+    ),
+    { kind: 'created', storyId, configurationRevision: 2, replayed: true },
+  );
 });
 
 test('STY-31 STY-44 STY-52 Idempotency: a creation whose story is gone tells nothing, and one whose managed collection another request made conflicts', async () => {
