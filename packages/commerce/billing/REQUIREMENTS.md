@@ -285,8 +285,8 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 ### Refreshing an account
 
 - **BIL-23** `membership.refreshAccount(userId)` lists the subscriptions of the account's Customer from Stripe, syncs each, and returns the view of BIL-21, which says whether it is unconfirmed (BIL-112, BIL-169) ([unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior)). (for BIL-P6)
-- **BIL-106** When `refreshAccount` has synced the subscriptions, it resolves the account's `checkout` operation that is pending or has reached its expiry, as `startCheckout` does (BIL-59, BIL-62, BIL-64, BIL-66, BIL-9, BIL-68, BIL-70, BIL-146).
-  Without it, a request without an answer would show as a checkout in progress although the person may have paid or started again. (for BIL-P6)
+- **BIL-106** Before it syncs the subscriptions, `refreshAccount` resolves the account's `checkout` operation that is pending or has reached its expiry, as `startCheckout` does (BIL-59, BIL-62, BIL-64, BIL-66, BIL-9, BIL-68, BIL-70, BIL-146).
+  Else a lost request shows as in progress, or a payment unread as synced (BIL-108). (for BIL-P6)
 - **BIL-107** If the account has no Customer, `refreshAccount` returns its view without calling Stripe. (for BIL-P6)
 - **BIL-108** While the account's Customer was synced in the last 10 seconds, `refreshAccount` returns its view without calling Stripe.
   Without it, one person who reloads the page could use up the requests that Stripe allows for everybody. (for BIL-P9)
