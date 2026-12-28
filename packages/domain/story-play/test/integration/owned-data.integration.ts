@@ -390,3 +390,32 @@ describe('scope integrity of the stored records', () => {
     );
   });
 });
+
+describe('the words in the rows', () => {
+  /** A change of each column that an erasure empties. */
+  const changes = [
+    "update story_passage set title = 'Again' where story_id = $1",
+    'update story_passage set options = \'[{"label": "Again"}]\' where story_id = $1',
+    'update story_passage set at_hand = \'["again.md"]\' where story_id = $1',
+    "update story_step set capture = capture - 'references' where story_id = $1",
+    "update story_workspace_revision set path = 'again.md' where story_id = $1",
+  ];
+  const emptyings = [
+    "update story_passage set options = '[]' where story_id = $1",
+    'update story_workspace_revision set path = gen_random_uuid()::text where story_id = $1',
+  ];
+  const refusal = /only as an erasure/;
+
+  it('SP-345 SP-161 the database refuses to empty them while the story lives, and any other change once it is erased', async () => {
+    const { storyId } = await h.startedStory(await h.participant(), 1);
+    for (const change of [...changes, ...emptyings]) {
+      await assert.rejects(h.exec(change, [storyId]), refusal, change);
+    }
+
+    await h.play.eraseStory(storyId);
+
+    for (const change of changes) {
+      await assert.rejects(h.exec(change, [storyId]), refusal, change);
+    }
+  });
+});
