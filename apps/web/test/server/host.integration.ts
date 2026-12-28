@@ -166,6 +166,26 @@ test.describe('a running server', () => {
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
   });
 
+  test('WEB-76 with export off, the record of a failed page names the error class and reference', async ({
+    request,
+  }) => {
+    const earlier = web.output().length;
+    const record = () =>
+      web
+        .output()
+        .slice(earlier)
+        .split('\n')
+        .find((line) => line.includes('"msg":"request failed"')) ?? '';
+    api.meStatus = 500;
+    try {
+      await request.get(`${web.origin}/account`);
+    } finally {
+      api.meStatus = 200;
+    }
+    await expect.poll(record).toContain('"errorClass":"Error"');
+    expect(record()).toMatch(/"reference":"\d+"/);
+  });
+
   test.fail(
     'WEB-81 the output of the server holds no message and no stack of a failed request',
     { annotation: { type: 'todo', description: 'not built' } },
