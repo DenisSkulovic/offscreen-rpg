@@ -162,6 +162,10 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 - **DEV-43** While `pnpm dev` runs, an edit reaches the API and Web by itself, and one that does not compile leaves the version that runs as it is.
   The Worker, which may be in the middle of long work, is never restarted by an edit. (demonstration) (for DEV-P6)
 - **DEV-45** Inspecting stories is off until `DEV_INSPECTORS` and `OFFSCREEN_DEV_WORKBENCH` stand in the checkout's own files; the same names in the caller's shell change nothing. (for DEV-P5)
+- **DEV-60** A command that checks the database before it starts an application reads the base configuration of its checkout once.
+  Without it, the start of the Worker runs the same program eight times for one answer. (for DEV-P1)
+- **DEV-61** The launcher's own programs keep what Node compiled for them in `node_modules/.cache/offscreen-dev/`, and no application is told of it.
+  Without it, each of the many programs of one start compiles the same files again, and the start of the Worker takes about twice as long. (for DEV-P1)
 
 ### Paying with test money
 
@@ -230,6 +234,7 @@ None: the unit has no `src/`; its [README](README.md#files) says what each file 
 | Volume `<project>_objects-data`: the stored files                   | Somebody deletes it                           | The developer, by hand; a command is not built | DEV-11, DEV-14, DEV-50        |
 | Volume `<project>_temporal-data`: the histories of background work  | Temporal's retention passes, or it is deleted | Temporal; the volume by hand                   | DEV-14, DEV-50                |
 | Redis: change notices and counts, in memory                         | Redis stops or needs the room                 | Redis                                          | DEV-15                        |
+| `node_modules/.cache/offscreen-dev/`: compiled code of the launcher | Somebody deletes it                           | The developer, or an install from nothing      | DEV-61                        |
 | `.env.*` and `.offscreen-dev-runtime/`: settings, keys, certificate | Somebody deletes them                         | The developer, by hand                         | DEV-7, DEV-13, DEV-34, DEV-35 |
 
 ## Invariants
