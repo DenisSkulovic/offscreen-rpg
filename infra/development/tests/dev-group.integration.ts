@@ -320,7 +320,7 @@ test.each(['game-api', 'game-worker'])(
     assert.equal(record.operationId, marker);
     await eventually(async () => {
       const lines = await group.logs(
-        `{service_name="${service}"} | attemptId="${marker}"`,
+        `{service_name="${service}"} |~ "^(model call|usage warned|reconciled|supplier record)" | attemptId="${marker}"`,
       );
       const found = lines.flatMap(({ values }) =>
         values.map(([, line]) => line),
