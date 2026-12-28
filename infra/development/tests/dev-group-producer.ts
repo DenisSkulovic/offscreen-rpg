@@ -36,6 +36,20 @@ const { createLogger } = await import('@offscreen/observability');
 
 const log = createLogger({ serviceName: service, level: 'info' });
 
+const MODEL_CALL_MESSAGES = [
+  'model call recorded input is missing or damaged',
+  'model call run with another input than it recorded',
+  'model call reply named several provider ids',
+  'model call early provider id not recorded',
+  'model call route is not an allocation of its operation',
+  'usage warned of a model call settlement',
+  'reconciled answer not recorded',
+  'reconciled cost is above the reservation',
+  'supplier record contradicts the reported cost',
+  'reconciled cost refused',
+  'supplier record is of another model or host',
+];
+
 const REQUEST: Attributes = {
   'http.request.method': 'GET',
   'offscreen.http.outcome': 'completed',
@@ -159,6 +173,25 @@ function sendWebReports(route: string): void {
     vitals
       .createHistogram(`offscreen.web.vitals.${name}`, { unit })
       .record(value, { 'http.route': route });
+  }
+}
+
+/** Every log record of Model Execution (MEX-208), with all the fields that any of them has. */
+function sendModelCallRecords(): void {
+  const fields = {
+    attemptId: marker,
+    operationId: marker,
+    ordinal: 1,
+    effectIds: ['gen-1', 'gen-2'],
+    effectId: 'gen-1',
+    warnings: ['overrun'],
+    costUsd: '0.5',
+    source: 'llm',
+    provider: 'openrouter',
+    item: 'probe-model',
+  };
+  for (const message of MODEL_CALL_MESSAGES) {
+    log.warn(fields, message);
   }
 }
 
@@ -348,6 +381,7 @@ if (service === 'game-worker') {
 if (service === 'game-api' || service === 'game-worker') {
   sendCacheUse();
   sendStorageCall();
+  sendModelCallRecords();
 }
 sendRequest();
 await telemetry.shutdown();
