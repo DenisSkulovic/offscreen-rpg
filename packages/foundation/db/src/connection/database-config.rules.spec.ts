@@ -161,6 +161,20 @@ test('DB-78 a name that may be a piece of the password leaves every parameter un
   );
 });
 
+test.each([
+  { url: 'postgresql://u:5/a?hunter=x@localhost/game' },
+  { url: 'postgresql://localhost/game?host=a&user=b@c' },
+])(
+  'DB-78 no parameter is named when an "@" follows the "?": $url',
+  ({ url }) => {
+    const reading = () => readDatabaseConfig({ DATABASE_URL: url });
+
+    expect(reading).toThrow(
+      new Error('Invalid database configuration: DATABASE_URL'),
+    );
+  },
+);
+
 test('DB-78 the parameters are named beside the other invalid variables', () => {
   const reading = () =>
     readDatabaseConfig({

@@ -170,11 +170,17 @@ async function assertUntouched(url: string) {
 }
 
 /** A TCP proxy to the server whose traffic can be silently stopped. */
-async function stallableProxy(upstreamUrl: string, stallAt?: string) {
+async function stallableProxy(upstreamUrl: string, stallAt?: string | Buffer) {
   const upstream = new URL(upstreamUrl);
   const state = { stalled: false };
   const sockets = new Set<Socket>();
-  const proxy: Server = createServer((client) => {
+  // Half open, so that a silent server does not answer the end of a connection either.
+  const proxy: Server = createServer({ allowHalfOpen: true }, (client) => {
+    client.on('end', () => {
+      if (!state.stalled) {
+        client.end();
+      }
+    });
     const server = connect(Number(upstream.port), upstream.hostname);
     sockets.add(client);
     sockets.add(server);
@@ -997,7 +1003,7 @@ const SHORT_BOUNDS = {
 };
 
 /** How one run against a server that falls silent at `stallAt` ends; a run that hangs is told apart. */
-async function runAgainstSilence(stallAt: string): Promise<unknown> {
+async function runAgainstSilence(stallAt: string | Buffer): Promise<unknown> {
   const f = await provision();
   const proxy = await stallableProxy(f.target.connectionString, stallAt);
   const service = new MigrationService(
@@ -1037,4 +1043,11 @@ test('DB-70 DB-30 a run whose server falls silent while applying fails in time, 
   const outcome = await runAgainstSilence('db_component_fixture');
 
   assert.ok(outcome instanceof MigrationUnconfirmedError, String(outcome));
+});
+
+/** What a client sends last: the message that ends its session. */
+const TERMINATE = Buffer.from([0x58, 0, 0, 0, 4]);
+
+test('DB-79 a run whose server falls silent after the last answer still ends, as succeeded', async () => {
+  assert.equal(await runAgainstSilence(TERMINATE), 'succeeded');
 });
