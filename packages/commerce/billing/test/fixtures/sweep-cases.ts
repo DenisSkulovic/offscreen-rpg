@@ -36,10 +36,16 @@ export function makeWork(
       answer: [eventRow({ stripeEventId: id, attempts })],
     },
     ticket,
-    {
-      statement: /^update "billing_event" set .*"outcome"/,
-      ...(outcome === 'gone' && { values: ['gone', id] }),
-    },
+    // A failed attempt releases its claim instead, which the case scripts itself.
+    ...(outcome === 'gone'
+      ? [
+          {
+            statement:
+              /^update "billing_event" set "claimed_at" = \$1, "processed_at" = now\(\), "outcome"/,
+            values: ['gone', id],
+          },
+        ]
+      : []),
   ];
 }
 
