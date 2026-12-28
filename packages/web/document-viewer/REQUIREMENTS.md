@@ -14,9 +14,9 @@ Consumers: `@offscreen/library-web` (the story archive).
 
 - **DV-P1** **A document does nothing by itself.** Whoever wrote it and whatever it holds, showing it runs nothing, contacts nobody and leaves nothing behind in the browser. Only a link that the reader follows leads anywhere, and only to a web address or within the same document.
   For: [model output is untrusted](../../../docs/system/security-boundaries.md#trust-boundaries), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story).
-- **DV-P2** **Everyone can read it.** A document can be read and its links followed by keyboard, with a screen reader, in a narrow window, with large text and in the reader's own colors. Text in a script that runs from right to left is not shown in its own direction yet.
+- **DV-P2** **Everyone can read it.** A document can be read and its links followed by keyboard, with a screen reader, in a narrow window, with large text and in the reader's own colors.
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [settings](../../../docs/product/experience/settings.md#personal-settings).
-- **DV-P3** **No words go missing in silence.** Where a picture, the rest of a longer document or its whole text is not shown, the viewer says so. Words inside raw HTML are still lost without notice, which is a defect. A link that is refused keeps its words, but not the address it led to.
+- **DV-P3** **No words go missing in silence.** Where a picture, the rest of a longer document or its whole text is not shown, the viewer says so. A line that reads as a link definition is still lost without notice, which is a defect. A link that is refused keeps its words, but not the address it led to.
   For: [nothing hides text](../../../docs/product/policies/accessibility.md#invariants), [loading and errors are shown as such](../../../docs/product/experience/story-context.md#states), [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-P1).
 - **DV-P4** **Ready for any page.** Any page of the product can show a document with this part and needs nothing else for it. The text comes with the page and does not wait for scripts.
   For: [library-web](../library/REQUIREMENTS.md) (LW-10), [the only Markdown renderer](../../../.agents/rules/web-interface.md#untrusted-content-and-the-browser).
@@ -27,7 +27,7 @@ Consumers: `@offscreen/library-web` (the story archive).
 
 | Name                  | Kind      | Statements                    |
 | --------------------- | --------- | ----------------------------- |
-| `DocumentViewer`      | component | DV-1 to DV-14, DV-16 to DV-21 |
+| `DocumentViewer`      | component | DV-1 to DV-14, DV-16 to DV-24 |
 | `DocumentViewerProps` | type      | DV-6, DV-10 to DV-12          |
 
 ### Errors
@@ -43,7 +43,7 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
 ### Untrusted content
 
 - **DV-1** Raw HTML in a Markdown body never becomes markup and never runs; plain-text mode shows the body exactly as given, markup included. (for DV-P1, DV-P3)
-- **DV-18** Raw HTML in a Markdown body, its tags and comments included, and words that only look like it, such as `<The Tower>`, are shown as the text they are. (not built) (for DV-P3)
+- **DV-18** Raw HTML in a Markdown body, its tags and comments included, and words that only look like it, such as `<The Tower>`, are shown as the text they are; a block of it keeps its line breaks. (for DV-P3)
 - **DV-2** The viewer makes no network request: an image is shown as its alternative text, marked as an image, and never loaded.
   Without it, the address of a picture could tell somebody outside that the document is being read. (for DV-P1, DV-P3)
 - **DV-3** Only an absolute `https:` link, or a fragment link within the document, is a link; any other target (another scheme, a relative or malformed URL) renders as plain text.
@@ -60,9 +60,16 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
   Without it, a reader who moves by headings would take parts of the document for parts of the page. (for DV-P2)
 - **DV-7** A fragment link reaches the heading it names, also when it is written in another letter case or percent-encoded. (for DV-P2)
 - **DV-8** In a viewport 320 CSS pixels wide and at 200 % text size, prose wraps without horizontal scrolling. (demonstration) (for DV-P2)
-- **DV-17** A preformatted block and a plain-text body scroll sideways only inside their own region, which the keyboard reaches. (for DV-P2)
-- **DV-19** Each paragraph, heading, list item and line of a document is shown in the direction of its own text ([web interface](../../../.agents/rules/web-interface.md#accessibility)). (not built)
+- **DV-17** The long lines of a preformatted block and of a plain-text body wrap, so that each is read from its beginning without scrolling sideways.
+  Without it, the rest of a long line that runs from right to left would be out of reach. (for DV-P2, DV-P3)
+- **DV-19** Each paragraph, heading and list item of a Markdown document, and each line of a code block or a plain text, is shown in the direction of its own text ([web interface](../../../.agents/rules/web-interface.md#accessibility)).
   Without it, Arabic or Hebrew stands on the wrong side, with its punctuation in the wrong place. (for DV-P2)
+- **DV-22** The parts of a Markdown document are told apart by eye: paragraphs stand apart, a quote is set in beside a bar, code is fixed-width on its own ground, and a heading stands out.
+  Without it, a reader could not tell the parts from one another. (for DV-P2)
+- **DV-23** Each item of a list carries its bullet or number, and a list inside a list is indented.
+  Without it, items would run together, and some screen readers would no longer announce a list. (for DV-P2)
+- **DV-24** A bullet, number or quote bar stands on the side where its words outside code begin. (not built)
+  Without it, the mark of an Arabic or Hebrew text would stand at its end or outside the page. (for DV-P2)
 - **DV-9** The viewer is styled only with the design system's semantic tokens and typography. (inspection)
   Without it, a document would not follow the reader's colors and text size. (for DV-P2)
 - **DV-20** Each line of a plain text that has more than one is numbered; the numbers are neither read aloud nor copied. (inspection) (no reason found)
@@ -90,15 +97,16 @@ Document Viewer is exactly these files ([what this section is](../../../.agents/
 
 | Folder        | Holds                                                  | May import from |
 | ------------- | ------------------------------------------------------ | --------------- |
-| `components/` | The viewer and the parts that render a document's text | none            |
-| `./`          | The public entry                                       | `components/`   |
+| `components/` | The viewer and the parts that render a document's text | `./`            |
+| `./`          | The public entry and the plain modules                 | `components/`   |
 
-| File                             | Its job                                                                                                                                                              | Must not hold                                                                                           |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `index.ts`                       | The root entry: exports exactly `DocumentViewer` and its props type (DV-15).                                                                                         | Anything but exports                                                                                    |
-| `components/document-viewer.tsx` | The labelled viewer: which state it shows, the fragment markers and the plain-text body with its line numbers (DV-1, DV-8, DV-10 to DV-12, DV-14, DV-19, DV-20).     | How Markdown is rendered or what may be a link (`components/markdown-mode.tsx`)                         |
-| `components/markdown-mode.tsx`   | Renders a Markdown body without raw HTML, images or unsafe links, with headings and fragment identifiers that fit the host page (DV-1 to DV-7, DV-16, DV-18, DV-19). | The viewer's states or fragment markers (`components/document-viewer.tsx`)                              |
-| `components/preformatted.tsx`    | The one scrolling block for code and plain text, reachable by keyboard (DV-17).                                                                                      | Line numbers or what the block shows (`components/document-viewer.tsx`, `components/markdown-mode.tsx`) |
+| File                             | Its job                                                                                                                                                                | Must not hold                                                                                           |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `index.ts`                       | The root entry: exports exactly `DocumentViewer` and its props type (DV-15).                                                                                           | Anything but exports                                                                                    |
+| `components/document-viewer.tsx` | The labelled viewer: which state it shows, the fragment markers and the plain-text body with its line numbers (DV-1, DV-8, DV-10 to DV-12, DV-14, DV-19, DV-20).       | How Markdown is rendered or what may be a link (`components/markdown-mode.tsx`)                         |
+| `components/markdown-mode.tsx`   | Renders a Markdown body without raw HTML, images or unsafe links, with headings and fragment identifiers that fit the host page (DV-1 to DV-7, DV-16, DV-22 to DV-24). | The viewer's states or fragment markers (`components/document-viewer.tsx`)                              |
+| `markdown-tree.ts`               | What is changed in a parsed Markdown body before it is drawn: raw HTML becomes text, and each block and code line gets its direction (DV-18, DV-19, DV-24).            | React, styling or what may be a link (`components/markdown-mode.tsx`)                                   |
+| `components/preformatted.tsx`    | The one block for code and plain text, whose long lines wrap (DV-17).                                                                                                  | Line numbers or what the block shows (`components/document-viewer.tsx`, `components/markdown-mode.tsx`) |
 
 ## Owned data
 
@@ -145,8 +153,8 @@ None: one call renders one text, and nothing is done beside it.
 
 ### Defects to fix
 
-- **Defect:** what looks like raw HTML vanishes from a Markdown document. "The door to <The Tower> opens." is shown as "The door to opens.", and a whole block of HTML disappears with the words in it. [Nothing may hide text](../../../docs/product/policies/accessibility.md#invariants), and the reader is not told. Recommended: show raw HTML as the text it is; tags and comments then become visible too. Decides: the tech lead, how. Waits: DV-P3, DV-18.
-- **Defect:** a document in Arabic or Hebrew is laid out as if it ran from left to right, because its paragraphs and lines carry no direction. Decides: the tech lead, when. Waits: DV-P2, DV-19.
+- **Defect:** where a quote or a list item holds no words outside a code block, such as a quote of Hebrew code alone, its bar, bullet or number stands on the left. So does the bar of a quote that begins with Hebrew code and goes on in English. The code itself runs the right way. Recommended: take the direction from the code where there is nothing else. Decides: the tech lead, when. Waits: DV-24.
+- **Defect:** a line that Markdown reads as a link definition, such as `[Note]: hello`, is not shown, and the reader is not told. DV-18 does not cover it: it is no raw HTML. Recommended: show a definition that no link uses as the text it is. Decides: the tech lead, when. Waits: DV-P3.
 
 ### Questions for the owner
 
@@ -154,7 +162,7 @@ No question about a person, money or the product was found.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** who needs the fragment and the states? The archive needs `empty` and does not use it yet ([LW-35](../library/REQUIREMENTS.md)). It passes a whole text that has arrived, and shows loading, failure and an unavailable document itself, so nobody uses the fragment, `loading`, `error` or `unavailable`. Recommended: decide it when a long document is first read in parts, and until then keep one owner for each state. Decides: the tech lead. Waits: DV-10 to DV-12.
+- **Needs clarification:** who needs the fragment and the states? The archive passes a whole text that has arrived, or says that it is `empty` ([LW-35](../library/REQUIREMENTS.md)), and shows loading, failure and an unavailable document itself, so nobody uses the fragment, `loading`, `error` or `unavailable`. Recommended: decide it when a long document is first read in parts, and until then keep one owner for each state. Decides: the tech lead. Waits: DV-10 to DV-12.
 - **Needs clarification:** what goes wrong without these two? The numbers of the lines, which nobody refers to, and the address of an image, which is shown when it has no alternative text and which no statement asks for. Decides: the tech lead. Waits: DV-20.
-- **Needs clarification:** may a document hold a table? The viewer knows only basic Markdown, so a table is shown as lines with bars. Nobody has looked whether the Storyteller writes tables. Recommended: look at stored documents first. Decides: the tech lead. Waits: a statement about it.
+- **Needs clarification:** may a document hold a table? The viewer knows only basic Markdown, so the rows of a table run together as one paragraph with bars. The Storyteller is told to write Markdown and nothing about tables, and the starter content holds none; nobody has looked at stored documents. Recommended: show tables, which takes a Markdown extension as a new dependency. Decides: the owner, the dependency. Waits: a statement about it.
 - **Needs clarification:** is a document readable when only the text is enlarged to 200 %? The page checks of [Web](../../../apps/web/REQUIREMENTS.md) open the archive with a document at 320 pixels and at 200 % zoom, not with larger text alone. Decides: the tech lead. Waits: DV-8.
