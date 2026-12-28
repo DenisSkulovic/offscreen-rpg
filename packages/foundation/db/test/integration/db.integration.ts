@@ -161,6 +161,31 @@ function refused(reason: MigrationRefusal) {
     error instanceof MigrationRefusedError && error.reason === reason;
 }
 
+/** The columns of every table of the application schema. */
+function readStructure(url: string): Promise<unknown[]> {
+  return withClient(
+    url,
+    async (c) =>
+      (
+        await c.query<Record<string, unknown>>(
+          `
+  SELECT
+    table_name,
+    column_name,
+    data_type
+  FROM
+    information_schema.columns
+  WHERE
+    table_schema = 'public'
+  ORDER BY
+    table_name,
+    column_name
+`,
+        )
+      ).rows,
+  );
+}
+
 /** No ledger exists: nothing was ever applied. */
 async function assertUntouched(url: string) {
   await assert.rejects(() => ledgerCount(url));
@@ -293,6 +318,72 @@ test('DB-20 DB-26 a database whose ledger holds another migration takes no furth
   );
   assert.equal(await ledgerCount(f.target.connectionString), 1);
 });
+
+test('DB-29 an older version run on a database that is ahead changes nothing, succeeds and counts the further entries', async () => {
+  const f = await provision();
+  await migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE));
+  const before = await readStructure(f.target.connectionString);
+
+  const run = migrations.applyMigrations(f.target, FIXTURE);
+
+  assert.deepEqual(await Promise.all([run]), [1]);
+  assert.deepEqual(await readStructure(f.target.connectionString), before);
+  assert.equal(await ledgerCount(f.target.connectionString), 2);
+});
+
+test('DB-31 DB-32 the built command exits 0 on a database that is ahead and says so', async () => {
+  const f = await provision();
+  await migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE));
+
+  const run = spawnSync(process.execPath, [CLI, FIXTURE], {
+    env: commandEnv(f),
+    encoding: 'utf8',
+  });
+
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(
+    run.stdout,
+    'The database is ahead of this version by 1 migration(s). Nothing was changed.\n',
+  );
+});
+
+test.each([
+  { name: 'its own pending entry instead of the one applied', own: true },
+  { name: 'a shorter history whose known part differs', own: false },
+])(
+  'DB-20 DB-26 a version with $name is refused by a database that holds more, and changes nothing',
+  async ({ own }) => {
+    const f = await provision();
+    await migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE));
+    if (!own) {
+      await withClient(f.target.connectionString, (c) =>
+        c.query(`
+  UPDATE drizzle.__drizzle_migrations
+  SET
+    hash = 'x'
+  WHERE
+    created_at = 1
+`),
+      );
+    }
+    const before = await readStructure(f.target.connectionString);
+
+    await assert.rejects(
+      migrations.applyMigrations(
+        f.target,
+        own
+          ? historyPlus(
+              'ALTER TABLE db_component_fixture ADD COLUMN other int;\n',
+            )
+          : FIXTURE,
+      ),
+      refused('ledger-mismatch'),
+    );
+
+    assert.deepEqual(await readStructure(f.target.connectionString), before);
+    assert.equal(await ledgerCount(f.target.connectionString), 2);
+  },
+);
 
 test('DB-20 DB-25 a concurrent run is refused at once, not queued', async () => {
   const f = await provision();

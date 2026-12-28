@@ -1,4 +1,3 @@
-import type { Client } from 'pg';
 import { expect, test, vi } from 'vitest';
 
 import {
@@ -6,6 +5,7 @@ import {
   FIXTURE,
   LEDGER,
   TARGET,
+  aheadDatabase,
   answered,
   currentDatabase,
   emptyDatabase,
@@ -14,19 +14,11 @@ import {
   recorded,
 } from '../../test/fixtures/migration-server.js';
 import { must } from '../../test/fixtures/must.js';
-import {
-  spyOnConnect,
-  spyOnEnd,
-  spyOnQuery,
-} from '../../test/fixtures/pg-calls.js';
+import { setupMigrationService } from '../../test/fixtures/migration-service.js';
 import { refusal } from '../../test/fixtures/refusal.js';
-import { scriptedDatabase } from '../testing/index.js';
-import type { ExpectedStatement } from '../testing/index.js';
 import { MigrationUnconfirmedError } from './migration.errors.js';
 import { createMigrationService } from './migration.module.js';
-import { MigrationService } from './migration.service.js';
 import { MigratorClient } from './migrator.client.js';
-import { TargetDatabaseRepository } from './target-database.repository.js';
 
 const ENV = {
   DATABASE_URL: TARGET.connectionString,
@@ -34,39 +26,11 @@ const ENV = {
   DB_MIGRATE_EXPECTED_ROLE: TARGET.expectedRole,
 };
 
-/**
- * The service over a server that answers only `expected`. `connected` is each client that
- * connected; `reach` rejects a connection instead.
- */
-async function setup(
-  expected: readonly ExpectedStatement[] = [],
-  reach = () => Promise.resolve(),
-  migrator = new MigratorClient(),
-) {
-  const { db, statements } = scriptedDatabase(expected);
-  const server = await db.$client.connect();
-  const connected: Client[] = [];
-  const connect = spyOnConnect(function (this: Client) {
-    connected.push(this);
-    return reach();
-  });
-  spyOnQuery(server.query.bind(server));
-  return {
-    MigrationService: new MigrationService(
-      migrator,
-      new TargetDatabaseRepository(),
-    ),
-    statements,
-    connect,
-    connected,
-    end: spyOnEnd(),
-  };
-}
-
 test.each([{ url: 'mysql://game_migrate:x@h/game' }, { url: 'not a url' }])(
   'DB-20 DB-22 the URL $url is not PostgreSQL and is refused before connecting',
   async ({ url }) => {
-    const { MigrationService: migrations, connect } = await setup();
+    const { MigrationService: migrations, connect } =
+      await setupMigrationService();
 
     const run = migrations.applyMigrations(
       { ...TARGET, connectionString: url },
@@ -85,7 +49,8 @@ test.each([
 ])(
   'DB-20 DB-22 the URL parameter $parameter could change the role, schema or bounds and is refused before connecting',
   async ({ parameter }) => {
-    const { MigrationService: migrations, connect } = await setup();
+    const { MigrationService: migrations, connect } =
+      await setupMigrationService();
 
     const run = migrations.applyMigrations(
       {
@@ -101,7 +66,8 @@ test.each([
 );
 
 test('DB-20 DB-21 a folder that cannot be read is refused before connecting, as the folder', async () => {
-  const { MigrationService: migrations, connect } = await setup();
+  const { MigrationService: migrations, connect } =
+    await setupMigrationService();
 
   const run = migrations.applyMigrations(TARGET, '/no-such-history');
 
@@ -118,11 +84,8 @@ test.each([{ when: 1 }, { when: 0 }])(
       first,
       { ...first, folderMillis: when },
     ]);
-    const { MigrationService: migrations, connect } = await setup(
-      [],
-      undefined,
-      migrator,
-    );
+    const { MigrationService: migrations, connect } =
+      await setupMigrationService([], undefined, migrator);
 
     const run = migrations.applyMigrations(TARGET, FIXTURE);
 
@@ -143,7 +106,7 @@ test.each([
       MigrationService: migrations,
       statements,
       end,
-    } = await setup([identity(changed)]);
+    } = await setupMigrationService([identity(changed)]);
 
     const run = migrations.applyMigrations(TARGET, FIXTURE);
 
@@ -154,7 +117,7 @@ test.each([
 );
 
 test('DB-24 a role with a privilege beyond its own is refused', async () => {
-  const { MigrationService: migrations, end } = await setup([
+  const { MigrationService: migrations, end } = await setupMigrationService([
     identity(),
     answered('pg_has_role', { found: 1 }),
   ]);
@@ -166,7 +129,7 @@ test('DB-24 a role with a privilege beyond its own is refused', async () => {
 });
 
 test('DB-25 a held migration lock refuses the run at once', async () => {
-  const { MigrationService: migrations, end } = await setup([
+  const { MigrationService: migrations, end } = await setupMigrationService([
     identity(),
     ...ACCEPTED.slice(0, 2),
     answered('pg_try_advisory_lock', { acquired: false }),
@@ -179,7 +142,7 @@ test('DB-25 a held migration lock refuses the run at once', async () => {
 });
 
 test('DB-26 a ledger that is not a prefix of the history is refused', async () => {
-  const { MigrationService: migrations, end } = await setup([
+  const { MigrationService: migrations, end } = await setupMigrationService([
     identity(),
     ...ACCEPTED,
     answered(LEDGER, { ...must(recorded()[0]), hash: 'other' }),
@@ -192,7 +155,7 @@ test('DB-26 a ledger that is not a prefix of the history is refused', async () =
 });
 
 test('DB-27 relations without a ledger are refused', async () => {
-  const { MigrationService: migrations, end } = await setup([
+  const { MigrationService: migrations, end } = await setupMigrationService([
     identity(),
     ...ACCEPTED.slice(0, 4),
     answered('to_regclass', { ledger: null }),
@@ -206,7 +169,7 @@ test('DB-27 relations without a ledger are refused', async () => {
 });
 
 test('DB-29 a database whose ledger records the whole history is accepted and takes nothing more', async () => {
-  const { statements, end } = await setup(currentDatabase());
+  const { statements, end } = await setupMigrationService(currentDatabase());
   // As a consumer gets it, wired by the module.
   const migrations = createMigrationService();
 
@@ -218,13 +181,41 @@ test('DB-29 a database whose ledger records the whole history is accepted and ta
   expect(end.mock.calls).toHaveLength(1);
 });
 
+test('DB-29 a database that is ahead is accepted, nothing is written and the further entries are counted', async () => {
+  const {
+    MigrationService: migrations,
+    statements,
+    end,
+  } = await setupMigrationService(aheadDatabase());
+
+  const run = migrations.applyMigrations(TARGET, FIXTURE);
+
+  await expect(run).resolves.toBe(1);
+  expect(
+    statements.filter(({ text }) => /create|insert into|^begin/i.test(text)),
+  ).toStrictEqual([]);
+  expect(end.mock.calls).toHaveLength(1);
+});
+
+test('DB-31 DB-32 on a database that is ahead the command succeeds and says so with the number of further entries', async () => {
+  const { MigrationService: migrations } =
+    await setupMigrationService(aheadDatabase());
+
+  const run = await migrations.migrateFromEnvironment(ENV, FIXTURE);
+
+  expect(run).toStrictEqual({
+    applied: true,
+    line: 'The database is ahead of this version by 1 migration(s). Nothing was changed.',
+  });
+});
+
 test('DB-29 DB-32 DB-38 an empty database takes the whole history, which its ledger then records, and no SQL is printed', async () => {
   const printed = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   const {
     MigrationService: migrations,
     statements,
     end,
-  } = await setup([
+  } = await setupMigrationService([
     ...emptyDatabase(),
     { statement: 'insert into "drizzle"' },
     { statement: /fixture/i },
@@ -270,7 +261,7 @@ test.each([
     ],
   },
 ])('DB-30 $name is unconfirmed', async ({ after }) => {
-  const { MigrationService: migrations, end } = await setup([
+  const { MigrationService: migrations, end } = await setupMigrationService([
     ...emptyDatabase(),
     ...after,
   ]);
@@ -282,7 +273,7 @@ test.each([
 });
 
 test('DB-30 a ledger of the right length that records something else after the run is unconfirmed', async () => {
-  const { MigrationService: migrations, end } = await setup([
+  const { MigrationService: migrations, end } = await setupMigrationService([
     ...emptyDatabase(),
     { statement: 'insert into "drizzle"' },
     { statement: /fixture/i },
@@ -303,7 +294,7 @@ test('DB-30 a ledger of the right length that records something else after the r
 
 test('DB-31 DB-32 the command applies the history to the target its three variables name, and says so', async () => {
   const { MigrationService: migrations, connected } =
-    await setup(currentDatabase());
+    await setupMigrationService(currentDatabase());
 
   const run = await migrations.migrateFromEnvironment(ENV, FIXTURE);
 
@@ -324,7 +315,8 @@ test('DB-31 DB-32 the command applies the history to the target its three variab
 });
 
 test('DB-31 a missing variable fails the command before connecting and is named', async () => {
-  const { MigrationService: migrations, connect } = await setup();
+  const { MigrationService: migrations, connect } =
+    await setupMigrationService();
 
   const run = await migrations.migrateFromEnvironment(
     { DATABASE_URL: TARGET.connectionString },
@@ -345,7 +337,8 @@ test.each([
 ])(
   'DB-31 a folder argument of "$folder" with the role "$role" fails the command before connecting and all that is missing is named',
   async ({ folder, role, also }) => {
-    const { MigrationService: migrations, connect } = await setup();
+    const { MigrationService: migrations, connect } =
+      await setupMigrationService();
 
     const run = await migrations.migrateFromEnvironment(
       { ...ENV, DB_MIGRATE_EXPECTED_ROLE: role },
@@ -361,7 +354,7 @@ test.each([
 );
 
 test('DB-31 DB-32 a failed command says so in one line that carries no URL, credential or driver message', async () => {
-  const { MigrationService: migrations } = await setup([], () =>
+  const { MigrationService: migrations } = await setupMigrationService([], () =>
     Promise.reject(
       new Error('connect ECONNREFUSED 127.0.0.1:1 for game_migrate'),
     ),
@@ -376,7 +369,7 @@ test('DB-31 DB-32 a failed command says so in one line that carries no URL, cred
 });
 
 test('DB-31 DB-32 a refused command says the reason', async () => {
-  const { MigrationService: migrations } = await setup();
+  const { MigrationService: migrations } = await setupMigrationService();
 
   const run = await migrations.migrateFromEnvironment(
     { ...ENV, DATABASE_URL: `${TARGET.connectionString}?options=x` },
