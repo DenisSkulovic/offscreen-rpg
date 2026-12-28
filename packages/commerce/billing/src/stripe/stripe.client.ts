@@ -83,6 +83,10 @@ export class BillingStripeClient {
     return subscriptions;
   }
 
+  async readPrice(priceId: string): Promise<Stripe.Price> {
+    return await this.stripe.prices.retrieve(priceId);
+  }
+
   async readInvoice(invoiceId: string): Promise<Stripe.Invoice> {
     return await this.stripe.invoices.retrieve(invoiceId);
   }

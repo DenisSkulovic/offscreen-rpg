@@ -1,6 +1,7 @@
 import type Stripe from 'stripe';
 import { MEMBERSHIP_OFFER_ID } from '@offscreen/pricing';
 import type { billingSubscription } from '../db/tables/billing.table.js';
+import { isMissing } from '../stripe/stripe-error.rules.js';
 import { idOf } from '../stripe/stripe-object.rules.js';
 import { ENDED_STATUSES } from './projection.types.js';
 
@@ -11,6 +12,13 @@ export type ProjectionOwner =
       readonly outcome:
         'livemode_refused' | 'unmapped_customer' | 'owner_mismatch';
     };
+
+/** What recognizes the offer: the Price it sells now, and the product of that Price. */
+export interface OfferAtStripe {
+  readonly priceId: string;
+  /** Not asked for where the subscription is at the offer's own Price (BIL-156). */
+  readonly productId?: string | undefined;
+}
 
 type Subscription = typeof billingSubscription.$inferSelect;
 type CancellationFacts = Pick<
@@ -38,7 +46,17 @@ export function projectionOwner(
     : { userId: mappedUserId };
 }
 
-/** What Billing keeps of a subscription; only the offer's own Price is the offer (BIL-16, BIL-93). */
+/** What a failed read of the offer's Price is thrown as: a missing one is no missing object of an event (BIL-158). */
+export function offerPriceError(error: unknown): unknown {
+  return isMissing(error)
+    ? Object.assign(
+        new Error('Stripe has no Price of the offer', { cause: error }),
+        { name: 'membership_price_missing' },
+      )
+    : error;
+}
+
+/** What Billing keeps of a subscription; the offer is every Price of the offer's product (BIL-16, BIL-93). */
 export function subscriptionFacts(
   subscription: Pick<
     Stripe.Subscription,
@@ -50,12 +68,15 @@ export function subscriptionFacts(
   > & {
     readonly items: {
       readonly data: readonly {
-        readonly price: { readonly id: string };
+        readonly price: {
+          readonly id: string;
+          readonly product: string | { readonly id: string };
+        };
         readonly current_period_end: number;
       }[];
     };
   },
-  offerPriceId: string,
+  offer: OfferAtStripe,
 ): Pick<
   Subscription,
   | 'stripePriceId'
@@ -67,10 +88,9 @@ export function subscriptionFacts(
   | 'latestInvoiceId'
 > {
   const item = subscription.items.data[0];
-  const priceId = item?.price.id ?? null;
   return {
-    stripePriceId: priceId,
-    offerId: priceId === offerPriceId ? MEMBERSHIP_OFFER_ID : null,
+    stripePriceId: item?.price.id ?? null,
+    offerId: isOfOffer(item?.price, offer) ? MEMBERSHIP_OFFER_ID : null,
     status: subscription.status,
     currentPeriodEnd: toDate(item?.current_period_end),
     cancelAtPeriodEnd: endsWithPeriod(subscription, item?.current_period_end),
@@ -94,6 +114,21 @@ export function currentSubscription<
   return unended.length > 0
     ? latestBy(unended, ({ currentPeriodEnd }) => currentPeriodEnd)
     : latestBy(subscriptions, ({ endedAt }) => endedAt);
+}
+
+function isOfOffer(
+  price:
+    | {
+        readonly id: string;
+        readonly product: string | { readonly id: string };
+      }
+    | undefined,
+  { priceId, productId }: OfferAtStripe,
+): boolean {
+  return (
+    price !== undefined &&
+    (price.id === priceId || idOf(price.product) === productId)
+  );
 }
 
 function toDate(seconds: number | null | undefined): Date | null {
