@@ -332,7 +332,7 @@ A statement no row names holds for the package as a whole.
 | `lines/`                      | The matching lines of one body                                                    | none                                                              |
 | `operations/`                 | What every operation shares: actor, refusals, digests, receipts and the root lock | `db/`                                                             |
 | `versions/`                   | Editions and document versions as stored, and the shapes of reading them          | `db/`, `operations/`                                              |
-| `texts/`                      | Document texts: stored, read back verified and indexed                            | `db/`, `versions/`, `operations/`                                 |
+| `texts/`                      | Document texts: stored, read back verified and indexed                            | `db/`, `versions/`, `operations/`, `schemas/`                     |
 | `collections/`                | Collections, their memberships and lifecycle, and the catalogue                   | `db/`, `operations/`, `schemas/`, `cursors/`, `versions/`         |
 | `collections/adoption/`       | Pinning an edition for a consumer                                                 | `db/`, `operations/`, `versions/`, `texts/`, `reading/search/`    |
 | `writing/editions/`           | Changes to documents and the next edition they make                               | `db/`, `operations/`, `texts/`, `schemas/`                        |
