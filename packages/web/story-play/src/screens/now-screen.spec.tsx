@@ -773,3 +773,30 @@ describe('Now: illustrations', () => {
     expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
   });
 });
+
+it.todo(
+  'SPW-87 before the story begins its page shows the setup being written, failed or ready',
+);
+it.todo(
+  'SPW-88 a ready setup leads to its documents and offers the first passage',
+);
+it.todo(
+  'SPW-89 who may play changes the Story Prompt, which is sent only when saved',
+);
+it.todo(
+  'SPW-90 a changed text that is not saved stays through reads, refusals and failures',
+);
+it.todo(
+  'SPW-91 a new setup says that it uses the allowance and takes the place of the present one',
+);
+it.todo('SPW-92 an open decision offers to keep, to write anew and to undo');
+it.todo(
+  'SPW-93 the first passage cannot be pressed while it has to wait, and the reason is beside it',
+);
+it.todo(
+  'SPW-94 the present setup stays while another is written and after it failed',
+);
+it.todo(
+  'SPW-95 each command goes out once, and its record never holds the Story Prompt',
+);
+it.todo('SPW-96 a setup that is too large to be kept says what helps');

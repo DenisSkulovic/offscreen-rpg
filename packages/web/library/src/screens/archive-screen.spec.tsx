@@ -361,3 +361,7 @@ describe('archive screen', () => {
     expect(alert).toHaveTextContent('Your session needs refreshing');
   });
 });
+
+it.todo(
+  'LW-41 the archive of a story with a setup opens at passage 0 and calls it the setup',
+);
