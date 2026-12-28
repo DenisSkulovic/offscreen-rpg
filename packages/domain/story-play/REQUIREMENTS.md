@@ -57,7 +57,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | `./workflows`: `storyAttemptWorkflow`, `storyRecoveryWorkflow`, `storyIllustrationWorkflow`                                                     | Workflows | SP-110, SP-242, SP-212                                |
 | `./inspection`: `PreviewPublisherClient`, the inspection service's types                                                                        | class     | SP-140 to SP-149, SP-252                              |
 | `./schemas`, safe in a browser: the shapes of requests, answers, refusals, writer routes and inspection settings                                | schemas   | SP-39, SP-92, SP-193, SP-341                          |
-| `./db`: the eight tables and their value lists                                                                                                  | tables    | SP-160, SP-205                                        |
+| `./db`: the nine tables and their value lists                                                                                                   | tables    | SP-160, SP-205                                        |
 
 ### Errors
 
@@ -850,7 +850,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 - **SP-161** A passage, its options, the choice made from it and the record of what it was published with are never changed or removed while the story exists, except by an erasure (SP-130) or a removal that the law or safety requires (SP-334) ([history is immutable](../../../docs/product/story/continuity-and-history.md#invariants)). (for SP-P2)
 - **SP-345** The database lets a passage's title, options and documents at hand, a step's names of reference Libraries and the path of a workspace revision be changed only as SP-318 changes them, and only in a story whose texts are erased.
   Without it, a fault could rewrite what SP-161 keeps. (for SP-P2)
-- **SP-376** A story has at most one opening step, and any number of setup steps, numbered in their order; the database refuses a second opening, a repeated number and a setup of another story's step.
+- **SP-376** A story has at most one opening step, and any number of setup steps, numbered in their order; the database refuses a second opening, a repeated number, a setup of another story's step and a passage on a setup step.
   Without it, two first passages could be paid for. (for SP-P1, SP-P4)
 - **SP-377** An erasure empties the documents at hand of every setup, as those of a passage, and the database lets them change in no other way (SP-318, SP-345). (for SP-P2, SP-P10)
 - **SP-162** For every passage, the story as it was then stays readable for as long as the story exists: the passage, the Library's edition, the documents at hand and the settings it was written with.
