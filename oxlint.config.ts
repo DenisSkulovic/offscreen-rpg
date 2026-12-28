@@ -152,7 +152,7 @@ const NO_SETTLE_ATTEMPT = {
   selector:
     "MemberExpression[object.property.name='settlement'][property.name='settleAttempt']",
   message:
-    'Only CallBudgetService or ImageJobService settles an attempt: call one of them.',
+    'Only CallBudgetService or ImageJobTransactionService settles an attempt: call one of them.',
 };
 const NO_EXPORT_ALL = {
   selector: 'ExportAllDeclaration',
