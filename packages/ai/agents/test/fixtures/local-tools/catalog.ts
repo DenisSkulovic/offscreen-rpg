@@ -52,5 +52,4 @@ function createCatalogTools() {
 export const createCatalogInput = (): ComposeInput => ({
   tools: createCatalogTools(),
   terminal: 'text',
-  limits: { maxSteps: 8, maxToolCalls: 16 },
 });

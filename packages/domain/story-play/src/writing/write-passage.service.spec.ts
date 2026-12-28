@@ -215,7 +215,13 @@ it('SP-245 SP-197 the turn is prepared once, with its instructions, first messag
     turn.definition.tools.map((tool) => tool.name),
     ['submit'],
   );
-  assert.deepEqual(turn.definition.limits, { maxSteps: 2, maxToolCalls: 3 });
+  assert.deepEqual(Object.keys(turn.definition).sort(), [
+    'instructions',
+    'terminal',
+    'tools',
+  ]);
+  assert.equal(turn.turn.limits.maxSteps, 2);
+  assert.equal(turn.turn.limits.maxToolAttempts, 3);
   assert.equal(turn.turn.turnId, 'attempt');
   assert.equal(turn.turn.userInput, 'Begin.');
   assert.equal(turn.turn.limits.deadlineAt, 1500);

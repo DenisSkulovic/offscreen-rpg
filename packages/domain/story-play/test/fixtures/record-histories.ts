@@ -38,7 +38,6 @@ function prepared(attemptId: string): Prepared {
         instructions: 'stand-in',
         tools: [tool('write_file'), tool('submit_passage')],
         terminal: { tool: 'submit_passage' },
-        limits: { maxSteps: 8, maxToolCalls: 40 },
       },
       turn: {
         turnId: attemptId,

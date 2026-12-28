@@ -29,7 +29,6 @@ export type {
   ModelContextInput,
 } from '../context/context.types.js';
 export type {
-  AgentLimits,
   ExecutionDefinition,
   Terminal,
   ToolDescriptor,

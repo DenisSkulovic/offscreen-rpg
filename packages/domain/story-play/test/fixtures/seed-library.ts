@@ -8,6 +8,7 @@ import {
   createDocumentCollectionServices,
 } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
+import { createLibraryServices } from '@offscreen/library';
 import { createStoryServices } from '@offscreen/stories';
 
 const { captures } = createStoryServices();
@@ -63,6 +64,31 @@ export async function seedLibrary(
       if (committed.kind !== 'committed') {
         throw new Error(`harness seed not committed: ${committed.kind}`);
       }
+    });
+  }
+}
+
+/** Saves each text of one document as an edition of its own, as successive publications would. */
+export async function seedRevisions(
+  db: Db,
+  owner: { readonly userId: string },
+  storyId: string,
+  path: string,
+  texts: readonly string[],
+): Promise<void> {
+  const manager = { scopeId: `story:${storyId}`, actorId: owner.userId };
+  const { changes } = createLibraryServices(createDocumentCollectionServices());
+  for (const text of texts) {
+    await db.transaction(async (tx) => {
+      const { libraryId } = await captures.readForAdmission(tx, storyId);
+      await changes.commit(
+        tx,
+        { libraryId, manager },
+        {
+          operationId: randomUUID(),
+          changes: { publish: [{ path, text }], remove: [] },
+        },
+      );
     });
   }
 }

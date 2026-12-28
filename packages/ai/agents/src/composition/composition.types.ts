@@ -1,7 +1,6 @@
 import type { LocalToolBinding } from '../tools/invocation.types.js';
 import type { AgentBindingsService } from './agent-bindings.service.js';
 import type {
-  AgentLimits,
   DefinitionRefusal,
   ExecutionDefinition,
   Terminal,
@@ -16,7 +15,6 @@ export interface VersionedTool {
 export interface ComposeInput {
   tools: readonly VersionedTool[];
   terminal: Terminal;
-  limits: AgentLimits;
   /** Narrowing allowlist; absent means every tool. It can remove tools, never add one. */
   allowedTools?: readonly string[];
 }

@@ -5,6 +5,7 @@ import {
 import { z } from 'zod';
 import type { LibraryToolsService } from './library-tools.service.js';
 import {
+  ANSWER_BYTES,
   CALL_INPUT_BYTES,
   type LibraryTool,
   type LibraryToolScope,
@@ -17,6 +18,13 @@ export const libraryArgument = z
   .describe(
     "A reference Library's name, as listed under References. Omit for this story's own Library.",
   )
+  .optional();
+
+/** The argument of a tool that answers in pages. */
+export const cursorArgument = z
+  .string()
+  .max(1000)
+  .describe('The next value of the previous page of this listing.')
   .optional();
 
 const listOutput = z.object({
@@ -47,15 +55,11 @@ export class LibraryListTool implements LibraryTool {
                 'Only documents whose path starts with this, for example "characters/".',
               )
               .optional(),
-            cursor: z
-              .string()
-              .max(1000)
-              .describe('The next value of the previous page of this listing.')
-              .optional(),
+            cursor: cursorArgument,
           }),
           outputSchema: listOutput,
           maxInputBytes: CALL_INPUT_BYTES,
-          maxOutputBytes: 32 * 1024,
+          maxOutputBytes: ANSWER_BYTES,
         },
         (input) => this.library.listDocuments(scope, input),
       ),
