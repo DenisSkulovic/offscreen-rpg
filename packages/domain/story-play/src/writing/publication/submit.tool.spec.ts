@@ -59,7 +59,7 @@ const untouched = (name: string) => () => {
 
 /** The check as built, over dependencies that fail when read. */
 const submissionCheck = new SubmissionCheckService(
-  { readTexts: untouched('texts') },
+  { readTexts: untouched('texts'), isScopeErased: untouched('texts') },
   { listLive: untouched('workspace') },
   { readText: untouched('library') },
   { check: untouched('library') },
