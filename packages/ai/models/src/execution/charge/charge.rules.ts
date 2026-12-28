@@ -26,8 +26,8 @@ const REFUSED = new Set([400, 401, 402, 403, 404, 413, 422, 429]);
 /** Prices are micro-USD per million tokens, so tokens times price counts 10^-12 USD. */
 const SCALE = 12;
 
-/** The largest amount a signed 64-bit integer holds (MOD-178). */
-const MAX_AMOUNT_MICROUSD = 9_223_372_036_854_775_807n;
+/** One billion US dollars: far above any call, far below what a 64-bit total holds (MOD-178). */
+const MAX_AMOUNT_MICROUSD = 1_000_000_000_000_000n;
 
 /** What a possibly sent step cost, stated at once; an estimate is corrected later from the supplier's record (MOD-42). */
 export function decideCharge(
@@ -62,7 +62,7 @@ function isFree(prices: UnitPrices): boolean {
 }
 
 /**
- * Whether a cost is booked as it is: a USD decimal within the largest amount, and zero only where
+ * Whether a cost is booked as it is: a USD decimal within the cost bound, and zero only where
  * that is free (MOD-67, MOD-163, MOD-178). The reservation does not limit it.
  */
 function isTaken(cost: string, free: boolean): boolean {
