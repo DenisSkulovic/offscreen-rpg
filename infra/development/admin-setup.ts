@@ -103,7 +103,12 @@ export function disableAdmin(root: string): void {
  */
 export function safeMessage(error: unknown): string {
   const cause = error instanceof Error ? error.cause : undefined;
-  const code = codeOf(error) ?? codeOf(cause);
+  let code = codeOf(error) ?? codeOf(cause);
+  // Where db says that no connection could be had, the reason's own code says why.
+  if (code === 'NO_CONNECTION') {
+    const none = codeOf(error) === code ? error : cause;
+    code = codeOf(none instanceof Error ? none.cause : undefined) ?? code;
+  }
   if (code === undefined && cause === undefined) {
     return messageOf(error);
   }
