@@ -44,12 +44,17 @@ export interface LocalToolBinding {
   invoke(input: unknown, context: InvocationContext): Promise<InvocationResult>;
 }
 
+/** An output that is usable, one that is too large, or one that is neither (AGT-52, AGT-186). */
+export type Projected =
+  | { ok: true; output: JSONValue }
+  | { ok: false; tooLarge?: { bytes: number; allowed: number } };
+
 export interface SettleInput {
   isWrite: boolean;
   signal: AbortSignal;
   effectKey: string;
   /** Runs the owner's operation; the owner reports effect facts through `observe`. */
   run: (observe: ObserveEffect) => Promise<unknown>;
-  /** Parses and bounds the output after the fact is retained; `ok: false` is a projection failure. */
-  project: (value: unknown) => { ok: true; output: JSONValue } | { ok: false };
+  /** Parses and bounds the output after the fact is retained. */
+  project: (value: unknown) => Projected;
 }

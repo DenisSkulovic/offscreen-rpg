@@ -211,7 +211,11 @@ test('AGT-58 AGT-158 a file tool takes 1024 input bytes unless its policy says o
   );
 });
 
-test('AGT-59 AGT-158 a skill tool takes 1024 input bytes unless the policy says otherwise', async () => {
+/** The code of the note that stands in place of an output, if one does (AGT-186). */
+const noteCode = (outcome: object): unknown =>
+  Reflect.get(Object(Reflect.get(outcome, 'output')), 'code');
+
+test('AGT-59 AGT-158 AGT-186 a skill tool takes 1024 input bytes unless the policy says otherwise', async () => {
   const workspace = await skillWorkspace();
   const usual = byName(service.bindSkillTools(workspace));
   const lowered = byName(
@@ -233,13 +237,14 @@ test('AGT-59 AGT-158 a skill tool takes 1024 input bytes unless the policy says 
       'input-too-large',
     );
   }
-  assert.equal(
-    await refusedCode(lowered, 'skill', { name: 'evidence-review' }),
-    'projection-failed',
+  const shown = await lowered('skill').invoke(
+    { name: 'evidence-review' },
+    ctx(),
   );
+  assert.equal(noteCode(shown.outcome), 'result-too-large');
 });
 
-test('AGT-52 AGT-158 a file tool returns at most 64 KiB unless its policy says otherwise', async () => {
+test('AGT-158 AGT-186 a file tool returns at most 64 KiB unless its policy says otherwise', async () => {
   // move_file answers `Moved a.txt to <destination>`: 17 bytes of JSON around the destination.
   const moved = async (bytes: number, maxOutputBytes?: number) => {
     const { by } = await harness({
@@ -255,10 +260,11 @@ test('AGT-52 AGT-158 a file tool returns at most 64 KiB unless its policy says o
       { source: 'a.txt', destination: 'b'.repeat(bytes - 17) },
       ctx(),
     );
-    return result.outcome.kind;
+    assert.equal(result.outcome.kind, 'ok');
+    return noteCode(result.outcome);
   };
-  assert.equal(await moved(65_536), 'ok');
-  assert.equal(await moved(65_537), 'failed');
-  assert.equal(await moved(40, 40), 'ok');
-  assert.equal(await moved(41, 40), 'failed');
+  assert.equal(await moved(65_536), undefined);
+  assert.equal(await moved(65_537), 'result-too-large');
+  assert.equal(await moved(40, 40), undefined);
+  assert.equal(await moved(41, 40), 'result-too-large');
 });
