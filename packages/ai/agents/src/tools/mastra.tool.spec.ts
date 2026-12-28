@@ -274,15 +274,18 @@ test('AGT-63 cancellation reports the effect the provider reported, and unknown 
   assert.deepEqual((await write(silent.by, quiet.signal)).outcome, unknown);
 });
 
-test('AGT-52 a write over its output limit after the commit fails with projection-failed and effect applied', async () => {
+test('AGT-186 AGT-184 a write over its output limit after the commit is ok with a note that the change was made', async () => {
   const { by } = await harness({
     tools: { write_file: { maxOutputBytes: 4 } },
   });
-  assert.deepEqual((await write(by)).outcome, {
-    kind: 'failed',
-    code: 'projection-failed',
-    effect: 'applied',
-  });
+  const { outcome } = await write(by);
+  assert.equal(outcome.kind, 'ok');
+  const note: unknown = Reflect.get(outcome, 'output');
+  assert.equal(Reflect.get(Object(note), 'code'), 'result-too-large');
+  assert.match(
+    String(Reflect.get(Object(note), 'detail')),
+    /change was made.*(do not|not to be) repeat/i,
+  );
 });
 
 const MASTRA_REFUSALS = [

@@ -11,7 +11,7 @@ import { newUser, openWorld } from '../fixtures/billing-world.js';
 import type { World } from '../fixtures/billing-world.js';
 import { RETURN_URL } from '../fixtures/facts.js';
 
-/** The rows of each table that belongs to Usage or Entitlements. */
+/** The rows of each table that belongs to Usage. */
 async function countForeignRows(world: World): Promise<Record<string, number>> {
   const counted = await Promise.all(
     [
@@ -19,8 +19,6 @@ async function countForeignRows(world: World): Promise<Record<string, number>> {
       'usage_freeze_change',
       'usage_limit',
       'usage_operation',
-      'entitlement_feature',
-      'entitlement_change',
     ].map(async (table) => {
       const [row] = await world.database.owner
         .select({ rows: count() })
@@ -73,7 +71,7 @@ test.each([
   });
 });
 
-test('BIL-34 a membership changes no row of Usage or Entitlements', async () => {
+test('BIL-34 a membership changes no row of Usage', async () => {
   const world = await openWorld();
   const before = await countForeignRows(world);
   const { userId, subscription } = await world.subscribe();

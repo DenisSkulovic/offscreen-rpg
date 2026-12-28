@@ -13,7 +13,6 @@ import {
 import * as admin from '@offscreen/admin/db';
 import * as agents from '@offscreen/agents/db';
 import * as usage from '@offscreen/usage/db';
-import * as entitlements from '@offscreen/entitlements/db';
 import * as billing from '@offscreen/billing/db';
 import * as storyteller from '@offscreen/storyteller/db';
 import * as collections from '@offscreen/document-collections/db';
@@ -127,7 +126,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0050_illustration_story_key';
+const MIGRATION_TERMINAL_TAG = '0051_drop_entitlement_tables';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -196,7 +195,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '0bc542f1c7a86f17360b4bd0cfe7c0cbe8cc5e17bff6340bf9ef9c85080a2cfe';
+  '3a5bf55d6c44e9d195bf53849d9ec33755e80d937bf022117d13019dfd6e0257';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -319,7 +318,6 @@ const partitions = [
   auth,
   admin,
   usage,
-  entitlements,
   billing,
   storyteller,
   collections,
@@ -354,7 +352,6 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         withoutUser,
         admin,
         usage,
-        entitlements,
         billing,
         storyteller,
         collections,
@@ -375,7 +372,6 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         withoutUser,
         admin,
         usage,
-        entitlements,
         billing,
         storyteller,
         collections,
@@ -466,16 +462,6 @@ test('MIG-1 billing tables in the registry are exactly its five tables by object
       `${name} is not on the root registry`,
     );
   }
-});
-
-test('MIG-1 entitlements tables in the registry are exactly the feature and change tables by object identity', () => {
-  const partitionTables = collectTables(entitlements);
-  assert.deepEqual([...partitionTables.keys()].sort(), [
-    'entitlementChange',
-    'entitlementFeature',
-  ]);
-  assert.equal(registry.entitlementFeature, entitlements.entitlementFeature);
-  assert.equal(registry.entitlementChange, entitlements.entitlementChange);
 });
 
 test('MIG-1 storyteller tables in the registry are exactly the eight profile and skill tables by object identity', () => {
@@ -654,7 +640,7 @@ test('MIG-25 the migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 51);
+  assert.equal(journal.length, 52);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

@@ -7,24 +7,14 @@
     ".": {
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
-    },
-    "./db": {
-      "types": "./dist/src/db/tables/index.d.ts",
-      "default": "./dist/src/db/tables/index.js"
     }
   },
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.ts -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
-    "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
     "lint": "oxlint -c ../../../oxlint.config.ts --threads=2",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
-  },
-  "dependencies": {
-    "@offscreen/db": "workspace:*",
-    "drizzle-orm": "catalog:",
-    "zod": "4.6.7"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
