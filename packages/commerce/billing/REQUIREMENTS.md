@@ -246,8 +246,8 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
   Without it, a member at an earlier price would be shown as no member whenever Stripe does not answer. (for BIL-P2)
 - **BIL-158** When Stripe has no Price of the offer's ID, the sync of BIL-157 fails with the code `membership_price_missing`, and no event is marked `gone` for it (BIL-84).
   Without it, a wrong setting would settle every message about a membership at another price as if its object were gone. (for BIL-P4)
-- **BIL-159** Once Stripe has answered with the product of the offer's Price, Billing keeps it in the memory of the process, one value by the Price's ID, for the life of the process, and asks no more, because Stripe never changes the product of a Price.
-  Without it, every such sync would use up one of the requests that Stripe allows for everybody. (for BIL-P9)
+- **BIL-159** The product of the offer's Price, once Stripe has answered with it, is kept in memory for the life of the process and not asked for again: the product of a Price never changes.
+  Without it, syncs would use up requests that Stripe allows for everybody. (for BIL-P9)
 - **BIL-94** A subscription ends with its period when Stripe says `cancel_at_period_end`, or gives a `cancel_at` no later than the period's end.
   That is how a cancellation in the Customer Portal arrives. (for BIL-P6)
 - **BIL-17** If the Customer of a subscription or an invoice is not mapped to an account, the object is not projected, with the outcome `unmapped_customer`. (for BIL-P3)
