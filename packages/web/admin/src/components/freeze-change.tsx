@@ -100,6 +100,9 @@ const NOT_CURRENT = 'The freeze can be changed once its state is read again.';
 const FREEZE_EFFECT =
   'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.';
 
+const targetOf = (userId: string | null) =>
+  userId === null ? 'the whole platform' : 'this account';
+
 const actionOn = (state: FreezeState | null) =>
   state?.frozen ? 'Unfreeze' : 'Freeze';
 
@@ -202,7 +205,7 @@ function FreezeQuestion({
           {!isChanged && availability === 'stale' && <p>{NOT_CURRENT}</p>}
         </div>
         <Button type="submit">
-          {action} {userId === null ? 'the whole platform' : 'this account'}
+          {action} {targetOf(userId)}
         </Button>
       </form>
     </>
