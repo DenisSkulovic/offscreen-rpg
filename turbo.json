@@ -224,7 +224,7 @@
       "outputs": []
     },
     "//#lint:root": {
-      "dependsOn": ["@offscreen/api#build"],
+      "dependsOn": ["@offscreen/api#build", "@offscreen/ci-scope#typecheck"],
       "outputs": [],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -241,7 +241,7 @@
       ]
     },
     "//#typecheck:root": {
-      "dependsOn": ["@offscreen/api#build"],
+      "dependsOn": ["@offscreen/api#build", "@offscreen/ci-scope#typecheck"],
       "outputs": [],
       "inputs": [
         "$TURBO_DEFAULT$",
