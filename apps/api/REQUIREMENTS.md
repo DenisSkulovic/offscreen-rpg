@@ -333,7 +333,8 @@ Constrained by [health](../../docs/system/observability-and-operability.md#healt
 
 Constrained by [durability and recovery](../../docs/system/durability-and-recovery.md#required-behavior). A pod leaves the routing before it gets the signal ([WL-16](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 
-- **API-57** When a stop begins (`SIGTERM` or `SIGINT`), readiness answers not ready from then on, and the listener takes no more connections. (for API-P12)
+- **API-57** When a stop begins (`SIGTERM` or `SIGINT`), readiness answers not ready from then on, and the listener takes no more connections.
+  This holds from the moment the process reports that it listens. (for API-P12)
 - **API-58** Then the admitted requests and the admitted work of sign-in and staff are finished, and new work of sign-in answers `503`.
   Only after that do the database pools close, and telemetry is sent last. (for API-P12)
 - **API-83** A stop and a failed start close Redis, the object storage and Temporal; closing them again changes nothing.
