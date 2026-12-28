@@ -17,6 +17,7 @@ import {
   describeProblem,
   describeWriter,
   type Drafts,
+  hasUnusedEdit,
   isEdited,
   judgeDraft,
   listShownProfiles,
@@ -47,7 +48,13 @@ export function StorytellerPicker({
   const [drafts, setDrafts] = useState<Drafts>({});
   return (
     <div className="space-y-2">
-      <p dir="auto">{describeWriter(data, props.value)}</p>
+      <div>
+        <p dir="auto">{describeWriter(data, props.value)}</p>
+        <p role="status">
+          {hasUnusedEdit(drafts, props.value, data?.default?.profileId) &&
+            'Your latest change to the storyteller prompt is not used yet. To use it, press Select under Choose a storyteller.'}
+        </p>
+      </div>
       {problem !== null && (
         <Alert role="alert" variant="destructive">
           <AlertTitle>{problem}</AlertTitle>
