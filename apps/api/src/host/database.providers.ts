@@ -4,7 +4,7 @@ import { DATABASE, LOCAL_ADMIN } from './host.providers.js';
 import type { LocalAdmin } from '../modules/admin/admin.module.js';
 import { AuthOperations } from '../modules/auth/auth-operations.state.js';
 
-/** Native shutdown order: Nest stops accepting and drains, admitted auth and Admin work settles, then the database pools close. */
+/** Native shutdown order: Nest stops accepting and drains, admitted auth and Admin work and the work on Stripe's events settle, then the database pools close. */
 @Injectable()
 export class DatabaseLifecycle {
   constructor(

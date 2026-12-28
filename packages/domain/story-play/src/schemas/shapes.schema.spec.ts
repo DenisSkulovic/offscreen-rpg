@@ -67,3 +67,14 @@ it('SP-11 a start carries no creative settings, and no prepared source', () => {
     }),
   );
 });
+
+it('SP-11 a start that names a revision the database cannot hold is not well formed', () => {
+  const start = { ...base, prompt: 'A lamp' };
+  const named = (revision: number) =>
+    startInputSchema.safeParse({
+      ...start,
+      profile: { ...profile, revision },
+    }).success;
+  assert.equal(named(2_147_483_647), true);
+  assert.equal(named(2_147_483_648), false);
+});
