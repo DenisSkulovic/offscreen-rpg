@@ -266,7 +266,7 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51, MEX-169 to MEX-188, MEX-193 and MEX-19
 - **MEX-22** The main entry exports `createModelExecutionServices`, which creates the services of funded calls (`calls.runModelCall` and `calls.generateStep`, `budget.settleOpenCalls` and `budget.settleOpenCallsIn`, `reconciliation.reconcileCosts`), its policy constant `RECONCILIATION_BUDGET_MS` and the types its callers use, `ModelCallInput` among them.
   A single funded call is a one-step turn through `calls.generateStep`. (for MEX-P10)
 - **MEX-170** `./db` exports the tables `modelCall`, `modelImageJob` and `modelImageJobDisposal`, for the migration registry and consumers' read-only joins. (for MEX-P10)
-- **MEX-171** For image jobs the main entry exports `createImageJobServices` (`submission.authorize`, `submission.submit`, `submission.status`, `completion.cancel` and `completion.finish`, from the consumer's hooks, MEX-30), `createStoredImageServices` (`images.drain`), the policy constants `IMAGE_JOB_LIFETIME_MS` and `DISPOSAL_BUDGET_MS`, and the types of the hooks and steps. (for MEX-P10)
+- **MEX-171** For image jobs the main entry exports `createImageJobServices` (`submission.authorize`, `submission.submit`, `submission.status`, `completion.cancel` and `completion.finish`, from the consumer's hooks, MEX-30), `createStoredImageServices` (`images.drain`), the policy constants `IMAGE_JOB_LIFETIME_MS` and `DISPOSAL_BUDGET_MS`, and the types of the hooks. (for MEX-P10)
 - **MEX-172** `createModelExecutionServices` also gives `imageJobs` (`quote`, `open`, `listPending`, `startPending`, `queueDisposals`, `read`), from the image generators by route key and the storage the application passes it, when it has them (MEX-28, MEX-46). (for MEX-P10)
 
 ## Image jobs
