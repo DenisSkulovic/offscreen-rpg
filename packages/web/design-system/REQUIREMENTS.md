@@ -235,7 +235,7 @@ What opens above the page is a Dialog, Alert Dialog, Sheet, Popover, Dropdown Me
   It appears together with its label, which many screen readers do not announce; a screen that must announce a change keeps a region of its own. (for DS-P2, DS-P5)
 - **DS-48** ReadFailure is an alert that says in its title what could not be shown, with an optional description.
   Given `onRetry` it offers "Try again", which calls it without arguments, is pending while `retrying`, and handles its rejection, because the read itself shows the failure. (for DS-P5)
-- **DS-70** While a read that a press of "Try again" started runs, ReadFailure announces "Loading…".
+- **DS-70** ReadFailure announces "Loading…" only while a read runs that a press of "Try again" started.
   Without it, a screen reader hears nothing of the press. (for DS-P5)
 - **DS-71** When a read that a press of "Try again" started ends and the ReadFailure stays, its alert is announced again.
   Without it, a second failure is heard by nobody who does not see the page. (for DS-P5)
