@@ -24,4 +24,4 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 ## Known gaps
 
 - Database failure metrics (OBS-16, OBS-17) are not built. `@opentelemetry/instrumentation-pg` 0.79.1 records `error.type` but needs the OpenTelemetry API 1.10 line; refused or never-acquired connections have no demonstrated mechanism.
-- Telemetry's overhead on the application is not measured.
+- Telemetry's cost in processor time and delay on the application is not measured.

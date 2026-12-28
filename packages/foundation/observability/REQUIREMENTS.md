@@ -13,7 +13,7 @@ Give every Node application process one way to write local structured logs and, 
 
 - **OBS-P1** **Every process says what it does, in one form.** Each process writes its log lines in the same form to its own output, also when export is off or fails. Once export is on, it also sends those lines and the figures of its own health. Each names the process that it comes from, and a line written while a request is traced leads to that trace.
   For: [every application takes part](../../../docs/system/observability-and-operability.md#telemetry), [one writer per producer identity](../../../docs/system/observability-and-operability.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md) (API-52), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-42).
-- **OBS-P2** **Watching never gets in the way.** A receiver that is slow or gone, a full queue, a blocked output or a measurement that fails neither stops nor changes what a process does for people, and what waits to be sent has a limit. What does not fit or arrive is lost. A process that ends waits a few seconds at most to send the rest.
+- **OBS-P2** **Watching never gets in the way.** A receiver that is slow or gone, a full queue, a blocked output or a measurement that fails neither stops nor changes what a process does for people. Observing adds little to its start and its memory, and what waits to be sent has a limit. What does not fit or arrive is lost. A process that ends waits a few seconds at most to send the rest.
   For: [telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants), [telemetry cannot exhaust resources](../../../docs/system/performance-and-capacity.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md) (API-58).
 - **OBS-P3** **Off until it is switched on, and never half right.** Nothing is sent until the settings say so. A wrong setting is refused at the start, and the refusal says what is wrong without repeating the value. Only what the application hands over counts, which is not yet true of every setting that the library below knows.
   For: [optional activation](../../../docs/system/observability-and-operability.md#telemetry), [settings only from the process's own configuration](../../../docs/system/security-boundaries.md#secrets-and-credentials), [the release](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-12).
@@ -50,6 +50,7 @@ Give every Node application process one way to write local structured logs and, 
 | `createPlannedSpans`          | function | OBS-51 to OBS-55                                |
 | `PlannedSpanClient`           | type     | OBS-51 to OBS-54                                |
 | `PlannedSpan`                 | type     | OBS-51                                          |
+| `grpcReceiver`                | function | OBS-36                                          |
 
 ### Errors
 
@@ -104,7 +105,7 @@ Constrained by [optional activation](../../../docs/system/observability-and-oper
 - **OBS-6** Unless `enabled` is `true`, `startTelemetry` starts nothing: no exporter, instrumentation, global provider or connection. (for OBS-P3)
 - **OBS-7** If telemetry is enabled with a missing endpoint, an endpoint that is not an `http` or `https` URL, or a `sampleRatio` outside 0 to 1, `startTelemetry` throws an error that names the fault and contains none of the values, and starts nothing. (for OBS-P3, OBS-P4)
 - **OBS-8** Enabled, the process exports over OTLP/gRPC to the endpoint: the records written through `createLogger` after the start, each carrying the trace and span id when written inside an active span, and the Node runtime metrics (event loop, heap and garbage collection) at every metric interval. (for OBS-P1)
-- **OBS-62** Of the modules that a process imports as ES modules, only one that an instrumentation of this start names is prepared for instrumentation.
+- **OBS-62** A module that a process imports as an ES module is prepared for instrumentation only if an instrumentation of this start names it.
   Without it, every module would be wrapped, and a process would start later and hold more memory. (for OBS-P2)
 - **OBS-9** Every signal that `startTelemetry` exports carries exactly these resource attributes: `service.name` (the given service name), `service.instance.id` (a new random UUID at each start) and, when given, `deployment.environment.name`.
   No host, process, container or environment attribute is detected or added.
@@ -180,8 +181,9 @@ For work that no single process lives as long as, such as a turn of an agent (to
 ### Public surface
 
 The entries are those of the export map in [`package.json`](package.json).
+`grpcReceiver()` of `./testing` stands in for the collector in the tests of this package, the API and the Worker, under the [testing standard](../../../.agents/rules/testing.md#stubs): it listens on loopback, accepts every OTLP/gRPC export and gives back its text by signal.
 
-- **OBS-36** The entries export at runtime: `.` `createLogger` and `createStdoutDestination`; `./config` `readTelemetryConfig` and `InvalidTelemetryConfigError`; `./startup` `startTelemetry`; `./pool-metrics` `withPoolMetrics`; `./agent-tracing` `startAgentTracing`; and nothing else.
+- **OBS-36** The entries export at runtime: `.` `createLogger` and `createStdoutDestination`; `./config` `readTelemetryConfig` and `InvalidTelemetryConfigError`; `./startup` `startTelemetry`; `./pool-metrics` `withPoolMetrics`; `./agent-tracing` `startAgentTracing`; `./testing` `grpcReceiver`; and nothing else.
   Settings and start stand apart from the logger: loaded together, the logger would come before the start, and its lines would not be exported. (for OBS-P1, OBS-P3)
 - **OBS-55** `@offscreen/observability/planned-span` exports `createPlannedSpans`.
   Without it, no application could have such a span. (for OBS-P6)
@@ -201,6 +203,7 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 | `agent-tracing/` | The metadata tracer, the `./agent-tracing` export                              | `shutdown/`           |
 | `spans/`         | Spans that are written later than they began, the `./planned-span` export      | none                  |
 | `shutdown/`      | The bound of a telemetry shutdown, shared by both providers                    | none                  |
+| `testing/`       | The collector that tests export to, the `./testing` export                     | none                  |
 
 | File                                        | Its job                                                                                                                                                                                   | Must not hold                                                                                       |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -229,6 +232,8 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 | `spans/planned-span.client.ts`              | `PlannedSpanClient`: plans a span, runs work under it and writes it at its end (OBS-51 to OBS-54)                                                                                         | Starting the SDK: `telemetry/node-sdk.client.ts`                                                    |
 | `spans/planned-span-ids.client.ts`          | `PlannedSpanIds`: the SDK's id generator, with random numbers, or those of the planned span that is being written (OBS-53)                                                                | Planning and writing a span: `spans/planned-span.client.ts`                                         |
 | `shutdown/bounded-shutdown.state.ts`        | One stop, settled within the shutdown bound (OBS-14, OBS-28)                                                                                                                              | What is stopped: its callers                                                                        |
+| `testing/index.ts`                          | The `./testing` export (OBS-36)                                                                                                                                                           | Behavior: the file beside it                                                                        |
+| `testing/otlp-receiver.client.ts`           | The fake collector of tests: OTLP/gRPC and OTLP/HTTP receivers on loopback                                                                                                                | Anything that a running process loads                                                               |
 
 ## Owned data
 
@@ -295,4 +300,4 @@ None was found.
 - **Needs clarification:** who learns that nothing arrives? A process whose Collector cannot be reached says nothing about it, and neither a dropped line nor a dropped signal is counted. Recommended: one fixed line in the process's own output when export begins to fail and one when it works again, because no count can arrive while the Collector is away. The library's own counts are experimental and would have to be connected to each queue. Decides: the tech lead. Waits: OBS-P2, OBS-33.
 - **Needs clarification:** how large may one record be? The queues count records, not bytes: a field of a million characters is exported whole, while the same line is dropped from the output without a word. The library has no limit by default, and its limit would leave the message itself out. Recommended: the logger cuts long values and messages, for both ways at once. Decides: the tech lead. Waits: OBS-P2, OBS-31, OBS-32.
 - **Needs clarification:** who needs only a share of the traces, or a log destination of their own? No application sets `sampleRatio` below 1, and none uses `createStdoutDestination`. Recommended: keep the first for the first real load, and find the second a user. Decides: the tech lead. Waits: OBS-12, OBS-36.
-- **Needs clarification:** how much may telemetry cost the application in processor time, memory and delay? Nothing was measured. Recommended: measure it with the first load test and set the objective from that. Decides: the tech lead. Waits: nothing.
+- **Needs clarification:** how much may telemetry cost the application in processor time, memory and delay? Start and memory of a ready process have been measured, processor time and delay under load have not, and no objective is set. Recommended: measure the rest with the first load test and set the objectives from that. Decides: the tech lead. Waits: nothing.
