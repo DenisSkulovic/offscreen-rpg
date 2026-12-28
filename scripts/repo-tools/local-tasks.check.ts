@@ -128,7 +128,7 @@ function namedBy(cell: string, file: string): string[] {
   );
 }
 
-const [table = []] = readTables('What runs locally');
+const [, table = []] = readTables('What runs locally');
 const rows = table.map((line) => {
   const [change = '', globs = '', cell = ''] = toCells(line, 3);
   return { change, globs: toCode(globs, true), cell };

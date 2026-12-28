@@ -29,44 +29,76 @@ if [ -n "$(git status --porcelain)" ]; then
   echo 'pre-push: the checkout has uncommitted changes; the checks would not see the pushed commit.' >&2
   exit 1
 fi
-# First, before any pnpm script: pnpm installs before running a script when the manifests and the
-# lockfile disagree, which would rewrite the lockfile to match.
-pnpm -s install --frozen-lockfile --lockfile-only --prefer-offline
-gate=$(git show origin/main:scripts/repo-tools/check-structure.mjs 2>/dev/null || cat scripts/repo-tools/check-structure.mjs) # local copy only before the gate exists on main
-printf '%s\n' "$gate" | node --input-type=module - --target origin/main ${CHECK_STRUCTURE_FLAGS:-}
-pnpm -s docs:check
+# Runs one step and says how long it took. The steps are listed in "What runs locally".
+step() {
+  name=$1
+  shift
+  start=$(date +%s)
+  echo "pre-push: $name"
+  # A plain call: behind `||`, `&&` or `if`, a function goes on after a command that fails.
+  "$@"
+  echo "pre-push: $name took $(($(date +%s) - start)) s"
+}
+structure_gate() {
+  # The local copy only before the gate exists on main.
+  gate=$(git show origin/main:scripts/repo-tools/check-structure.mjs 2>/dev/null || cat scripts/repo-tools/check-structure.mjs)
+  # shellcheck disable=SC2086
+  printf '%s\n' "$gate" | node --input-type=module - --target origin/main ${CHECK_STRUCTURE_FLAGS:-}
+}
 # Pre-commit formatted what was staged; this covers every file the pushed commits change, and every
 # file when the formatter's configuration or locked version changed.
-base=$(git merge-base origin/main HEAD)
-if git diff --name-only "$base" HEAD | grep -qE '(^|/)(\.prettierrc[^/]*|\.prettierignore|prettier\.config\.[^/]+)$|^pnpm-lock\.yaml$'; then
-  pnpm -s format:check
-else
-  git diff --name-only --diff-filter=d -z "$base" HEAD | xargs -0 -r pnpm -s exec prettier --check --ignore-unknown
-fi
+formatting() {
+  base=$(git merge-base origin/main HEAD)
+  if git diff --name-only "$base" HEAD | grep -qE '(^|/)(\.prettierrc[^/]*|\.prettierignore|prettier\.config\.[^/]+)$|^pnpm-lock\.yaml$'; then
+    pnpm -s format:check
+  else
+    git diff --name-only --diff-filter=d -z "$base" HEAD | xargs -0 -r pnpm -s exec prettier --check --ignore-unknown
+  fi
+}
 # Every unit's tasks: the shared task cache replays each task whose inputs did not change, so only
 # what the change reaches runs. Two compiler or lint tasks at once and four of the others: more has
-# frozen a workstation with 14 GB of memory. Unit tests only: integration and end-to-end tests run
-# by hand and in CI.
-turbo() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --output-logs=errors-only; }
-turbo build --concurrency=4
-turbo typecheck typecheck:root lint lint:root --concurrency=2
-# After them, not beside them: a loaded machine slows a case past its limit.
-turbo test:unit --concurrency=4
-pnpm -s test:unit:root
-# Every unit's dependency rules, from the same cache: a unit is checked again only when its files or
-# a dependency's build changed. They run after the tests, which rewrite their own build/ folders.
-turbo lint:deps --concurrency=4
+# frozen a workstation with 14 GB of memory.
+turbo() {
+  TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --output-logs=errors-only
+}
 # Coverage against the numbers of the commit main is at, recorded on this workstation when that
 # commit was pushed to main; a push to main records its own under its commit, so a refused push
 # records nothing main uses.
-numbers=$(git rev-parse --git-common-dir)/offscreen-coverage
-mkdir -p "$numbers"
-target=$numbers/$(git rev-parse origin/main).json
-if [ "$to_main" = 1 ]; then
-  node scripts/repo-tools/check-coverage.ts --target-file "$target" --write "$numbers/$head.json"
-else
-  node scripts/repo-tools/check-coverage.ts --target-file "$target"
-fi
+coverage() {
+  numbers=$(git rev-parse --git-common-dir)/offscreen-coverage
+  mkdir -p "$numbers"
+  target=$numbers/$(git rev-parse origin/main).json
+  if [ "$to_main" = 1 ]; then
+    node scripts/repo-tools/check-coverage.ts --target-file "$target" --write "$numbers/$head.json"
+  else
+    node scripts/repo-tools/check-coverage.ts --target-file "$target"
+  fi
+}
+
+# First, before any pnpm script: pnpm installs before running a script when the manifests and the
+# lockfile disagree, which would rewrite the lockfile to match.
+step 'lockfile' pnpm -s install --frozen-lockfile --lockfile-only --prefer-offline
+# Two that only read, beside each other: together they are most of the time of a push that reruns
+# nothing. The first one's report waits in a file of this checkout's Git folder, written anew each time.
+report=$(git rev-parse --git-path pre-push-structure.log)
+step 'structure gate' structure_gate >"$report" 2>&1 &
+gate_job=$!
+step 'documentation' pnpm -s docs:check &
+documents_job=$!
+failed=0
+wait "$documents_job" || failed=1
+wait "$gate_job" || failed=1
+cat "$report"
+[ "$failed" = 0 ] || exit 1
+step 'formatting' formatting
+step 'build' turbo build --concurrency=4
+step 'types and lint' turbo typecheck typecheck:root lint lint:root --concurrency=2
+# After them, not beside them: a loaded machine slows a case past its limit.
+step 'unit tests' turbo test:unit --concurrency=4
+step 'unit tests of the root' pnpm -s test:unit:root
+# After the tests, which rewrite their own build/ folders.
+step 'dependency rules' turbo lint:deps --concurrency=4
+step 'coverage' coverage
 if [ -n "$(git status --porcelain)" ]; then
   echo 'pre-push: a check changed the checkout:' >&2
   git status --short >&2
