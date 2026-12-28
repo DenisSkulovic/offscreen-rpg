@@ -1,5 +1,6 @@
 // The real collaborators a call's services are built from, over one test's database and Usage.
 import type { Db } from '@offscreen/db';
+import type { Logger } from '@offscreen/observability';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import {
   createUsageServices,
@@ -7,13 +8,17 @@ import {
 } from '@offscreen/usage/composition';
 import { CallBudgetService } from '../../src/budget/call-budget.service.js';
 import { ModelCallRepository } from '../../src/record/model-call.repository.js';
+import { CallLogClient } from '../../src/telemetry/call-log.client.js';
 import { CallTelemetryClient } from '../../src/telemetry/call-telemetry.client.js';
+import { recordingLogger } from './call-world.js';
 
 export function callParts(deps: {
   readonly db: Db;
   readonly usage?: UsageServices | undefined;
+  readonly logger?: Pick<Logger, 'warn' | 'error'> | undefined;
 }) {
   const texts = createTextStore();
+  const log = new CallLogClient(deps.logger ?? recordingLogger());
   const rows = new ModelCallRepository(deps.db);
   const budget = new CallBudgetService(
     deps.db,
@@ -21,6 +26,7 @@ export function callParts(deps: {
     rows,
     new CallTelemetryClient(),
     texts,
+    log,
   );
-  return { texts, rows, budget };
+  return { texts, rows, budget, log };
 }

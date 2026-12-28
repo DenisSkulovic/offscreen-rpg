@@ -13,6 +13,7 @@ import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from '../../src/attempts/attempt.repository.js';
 import { AttemptService } from '../../src/attempts/attempt.service.js';
 import { SpendingService } from '../../src/spending/spending.service.js';
+import { quietLogger } from './illustration-config.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import { StoryAccessService } from '../../src/story/story-access.service.js';
 import { StoryHostClient } from '../../src/story/story-host.client.js';
@@ -38,7 +39,7 @@ export function partsOf(config: StoryPlayConfig) {
   const spending = new SpendingService(
     db,
     usage,
-    createModelExecutionServices({ db, usage, clock }),
+    createModelExecutionServices({ db, usage, clock, logger: quietLogger }),
     access,
   );
   const attempts = new AttemptService(

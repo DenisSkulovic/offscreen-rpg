@@ -9,6 +9,7 @@ import { Refused } from '../story/story-play.errors.js';
 import {
   configOver,
   spendingOver as spendingOf,
+  quietLogger,
 } from '../../test/fixtures/illustration-config.js';
 import {
   ACCOUNT,
@@ -153,6 +154,7 @@ it('SP-30 the calls of a lost attempt are settled under its operation, its execu
     db,
     usage: config.usage,
     clock: () => new Date(0),
+    logger: quietLogger,
   });
   vi.spyOn(execution.budget, 'settleOpenCalls').mockImplementation(
     async ({ scope, ...input }) => {

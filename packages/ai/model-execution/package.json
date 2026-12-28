@@ -25,6 +25,7 @@
     "@offscreen/agents": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/models": "workspace:*",
+    "@offscreen/observability": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
     "@offscreen/usage": "workspace:*",
     "@opentelemetry/api": "1.10.0",

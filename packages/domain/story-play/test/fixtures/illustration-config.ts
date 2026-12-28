@@ -2,6 +2,7 @@
 // generator (quote 40000 microusd) or without illustrations (the release deployment).
 import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import type { Db } from '@offscreen/db';
+import type { Logger } from '@offscreen/observability';
 import { createModelExecutionServices } from '@offscreen/model-execution';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { createStoryServices } from '@offscreen/stories';
@@ -13,6 +14,12 @@ import { writerRoutesSchema } from '../../src/schemas/writer-routes.schema.js';
 import { NOW, storyUsage } from './illustration-fixtures.js';
 
 export const QUOTE = '40000';
+
+/** A host's logger that nobody reads. */
+export const quietLogger = {
+  warn: () => undefined,
+  error: () => undefined,
+};
 
 export const routes = writerRoutesSchema.parse({
   scripted: {
@@ -38,6 +45,7 @@ export function configOver(
     usage?: ReturnType<typeof storyUsage>;
     routes?: typeof routes;
     cacheBuiltinStorytellers?: boolean;
+    logger?: Pick<Logger, 'warn' | 'error'>;
   } = {},
 ) {
   const storage = new MemoryObjectStorage();
@@ -46,6 +54,7 @@ export function configOver(
     db,
     routes: options.routes ?? routes,
     deployment: options.deployment ?? 'development',
+    logger: options.logger ?? quietLogger,
     cacheBuiltinStorytellers: options.cacheBuiltinStorytellers ?? true,
     startAttempt: () => Promise.resolve(),
     notify: options.notify ?? (() => undefined),
@@ -67,7 +76,12 @@ export function spendingOver(
   return new serviceClass(
     db,
     usage,
-    createModelExecutionServices({ db, usage, clock }),
+    createModelExecutionServices({
+      db,
+      usage,
+      clock,
+      logger: quietLogger,
+    }),
     new StoryAccessService(
       db,
       stories,

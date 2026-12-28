@@ -72,6 +72,23 @@ it('SP-217 an illustration without a valid address is not found', async () => {
   });
 });
 
+it('SP-344 what Model Execution logs is written through the logger the host gives', async () => {
+  const logger = { warn: vi.fn(), error: vi.fn() };
+  const { modelExecution } = createSharedServices(
+    configOver(scriptedDatabase([]).db, { logger }).config,
+  );
+
+  // Usage holds no such attempt, so the early record is refused and logged (MEX-108).
+  await modelExecution.budget.recordEffect('attempt-1', 'gen-1');
+
+  assert.deepEqual(logger.error.mock.calls, [
+    [
+      { usageAttemptId: 'attempt-1' },
+      'model call early provider id not recorded',
+    ],
+  ]);
+});
+
 /** A read of one built-in storyteller, answered as often as `times`. */
 function builtinRead(times: number) {
   return scriptedDatabase([

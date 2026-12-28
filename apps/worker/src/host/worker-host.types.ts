@@ -12,6 +12,13 @@ export type RoleLog = (message: string, error?: unknown) => void;
 /** What Story Play reports when an attempt ends: identities and codes only (SP-224). */
 export type AttemptEnded = NonNullable<StoryPlayConfig['attemptEnded']>;
 
+/** Where a role reports: its own trouble, the ends of attempts and what its packages log. */
+export interface RoleReports {
+  readonly log: RoleLog;
+  readonly attemptEnded: AttemptEnded;
+  readonly logger: Pick<Logger, 'warn' | 'error'>;
+}
+
 /** The wiring loaded once telemetry has started. */
 export interface HostComposition {
   createWorkerLogger(level: string): Logger;
@@ -19,8 +26,7 @@ export interface HostComposition {
   createRole(
     env: Record<string, string | undefined>,
     settings: WorkerConfig,
-    log: RoleLog,
-    attemptEnded: AttemptEnded,
+    reports: RoleReports,
   ): Promise<HostedRole>;
   createTaskQueue(
     settings: WorkerConfig,
