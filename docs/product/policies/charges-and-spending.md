@@ -10,7 +10,7 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 
 ### What costs money
 
-- The Storyteller's work costs money: writing a passage, the research behind it, and preparation it later discards.
+- The Storyteller's work costs money: setting up a story, writing a passage, the research behind it, and preparation it later discards.
 - Reading, rereading history, moving around the product and leaving a story idle cost nothing. Nothing is charged while participants are away.
 
 ### Who pays and how much
@@ -25,7 +25,7 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 
 - Paying for Storyhand is [membership and payments](membership-and-payments.md). In its first increment a membership adds nothing to an allowance or a limit; a payment never raises a limit by itself.
 
-- No paid step asks for a separate cost confirmation. Choosing an option, reading on, starting a story or retrying is itself the participant's agreement, within their allowance and limit.
+- No paid step asks for a separate cost confirmation. Choosing an option, reading on, starting a story, asking for a setup or a first passage, or retrying is itself the participant's agreement, within their allowance and limit.
 - Participant screens never show money amounts: no price, maximum or remaining allowance beside a story, a choice, a start or an illustration. Amounts are for operators ([operator accounts and spending](../experience/operator-accounts-and-spending.md)) and developer inspection.
 
 ## Invariants
