@@ -154,7 +154,7 @@ Which test commands a job may hold is listed by [test-kinds.check.ts](../../scri
 ### What runs locally
 
 - **Only the tasks a change can reach.** Build, types, lint, dependency rules and unit tests are tasks of the [shared task cache](#best-effort). A push runs a task again only when a file it reads differs, or when a build it waits for does.
-- **A build is waited for only by what uses it.** A task waits for builds of its own unit and of the units that unit depends on. The tasks of the root wait for the API's build. Those of local development also wait for the units whose build they import.
+- **A task waits for the builds it uses, and for no other.** These are the builds of its own unit and of the units that unit depends on. The tasks of the root wait for the API's build. Those of local development also wait for the units whose build they import.
 
 This table is exact, as the one of [what CI runs](#what-ci-runs), and is read the same way: the last row that names a file is its row. `its own` is every task of the unit that the file is in. `but` leaves tasks out. The root is what lies outside every unit.
 
