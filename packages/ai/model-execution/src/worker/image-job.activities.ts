@@ -1,4 +1,6 @@
-// Declared for its specification tests; nothing is built.
+// The image job's Activities: its steps, with the Activity's cancellation signal supplied
+// (MEX-200). The job's rules are its services'; this file holds none.
+import { Context } from '@temporalio/activity';
 import type { ImageJobServices } from '../model-execution.module.js';
 import type { ImageJobEnd, ImageJobStep } from '../images/image-job.types.js';
 
@@ -14,9 +16,12 @@ export interface ImageJobActivities {
   imageJobFinish(input: Job & { end: ImageJobEnd }): Promise<void>;
 }
 
-const notBuilt = (): Promise<never> => Promise.reject(new Error('not built'));
+const signal = (): AbortSignal => Context.current().cancellationSignal;
 
-export function createImageJobActivities(_imageJobs: {
+export function createImageJobActivities({
+  submission,
+  completion,
+}: {
   readonly submission: Pick<
     ImageJobServices['submission'],
     'authorize' | 'submit' | 'status'
@@ -27,10 +32,10 @@ export function createImageJobActivities(_imageJobs: {
   >;
 }): ImageJobActivities {
   return {
-    imageJobAuthorize: notBuilt,
-    imageJobSubmit: notBuilt,
-    imageJobStatus: notBuilt,
-    imageJobCancel: notBuilt,
-    imageJobFinish: notBuilt,
+    imageJobAuthorize: ({ jobId }) => submission.authorize(jobId),
+    imageJobSubmit: ({ jobId }) => submission.submit(jobId, signal()),
+    imageJobStatus: ({ jobId }) => submission.status(jobId, signal()),
+    imageJobCancel: ({ jobId }) => completion.cancel(jobId, signal()),
+    imageJobFinish: ({ jobId, end }) => completion.finish(jobId, end, signal()),
   };
 }
