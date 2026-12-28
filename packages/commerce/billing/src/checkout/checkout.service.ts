@@ -67,10 +67,10 @@ export class CheckoutService {
         return ALREADY_SUBSCRIBED;
       }
       const operation = await this.findCheckoutInFlight(input.userId);
-      if (operation === undefined) {
-        return await this.createCheckout(input, customer.customerId);
-      }
-      const result = await this.settleCheckout(operation);
+      const result =
+        operation === undefined
+          ? await this.createCheckout(input, customer.customerId)
+          : await this.settleCheckout(operation);
       if (result !== 'settled') {
         return result;
       }
@@ -146,7 +146,10 @@ export class CheckoutService {
       : await this.searchCustomer(operation);
   }
 
-  /** Reuses, replays or settles a checkout in flight, so a new one may start (BIL-58, BIL-59, BIL-64, BIL-9). */
+  /**
+   * Reuses, replays or settles a checkout in flight, so a new one may start (BIL-58, BIL-59, BIL-64, BIL-9).
+   * `settled` means that the account is to be looked at again.
+   */
   async settleCheckout(
     operation: Operation,
   ): Promise<CheckoutResult | 'settled'> {
@@ -161,6 +164,7 @@ export class CheckoutService {
         return await this.sendCheckout(operation);
       case 'abandon':
         await this.records.setState(this.db, operation.id, {
+          from: 'pending',
           state: 'abandoned',
         });
         return 'settled';
@@ -180,7 +184,10 @@ export class CheckoutService {
     );
     const { state, settled, subscriptionId } = readSession(session);
     if (settled !== undefined && operationId !== undefined) {
-      await this.records.setState(this.db, operationId, { state: settled });
+      await this.records.setState(this.db, operationId, {
+        from: 'open',
+        state: settled,
+      });
     }
     const outcome =
       subscriptionId === null
@@ -201,6 +208,7 @@ export class CheckoutService {
     } catch (error) {
       if (isMissing(error)) {
         await this.records.setState(this.db, operation.id, {
+          from: 'open',
           state: 'expired',
         });
         return { kind: 'expired' };
@@ -278,7 +286,10 @@ export class CheckoutService {
     }
     const kind = customerNotFound(operation, this.clock());
     if (kind === 'abandoned') {
-      await this.records.setState(this.db, id, { state: 'abandoned' });
+      await this.records.setState(this.db, id, {
+        from: 'pending',
+        state: 'abandoned',
+      });
     }
     return { kind };
   }
@@ -290,6 +301,7 @@ export class CheckoutService {
   ): Promise<CustomerResult> {
     if (customer.livemode) {
       await this.records.setState(this.db, operation.id, {
+        from: 'pending',
         state: 'failed',
         errorCode: 'livemode_refused',
       });
@@ -309,12 +321,14 @@ export class CheckoutService {
       if (mapped === undefined) {
         const code = 'customer_of_another_account';
         await this.records.setState(tx, id, {
+          from: 'pending',
           state: 'failed',
           errorCode: code,
         });
         return { kind: 'failed', code };
       }
       await this.records.setState(tx, id, {
+        from: 'pending',
         state: 'succeeded',
         stripeObjectId: customerId,
       });
@@ -326,7 +340,7 @@ export class CheckoutService {
   private async createCheckout(
     input: CheckoutInput,
     customerId: string,
-  ): Promise<CheckoutResult> {
+  ): Promise<CheckoutResult | 'settled'> {
     try {
       await this.projection.syncCustomer(customerId);
     } catch (error) {
@@ -352,8 +366,13 @@ export class CheckoutService {
       : await this.sendCheckout(created);
   }
 
-  /** Sends the committed request with its key, the first time or again (BIL-55, BIL-59). */
-  private async sendCheckout(operation: Operation): Promise<CheckoutResult> {
+  /**
+   * Sends the committed request with its key, the first time or again (BIL-55, BIL-59).
+   * The answer to an operation that another call has moved on is not used (BIL-172).
+   */
+  private async sendCheckout(
+    operation: Operation,
+  ): Promise<CheckoutResult | 'settled'> {
     if (!('checkout' in operation.request)) {
       throw new Error('not a checkout operation');
     }
@@ -368,11 +387,12 @@ export class CheckoutService {
       return await this.recordFailure(operation, error);
     }
     const made = createdSession(session, request.customer);
-    await this.records.setState(this.db, operation.id, {
+    const moved = await this.records.setState(this.db, operation.id, {
       ...made.fields,
+      from: 'pending',
       state: made.state,
     });
-    return made.result;
+    return moved ? made.result : 'settled';
   }
 
   private async recordFailure(
