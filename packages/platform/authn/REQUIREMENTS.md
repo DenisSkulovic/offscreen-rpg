@@ -21,7 +21,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
   For: [signing in](../../../docs/product/experience/first-contact.md#signing-in), [authn-web](../../web/authn/REQUIREMENTS.md) (AW-4, AW-5).
 - **AN-P4** **Signed out means signed out.** A person stays signed in for seven days at most. When they sign out, or the seven days are over, that session opens nothing any more, wherever it is tried. They are told that they are signed out only when it is so. No other website can sign them out, and their other sessions go on.
   For: [authentication](../../../docs/system/identity-and-access.md#authentication), [the API](../../../apps/api/REQUIREMENTS.md) (API-18, API-25), [authn-web](../../web/authn/REQUIREMENTS.md) (AW-6, AW-7).
-- **AN-P5** **An old page does not act for a new session.** Every session has a mark of its own. By it, a page that was opened under another session is recognized and refused. That signing out does not look at the mark yet is a defect.
+- **AN-P5** **An old page does not act for a new session.** Every session has a mark of its own. By it, a page that was opened under another session is recognized and refused.
   For: [authentication](../../../docs/system/identity-and-access.md#authentication), [the API](../../../apps/api/REQUIREMENTS.md) (API-23), [authn-web](../../web/authn/REQUIREMENTS.md) (AW-16, AW-17).
 - **AN-P6** **Little is asked, little is kept, little is told.** GitHub is asked only to let us read a person's profile and email addresses, no key to their GitHub account is kept, and no other company learns of a sign-in. Where somebody signed in from is kept only with the record of that session, and is deleted with it. A browser learns only a few facts about its own user. No secret, and no error text of GitHub or the database, is shown or printed.
   For: [what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
@@ -189,7 +189,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 ### Signing out
 
-- **AN-26** When a sign-out from the trusted origin carries a valid session and, once AN-94 is built, its tag, the session is deleted and confirmed gone before the answer is success and clears the cookie. (for AN-P4)
+- **AN-26** When a sign-out from the trusted origin carries a valid session and its tag, the session is deleted and confirmed gone before the answer is success and clears the cookie. (for AN-P4)
 - **AN-27** When a sign-out carries no session, or an unknown or expired one, it succeeds and clears the cookie.
   Without it, a person whose session has already ended would be told that signing out failed. (for AN-P4)
 - **AN-28** If the deletion fails or cannot be confirmed, the sign-out answers 503 `SIGN_OUT_UNAVAILABLE` without a `Set-Cookie`, so that the browser can try again. (for AN-P4)
@@ -198,7 +198,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
   Nothing is revoked or cleared.
   Without it, any other website could sign people out. (for AN-P4)
 - **AN-94** If a sign-out with a valid session carries no owner tag, it is refused with 428 `OWNER_TAG_MISSING`; a malformed or repeated one with 400 `OWNER_TAG_MALFORMED`; that of another session with 409 `OWNER_TAG_CHANGED`.
-  Nothing is revoked or cleared. (not built)
+  Nothing is revoked or cleared.
   Without it, an old page would sign out the person who has signed in since. (for AN-P5)
 
 ### A deleted account
@@ -376,7 +376,6 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** an account cannot be closed, restored or deleted. A person who asks for it stays signed in, can sign in again, and their name, email address and picture stay for good. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). Every other package waits for this one to say that an account is closed: running work, a membership and the data they keep depend on it. Decides: the tech lead, how, and how the others learn of it. Waits: AN-P7, AN-95 to AN-98, AN-102, AN-103.
-- **Defect:** signing out from an old page ends the session of whoever has signed in since in that browser. A browser [never sends a command under another session](../../../docs/system/identity-and-access.md#authentication) than the one of its page. Nothing compares the tag, and the browser does not send it ([authn-web](../../web/authn/REQUIREMENTS.md), AW-29). Decides: the tech lead, how. Waits: AN-P5, AN-94.
 - **Defect:** an email address shuts people out. Whoever comes first with an address keeps it, also when GitHub never verified it or they have given it up, and its real holder then cannot sign in at all. A stranger can do that on purpose. Keeping the two apart needs no refusal: a user of their own would do. Recommended: people are identified by the number of their GitHub account, never by an address, so two users may have the same one, and `findUserIdByEmail` says when an address is not unique. Decides: the tech lead, how. Waits: AN-33, AN-100.
 - **Defect:** the local command `pnpm dev:play provision-live` reads the table of users itself instead of asking `findUserIdByEmail`. Decides: the tech lead. Waits: AN-36.
 - **Defect:** each sign-in looks through all stored sessions and all stored states to delete those that have expired, without an index and without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Decides: the tech lead, how. Waits: AN-P9, AN-51, AN-52.
