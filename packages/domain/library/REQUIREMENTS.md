@@ -37,6 +37,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41, LIB-52 to LIB-54 |
 | `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32                     |
 | `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36, LIB-49           |
+| `ReplacementProblem`: why changes cannot replace all documents                          | type     | LIB-54                             |
 | `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13                      |
 | `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29                     |
 | `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44                   |
