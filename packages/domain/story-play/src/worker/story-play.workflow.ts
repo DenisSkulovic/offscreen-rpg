@@ -20,12 +20,12 @@ import type { RecoveryActivities } from './recovery.activities.js';
 const HEARTBEAT_TIMEOUT = '30 seconds';
 
 /**
- * One step of an attempt: its longest try and its tries (SP-258, SP-259, SP-260). A cancelled
+ * One step of an attempt: its longest try, and its tries, whose waits of 75 seconds together span a
+ * database away for a minute (SP-258, SP-259, SP-260, SP-348). A cancelled
  * execution waits for it (SP-261), and a payload that is gone for good is not tried again (SP-263).
  */
 function attemptStep(
   startToCloseTimeout: '2 minutes' | '5 minutes' | typeof LONGEST_STEP_TRY_MS,
-  maximumAttempts: number,
   activityId?: string,
 ) {
   return proxyActivities<AttemptActivities>({
@@ -33,7 +33,7 @@ function attemptStep(
     startToCloseTimeout,
     heartbeatTimeout: HEARTBEAT_TIMEOUT,
     retry: {
-      maximumAttempts,
+      maximumAttempts: 5,
       initialInterval: '5 seconds',
       backoffCoefficient: 2,
       nonRetryableErrorTypes: ['PayloadDecodeError', 'PayloadTooLargeError'],
@@ -48,7 +48,7 @@ export async function storyAttemptWorkflow({
 }: {
   readonly attemptId: string;
 }): Promise<void> {
-  const prepared = await attemptStep('2 minutes', 5).attemptPrepare({
+  const prepared = await attemptStep('2 minutes').attemptPrepare({
     attemptId,
   });
   if (prepared.kind === 'end') {
@@ -62,14 +62,14 @@ export async function storyAttemptWorkflow({
   // Each call is found in the history by its own identity (SP-264).
   const finished = await turns.conduct(turn, {
     generate: (request) =>
-      attemptStep(LONGEST_STEP_TRY_MS, 3, request.stepId).attemptModelStep({
+      attemptStep(LONGEST_STEP_TRY_MS, request.stepId).attemptModelStep({
         attemptId,
         scope,
         span,
         request,
       }),
     invokeTool: (call, filesRead) =>
-      attemptStep('2 minutes', 3, call.effectKey).attemptToolCall({
+      attemptStep('2 minutes', call.effectKey).attemptToolCall({
         attemptId,
         scope,
         span,
@@ -79,7 +79,7 @@ export async function storyAttemptWorkflow({
     isCancelled: () => CancellationScope.current().consideredCancelled,
   });
   const { mode } = scope;
-  await attemptStep('5 minutes', 5).attemptFinish({
+  await attemptStep('5 minutes').attemptFinish({
     attemptId,
     mode,
     span,
