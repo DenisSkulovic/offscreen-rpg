@@ -110,7 +110,7 @@ None: the package reads no setting; its database arrives with each call, and a h
   It resolves and writes nothing. (for STY-P2)
 - **STY-53** A request recorded in the present format, or in a later one, keeps its answer after any change to how requests are compared: what replayed still replays, and what conflicted still conflicts. (for STY-P2)
 - **STY-73** The record of a request keeps none of its text: no title, direction, storyteller prompt or name of a reference.
-  Of what a request says it keeps only the client key and the fingerprint.
+  Of the text of a request it keeps only the client key, and the fingerprint.
   Without it, an erasure would have to reach a second copy of the words. (for STY-P8)
 
 ### A story's settings
