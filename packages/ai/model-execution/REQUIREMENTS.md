@@ -177,8 +177,8 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
   Without it, all waiting calls would come back at the same instant. (for MEX-P11)
 - **MEX-213** No connection, transaction or lock is held between two tries.
   Without it, waiting calls would keep others from the database. (for MEX-P11)
-- **MEX-214** An abort of the call's signal ends the wait at once, and one last try follows.
-  Without it, a stopping Worker would be kept waiting for a database. (for MEX-P5, MEX-P11)
+- **MEX-214** An abort of the call's signal ends the wait at once and no other begins: one more try follows, or as many as make five in all, one after another.
+  Without it, a stopping Worker would be kept waiting, or a cancelled call would be left as an estimate by a Usage that is only busy. (for MEX-P3, MEX-P11)
 - **MEX-169** Every warning Usage returns with a settlement (USG-25, USG-161, USG-167) is logged with the attempt's id, and changes nothing. (for MEX-P9)
 - **MEX-14** Two different effect ids for one call settle it at the whole reservation, estimated. (for MEX-P3)
 - **MEX-191** When a reply names several effect ids, a warning in the log names them. (for MEX-P9)
