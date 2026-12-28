@@ -1,47 +1,25 @@
-// Specification test of docs/system/engineering-environment.md, "What CI runs": each row of its
-// table names a change and the suites that a pull request with that change starts. Turbo reports what
-// each suite reads (a dry run executes nothing); a change of any of those files changes the suite's hash.
+// Specification test of docs/system/engineering-environment.md, "What CI runs": the last row that
+// names a file says which suites a pull request with a change of it starts. Turbo reports what each
+// suite reads (a dry run executes nothing); a change of any of those files changes the suite's hash.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test } from 'vitest';
-import { z } from 'zod';
-import { changesCi, SUITES } from './ci-scope.ts';
-
-const REQUIREMENT = 'docs/system/engineering-environment.md';
-const OTHER_SUITES = new Map([
-  ['@offscreen/web#test:e2e', 'application'],
-  ['//#test:integration:infra', 'infrastructure'],
-  ['//#test:e2e:root', 'local Admin'],
-  ['//#test:integration:tools', 'repository tools'],
-]);
-
-const dryRunSchema = z.object({
-  globalCacheInputs: z.object({ files: z.record(z.string(), z.string()) }),
-  tasks: z.array(
-    z.object({
-      taskId: z.string(),
-      task: z.string(),
-      command: z.string(),
-      directory: z.string(),
-      inputs: z.record(z.string(), z.string()),
-      dependencies: z.array(z.string()),
-    }),
-  ),
-});
-const { globalCacheInputs, tasks } = dryRunSchema.parse(
-  JSON.parse(
-    execFileSync(
-      'pnpm',
-      ['-s', 'exec', 'turbo', 'run', ...SUITES, '--dry=json'],
-      { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
-    ),
-  ),
-);
-const suites = tasks.filter(
-  ({ task, command }) => SUITES.includes(task) && command !== '<NONEXISTENT>',
-);
+import { test } from 'vitest';
+import { changesCi } from './ci-scope.ts';
+import {
+  OTHER_SUITES,
+  globalCacheInputs,
+  tasks,
+  suites,
+  toUnit,
+  units,
+  OTHERS,
+  toNames,
+  changeTable,
+  toCells,
+  toCode,
+  expectNone,
+} from './ci-table.ts';
 
 /** The files whose change changes the hash of each task: its own, and those of the builds it needs. */
 const readBy = new Map<string, ReadonlySet<string>>();
@@ -75,50 +53,104 @@ function startedBy(file: string) {
   };
 }
 
-function toUnit(taskId: string): string {
-  return taskId.replace(/^@offscreen\/(.+)#test:integration$/u, '$1');
-}
-
-const units = suites
-  .map(({ taskId }) => taskId)
-  .filter((id) => !OTHER_SUITES.has(id))
-  .map(toUnit)
-  .sort();
-
-/** `none`, `all`, `all but a, b` or `a, b`. */
-function toNames(cell: string, all: readonly string[]): string[] {
-  if (cell === 'none') {
-    return [];
-  }
-  const names = cell.replace(/^all(?: but )?/u, '').split(', ');
-  return cell.startsWith('all')
-    ? all.filter((name) => !names.includes(name))
-    : names;
-}
-
-const rows = readFileSync(REQUIREMENT, 'utf8')
-  .split(/^### /mu)
-  .filter((section) => section.startsWith('What CI runs\n'))
-  .flatMap((section) => section.split('\n'))
-  .flatMap((line) => {
-    const cells =
-      /^\| (.+?) +\| (?:`|\[)([^`\]]+)\S+ *\| (.+?) +\| (.+?) +\|$/u.exec(line);
-    const [, change = '', file = '', integration = '', other = ''] =
-      cells ?? [];
-    return cells ? [{ change, file, integration, other }] : [];
-  });
-
-test('the table is read, and names files that exist', () => {
-  expect(rows.length).toBeGreaterThan(20);
-  expect(rows.filter(({ file }) => !existsSync(file))).toEqual([]);
+const rows = changeTable.map((line) => {
+  const [change = '', globs = '', integration = '', other = ''] = toCells(
+    line,
+    4,
+  );
+  return { change, globs: toCode(globs, true), integration, other };
 });
 
-test.each(rows)(
+const directories = new Map(
+  suites.map(({ taskId, directory }) => [directory, toUnit(taskId)]),
+);
+
+/** Node's globs pass over names that begin with a dot; here they are names like any other. */
+const withoutDots = (name: string) => name.replace(/(^|[/{,])\.(?=\w)/gu, '$1');
+const matches = (file: string, glob: string) =>
+  path.matchesGlob(withoutDots(file), withoutDots(glob));
+
+/** The last row that names the file, among the first `count` rows. */
+function findRow(file: string, count = rows.length): number {
+  return rows
+    .slice(0, count)
+    .findLastIndex(({ globs }) => globs.some((glob) => matches(file, glob)));
+}
+
+const OF_ITS_UNIT = 'as its unit';
+
+/** The integration tests a cell names for the file; `ofUnit` are those of its unit's row. */
+function toUnits(cell: string, file: string, ofUnit: string[]): string[] {
+  switch (cell) {
+    case OF_ITS_UNIT:
+      return ofUnit;
+    case 'its own':
+      return [...directories]
+        .filter(([directory]) => file.startsWith(`${directory}/`))
+        .map(([, unit]) => unit);
+    default:
+      return toNames(cell, units);
+  }
+}
+
+/** The suites a row names for the file, with "its own" and "as its unit" worked out. */
+function namedBy(index: number, file: string): ReturnType<typeof startedBy> {
+  const row = rows[index];
+  assert.ok(row, `${file} has a row`);
+  const [first = '', ...more] = row.other.split(', ');
+  const unit = [row.integration, first].includes(OF_ITS_UNIT)
+    ? namedBy(findRow(file, index), file)
+    : { integration: [], other: [] };
+  return {
+    integration: toUnits(row.integration, file, unit.integration),
+    other:
+      first === OF_ITS_UNIT
+        ? [
+            ...new Set([
+              ...unit.other,
+              ...toNames(more.join(', ') || 'none', OTHERS),
+            ]),
+          ].sort()
+        : toNames(row.other, OTHERS).sort(),
+  };
+}
+
+const files = execFileSync('git', ['ls-files', '-z'], {
+  encoding: 'utf8',
+  maxBuffer: 256 * 1024 * 1024,
+})
+  .split('\0')
+  .filter(Boolean);
+const rowOf = new Map(files.map((file) => [file, findRow(file)]));
+
+const toWords = ({ integration, other }: ReturnType<typeof startedBy>) =>
+  `${integration.join(', ') || 'none'} | ${other.join(', ') || 'none'}`;
+
+test('every row is the last one for some file, and each of its patterns names one', () => {
+  const used = new Set(rowOf.values());
+  assert.ok(rows.length > 0);
+  expectNone(
+    rows.flatMap(({ change, globs }, index) => [
+      ...(used.has(index) ? [] : [change]),
+      ...globs.filter((glob) => !files.some((file) => matches(file, glob))),
+    ]),
+  );
+});
+
+test.each(rows.map(({ change }, index) => ({ change, index })))(
   'a change of $change starts exactly the suites of its row',
-  ({ file, integration, other }) => {
-    expect(startedBy(file)).toEqual({
-      integration: toNames(integration, units),
-      other: toNames(other, [...OTHER_SUITES.values()].sort()),
-    });
+  ({ index }) => {
+    expectNone(
+      files
+        .filter((file) => rowOf.get(file) === index)
+        .flatMap((file) => {
+          const [starts, named] = [startedBy(file), namedBy(index, file)].map(
+            toWords,
+          );
+          return starts === named
+            ? []
+            : `${file} starts ${String(starts)}, not ${String(named)}`;
+        }),
+    );
   },
 );

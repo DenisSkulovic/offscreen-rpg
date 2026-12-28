@@ -58,49 +58,94 @@ Let a small team and its coding agents change any part of the workspace concurre
 
 - **Always the quick checks.** Every pull request and every push runs formatting, the structure gate, the documentation checks, the static checks (build, types, lint, dependency rules) and the unit tests. For the static checks and unit tests the task cache replays each result whose inputs did not change.
 - **Only the tests a change can reach.** On a pull request, an integration or end-to-end suite starts only when one of its [inputs](#invariants) differs from `main`. A job without a suite to run does not start.
-- **Everything, when it cannot be told.** Every suite runs on a push to `main`, when a pull request changes what decides this (`.github/`, `turbo.json`, `scripts/repo-tools/ci-scope.ts`), and when the comparison with `main` fails.
+- **Everything, when it cannot be told.** Every suite runs on a push to `main`, when a pull request changes what decides this (`.github/workflows/`, `.github/actions/`, `turbo.json`, `scripts/repo-tools/ci-scope.ts`), and when the comparison with `main` fails.
 - **Several changes add up.** A pull request starts the suites that any of its files reaches. Taking in the newest `main` adds none.
 - **A new unit is safe by default.** Its suite counts the database migrations and the test services as inputs until its own `turbo.json` says that it uses none.
 
-This table is exact. [ci-scope.check.ts](../../scripts/repo-tools/ci-scope.check.ts) reads each row, and fails when a change of the example file would start another set of suites. `application` is the browser tests of the whole application, `local Admin` the test of its launcher.
+This table is exact, and every file of the repository has its row: the last one that names it. `its own` is the suite of the unit that the file is in. `as its unit` is what the row of that unit says. `application` is the browser tests of the whole application, `local Admin` the test of its launcher.
 
-| A change of | For example | Integration tests | Other suites |
+[ci-scope.check.ts](../../scripts/repo-tools/ci-scope.check.ts) compares the table with what Turbo reports for each file. It fails when a file starts another set of suites than its row says, when a row or one of its patterns names no file, and when a row or a name in it is mistyped. So neither a new unit, a new dependency nor a changed input can make CI run more or less than is written here.
+
+| A change of | Files | Integration tests | Other suites |
 | --- | --- | --- | --- |
-| A rule, guide or requirement | [.agents/rules/testing.md](../../.agents/rules/testing.md) | none | none |
-| A unit's own document | [packages/commerce/billing/REQUIREMENTS.md](../../packages/commerce/billing/REQUIREMENTS.md) | none | none |
-| An editor or formatter setting | `.prettierrc.json` | none | none |
-| A unit test of a package | `packages/commerce/billing/src/checkout/checkout.service.spec.ts` | none | none |
-| A unit test of the Web application | `apps/web/proxy.spec.ts` | none | none |
-| An integration test | `packages/commerce/billing/test/integration/pages.integration.ts` | billing | none |
-| A browser test | `apps/web/e2e/journeys/first-story.spec.ts` | none | application |
-| A component of the design system | `packages/web/design-system/src/components/button.tsx` | design-system, web | application, local Admin |
-| A story of a component | `packages/web/design-system/stories/button.stories.tsx` | design-system | none |
-| A browser test of a component | `packages/web/design-system/test/browser/button.integration.tsx` | design-system | none |
-| A screen | `packages/web/story-play/src/screens/journal-screen.tsx` | web | application, local Admin |
-| The Web application | `apps/web/proxy.ts` | web | application, local Admin |
-| The API | `apps/api/src/main.ts` | api | application, infrastructure, local Admin |
-| The Worker | `apps/worker/src/main.ts` | worker | application |
-| A package that few use | `packages/commerce/billing/src/checkout/checkout.service.ts` | api, billing, db-migrations, web | application, infrastructure, local Admin |
-| The core of a story | `packages/domain/story-play/src/attempts/attempt.service.ts` | api, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
-| The database package | `packages/foundation/db/src/index.ts` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
-| A database migration | `tools/db-migrations/migrations/meta/_journal.json` | all but cache, config, content-packages, design-system, object-storage, observability, storyteller-publish, temporal-payloads | application, infrastructure, local Admin |
-| A built-in storyteller | `content/storyteller/profiles/chronicler/profile.json` | api, story-play, storyteller-publish | application |
-| A starter story | `content/starter/releases.json` | api | application |
-| The shape of telemetry | `infra/platform/observability/dev/collector.yaml` | model-execution, story-play | infrastructure |
-| The operator of test accounts | `infra/development/usage-administration.ts` | web | application, infrastructure, local Admin |
-| The models that tests and development imitate | `infra/development/scripted-model.ts` | web | application, infrastructure, local Admin |
-| The test support of Story Play | `packages/domain/story-play/test/fixtures/harness.ts` | api, story-play | none |
-| The fake Stripe | `packages/commerce/billing/test/fixtures/fake-stripe.ts` | billing | application |
-| The databases that tests start | `scripts/test-services.sh` | all but config, content-packages, design-system, storyteller-publish | application, infrastructure, repository tools |
-| Local development | `scripts/dev-actions.sh` | none | infrastructure, local Admin |
-| Kubernetes and other infrastructure | `infra/kubernetes/base/chart/Chart.yaml` | none | infrastructure |
+| Whatever no later row names | `**` | none | none |
+| Admin | `packages/domain/admin/**` | admin, api, db-migrations, web | application, infrastructure, local Admin |
+| Agents | `packages/ai/agents/**` | agents, api, content-packages, db-migrations, model-execution, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Authentication | `packages/platform/authn/**` | admin, api, authn, db-migrations, web | application, infrastructure, local Admin |
+| Billing, Pricing | `packages/commerce/{billing,pricing}/**` | api, billing, db-migrations, web | application, infrastructure, local Admin |
+| Cache | `packages/foundation/cache/**` | api, cache, content-packages, db-migrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Content Packages | `packages/domain/content-packages/**` | api, content-packages, worker | application, infrastructure, local Admin |
+| Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
+| Document Collections | `packages/platform/document-collections/**` | api, content-packages, db-migrations, document-collections, stories, story-play, web, worker | application, infrastructure, local Admin |
+| Entitlements | `packages/commerce/entitlements/**` | none | none |
+| Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | api, db-migrations, image-jobs, story-play, web, worker | application, infrastructure, local Admin |
+| Library, Story Play | `packages/domain/{library,story-play}/**` | api, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
+| Model Execution, Models | `packages/ai/{model-execution,models}/**` | api, db-migrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
+| Object Storage | `packages/foundation/object-storage/**` | api, db-migrations, image-jobs, object-storage, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
+| Observability | `packages/foundation/observability/**` | admin, api, authn, billing, db-migrations, model-execution, observability, story-play, web, worker | application, infrastructure, local Admin |
+| Stories | `packages/domain/stories/**` | api, content-packages, db-migrations, stories, story-play, web, worker | application, infrastructure, local Admin |
+| Storyteller | `packages/domain/storyteller/**` | api, content-packages, db-migrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Temporal Payloads | `packages/foundation/temporal-payloads/**` | api, db-migrations, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
+| Text Versioning | `packages/foundation/text-versioning/**` | agents, api, content-packages, db-migrations, document-collections, model-execution, stories, story-play, storyteller, storyteller-publish, text-versioning, web, worker | application, infrastructure, local Admin |
+| Usage | `packages/commerce/usage/**` | admin, api, db-migrations, image-jobs, model-execution, story-play, usage, web, worker | application, infrastructure, local Admin |
+| The screens | `packages/web/**` | web | application, local Admin |
+| The design system and what draws documents with it | `packages/web/{design-system,document-viewer}/**` | design-system, web | application, local Admin |
+| The API | `apps/api/**` | api | application, infrastructure, local Admin |
+| The Web application | `apps/web/**` | web | application, local Admin |
+| The Worker | `apps/worker/**` | worker | application |
+| The migration tool | `tools/db-migrations/**` | db-migrations | infrastructure, local Admin |
+| A repository tool, hook or lint rule | `scripts/**`, `.agents/test/**`, `.cursor/{hooks/**,hooks.json}`, `.githooks/**`, `*.{json,mjs,cjs}`, `.c8rc.json`, `.dependency-cruiser.cjs`, `.gitignore`, `oxlint*.config.ts` | none | repository tools |
+| An editor or formatter setting | `.prettierrc.json`, `.remarkrc.json` | none | none |
+| The shared build and test setup | `packages/foundation/config/**`, `patches/**`, `.npmrc`, `.node-version`, `.gitattributes`, `turbo.json`, `tsconfig*.json`, `pnpm-workspace.yaml` | all | all |
+| What the root installs and runs | `package.json`, `pnpm-lock.yaml`, `vitest.config.ts` | none | infrastructure, local Admin, repository tools |
+| Kubernetes and other infrastructure | `infra/**` | none | infrastructure |
+| Local development | `infra/development/**`, `scripts/dev*.sh`, `compose*.yaml`, `.env.example`, `.dockerignore` | none | infrastructure, local Admin |
+| An infrastructure test of local development | `infra/development/**/*.integration.ts` | none | infrastructure |
+| The models that tests and development imitate, and the operator of test accounts | `infra/development/{package.json,turbo.json,scripted-model.ts,usage-administration.ts,usage-operator.ts}` | web | application, infrastructure, local Admin |
+| The route of the imitated models | `infra/development/scripted-route.json` | none | application, infrastructure, local Admin |
 | The rules of allowance rights | `infra/development/admin-allowance-grants.sql` | admin, api | application, infrastructure, local Admin |
-| A repository tool or lint rule | `scripts/repo-tools/check-trace.ts` | none | repository tools |
-| The shared build and test setup | `packages/foundation/config/vitest/setup.ts` | all | all |
-| The Node version | `.node-version` | all | all |
-| CI itself | `.github/workflows/code.yml` | all | all |
+| The shape of telemetry | `infra/platform/observability/dev/collector.yaml` | model-execution, story-play | infrastructure |
+| The test of the local Admin launcher | `infra/development/local-admin.e2e.ts` | none | local Admin |
+| The databases that tests start | `scripts/test-services.sh` | all but config, content-packages, design-system, storyteller-publish | application, infrastructure, repository tools |
+| The publishing tool of storytellers | `tools/storyteller-publish/**` | storyteller-publish | none |
+| The settings of a unit | `{apps,packages/*,tools}/*/{package.json,turbo.json,tsconfig*.json,.gitignore,postcss.config.mjs,LICENSE*}` | as its unit | as its unit, repository tools |
+| The integration tests of a unit | `{apps,packages/*,tools}/*/{test/**,vitest.config.ts}` | its own | none |
+| The types that a unit's tests are checked with | `packages/*/*/tsconfig.test.json` | its own | repository tools |
+| A public type test, a static check | `packages/*/*/test/public/**`, `scripts/**/*.check.ts` | none | none |
+| A unit test | `**/*.{spec,test}.{ts,tsx}` | none | none |
+| CI itself | `.github/{workflows,actions}/**`, `scripts/repo-tools/ci-scope.ts` | all | all |
+| A browser test | `apps/web/{e2e/**,playwright.config.ts}` | none | application |
+| The support of the browser tests | `apps/web/e2e/{fixtures,screens,support}/**`, `apps/web/e2e/*.ts` | web | application |
+| A test of that support | `apps/web/e2e/support/*.{integration,test}.ts` | web | none |
+| A story of a component | `packages/web/design-system/stories/*` | design-system | none |
+| A database migration | `tools/db-migrations/migrations/**` | all but cache, config, content-packages, design-system, object-storage, observability, storyteller-publish, temporal-payloads | application, infrastructure, local Admin |
+| The test support of Story Play | `packages/domain/story-play/test/fixtures/**` | api, story-play | none |
+| The fake Stripe | `packages/commerce/billing/test/fixtures/**` | billing | application |
+| A document | `**/*.md` | none | none |
+| A starter story | `content/starter/**` | api | application |
+| A built-in storyteller | `content/storyteller/**` | api, story-play, storyteller-publish | application |
+| A unit test of a repository hook | `.cursor/hooks/*.test.ts` | none | repository tools |
+| A starter story that tests read | `packages/domain/content-packages/test/fixtures/**` | content-packages | none |
 
-A new version of an outside package starts the suites of the units that use it.
+Turbo reads the lockfile by package, which the check does not repeat: a new version of an outside package also starts the suites of the units that use it. One that the root itself installs, which is a tool of the whole repository, starts everything, and so does another `engines`.
+
+These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.check.ts) compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, command or trigger fails it. Each workflow starts on a pull request, on a push to `main` and by hand.
+
+| Job | Runs | Suites | Command |
+| --- | --- | --- | --- |
+| `docs` | always | none | `pnpm docs:check` |
+| `structure` | always | none | the [structure gate](../../.agents/rules/code-quality.md#structure-gate) of the base |
+| `Which tests the change can reach` | always | none | `ci-scope.ts` |
+| `Static checks` | always | none | `pnpm exec turbo run build typecheck typecheck:root lint lint:root --continue=dependencies-successful --concurrency=4`, `pnpm --filter @offscreen/design-system storybook:build`, `pnpm -s lint:deps` |
+| `Static checks (formatting)` | always | none | `pnpm format:check` |
+| `Unit tests` | always | none | `pnpm test:unit`, `pnpm test:unit:root` |
+| `Integration tests (${{ matrix.units }})` | when reached | every unit but design-system | `pnpm test:integration ${{ matrix.filters }}` |
+| `Integration tests (components)` | when reached | design-system | `pnpm --filter @offscreen/design-system test:integration` |
+| `Integration tests (infrastructure)` | when reached | infrastructure | `pnpm exec turbo run test:integration:infra` |
+| `Integration tests (repository tools)` | when reached | repository tools | `pnpm exec turbo run test:integration:tools` |
+| `End-to-end tests (${{ matrix.journeys }})` | when reached | application, local Admin | `pnpm test:e2e:coverage`, `pnpm exec turbo run test:e2e:root` |
+
+Which test commands a job may hold is listed by [test-kinds.check.ts](../../scripts/repo-tools/test-kinds.check.ts), so a job cannot run a kind of test that is not its own.
 
 ### Verification
 

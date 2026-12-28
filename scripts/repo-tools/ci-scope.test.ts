@@ -33,6 +33,8 @@ test.each([
   ['.github/actions/setup/action.yml', true],
   ['turbo.json', true],
   ['scripts/repo-tools/ci-scope.ts', true],
+  ['.github/pull_request_template.md', false],
+  ['.github/ISSUE_TEMPLATE/work-item.md', false],
   ['packages/foundation/cache/turbo.json', false],
   ['scripts/repo-tools/ci-scope.test.ts', false],
   ['docs/.github/workflows/docs.yml', false],
