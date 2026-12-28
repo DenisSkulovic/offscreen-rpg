@@ -340,3 +340,14 @@ test.todo('STY-71 a reference whose text had to go says so');
 test.todo(
   'STY-67 a story with other members stays when the account of one is deleted',
 );
+
+test.todo(
+  'STY-74 another Story Prompt is the next revision, with everything else carried forward, in the caller transaction',
+);
+test.todo(
+  'STY-75 a Story Prompt that is there already is the answer, and nothing changes',
+);
+
+test.todo(
+  'STY-76 a changed Story Prompt that a creation would refuse is refused',
+);
