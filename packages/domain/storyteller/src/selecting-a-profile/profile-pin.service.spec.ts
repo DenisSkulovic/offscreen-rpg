@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import { skillVersion } from '@offscreen/agents/db';
-import { createSkillService } from '@offscreen/agents/skills';
-import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   body,
   exact,
@@ -29,7 +27,6 @@ const pins = new ProfilePinService(
   new ProfileRepository(),
   new RevisionRepository(),
   new CatalogueRepository(),
-  createSkillService(),
 );
 const pin = { profileId, revisionId: id(2) };
 
@@ -306,29 +303,6 @@ test('STL-19 the default profile is looked up as the novelist built-in root', as
     },
   ]);
   assert.deepEqual(await pins.findDefault(db), { status: 'unavailable' });
-});
-
-const version = (name: string, ident: string) =>
-  storedRow(skillVersion, {
-    id: ident,
-    name,
-    tree: { entries: {} },
-    created_at: '2026-12-09 10:00:00+00',
-  });
-
-test('STL-74 the skills of the versions asked for are the ones Agents opens', async () => {
-  const { db } = scriptedDatabase([
-    {
-      statement: 'from "skill_version"',
-      values: ['a'],
-      answer: storedRows([version('beats', 'a')]),
-    },
-  ]);
-  const source = await pins.openSkills(db, ['a']);
-  assert.deepEqual(
-    (await source.readdir('/')).map((entry) => entry.name),
-    ['beats'],
-  );
 });
 
 // (not built): the value goes to the database.

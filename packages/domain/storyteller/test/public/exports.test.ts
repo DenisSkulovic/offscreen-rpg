@@ -49,7 +49,6 @@ test('STL-1 the factory needs no database and creates the five services with the
     pins: [
       'findDefault',
       'findPin',
-      'openSkills',
       'readNames',
       'readRevision',
       'requireSelectable',
@@ -60,6 +59,8 @@ test('STL-1 the factory needs no database and creates the five services with the
       assert.ok(operations[name]?.includes(method), `${name}.${method}`);
     }
   }
+  // A story's skills are opened by Agents' service, not here.
+  assert.ok(!operations.pins?.includes('openSkills'));
   assert.deepEqual(Object.keys(operations).sort(), [
     'builtins',
     'changes',

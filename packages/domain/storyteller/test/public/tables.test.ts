@@ -97,7 +97,7 @@ test('STL-80 no current-head column on the root; head is the maximum revision', 
   assert.ok(!root.some((name) => /head|current|revision|owner/.test(name)));
 });
 
-test('STL-74 STL-80 revision is unique per profile and the revision-skill key covers both columns', () => {
+test('STL-75 STL-80 revision is unique per profile and the revision-skill key covers both columns', () => {
   const revision = getTableConfig(tables.storytellerProfileRevision);
   assert.ok(
     revision.uniqueConstraints.some(

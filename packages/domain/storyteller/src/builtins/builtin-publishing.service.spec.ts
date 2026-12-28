@@ -346,6 +346,7 @@ test('STL-25 a release that does not match its manifest is refused before any qu
 
 test('STL-75 a release whose skill set cannot mount writes no profile', async () => {
   const withSkill = await withFixtureSkills(second, ['scene-beats']);
+  const stored = createSkillService();
   const skills = {
     persist: () =>
       Promise.resolve({
@@ -356,7 +357,7 @@ test('STL-75 a release whose skill set cannot mount writes no profile', async ()
         digest: must(withSkill.skills[0]).digest,
         created: true,
       }),
-    listNames: createSkillService().listNames.bind(createSkillService()),
+    listNames: stored.listNames.bind(stored),
   };
   const service = new BuiltinPublishingService(
     skills,
