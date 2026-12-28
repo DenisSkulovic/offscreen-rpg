@@ -1171,16 +1171,7 @@ describe('a settlement that meets a short disturbance', () => {
       },
       // The first move of the row after the send fails, once Usage has warned.
       after: ({ world }) => {
-        let moves = 0;
-        Object.defineProperty(world, 'updateMoves', {
-          get: () => {
-            moves += 1;
-            if (moves === 1) {
-              throw fromServer('40001');
-            }
-            return true;
-          },
-        });
+        world.moveError = fromServer('40001');
       },
     });
     assert.equal((await run()).kind, 'accepted');
