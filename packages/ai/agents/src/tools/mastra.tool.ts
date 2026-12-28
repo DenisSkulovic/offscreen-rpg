@@ -9,6 +9,7 @@ import type {
   InvocationResult,
   LocalToolBinding,
   ObserveEffect,
+  Projected,
 } from './invocation.types.js';
 import { checkInput, type Checked } from './mastra-input.rules.js';
 import type { MastraTool } from './mastra-tool.rules.js';
@@ -98,17 +99,19 @@ export class MastraBoundTool implements LocalToolBinding {
     }
   }
 
-  private project(value: unknown) {
+  private project(value: unknown): Projected {
+    const allowed = this.spec.maxOutputBytes;
     try {
       const output = copyAsJson(value);
       const bytes = jsonBytes(value);
-      return output !== undefined &&
-        bytes !== undefined &&
-        bytes <= this.spec.maxOutputBytes
-        ? { ok: true as const, output }
-        : { ok: false as const };
+      if (output === undefined || bytes === undefined) {
+        return { ok: false };
+      }
+      return bytes <= allowed
+        ? { ok: true, output }
+        : { ok: false, tooLarge: { bytes, allowed } };
     } catch {
-      return { ok: false as const };
+      return { ok: false };
     }
   }
 }

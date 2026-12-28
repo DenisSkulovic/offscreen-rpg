@@ -21,6 +21,7 @@ function wellFormedCall(call: unknown, bounds: CallBounds): boolean {
     toolCallId.length > 0 &&
     utf8Bytes(toolCallId) <= bounds.maxIdBytes &&
     typeof toolName === 'string' &&
+    toolName.length > 0 &&
     bytes !== undefined &&
     bytes <= bounds.maxInputBytes
   );
@@ -45,31 +46,47 @@ export type BatchContext = CallBounds &
     attemptsLeft: number;
   }>;
 
-export type BatchRefusal =
-  TurnCode | 'too-many-calls' | 'tool-limit' | undefined;
+/** A refusal that the model is told of; the turn goes on. */
+export type Correctable =
+  'tool-not-offered' | 'call-id-repeated' | 'too-many-calls' | 'tool-limit';
+export type BatchRefusal = 'invalid-proposal' | Correctable | undefined;
+
+/** The places of the calls whose id was used before them (AGT-11). */
+export function findRepeated(
+  calls: readonly ProposedCall[],
+  seen: ReadonlySet<string>,
+): number[] {
+  const ids = calls.map((call) => call.toolCallId);
+  return ids.flatMap((id, i) =>
+    seen.has(id) || ids.indexOf(id) < i ? [i] : [],
+  );
+}
+
+/** The places of the calls of a tool that was not offered (AGT-9). */
+export const findUnoffered = (
+  calls: readonly ProposedCall[],
+  exposure: readonly string[],
+): number[] =>
+  calls.flatMap((call, i) => (exposure.includes(call.toolName) ? [] : [i]));
 
 /** Why a proposed batch is refused whole, or undefined when it is admitted. */
 export function batchRefusal(
   calls: unknown,
   context: BatchContext,
 ): BatchRefusal {
-  if (!wellFormedBatch(calls, context)) {
+  if (context.exposure.length === 0 || !wellFormedBatch(calls, context)) {
     return 'invalid-proposal';
   }
-  const ids = calls.map((call) => call.toolCallId);
-  if (
-    new Set(ids).size < ids.length ||
-    ids.some((id) => context.seenCallIds.has(id))
-  ) {
-    return 'duplicate-conflict';
+  if (findRepeated(calls, context.seenCallIds).length > 0) {
+    return 'call-id-repeated';
   }
-  if (calls.some((call) => !context.exposure.includes(call.toolName))) {
-    return 'invalid-proposal';
+  if (findUnoffered(calls, context.exposure).length > 0) {
+    return 'tool-not-offered';
   }
-  if (ids.length > context.maxCallsPerStep) {
+  if (calls.length > context.maxCallsPerStep) {
     return 'too-many-calls';
   }
-  return ids.length > context.attemptsLeft ? 'tool-limit' : undefined;
+  return calls.length > context.attemptsLeft ? 'tool-limit' : undefined;
 }
 
 /** What an answer does: ends the turn with its text or object, joins and continues, or is invalid. */

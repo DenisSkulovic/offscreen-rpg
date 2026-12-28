@@ -2,6 +2,7 @@
 // sink filled before any projection, and the classification of what happened into one ToolOutcome.
 import { EffectSinkState } from './effect-sink.state.js';
 import type { InvocationResult, SettleInput } from './invocation.types.js';
+import { tooLargeNote } from '../context/tool-result.mapper.js';
 import { thrownOutcome } from './settlement.rules.js';
 
 export class InvocationSettlementService {
@@ -37,10 +38,14 @@ export class InvocationSettlementService {
       return { ...sink.result(outcome), ...(broke && { cause: ran.error }) };
     }
     const projected = project(ran.value);
-    return sink.result(
-      projected.ok
-        ? { kind: 'ok', output: projected.output }
-        : { kind: 'failed', code: 'projection-failed', effect },
-    );
+    if (projected.ok) {
+      return sink.result({ kind: 'ok', output: projected.output });
+    }
+    if (projected.tooLarge !== undefined) {
+      const changed = effect === 'applied';
+      const output = tooLargeNote({ ...projected.tooLarge, changed });
+      return sink.result({ kind: 'ok', output });
+    }
+    return sink.result({ kind: 'failed', code: 'projection-failed', effect });
   }
 }

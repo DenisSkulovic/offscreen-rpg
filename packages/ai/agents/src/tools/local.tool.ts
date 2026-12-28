@@ -14,6 +14,7 @@ import type {
   InvocationContext,
   InvocationResult,
   LocalToolBinding,
+  Projected,
   ObserveEffect,
 } from './invocation.types.js';
 
@@ -109,16 +110,18 @@ export class LocalTool<
     );
   }
 
-  private project(
-    value: unknown,
-  ): { ok: true; output: JSONValue } | { ok: false } {
+  private project(value: unknown): Projected {
     const output = this.descriptor.outputSchema.safeParse(value);
     if (!output.success) {
       return { ok: false };
     }
     const bytes = jsonBytes(output.data);
-    return bytes !== undefined && bytes <= this.maxOutputBytes
+    if (bytes === undefined) {
+      return { ok: false };
+    }
+    const allowed = this.maxOutputBytes;
+    return bytes <= allowed
       ? { ok: true, output: output.data }
-      : { ok: false };
+      : { ok: false, tooLarge: { bytes, allowed } };
   }
 }

@@ -1,10 +1,11 @@
-// The tool message of one batch (AGT-15, AGT-96). Workflow-safe: types only from `ai`.
-import type { ToolModelMessage, ToolResultPart } from 'ai';
+// The tool message of one batch (AGT-15, AGT-96), and the note that stands for a large output (AGT-17). Workflow-safe: types only from `ai`.
+import type { JSONValue, ToolModelMessage, ToolResultPart } from 'ai';
 import type { ProposedCall, ToolOutcome } from '../ports/ports.types.js';
 import type { ContextCaps, Rejection } from './context.types.js';
 import { jsonCopy, rejectionOf } from './json-copy.rules.js';
 
-type Continuing = Extract<ToolOutcome, { kind: 'ok' | 'recoverable' }>;
+/** An outcome that the turn goes on with. */
+export type Continuing = Extract<ToolOutcome, { kind: 'ok' | 'recoverable' }>;
 
 /** AGT-96: what to do about each refusal Agents itself gives. */
 const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
@@ -16,6 +17,14 @@ const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
   [
     'unknown-tool',
     'There is no such tool; call one of the tools you were given.',
+  ],
+  [
+    'tool-not-offered',
+    'None of these calls ran; call only the tools that the detail names.',
+  ],
+  [
+    'call-id-repeated',
+    'None of these calls ran; give every call an id of its own and send them again.',
   ],
   [
     'too-many-calls',
@@ -58,6 +67,21 @@ const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
   ],
   ['read-only', 'This cannot be changed; leave it as it is.'],
 ]);
+
+/** AGT-17, AGT-184: what stands in place of an output that is too large. */
+export function tooLargeNote({
+  bytes,
+  allowed,
+  changed,
+}: Readonly<{ bytes: number; allowed: number; changed: boolean }>): JSONValue {
+  const sizes = `it is ${String(bytes)} bytes, and at most ${String(allowed)} can be shown`;
+  return {
+    code: 'result-too-large',
+    detail: changed
+      ? `The change was made, and only its result is not shown: ${sizes}. Do not repeat the call.`
+      : `The result is not shown: ${sizes}. Ask for less in one call.`,
+  };
+}
 
 function resultOutput(
   outcome: Continuing,

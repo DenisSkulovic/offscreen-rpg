@@ -4,8 +4,15 @@
 import type { ModelMessage } from 'ai';
 import type { Rejection } from '../context/context.types.js';
 import { jsonBytes } from '../canonical-json.mapper.js';
-import { acceptResponse } from '../context/response.rules.js';
-import { toolResultMessage } from '../context/tool-result.mapper.js';
+import {
+  acceptResponse,
+  labelCalls,
+  relabel,
+} from '../context/response.rules.js';
+import {
+  toolResultMessage,
+  type Continuing,
+} from '../context/tool-result.mapper.js';
 import type {
   ProposedCall,
   StepObservation,
@@ -19,14 +26,19 @@ import type { TurnCode, TurnOutcome } from './outcome.types.js';
 import {
   answerMeaning,
   batchRefusal,
+  findRepeated,
+  findUnoffered,
   rejected,
   unsuccessful,
   type BatchRefusal,
+  type Correctable,
 } from './step.rules.js';
 import {
   attemptsExceeded,
   finalInstructions,
   heldBack,
+  idRepeated,
+  notOffered,
   severalSubmissions,
   tooManyCalls,
   toolReminder,
@@ -37,9 +49,7 @@ type Planned = Step & Readonly<{ exposure: readonly string[] }>;
 type Answer = Extract<StepObservation, { kind: 'answer' }>;
 type Proposals = Extract<StepObservation, { kind: 'proposals' }>;
 
-type Continuing = Extract<ToolOutcome, { kind: 'ok' | 'recoverable' }>;
 type Refused = Extract<ToolOutcome, { kind: 'recoverable' }>;
-type OverLimit = 'too-many-calls' | 'tool-limit';
 type Ended = Readonly<{
   code: TurnCode;
   accepted?: Partial<Pick<TurnOutcome, 'submitted'>>;
@@ -59,9 +69,20 @@ type Batch = Readonly<{
 type Refusal = Readonly<{
   /** The ordinal of the first call refused. */
   first: number;
-  code: OverLimit | 'submission-not-run' | 'several-submissions';
+  code: Correctable | 'submission-not-run' | 'several-submissions';
   detail: string;
 }>;
+
+type RefusedBatch = Readonly<{
+  calls: readonly ProposedCall[];
+  /** The accepted response messages of its step. */
+  response: readonly ModelMessage[];
+  code: Correctable;
+  step: Planned;
+}>;
+
+type Explained = Pick<RefusedBatch, 'calls' | 'code' | 'step'> &
+  Readonly<{ repeated: readonly number[] }>;
 
 type Accepted = Partial<Pick<TurnOutcome, 'answer' | 'object' | 'submitted'>>;
 /** What the turn does next: stop with an outcome, or carry on. */
@@ -154,20 +175,19 @@ export class TurnService {
   ): Promise<Next> {
     const { caps } = turn.admission;
     const refusal = this.admitBatch(turn, calls, step);
-    const correctable =
-      refusal === 'too-many-calls' || refusal === 'tool-limit';
-    if (refusal !== undefined && !correctable) {
+    if (refusal === 'invalid-proposal') {
       return this.finish(turn, refusal);
     }
     const response = acceptResponse(responseMessages, calls, caps);
     if (typeof response === 'string') {
       return this.finish(turn, rejected(response));
     }
-    calls.forEach((call) => turn.seenCallIds.add(call.toolCallId));
-    const ran =
-      refusal === undefined
-        ? await this.runCalls(turn, calls)
-        : this.refuseOverLimit(turn, calls, refusal, step.final);
+    if (refusal !== undefined) {
+      const batch = { calls, response, code: refusal, step };
+      return this.joinRefused(turn, batch);
+    }
+    this.useIds(turn, calls);
+    const ran = await this.runCalls(turn, calls);
     if ('code' in ran) {
       return this.finish(turn, ran.code, ran.accepted);
     }
@@ -178,6 +198,34 @@ export class TurnService {
         ? toolMessage
         : [...response, toolMessage],
     );
+  }
+
+  /** A batch refused whole: nothing runs, and it joins with its refusals under labels a supplier takes. */
+  private joinRefused(
+    turn: TurnState,
+    { calls, response, code, step }: RefusedBatch,
+  ): Next {
+    const repeated = findRepeated(calls, turn.seenCallIds);
+    const refused = this.refuseBatch(turn, { calls, code, step, repeated });
+    const labelled = labelCalls(calls, {
+      step: step.number,
+      usedIds: turn.seenCallIds,
+      repeated,
+      toolNames: turn.admission.definition.tools.map((tool) => tool.name),
+    });
+    this.useIds(turn, [...calls, ...labelled]);
+    const results = toolResultMessage(labelled, refused, turn.admission.caps);
+    return this.join(
+      turn,
+      typeof results === 'string'
+        ? results
+        : [...relabel(response, labelled), results],
+    );
+  }
+
+  /** AGT-187. */
+  private useIds(turn: TurnState, calls: readonly ProposedCall[]): void {
+    calls.forEach((call) => turn.seenCallIds.add(call.toolCallId));
   }
 
   /** Adds messages to the context, or names why they cannot join it (AGT-21, AGT-24). */
@@ -258,9 +306,6 @@ export class TurnService {
     calls: unknown,
     step: Planned,
   ): BatchRefusal {
-    if (step.final && turn.submission === undefined) {
-      return 'invalid-proposal';
-    }
     const { limits, caps } = turn.admission;
     return batchRefusal(calls, {
       maxCallsPerStep: limits.maxCallsPerStep,
@@ -272,19 +317,38 @@ export class TurnService {
     });
   }
 
-  /** AGT-12, AGT-80: no attempt is reserved; each call is told with the ordinal it would have had. */
-  private refuseOverLimit(
+  /** AGT-80, AGT-183: no attempt is reserved; each call is told with the ordinal it would have had. */
+  private refuseBatch(
     turn: TurnState,
-    calls: readonly ProposedCall[],
-    code: OverLimit,
-    final: boolean,
+    batch: Explained,
   ): readonly Continuing[] {
-    const detail =
-      code === 'too-many-calls'
-        ? tooManyCalls(calls.length, turn.admission.limits.maxCallsPerStep)
-        : attemptsExceeded(calls.length, turn.budget.attemptsLeft(final));
+    const { calls, code } = batch;
+    const detail = this.explain(turn, batch);
     const first = turn.budget.toolAttempts;
     return this.refuseEach(calls, { first, code, detail });
+  }
+
+  /** What was wrong with a refused batch. */
+  private explain(
+    turn: TurnState,
+    { calls, code, step, repeated }: Explained,
+  ): string {
+    switch (code) {
+      case 'tool-not-offered':
+        return notOffered(findUnoffered(calls, step.exposure), step.exposure);
+      case 'call-id-repeated':
+        return idRepeated(repeated);
+      case 'too-many-calls':
+        return tooManyCalls(
+          calls.length,
+          turn.admission.limits.maxCallsPerStep,
+        );
+      case 'tool-limit':
+        return attemptsExceeded(
+          calls.length,
+          turn.budget.attemptsLeft(step.final),
+        );
+    }
   }
 
   /** AGT-14, AGT-29, AGT-107: the other calls in proposal order, then the one submission if they all gave `ok`. */
@@ -343,17 +407,14 @@ export class TurnService {
     if (typeof outcome === 'string') {
       return { code: outcome };
     }
-    const stop = turn.effects.settle(outcome, call.toolName, first + i);
-    if (stop !== undefined) {
-      return { code: stop };
+    const settled = turn.effects.settle(outcome, call.toolName, first + i);
+    if (typeof settled === 'string') {
+      return { code: settled };
     }
-    if (outcome.kind !== 'ok' && outcome.kind !== 'recoverable') {
-      return { code: 'effect-failed' };
+    if (settled.kind === 'ok' && call.toolName === turn.submission) {
+      return { code: 'ok', accepted: { submitted: settled.output } };
     }
-    if (outcome.kind === 'ok' && call.toolName === turn.submission) {
-      return { code: 'ok', accepted: { submitted: outcome.output } };
-    }
-    results[i] = outcome;
+    results[i] = settled;
     return undefined;
   }
 
