@@ -17,6 +17,9 @@ import { readDatabaseConfig } from '../../src/connection/database-config.rules.j
 import { must } from '../fixtures/must.js';
 import { readJournal } from '../fixtures/journal.js';
 import { createMigrationService } from '../../src/migrations/migration.module.js';
+import { MigrationService } from '../../src/migrations/migration.service.js';
+import { MigratorClient } from '../../src/migrations/migrator.client.js';
+import { TargetDatabaseRepository } from '../../src/migrations/target-database.repository.js';
 import {
   MigrationRefusedError,
   MigrationUnconfirmedError,
@@ -192,15 +195,24 @@ async function assertUntouched(url: string) {
 }
 
 /** A TCP proxy to the server whose traffic can be silently stopped. */
-async function stallableProxy(upstreamUrl: string) {
+async function stallableProxy(upstreamUrl: string, stallAt?: string | Buffer) {
   const upstream = new URL(upstreamUrl);
   const state = { stalled: false };
   const sockets = new Set<Socket>();
-  const proxy: Server = createServer((client) => {
+  // Half open, so that a silent server does not answer the end of a connection either.
+  const proxy: Server = createServer({ allowHalfOpen: true }, (client) => {
+    client.on('end', () => {
+      if (!state.stalled) {
+        client.end();
+      }
+    });
     const server = connect(Number(upstream.port), upstream.hostname);
     sockets.add(client);
     sockets.add(server);
     client.on('data', (d) => {
+      if (stallAt !== undefined && d.includes(stallAt)) {
+        state.stalled = true;
+      }
       if (!state.stalled) {
         server.write(d);
       }
@@ -941,4 +953,192 @@ test('DB-10 a query on a connection that stops answering rejects within the stat
     await proxy.close(); // ends a hung query before the pool closes
     await database.close();
   }
+});
+
+function quiet(): void {
+  void 0;
+}
+
+/** A pool of one connection, as the migrator, whose transactions are limited to `limit` ms. */
+function limitedDatabase(url: string, limit: number): Database {
+  return createDatabase(
+    readDatabaseConfig({
+      DATABASE_URL: url,
+      DB_POOL_MAX: '1',
+      DB_TRANSACTION_TIMEOUT_MS: String(limit),
+    }),
+    quiet,
+  );
+}
+
+async function backend(executor: { execute: Db['execute'] }): Promise<number> {
+  const { rows } = await executor.execute(sql`
+  SELECT
+    pg_backend_pid() AS pid
+`);
+  return Number(must(rows[0]).pid);
+}
+
+/** The server's own code for a transaction that ran past its limit. */
+function timedOut(error: { cause?: { code?: string } }): boolean {
+  return error.cause?.code === '25P04';
+}
+
+test('DB-76 many short statements in one transaction are ended at the limit, nothing is saved and the next query uses another connection', async () => {
+  const f = await provision();
+  await withClient(f.target.connectionString, (c) =>
+    c.query('CREATE TABLE step (n integer)'),
+  );
+  const database = limitedDatabase(f.target.connectionString, 500);
+  try {
+    const before = await backend(database.db);
+    await assert.rejects(
+      database.db.transaction(async (tx) => {
+        for (let n = 0; n < 30; n += 1) {
+          await tx.execute(sql`
+  INSERT INTO
+    step
+  VALUES
+    (${n})
+`);
+          await tx.execute(sql`
+  SELECT
+    pg_sleep(0.05)
+`);
+        }
+      }),
+    );
+    assert.notEqual(await backend(database.db), before);
+    const saved = await database.db.execute(sql`
+  SELECT
+    n
+  FROM
+    step
+`);
+    assert.equal(saved.rows.length, 0);
+  } finally {
+    await database.close();
+  }
+});
+
+test('DB-76 a statement outside a transaction is under the limit too', async () => {
+  const f = await provision();
+  const database = limitedDatabase(f.target.connectionString, 1000);
+  try {
+    await assert.rejects(
+      database.db.execute(sql`
+  SELECT
+    pg_sleep(3)
+`),
+      timedOut,
+    );
+    await database.checkConnection();
+  } finally {
+    await database.close();
+  }
+});
+
+test('DB-77 a shorter limit of a transaction holds only after the limit was set to 0', async () => {
+  const f = await provision();
+  const database = limitedDatabase(f.target.connectionString, 8000);
+  const shorter = (first: boolean) =>
+    database.db.transaction(async (tx) => {
+      if (first) {
+        await tx.execute(sql`
+  SET
+    LOCAL transaction_timeout = 0
+`);
+      }
+      await tx.execute(sql`
+  SET
+    LOCAL transaction_timeout = 1000
+`);
+      await tx.execute(sql`
+  SELECT
+    pg_sleep(3)
+`);
+      return 'ran past 1 s';
+    });
+  try {
+    assert.equal(await shorter(false), 'ran past 1 s');
+    await assert.rejects(shorter(true), timedOut);
+  } finally {
+    await database.close();
+  }
+});
+
+test('DB-72 a real address connects with its TLS setting and is refused with any other parameter', async () => {
+  const f = await provision();
+  const url = f.target.connectionString;
+  const database = limitedDatabase(`${url}?sslmode=disable`, 5000);
+  try {
+    await database.checkConnection();
+  } finally {
+    await database.close();
+  }
+
+  assert.throws(
+    () => readDatabaseConfig({ DATABASE_URL: `${url}?statement_timeout=0` }),
+    new Error(
+      'Invalid database configuration: DATABASE_URL (parameter statement_timeout)',
+    ),
+  );
+});
+
+/** The migration run's own bounds, short enough to wait for. */
+const SHORT_BOUNDS = {
+  connectionTimeoutMillis: 2000,
+  statement_timeout: 500,
+  idle_in_transaction_session_timeout: 500,
+  query_timeout: 700,
+};
+
+/** How one run against a server that falls silent at `stallAt` ends; a run that hangs is told apart. */
+async function runAgainstSilence(stallAt: string | Buffer): Promise<unknown> {
+  const f = await provision();
+  const proxy = await stallableProxy(f.target.connectionString, stallAt);
+  const service = new MigrationService(
+    new MigratorClient(SHORT_BOUNDS),
+    new TargetDatabaseRepository(),
+  );
+  let timer: NodeJS.Timeout | undefined;
+  const run = service
+    .applyMigrations({ ...f.target, connectionString: proxy.url }, FIXTURE)
+    .then(
+      () => 'succeeded',
+      (error: unknown) => error,
+    );
+  try {
+    return await Promise.race([
+      run,
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, 5000, 'still waiting');
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    await proxy.close(); // ends a run that still waits
+    await run;
+  }
+}
+
+test('DB-70 a run whose server falls silent before applying fails in time, as not begun', async () => {
+  const outcome = await runAgainstSilence('pg_is_in_recovery');
+
+  assert.ok(outcome instanceof Error, String(outcome));
+  assert.ok(!(outcome instanceof MigrationUnconfirmedError), outcome.message);
+  assert.equal(outcome.message, 'Query read timeout');
+});
+
+test('DB-70 DB-30 a run whose server falls silent while applying fails in time, as unconfirmed', async () => {
+  const outcome = await runAgainstSilence('db_component_fixture');
+
+  assert.ok(outcome instanceof MigrationUnconfirmedError, String(outcome));
+});
+
+/** What a client sends last: the message that ends its session. */
+const TERMINATE = Buffer.from([0x58, 0, 0, 0, 4]);
+
+test('DB-79 a run whose server falls silent after the last answer still ends, as succeeded', async () => {
+  assert.equal(await runAgainstSilence(TERMINATE), 'succeeded');
 });

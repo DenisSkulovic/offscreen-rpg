@@ -16,6 +16,7 @@ import type {
   SessionCheck,
 } from '../../src/access/admin-result.types.js';
 import { createAdminServices } from '../../src/admin.module.js';
+import { UsageClient } from '../../src/usage/usage.client.js';
 import type { AdminAction, AdminGrant } from '../../src/schemas/index.js';
 import { openAllowanceLogin } from '../fixtures/allowance-login.js';
 
@@ -702,4 +703,20 @@ test('AD-15 AD-54 a change in flight at shutdown is saved and answers outcome_un
   assert.deepEqual(await write, { ok: false, code: 'outcome_unknown' });
   await drain;
   assert.equal(await saved(), 1);
+});
+
+test('AD-65 a change’s transaction is cut at its own limit, under the connection’s longer one', async () => {
+  // Admin's 5 s, injected shorter; the connection keeps the program's limit of 60 s.
+  const client = new UsageClient(allowance.db, usage, 1000);
+
+  const slow = await client.transact(async (tx) => {
+    await tx.execute(sql`
+      select pg_sleep(3)
+    `);
+    return 'ran past the limit';
+  });
+  const next = await client.transact(() => Promise.resolve('done'));
+
+  assert.deepEqual(slow, { kind: 'refused', code: 'transaction_failed' });
+  assert.deepEqual(next, { kind: 'committed', value: 'done' });
 });

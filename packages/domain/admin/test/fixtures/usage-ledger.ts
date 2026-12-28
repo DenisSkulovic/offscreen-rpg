@@ -100,6 +100,7 @@ export function usageLedger(facts: LedgerFacts = {}, events: string[] = []) {
     { statement: 'lock_timeout', answer: [{ previous: '0' }] },
     { statement: 'pg_advisory_xact_lock' },
     { statement: 'set local transaction_timeout' },
+    { statement: "set_config('transaction_timeout'" },
     {
       statement: 'clock_timestamp() <',
       answer: () => {
