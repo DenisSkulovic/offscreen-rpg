@@ -2,7 +2,7 @@ import {
   WorkflowExecutionAlreadyStartedError,
   type Client,
 } from '@temporalio/client';
-import { IMAGE_JOB_LIFETIME_MS } from '../images/image-job-policy.rules.js';
+import { IMAGE_JOB_LIFETIME_MS } from '../image-job-policy.rules.js';
 
 /** Temporal for an image job: the start of its Workflow, as one consumer's Worker registers it. */
 export class ImageJobWorkflowClient {

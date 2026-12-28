@@ -2,7 +2,7 @@
 // (IMJ-8, IMJ-15, IMJ-19, IMJ-24).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { jobOf } from '../../test/fixtures/image-job.js';
+import { jobOf } from '../test/fixtures/image-job.js';
 import {
   decideNextStep,
   decideRefusal,

@@ -5,7 +5,7 @@ import {
   delegatingTo,
   generatorWith,
   jobOf,
-} from '../../test/fixtures/image-job.js';
+} from '../test/fixtures/image-job.js';
 import {
   decidePollMs,
   imageJobAllocation,

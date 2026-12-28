@@ -1,10 +1,10 @@
 import type { ImageGenerator } from '@offscreen/images';
 import type { AttemptView } from '@offscreen/usage/composition';
-import type { ImageJobFailure } from '../../db/image-job-failure.types.js';
-import { IMAGE_JOB_SIZE } from '../image-job-policy.rules.js';
-import { decideRefusal, END } from '../image-job-step.rules.js';
-import type { ImageJobRepository } from '../image-job.repository.js';
-import type { ImageJobService } from '../image-job.service.js';
+import type { ImageJobFailure } from './db/image-job-failure.types.js';
+import { IMAGE_JOB_SIZE } from './image-job-policy.rules.js';
+import { decideRefusal, END } from './image-job-step.rules.js';
+import type { ImageJobRepository } from './image-job.repository.js';
+import type { ImageJobTransactionService } from './image-job-transaction.service.js';
 import type {
   AcquireImage,
   ImageGenerators,
@@ -13,13 +13,13 @@ import type {
   ImageJobStep,
   JobFinding,
   StoredImage,
-} from '../image-job.types.js';
-import type { StoredImageService } from '../storage/stored-image.service.js';
+} from './image-job.types.js';
+import type { StoredImageService } from './stored-image.service.js';
 
 /** The end of a submitted job (IMJ-5): asked to stop, or settled and then delivered or failed. */
 export class ImageJobCompletionService {
   constructor(
-    private readonly records: ImageJobService,
+    private readonly transactions: ImageJobTransactionService,
     private readonly jobs: ImageJobRepository,
     private readonly generators: ImageGenerators,
     private readonly images: StoredImageService,
@@ -69,7 +69,7 @@ export class ImageJobCompletionService {
     end: ImageJobEnd,
     signal: AbortSignal,
   ): Promise<void> {
-    const attempt = await this.records.findAttempt(row);
+    const attempt = await this.transactions.findAttempt(row);
     const found = await this.findOutcome(row, generator, end, signal);
     if ('failure' in found || attempt === undefined) {
       await this.failUndeliverable(row, attempt, found);
@@ -80,7 +80,7 @@ export class ImageJobCompletionService {
       : 'not_settled';
     // Anything but a delivered image closes the operation as failed; a settled cost stays settled.
     if (failure !== undefined) {
-      await this.records.end(row, { failure });
+      await this.transactions.end(row, { failure });
     }
   }
 
@@ -141,7 +141,7 @@ export class ImageJobCompletionService {
     attempt: AttemptView | undefined,
     found: JobFinding,
   ): Promise<void> {
-    await this.records.end(row, {
+    await this.transactions.end(row, {
       failure: 'failure' in found ? found.failure : 'no_attempt',
       ...(attempt && {
         attempt: { of: attempt, as: 'settle', charge: found.charge },
@@ -154,8 +154,8 @@ export class ImageJobCompletionService {
     attempt: AttemptView,
     { charge }: JobFinding,
   ): Promise<boolean> {
-    return this.records.inJob(row, 'the settlement', (scope) =>
-      this.records.settle(scope, attempt, charge),
+    return this.transactions.inJob(row, 'the settlement', (scope) =>
+      this.transactions.settle(scope, attempt, charge),
     );
   }
 
@@ -166,10 +166,10 @@ export class ImageJobCompletionService {
     signal: AbortSignal,
   ): Promise<ImageJobFailure | undefined> {
     // A subject gone or stopped meanwhile stores nothing; the lock in `deliver` decides the rest.
-    const refusal = await this.records.inJob(
+    const refusal = await this.transactions.inJob(
       row,
       'the storage check',
-      async (scope) => decideRefusal(await this.records.admit(scope, row)),
+      async (scope) => decideRefusal(await this.transactions.admit(scope, row)),
     );
     if (refusal !== undefined) {
       return refusal;
@@ -183,19 +183,19 @@ export class ImageJobCompletionService {
     row: ImageJobRow,
     stored: StoredImage,
   ): Promise<ImageJobFailure | undefined> {
-    return this.records.inJob(row, 'the delivery', async (scope) => {
-      const refusal = decideRefusal(await this.records.admit(scope, row));
+    return this.transactions.inJob(row, 'the delivery', async (scope) => {
+      const refusal = decideRefusal(await this.transactions.admit(scope, row));
       if (refusal !== undefined) {
         return refusal;
       }
-      if (!(await this.records.isDeliverable(scope, row))) {
+      if (!(await this.transactions.isDeliverable(scope, row))) {
         return 'delivery_blocked';
       }
       if (!(await this.jobs.markDelivered(scope.tx, row.id, stored))) {
         return 'not_settled';
       }
-      await this.records.closeDelivered(scope, row);
-      await this.records.tellEnd(scope, row, { kind: 'delivered' });
+      await this.transactions.closeDelivered(scope, row);
+      await this.transactions.tellEnd(scope, row, { kind: 'delivered' });
       return undefined;
     });
   }

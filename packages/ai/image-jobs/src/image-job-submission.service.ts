@@ -1,12 +1,12 @@
 import type { ImageGenerator, PreparedImageJob } from '@offscreen/images';
 import type { AttemptView } from '@offscreen/usage/composition';
-import type { ImageJobFailure } from '../../db/image-job-failure.types.js';
-import { assertSupplied } from '../image-job-composition.rules.js';
+import type { ImageJobFailure } from './db/image-job-failure.types.js';
+import { assertSupplied } from './image-job-composition.rules.js';
 import {
   decidePollMs,
   IMAGE_JOB_SIZE,
   readDeadlineMs,
-} from '../image-job-policy.rules.js';
+} from './image-job-policy.rules.js';
 import {
   decideNextStep,
   decideRefusal,
@@ -14,16 +14,16 @@ import {
   END,
   SUBMIT,
   toJobStatus,
-} from '../image-job-step.rules.js';
-import type { ImageJobRepository } from '../image-job.repository.js';
-import type { ImageJobService } from '../image-job.service.js';
+} from './image-job-step.rules.js';
+import type { ImageJobRepository } from './image-job.repository.js';
+import type { ImageJobTransactionService } from './image-job-transaction.service.js';
 import type {
   ImageGenerators,
   ImageJobRow,
   ImageJobStatus,
   ImageJobStep,
   JobScope,
-} from '../image-job.types.js';
+} from './image-job.types.js';
 
 interface Sending {
   readonly generator: ImageGenerator;
@@ -34,7 +34,7 @@ interface Sending {
 /** A job until its provider answers (IMJ-5): authorized, sent at most once and then read. */
 export class ImageJobSubmissionService {
   constructor(
-    private readonly records: ImageJobService,
+    private readonly transactions: ImageJobTransactionService,
     private readonly jobs: ImageJobRepository,
     private readonly generators: ImageGenerators,
     private readonly clock: () => Date,
@@ -54,13 +54,13 @@ export class ImageJobSubmissionService {
     if (!(await this.reserve(row))) {
       return END;
     }
-    const attempt = await this.records.findAttempt(row);
+    const attempt = await this.transactions.findAttempt(row);
     if (attempt?.state === 'authorized') {
       return SUBMIT;
     }
     if (attempt?.state !== 'reserved') {
       // Neither reserved nor authorized: not provable unsent, so the job costs its quote and fails.
-      return this.records.settleAndFail(row, 'no_attempt');
+      return this.transactions.settleAndFail(row, 'no_attempt');
     }
     return (await this.authorizeReserved(row, attempt)) ? SUBMIT : END;
   }
@@ -87,17 +87,17 @@ export class ImageJobSubmissionService {
 
   /** Reserves the quote; a refusal fails the job with nothing held. */
   private reserve(row: ImageJobRow): Promise<boolean> {
-    return this.records.inJob(row, 'the reservation', async (scope) => {
-      await this.records.bind(scope, row);
+    return this.transactions.inJob(row, 'the reservation', async (scope) => {
+      await this.transactions.bind(scope, row);
       const generator = this.generators[row.route];
       if (generator === undefined) {
-        await this.records.failIn(scope, row, { failure: 'no_generator' });
+        await this.transactions.failIn(scope, row, { failure: 'no_generator' });
         return false;
       }
-      if (await this.records.reserve(scope, row, generator)) {
+      if (await this.transactions.reserve(scope, row, generator)) {
         return true;
       }
-      await this.records.failIn(scope, row, { failure: 'not_reserved' });
+      await this.transactions.failIn(scope, row, { failure: 'not_reserved' });
       return false;
     });
   }
@@ -107,17 +107,17 @@ export class ImageJobSubmissionService {
     row: ImageJobRow,
     attempt: AttemptView,
   ): Promise<boolean> {
-    return this.records.inJob(row, 'the authorization', async (scope) => {
+    return this.transactions.inJob(row, 'the authorization', async (scope) => {
       let refusal: ImageJobFailure | undefined = decideRefusal(
-        await this.records.admit(scope, row),
+        await this.transactions.admit(scope, row),
       );
       if (refusal === undefined) {
-        if (await this.records.authorize(scope, row, attempt)) {
+        if (await this.transactions.authorize(scope, row, attempt)) {
           return true;
         }
         refusal = 'not_authorized';
       }
-      await this.records.failIn(scope, row, {
+      await this.transactions.failIn(scope, row, {
         failure: refusal,
         attempt: { of: attempt, as: 'release' },
       });
@@ -136,11 +136,11 @@ export class ImageJobSubmissionService {
     signal: AbortSignal,
   ): Promise<ImageJobStep> {
     if (row.submission !== 'unsent') {
-      return this.records.settleAndFail(row);
+      return this.transactions.settleAndFail(row);
     }
-    const attempt = await this.records.findAttempt(row);
+    const attempt = await this.transactions.findAttempt(row);
     if (attempt?.state !== 'authorized') {
-      return this.records.settleAndFail(row, 'no_attempt');
+      return this.transactions.settleAndFail(row, 'no_attempt');
     }
     if (generator === undefined) {
       return this.releaseUnsent(row, attempt, 'no_generator');
@@ -150,7 +150,7 @@ export class ImageJobSubmissionService {
       return END;
     }
     return wire === 'taken'
-      ? this.records.settleAndFail(row)
+      ? this.transactions.settleAndFail(row)
       : this.send(row, attempt, { generator, wire, signal });
   }
 
@@ -164,17 +164,17 @@ export class ImageJobSubmissionService {
     attempt: AttemptView,
     generator: ImageGenerator,
   ): Promise<PreparedImageJob | 'taken' | 'refused'> {
-    return this.records.inJob(row, 'the send gate', async (scope) => {
+    return this.transactions.inJob(row, 'the send gate', async (scope) => {
       const wire = await this.prepare(scope, row, generator);
       const refusal = decideSendRefusal({
-        admission: await this.records.admit(scope, row),
+        admission: await this.transactions.admit(scope, row),
         now: this.clock(),
         row,
         quoteMicrousd: wire?.quoteMicrousd,
         reservedMicrousd: attempt.amountMicrousd,
       });
       if (refusal !== undefined || wire === undefined) {
-        await this.records.failIn(scope, row, {
+        await this.transactions.failIn(scope, row, {
           failure: refusal ?? 'prompt_unavailable',
           submission: 'not_sent',
           attempt: { of: attempt, as: 'not_sent' },
@@ -191,7 +191,7 @@ export class ImageJobSubmissionService {
     row: ImageJobRow,
     generator: ImageGenerator,
   ): Promise<PreparedImageJob | undefined> {
-    const prompt = await this.records.readPrompt(scope, row);
+    const prompt = await this.transactions.readPrompt(scope, row);
     if (prompt === undefined) {
       return undefined;
     }
@@ -216,7 +216,7 @@ export class ImageJobSubmissionService {
       return this.releaseUnsent(row, attempt, 'not_sent');
     }
     if (outcome.kind === 'unknown') {
-      return this.records.settleAndFail({
+      return this.transactions.settleAndFail({
         ...row,
         requestId: outcome.requestId ?? null,
       });
@@ -231,7 +231,7 @@ export class ImageJobSubmissionService {
     attempt: AttemptView,
     failure: ImageJobFailure,
   ): Promise<ImageJobStep> {
-    return this.records.end(row, {
+    return this.transactions.end(row, {
       failure,
       submission: 'not_sent',
       attempt: { of: attempt, as: 'not_sent' },
@@ -246,7 +246,7 @@ export class ImageJobSubmissionService {
     if (await this.jobs.markAccepted(row.id, requestId)) {
       return;
     }
-    await this.records.recordLateRequest(row, requestId);
+    await this.transactions.recordLateRequest(row, requestId);
   }
 
   /** A read that did not answer is waiting, bounded by the deadline (IMJ-26). */

@@ -3,7 +3,7 @@
 // database scripted, Usage faked and the package's own services real.
 import assert from 'node:assert/strict';
 import { it, onTestFinished } from 'vitest';
-import { modelImageJob } from '../../db/index.js';
+import { modelImageJob } from './db/tables/index.js';
 import {
   ATTEMPT,
   AT_QUOTE,
@@ -32,24 +32,25 @@ import {
   written,
   type ConsumerOptions,
   type JobDeps,
-} from '../../../test/fixtures/image-job.js';
-import {
-  captureLog,
-  refusal,
-  setOf,
-} from '../../../test/fixtures/statements.js';
+} from '../test/fixtures/image-job.js';
+import { captureLog, refusal, setOf } from '../test/fixtures/statements.js';
 import type { ImageGenerator } from '@offscreen/images';
-import { ImageJobRepository } from '../image-job.repository.js';
-import { ImageJobService } from '../image-job.service.js';
-import type { ImageJobEnd } from '../image-job.types.js';
-import { StoredImageService } from '../storage/stored-image.service.js';
+import { ImageJobRepository } from './image-job.repository.js';
+import { ImageJobTransactionService } from './image-job-transaction.service.js';
+import type { ImageJobEnd } from './image-job.types.js';
+import { StoredImageService } from './stored-image.service.js';
 import { ImageJobCompletionService } from './image-job-completion.service.js';
 
 function completionOf(deps: JobDeps) {
   const jobs = new ImageJobRepository(deps.db, deps.clock);
-  const records = new ImageJobService(deps.db, deps.usage, deps.consumer, jobs);
+  const transactions = new ImageJobTransactionService(
+    deps.db,
+    deps.usage,
+    deps.consumer,
+    jobs,
+  );
   return new ImageJobCompletionService(
-    records,
+    transactions,
     jobs,
     deps.generators,
     new StoredImageService(jobs, deps.generators, deps.storage),
