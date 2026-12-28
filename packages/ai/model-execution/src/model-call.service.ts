@@ -4,7 +4,7 @@ import type {
   StepObservation,
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
-import type { PreparedWire, StepOutcome } from '@offscreen/models/execution';
+import type { StepOutcome } from '@offscreen/models/execution';
 import type {
   PreparedText,
   TextStoreService,
@@ -291,10 +291,7 @@ export class ModelCallService {
       return { kind: 'failed', reason: 'deadline' };
     }
     call.trace.recordPath('not_sent');
-    const wire = await this.prepareStableWire(call);
-    if (wire === undefined) {
-      return { kind: 'failed', reason: 'model_failure' };
-    }
+    const wire = await call.invoker.prepareWire(call.input.request);
     const reserved = await this.budget.reserve(call, wire);
     if (reserved.kind !== 'reserved') {
       return reserved;
@@ -307,16 +304,6 @@ export class ModelCallService {
     }
     const granted = await this.budget.authorize(call, usageAttemptId);
     return this.followAuthorization({ ...call, usageAttemptId, wire }, granted);
-  }
-
-  /** A stable wire, or none: the request is serialized twice and must give identical bytes (MEX-4). */
-  private async prepareStableWire({
-    invoker,
-    input,
-  }: Call): Promise<PreparedWire | undefined> {
-    const wire = await invoker.prepareWire(input.request);
-    const again = await invoker.prepareWire(input.request);
-    return wire.sha256 === again.sha256 ? wire : undefined;
   }
 
   /** A call that reached its cutoff or was cancelled before its send is released, never sent (MEX-9). */
@@ -443,7 +430,6 @@ export class ModelCallService {
       outcome,
       cancelled,
       cutOff: isPastCutoff(row, this.clock()),
-      callId: row.id,
       resultText,
     });
   }
@@ -454,21 +440,16 @@ export class ModelCallService {
     row: Row,
     trace: CallTraceState,
   ): Promise<ModelCallResult> {
-    const { resultTextId, resultDigest } = row;
+    const { resultTextId } = row;
     const resultText =
       resultTextId === null
         ? undefined
         : await this.texts.readText(this.db, input.scope.id, resultTextId);
-    if (resultDigest === null || resultText === undefined) {
+    if (resultText === undefined) {
       trace.noteUnresolved('result-unavailable');
       return { kind: 'held' };
     }
-    return {
-      kind: 'accepted',
-      callId: row.id,
-      digest: resultDigest,
-      resultText,
-    };
+    return { kind: 'accepted', resultText };
   }
 
   private warnOfSeveralIds(call: AuthorizedCall, sent: StepOutcome): void {

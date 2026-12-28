@@ -1,4 +1,4 @@
-import { MAX_BODY_BYTES } from '../../db/index.js';
+import { MAX_STORED_BODY_BYTES } from '../../db/search.table.js';
 import { chunkBounds, chunkTexts } from '../../texts/body.rules.js';
 import type {
   RankWorkingResult,
@@ -116,11 +116,11 @@ function sizeRefusal(
     }
     seen.add(body.id);
     // Bound on UTF-16 length first so an absurd string is never hashed or split.
-    if (body.text.length > MAX_BODY_BYTES) {
+    if (body.text.length > MAX_STORED_BODY_BYTES) {
       return 'too_large';
     }
     const bytes = Buffer.byteLength(body.text, 'utf8');
-    if (bytes > MAX_BODY_BYTES) {
+    if (bytes > MAX_STORED_BODY_BYTES) {
       return 'too_large';
     }
     total += bytes;

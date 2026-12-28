@@ -189,7 +189,7 @@ it('IMJ-57, IMJ-55: composed without generators and storage, open, listPending a
   );
 });
 
-it('IMJ-57, IMJ-58: a queued disposal holds the job id, the request id and the route, and nothing of the subject', async () => {
+it('IMJ-57, IMJ-58: a queued disposal holds the job id, and nothing of the supplier or the subject', async () => {
   const { db, statements } = serverOf({}, [
     listing(
       'from "model_image_job"',
@@ -210,7 +210,9 @@ it('IMJ-57, IMJ-58: a queued disposal holds the job id, the request id and the r
     'model_image_job_disposal',
   );
   assert.ok(insert);
-  assert.deepEqual(insert.values.slice(0, 3), [OTHER, 'req-1', 'scripted']);
+  assert.equal(insert.values[0], OTHER);
+  assert.ok(!insert.text.includes('request_id'));
+  assert.ok(!insert.text.includes('route'));
   assert.ok(!insert.text.includes('subject'));
   assert.ok(!insert.text.includes('object_key'));
   assert.ok(insert.text.includes('on conflict ("id") do update'));

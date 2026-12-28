@@ -88,8 +88,6 @@ it('MEX-85 the consumer’s identifiers go with the call', () => {
 
 const accepted = (stored: unknown) => ({
   kind: 'accepted' as const,
-  callId: 'call-1',
-  digest: 'a'.repeat(64),
   resultText: JSON.stringify(stored),
 });
 

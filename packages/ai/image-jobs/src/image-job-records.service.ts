@@ -102,13 +102,8 @@ export class ImageJobRecordsService {
     if (jobIds.length === 0) {
       return;
     }
-    for (const { id, requestId, route } of await this.jobs.findReached(
-      tx,
-      jobIds,
-    )) {
-      if (requestId !== null) {
-        await this.jobs.queueDisposal(tx, { id, requestId, route });
-      }
+    for (const { id } of await this.jobs.findReached(tx, jobIds)) {
+      await this.jobs.queueDisposal(tx, id);
     }
   }
 

@@ -57,7 +57,7 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 | `mountEdition`: a read-only filesystem over one edition                                                      | function  | DC-60 to DC-62, DC-120                               |
 | `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES`                                  | functions | DC-85, DC-103                                        |
 | `windowUtf16`, `encodePathCursor`, `decodePathCursor`                                                        | functions | DC-40, DC-92                                         |
-| `./schemas`: the request and response shapes of the collection routes, `DOCUMENT_LIMITS`                     | schemas   | DC-86, DC-96, DC-163, DC-164                         |
+| `./schemas`: the request and response shapes of the collection routes, `DOCUMENT_LIMITS`                     | schemas   | DC-84, DC-86, DC-96, DC-163, DC-164                  |
 | `./db`: the nine tables and their value lists                                                                | tables    | DC-71, DC-97                                         |
 
 ### Errors
@@ -299,7 +299,7 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-125** The created services are exactly `collections`, `catalogue`, `writing`, `managed`, `adoption`, `reading`, `members`, `search`, `grep` and `mountEdition`.
   Without it, a package could read a text without anybody asking whether it may. (for DC-P5, DC-P12)
 - **DC-96** `@offscreen/document-collections/schemas` exports at runtime exactly `DOCUMENT_LIMITS`, `collectionDocumentPageSchema`, `collectionDocumentSchema`, `collectionPageSchema`, `collectionsQuerySchema`, `documentRangeQuerySchema`, `documentSummarySchema`, `documentsQuerySchema` and `editionParamSchema`. (for DC-P12)
-- **DC-97** `@offscreen/document-collections/db` exports at runtime exactly the tables under [Owned data](#owned-data), `COLLECTION_MODES`, `GRANT_ROLES`, `INDEXED_EDITION_MODES`, `MAX_BODY_BYTES`, `OPERATION_ACTIONS` and `OPERATION_RESULT_KINDS`. (for DC-P12)
+- **DC-97** `@offscreen/document-collections/db` exports at runtime exactly the tables under [Owned data](#owned-data), `COLLECTION_MODES`, `GRANT_ROLES`, `INDEXED_EDITION_MODES`, `OPERATION_ACTIONS` and `OPERATION_RESULT_KINDS`. (for DC-P12)
 
 ## Services
 
@@ -332,7 +332,7 @@ A statement no row names holds for the package as a whole.
 | `lines/`                      | The matching lines of one body                                                    | none                                                              |
 | `operations/`                 | What every operation shares: actor, refusals, digests, receipts and the root lock | `db/`                                                             |
 | `versions/`                   | Editions and document versions as stored, and the shapes of reading them          | `db/`, `operations/`                                              |
-| `texts/`                      | Document texts: stored, read back verified and indexed                            | `db/`, `versions/`, `operations/`                                 |
+| `texts/`                      | Document texts: stored, read back verified and indexed                            | `db/`, `versions/`, `operations/`, `schemas/`                     |
 | `collections/`                | Collections, their memberships and lifecycle, and the catalogue                   | `db/`, `operations/`, `schemas/`, `cursors/`, `versions/`         |
 | `collections/adoption/`       | Pinning an edition for a consumer                                                 | `db/`, `operations/`, `versions/`, `texts/`, `reading/search/`    |
 | `writing/editions/`           | Changes to documents and the next edition they make                               | `db/`, `operations/`, `texts/`, `schemas/`                        |
@@ -353,10 +353,10 @@ A statement no row names holds for the package as a whole.
 | `db/collection.table.ts`                                | Collection roots, grants and operation receipts                                                                                    | Editions (`db/edition.table.ts`)                                                                      |
 | `db/edition.table.ts`                                   | Editions and indexed editions                                                                                                      | Document versions (`db/version.table.ts`)                                                             |
 | `db/version.table.ts`                                   | Documents and their versions                                                                                                       | Search text (`db/search.table.ts`)                                                                    |
-| `db/search.table.ts`                                    | Search text, chunks and the body size limit                                                                                        | Version intervals (`db/version.table.ts`)                                                             |
+| `db/search.table.ts`                                    | Search text, chunks and the largest stored body                                                                                    | Version intervals (`db/version.table.ts`)                                                             |
 | `schemas/index.ts`                                      | The `./schemas` export                                                                                                             | Route shapes (`schemas/collection-routes.schema.ts`)                                                  |
 | `schemas/collection-routes.schema.ts`                   | The request and response shapes of the collection routes                                                                           | Write batch shapes (`writing/editions/changes.schema.ts`)                                             |
-| `schemas/limits.types.ts`                               | The path and title limits, also read in a browser                                                                                  | Body and batch limits (`writing/editions/batch.rules.ts`)                                             |
+| `schemas/limits.types.ts`                               | The path, title and body limits of a document, also read in a browser                                                              | Batch limits (`writing/editions/batch.rules.ts`), the stored ceiling (`db/search.table.ts`)           |
 | `operations/invalid-input.mapper.ts`                    | A schema error as the issues a refusal lists                                                                                       | Validation (`collections/collection.schema.ts`)                                                       |
 | `operations/identifier.rules.ts`                        | Whether a text is a UUID, in any letter case                                                                                       | Checking a request shape (its schema file)                                                            |
 | `operations/like-pattern.rules.ts`                      | The `LIKE` pattern that matches a text literally as a substring                                                                    | Running the query (the repository or mapper that asks)                                                |
@@ -503,7 +503,10 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 ## Bounds
 
 - **DC-150** **Limit:** a request over a limit is refused before any effect, or a retrieval ends as `incomplete`; nothing is cut without saying so. (for DC-P10)
-- **DC-84** **Limit:** a body has at most the bytes of `MAX_BODY_BYTES` in UTF-8. (for DC-P10)
+- **DC-84** **Limit:** a body that is written has at most `DOCUMENT_LIMITS.bodyBytes` bytes in UTF-8.
+  A document that large, however it is written, is answered in less than a browser reads ([web-http](../../web/http/REQUIREMENTS.md), WH-22). (for DC-P10)
+- **DC-170** A body of up to `MAX_STORED_BODY_BYTES` that is already stored, written when more was admitted, is read, searched, versioned and adopted as any other.
+  Without it, lowering DC-84 would make stored documents unreadable. (for DC-P1)
 - **DC-85** **Limit:** a batch, ordinary or managed, holds at most `MAX_BATCH_CHANGES` changes and `MAX_BATCH_BYTES` of bodies. (for DC-P10)
 - **DC-86** **Limit:** paths, titles, media types and labels stay within `DOCUMENT_LIMITS` and the bounds of the change schema. (for DC-P10)
 - **DC-87** **Limit:** a preview returns at most `MAX_WINDOW_UNITS` of text. (for DC-P10)
@@ -517,7 +520,8 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 | Policy value                | Value                                                      | Serves         |
 | --------------------------- | ---------------------------------------------------------- | -------------- |
-| `MAX_BODY_BYTES`            | 8 MiB                                                      | DC-84          |
+| `DOCUMENT_LIMITS.bodyBytes` | 512 KiB                                                    | DC-84          |
+| `MAX_STORED_BODY_BYTES`     | 8 MiB                                                      | DC-170         |
 | `MAX_BATCH_CHANGES`         | 256                                                        | DC-85          |
 | `MAX_BATCH_BYTES`           | 8 MiB                                                      | DC-85          |
 | Path                        | 320 UTF-16 units, 1,024 UTF-8 bytes, 16 segments           | DC-86          |

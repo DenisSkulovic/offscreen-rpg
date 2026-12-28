@@ -3,7 +3,16 @@ import { prepareManagedEdition } from './managed-preparation.rules.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const manager = { scopeId: 'story-1', actorId: 'play' };
-const HALF = 'a'.repeat(4 * 1024 * 1024);
+/** The largest body one document may hold. */
+const LARGEST = 'a'.repeat(512 * 1024);
+
+/** Sixteen of the largest bodies: 8 MiB together, then `extra` more bytes. */
+function makeFull(extra = ''): Record<string, unknown>[] {
+  const full = Array.from({ length: 16 }, (_, i) =>
+    makeCreate(`f${String(i)}`, LARGEST),
+  );
+  return extra === '' ? full : [...full, makeCreate('over', extra)];
+}
 
 function makeInput(changes: object = {}): Record<string, unknown> {
   return {
@@ -86,7 +95,7 @@ test.each([
   },
   {
     name: 'bodies over 8 MiB together',
-    changes: [makeCreate('a', HALF), makeCreate('b', `${HALF}a`)],
+    changes: makeFull('a'),
     issue: 'changes: bodies exceed 8388608 bytes',
   },
 ])(

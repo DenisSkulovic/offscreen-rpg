@@ -49,8 +49,7 @@ describe('Start status', () => {
     });
   });
 
-  // Not built: the screen says only that the opening failed.
-  it.fails('STW-85 a failed start says why its opening failed', async () => {
+  it('STW-85 a failed start says why its opening failed and what to do', async () => {
     answer({
       state: 'failed',
       storyId: id(3),
@@ -61,8 +60,9 @@ describe('Start status', () => {
       },
     });
     show();
-    expect(await screen.findByText(/^The opening of/)).toBeVisible();
-    expect(document.body).toHaveTextContent(/time/);
+    expect(await screen.findByText(/^The opening of/)).toHaveTextContent(
+      'The Storyteller ran out of time. Retry the opening to go on.',
+    );
   });
 
   it('STW-24 a failed start says so, and its retry has the start read again', async () => {
