@@ -24,7 +24,7 @@ const kept = {
 
 interface Case {
   readonly gone?: boolean;
-  readonly live?: ReadonlyMap<string, typeof kept>;
+  readonly live?: Map<string, typeof kept>;
   readonly commit?: Awaited<ReturnType<LibraryManaged['commitEdition']>>;
 }
 
