@@ -55,7 +55,7 @@ Three services, because a call, its money and the later correction of an estimat
 
 MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-209 hold for the package as a whole.
 
-`ModelCallService` and `CallBudgetService` have six: the fifth is the text store (`texts`), where the first stores what a call sends and reads back what it recorded, and the second stores the result with its settlement and refuses an erased scope; the sixth is the application's logger (MEX-208), which every service that logs receives itself.
+`ModelCallService` and `CallBudgetService` have six: the fifth is the text store (`texts`), where the first stores what a call sends and reads back what it recorded, and the second stores the result with its settlement and refuses an erased scope; the sixth is the package's log, `CallLogClient`, through which every service that logs writes (MEX-208).
 
 ## Files
 
@@ -63,7 +63,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 | ----------------- | ----------------------------------------------------------------------------- | -------------------------- |
 | `./`              | The public surface, the wiring, and `ModelCallService` with what only it uses | every folder               |
 | `db/tables/`      | The tables and the closed set they enforce                                    | none                       |
-| `telemetry/`      | The instrumentation scope and the span of a resolved call                     | none                       |
+| `telemetry/`      | The instrumentation scope, the span of a resolved call and the log            | none                       |
 | `record/`         | The record of a funded call and what one run of it carries                    | `db/tables/`, `telemetry/` |
 | `budget/`         | A call's money in Usage and its answer from the records                       | `record/`, `telemetry/`    |
 | `steps/`          | An agent's step as a call, and the call's result as the step's observation    | `record/`                  |
@@ -82,6 +82,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 | `db/tables/timestamp.table.ts`                  | The one column shape of a time                                                                                                                    | A table                                                                                                        |
 | `telemetry/telemetry.types.ts`                  | The instrumentation scope's name                                                                                                                  | Span attributes: the file that writes the span                                                                 |
 | `telemetry/call-telemetry.client.ts`            | The span of a call resolved after its run ended (MEX-54)                                                                                          | The span of a running call: `record/call-trace.state.ts`                                                       |
+| `telemetry/call-log.client.ts`                  | `CallLogClient`: each line this package writes to the application's logger, and the loss of one that cannot be written (MEX-208, MEX-209)         | A decision about a call: its service or rules                                                                  |
 | `record/model-call.types.ts`                    | A call's input, result, row and the value one run carries                                                                                         | Step shapes of an agent turn: `steps/step.types.ts`                                                            |
 | `record/model-call.errors.ts`                   | The errors a call throws (MEX-3, MEX-20)                                                                                                          | A result a call answers: `record/model-call.types.ts`                                                          |
 | `record/model-call.repository.ts`               | Reads and writes of `model_call`, by text id, and its operation lock                                                                              | Opening a transaction, reading or storing a text, or deciding what a row means: the service that owns the step |

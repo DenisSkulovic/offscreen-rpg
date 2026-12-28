@@ -306,8 +306,8 @@ Constrained by [Storyteller attempts are observable in development](../../docs/s
 - **WRK-64** Each attempt-end report of Story Play ([SP-224](../../packages/domain/story-play/REQUIREMENTS.md)) is one record `story attempt ended` with exactly the report's fields, at info level for `published` and warn level otherwise.
   Written during a unit, it is in the unit's trace and carries the identity of the span it was written under. (for WRK-P6)
 - **WRK-78** The role declares two scopes for export (WRK-63): `offscreen.story-play` ([SP-223](../../packages/domain/story-play/REQUIREMENTS.md)) and `offscreen.model-execution` ([MEX-53](../../packages/ai/model-execution/REQUIREMENTS.md#best-effort)).
-- **WRK-89** The role gives Story Play the process's logger, so that what its packages log ([SP-342](../../packages/domain/story-play/REQUIREMENTS.md)) is a record of the process. (for WRK-P6)
   Without it, a developer would see that an attempt took minutes and not in which call. (for WRK-P6)
+- **WRK-89** The role gives Story Play the process's logger, so that what its packages log ([SP-342](../../packages/domain/story-play/REQUIREMENTS.md)) is a record of the process. (for WRK-P6)
 
 ### Copies of an erased story
 
