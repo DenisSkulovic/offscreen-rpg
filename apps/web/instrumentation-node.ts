@@ -79,7 +79,10 @@ export async function registerNodeServer() {
 
   // Loaded after the start, so its records are exported.
   const { createLogger } = await import('@offscreen/observability');
-  const logger = createLogger({ serviceName: 'game-web' });
+  const logger = createLogger({
+    serviceName: 'game-web',
+    level: telemetry.level,
+  });
   const { observeRequests } = await import('./src/server/request-telemetry');
   observeRequests(logger);
   // Crash-only in production; `next dev` keeps Next's overlay for an unhandled failure.

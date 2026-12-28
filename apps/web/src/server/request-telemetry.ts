@@ -1,4 +1,5 @@
 import 'server-only';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { subscribe } from 'node:diagnostics_channel';
 import { EventEmitter } from 'node:events';
 import { IncomingMessage, ServerResponse } from 'node:http';
@@ -38,10 +39,10 @@ class Failure {
 }
 
 /**
- * The failure of each request being served, by its trace ID: the trace is all that Next keeps of
- * the request's context when it calls `onRequestError`.
+ * The failure of the request being served, for `onRequestError`. Web's own store: the trace
+ * context carries nothing while telemetry export is off (WEB-76).
  */
-const failures = new Map<string, Failure>();
+const failures = new AsyncLocalStorage<Failure>();
 
 interface ObservedRequest {
   readonly started: number;
@@ -91,15 +92,13 @@ function startRequest(
     },
     ROOT_CONTEXT,
   );
-  const failure = new Failure();
-  failures.set(span.spanContext().traceId, failure);
   return {
     started: performance.now(),
     method,
     route,
     span,
     context: trace.setSpan(ROOT_CONTEXT, span),
-    failure,
+    failure: new Failure(),
   };
 }
 
@@ -113,7 +112,6 @@ function endRequest(
   const aborted = !response.writableFinished;
   const outcome = aborted ? 'aborted' : 'completed';
   const { method, route, span, failure } = request;
-  failures.delete(span.spanContext().traceId);
   duration.record((performance.now() - request.started) / 1000, {
     'http.request.method': method,
     ...(status !== undefined && { 'http.response.status_code': status }),
@@ -146,12 +144,12 @@ function endRequest(
   span.end();
 }
 
-const contexts = new WeakMap<IncomingMessage, Context>();
+const requests = new WeakMap<IncomingMessage, ObservedRequest>();
 const wrapped = new WeakSet<EventEmitter>();
 
 /**
  * Runs the server's `request` listeners, and so all of Next's work for a request, inside that
- * request's context. Node publishes `http.server.request.start` just before it emits `request`.
+ * request's context and with its failure. Node publishes `http.server.request.start` just before it emits `request`.
  */
 function runRequestsInContext(server: EventEmitter): void {
   if (wrapped.has(server)) {
@@ -161,12 +159,14 @@ function runRequestsInContext(server: EventEmitter): void {
   const emit = server.emit.bind(server);
   server.emit = (event: string | symbol, ...args: unknown[]) => {
     const request = args[0];
-    const requestContext =
+    const observed =
       event === 'request' && request instanceof IncomingMessage
-        ? contexts.get(request)
+        ? requests.get(request)
         : undefined;
-    return requestContext
-      ? context.with(requestContext, () => emit(event, ...args))
+    return observed
+      ? failures.run(observed.failure, () =>
+          context.with(observed.context, () => emit(event, ...args)),
+        )
       : emit(event, ...args);
   };
 }
@@ -229,7 +229,7 @@ export function observeRequests(logger: Logger): void {
       };
       response.once('finish', end);
       response.once('close', end);
-      contexts.set(request, observed.context);
+      requests.set(request, observed);
       runRequestsInContext(server);
     } catch {
       // Unobserved, never disturbed.
@@ -243,8 +243,7 @@ export function observeRequests(logger: Logger): void {
  * error's message or stack.
  */
 export function recordRequestError(error: unknown): void {
-  const traceId = trace.getSpanContext(context.active())?.traceId;
-  const failure = traceId === undefined ? undefined : failures.get(traceId);
+  const failure = failures.getStore();
   if (!failure) {
     return;
   }
