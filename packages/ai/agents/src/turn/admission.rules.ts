@@ -83,7 +83,6 @@ function usable(limits: TurnLimits): boolean {
   return (
     Math.max(limits.maxSteps, limits.maxToolAttempts) <=
       MOST_STEPS_OR_ATTEMPTS &&
-    limits.maxSteps >= 1 &&
     limits.maxCumulativeOutputTokens > limits.finalOutputTokens &&
     roomForSubmission
   );
@@ -107,6 +106,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const nonEmpty = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
 
+// A definition's other keys are ignored (AGT-84): a recorded one carries `limits`.
 function wellShaped(definition: unknown, admitted: unknown): boolean {
   return (
     isObject(definition) &&
