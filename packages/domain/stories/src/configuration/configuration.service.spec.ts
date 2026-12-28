@@ -347,3 +347,7 @@ test.todo(
 test.todo(
   'STY-75 a Story Prompt that is there already is the answer, and nothing changes',
 );
+
+test.todo(
+  'STY-76 a changed Story Prompt that a creation would refuse is refused',
+);
