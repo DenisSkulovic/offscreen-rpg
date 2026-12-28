@@ -51,7 +51,7 @@ test('DC-84 a body of exactly 512 KiB is admitted whole', () => {
 });
 
 test('DC-170 TV-20 the text store holds every body that may stand stored', () => {
-  expect(MAX_STORED_BODY_BYTES).toBe(MAX_TEXT_BYTES);
+  expect(MAX_TEXT_BYTES).toBeGreaterThanOrEqual(MAX_STORED_BODY_BYTES);
 });
 
 test.each([
