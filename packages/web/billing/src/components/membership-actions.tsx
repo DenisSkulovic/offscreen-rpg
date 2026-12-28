@@ -11,6 +11,24 @@ interface MembershipActionsProps {
   view: BillingView;
 }
 
+/** Which of the two the one control is. */
+function mainButton({ canSubscribe }: BillingView) {
+  return canSubscribe
+    ? ({ page: 'checkout', label: 'Subscribe', variant: 'default' } as const)
+    : ({
+        page: 'portal',
+        label: 'Manage membership',
+        variant: 'outline',
+      } as const);
+}
+
+/** After a membership ended (BLW-35). */
+const offersInvoices = ({
+  subscription,
+  canSubscribe,
+  canManage,
+}: BillingView) => subscription !== null && canSubscribe && canManage;
+
 /**
  * Subscribe, or Manage membership once there is one, as one control, so focus survives the change (BLW-12, BLW-13).
  * After a membership ended, a quieter second button leads to the invoices (BLW-35).
@@ -22,8 +40,8 @@ export function MembershipActions({ ownerTag, view }: MembershipActionsProps) {
   if (!view.canSubscribe && !view.canManage) {
     return null;
   }
-  const hasInvoices =
-    view.subscription !== null && view.canSubscribe && view.canManage;
+  const main = mainButton(view);
+  const hasInvoices = offersInvoices(view);
   const isForInvoices = hasInvoices && page === 'portal';
   const outcome = {
     status,
@@ -41,13 +59,13 @@ export function MembershipActions({ ownerTag, view }: MembershipActionsProps) {
       <ActionButton
         {...outcome}
         status={isForInvoices ? 'idle' : status}
-        variant={view.canSubscribe ? 'default' : 'outline'}
+        variant={main.variant}
         aria-describedby={view.canSubscribe ? termsId : undefined}
         onClick={() => {
-          open(view.canSubscribe ? 'checkout' : 'portal');
+          open(main.page);
         }}
       >
-        {view.canSubscribe ? 'Subscribe' : 'Manage membership'}
+        {main.label}
       </ActionButton>
       {hasInvoices && (
         <ActionButton
