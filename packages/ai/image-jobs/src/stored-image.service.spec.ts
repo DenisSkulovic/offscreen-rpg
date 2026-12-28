@@ -2,7 +2,6 @@
 // image is deleted and the provider confirms (IMJ-41, IMJ-59, IMJ-62).
 import assert from 'node:assert/strict';
 import { it, onTestFinished, vi } from 'vitest';
-import { modelImageJobDisposal } from './db/tables/index.js';
 import {
   JOB,
   delegatingTo,
@@ -10,7 +9,6 @@ import {
   generatorWith,
   listing,
   requestIdOf,
-  rowOf,
   serverOf,
   writes,
   type JobDeps,
@@ -29,16 +27,23 @@ const imagesOf = (deps: JobDeps) =>
 const KEY = `image-jobs/${JOB}`;
 const RECORDED = '2026-06-01T12:00:00.000Z';
 
+/** The queue is read with each job's record, which holds the supplier's number and the route. */
+const WAITING =
+  /from "model_image_job_disposal" inner join "model_image_job" on .* order by/;
+
+/** An entry as that read answers it, last attempted at RECORDED. */
+const waiting = (requestId: string) => ({
+  id: JOB,
+  request_id: requestId,
+  route: 'scripted',
+  attempted_at: RECORDED,
+});
+
 /** One queued entry whose last attempt was at RECORDED: the read of up to five finds it. */
 function queueOf(requestId: string) {
-  const entry = rowOf(modelImageJobDisposal, {
-    id: JOB,
-    request_id: requestId,
-    route: 'scripted',
-    attempted_at: RECORDED,
-  });
+  const entry = waiting(requestId);
   return serverOf({ model_image_job_disposal: [entry] }, [
-    listing('from "model_image_job_disposal" order by', [5], [entry]),
+    listing(WAITING, [5], [entry]),
   ]);
 }
 
@@ -252,16 +257,9 @@ it('IMJ-60: a pass takes no further disposal once its budget is spent', async ()
     [29_999, 2],
     [30_000, 1],
   ] as const) {
-    const entries = [JOB, JOB].map((id) =>
-      rowOf(modelImageJobDisposal, {
-        id,
-        request_id: requestId,
-        route: 'scripted',
-        attempted_at: RECORDED,
-      }),
-    );
+    const entries = [waiting(requestId), waiting(requestId)];
     const { db } = serverOf({ model_image_job_disposal: entries.slice(0, 1) }, [
-      listing('from "model_image_job_disposal" order by', [5], entries),
+      listing(WAITING, [5], entries),
     ]);
     let disposals = 0;
     const deps = depsOf(
