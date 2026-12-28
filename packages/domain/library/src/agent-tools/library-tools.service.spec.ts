@@ -255,8 +255,9 @@ it('LIB-22 LIB-45 a history of 1,000 versions is given page by page, newest firs
     pages.flatMap((p) => p.versions?.map((v) => v.fromEdition) ?? []),
     Array.from({ length: 1000 }, (_, n) => 1000 - n),
   );
-  assert.equal(pages[0].versions?.length, 50);
-  assert.equal(pages[0].next, '951');
+  const [first] = pages;
+  assert.equal(first?.versions?.length, 50);
+  assert.equal(first.next, '951');
 });
 
 it('LIB-22 an earlier version named from any page is read, and one that is not there is refused', async () => {
@@ -293,7 +294,8 @@ it('LIB-45 a history with the longest paths and titles is given in smaller pages
     path,
   });
 
-  assert.ok((pages[0].versions?.length ?? 0) < 50);
+  const [first] = pages;
+  assert.ok(first?.versions && first.versions.length < 50);
   assert.deepEqual(
     pages.flatMap((p) => p.versions?.map((v) => v.fromEdition) ?? []),
     Array.from({ length: 120 }, (_, n) => 120 - n),
@@ -313,7 +315,8 @@ it('LIB-20 LIB-45 a list of the longest paths is given in smaller pages, each do
   });
   const pages = await pagesOf(await called('library_list', library), {});
 
-  assert.ok((pages[0].entries?.length ?? 0) < 50);
+  const [first] = pages;
+  assert.ok(first?.entries && first.entries.length < 50);
   assert.deepEqual(
     pages.flatMap((p) => p.entries?.map((e) => e.path) ?? []),
     paths,
