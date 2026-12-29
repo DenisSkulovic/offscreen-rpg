@@ -35,6 +35,8 @@ import { LibraryRepository } from './library/library.repository.js';
 import { LibraryService } from './library/library.service.js';
 import { StoryReadingRepository } from './reading/story-reading.repository.js';
 import { StoryReadingService } from './reading/story-reading.service.js';
+import { SetupRepository } from './setup/setup.repository.js';
+import { StorySetupService } from './setup/story-setup.service.js';
 import { SpendingService } from './spending/spending.service.js';
 import { StepAdmissionRepository } from './steps/admission/step-admission.repository.js';
 import { StepAdmissionService } from './steps/admission/step-admission.service.js';
@@ -211,6 +213,13 @@ export function createStoryPlay(config: StoryPlayConfig) {
       profiles,
       admission,
       host,
+      new StorySetupService(
+        access,
+        admission,
+        new SetupRepository(),
+        stories.configurations,
+        library,
+      ),
     ),
     reading: new StoryReadingService(
       access,

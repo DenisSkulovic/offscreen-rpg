@@ -14,16 +14,18 @@ const referenceSchema = z.uuid();
 /** The largest number that an integer column of the database holds. */
 const MAX_DATABASE_INTEGER = 2_147_483_647;
 
+// Zod's own maximum counts characters; the bound is UTF-16 units (SP-17).
+const promptSchema = z
+  .string()
+  .max(STORY_LIMITS.directionUnits)
+  .refine((prompt) => prompt.length <= STORY_LIMITS.directionUnits);
+
 export const startInputSchema = z
   .strictObject({
     clientKey: clientKeySchema,
     mode: modeSchema,
     maximum: microusdSchema,
-    // Zod's own maximum counts characters; the bound is UTF-16 units (SP-17).
-    prompt: z
-      .string()
-      .max(STORY_LIMITS.directionUnits)
-      .refine((prompt) => prompt.length <= STORY_LIMITS.directionUnits),
+    prompt: promptSchema,
     profile: z
       .strictObject({
         id: z.uuid(),
@@ -59,6 +61,41 @@ export const retryInputSchema = z.strictObject({
   maximum: microusdSchema,
 });
 export type RetryInput = z.infer<typeof retryInputSchema>;
+
+const revisionSchema = z.int().min(1).max(MAX_DATABASE_INTEGER);
+const setupNumberSchema = z.int().min(1).max(MAX_DATABASE_INTEGER);
+
+/** Another setup, after the latest setup step (SP-364). */
+export const requestSetupInputSchema = z.strictObject({
+  storyId: z.uuid(),
+  stepId: z.uuid(),
+  maximum: microusdSchema,
+});
+export type RequestSetupInput = z.infer<typeof requestSetupInputSchema>;
+
+/** Another Story Prompt, in place of the revision seen (SP-365). */
+export const changePromptInputSchema = z.strictObject({
+  storyId: z.uuid(),
+  revision: revisionSchema,
+  prompt: promptSchema,
+});
+export type ChangePromptInput = z.infer<typeof changePromptInputSchema>;
+
+/** The current setup, kept for the revision seen (SP-367). */
+export const keepSetupInputSchema = z.strictObject({
+  storyId: z.uuid(),
+  setup: setupNumberSchema,
+  revision: revisionSchema,
+});
+export type KeepSetupInput = z.infer<typeof keepSetupInputSchema>;
+
+/** The first passage, after the current setup (SP-368). */
+export const beginStoryInputSchema = z.strictObject({
+  storyId: z.uuid(),
+  setup: setupNumberSchema,
+  maximum: microusdSchema,
+});
+export type BeginStoryInput = z.infer<typeof beginStoryInputSchema>;
 
 export const requestIllustrationInputSchema = z.strictObject({
   storyId: z.uuid(),
