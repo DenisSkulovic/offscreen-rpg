@@ -35,11 +35,14 @@ export const storyWorkspaceRevision = pgTable(
       name: 'story_workspace_revision_pkey',
       columns: [t.stepId, t.path, t.revision],
     }),
+    // The primary key, which begins with the step, finds the revisions of a step.
     foreignKey({
       name: 'story_workspace_revision_story_id_step_id_fkey',
       columns: [t.storyId, t.stepId],
       foreignColumns: [storyStep.storyId, storyStep.id],
     }).onDelete('restrict'),
+    // No index on this or the next two keys: attempts, stored texts and tool calls are never
+    // deleted, an erasure empties them, and no revision is looked up by them.
     foreignKey({
       name: 'story_workspace_revision_story_id_attempt_id_fkey',
       columns: [t.storyId, t.attemptId],

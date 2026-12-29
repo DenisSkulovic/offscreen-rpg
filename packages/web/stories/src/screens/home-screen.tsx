@@ -23,9 +23,15 @@ import { useStoredStart } from '../hooks/use-stored-start';
 import { storyListOptions } from '../queries';
 import { startProblem } from '../refusals';
 
-export function HomeScreen({ ownerTag }: { ownerTag: string }) {
+export function HomeScreen({
+  ownerTag,
+  accountTag,
+}: {
+  ownerTag: string;
+  accountTag: string;
+}) {
   const list = useInfiniteQuery(storyListOptions(ownerTag));
-  const stored = useStoredStart(ownerTag);
+  const stored = useStoredStart(accountTag);
   const refused = useRefusalLeftBehind(ownerTag);
   const hasUnresolvedStart = typeof stored === 'object';
   return (

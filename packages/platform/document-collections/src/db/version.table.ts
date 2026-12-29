@@ -77,6 +77,9 @@ function versionForeignKeys(
       columns: [t.collectionId, t.documentId],
       foreignColumns: [collectionDocument.collectionId, collectionDocument.id],
     }).onDelete('restrict'),
+    // No index on either edition key: the indexes that begin with the collection keep a check inside
+    // one collection, and no edition is deleted. The erasure of a whole collection (DC-162) checks
+    // every version once for each edition it deletes, and has to add the indexes if it deletes them.
     foreignKey({
       name: 'collection_document_version_from_edition_fkey',
       columns: [t.collectionId, t.fromEdition],

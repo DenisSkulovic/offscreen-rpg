@@ -10,6 +10,7 @@ import {
   refusal,
   startRecord,
   story,
+  ACCOUNT_TAG,
 } from '../../test/fixtures/api';
 import { readOnServer, renderScoped } from '../../test/fixtures/render';
 import { server } from '../../test/server';
@@ -19,7 +20,8 @@ import { HomeScreen } from './home-screen';
 const answer = (body: object) => {
   server.use(http.get('*/api/stories', () => HttpResponse.json(body)));
 };
-const show = () => renderScoped(<HomeScreen ownerTag={OWNER_TAG} />);
+const show = () =>
+  renderScoped(<HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />);
 const link = (name: string) => screen.queryByRole('link', { name });
 
 describe('Home', () => {
@@ -76,7 +78,7 @@ describe('Home', () => {
       );
       renderScoped(
         <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>
-          <HomeScreen ownerTag={OWNER_TAG} />
+          <HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />
         </HydrationBoundary>,
       );
       expect(link('Check status')).toBeVisible();
@@ -87,7 +89,7 @@ describe('Home', () => {
   it('STW-28 STW-2 renders the stories the server read, without reading again', () => {
     const { client } = renderScoped(
       <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>
-        <HomeScreen ownerTag={OWNER_TAG} />
+        <HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />
       </HydrationBoundary>,
     );
     expect(link('Continue')).toHaveAttribute('href', `/stories/${id(1)}`);

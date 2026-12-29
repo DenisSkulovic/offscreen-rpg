@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { adminAnswers, ownerTag, refused } from '../../test/fixtures/admin-api';
+import {
+  accountTag,
+  adminAnswers,
+  ownerTag,
+  refused,
+} from '../../test/fixtures/admin-api';
 import { requireOperator } from './operator-entry';
 
 vi.mock('next/headers', () => ({
@@ -38,6 +43,7 @@ describe('the operator a Control page is for', () => {
     await expect(requireOperator()).resolves.toMatchObject({
       id: 'u1',
       ownerTag,
+      accountTag,
       me: { actions: ['control.enter'] },
     });
   });

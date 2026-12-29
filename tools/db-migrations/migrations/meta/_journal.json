@@ -428,6 +428,13 @@
       "when": 1798565498153,
       "tag": "0060_expired_sign_in_index",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798568248769,
+      "tag": "0061_lookup_indexes",
+      "breakpoints": true
     }
   ]
 }

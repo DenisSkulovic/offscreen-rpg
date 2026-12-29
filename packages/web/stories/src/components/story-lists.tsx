@@ -1,9 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import type { StorySummary } from '@offscreen/story-play/schemas';
-import { RenameStory } from './rename-story';
 import { StoryList } from './story-list';
+
+/** Few people rename a story, so the list does not make everybody load the window. */
+const RenameStory = dynamic(
+  async () => (await import('./rename-story')).RenameStory,
+);
 
 interface StoryListsProps {
   ownerTag: string;

@@ -37,7 +37,13 @@ const TEMPLATE = {
 };
 
 const request = stub<AuthenticatedRequest>({
-  user: { id: 'user-1', name: 'Ada', email: 'ada@example.com', ownerTag: 't' },
+  user: {
+    id: 'user-1',
+    name: 'Ada',
+    email: 'ada@example.com',
+    ownerTag: 't',
+    accountTag: 'a',
+  },
 });
 
 function catalogue(release: StarterRelease | null = null) {

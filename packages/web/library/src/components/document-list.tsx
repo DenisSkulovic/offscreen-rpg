@@ -22,7 +22,7 @@ interface DocumentListProps {
   documents: UseInfiniteQueryResult<InfiniteData<LibraryPage>>;
 }
 
-/** The documents region: the passage's Library documents, never refreshed because they cannot change. */
+/** The documents region: the passage's Library documents; only those of the setup may change. */
 export function DocumentList(props: DocumentListProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   return (

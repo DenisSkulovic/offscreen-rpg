@@ -73,20 +73,18 @@ export const storyPassage = pgTable(
       columns: [t.storyId],
       foreignColumns: [story.id],
     }).onDelete('restrict'),
+    // No index: stored texts are never deleted, an erasure empties them.
     foreignKey({
       name: 'story_passage_story_id_text_id_fkey',
       columns: [t.storyId, t.textId],
       foreignColumns: [storedText.scopeId, storedText.id],
     }).onDelete('restrict'),
+    // No index: a step is never deleted, and no passage is looked up by its step.
     foreignKey({
       name: 'story_passage_step_id_fkey',
       columns: [t.stepId],
       foreignColumns: [storyStep.id],
     }).onDelete('restrict'),
-    index('story_passage_story_id_number_desc_idx').on(
-      t.storyId,
-      t.number.desc(),
-    ),
     check('story_passage_number_check', sql`number >= 1`),
     check(
       'story_passage_options_check',
@@ -116,6 +114,7 @@ export const storyChoice = pgTable(
       columns: [t.storyId, t.passage],
       foreignColumns: [storyPassage.storyId, storyPassage.number],
     }).onDelete('restrict'),
+    // No index: a step is never deleted, and no choice is looked up by its step.
     foreignKey({
       name: 'story_choice_step_id_fkey',
       columns: [t.stepId],
@@ -165,6 +164,7 @@ export const storyStep = pgTable(
       columns: [t.storyId],
       foreignColumns: [story.id],
     }).onDelete('restrict'),
+    // No index of its own: a configuration revision is never deleted or re-keyed.
     foreignKey({
       name: 'story_step_configuration_fkey',
       columns: [t.storyId, t.configurationRevision],
@@ -288,7 +288,7 @@ export const storySetup = pgTable(
       foreignColumns: [storyStep.storyId, storyStep.setupNumber],
     }).onDelete('restrict'),
     foreignKey({
-      name: 'story_setup_kept_for_revision_fkey',
+      name: 'story_setup_kept_for_revision_fkey', // No index: revisions are never deleted or re-keyed.
       columns: [t.storyId, t.keptForRevision],
       foreignColumns: [storyConfiguration.storyId, storyConfiguration.revision],
     }).onDelete('restrict'),

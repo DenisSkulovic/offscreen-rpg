@@ -53,7 +53,11 @@ vi.mock('@offscreen/story-workbench-web', () => ({
 const devHosts: typeof ordinary = dev;
 
 const now = { storyId: 'story-1', ownerTag: 'owner' };
-const launch = { clientKey: 'start-1', ownerTag: 'owner' };
+const launch = {
+  clientKey: 'start-1',
+  ownerTag: 'owner',
+  accountTag: 'account',
+};
 
 describe('developer story host', () => {
   it('WEB-21 dev puts the panels around the same screens', () => {
