@@ -1,4 +1,16 @@
-import { and, asc, eq, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
 import type { Db, Executor } from '@offscreen/db';
 import {
   storytellerProfile,
@@ -19,6 +31,14 @@ import type { PageInput } from './cursor.rules.js';
 const p = storytellerProfile;
 const r = storytellerProfileRevision;
 const m = storytellerProfileMember;
+
+/** What a list needs of a profile's root. */
+const rootColumns = {
+  id: p.id,
+  createdAt: p.createdAt,
+  kind: p.kind,
+  builtinKey: p.builtinKey,
+};
 
 /** The catalogue's statements; every page reads one row more than its limit. */
 export class CatalogueRepository {
@@ -63,33 +83,42 @@ export class CatalogueRepository {
       .limit(page.limit + 1);
   }
 
-  /** Active built-ins and custom profiles the actor owns. */
+  /**
+   * Active built-ins and custom profiles the actor owns. It reads the built-ins and the actor's
+   * own, never a profile of anybody else. No index holds the actor's own in the order of the list,
+   * so a page reads and sorts all of those: it grows with them, not with others'.
+   */
   async listSelectable(db: Db, actorId: string, page: PageInput) {
+    const offered = unionAll(
+      this.builtinRoots(db, page.after),
+      this.ownedRoots(db, actorId, page.after),
+    ).as('offered');
+    // The page is taken before any revision is looked up. Every profile has a revision from the
+    // start (STL-10), so none of the page is lost in that lookup.
+    const shown = db
+      .select()
+      .from(offered)
+      .orderBy(asc(offered.createdAt), asc(offered.id))
+      .limit(page.limit + 1)
+      .as('shown');
+    const head = this.headRevision(db, shown.id);
+
     return db
       .select({
-        id: p.id,
-        createdAt: p.createdAt,
-        headRevisionId: r.id,
-        headRevision: r.revision,
-        kind: p.kind,
-        builtinKey: p.builtinKey,
-        name: r.name,
-        description: r.description,
-        instructions: r.body,
-        presentation: r.presentation,
+        id: shown.id,
+        createdAt: shown.createdAt,
+        headRevisionId: head.id,
+        headRevision: head.revision,
+        kind: shown.kind,
+        builtinKey: shown.builtinKey,
+        name: head.name,
+        description: head.description,
+        instructions: head.body,
+        presentation: head.presentation,
       })
-      .from(p)
-      .leftJoin(m, this.matchActorMembership(actorId))
-      .innerJoin(r, this.joinHeadRevision())
-      .where(
-        and(
-          eq(p.isArchived, false),
-          or(eq(p.kind, 'builtin'), eq(m.role, 'OWNER')),
-          this.startAfter(page.after),
-        ),
-      )
-      .orderBy(asc(p.createdAt), asc(p.id))
-      .limit(page.limit + 1);
+      .from(shown)
+      .innerJoinLateral(head, sql`true`)
+      .orderBy(asc(shown.createdAt), asc(shown.id));
   }
 
   /** The head of the built-in with this root id and key, archived or not. */
@@ -112,6 +141,69 @@ export class CatalogueRepository {
       .where(and(eq(p.id, profileId), eq(p.builtinKey, key)))
       .limit(1);
     return row;
+  }
+
+  /** Every built-in has a key and no other profile has one, so its index finds them. */
+  private builtinRoots(db: Db, after: PageInput['after']) {
+    return db
+      .select(rootColumns)
+      .from(p)
+      .where(
+        and(
+          isNotNull(p.builtinKey),
+          eq(p.isArchived, false),
+          this.startAfter(after),
+        ),
+      );
+  }
+
+  /**
+   * The custom profiles the actor owns. Each is looked up for its membership: joined beside the
+   * memberships, the profiles of everybody are read for an actor who has many.
+   */
+  private ownedRoots(db: Db, actorId: string, after: PageInput['after']) {
+    const root = db
+      .select(rootColumns)
+      .from(p)
+      .where(
+        and(
+          eq(p.id, m.profileId),
+          isNull(p.builtinKey),
+          eq(p.isArchived, false),
+          this.startAfter(after),
+        ),
+      )
+      .limit(1)
+      .as('root');
+
+    return db
+      .select({
+        id: root.id,
+        createdAt: root.createdAt,
+        kind: root.kind,
+        builtinKey: root.builtinKey,
+      })
+      .from(m)
+      .innerJoinLateral(root, sql`true`)
+      .where(and(eq(m.userId, actorId), eq(m.role, 'OWNER')));
+  }
+
+  /** The newest revision of one profile, looked up for each entry that a page takes. */
+  private headRevision(db: Db, profileId: AnyColumn) {
+    return db
+      .select({
+        id: r.id,
+        revision: r.revision,
+        name: r.name,
+        description: r.description,
+        body: r.body,
+        presentation: r.presentation,
+      })
+      .from(r)
+      .where(eq(r.profileId, profileId))
+      .orderBy(desc(r.revision))
+      .limit(1)
+      .as('head');
   }
 
   private matchActorMembership(actorId: string) {
