@@ -61,3 +61,12 @@ export interface LastStart {
   resent: boolean;
   outcome: StartOutcome | 'sending';
 }
+
+/** One edition of a collection, whose documents never change. */
+export interface EditionRef {
+  collectionId: string;
+  edition: number;
+}
+
+/** A collection as a list names it: the edition that attaching would attach. */
+export type ListedCollection = EditionRef & { title: string };

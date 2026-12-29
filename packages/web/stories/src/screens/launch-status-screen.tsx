@@ -18,7 +18,8 @@ import {
   toTitle,
   toWatching,
 } from '../launch-status';
-import { isPassingFailure, startStateOptions } from '../queries';
+import { startStateOptions } from '../queries';
+import { isPassingFailure } from '../start-poll';
 
 interface LaunchStatusScreenProps {
   clientKey: string;
