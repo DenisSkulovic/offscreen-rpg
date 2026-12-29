@@ -75,7 +75,7 @@ const hurried: WorkflowClientInterceptor = {
 
 let temporal: TemporalHost;
 beforeAll(async () => {
-  temporal = await startTemporal({ losesWorkers: true });
+  temporal = await startTemporal({ shortWaits: true });
 });
 afterAll(async () => {
   await temporal.close();

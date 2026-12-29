@@ -411,7 +411,7 @@ export interface DurableHarness extends Harness {
   /**
    * Starts the attempt's real workflow and resolves once its Worker is lost at `at`: that Worker
    * polls, heartbeats and works no more. The file's
-   * Temporal server is started with `losesWorkers`.
+   * Temporal server is started with `shortWaits`.
    */
   executeUntilLost(
     attemptId: string,
