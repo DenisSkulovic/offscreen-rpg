@@ -42,10 +42,21 @@ function setupOver(atHand: string, records: Partial<Parts[2]> = {}) {
           },
           storytellerPrompt: null,
         }),
+      readSetupPrompts: () =>
+        Promise.resolve({
+          current: { revision: 2, prompt: 'A river.' },
+          written: { revision: 1, prompt: 'A lamp.' },
+        }),
       readMode: () => Promise.resolve('scripted'),
     },
     {
       findOpeningStep: () => Promise.resolve(undefined),
+      findCurrentSetup: () =>
+        Promise.resolve({
+          number: 1,
+          writtenRevision: 1,
+          keptForRevision: null,
+        }),
       openSetup: unasked,
       openAfterSetup: unasked,
       readPolicy: () => ({
@@ -60,12 +71,6 @@ function setupOver(atHand: string, records: Partial<Parts[2]> = {}) {
       findStepNumber: () => Promise.resolve(1),
       findStepId: () => Promise.resolve(undefined),
       isBeingWritten: () => Promise.resolve(false),
-      findCurrent: () =>
-        Promise.resolve({
-          number: 1,
-          writtenRevision: 1,
-          keptForRevision: null,
-        }),
       findKeptRevision: () => Promise.resolve(null),
       saveKeptRevision: (_tx, _storyId, number, revision) =>
         note(`kept ${String(number)} for ${String(revision)}`, undefined),

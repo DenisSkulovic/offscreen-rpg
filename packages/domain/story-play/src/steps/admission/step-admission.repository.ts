@@ -6,6 +6,7 @@ import {
   storyChoice,
   storyPassage,
   storySetting,
+  storySetup,
   storyStep,
 } from '../../db/tables/progression.table.js';
 import type { StorySetting } from '../../story/story-setting.repository.js';
@@ -88,6 +89,28 @@ export class StepAdmissionRepository {
         ),
       );
     return step;
+  }
+
+  /** The current setup: the latest published, with the revision its step was written with. */
+  async findCurrentSetup(tx: Tx, storyId: string) {
+    const [current] = await tx
+      .select({
+        number: storySetup.number,
+        writtenRevision: storyStep.configurationRevision,
+        keptForRevision: storySetup.keptForRevision,
+      })
+      .from(storySetup)
+      .innerJoin(
+        storyStep,
+        and(
+          eq(storyStep.storyId, storySetup.storyId),
+          eq(storyStep.setupNumber, storySetup.number),
+        ),
+      )
+      .where(eq(storySetup.storyId, storyId))
+      .orderBy(desc(storySetup.number))
+      .limit(1);
+    return current;
   }
 
   async findChoice(tx: Tx, storyId: string, passage: number) {

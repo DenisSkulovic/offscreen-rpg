@@ -39,6 +39,44 @@ export const passageSummarySchema = z.strictObject({
 });
 export type PassageSummary = z.infer<typeof passageSummarySchema>;
 
+/**
+ * Where a story stands before it begins (SP-373). `current` is the number of its current setup; each
+ * command that is possible is given with what it names, and one that is not is absent.
+ */
+export const setupViewSchema = z.strictObject({
+  current: z.int().min(1).nullable(),
+  decisionOpen: z.boolean(),
+  commands: z.strictObject({
+    requestSetup: z
+      .strictObject({ stepId: z.uuid(), maximum: microusdSchema })
+      .optional(),
+    changePrompt: z.strictObject({ revision: z.int().min(1) }).optional(),
+    keepSetup: z
+      .strictObject({ setup: z.int().min(1), revision: z.int().min(1) })
+      .optional(),
+    beginStory: z
+      .strictObject({ setup: z.int().min(1), maximum: microusdSchema })
+      .optional(),
+  }),
+});
+export type SetupView = z.infer<typeof setupViewSchema>;
+
+const storyPromptSchema = z.strictObject({
+  revision: z.int().min(1),
+  prompt: z.string(),
+});
+
+/** The current Story Prompt and, while a decision is open, the one to go back to (SP-383). */
+export const storyPromptsSchema = z.strictObject({
+  current: storyPromptSchema,
+  earlier: storyPromptSchema.optional(),
+});
+export type StoryPrompts = z.infer<typeof storyPromptsSchema>;
+
+/** How the setup of a story that has not begun stands, in a start and in the list (SP-378). */
+const SETUP_STATES = ['being_set_up', 'set_up', 'setup_failed'] as const;
+export type SetupState = (typeof SETUP_STATES)[number];
+
 export const storyViewSchema = z.strictObject({
   storyId: z.string(),
   title: z.string(),
@@ -50,6 +88,8 @@ export const storyViewSchema = z.strictObject({
       maximum: microusdSchema,
     })
     .nullable(),
+  /** There until the story begins. */
+  setup: setupViewSchema.optional(),
 });
 export type StoryView = z.infer<typeof storyViewSchema>;
 
@@ -62,7 +102,12 @@ export type PassagePage = z.infer<typeof passagePageSchema>;
 export const storySummarySchema = z.strictObject({
   storyId: z.string(),
   title: z.string(),
-  state: z.enum(['being_started', 'opening_failed', 'playable']),
+  state: z.enum([
+    'being_started',
+    'opening_failed',
+    'playable',
+    ...SETUP_STATES,
+  ]),
   /** The Storyteller profile that writes the story (SP-97). */
   profileName: z.string(),
   /** Present when the opening failed (SP-97). */
@@ -82,7 +127,7 @@ export type StoryPage = z.infer<typeof storyPageSchema>;
 export const startStateSchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('not_found') }),
   z.strictObject({
-    state: z.enum(['being_started', 'failed', 'playable']),
+    state: z.enum(['being_started', 'failed', 'playable', ...SETUP_STATES]),
     storyId: z.string(),
     step: stepStateSchema.optional(),
   }),

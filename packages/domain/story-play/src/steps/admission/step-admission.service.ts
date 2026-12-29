@@ -12,6 +12,7 @@ import type {
   Mode,
   Result,
   StepKind,
+  Refusal,
   StepPolicy,
 } from '../../story/story-play.types.js';
 import type { TurnRecordService } from '@offscreen/agents/persistence';
@@ -172,6 +173,11 @@ export class StepAdmissionService {
     return await this.records.findOpeningStep(tx, storyId);
   }
 
+  /** The setup that the story's first passage would rest on; none before one was published. */
+  async findCurrentSetup(tx: Tx, storyId: string) {
+    return await this.records.findCurrentSetup(tx, storyId);
+  }
+
   /** What an earlier start gave the story; refused to a participant who may no longer play it (SP-99). */
   async findEarlierStart(tx: Tx, actor: Actor, storyId: string) {
     await this.access.lockForPlay(tx, actor, storyId);
@@ -231,7 +237,10 @@ export class StepAdmissionService {
 
     const { number, step: kind } = decision;
     if (kind === 'setup') {
-      await this.requireCurrentSetup(tx, step);
+      const refusal = await this.findSetupRetryRefusal(tx, step);
+      if (refusal !== undefined) {
+        throw new Refused(refusal);
+      }
     }
     const mode = await this.access.readMode(tx, storyId);
     this.requireAdmissible({ kind, mode, maximum });
@@ -296,8 +305,8 @@ export class StepAdmissionService {
     return { stepId, newAttemptId };
   }
 
-  /** SP-370: the latest setup of a story that has not begun, with the Story Prompt it had. */
-  private async requireCurrentSetup(
+  /** SP-370: none for the latest setup of a story that has not begun, with the Story Prompt it had. */
+  async findSetupRetryRefusal(
     tx: Tx,
     {
       storyId,
@@ -308,23 +317,20 @@ export class StepAdmissionService {
       readonly setupNumber: number | null;
       readonly configurationRevision: number;
     },
-  ): Promise<void> {
+  ): Promise<Refusal | undefined> {
     const written = await this.access.readConfiguration(
       tx,
       storyId,
       configurationRevision,
     );
     const current = await this.access.readConfiguration(tx, storyId);
-    const refusal = setupRetryRefusal({
+    return setupRetryRefusal({
       number: setupNumber,
       latest: await this.records.findLatestSetupNumber(tx, storyId),
       begun: (await this.records.findOpeningStep(tx, storyId)) !== undefined,
       written: written.direction,
       current: current.direction,
     });
-    if (refusal !== undefined) {
-      throw new Refused(refusal);
-    }
   }
 
   /** Asked before anything is written, so that a refusal comes before any other work. */

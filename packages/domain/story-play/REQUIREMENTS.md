@@ -49,6 +49,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | `start`, `choose`, `retry`                                                                                                                      | methods   | SP-11, SP-20, SP-40                                   |
 | `requestSetup`, `changePrompt`, `keepSetup`, `beginStory`                                                                                       | methods   | SP-364, SP-365, SP-367, SP-368                        |
 | Reads of a start, its offer, a story, the list and the passages                                                                                 | methods   | SP-18, SP-90, SP-94, SP-95, SP-97, SP-200             |
+| Reading the Story Prompts before the story begins                                                                                               | method    | SP-383                                                |
 | Reads of the story's Library as of a passage                                                                                                    | methods   | SP-96                                                 |
 | Asking for an illustration and reading it                                                                                                       | methods   | SP-208, SP-217                                        |
 | Erasing a story                                                                                                                                 | method    | SP-130                                                |
@@ -156,8 +157,9 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
   Saving the earlier text again closes it. (for SP-P5, SP-P6)
 - **SP-367** While a decision is open and no setup is being written, a participant who may play can keep the current setup, naming it and the revision they saw; this closes the decision, starts nothing and costs nothing.
   Asked while no decision is open, it is answered as kept and changes nothing. (for SP-P3, SP-P6)
-- **SP-381** Keeping a setup is refused with `setup_too_large` if its documents at hand would not fit, with the changed Story Prompt, into what the first passage can be given (SP-231); another setup and another change of the prompt stay possible.
-  Without it, the story could never begin, and nothing about it could be changed any more. (for SP-P9)
+- **SP-381** Keeping a setup is refused with `setup_too_large` if its documents at hand and the changed Story Prompt would not fit into what the first passage can be given (SP-231); only the command finds this, so the view still offers it.
+  Another setup and another change of the prompt stay possible.
+  Without the refusal, the story could never begin. (for SP-P9)
 - **SP-368** A participant who may play can ask for the first passage, naming the current setup; this admits the opening step with the current revision. (for SP-P1, SP-P6)
 - **SP-379** A new command of this section is refused with the first of these that is so: `not_found`; `out_of_date`, when the story has begun or what the command names is no longer the latest; `being_written`, while a setup is; `decision_open`, for the first passage.
   Then the rules of [admitting a step](#admitting-a-step) apply. (for SP-P1, SP-P5)
@@ -168,11 +170,11 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
 - **SP-371** Passage 0 stands for the current setup: the opening step has its documents at hand and its Library, and SP-96 reads it so. (for SP-P5, SP-P6)
 - **SP-372** Of the versions that a document had by the current setup, the participant and the Storyteller are given only the newest, with passage 0; what was left of an earlier setup is not there, also when it is named.
   Without it, the history would tell of documents that never belonged to the story. (for SP-P5)
-- **SP-373** Until the story begins, the story view gives the state of the latest setup step in the words of SP-90, the current setup, if any, whether a decision is open, and which commands of this section are possible, each with its maximum if it starts a step.
-  A retry that SP-370 refuses is not among them. (not built) (for SP-P5)
-- **SP-383** Until the story begins, a participant who may play can read its current Story Prompt with its revision and, while a decision is open, the one that the setup was kept for, else written for. (not built)
+- **SP-373** Until the story begins, the story view gives the state of the latest setup step (SP-90), any current setup, and whether a decision is open.
+  Whoever may play is also given the possible commands of this section, with the maximum of those that start a step, and the retry of a failed setup, unless SP-370 refuses it. (for SP-P4, SP-P5)
+- **SP-383** Until the story begins, a participant who may play can read its current Story Prompt with its revision and, while a decision is open, the one that the setup was kept for, else written for.
   Without it, the page could neither show what is changed nor undo it. (for SP-P5, SP-P6)
-- **SP-378** Until the story begins, the outcome of a start and the list of stories say that its setup is being written, while a setup is; else that it is ready, when there is a current one; else that it failed. (not built) (for SP-P5)
+- **SP-378** Until the story begins, the outcome of a start and the list of stories say that its setup is being written, while a setup is; else that it is ready, when there is a current one; else that it failed. (for SP-P5)
 - **SP-374** The writer routes give a cap, and the execution policy work limits, for a setup, an opening and a continuation each; a route without one of the three caps is refused.
   A setup has the values that an opening had, and an opening those of a continuation, because its documents are written already. (not built) (for SP-P3)
 - **SP-375** The inspection of a setup step shows what it published, also when another setup has replaced it. (for SP-P11)
@@ -687,7 +689,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `writing/publication/`                        | What may be published, publishing it and the tools that reach it                                                         | `db/tables/`, `schemas/`, `story/`, `attempts/`, `writing/turn/workspace/`, `tools/`                                                                              |
 | `writing/recovery/`                           | The recovery pass                                                                                                        | `db/tables/`, `schemas/`, `story/`, `attempts/`, `writing/publication/`                                                                                           |
 | `erasure/`                                    | A story's end                                                                                                            | `story/`, `attempts/`                                                                                                                                             |
-| `reading/`                                    | A participant's reads                                                                                                    | `db/tables/`, `schemas/`, `story/`, `steps/admission/`, `illustrations/`                                                                                          |
+| `reading/`                                    | A participant's reads                                                                                                    | `db/tables/`, `schemas/`, `story/`, `steps/admission/`, `setup/`, `illustrations/`                                                                                |
 | `watching/progress/`                          | Subscriptions to a story's changes                                                                                       | `story/`                                                                                                                                                          |
 | `watching/inspection/`                        | Development inspection                                                                                                   | `db/tables/`, `schemas/`, `story/`, `spending/`                                                                                                                   |
 | `illustrations/`                              | The story's part of an illustration                                                                                      | `db/tables/`, `schemas/`, `story/`, `spending/`, `library/`, `illustrations/passage-illustration/`, `illustrations/passage-illustration/records/`                 |

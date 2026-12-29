@@ -164,7 +164,7 @@ describe('the guarded model call', () => {
     assert.equal(found.charged, '100000', 'the whole reservation counts');
     assert.deepEqual(storyteller.sends, [1], 'nothing is sent again');
     const view = admitted(await h.play.readStory(owner, storyId));
-    assert.ok(view.continuation?.state === 'failed');
+    assert.ok(view.continuation?.state === 'failed' && view.continuation.retry);
     const again = await h.play.retry(owner, {
       storyId,
       ...view.continuation.retry,

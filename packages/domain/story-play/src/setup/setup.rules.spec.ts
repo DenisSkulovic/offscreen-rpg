@@ -15,12 +15,18 @@ const beingWritten = { kind: 'refused', refused: 'being_written' };
 const open = { begun: false, beingWritten: false };
 
 it('SP-366 a decision is open while the prompt differs from the one written for and the one kept for', () => {
+  const as = (prompt: string) => ({ revision: 1, prompt });
   const told = (current: string, kept?: string) =>
-    isDecisionOpen({ current, written: 'A', kept });
+    isDecisionOpen({
+      current: as(current),
+      written: as('A'),
+      ...(kept && { kept: as(kept) }),
+    });
   assert.deepEqual(
     [told('A'), told('B'), told('B', 'B'), told('C', 'B'), told('A', 'B')],
     [false, true, false, true, false],
   );
+  assert.equal(isDecisionOpen({ current: as('A') }), false);
 });
 
 describe('the commands before the story begins', () => {

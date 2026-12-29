@@ -220,7 +220,7 @@ describe('the setup', () => {
 
     assert.ok(!isRefusal(view));
     assert.equal(view.continuation?.state, 'failed');
-    assert.equal(view.continuation.retry.attemptId, attemptId);
+    assert.equal(view.continuation.retry?.attemptId, attemptId);
   });
 
   it('SP-140 the inspection lists setup steps in the order of their numbers', async () => {
@@ -279,16 +279,7 @@ describe('the setup', () => {
     assert.deepEqual(await saved.retry(), { ...first, replayed: true });
   });
   it.todo(
-    'SP-373 the story view tells the state of the setup, an open decision and each possible command',
-  );
-  it.todo(
     'SP-374 a setup, an opening and a continuation each have their cap and work limits',
-  );
-  it.todo(
-    'SP-378 a start and the list tell a setup being written, ready and failed apart',
-  );
-  it.todo(
-    'SP-383 who may play reads the current Story Prompt and the one to go back to',
   );
 });
 
@@ -923,10 +914,12 @@ describe('the commands before the story begins', () => {
   });
 
   it('SP-381 a setup that no longer fits with the changed prompt cannot be kept', async () => {
-    const { storyId, another, change, keep } = await readyStory({
+    const { owner, storyId, another, change, keep } = await readyStory({
       'world.md': 'x'.repeat(30_000),
     });
     granted(await change(1, '€'.repeat(24_000)));
+    const { setup } = granted(await h.play.readStory(owner, storyId));
+    assert.deepEqual(setup?.commands.keepSetup, { setup: 1, revision: 2 });
 
     await changesNothing(storyId, () => keep(1, 2), {
       refused: 'setup_too_large',
@@ -1032,5 +1025,214 @@ describe('the commands before the story begins', () => {
     );
     assert.equal(texts.filter((answer) => 'refused' in answer).length, 1);
     assert.equal((await stored(two.storyId)).revisions, 2);
+  });
+});
+
+/** A story whose setup 1 is being written, with every read that tells how it stands. */
+async function storyBeingSetUp() {
+  const owner = await h.participant();
+  const clientKey = randomUUID();
+  const { storyId } = granted(
+    await h.play.start(owner, {
+      clientKey,
+      mode: 'scripted',
+      maximum: h.policy.opening.scripted.cap,
+      prompt: PROMPT,
+    }),
+  );
+  await turnIntoSetup(storyId);
+  const read = async (actor: Participant = owner) => {
+    const { continuation, setup } = granted(
+      await h.play.readStory(actor, storyId),
+    );
+    return { continuation, setup };
+  };
+  /** The state in a start and in the list, which say the same. */
+  const state = async () => {
+    const start = await h.play.readStart(owner, clientKey);
+    const { items } = await h.storiesOf(owner);
+    assert.deepEqual(
+      items.map((item) => item.state),
+      [start.state],
+    );
+    return start.state;
+  };
+  /** Writes the setup asked for last, or lets it fail. */
+  const finish = async (documents?: Readonly<Record<string, string>>) => {
+    const attemptId = openingAttempt();
+    await h.runAttempt(
+      attemptId,
+      h.storyteller(documents ? settingUp(documents) : [MODEL_FAILURE]),
+    );
+    return attemptId;
+  };
+  const prompts = (actor: Participant = owner) =>
+    h.play.readPrompts(actor, storyId);
+  return {
+    owner,
+    storyId,
+    read,
+    state,
+    finish,
+    prompts,
+    ...beforeTheBeginning(owner, storyId),
+  };
+}
+
+describe('what is read of a setup', () => {
+  const documents = { 'keeper.md': 'Ada.' };
+  const writing = { state: 'writing', activity: 'orienting' } as const;
+  const failed = (attemptId?: string) => ({
+    state: 'failed',
+    reason: 'model_failure',
+    ...(attemptId && { retry: { attemptId, maximum: scriptedCap() } }),
+  });
+  const requestSetup = async (storyId: string, number: number) => ({
+    stepId: await setupStepId(storyId, number),
+    maximum: scriptedCap(),
+  });
+
+  it('SP-373 SP-378 the first setup is told being written, then failed with what may be done', async () => {
+    const { storyId, read, state, finish, change } = await storyBeingSetUp();
+    assert.deepEqual(await read(), {
+      continuation: writing,
+      setup: { current: null, decisionOpen: false, commands: {} },
+    });
+    assert.equal(await state(), 'being_set_up');
+
+    const attemptId = await finish();
+
+    const again = await requestSetup(storyId, 1);
+    const setup = { current: null, decisionOpen: false };
+    assert.deepEqual(await read(), {
+      continuation: failed(attemptId),
+      setup: {
+        ...setup,
+        commands: { requestSetup: again, changePrompt: { revision: 1 } },
+      },
+    });
+    assert.equal(await state(), 'setup_failed');
+
+    // SP-370 refuses the retry of a setup whose Story Prompt has changed.
+    granted(await change(1, OTHER));
+    assert.deepEqual(await read(), {
+      continuation: failed(),
+      setup: {
+        ...setup,
+        commands: { requestSetup: again, changePrompt: { revision: 2 } },
+      },
+    });
+  });
+
+  it('SP-373 SP-378 a ready setup offers the first passage, or while a decision is open to keep it', async () => {
+    const { storyId, read, state, finish, change, keep, begin } =
+      await storyBeingSetUp();
+    await finish(documents);
+    const again = await requestSetup(storyId, 1);
+    const beginStory = { setup: 1, maximum: h.policy.opening.scripted.cap };
+    const ready = (revision: number) => ({
+      continuation: null,
+      setup: {
+        current: 1,
+        decisionOpen: false,
+        commands: {
+          requestSetup: again,
+          changePrompt: { revision },
+          beginStory,
+        },
+      },
+    });
+    assert.deepEqual(await read(), ready(1));
+    assert.equal(await state(), 'set_up');
+
+    granted(await change(1, OTHER));
+    assert.deepEqual(await read(), {
+      continuation: null,
+      setup: {
+        current: 1,
+        decisionOpen: true,
+        commands: {
+          requestSetup: again,
+          changePrompt: { revision: 2 },
+          keepSetup: { setup: 1, revision: 2 },
+        },
+      },
+    });
+    assert.equal(await state(), 'set_up');
+
+    granted(await keep(1, 2));
+    assert.deepEqual(await read(), ready(2));
+
+    granted(await begin(1));
+    assert.deepEqual(await read(), {
+      continuation: writing,
+      setup: undefined,
+    });
+    assert.equal(await state(), 'being_started');
+  });
+
+  it('SP-373 SP-378 another setup being written or failed is told beside the current one', async () => {
+    const { storyId, read, state, finish, another } = await storyBeingSetUp();
+    await finish(documents);
+    granted(await another(1));
+    const current = { current: 1, decisionOpen: false };
+    assert.deepEqual(await read(), {
+      continuation: writing,
+      setup: { ...current, commands: {} },
+    });
+    assert.equal(await state(), 'being_set_up');
+
+    const attemptId = await finish();
+
+    assert.deepEqual(await read(), {
+      continuation: failed(attemptId),
+      setup: {
+        ...current,
+        commands: {
+          requestSetup: await requestSetup(storyId, 2),
+          changePrompt: { revision: 1 },
+          beginStory: { setup: 1, maximum: h.policy.opening.scripted.cap },
+        },
+      },
+    });
+    assert.equal(await state(), 'set_up');
+  });
+
+  it('SP-383 who may play reads the current Story Prompt and the one to go back to, until the story begins', async () => {
+    const { finish, prompts, change, keep, begin } = await storyBeingSetUp();
+    const first = { revision: 1, prompt: PROMPT };
+    const second = { revision: 2, prompt: OTHER };
+    const third = { revision: 3, prompt: 'A third beginning.' };
+    assert.deepEqual(await prompts(), { current: first });
+    await finish(documents);
+    assert.deepEqual(await prompts(), { current: first });
+
+    granted(await change(1, second.prompt));
+    assert.deepEqual(await prompts(), { current: second, earlier: first });
+    granted(await keep(1, 2));
+    assert.deepEqual(await prompts(), { current: second });
+    granted(await change(2, third.prompt));
+    assert.deepEqual(await prompts(), { current: third, earlier: second });
+
+    granted(await keep(1, 3));
+    granted(await begin(1));
+    assert.deepEqual(await prompts(), notFound);
+  });
+
+  it('SP-373 SP-383 who may read but not play sees the state, no command and no Story Prompt', async () => {
+    const { owner, storyId, read, finish, prompts, another } =
+      await storyBeingSetUp();
+    const reader = await h.addMember(storyId, owner, ['read']);
+    const stranger = await h.participant();
+    await finish(documents);
+    granted(await another(1));
+    await finish();
+
+    assert.deepEqual(await read(reader), {
+      continuation: failed(),
+      setup: { current: 1, decisionOpen: false, commands: {} },
+    });
+    assert.deepEqual(await prompts(reader), notFound);
+    assert.deepEqual(await prompts(stranger), notFound);
   });
 });

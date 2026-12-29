@@ -157,12 +157,13 @@ async function firstStep(
 
 function failedOf(view: StoryView) {
   const continuation = view.continuation;
-  if (continuation?.state !== 'failed') {
+  if (continuation?.state !== 'failed' || !continuation.retry) {
     assert.fail(
-      `the continuation is ${continuation?.state ?? 'absent'}, not failed`,
+      `the continuation is ${continuation?.state ?? 'absent'}, or has no retry`,
     );
   }
-  return continuation;
+  const { reason, retry } = continuation;
+  return { reason, retry };
 }
 
 async function operation(h: Harness, attemptId: string) {

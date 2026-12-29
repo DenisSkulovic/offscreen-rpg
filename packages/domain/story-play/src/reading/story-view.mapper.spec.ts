@@ -8,6 +8,8 @@ import {
   type PassageRow,
   toPassage,
   toPassageSummary,
+  toSetupCommands,
+  toSetupState,
   toStepState,
 } from './story-view.mapper.js';
 
@@ -100,4 +102,37 @@ it('SP-97 SP-95 a summary previews the first 160 characters, says an empty text 
   const empty = toPassageSummary({ ...row, title: '' }, text(''));
   assert.equal(empty.preview, '(empty)');
   assert.ok(!('title' in empty));
+});
+
+it('SP-378 a setup being written is told first, then the current one, then the failure', () => {
+  const told = (state: string, currentSetup: number | null) =>
+    toSetupState({
+      attempt: { id: 'a', state, failureReason: null },
+      currentSetup,
+    });
+  assert.deepEqual(
+    [told('running', null), told('sealed', 1), told('failed', 1)],
+    ['being_set_up', 'being_set_up', 'set_up'],
+  );
+  assert.deepEqual(
+    [told('published', 1), told('failed', null), told('fenced', null)],
+    ['set_up', 'setup_failed', 'setup_failed'],
+  );
+});
+
+it('SP-373 a current setup is offered to be kept or to begin with, never both', () => {
+  const offered = (current: number | null, decisionOpen: boolean) =>
+    Object.keys(
+      toSetupCommands({
+        stepId: 'step',
+        revision: 2,
+        current,
+        decisionOpen,
+        maxima: { setup: '5', opening: '3' },
+      }),
+    );
+  const always = ['requestSetup', 'changePrompt'];
+  assert.deepEqual(offered(null, false), always);
+  assert.deepEqual(offered(1, false), [...always, 'beginStory']);
+  assert.deepEqual(offered(1, true), [...always, 'keepSetup']);
 });

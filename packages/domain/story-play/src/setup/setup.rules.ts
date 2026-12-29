@@ -1,6 +1,8 @@
 // What each command before the story begins may do, and when a decision is open (SP-364 to
 // SP-369, SP-379). A command sent again is recognized before anything can refuse it (SP-273).
 
+import type { SetupPrompts } from '../story/story-play.types.js';
+
 /** The reasons that only these commands, or these first, are refused with, in SP-379's order. */
 interface Refused {
   readonly kind: 'refused';
@@ -36,11 +38,10 @@ export const isDecisionOpen = ({
   current,
   written,
   kept,
-}: {
-  readonly current: string;
-  readonly written: string;
-  readonly kept: string | undefined;
-}): boolean => current !== written && current !== kept;
+}: SetupPrompts): boolean =>
+  written !== undefined &&
+  current.prompt !== written.prompt &&
+  current.prompt !== kept?.prompt;
 
 /**
  * `named` is the number of the setup step the command names, none if the story has no such step;

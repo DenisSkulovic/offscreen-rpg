@@ -2747,7 +2747,14 @@
                       "properties": {
                         "state": {
                           "type": "string",
-                          "enum": ["being_started", "failed", "playable"]
+                          "enum": [
+                            "being_started",
+                            "failed",
+                            "playable",
+                            "being_set_up",
+                            "set_up",
+                            "setup_failed"
+                          ]
                         },
                         "storyId": {
                           "type": "string"
@@ -2810,7 +2817,7 @@
                                   "additionalProperties": false
                                 }
                               },
-                              "required": ["state", "reason", "retry"],
+                              "required": ["state", "reason"],
                               "additionalProperties": false
                             }
                           ]
@@ -2911,7 +2918,10 @@
                             "enum": [
                               "being_started",
                               "opening_failed",
-                              "playable"
+                              "playable",
+                              "being_set_up",
+                              "set_up",
+                              "setup_failed"
                             ]
                           },
                           "profileName": {
@@ -3090,7 +3100,14 @@
                       "properties": {
                         "state": {
                           "type": "string",
-                          "enum": ["being_started", "failed", "playable"]
+                          "enum": [
+                            "being_started",
+                            "failed",
+                            "playable",
+                            "being_set_up",
+                            "set_up",
+                            "setup_failed"
+                          ]
                         },
                         "storyId": {
                           "type": "string"
@@ -3153,7 +3170,7 @@
                                   "additionalProperties": false
                                 }
                               },
-                              "required": ["state", "reason", "retry"],
+                              "required": ["state", "reason"],
                               "additionalProperties": false
                             }
                           ]
@@ -3828,7 +3845,7 @@
                               "additionalProperties": false
                             }
                           },
-                          "required": ["state", "reason", "retry"],
+                          "required": ["state", "reason"],
                           "additionalProperties": false
                         }
                       ]
@@ -3843,6 +3860,83 @@
                         }
                       },
                       "required": ["maximum"],
+                      "additionalProperties": false
+                    },
+                    "setup": {
+                      "type": "object",
+                      "properties": {
+                        "current": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "decisionOpen": {
+                          "type": "boolean"
+                        },
+                        "commands": {
+                          "type": "object",
+                          "properties": {
+                            "requestSetup": {
+                              "type": "object",
+                              "properties": {
+                                "stepId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "maximum": {
+                                  "type": "string",
+                                  "pattern": "^(0|[1-9]\\d{0,17})$"
+                                }
+                              },
+                              "required": ["stepId", "maximum"],
+                              "additionalProperties": false
+                            },
+                            "changePrompt": {
+                              "type": "object",
+                              "properties": {
+                                "revision": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": ["revision"],
+                              "additionalProperties": false
+                            },
+                            "keepSetup": {
+                              "type": "object",
+                              "properties": {
+                                "setup": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "revision": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": ["setup", "revision"],
+                              "additionalProperties": false
+                            },
+                            "beginStory": {
+                              "type": "object",
+                              "properties": {
+                                "setup": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "maximum": {
+                                  "type": "string",
+                                  "pattern": "^(0|[1-9]\\d{0,17})$"
+                                }
+                              },
+                              "required": ["setup", "maximum"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["current", "decisionOpen", "commands"],
                       "additionalProperties": false
                     }
                   },

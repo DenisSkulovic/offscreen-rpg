@@ -3,6 +3,18 @@ import type { Microusd } from '../schemas/shapes.schema.js';
 
 export type Mode = 'live' | 'scripted';
 export type StepKind = 'setup' | 'opening' | 'continuation';
+/** The text of a story's prompt at one of its configuration revisions. */
+interface StoryPrompt {
+  readonly revision: number;
+  readonly prompt: string;
+}
+
+/** The current Story Prompt and, once there is a setup, those it was written and kept for. */
+export interface SetupPrompts {
+  readonly current: StoryPrompt;
+  readonly written?: StoryPrompt;
+  readonly kept?: StoryPrompt;
+}
 /** What a finished step published: a passage, or a setup, by its number. */
 export type Finished =
   { readonly passage: number } | { readonly setup: number };

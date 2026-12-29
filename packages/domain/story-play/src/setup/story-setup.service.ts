@@ -26,7 +26,7 @@ import {
 } from './setup.rules.js';
 
 type CurrentSetup = NonNullable<
-  Awaited<ReturnType<SetupRepository['findCurrent']>>
+  Awaited<ReturnType<StepAdmissionService['findCurrentSetup']>>
 >;
 
 /**
@@ -37,11 +37,15 @@ export class StorySetupService {
   constructor(
     private readonly access: Pick<
       StoryAccessService,
-      'lockForPlay' | 'readConfiguration' | 'readMode'
+      'lockForPlay' | 'readConfiguration' | 'readSetupPrompts' | 'readMode'
     >,
     private readonly admission: Pick<
       StepAdmissionService,
-      'findOpeningStep' | 'openSetup' | 'openAfterSetup' | 'readPolicy'
+      | 'findOpeningStep'
+      | 'findCurrentSetup'
+      | 'openSetup'
+      | 'openAfterSetup'
+      | 'readPolicy'
     >,
     private readonly records: Pick<SetupRepository, keyof SetupRepository>,
     private readonly configurations: Pick<
@@ -111,7 +115,7 @@ export class StorySetupService {
     { storyId, setup, revision }: KeepSetupInput,
   ): Promise<{ readonly setup: number }> {
     await this.access.lockForPlay(tx, actor, storyId);
-    const latest = await this.records.findCurrent(tx, storyId);
+    const latest = await this.admission.findCurrentSetup(tx, storyId);
     const current = await this.access.readConfiguration(tx, storyId);
     const decision = decideKeep({
       setup,
@@ -140,7 +144,7 @@ export class StorySetupService {
   ): Promise<AdmittedStep> {
     const { tx } = funding;
     await this.access.lockForPlay(tx, actor, storyId);
-    const latest = await this.records.findCurrent(tx, storyId);
+    const latest = await this.admission.findCurrentSetup(tx, storyId);
     const opening = await this.admission.findOpeningStep(tx, storyId);
     const decision = decideFirstPassage({
       opening: opening?.id,
@@ -166,38 +170,15 @@ export class StorySetupService {
     return (await this.admission.findOpeningStep(tx, storyId)) !== undefined;
   }
 
-  /** SP-366: nothing is stored for it; without a current setup there is nothing to decide. */
+  /** SP-366: nothing is stored for it. */
   private async readDecisionOpen(
     tx: Tx,
     storyId: string,
     setup: CurrentSetup | undefined,
   ): Promise<boolean> {
-    if (setup === undefined) {
-      return false;
-    }
-    const { writtenRevision, keptForRevision } = setup;
-    return isDecisionOpen({
-      current: await this.readPrompt(tx, storyId),
-      written: await this.readPrompt(tx, storyId, writtenRevision),
-      kept:
-        keptForRevision === null
-          ? undefined
-          : await this.readPrompt(tx, storyId, keptForRevision),
-    });
-  }
-
-  /** The Story Prompt of the revision asked for, or else the current one. */
-  private async readPrompt(
-    tx: Tx,
-    storyId: string,
-    revision?: number,
-  ): Promise<string> {
-    const { direction } = await this.access.readConfiguration(
-      tx,
-      storyId,
-      revision,
+    return isDecisionOpen(
+      await this.access.readSetupPrompts(tx, storyId, setup),
     );
-    return direction;
   }
 
   /** Stories saves it; only what a creation would refuse is left for it to refuse (STY-76). */

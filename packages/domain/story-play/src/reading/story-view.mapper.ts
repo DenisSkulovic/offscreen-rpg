@@ -7,8 +7,11 @@ import type {
   Illustration,
   Passage,
   PassageSummary,
+  SetupState,
+  SetupView,
 } from '../schemas/responses.schema.js';
 import { FAILURE_REASONS, type StepState } from '../schemas/shapes.schema.js';
+import type { Mode, StepKind } from '../story/story-play.types.js';
 import { captureSchema, optionsSchema } from '../story/stored.schema.js';
 import {
   contentState,
@@ -21,12 +24,19 @@ const PREVIEW_UNITS = 160;
 export type AttemptRow = typeof storyAttempt.$inferSelect;
 export type PassageRow = typeof storyPassage.$inferSelect;
 
-/** A story's opening step with its story's mode and, while unpublished, its latest attempt. */
-export interface OpeningRow {
+/**
+ * What a story began with, or is to begin with: its opening step, else its latest setup step, with
+ * the story's mode, its current setup and, until a passage is published, the step's latest attempt.
+ */
+export interface BeginningRow {
   readonly storyId: string;
+  readonly kind: StepKind;
+  readonly setupNumber: number | null;
+  readonly configurationRevision: number;
+  readonly currentSetup: number | null;
   readonly capture: unknown;
   readonly publishedPassage: number | null;
-  readonly mode: string;
+  readonly mode: Mode;
   readonly attempt: Pick<AttemptRow, 'id' | 'state' | 'failureReason'> | null;
 }
 
@@ -34,10 +44,55 @@ export interface OpeningRow {
 export const isWriting = ({ state }: Pick<AttemptRow, 'state'>): boolean =>
   state !== 'published' && state !== 'failed' && state !== 'fenced';
 
-/** A step's state from its latest attempt (SP-18, SP-46); published or absent is not shown. */
+/** SP-378: a setup being written comes first, then the current one, whatever failed beside it. */
+export function toSetupState({
+  attempt,
+  currentSetup,
+}: Pick<BeginningRow, 'attempt' | 'currentSetup'>): SetupState {
+  if (attempt !== null && isWriting(attempt)) {
+    return 'being_set_up';
+  }
+  return currentSetup === null ? 'setup_failed' : 'set_up';
+}
+
+/** What each command names that is possible while no setup is being written (SP-373). */
+export function toSetupCommands({
+  stepId,
+  revision,
+  current,
+  decisionOpen,
+  maxima,
+}: {
+  /** The latest setup step. */
+  readonly stepId: string;
+  /** The current revision of the Story Prompt. */
+  readonly revision: number;
+  readonly current: number | null;
+  readonly decisionOpen: boolean;
+  readonly maxima: { readonly setup: string; readonly opening: string };
+}): SetupView['commands'] {
+  const always = {
+    requestSetup: { stepId, maximum: maxima.setup },
+    changePrompt: { revision },
+  };
+  if (current === null) {
+    return always;
+  }
+  return decisionOpen
+    ? { ...always, keepSetup: { setup: current, revision } }
+    : {
+        ...always,
+        beginStory: { setup: current, maximum: maxima.opening },
+      };
+}
+
+/**
+ * A step's state from its latest attempt (SP-18, SP-46); published or absent is not shown. Without
+ * a maximum it may not be tried again.
+ */
 export function toStepState(
   attempt: Pick<AttemptRow, 'id' | 'state' | 'failureReason'>,
-  maximum: string,
+  maximum: string | undefined,
   calls: readonly string[],
 ): StepState | undefined {
   switch (attempt.state) {
@@ -51,7 +106,9 @@ export function toStepState(
         reason:
           FAILURE_REASONS.find((r) => r === attempt.failureReason) ??
           'cancelled',
-        retry: { attemptId: attempt.id, maximum },
+        ...(maximum !== undefined && {
+          retry: { attemptId: attempt.id, maximum },
+        }),
       };
     default:
       return { state: 'writing', activity: toActivity(calls) };

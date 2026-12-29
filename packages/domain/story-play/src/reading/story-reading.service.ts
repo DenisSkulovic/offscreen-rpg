@@ -8,6 +8,7 @@ import type {
   StartOffer,
   StartState,
   StorySummary,
+  StoryPrompts,
   StoryView,
 } from '../schemas/responses.schema.js';
 import type { StepState } from '../schemas/shapes.schema.js';
@@ -24,14 +25,17 @@ import {
 import { readsById } from '../story/stored-text.rules.js';
 import { pinnedCaptureSchema, stepKindSchema } from '../story/stored.schema.js';
 import { finishOf } from '../story/step-finish.rules.js';
+import { isDecisionOpen } from '../setup/setup.rules.js';
 import type { StoryReadingRepository } from './story-reading.repository.js';
 import {
   isWriting,
+  toSetupCommands,
+  toSetupState,
   toPassage,
   toPassageSummary,
   toStepState,
   type AttemptRow,
-  type OpeningRow,
+  type BeginningRow,
   type PassageRow,
 } from './story-view.mapper.js';
 
@@ -55,6 +59,7 @@ export class StoryReadingService {
       | 'mayRead'
       | 'mayPlay'
       | 'readTitle'
+      | 'readSetupPrompts'
       | 'listForMember'
       | 'readCreation'
       | 'readMode'
@@ -67,7 +72,10 @@ export class StoryReadingService {
     private readonly illustration: IllustrationOffer,
     private readonly steps: Pick<
       StepAdmissionService,
-      'findOpeningStep' | 'readMaximum' | 'readStartOffer'
+      | 'findCurrentSetup'
+      | 'findSetupRetryRefusal'
+      | 'readMaximum'
+      | 'readStartOffer'
     >,
     private readonly profiles: Pick<ProfilePinService, 'readNames'>,
   ) {}
@@ -83,7 +91,10 @@ export class StoryReadingService {
       }
       const mode = await this.access.readMode(tx, storyId);
       const latest = await this.records.findLatestPassage(tx, storyId);
-      const continuation = await this.readContinuation(tx, storyId, mode);
+      const { continuation, setup } = await this.readProgress(tx, actor, {
+        storyId,
+        mode,
+      });
       const maximum = this.steps.readMaximum('continuation', mode);
       const offersNext =
         latest !== undefined &&
@@ -99,11 +110,37 @@ export class StoryReadingService {
             : await this.readShownPassage(tx, actor, latest),
         continuation,
         next: offersNext ? { maximum } : null,
+        ...(setup && { setup }),
       };
     });
   }
 
-  /** SP-97: the actor's stories, with the opening's state. Paging and its cursor are Stories'. */
+  /** SP-383: until the story begins, and only for who may play. */
+  async readPrompts(
+    actor: Actor,
+    storyId: string,
+  ): Promise<Result<StoryPrompts>> {
+    return await this.access.inTransaction(async (tx) => {
+      if (!(await this.access.mayPlay(tx, actor, storyId))) {
+        return NOT_FOUND;
+      }
+      const latest = await this.records.findLatestStep(tx, storyId);
+      if (latest?.step.kind !== 'setup') {
+        return NOT_FOUND;
+      }
+      const prompts = await this.access.readSetupPrompts(
+        tx,
+        storyId,
+        await this.steps.findCurrentSetup(tx, storyId),
+      );
+      const { current, written, kept } = prompts;
+      return isDecisionOpen(prompts)
+        ? { current, earlier: kept ?? written }
+        : { current };
+    });
+  }
+
+  /** SP-97: the actor's stories, with the state of what each began with. Paging and its cursor are Stories'. */
   async listStories(
     actor: Actor,
     cursor?: string,
@@ -165,39 +202,98 @@ export class StoryReadingService {
     return this.steps.readStartOffer(mode);
   }
 
-  private async readContinuation(
+  /** The step being written or failed and, until the story begins, how its setup stands. */
+  private async readProgress(
     tx: Tx,
-    storyId: string,
-    mode: Mode,
-  ): Promise<StepState | null> {
+    actor: Actor,
+    { storyId, mode }: { readonly storyId: string; readonly mode: Mode },
+  ): Promise<Pick<StoryView, 'continuation' | 'setup'>> {
     const latest = await this.records.findLatestStep(tx, storyId);
-    if (latest === undefined || finishOf(latest.step, latest.setup)) {
-      return null;
+    if (latest === undefined) {
+      return { continuation: null };
     }
-    const pending = latest.step;
-    const attempt = await this.records.findLatestAttempt(tx, pending.id);
-    if (attempt === undefined) {
-      return null;
-    }
-    return (
-      (await this.readStepState(
-        tx,
-        { kind: stepKindSchema.parse(pending.kind), mode },
-        attempt,
-      )) ?? null
-    );
+    const { step } = latest;
+    const kind = stepKindSchema.parse(step.kind);
+    const attempt = finishOf(step, latest.setup)
+      ? undefined
+      : await this.records.findLatestAttempt(tx, step.id);
+    const shown =
+      attempt &&
+      (await this.readStepState(tx, { ...step, kind, mode }, attempt));
+    return kind === 'setup'
+      ? await this.readSetup(tx, actor, {
+          storyId,
+          mode,
+          stepId: step.id,
+          shown,
+        })
+      : { continuation: shown ?? null };
   }
 
+  /** SP-373: somebody who may not play is offered neither a command nor the retry. */
+  private async readSetup(
+    tx: Tx,
+    actor: Actor,
+    {
+      storyId,
+      mode,
+      stepId,
+      shown,
+    }: {
+      readonly storyId: string;
+      readonly mode: Mode;
+      readonly stepId: string;
+      readonly shown: StepState | undefined;
+    },
+  ): Promise<Pick<StoryView, 'continuation' | 'setup'>> {
+    const mayPlay = await this.access.mayPlay(tx, actor, storyId);
+    const setup = await this.steps.findCurrentSetup(tx, storyId);
+    const prompts = await this.access.readSetupPrompts(tx, storyId, setup);
+    const current = setup?.number ?? null;
+    const decisionOpen = isDecisionOpen(prompts);
+    const commands =
+      mayPlay && shown?.state !== 'writing'
+        ? toSetupCommands({
+            stepId,
+            revision: prompts.current.revision,
+            current,
+            decisionOpen,
+            maxima: {
+              setup: this.steps.readMaximum('setup', mode),
+              opening: this.steps.readMaximum('opening', mode),
+            },
+          })
+        : {};
+    return {
+      continuation:
+        shown?.state === 'failed' && !mayPlay
+          ? { state: shown.state, reason: shown.reason }
+          : (shown ?? null),
+      setup: { current, decisionOpen, commands },
+    };
+  }
+
+  /** A failed setup that SP-370 would refuse to try again is shown without its retry. */
   private async readStepState(
     tx: Tx,
-    step: { readonly kind: StepKind; readonly mode: Mode },
-    attempt: AttemptRow,
+    step: {
+      readonly storyId: string;
+      readonly kind: StepKind;
+      readonly mode: Mode;
+      readonly setupNumber: number | null;
+      readonly configurationRevision: number;
+    },
+    attempt: Pick<AttemptRow, 'id' | 'state' | 'failureReason'>,
   ): Promise<StepState | undefined> {
-    const calls = isWriting(attempt)
-      ? await this.records.listRecordedCalls(tx, attempt.id)
-      : [];
     const maximum = this.steps.readMaximum(step.kind, step.mode);
-    return toStepState(attempt, maximum, calls);
+    if (isWriting(attempt)) {
+      const calls = await this.records.listRecordedCalls(tx, attempt.id);
+      return toStepState(attempt, maximum, calls);
+    }
+    const isRefused =
+      step.kind === 'setup' &&
+      (await this.steps.findSetupRetryRefusal(tx, step)) !== undefined;
+    return toStepState(attempt, isRefused ? undefined : maximum, []);
   }
 
   private async readShownPassage(
@@ -242,22 +338,25 @@ export class StoryReadingService {
       : { items };
   }
 
-  /** One read of the openings and one of the profile names, however many stories there are (SP-233). */
+  /** One read of the beginnings and one of the profile names, however many stories there are (SP-233). */
   private async summarize(
     tx: Tx,
     stories: readonly { readonly storyId: string; readonly title: string }[],
   ): Promise<StorySummary[]> {
-    const openings = await this.records.listOpenings(
+    const beginnings = await this.records.listBeginnings(
       tx,
       stories.map(({ storyId }) => storyId),
     );
     const byStory = new Map(
-      openings.map((opening) => [
-        opening.storyId,
+      beginnings.map((beginning) => [
+        beginning.storyId,
         {
-          revisionId: pinnedCaptureSchema.parse(opening.capture).profile
+          revisionId: pinnedCaptureSchema.parse(beginning.capture).profile
             .revisionId,
-          state: this.toOpeningState(opening),
+          state:
+            beginning.kind === 'setup'
+              ? { state: toSetupState(beginning) }
+              : this.toOpeningState(beginning),
         },
       ]),
     );
@@ -266,12 +365,12 @@ export class StoryReadingService {
       [...byStory.values()].map(({ revisionId }) => revisionId),
     );
     return stories.map(({ storyId, title }) => {
-      const opening = byStory.get(storyId);
-      const profileName = opening && names.get(opening.revisionId);
-      if (opening === undefined || profileName === undefined) {
-        throw new Error('story has no opening step or no setting');
+      const beginning = byStory.get(storyId);
+      const profileName = beginning && names.get(beginning.revisionId);
+      if (beginning === undefined || profileName === undefined) {
+        throw new Error('story has no first step or no setting');
       }
-      return { storyId, title, ...opening.state, profileName };
+      return { storyId, title, ...beginning.state, profileName };
     });
   }
 
@@ -280,31 +379,15 @@ export class StoryReadingService {
     publishedPassage,
     mode,
     attempt,
-  }: OpeningRow): Pick<StorySummary, 'state' | 'retry'> {
+  }: BeginningRow): Pick<StorySummary, 'state' | 'retry'> {
     if (publishedPassage !== null) {
       return { state: 'playable' };
     }
-    const maximum = this.steps.readMaximum(
-      'opening',
-      mode === 'live' ? 'live' : 'scripted',
-    );
+    const maximum = this.steps.readMaximum('opening', mode);
     const shown = attempt && toStepState(attempt, maximum, []);
     return shown?.state === 'failed'
       ? { state: 'opening_failed', retry: shown.retry }
       : { state: 'being_started' };
-  }
-
-  private async readOpeningAttempt(
-    tx: Tx,
-    storyId: string,
-    stepId: string,
-  ): Promise<StepState | undefined> {
-    const attempt = await this.records.findLatestAttempt(tx, stepId);
-    if (attempt === undefined) {
-      return undefined;
-    }
-    const mode = await this.access.readMode(tx, storyId);
-    return await this.readStepState(tx, { kind: 'opening', mode }, attempt);
   }
 
   private async readStartIn(
@@ -320,18 +403,23 @@ export class StoryReadingService {
       return { state: 'not_found' };
     }
     const { storyId } = creation;
-    const step = await this.steps.findOpeningStep(tx, storyId);
-    if (step === undefined) {
-      return { state: 'playable', storyId };
+    const [beginning] = await this.records.listBeginnings(tx, [storyId]);
+    const shown =
+      beginning?.attempt &&
+      (await this.readStepState(tx, beginning, beginning.attempt));
+    if (beginning?.kind === 'setup') {
+      return {
+        state: toSetupState(beginning),
+        storyId,
+        ...(shown && { step: shown }),
+      };
     }
-    const shown = await this.readOpeningAttempt(tx, storyId, step.id);
-    if (shown === undefined) {
-      return { state: 'playable', storyId };
-    }
-    return {
-      state: shown.state === 'writing' ? 'being_started' : shown.state,
-      storyId,
-      step: shown,
-    };
+    return shown
+      ? {
+          state: shown.state === 'writing' ? 'being_started' : shown.state,
+          storyId,
+          step: shown,
+        }
+      : { state: 'playable', storyId };
   }
 }

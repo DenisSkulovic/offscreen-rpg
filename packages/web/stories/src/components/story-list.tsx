@@ -30,6 +30,9 @@ const STATE_LABEL: Record<StorySummary['state'], string> = {
   being_started: 'Being started',
   opening_failed: 'The opening failed; open it to retry',
   playable: 'Playable',
+  being_set_up: 'Being set up',
+  set_up: 'Set up',
+  setup_failed: 'The setup failed',
 };
 
 function StoryRow({ story }: { story: StorySummary }) {
