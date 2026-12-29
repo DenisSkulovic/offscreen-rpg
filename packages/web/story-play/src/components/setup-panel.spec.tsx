@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { commandState } from '../../test/fixtures/command';
+import { promptState } from '../../test/fixtures/prompt';
 import { OWNER, uuid, view } from '../../test/fixtures/story';
 import { SetupPanel } from './setup-panel';
 
@@ -21,6 +22,7 @@ const panel = (
       })}
       setup={setup}
       command={commandState()}
+      prompt={promptState()}
       areaRef={areaRef}
     />
   );

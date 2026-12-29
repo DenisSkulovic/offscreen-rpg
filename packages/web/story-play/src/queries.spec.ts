@@ -75,6 +75,14 @@ describe('story queries', () => {
     });
   });
 
+  it('SPW-24 SPW-89 a refused story drops the Story Prompts that were read of it', async () => {
+    serveStory(() => problem(404, 'not_found'));
+    const client = scopedQueryClient();
+    client.setQueryData([...storyKey, 'prompts'], { private: 'text' });
+    await client.query(options());
+    expect(client.getQueryData([...storyKey, 'prompts'])).toBeUndefined();
+  });
+
   it('SPW-62 a story read before and refused later stays refused just as long', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     serveStory(() => first);

@@ -12,6 +12,8 @@ interface StepStatusProps {
   /** Takes the focus from the retry when it goes. */
   areaRef: RefObject<HTMLElement | null>;
   written?: 'passage' | 'setup';
+  /** The id of the words that say what the retry waits for, while it has to. */
+  heldBy?: string | undefined;
 }
 
 /** A step as the story view reports it: what is being written, or why it failed and its retry. */
@@ -20,6 +22,7 @@ export function StepStatus({
   command,
   areaRef,
   written = 'passage',
+  heldBy,
 }: StepStatusProps) {
   const retry = step.state === 'failed' ? step.retry : undefined;
   return (
@@ -35,6 +38,7 @@ export function StepStatus({
             maximum: retry.maximum,
           }}
           areaRef={areaRef}
+          heldBy={heldBy}
         >
           Try this step again
         </CommandButton>
@@ -44,7 +48,9 @@ export function StepStatus({
 }
 
 /** The step from the current passage, or the opening. */
-export function ContinuationPanel(props: Omit<StepStatusProps, 'written'>) {
+export function ContinuationPanel(
+  props: Omit<StepStatusProps, 'written' | 'heldBy'>,
+) {
   return (
     <section aria-label="The next passage" className="space-y-2">
       <StepStatus {...props} />
