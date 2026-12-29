@@ -37,6 +37,20 @@ export function startPollDelay(query: {
   return Math.min(START_POLL_MAX_MS, START_POLL_MS * 2 ** reads);
 }
 
+/** Whether the latest failure ends the reading of a list (STW-140). */
+function endsListReading({
+  error,
+  fetchMeta,
+}: QueryState<InfiniteData<StoryPage>>) {
+  if (!error) {
+    return false;
+  }
+  // Another read would clear the failure of a further page and say the refresh had failed.
+  return (
+    fetchMeta?.fetchMore?.direction === 'forward' || !isPassingFailure(error)
+  );
+}
+
 /**
  * The delay before the next read of the list while it holds a story that is being written, growing
  * from the last read that held none; every loaded page is read (STW-140).
@@ -44,7 +58,7 @@ export function startPollDelay(query: {
 export function listPollDelay(query: {
   state: QueryState<InfiniteData<StoryPage>>;
 }): number | false {
-  const { data, error, dataUpdateCount, errorUpdateCount } = query.state;
+  const { data, dataUpdateCount, errorUpdateCount } = query.state;
   const answered = dataUpdateCount + errorUpdateCount;
   const isMoving = data?.pages.some((page) =>
     page.items.some(({ state }) => isBeingWritten(state)),
@@ -55,9 +69,12 @@ export function listPollDelay(query: {
     }
     return false;
   }
-  if (error && !isPassingFailure(error)) {
+  if (endsListReading(query.state)) {
     return false;
   }
-  const reads = answered - (readsAtRest.get(query) ?? 0);
+  // A new server render sets the counts back; counting begins anew from there.
+  const atRest = Math.min(readsAtRest.get(query) ?? 0, answered);
+  readsAtRest.set(query, atRest);
+  const reads = answered - atRest;
   return Math.min(LIST_POLL_MAX_MS, LIST_POLL_MS * 2 ** Math.max(0, reads - 1));
 }

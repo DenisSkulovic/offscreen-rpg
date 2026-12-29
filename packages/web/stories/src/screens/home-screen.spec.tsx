@@ -167,9 +167,8 @@ describe('Home', () => {
     expect(link('See how it is going')).toBeVisible();
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(await screen.findByRole('link', { name: 'Continue' })).toBeVisible();
-    expect(screen.getByText('Tides: Ready to play.')).toHaveAttribute(
-      'aria-live',
-      'polite',
-    );
+    expect(
+      screen.getByText('Tides: Ready to play.').closest('[aria-live="polite"]'),
+    ).not.toBeNull();
   });
 });

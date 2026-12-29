@@ -1,6 +1,8 @@
-import { HydrationBoundary } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
+import { HydrationBoundary, QueryClientProvider } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -238,10 +240,12 @@ describe('My stories', () => {
     expect(screen.queryByText(/Tides:/)).not.toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(
-      await screen.findByText(
-        'Tides: Ready to play. Bells: The first passage could not be written.',
-      ),
-    ).toHaveAttribute('aria-live', 'polite');
+      (
+        await screen.findByText(
+          'Tides: Ready to play. Bells: The first passage could not be written.',
+        )
+      ).closest('[aria-live="polite"]'),
+    ).not.toBeNull();
     expect(
       screen.queryByRole('region', { name: 'Stories being started' }),
     ).not.toBeInTheDocument();
@@ -327,4 +331,22 @@ it('STW-96 STW-120 the states before and after a story begins are told apart, an
     expect(link).toHaveAttribute('href', `/stories/${id(n + 1)}`);
     expect(screen.getByText(words)).toBeVisible();
   }
+});
+
+it('STW-8 STW-84 does not show the empty state before the record of the tab was read', () => {
+  const client = scopedQueryClient();
+  client.setQueryData(storyListOptions(OWNER_TAG).queryKey, {
+    pages: [{ items: [] }],
+    pageParams: [undefined],
+  });
+  const page = document.createElement('div');
+  page.innerHTML = renderToString(
+    <QueryClientProvider client={client}>
+      <MyStoriesScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />
+    </QueryClientProvider>,
+  );
+  // Its room is kept, so that nothing moves when it shows.
+  expect(
+    within(page).getByText('No stories yet').closest('.invisible'),
+  ).not.toBeNull();
 });

@@ -96,7 +96,7 @@ Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-
   If a further page fails, the rows already shown stay, the failure says that the list is not complete, and the same button tries again. (for STW-P2, STW-P3)
 - **STW-55** The button for a further page keeps the keyboard focus while the page is read and announces the wait; when the last page takes the button away, the focus goes to the list. (for STW-P10)
 - **STW-8** The list claims to be empty only after a complete, successful read.
-  A start whose outcome is not known is no part of that read: while the tab holds one, the list is not said to be empty (STW-84). (for STW-P2)
+  A start whose outcome is not known is no part of that read: the list is not said to be empty while the tab holds one (STW-84), or before its record is read. (for STW-P2)
 - **STW-84** While this tab holds a start whose outcome is not known, My stories tells of it, offers to check it, and does not claim to be empty. (for STW-P2, STW-P7)
 - **STW-9** Stories still being started are listed apart from playable ones.
   A story whose opening failed says so, and that opening it leads to the retry. (for STW-P3)
@@ -112,7 +112,7 @@ Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-
 ### A story that is moving
 
 - **STW-140** While a setup or first passage is being written, Home and My stories reread every loaded page at bounded, backing-off intervals.
-  The reads stop when none is written or one is refused, pause in a hidden tab, and survive passing failures.
+  They stop when none is written, one is refused or a further page fails, pause in hidden tabs, and survive passing failures.
   Without it, a finished story would seem unfinished until a reload. (for STW-P7)
 - **STW-141** When a later read finds a story in another state, Home and My stories announce it politely, with its title.
   Without it, a person using a screen reader would not learn of a change that no action of theirs made. (for STW-P7, STW-P10)

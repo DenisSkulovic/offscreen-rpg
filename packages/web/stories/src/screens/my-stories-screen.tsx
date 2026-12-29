@@ -15,7 +15,7 @@ import { StoriesUnread } from '../components/stories-unread';
 import { StoryLists } from '../components/story-lists';
 import { StoryNews } from '../components/story-news';
 import { UnconfirmedStart } from '../components/unconfirmed-start';
-import { useStoredStart } from '../hooks/use-stored-start';
+import { useStoredStart, useTabStorageRead } from '../hooks/use-stored-start';
 import { storyListOptions } from '../queries';
 
 export function MyStoriesScreen({
@@ -44,6 +44,7 @@ function Stories({
   mayBeEmpty: boolean;
 }) {
   const list = useInfiniteQuery(storyListOptions(ownerTag));
+  const isStorageRead = useTabStorageRead();
   const listRef = useRef<HTMLDivElement>(null);
   const stories = list.data?.pages.flatMap((page) => page.items);
   // An earlier empty answer no longer proves that there is none once a later read failed.
@@ -52,7 +53,8 @@ function Stories({
   }
   if (stories.length === 0 && !list.hasNextPage) {
     return !mayBeEmpty ? null : (
-      <Empty>
+      // The server cannot read the tab's storage: the room is kept, and nothing is claimed yet.
+      <Empty className={isStorageRead ? undefined : 'invisible'}>
         <EmptyHeader>
           <EmptyTitle>No stories yet</EmptyTitle>
           <EmptyDescription>Stories you start appear here.</EmptyDescription>

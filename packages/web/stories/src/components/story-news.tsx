@@ -10,7 +10,7 @@ const statesOf = (stories: readonly StorySummary[]) =>
 /** Says politely which stories a later read found in another state (STW-141). */
 export function StoryNews({ stories }: { stories: readonly StorySummary[] }) {
   const [seen, setSeen] = useState(() => new Map(statesOf(stories)));
-  const [news, setNews] = useState('');
+  const [news, setNews] = useState({ words: '', count: 0 });
   if (stories.some(({ storyId, state }) => seen.get(storyId) !== state)) {
     const changed = stories.filter(
       ({ storyId, state }) => seen.has(storyId) && seen.get(storyId) !== state,
@@ -18,16 +18,16 @@ export function StoryNews({ stories }: { stories: readonly StorySummary[] }) {
     setSeen(new Map([...seen, ...statesOf(stories)]));
     // A story that is only new to the list, as with a further page, is no change.
     if (changed.length > 0) {
-      setNews(
-        changed
-          .map(({ title, state }) => `${title}: ${STATE_TEXT[state]}`)
-          .join(' '),
-      );
+      const words = changed
+        .map(({ title, state }) => `${title}: ${STATE_TEXT[state]}`)
+        .join(' ');
+      setNews({ words, count: news.count + 1 });
     }
   }
   return (
     <p aria-live="polite" aria-atomic="true" dir="auto" className="sr-only">
-      {news}
+      {/* A new node with the same words is announced again. */}
+      <span key={news.count}>{news.words}</span>
     </p>
   );
 }
