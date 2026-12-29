@@ -6,7 +6,7 @@ It adopts [Google's guidance on small changes](https://google.github.io/eng-prac
 
 ## Who reads it
 
-The owner reads every pull request before merging it, and reads it by scrolling: which areas changed, which kinds of files, in what way. A line is read closely only when something looks unusual. The independent review reads the mechanism in depth before that; it does not replace the owner's understanding.
+The owner reads every pull request before merging it, and reads it by scrolling: which areas changed, which kinds of files, in what way. A line is read closely only when something looks unusual. The independent review, where the [rigor level](../../WORKFLOW.md#rigor-levels) asks for one, reads the mechanism in depth before that; it does not replace the owner's understanding.
 
 So a pull request is finished when the owner can say, after one pass, what changed, where, why, and what could go wrong. Agents write faster than a person can read, so the owner's attention is the limit, and the author does the work of making it easy.
 
@@ -76,7 +76,7 @@ The title is the outcome, in the form of a [commit subject](git-commits.md#forma
 | **How to read it**   | The kind; the two or three files to open first and why; what can be skipped because it repeats. Any pattern that is new to the repository, with the rule that allows it     |
 | **What changed**     | One row per package, app or folder: what changed in it, files, lines of code, tests and documents. Then what was deleted                                                    |
 | **What could break** | The riskiest place and what a user would notice if it is wrong. How to undo it, and whether reverting is enough. Each [sensitive area](#sensitive-areas) touched, or "none" |
-| **Evidence**         | What was verified and what is NOT RUN, whether the user journey was demonstrated, and the verdict of the independent review                                                 |
+| **Evidence**         | What was verified and what is NOT RUN, whether the user journey was demonstrated, and the verdict of the independent review, or "small, read again by the author"           |
 
 Write it for the owner, not as a list of commits: no internal codes without their meaning, no praise, no paragraph that the diff already says. Correct it when the pull request changes; a description that is not true of the diff is a High finding.
 

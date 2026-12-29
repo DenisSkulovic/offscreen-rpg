@@ -15,6 +15,7 @@ These are the owner's routing defaults, not measured costs or a comparison of mo
 | Failure localization           | `sonnet`            | One failing command or assertion. Read-only; no patch                                                                                                                                           |
 | Documentation edits            | `haiku` or `sonnet` | Haiku for an already-specified link or wording edit; Sonnet when the edit changes a technical claim. Use the utility worker or the developer                                                    |
 | Requirement sets               | `opus`              | Writing and reviewing a unit's [promises and reasons](../.agents/rules/requirement-sets.md): finding why a statement exists takes judgment. The dispatch passes the model                       |
+| Code review of routine work    | `sonnet`            | The one [independent review](../.agents/rules/review-policy.md#review-types) before merge, in a fresh `general-purpose` agent that did not build the change. Small work gets none               |
 | Exceptional advanced reasoning | `opus`              | One named task the owner explicitly approves. Never the default                                                                                                                                 |
 
 Do not silently substitute `fable`, a full dated model id or an inherited parent model for these rows. If an alias is unavailable in the running build, stop and report it; do not guess a replacement.
@@ -34,7 +35,7 @@ It dispatches under [parallel dispatch](../.agents/references/coordination.md#pa
 - `utility-worker` for non-trivial deterministic chores;
 - `evidence-runner` for assigned factual checks.
 
-Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. The two directions of a requirement set's [review](../.agents/rules/requirement-sets.md#review) each run in a fresh `general-purpose` agent. Any other exception needs a concrete need the named agents cannot meet, explained before dispatch. Never delegate a whole issue to one developer. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
+Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. The two directions of a requirement set's [review](../.agents/rules/requirement-sets.md#review) each run in a fresh `general-purpose` agent, and so does a code review. Any other exception needs a concrete need the named agents cannot meet, explained before dispatch. Never delegate a whole issue to one developer. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
 
 Launch from the repository root (Claude Code v2.1.269 or later; confirm the installed version and the loaded agent roster):
 
@@ -104,6 +105,6 @@ Distinguish five-hour and weekly allowance from API-equivalent estimates. For re
 
 **Respect the gates.** A client limitation is not permission to skip ownership, correctness or safety gates. Respect tool ceilings, effective permissions and named command authority. Stop rather than silently substitute a model, and do not launch extra agents automatically.
 
-**Native agents are not independent reviewers.** A native agent's handoff report is not a formal review verdict. A formal review needs an independent context with adequate access, following the [review policy](../.agents/rules/review-policy.md#review-identity-and-evidence-reuse).
+**The agent that built a change does not review it.** Its handoff report is not a review verdict. A review needs an independent context with adequate access, following the [review policy](../.agents/rules/review-policy.md#review-identity-and-evidence-reuse).
 
 **Trivial work.** Do a trivial edit directly. Never spawn an agent to satisfy a ritual.
