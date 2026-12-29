@@ -2,10 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { sql as raw } from 'drizzle-orm';
-import type { SQL } from 'drizzle-orm';
 import { createUserDirectory } from '../../src/index.js';
-import { SessionRepository } from '../../src/session/session.repository.js';
 import type { Client, Instance } from './fixture.js';
 import {
   Jar,
@@ -211,43 +208,23 @@ async function rowsWhere(table: string, where: string): Promise<number> {
   );
   return Number(row?.n);
 }
-/** Background pruning may finish after the response; wait a bounded time for it. */
-async function eventually(check: () => Promise<boolean>): Promise<boolean> {
-  for (let i = 0; i < 50 && !(await check()); i += 1) {
-    await new Promise((done) => setTimeout(done, 20));
-  }
-  return await check();
-}
-
-test('AN-51 a sign-in deletes expired sessions', async () => {
+test('AN-110 a sign-in deletes neither an expired session nor an expired OAuth state of another', async () => {
   await github.signIn({ id: 407, email: 'a407@example.test' });
   const id = await userIdFor(407);
-  const insertExpired = (token: string) =>
-    sql(
-      `
+  await sql(
+    `
   INSERT INTO
     session (id, token, expires_at, user_id, updated_at)
   VALUES
     (
-      '${token}',
-      '${token}',
+      'expired-407',
+      'expired-407',
       now() - interval '1 minute',
       '${id}',
       now()
     )
 `,
-    );
-  await insertExpired('expired-407');
-  await github.signIn({ id: 408, email: 'a408@example.test' });
-  assert.ok(
-    await eventually(
-      async () => (await rowsWhere('session', `token = 'expired-407'`)) === 0,
-    ),
   );
-  assert.equal(await rowsWhere('session', 'expires_at < now()'), 0);
-});
-
-test('AN-52 a sign-in deletes expired OAuth state', async () => {
   await sql(
     `
   INSERT INTO
@@ -262,103 +239,14 @@ test('AN-52 a sign-in deletes expired OAuth state', async () => {
     )
 `,
   );
-  // A fresh instance has not pruned yet.
-  await client(instance()).signIn({ id: 410, email: 'a410@example.test' });
-  assert.ok(
-    await eventually(
-      async () => (await rowsWhere('verification', `id = 'stale-state'`)) === 0,
-    ),
-  );
-});
 
-const planRow = z.object({ 'QUERY PLAN': z.string() });
-
-/** Expired rows of both tables, one more than a sign-in removes, among many that have not expired. */
-async function insertExpiring(userId: string): Promise<void> {
-  const rows = `
-  SELECT
-    'bulk-' || n AS id,
-    now() + (CASE WHEN n <= 102 THEN -1 ELSE 1 END) * interval '1 day' AS expires_at
-  FROM
-    generate_series(1, 5000) AS n
-`;
-  await sql(
-    `
-  INSERT INTO
-    session (id, token, expires_at, user_id, updated_at)
-  SELECT
-    bulk.id,
-    bulk.id,
-    bulk.expires_at,
-    '${userId}',
-    now()
-  FROM
-    (${rows}) AS bulk
-`,
-  );
-  await sql(
-    `
-  INSERT INTO
-    verification (id, identifier, value, expires_at, updated_at)
-  SELECT
-    bulk.id,
-    bulk.id,
-    'x',
-    bulk.expires_at,
-    now()
-  FROM
-    (${rows}) AS bulk
-`,
-  );
-  await sql('ANALYZE session');
-  await sql('ANALYZE verification');
-}
-
-/** A user with 102 expired rows of each table and no others that expired. */
-async function userWithExpiredRows(githubId: number): Promise<void> {
-  const email = `a${String(githubId)}@example.test`;
-  await github.signIn({ id: githubId, email });
-  await sql("DELETE FROM session WHERE expires_at < now() OR id LIKE 'bulk-%'");
-  await sql(
-    "DELETE FROM verification WHERE expires_at < now() OR id LIKE 'bulk-%'",
-  );
-  await insertExpiring(await userIdFor(githubId));
-}
-
-test('AN-109 a removal takes at most 100 expired rows of each table', async () => {
-  await userWithExpiredRows(411);
-
-  await new SessionRepository(runtimeStore().db).deleteExpired(new Date());
-
-  assert.equal(await rowsWhere('session', 'expires_at < now()'), 2);
-  assert.equal(await rowsWhere('verification', 'expires_at < now()'), 2);
-});
-
-test('AN-109 a removal finds expired rows by their index and passes a row that is held', async () => {
-  await userWithExpiredRows(412);
-  const { db } = runtimeStore();
-  const plans: string[] = [];
-  const run = db.execute.bind(db);
-  // The same database, which also keeps the plan of every statement that it runs.
-  const explaining = Object.assign(db, {
-    execute: async (statement: SQL) => {
-      const { rows } = await run(raw`EXPLAIN ${statement}`);
-      plans.push(rows.map((row) => planRow.parse(row)['QUERY PLAN']).join());
-      return await run(statement);
-    },
-  });
-  const repository = new SessionRepository(explaining);
-
-  // Another removal that has not committed yet holds its row like this.
-  await runtimeStore().db.transaction(async (tx) => {
-    await tx.execute(
-      raw`SELECT id FROM session WHERE id = 'bulk-1' FOR UPDATE`,
-    );
-    await repository.deleteExpired(new Date());
+  // A fresh instance has not looked anything up yet.
+  const { response } = await client(instance()).signIn({
+    id: 408,
+    email: 'a408@example.test',
   });
 
-  assert.equal(await rowsWhere('session', `id = 'bulk-1'`), 1);
-  assert.equal(await rowsWhere('session', 'expires_at < now()'), 2);
-  assert.match(plans[0] ?? '', /session_expiresAt_idx/);
-  assert.match(plans[1] ?? '', /verification_expiresAt_idx/);
+  assert.equal(response.status, 302);
+  assert.equal(await rowsWhere('session', `id = 'expired-407'`), 1);
+  assert.equal(await rowsWhere('verification', `id = 'stale-state'`), 1);
 });
