@@ -71,7 +71,6 @@ const submit = bindLocalTool(
 /** What each step answers; by default the Storyteller submits and the passage is published. */
 interface Answers {
   readonly begun?: BegunAttempt;
-  readonly sameConfiguration?: boolean;
   readonly turn?: FinishedTurn;
   readonly publication?: PublishOutcome;
   readonly failed?: FailedAttempt;
@@ -118,8 +117,6 @@ function composed(answers: Answers) {
         ),
     },
     {
-      matchesAdmitted: () =>
-        answer(['configuration'], answers.sameConfiguration ?? true),
       readToolScope: () => answer(['scope'], scope),
       compose: () =>
         answer(['briefing'], {
@@ -195,12 +192,11 @@ const begin = [
 const finishing = ['attempt', 'attempt', 'run-1', 'scripted'];
 const preparing = [['permission'], ['scope'], ['tools'], ['briefing']];
 
-it('SP-50 an attempt is begun, its configuration checked and its tools bound before it is briefed, and finished by publishing its passage', async () => {
+it('SP-50 an attempt is begun and its tools bound before it is briefed, and finished by publishing its passage', async () => {
   const { end, done } = await write({});
   assert.deepEqual(end, { state: 'published', passage: 3 });
   assert.deepEqual(done, [
     ...begin,
-    ['configuration'],
     ...preparing,
     finishing,
     ['publish', 'attempt', 'run-1', tally],
@@ -259,12 +255,12 @@ it('SP-255 the calls the turn refused are written when it ends', async () => {
 });
 
 it('SP-223 an attempt that fails before its turn still has its span, and calls no model', async () => {
-  const { end, done } = await write({ sameConfiguration: false });
+  const { end, done } = await write({ withdrawn: true });
   assert.deepEqual(end, { state: 'failed' });
   assert.deepEqual(done, [
     ...begin,
-    ['configuration'],
-    ['fail', 'attempt', 'model_failure', undefined],
+    ['permission'],
+    ['fail', 'attempt', 'cancelled', undefined],
   ]);
   const [span] = turnSpans();
   assert.equal(span?.attributes['offscreen.story.attempt.outcome'], 'failed');
@@ -306,7 +302,6 @@ it('SP-64 SP-131 an attempt withdrawn before its turn reads and sends nothing, a
   const { end, done } = await write({ withdrawn: true });
   assert.deepEqual(end, { state: 'failed' });
   assert.deepEqual(done.slice(2), [
-    ['configuration'],
     ['permission'],
     ['fail', 'attempt', 'cancelled', undefined],
   ]);
@@ -329,7 +324,7 @@ it('SP-247 a run stopped from outside before its turn records no failure and end
     [true],
     'the preparation’s cancellation follows the run’s',
   );
-  assert.deepEqual(done.slice(2), [['configuration'], ['permission']]);
+  assert.deepEqual(done.slice(2), [['permission']]);
   assert.deepEqual(turnSpans(), []);
 });
 
@@ -380,8 +375,8 @@ it('SP-257 SP-253 an end that is found recorded already writes no span of the tu
       failed: { reason: 'deadline', foundEnded: true },
     },
     {
-      sameConfiguration: false,
-      failed: { reason: 'model_failure', foundEnded: true },
+      withdrawn: true,
+      failed: { reason: 'cancelled', foundEnded: true },
     },
   ];
   for (const given of cases) {

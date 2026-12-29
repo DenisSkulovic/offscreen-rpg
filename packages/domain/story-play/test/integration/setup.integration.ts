@@ -766,6 +766,31 @@ describe('the commands before the story begins', () => {
     granted(await undone.begin(1));
   });
 
+  it('SP-335 SP-370 a failed setup is tried again after the Story Prompt was changed and changed back', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 0);
+    await turnIntoSetup(storyId);
+    const attemptId = openingAttempt();
+    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
+    const { change } = beforeTheBeginning(owner, storyId);
+    granted(await change(1, OTHER));
+    granted(await change(2, PROMPT));
+
+    const retry = granted(
+      await h.play.retry(owner, {
+        storyId,
+        attemptId,
+        maximum: scriptedCap(),
+      }),
+    );
+    const end = await h.runAttempt(
+      retry.attemptId,
+      h.storyteller(settingUp({ 'keeper.md': 'Ada.' })),
+    );
+
+    assert.deepEqual(end, { state: 'published', setup: 1 });
+  });
+
   it('SP-367 keeping the setup closes the decision, and is not possible while another is being written', async () => {
     const { storyId, another, change, keep, begin } = await readyStory();
     await changesNothing(storyId, () => keep(1, 1), { setup: 1 });
