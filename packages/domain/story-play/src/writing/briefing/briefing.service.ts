@@ -21,7 +21,10 @@ export class BriefingService {
       keyof BriefingRepository
     >,
     private readonly texts: Pick<TextStoreService, 'readText'>,
-    private readonly library: Pick<LibraryService, 'readAtHand'>,
+    private readonly library: Pick<
+      LibraryService,
+      'readAtHand' | 'readEdition'
+    >,
     private readonly access: Pick<
       StoryAccessService,
       'inTransaction' | 'readConfiguration' | 'readConfigurationRevision'
@@ -54,9 +57,7 @@ export class BriefingService {
     }
     const capture = toolCaptureSchema.parse(step.capture);
     const edition =
-      kind === 'setup'
-        ? 0
-        : await this.records.findPassageEdition(storyId, step.base);
+      kind === 'setup' ? 0 : await this.library.readEdition(storyId, step.base);
     return {
       own: { collectionId: capture.libraryId, edition: edition ?? 0 },
       references: capture.references,
@@ -81,10 +82,12 @@ export class BriefingService {
     const limits = this.policy[kind][mode];
     const continuation =
       kind === 'continuation' ? await this.readContinuation(storyId) : null;
+    // SP-371: an opening goes on from passage 0, the current setup.
     const atHand =
-      continuation === null
+      kind === 'setup'
         ? []
-        : await this.library.readAtHand(storyId, continuation.number);
+        : await this.library.readAtHand(storyId, continuation?.number ?? 0);
+    const stage = await this.readStage(storyId, kind);
     const { instructions, userInput } = composeOrientation(
       {
         instructions: capture.storytellerPrompt ?? profile.body,
@@ -95,10 +98,19 @@ export class BriefingService {
         policy: limits,
         continuation,
         atHand,
-        ...(kind === 'setup' && { stage: 'setup' }),
+        ...(stage !== undefined && { stage }),
       }),
     );
     return { instructions, userInput, limits };
+  }
+
+  /** Which step without a continuation this is, if not the opening that writes documents too. */
+  private async readStage(storyId: string, kind: RunningAttempt['kind']) {
+    if (kind !== 'opening') {
+      return kind === 'setup' ? 'setup' : undefined;
+    }
+    const setup = await this.library.readEdition(storyId, 0);
+    return setup === undefined ? undefined : 'opening-after-setup';
   }
 
   /** The latest passage and the option the participant chose at it. */

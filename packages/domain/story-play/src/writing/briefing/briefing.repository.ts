@@ -22,20 +22,6 @@ export class BriefingRepository {
     return step;
   }
 
-  /** The Library edition a passage was published with. */
-  async findPassageEdition(
-    storyId: string,
-    number: number,
-  ): Promise<number | null | undefined> {
-    const [passage] = await this.db
-      .select({ edition: storyPassage.libraryEdition })
-      .from(storyPassage)
-      .where(
-        and(eq(storyPassage.storyId, storyId), eq(storyPassage.number, number)),
-      );
-    return passage?.edition;
-  }
-
   async findLatestPassage(storyId: string) {
     const [latest] = await this.db
       .select()
