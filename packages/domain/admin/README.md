@@ -14,7 +14,7 @@ Local-development administration: which staff member may see or change which acc
 
 ## Source map
 
-[Services](REQUIREMENTS.md#services) and [files](REQUIREMENTS.md#files) are listed in the requirement set. The allowance login is compared with [`admin-allowance-grants.sql`](../../../infra/development/admin-allowance-grants.sql), whose small grammar the package reads strictly.
+[Services](REQUIREMENTS.md#services) and [folders](REQUIREMENTS.md#folders) are listed in the requirement set. The allowance login is compared with [`admin-allowance-grants.sql`](../../../infra/development/admin-allowance-grants.sql), whose small grammar the package reads strictly.
 
 Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/host/local-admin/` and `apps/api/src/modules/admin/`. Setup and use: [local Admin access](../../../docs/guides/local-admin.md). Local setup and API startup both run the two login checks.
 

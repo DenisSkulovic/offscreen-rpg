@@ -151,7 +151,7 @@ Constrained by [secrets and credentials](../../docs/system/security-boundaries.m
 
 None: the unit is desired state for Helm and Helmfile, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
 

@@ -85,7 +85,7 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 
 None: the unit is a set of Dockerfiles; its few scripts serve the build and hold no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md).
 

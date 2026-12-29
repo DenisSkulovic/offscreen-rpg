@@ -199,27 +199,12 @@ The listeners need none either: they are state that a consumer's service holds.
 
 Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-60.
 
-## Files
+## Folders
 
 | Folder       | Holds                                                                    | May import from |
 | ------------ | ------------------------------------------------------------------------ | --------------- |
 | `./`         | The Redis connection and the memory cache of one process, and the entry  | `listeners/`    |
 | `listeners/` | Open listeners: what waits for each, its permission function and its end | none            |
-
-| File                                | Its job                                                                                                                                                      | Must not hold                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `index.ts`                          | The `.` entry: the names of CA-23 and their types                                                                                                            | Behavior (the files beside it)                                      |
-| `redis-config.rules.ts`             | `findRedisConfig`: whether the setting names an acceptable Redis (CA-1, CA-2, CA-4)                                                                          | Connecting (`command.client.ts`)                                    |
-| `command.client.ts`                 | `CommandClient`: the SDK client with the fail-fast policy values, the end of a silent connection (CA-47) and `RedisClient`                                   | Anything of the subscriber connection (`subscriber.client.ts`)      |
-| `command.module.ts`                 | `createRedisClient` (CA-5)                                                                                                                                   | Client behavior (`command.client.ts`)                               |
-| `connection-report.state.ts`        | `ConnectionReport`: follows one connection: whether it is in an outage, its cause, and the two calls of `report` (CA-9, CA-28, CA-59, CA-60)                 | What a host writes about it (the consumer)                          |
-| `subscriber.client.ts`              | `SubscriberClient`: the one publish-and-subscribe connection, its listeners, their return and release                                                        | The command policy (`command.client.ts`)                            |
-| `subscriber.module.ts`              | `createSubscriber` (CA-10)                                                                                                                                   | Listener behavior (`subscriber.client.ts`)                          |
-| `memory-cache.service.ts`           | `MemoryCacheService`: find, keep, the size of a value, its lifetime and the counts                                                                           | Creating its instruments' provider (`@offscreen/observability`)     |
-| `memory-cache.module.ts`            | `createMemoryCache` (CA-36)                                                                                                                                  | Behavior (`memory-cache.service.ts`)                                |
-| `subscriber.types.ts`               | `RedisSubscriber`, `SubscriberListener`, `PatternListener`                                                                                                   | Behavior (`subscriber.client.ts`)                                   |
-| `listeners/live-listeners.state.ts` | `LiveListeners`: a consumer's open listeners by topic, their number for a holder and topic, and a notice to those of a topic or to all (CA-50, CA-51, CA-57) | A limit on how many may be open, or who may open one (the consumer) |
-| `listeners/live-listener.state.ts`  | `LiveListener`: one listener's waiting notices up to its bound, its asking of the permission function and its end (CA-52 to CA-56)                           | What permits it (the consumer)                                      |
 
 ## Owned data
 

@@ -13,7 +13,7 @@ Orders one paid image from a supplier and brings the job to its end, under the d
 
 ## Source map
 
-The services and every file are listed in [Services](REQUIREMENTS.md#services) and [Files](REQUIREMENTS.md#files). Start reading at `imageJobWorkflow` in `src/worker/image-job.workflow.ts`. The specification tests in real PostgreSQL with a scripted supplier are in `test/integration/`.
+The services and the folders are listed in [Services](REQUIREMENTS.md#services) and [Folders](REQUIREMENTS.md#folders). Start reading at `imageJobWorkflow` in `src/worker/image-job.workflow.ts`. The specification tests in real PostgreSQL with a scripted supplier are in `test/integration/`.
 
 ## Refuses
 

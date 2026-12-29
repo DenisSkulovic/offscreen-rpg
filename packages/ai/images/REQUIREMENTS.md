@@ -223,9 +223,9 @@ Images is one service ([what this section is](../../../.agents/rules/service-str
 
 Whole package: PIX-1, PIX-16, PIX-17, PIX-19 to PIX-22, PIX-27, PIX-28, PIX-57 and PIX-58.
 
-## Files
+## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
 | Folder       | Holds                                                                           | May import from                   |
 | ------------ | ------------------------------------------------------------------------------- | --------------------------------- |
@@ -233,25 +233,6 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `image-job/` | One image job: its service, its contract and the provider-independent decisions | none                              |
 | `fal/`       | The live provider                                                               | `image-job/`                      |
 | `scripted/`  | The provider that reaches no network                                            | `image-job/`                      |
-
-| File                                   | Its job                                                                                                                         | Must not hold                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `index.ts`                             | The public surface (PIX-17), with the factory's signature                                                                       | Choosing or constructing a generator, which is `images.module.ts`                                   |
-| `images.module.ts`                     | `createImageGenerator`: checks the configuration's kind and connects the service to that kind's client (PIX-1, PIX-2)           | What a valid credential, model or price is: `fal/fal-job.rules.ts` and `image-job/request.rules.ts` |
-| `image-job/image-generator.service.ts` | `ImageGeneratorService`: the caller's permit, the abort signal and the request id are checked before any client call            | Anything one provider does or answers, which is its client                                          |
-| `image-job/image-generator.types.ts`   | The configuration, the outcomes, the `ImageGenerator` interface and the port a provider client implements                       | What one HTTP request gave, which is `fal/http.types.ts`                                            |
-| `image-job/request.rules.ts`           | The bounds, the exact request bytes, the quote and the shapes of a model id and a request id                                    | Checks of a returned image, which are `image-job/image-format.rules.ts`                             |
-| `image-job/image-format.rules.ts`      | Whether bytes are the expected image: type, signature, dimensions and digest (PIX-14)                                           | What a download's HTTP status means, which is `fal/fal-media.rules.ts`                              |
-| `fal/fal-image.client.ts`              | `FalImageClient`: fal's queue, Platform, storage token and media requests, their headers and body bounds                        | Reading an answer, which is the three `fal/*.rules.ts` files                                        |
-| `fal/single-send.client.ts`            | `SingleSendClient`: one physical request with no redirect, the call deadline and a bounded body (PIX-7, PIX-21, PIX-22, PIX-36) | Any fal address or header, which is `fal/fal-image.client.ts`                                       |
-| `fal/http.types.ts`                    | One request and what it gave                                                                                                    | Job outcomes, which are `image-job/image-generator.types.ts`                                        |
-| `fal/http-body.mapper.ts`              | Response bytes as JSON, and whether that is a record                                                                            | What a field means, which is the `fal/*.rules.ts` file of that answer                               |
-| `fal/fal-job.rules.ts`                 | The live configuration check, and what submit, status and result answers mean, with their charge evidence                       | Cancel and dispose answers, which are `fal/fal-cleanup.rules.ts`                                    |
-| `fal/fal-cleanup.rules.ts`             | What cancel and dispose answers mean (PIX-50, PIX-51)                                                                           | Submit, status and result answers, which are `fal/fal-job.rules.ts`                                 |
-| `fal/fal-media.rules.ts`               | Which media URL is trusted, and what the token and download answers mean (PIX-13)                                               | Validating the image's bytes, which is `image-job/image-format.rules.ts`                            |
-| `scripted/scripted-image.client.ts`    | `ScriptedImageClient`: the port answered from the script, with a clock and a generated image (PIX-15, PIX-54)                   | The answer at each step, which is `scripted/scripted-job.rules.ts`                                  |
-| `scripted/scripted-job.rules.ts`       | The scripted request id and what a scripted job answers at each step                                                            | Permit or request-id checks, which are the service's                                                |
-| `scripted/scripted-png.mapper.ts`      | A grey PNG of a given size                                                                                                      | Validating it, which is `image-job/image-format.rules.ts`                                           |
 
 ## Owned data
 

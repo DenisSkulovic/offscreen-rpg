@@ -90,7 +90,7 @@ Both commands end with status 1 when the computer is not ready, and with status 
 
 None: the unit is three short scripts that a person runs, with no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#files).
 

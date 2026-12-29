@@ -104,14 +104,14 @@ describe('Entry', () => {
     );
   });
 
-  test('AH-1 the service structure section names the file list each requirement set holds, and its rule defines it', () => {
+  test('AH-1 the service structure section names the folder list each requirement set holds, and its rule defines it', () => {
     assert.match(
       sectionOf('## Service structure') ?? '',
-      /requirement set[^.]* every file/,
+      /requirement set[^.]* every folder/,
     );
     assert.match(
       source('.agents/rules/service-structure.md'),
-      /^## The file list$/m,
+      /^## The folder list$/m,
     );
   });
 

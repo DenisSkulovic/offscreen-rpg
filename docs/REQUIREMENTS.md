@@ -228,7 +228,7 @@ Participants and operators are users of one product, and their pages share the t
 
 None: the unit is text, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the routers list the pages (DOC-5).
 

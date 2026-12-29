@@ -114,9 +114,9 @@ Content Packages is one service ([what this section is](../../../.agents/rules/s
 
 Whole package: CPK-1, CPK-10, CPK-13, CPK-15, CPK-16, CPK-18, CPK-19, CPK-27 to CPK-30 and CPK-32.
 
-## Files
+## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
 | Folder               | Holds                                                                     | May import from                                       |
 | -------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -125,26 +125,6 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `descriptors/`       | The field shapes every descriptor of a release shares                     | none                                                  |
 | `starter-templates/` | The template catalogue and the digest of a template                       | `descriptors/`                                        |
 | `starter-release/`   | A release as a whole: its inventory, what it offers and why it is refused | `descriptors/`, `starter-templates/`, `source-files/` |
-
-| File                                             | Its job                                                                           | Must not hold                                                                            |
-| ------------------------------------------------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `index.ts`                                       | The package's public surface                                                      | Wiring, which is `content-packages.module.ts`                                            |
-| `content-packages.module.ts`                     | Creates the starter release service and its file client                           | Reading steps, which are `starter-release/starter-release.service.ts`                    |
-| `source-files/source-file.client.ts`             | Reads one regular file under a root, without following links, within a byte bound | What a release's files are called, which is `starter-release/starter-release.service.ts` |
-| `source-files/source-path.rules.ts`              | Which logical paths are acceptable and within the root                            | File system calls, which are `source-files/source-file.client.ts`                        |
-| `descriptors/descriptor.schema.ts`               | Key, version and digest shapes                                                    | Whole descriptor shapes, which are the inventory and catalogue schemas                   |
-| `descriptors/descriptor.rules.ts`                | The bounded human text a descriptor may hold                                      | Shapes that take no bound, which are `descriptors/descriptor.schema.ts`                  |
-| `starter-templates/template-catalogue.schema.ts` | The shape of `templates.json`                                                     | Body checks, which are `starter-templates/template.rules.ts`                             |
-| `starter-templates/template.rules.ts`            | A template's body checks, its digest and its prepared value                       | Whether the inventory accepts it, which is `starter-release/inventory.rules.ts`          |
-| `starter-release/starter-release.service.ts`     | `StarterReleaseService`: one read of a tree, all or nothing                       | Refusal decisions, which are `starter-release/inventory.rules.ts`                        |
-| `starter-release/starter-release.state.ts`       | One read release, frozen, answering its listing and templates                     | Reading files, which is `starter-release/starter-release.service.ts`                     |
-| `starter-release/starter-release.types.ts`       | The shapes a release hands its consumer                                           | The prepared template, which is `starter-templates/template.rules.ts`                    |
-| `starter-release/starter-release.errors.ts`      | `StarterReleaseError` and its codes                                               | When each is thrown, which is `starter-release/inventory.rules.ts`                       |
-| `starter-release/release-document.mapper.ts`     | Descriptor bytes to a JSON value                                                  | Shape validation, which is the schemas                                                   |
-| `starter-release/inventory.schema.ts`            | The shape of `releases.json` and its unique identities                            | Matching items to entries, which is `starter-release/inventory.rules.ts`                 |
-| `starter-release/inventory-identity.rules.ts`    | The one spelling of an item's `(kind, key, version)`                              | Digest comparison, which is `starter-release/inventory.rules.ts`                         |
-| `starter-release/inventory.rules.ts`             | Which read items the inventory accepts and lists                                  | Comparing two inventories, which is `starter-release/history.rules.ts`                   |
-| `starter-release/history.rules.ts`               | Whether an inventory keeps every earlier entry and digest                         | Running git, which is `scripts/verify-history.ts`                                        |
 
 ## Owned data
 

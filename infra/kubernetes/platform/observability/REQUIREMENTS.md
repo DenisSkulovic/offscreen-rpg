@@ -66,7 +66,7 @@ None: a program that cannot send loses only that signal ([Observability](../../.
 
 None: the unit is the configuration of an upstream Collector, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
 

@@ -140,27 +140,16 @@ A browser reconnects a dropped `EventSource` itself. It gives up for good when t
 
 ## Services
 
-None: a web package has no server-side services; its parts are the [files](#files).
+None: a web package has no server-side services; its parts are the [folders](#folders).
 
-## Files
+## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
 | Folder    | Holds                                               | May import from |
 | --------- | --------------------------------------------------- | --------------- |
 | `./`      | The browser entry, the client and the plain modules | none            |
 | `server/` | The server-only entry                               | `./`            |
-
-| File              | Its job                                                                                                                                                                                   | Must not hold                                                                                                |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `index.ts`        | The browser entry: exports exactly the root names (WH-24)                                                                                                                                 | Anything but exports; a server-only module                                                                   |
-| `json-client.ts`  | The one request: what it sends, its deadline and its end, the bounded body, and the failure of a call that stopped (WH-2 to WH-4, WH-6, WH-8, WH-14 to WH-19, WH-22, WH-32, WH-33, WH-37) | React, a query client or a domain package; what may be sent (`input.ts`); what an answer means (`answer.ts`) |
-| `answer.ts`       | What an answer that arrived whole means: the accepted body, or the error it is reported as (WH-10 to WH-13)                                                                               | Reading the response or the deadline (`json-client.ts`)                                                      |
-| `api-error.ts`    | The error of a failed call, and which failures are owner refusals, transient or worth one more try (WH-20, WH-23, WH-27, WH-28)                                                           | Which code a failure gets (`answer.ts`, `json-client.ts`)                                                    |
-| `input.ts`        | Which path, server origin and header value may be sent, and the `TypeError` for what may not (WH-1, WH-5, WH-7)                                                                           | Which headers a call carries (`json-client.ts`)                                                              |
-| `event-stream.ts` | One event stream kept open: the connection, when a given-up one is opened again and when no more (WH-29 to WH-31, WH-34 to WH-36, WH-38)                                                  | What an event means or what is read again (the calling package)                                              |
-| `wire.ts`         | `problemSchema`, the one schema of the API's error body (WH-26)                                                                                                                           | The check that its status is the HTTP status (`answer.ts`)                                                   |
-| `server/index.ts` | The `server` entry, `server-only`: exports exactly the server names (WH-6, WH-21, WH-24)                                                                                                  | A request of its own (`json-client.ts`)                                                                      |
 
 ## Owned data
 

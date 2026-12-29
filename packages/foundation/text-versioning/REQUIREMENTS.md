@@ -212,9 +212,9 @@ What this section is: [service list](../../../.agents/rules/service-structure.md
 | `TextEncodingService` | Compressing a text, making a delta against another, decoding and verifying a chain, within the memory permit | TV-1 to TV-3, TV-5 to TV-10, TV-13 to TV-15, TV-21, TV-23, TV-49, TV-51, TV-52, TV-80                               | none                  | Storing anything          |
 | `TextStoreService`    | Storing, reading and erasing the texts of one scope                                                          | TV-28 to TV-35, TV-42, TV-55, TV-58, TV-60 to TV-66, TV-68 to TV-71, TV-76 to TV-79, TV-81 to TV-83, TV-86 to TV-90 | `TextEncodingService` | Locking the scope (TV-27) |
 
-## Files
+## Folders
 
-What this section is: [file list](../../../.agents/rules/service-structure.md#the-file-list).
+What this section is: [folder list](../../../.agents/rules/service-structure.md#the-folder-list).
 
 | Folder      | Holds                                                                 | May import from   |
 | ----------- | --------------------------------------------------------------------- | ----------------- |
@@ -222,27 +222,6 @@ What this section is: [file list](../../../.agents/rules/service-structure.md#th
 | `public/`   | The entry that has no folder of its own                               | `store/`          |
 | `encoding/` | Frames: digest, compression, decoding, chain policy, the permit       | none              |
 | `store/`    | Stored texts in PostgreSQL, built on the root codec, and their wiring | `./`, `encoding/` |
-
-| File                                | Its job                                                                                             | Must not hold                                                                         |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `index.ts`                          | The root export (TV-25)                                                                             | Anything that loads a database module, which is `public/store.index.ts`               |
-| `public/store.index.ts`             | The `./store` export (TV-43)                                                                        | Wiring, which is `store/text-store.module.ts`                                         |
-| `text-encoding.module.ts`           | `createTextEncoding`, and the one encoding service, so one permit limiter, of the process (TV-54)   | The store's wiring, which is `store/text-store.module.ts`: the root loads no database |
-| `encoding/text-encoding.service.ts` | `TextEncodingService`: the zstd calls, chain replay and the permit queue                            | Which frames are metered or acceptable, which are the rules files                     |
-| `encoding/content.rules.ts`         | Whether a text is valid, its UTF-8 length and its digest (TV-4, TV-5)                               | Compression settings, which are `encoding/compression.rules.ts`                       |
-| `encoding/compression.rules.ts`     | The zstd settings of a full frame, a delta and a decode (TV-21)                                     | The zstd calls, which are the service                                                 |
-| `encoding/frame.rules.ts`           | Whether a stored frame can be decompressed, and whether a reconstruction is metered (TV-10, TV-52)  | Delta admissibility, which is `encoding/chain-policy.rules.ts`                        |
-| `encoding/chain-policy.rules.ts`    | `CHAIN_POLICY`, `deltaAllowed` and `acceptDelta` (TV-11, TV-12)                                     | Which base a text has, which the consumer decides                                     |
-| `encoding/frame.types.ts`           | The frame, the text limit and the admission limits                                                  | The chain policy, which is `encoding/chain-policy.rules.ts`                           |
-| `encoding/encoding.errors.ts`       | `CorruptContentError` and `CodecBusyError`                                                          | When they are thrown, which is the service and `encoding/frame.rules.ts`              |
-| `store/text-store.service.ts`       | `TextStoreService`: preparing, storing, reading and erasing texts                                   | SQL, which is `store/stored-text.repository.ts`                                       |
-| `store/stored-text.repository.ts`   | Every statement on the two tables, the recursive chain read included                                | Whether a delta is kept or a chain is readable, which is `store/chain.rules.ts`       |
-| `store/chain.rules.ts`              | Whether a prepared delta is kept, and what a chain's rows say before decoding (TV-61, TV-31)        | Decoding, which is `store/text-store.service.ts`                                      |
-| `store/stored-row.mapper.ts`        | Prepared texts to rows, and result rows to base facts and chains                                    | The decision which row to write, which is the service                                 |
-| `store/read-memo.state.ts`          | The decoded texts one `readTexts` call keeps, within its byte bound (TV-76)                         | Reading or decoding, which is the service                                             |
-| `store/store.types.ts`              | The shapes the store's operations take, read and give, and the longest chain a read follows (TV-42) | Table declarations, which are `store/stored-text.table.ts`                            |
-| `store/text-store.module.ts`        | `createTextStore`                                                                                   | The encoding's instance, which is `text-encoding.module.ts`                           |
-| `store/stored-text.table.ts`        | The two tables, also the `./db` export (TV-44)                                                      | Grants and triggers, which are in the migrations (`tools/db-migrations`)              |
 
 ## Owned data
 

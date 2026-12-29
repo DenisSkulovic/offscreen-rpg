@@ -21,7 +21,7 @@ const SECTIONS = [
   'Interface',
   'Required behavior',
   'Services',
-  'Files',
+  'Folders',
   'Owned data',
   'Invariants',
   'Bounds',

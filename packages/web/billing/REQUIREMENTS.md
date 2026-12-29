@@ -121,9 +121,9 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 
 None: the package has no server-side logic beyond the one read of `server/billing-loader.ts`.
 
-## Files
+## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
 | Folder        | Holds                                                | May import from     |
 | ------------- | ---------------------------------------------------- | ------------------- |
@@ -132,22 +132,6 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `hooks/`      | The page's commands                                  | `./`                |
 | `server/`     | The server-only read the membership route does first | `./`                |
 | `./`          | The public entry and the plain modules               | `screens/`          |
-
-| File                                | Its job                                                                                                                                                                   | Must not hold                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `index.ts`                          | The root entry: exports exactly `BillingScreen` and `readBillingAddress` (BLW-6).                                                                                         | Anything but exports                                                     |
-| `address.ts`                        | What the page's address says: whether the person comes back from the payment pages (BLW-32, BLW-33).                                                                      | What the page does then (`hooks/use-refresh-on-return.ts`)               |
-| `queries.ts`                        | The membership read with its key, and the requests of the three commands (BLW-4, BLW-5, BLW-8, BLW-9).                                                                    | When a command is sent and what follows (`hooks/`)                       |
-| `refusals.ts`                       | What is said when Subscribe or Manage membership fails, and which failed read means that payments are not set up (BLW-15, BLW-22, BLW-23).                                | What the page does after a failure (`hooks/use-membership-action.ts`)    |
-| `wire.ts`                           | The schema of the address that Checkout and the Portal answer (BLW-18).                                                                                                   | The membership view's schema (`@offscreen/billing/schemas`)              |
-| `components/membership-details.tsx` | The membership once it is read: the test-mode notice, the confirmation after a return and what may be shown until then (BLW-5, BLW-14, BLW-28 to BLW-30).                 | The sentence for a membership state (`components/membership-status.tsx`) |
-| `components/membership-status.tsx`  | The one sentence that says where the membership stands (BLW-2, BLW-10, BLW-11).                                                                                           | Which actions the view offers (`components/membership-actions.tsx`)      |
-| `components/membership-actions.tsx` | What can be pressed: Subscribe or Manage membership as one control, what is said before Subscribe, and the way to the invoices (BLW-12, BLW-13, BLW-20, BLW-35, BLW-36).  | The request (`hooks/use-membership-action.ts`)                           |
-| `hooks/use-membership-action.ts`    | The command of the buttons: one at a time, leaving for the address, reading again after a failure, and reloading a page that comes back (BLW-17, BLW-19, BLW-21, BLW-24). | The wording of a refused action (`refusals.ts`)                          |
-| `hooks/use-refresh-on-return.ts`    | The one confirmation after a return, whose answer replaces the membership read before; an unconfirmed one counts as none (BLW-5, BLW-27, BLW-29).                         | Subscribe or Manage membership (`hooks/use-membership-action.ts`)        |
-| `screens/billing-screen.tsx`        | The membership page: loading, unavailable, failed, or the membership (BLW-3, BLW-15, BLW-16).                                                                             | What is shown of a membership (`components/membership-details.tsx`)      |
-| `server/billing-loader.ts`          | `loadBilling`: the server-only read that fills the first render (BLW-1, BLW-7).                                                                                           | What the page says after a failed read (`screens/billing-screen.tsx`)    |
-| `server/index.ts`                   | The `server` entry: exports exactly `loadBilling` (BLW-6).                                                                                                                | Anything but exports                                                     |
 
 ## Owned data
 

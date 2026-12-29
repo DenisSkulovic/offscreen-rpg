@@ -23,7 +23,7 @@ readBilling ─► projection only
 
 ## Source map
 
-The files, what each is for and which folder may import which are in [the requirements](REQUIREMENTS.md#files). The entries are `@offscreen/billing`, `@offscreen/billing/db` (the migration registry imports the tables), `@offscreen/billing/schemas` (browser-safe) and `pnpm --filter @offscreen/billing reconcile`.
+The folders, what each is for and which may import which are in [the requirements](REQUIREMENTS.md#folders). The entries are `@offscreen/billing`, `@offscreen/billing/db` (the migration registry imports the tables), `@offscreen/billing/schemas` (browser-safe) and `pnpm --filter @offscreen/billing reconcile`.
 
 Migration: `0025_billing` in [`tools/db-migrations`](../../../tools/db-migrations/README.md). Consumers: the API's `BillingModule` ([API-75 to API-77](../../../apps/api/REQUIREMENTS.md)) and [`@offscreen/billing-web`](../../web/billing/README.md).
 

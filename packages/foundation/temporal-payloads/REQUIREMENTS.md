@@ -126,27 +126,13 @@ The options are the parameter type of `createDataConverter` in [`src/data-conver
 
 None: the package only plugs into Temporal's client and worker, with no operation of its own to orchestrate.
 
-## Files
+## Folders
 
 Paths are relative to `src/`.
 
 | Folder | Holds                                         | May import from |
 | ------ | --------------------------------------------- | --------------- |
 | `./`   | The one data converter and what it is made of | none            |
-
-| File                         | Its job                                                                                                                               | Must not hold                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `index.ts`                   | The package's public names (TP-24)                                                                                                    | Behavior: the files beside it                                                       |
-| `data-converter.module.ts`   | `createDataConverter` in codec order, and `failureConverterPath` (TP-15)                                                              | Any encoding: the codecs                                                            |
-| `failure-converter.entry.ts` | The failure converter Temporal loads by path into the Worker and the workflow sandbox (TP-8, TP-9)                                    | Any Node import, which the sandbox refuses                                          |
-| `encryption.codec.ts`        | `EncryptionCodec`: encrypt and decrypt under the key ring (TP-4 to TP-7, TP-18, TP-26, TP-28)                                         | Object storage: `claim-check.codec.ts`                                              |
-| `claim-check.codec.ts`       | `ClaimCheckCodec`: move a large payload to object storage and read it back (TP-10 to TP-14, TP-16, TP-19, TP-31, TP-32, TP-36, TP-37) | Encrypting: `encryption.codec.ts`; checking a reference: `claim-reference.rules.ts` |
-| `claim-reference.rules.ts`   | Whether stored reference bytes are a valid claim (TP-31)                                                                              | Reading the object: `claim-check.codec.ts`                                          |
-| `key-ring.rules.ts`          | `KeyRing` and `readKeyRing`: which keys are acceptable and which one an id names (TP-1 to TP-3, TP-28)                                | The shape of the variable: `key-ring.schema.ts`                                     |
-| `key-ring.schema.ts`         | The format of `PAYLOAD_CODEC_KEYS` and `PayloadKey`                                                                                   | Checking ids, lengths and duplicates: `key-ring.rules.ts`                           |
-| `payload.mapper.ts`          | A payload to and from its protobuf bytes and metadata text                                                                            | Labels: `payload.types.ts`                                                          |
-| `payload.types.ts`           | The metadata key, the claim threshold and the claim check's options                                                                   | Behavior: the codecs                                                                |
-| `payload.errors.ts`          | `PayloadDecodeError` and `PayloadTooLargeError` (TP-6, TP-14)                                                                         | When to throw them: the codecs and rules                                            |
 
 ## Owned data
 

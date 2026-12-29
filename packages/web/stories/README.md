@@ -13,7 +13,7 @@ Browser screens for a participant's stories: the stories home, the story list, n
 
 ## Where to start
 
-Every file and its job: [files](REQUIREMENTS.md#files). Start with `src/screens/new-story-screen.tsx` and `src/hooks/use-start.ts`, which send a start.
+Every folder and its job: [folders](REQUIREMENTS.md#folders). Start with `src/screens/new-story-screen.tsx` and `src/hooks/use-start.ts`, which send a start.
 
 ## Development
 

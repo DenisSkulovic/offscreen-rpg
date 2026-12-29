@@ -82,7 +82,7 @@ The values and their defaults are in [`environments/defaults.yaml`](../../enviro
 
 None: the unit is the values of upstream charts and a small chart, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
 

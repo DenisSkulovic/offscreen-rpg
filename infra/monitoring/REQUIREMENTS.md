@@ -194,7 +194,7 @@ These hold for every command that asks Docker, the cluster or its control groups
 
 None: the unit holds a recorder in Python, a shell installer and a few functions that commands import; it has no server-side logic of the product.
 
-## Files
+## Folders
 
 None: the unit has no `src/`; the [README](README.md) says what each file is for.
 

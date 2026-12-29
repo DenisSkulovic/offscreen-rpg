@@ -13,7 +13,7 @@ Browser screens for reading and continuing a story: the current passage and its 
 
 ## Where to start
 
-The [file list](REQUIREMENTS.md#files) names every file and its job.
+The [folder list](REQUIREMENTS.md#folders) names every folder and its job.
 
 ## Component jobs
 

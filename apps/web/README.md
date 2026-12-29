@@ -28,7 +28,7 @@ Routes, the screen each one mounts and the product page it realizes:
 | `/healthz/live`, `/healthz/ready`                      | the probes (`app/healthz/`)                                      |                                                                                                        |
 
 - `app/(authenticated)/` and `app/(control)/`: the private pages. Each calls `requireUser()` itself and wraps its screen in `PageIdentity`; there is no layout- or proxy-level gate.
-- `src/`: the host's own code, file by file in the [file list](REQUIREMENTS.md#files).
+- `src/`: the host's own code, folder by folder in the [folder list](REQUIREMENTS.md#folders).
 - `app/globals.css`, `postcss.config.mjs`: the single Tailwind entry. It imports `@offscreen/design-system/theme.css` and registers each activated app directory and workspace package with an explicit `@source`. `next.config.ts` `transpilePackages` and the `apps/web` dependencies name those same packages: JIT workspace source, no build step, no second compiler.
 - `next.config.ts`: the security headers on every non-`/api` path, and under `next dev` only the `/api/:path*` rewrite to the loopback HTTPS API.
 - `instrumentation.ts`, `instrumentation-node.ts`: process startup (the Node-only part in its own module): refuses invalid configuration, exits on an unhandled failure, bounds shutdown, enrolls in telemetry as `game-web`, with Next's spans reduced to an attribute allowlist and the proxy's span left out.

@@ -6,7 +6,7 @@ Shared application observability for Node processes: a Pino logger, one OpenTele
 
 ## Source map
 
-The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files), with the folder each export of the package comes from.
+The folders under `src/`, and what each is for, are listed in [Folders](REQUIREMENTS.md#folders), with the folder each export of the package comes from.
 
 ## Using it
 

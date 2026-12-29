@@ -46,7 +46,7 @@ type Repository = Readonly<{
 }>;
 
 /**
- * Packages and apps with a set but no `## Files` section, or with service files but no
+ * Packages and apps with a set but no `## Folders` section, or with service files but no
  * `## Services` section. Named, not blocking; against a target, a removed section is refused.
  */
 export function missingSections({
@@ -61,7 +61,7 @@ export function missingSections({
       continue;
     }
     const has = units.get(unit) ?? new Set();
-    for (const heading of ['Files', 'Services']) {
+    for (const heading of ['Folders', 'Services']) {
       if (sectionRows(file, heading)) {
         has.add(heading);
       }
@@ -77,8 +77,8 @@ export function missingSections({
         path.endsWith('.service.ts'),
     );
   return [...units].flatMap(([unit, has]) =>
-    ['Files', 'Services']
-      .filter((h) => !has.has(h) && (h === 'Files' || hasServices(unit)))
+    ['Folders', 'Services']
+      .filter((h) => !has.has(h) && (h === 'Folders' || hasServices(unit)))
       .map((h) => ({
         unit,
         text: `${unit} has a set and no \`## ${h}\` section`,

@@ -65,23 +65,13 @@ One service ([what this section is](../../.agents/rules/service-structure.md#the
 | -------------- | -------------------------------------------------------------- | ---------------------------- | -------- | ------------------------------------------- |
 | `ScopeService` | Compares the checked-out revision with its base and names jobs | CIS-1 to CIS-5, CIS-7, CIS-8 | none     | What a suite reads (the `turbo.json` files) |
 
-## Files
+## Folders
 
-Paths are relative to `src/` ([what this section is](../../.agents/rules/service-structure.md#the-file-list)).
+Paths are relative to `src/` ([what this section is](../../.agents/rules/service-structure.md#the-folder-list)).
 
 | Folder | Holds                               | May import from |
 | ------ | ----------------------------------- | --------------- |
 | `./`   | The command, its service and wiring | none            |
-
-| File                   | Its job                                                                                   | Must not hold                               |
-| ---------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `cli.ts`               | The process entry: hands the argument to the service and prints the answer (CIS-6, CIS-9) | A decision (`scope.service.ts`)             |
-| `scope.module.ts`      | Creates the service with its clients                                                      | The order of its steps (`scope.service.ts`) |
-| `scope.service.ts`     | `ScopeService`: reads the revision and its base, and falls back to every suite            | Which job a suite has (`scope.rules.ts`)    |
-| `scope.rules.ts`       | The suites and their jobs, what is reached, and which files decide it                     | Starting a program (`turbo.client.ts`)      |
-| `turbo-plan.schema.ts` | The part of Turbo's plan that is read                                                     | Which tasks are suites (`scope.rules.ts`)   |
-| `turbo.client.ts`      | Asks Turbo for its plan (CIS-7, CIS-8)                                                    | Reading Git (`git.client.ts`)               |
-| `git.client.ts`        | Names the changed files, and checks out the base                                          | Judging a file (`scope.rules.ts`)           |
 
 ## Owned data
 

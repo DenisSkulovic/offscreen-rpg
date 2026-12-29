@@ -17,3 +17,20 @@ A server workspace's `vitest.config.ts` is one line, `export { default } from '@
 A test that starts a program takes its port from `freePort` of `@offscreen/config/free-port` ([vitest/free-port.ts](vitest/free-port.ts), CFG-52), which keeps it from other tests until the program listens.
 
 This package has no build step of its own; its unit tests check the presets and entries, and its integration tests the commands, which start compilers and test runners. The [code-quality standard](../../../.agents/rules/code-quality.md) and [coding-agent harness](../../../.agents/HARNESS.md) distinguish coding rules from compile-time enforcement.
+
+## Files
+
+- `typescript/base.json`: the compiler baseline (CFG-1); not a module setting.
+- `typescript/node.json`, `typescript/web.json`, `typescript/scripts.json`: one preset each (CFG-2 to CFG-4, CFG-24); no loosened baseline setting.
+- `bin/tsc-build.ts`: the build command (CFG-6 to CFG-9); no compiler setting.
+- `bin/lint-deps.ts`: the dependency rules command (CFG-10, CFG-11, CFG-25, CFG-26, CFG-49, CFG-51); no rule of its own.
+- `bin/unit-test-vitest.ts`: the Vitest command (CFG-15, CFG-23, CFG-34 to CFG-36, CFG-46, CFG-47); no time of its own.
+- `unit-test/limit.ts`: the one limit and the report of cases over it (CFG-13, CFG-29); no runner.
+- `unit-test/vitest-reporter.ts`: measures cases (CFG-28) and gives every project the guard, what its files share and their order (CFG-12, CFG-16, CFG-45, CFG-46, CFG-48, CFG-50); not the limit.
+- `unit-test/vitest-file-order.ts`: puts files of one environment together (CFG-48); no order inside a group.
+- `unit-test/vitest-file-end.ts`: clears what a file leaves in its process (CFG-45); no hook for cases.
+- `unit-test/guard.ts`: refuses real effects in a unit test (CFG-16, CFG-37 to CFG-39); no stub.
+- `unit-test/case-end.ts`: `atCaseEnd` (CFG-21, CFG-22); no check of its own.
+- `vitest/server.ts`: the server configuration (CFG-18 to CFG-20, CFG-23, CFG-44, CFG-46); no workspace's need.
+- `vitest/free-port.ts`: `freePort` (CFG-52); no program is started here.
+- `vitest/setup.ts`: hands Vitest's hooks to `atCaseEnd` (CFG-21, CFG-22) and gives the real timers back (CFG-44); nothing else.

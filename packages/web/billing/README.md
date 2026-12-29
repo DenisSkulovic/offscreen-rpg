@@ -6,7 +6,7 @@ The membership screen for `/account/billing`: shows a person's own membership fr
 
 ## Source map
 
-[Files](REQUIREMENTS.md#files).
+[Folders](REQUIREMENTS.md#folders).
 
 ## Development
 

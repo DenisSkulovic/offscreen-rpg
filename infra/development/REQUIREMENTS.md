@@ -243,7 +243,7 @@ These commands use the login that may change the structure, which on a developer
 
 None: the unit is Compose definitions, a launcher and short commands that a person runs, with no server-side logic of its own.
 
-## Files
+## Folders
 
 None: the unit has no `src/`; its [README](README.md#files) says what each file is for.
 

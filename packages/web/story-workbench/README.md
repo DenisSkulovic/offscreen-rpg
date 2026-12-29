@@ -13,7 +13,7 @@ The Storyteller's workspace for a story, for designated developers: a full scree
 
 ## Where to start
 
-The files and the job of each are listed in [REQUIREMENTS.md](REQUIREMENTS.md#files).
+The folders and the job of each are listed in [REQUIREMENTS.md](REQUIREMENTS.md#folders).
 
 ## Development
 

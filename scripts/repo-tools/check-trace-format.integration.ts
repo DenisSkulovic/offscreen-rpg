@@ -66,7 +66,7 @@ ${NOTHING}
 
 ${NOTHING}
 
-## Files
+## Folders
 
 ${NOTHING}
 

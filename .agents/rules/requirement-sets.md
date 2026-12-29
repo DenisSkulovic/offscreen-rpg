@@ -1,6 +1,6 @@
 # Requirement sets | one format for the specification of every unit
 
-**Owns:** the format of a unit's `REQUIREMENTS.md`: its opening, its sections and their order, the form of each entry, and how a statement is written. **Does not own:** the authority of requirements ([requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact)), what a requirement is and where one comes from ([documentation](documentation.md#requirement-sets)), the service and file lists ([service structure](service-structure.md#the-service-list)), or the procedure of writing a set ([component requirements skill](../skills/component-requirements/SKILL.md)).
+**Owns:** the format of a unit's `REQUIREMENTS.md`: its opening, its sections and their order, the form of each entry, and how a statement is written. **Does not own:** the authority of requirements ([requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact)), what a requirement is and where one comes from ([documentation](documentation.md#requirement-sets)), the service and folder lists ([service structure](service-structure.md#the-service-list)), or the procedure of writing a set ([component requirements skill](../skills/component-requirements/SKILL.md)).
 
 A unit is a package, an app, a tool, an infrastructure unit, or one of the trees `docs/` and `.agents/`. Its requirement set is its drawing ([engineering precision](engineering-precision.md)): whoever has read one can find anything in another, and sees at once what is missing. A drawing also says what each part is for: **a requirement without a reason is not a requirement yet.**
 
@@ -24,7 +24,7 @@ Every set has all of these headings, in this order, and no other heading of the 
 | Interface         | What does a consumer get, which errors can it receive, which settings are read? | Three tables: Offers, Errors, Configuration                                 |
 | Required behavior | What does the unit do, and what happens when it cannot?                         | Statements, under a `###` heading for each capability                       |
 | Services          | Which services is it made of?                                                   | The [service list](service-structure.md#the-service-list)                   |
-| Files             | Which folders and files is it made of?                                          | The [file list](service-structure.md#the-file-list)                         |
+| Folders           | Which folders is it made of, and what may each import?                          | The [folder list](service-structure.md#the-folder-list)                     |
 | Owned data        | Which data is it the authority for, how long, and who erases it?                | A table, then statements about identity and integrity                       |
 | Invariants        | What holds in every execution, whatever fails?                                  | Statements                                                                  |
 | Bounds            | Which quantities are limited or aimed at?                                       | Statements that begin with **Limit:** or **Objective:**, then policy values |

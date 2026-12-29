@@ -60,7 +60,7 @@ None: the broker answers with the errors of AMQP, which its consumer handles.
 
 None: the unit is the values of an operator, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
 

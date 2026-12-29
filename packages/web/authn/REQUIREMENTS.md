@@ -132,11 +132,11 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
 
 ## Services
 
-None: a web package has no server-side services; its parts are the [files](#files).
+None: a web package has no server-side services; its parts are the [folders](#folders).
 
-## Files
+## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
 | Folder        | Holds                                                              | May import from           |
 | ------------- | ------------------------------------------------------------------ | ------------------------- |
@@ -145,24 +145,6 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `hooks/`      | The sign-in and sign-out commands, and a page's place in the scope | `./`                      |
 | `testing/`    | What only the tests of other packages use                          | `./`                      |
 | `./`          | The public entry, the vendor client and the plain modules          | `components/`, `screens/` |
-
-| File                             | Its job                                                                                                                                       | Must not hold                                                                                                     |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `index.ts`                       | The root entry: exports exactly the names of AW-27                                                                                            | Anything but exports                                                                                              |
-| `address.ts`                     | The only reader and writer of what the sign-in page's address says, and of the address a failed sign-in comes back to (AW-4, AW-5, AW-33)     | The rule for an acceptable destination (`return-destination.ts`)                                                  |
-| `auth-client.ts`                 | The one Better Auth browser client, on Web's own `/api/auth`, with the deadline of its requests (AW-1, AW-6, AW-38)                           | What a sign-in or sign-out does with its answer (`hooks/use-sign-in.ts`, `hooks/use-sign-out.ts`)                 |
-| `return-destination.ts`          | Which destination is a path on Web's own origin in every decoding (AW-5)                                                                      | Where a visitor goes without one (`address.ts`)                                                                   |
-| `scope-defaults.ts`              | The policy of reads and commands, and the one type of what a command receives (AW-19, AW-20, AW-35)                                           | A feature's exception (the feature's `queries.ts`); which failure is transient (`@offscreen/web-http`)            |
-| `components/owner-scope.tsx`     | The owner scope: its one cache, how it ends, what it aborts, its notice (AW-15 to AW-19, AW-21, AW-26, AW-31, AW-34, AW-40)                   | Which failure is an owner refusal (`@offscreen/web-http`); the policy of reads and commands (`scope-defaults.ts`) |
-| `components/page-identity.tsx`   | A page's content, shown only under the scope of the session it was rendered for (AW-16)                                                       | When another session ends the scope (`hooks/use-page-scope.ts`)                                                   |
-| `components/sign-in-button.tsx`  | The sign-in control and its wording, on the design system's ActionButton (AW-1 to AW-3, AW-14)                                                | The request and its guard (`hooks/use-sign-in.ts`)                                                                |
-| `components/sign-out-button.tsx` | The sign-out control and its wording, on the design system's ActionButton (AW-7, AW-8, AW-14)                                                 | The request and leaving the page (`hooks/use-sign-out.ts`)                                                        |
-| `hooks/use-page-scope.ts`        | The context of the current scope, what it offers, how long it hears other tabs, and whether a page belongs to it (AW-16, AW-29, AW-31, AW-37) | What ending the scope does (`components/owner-scope.tsx`)                                                         |
-| `hooks/use-sign-in.ts`           | One sign-in at a time, outside the owner scope and so without a query client (AW-1 to AW-4, AW-32, AW-33)                                     | Reading the address (`address.ts`)                                                                                |
-| `hooks/use-sign-out.ts`          | The sign-out command: one at a time, and leaving only once it is confirmed (AW-6 to AW-8, AW-29, AW-31, AW-32)                                | Clearing the scope's cache: the new document does it (`components/owner-scope.tsx` when a scope ends)             |
-| `screens/account-screen.tsx`     | The account page: name, email, membership link and the sign-out control (AW-9)                                                                | The sign-out request (`hooks/use-sign-out.ts`)                                                                    |
-| `screens/sign-in-screen.tsx`     | The sign-in page: the failure notice, the control and the way home (AW-1, AW-4, AW-14)                                                        | Reading the address for the notice (`address.ts`)                                                                 |
-| `testing/index.ts`               | The `./testing` entry: the query client of a feature package's tests (AW-27, AW-28)                                                           | A policy of its own (`scope-defaults.ts`)                                                                         |
 
 ## Owned data
 

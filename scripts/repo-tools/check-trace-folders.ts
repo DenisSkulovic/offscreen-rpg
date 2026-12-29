@@ -1,4 +1,4 @@
-// Trace check rule 6: a set's file tables and the unit's source files name the same files, and a
+// Trace check rule 6: every source file of a unit lies in a folder that its set describes, and a
 // folder imports only from the folders its row allows. Part of check-trace.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
@@ -35,28 +35,24 @@ const mayImport = (cell: string): Permission =>
     ? 'every'
     : new Set([...cell.matchAll(/`([^`]+)`/g)].map(([, name = '']) => name));
 
-function parseTables(rows: readonly Row[], set: string, report: Report) {
+function parseFolders(rows: readonly Row[], set: string, report: Report) {
   const folders = new Map<string, Permission>(); // by "db/" or "./"
-  const listed = new Map<string, { notBuilt: boolean }>();
   for (const { cells, columns } of rows) {
     const [first = '', , third = ''] = cells;
     const name = unquoted(first);
     if (cells.length < columns || cells.includes('')) {
       report(`row ${name} of ${set} has an empty cell`);
     }
-    if (name.endsWith('/')) {
-      if (folders.has(name)) {
-        report(`${set} describes ${name} in more than one row`);
-      }
-      folders.set(name, mayImport(third));
-    } else if (name !== '') {
-      if (listed.has(name)) {
-        report(`${set} names ${name} in more than one row`);
-      }
-      listed.set(name, { notBuilt: first.includes('(not built)') });
+    if (!name.endsWith('/')) {
+      report(`${set} lists ${name}, which is not a folder`);
+      continue;
     }
+    if (folders.has(name)) {
+      report(`${set} describes ${name} in more than one row`);
+    }
+    folders.set(name, mayImport(third));
   }
-  return { folders, listed };
+  return folders;
 }
 
 // The folders a folder may import that the circle rule covers: `./` is outside it.
@@ -177,7 +173,7 @@ function resolved(
     .find((candidate) => sources.has(candidate));
 }
 
-type Listed = Readonly<{
+type Unit = Readonly<{
   src: string;
   /** The set's path, for the findings. */
   set: string;
@@ -186,7 +182,7 @@ type Listed = Readonly<{
 }>;
 
 function checkImports(
-  { src, sources, folders, set }: Listed,
+  { src, sources, folders, set }: Unit,
   file: string,
   report: Report,
 ): void {
@@ -216,24 +212,13 @@ function checkUnit(
   { src, set, rows }: Readonly<{ src: string; set: string; rows: Row[] }>,
   report: Report,
 ): void {
-  const { folders, listed } = parseTables(rows, set, report);
+  const folders = parseFolders(rows, set, report);
   checkPermissions(folders, set, report);
   const sources = new Set(sourcesOf(src));
   const checked = [...sources].filter(
     (file) => !TEST.test(file) && !DECLARATION.test(file),
   );
-  for (const [file, { notBuilt }] of listed) {
-    if (!notBuilt && !sources.has(file)) {
-      report(`${set} names ${file}, which does not exist`);
-    }
-    if (notBuilt && sources.has(file)) {
-      report(`${set} marks ${file} (not built), and it exists`);
-    }
-  }
   for (const file of checked) {
-    if (!listed.has(file)) {
-      report(`${file} has no row in ${set}`);
-    }
     if (!folderOf(file, folders)) {
       report(`${file} is in no folder that ${set} describes`);
     }
@@ -241,14 +226,14 @@ function checkUnit(
   }
 }
 
-export function fileListFindings({
+export function folderListFindings({
   root,
   setFiles,
 }: Readonly<{ root: string; setFiles: readonly string[] }>): Finding[] {
   const findings: Finding[] = [];
   for (const file of setFiles) {
     const unit = relative(root, dirname(file)) || '.';
-    const rows = sectionRows(file, 'Files');
+    const rows = sectionRows(file, 'Folders');
     if (!rows) {
       continue;
     }

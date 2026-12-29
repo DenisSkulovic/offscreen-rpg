@@ -45,7 +45,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
 5. **Propose the services.** For a unit with server-side logic, write its [service list](../../rules/service-structure.md#the-service-list) from the statements, not from the classes that exist, and get the owner's approval. Assign every statement of required behavior to one service.
 
-   Then, for every package and app, write its [file list](../../rules/service-structure.md#the-file-list) from the services and the [kinds of file](../../rules/service-structure.md#the-kinds-of-file) (a web package's kinds are in [stack web](../../rules/stack-web.md#web-package-shape)): the folders and what each may import, then every file with its job and what it must not hold. Design it; do not transcribe the files that exist. An existing file you cannot give a distinct job is merged or removed, and the set says so by not listing it.
+   Then, for every package and app, write its [folder list](../../rules/service-structure.md#the-folder-list) from the services: the folders and what each may import. Design it; do not transcribe the folders that exist.
 
 6. **Write** the set from the [template](assets/REQUIREMENTS.md), in its [format](../../rules/requirement-sets.md) and following [statement practice](#statement-practice). Fill Interface from the export map, the errors consumers handle and the settings the source reads. Answer every row of Concerns: a question no source answers goes under Open questions, never an invented answer. Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue.
 7. **Specify in tests.** Map every existing test to the IDs it proves:
@@ -57,7 +57,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
    Then write a specification test for every test-verified statement that has none. When the current code does not meet a statement, mark the statement `(not built)` and its test as an expected failure with Vitest's `it.fails` naming the statement; conformance work removes the mark. Run the unit's tests: everything else passes.
 
-8. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: the source map into the [file list](../../rules/service-structure.md#the-file-list), known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
+8. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: the source map into the [folder list](../../rules/service-structure.md#the-folder-list), known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
 9. **Link the set** from the README's first lines: `Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).`
 10. **Self-audit** with the [checklist](#self-audit) and fix every failure.
 11. **Hand off** a short list: proposals awaiting the owner, statements with a Needs clarification note, statements traced only to a consumer (for the owner to confirm), `(not built)` statements with their expected-failure tests, untraced tests and their disposition, content you moved and where, and behavior you found that no source requires.
@@ -74,7 +74,7 @@ One unit per change. Work from providers to consumers (foundation, platform, the
 | Is the exact shape of a contract (types, schema, OpenAPI, message format)                           | The interface specification beside the source, linked from the set                                                                          |
 | Is a table, column or index                                                                         | The schema module and migrations (the interface specification); the set states what must hold about the data under Owned data               |
 | Explains how or why the code does it (an algorithm, a tuning parameter, a measured trade-off)       | A comment beside the code, or a decision record                                                                                             |
-| Says what a file or folder is for, or what it depends on                                            | The set's Files section                                                                                                                     |
+| Says what a folder is for, or what it depends on                                                    | The set's Folders section                                                                                                                   |
 | Says how to build or test                                                                           | The README's development notes                                                                                                              |
 | Says what is not built or not proven                                                                | `(not built)` on the statement when an accepted baseline exists; otherwise the README's known gaps                                          |
 | Is observable product behavior                                                                      | The product page; the set links it                                                                                                          |
@@ -98,7 +98,7 @@ The [format](../../rules/requirement-sets.md#a-statement) owns the form of a sta
 
 **Not required** says what a reader might reasonably assume the unit does, and who does it instead (linked). It is how the next simplification knows what it may remove.
 
-**Size.** A set states the contract, not the code. A large unit is organized by capability. Services and Files add one row per part, however many there are. If a statement or a row reads like a walkthrough of the source, it is realization.
+**Size.** A set states the contract, not the code. A large unit is organized by capability. Services and Folders add one row per service and folder, however many there are. Files are not listed. If a statement or a row reads like a walkthrough of the source, it is realization.
 
 ## Self-audit
 
@@ -113,7 +113,7 @@ Before handing off, check each item and fix every failure. `pnpm check:trace` en
 7. Every capability states its failure behavior.
 8. Every limit and objective is labelled; every missing consequential bound is a Needs clarification note.
 9. Not required names its other owners.
-10. The README links the set in its first lines and keeps development notes, known gaps and a link to the file list; nothing unique was lost in the move.
+10. The README links the set in its first lines and keeps development notes, known gaps and a link to the folder list; nothing unique was lost in the move.
 11. Every statement that needs one has a unique ID with the set's prefix; no ID was renumbered or reused.
 12. Every statement has a verification method: a specification test whose title names its ID, or `(inspection)`, `(analysis)` or `(demonstration)`.
 13. The set states the declared public surface, and a public-surface test proves it against the built export map; a designed but withheld name is `(not built)` with a `todo` test, not a comment.
@@ -121,4 +121,4 @@ Before handing off, check each item and fix every failure. `pnpm check:trace` en
 15. Every specification test names only IDs that exist; every other test is listed as untraced; the unit's tests pass apart from the marked expected failures of `(not built)` statements.
 16. A unit that persists state has Owned data, and its schema is linked, not copied.
 17. A unit with server-side logic has Services: every service file has a row, every statement of required behavior one owner, no calls in a circle, and more than four services their reason.
-18. A package or app has Files: every source file one row, every folder its allowed imports without a circle, every job distinct from its neighbours', and every "Must not hold" naming the real temptation and where it belongs. Test it: could another engineer, given only this set, arrive at the same files?
+18. A package or app has Folders: every source file lies in a listed folder, every folder has its allowed imports without a circle, and what each holds is distinct from its neighbours'. No row names a file. Test it: could another engineer, given only this set, arrive at the same folders?

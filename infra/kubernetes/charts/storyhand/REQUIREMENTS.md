@@ -149,7 +149,7 @@ Constrained by [schema changes](../../../../docs/system/compatibility-and-delive
 
 None: the unit is a Helm chart, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
 

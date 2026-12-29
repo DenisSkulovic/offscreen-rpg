@@ -55,7 +55,7 @@ Requirements live close to the boundary that owns them, as [requirement sets](.a
 | Proof of a run                                                             | `evidence/` and verification records                                                                                                                      |
 
 - A unit states its requirements in one document, always named `REQUIREMENTS.md`.
-- The rest of the README is build and test notes, known gaps and a link to the package's [file list](.agents/rules/service-structure.md#the-file-list), which is its source map. Folders and files inside a package are specified in that list, in the package's one requirement set, and get no requirement files of their own.
+- The rest of the README is build and test notes, known gaps and a link to the package's [folder list](.agents/rules/service-structure.md#the-folder-list), which is its source map. Folders inside a package are specified in that list, in the package's one requirement set, and get no requirement files of their own.
 - An issue is never the only place an accepted requirement is written. Writing it into its home is part of baseline approval and a condition of Ready. A missed one is an engineering failure to repair before implementation, not a deferred activity.
 
 ### Agent rules live in layers
@@ -132,7 +132,7 @@ Do **not** place `AUDIT-*.md`, `HANDOFF-*.md`, `STATUS*.md`, `ROADMAP*.md`, `PRO
 4. **Work items are not permanent encyclopedias.** Their decisions and evidence outlive them, in the proper durable owner.
 5. **No new uncontrolled queue or cemetery.** [GitHub issues](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work, put-off work included, and the column Next of their [board](.agents/rules/github-issues.md#the-board) is the only selection. No file or folder lists, plans or queues work beside them.
 6. **Preserve safely and honestly.** Do not mass-move or delete unknown files; don't mark Done just to shorten the list; do not claim unrun checks passed.
-7. **A package's inside is specified by the package.** Its requirement set names every folder and file ([file list](.agents/rules/service-structure.md#the-file-list)); this guide does not repeat it, and code that differs from the list is wrong.
+7. **A package's inside is specified by the package.** Its requirement set names every folder ([folder list](.agents/rules/service-structure.md#the-folder-list)); this guide does not repeat it, and code that differs from the list is wrong.
 
 ## 8. Inspected tree snapshot (dated evidence, not a second status index)
 

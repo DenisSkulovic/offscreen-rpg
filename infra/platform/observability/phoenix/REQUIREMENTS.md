@@ -76,7 +76,7 @@ Constrained by [optional activation](../../../../docs/system/observability-and-o
 
 None: the service is Compose and configuration, and its commands are part of the [launcher](../../../development/README.md).
 
-## Files
+## Folders
 
 None: the unit has no `src/`; its one file, `haproxy.cfg`, is the relay that hands the published port on to Phoenix.
 
