@@ -1,21 +1,21 @@
 # GitHub issues | how work is tracked
 
-**Owns:** what gets an issue, how one is written, labelled, ranked, chosen, how large and small work are balanced, where the direction stands, worked on, handed over and closed, how the list is kept true, and whose words in it count. **Does not own:** the kinds of work, their states and the Definitions of Ready and Done ([process model](../../WORKFLOW.md#work-items)), what one pull request holds ([pull requests](pull-requests.md)), branches and merging ([Git lifecycle](git-lifecycle.md)), or how work is broken down ([planning](../references/planning.md)).
+**Owns:** what gets an issue, how one is written, labelled, ranked, chosen, what the owner's goals are for, how large and small work are balanced, where the direction stands, worked on, handed over and closed, how the list is kept true, and whose words in it count. **Does not own:** the kinds of work, their states and the Definitions of Ready and Done ([process model](../../WORKFLOW.md#work-items)), what one pull request holds ([pull requests](pull-requests.md)), branches and merging ([Git lifecycle](git-lifecycle.md)), or how work is broken down ([planning](../references/planning.md)).
 
 **(B) The [issues of this repository](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work.** No file, folder, chat or agent memory plans, queues or logs work beside them. What must stay true after the work is done goes into the specifications, never only into an issue.
 
 ## What gets an issue
 
-| Situation                                                        | Where it goes                                                                                              |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Work that ends in a pull request, or an operation to carry out   | An issue                                                                                                   |
-| A small settled edit the owner asks for directly                 | The pull request alone                                                                                     |
-| A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else an issue                       |
-| A known limit or defect of one unit that nobody plans to work on | The unit's requirement set, under its open questions. It gets an issue when somebody should act on it      |
-| An idea or a wish of the owner                                   | An issue in the column Backlog                                                                             |
-| A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it |
-| A finding of a review                                            | Corrected in the pull request; what is put off becomes an issue only when somebody should act on it        |
-| A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                 |
+| Situation                                                        | Where it goes                                                                                                                                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Work that ends in a pull request, or an operation to carry out   | An issue                                                                                                                                                                                                |
+| A small settled edit the owner asks for directly                 | The pull request alone                                                                                                                                                                                  |
+| A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else treated as a finding of a review                                                                                            |
+| A known limit or defect of one unit that nobody plans to work on | The known gaps in the README of the unit; its open questions only when something has to be decided                                                                                                      |
+| An idea or a wish of the owner                                   | An issue in the column Backlog                                                                                                                                                                          |
+| A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it                                                                                              |
+| A finding of a review                                            | Corrected in the pull request, or noted as a known gap of its unit, or dropped. An issue only when it would be [P0 or P1](#priority). One about rules or tools that has no unit is corrected or dropped |
+| A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                                                                                                              |
 
 **Search before you create,** closed issues included: `gh issue list --state all --search "<words>"`. When one exists, add to it. Many small leads of one kind go into one issue with a checklist, not into many issues.
 
@@ -65,53 +65,67 @@ A spike has the kind of the work that it prepares, and its title is the question
 
 **(B) Where an issue stands is shown by its column on the [board](https://github.com/users/DenisSkulovic/projects/1), and nowhere else:** no label and no sentence in the text repeats it. The board is private to the owner.
 
-| Column              | Holds                                                                           | Who moves an issue there                     |
-| ------------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
-| **Backlog**         | Not now. When it was put off on purpose, its text says what would bring it back | GitHub, when the issue is added to the board |
-| **Next**            | The owner has chosen it. At most ten; the top one comes first                   | The owner, or an agent on the owner's word   |
-| **In progress**     | An agent works on it now. Between two parts it goes back to Next or Backlog     | The agent that starts                        |
-| **Waiting for you** | Its pull request is green and waits for the owner to merge it                   | The agent that hands it over                 |
-| **Done**            | Closed                                                                          | GitHub, when the issue is closed             |
+| Column              | Holds                                                                                                                           | Who moves an issue there                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Backlog**         | Not now. When it was put off on purpose, its text says what would bring it back                                                 | GitHub, when the issue is added to the board |
+| **Next**            | The owner has chosen it. At most ten; the top one comes first. The parts of an epic do not stand here: the epic stands for them | The owner, or an agent on the owner's word   |
+| **In progress**     | An agent works on it now, or on a part of it. An issue that rests goes back to Next or Backlog                                  | The agent that starts                        |
+| **Waiting for you** | Its pull request is green and waits for the owner to merge it                                                                   | The agent that hands it over                 |
+| **Done**            | Closed                                                                                                                          | GitHub, when the issue is closed             |
 
 - **Every open issue is on the board.** Whoever creates one adds it (`--project Storyhand`).
 - **Never move an issue to Done by hand:** GitHub then closes it, also when its work is not on `main`.
 - **Without access to the board,** an agent says which column is due, and works only on what the owner named.
 
+## Goals
+
+**(B) The owner names at most two goals at a time: one feature, and one piece of architecture or engineering.** A goal is an epic. All other work serves a goal, or waits, or is P0 or P1 by itself.
+
+- **Only the owner names, changes or drops a goal.** An agent may recommend one, with the reason and what it would push back.
+- **Architecture is a reason of its own.** The owner may want a part of the system built well although nobody is harmed today. The questions under [Priority](#priority) do not argue against a goal.
+- **The goals are the epic in In progress and the highest epic in Next.** No label and no sentence repeats it.
+- **A goal is reached** when its "Done when" is met and shown to the owner. Then the owner names the next one.
+
 ## Priority
 
-**(B) Every open issue has a priority, in the field Priority of the board.** Whoever creates an issue sets it, with the reason in one sentence of its Why. It says how much it matters that this is done, not how easy or how pleasant it is.
+**(B) Only the owner sets a priority, in the field Priority of the board.** It says how much it matters that this is done, not how easy or how pleasant it is. Whoever creates an issue leaves the field empty and ends its Why with a suggestion and its reason: "Suggested: P2, because only an operator meets it." Two exceptions:
 
-| Priority | Means                                                                                                                              | Then                                                                |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| **P0**   | Harm now: `main` is broken, data or money is being lost, something private is exposed                                              | Everything else stops                                               |
-| **P1**   | The features we have chosen and what blocks them, and defects that people meet on the way through a story or that spend real money | It is in Next, or comes there soon. About fifteen at most           |
-| **P2**   | Worth doing, and not now. What must be true before other people come in is P2 until the owner decides to let them in               | It waits in Backlog. It is started when a feature touches it anyway |
-| **P3**   | An idea, a rare case, or neatness inside                                                                                           | Nobody starts it. A review of the list raises it or closes it       |
+- **P0:** an agent sets it at once when something is broken now, and tells the owner.
+- **A part of an epic** gets the priority of its epic.
 
-- **Judge by who is affected today.** Storyhand has no public users. A rare case that needs many of them is P3, however serious it sounds.
+**An issue without a priority is not started,** unless the owner names it.
+
+| Priority | Means                                                                                                                                   | Then                                                                                    |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **P0**   | Harm now: `main` is broken, data or money is being lost, something private is exposed                                                   | Everything else stops                                                                   |
+| **P1**   | The [goals](#goals), their parts and what blocks them, and defects that people meet on the way through a story or that spend real money | It is in Next, or comes there soon. About fifteen at most, parts of an epic not counted |
+| **P2**   | Worth doing, and not now. What must be true before other people come in is P2 until the owner decides to let them in                    | It waits in Backlog. It is started when a goal touches it anyway                        |
+| **P3**   | An idea, a rare case, or neatness inside                                                                                                | Nobody starts it. At a review of the list the owner raises it or closes it              |
+
+- **Judge by who is affected today,** [goals](#goals) excepted. Storyhand has no public users. A rare case that needs many of them is P3, however serious it sounds.
 - **Four questions, in this order:** What harm comes if it stays? What can a person do afterwards that they cannot do now? What does it unblock, or teach us? What does it cost? Of two that are equal, the smaller comes first.
 - **Kind is not priority.** A small defect can be P0, and a large feature P3. A long and careful text does not raise an issue either.
-- **Not everything found becomes an issue.** A P3 finding about one unit goes under the open questions of its requirement set ([what gets an issue](#what-gets-an-issue)).
-- **(B) The owner agrees P1; an agent only proposes it.** The proposal is a short list in plain words, with what is left out. An agent sets P2 and P3 itself, and P0 at once when something is broken now, and says so.
+- **Not everything found becomes an issue.** A finding below P1 gets none ([what gets an issue](#what-gets-an-issue)). A wish of the owner always may have one.
+- **Once a week the owner ranks what is new.** When an issue has had no priority for a week, the next agent that speaks with the owner brings one list: each issue without a priority in one plain line, with the suggested priority and its reason, the suggested P1 first. The owner answers the list as a whole or line by line, and the agent enters the answer.
 
 ## A healthy mix
 
 Repairs are easy to find, easy to split and never run out. Left alone they push out everything large. These limits hold against that:
 
-- **(B) One large feature is always under way,** and it is served first. At most two are.
-- **(B) At most five issues are in progress,** the feature included. Finish or put back before you start.
+- **(B) One goal is always under way, and only one epic at a time.** It is served first. Work goes to the other goal only when the first is finished, or when no part of it can go on until the owner answers; the first then rests in Next.
+- **(B) At most three issues are in progress.** The epic and the parts of it that are being built count as one. Finish or put back before you start.
 - **(D) About 60% of the work goes into features** and what they need, about 40% into defects, upkeep and rules, counted in merged pull requests over two weeks. The figure is [GitLab's](https://handbook.gitlab.com/handbook/product/product-processes/cross-functional-prioritization/); it is a compass, not a quota.
-- **(B) Free agents are no reason to start small work.** A repair starts when it is P0 or P1, blocks the feature, or lies in code that the feature changes anyway.
-- **(B) Next always holds two large features that are ready to begin,** beside smaller work. With fewer than two, the next task is to plan one with the owner, before any further repair.
+- **(B) Free agents are no reason to start small work.** A repair starts when it is P0 or P1, blocks a goal, or lies in code that a goal changes anyway.
+- **(B) The goal that is not under way stands ready to begin in Next,** its parts agreed. When it is missing or not ready, the next task is to name or plan it with the owner, before any repair below P1.
 
-**Review the list** when a large feature is finished, and at least every two weeks. It takes minutes:
+**Review the list** when a goal is reached, and at least every two weeks. It takes minutes:
 
-1. What was finished: how many features, how many repairs? What can a person do now that they could not before?
-2. Is every priority still true? Raise, lower, or close as not planned. A P3 that nobody missed for three months is closed; it can be opened again.
+1. What was finished: which epics, how many repairs? What can a person do now that they could not before?
+2. Is every priority still true? Suggest to the owner what to raise, to lower or to close as not planned. A P3 that nobody missed for three months is suggested for closing; it can be opened again.
 3. Do Next and In progress keep the limits above?
-4. Tell the owner in a few plain sentences, with the one or two features you recommend next.
+4. Tell the owner in a few plain sentences, with the goal you recommend next.
 
-This follows common practice: levels with a stated meaning ([Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/guide/issue-triage.md), [GitLab](https://handbook.gitlab.com/handbook/product-development/how-we-work/issue-triage/), [Apache Beam](https://beam.apache.org/contribute/issue-priorities/)), a limit on work in progress and pulling new work only when there is room ([Kanban Guide](https://kanbanguides.org/english/)), and betting on a few large things instead of tending a long list ([Shape Up](https://basecamp.com/shapeup/2.1-chapter-07)).
+This follows common practice: levels with a stated meaning ([Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/guide/issue-triage.md), [GitLab](https://handbook.gitlab.com/handbook/product-development/how-we-work/issue-triage/), [Apache Beam](https://beam.apache.org/contribute/issue-priorities/)), a limit on work in progress and pulling new work only when there is room ([Kanban Guide](https://kanbanguides.org/english/)), betting on a few large things instead of tending a long list ([Shape Up](https://basecamp.com/shapeup/2.1-chapter-07)), and keeping the limit when somebody is idle ([DORA](https://dora.dev/capabilities/wip-limits/)).
 
 ## State
 
@@ -131,7 +145,11 @@ GitHub shows the [states](../../WORKFLOW.md#work-items) like this. Nobody writes
 
 ## Parts and order
 
-- **An epic** is an issue whose text lists its parts in the order they land, each one pull request with its sentence, kind and expected size ([splitting](pull-requests.md#splitting-larger-work)). A part becomes a sub-issue when it is about to start or needs a text of its own; until then it is a line of the checklist. Never open a whole epic's parts in advance.
+- **An epic** is an issue whose text lists its parts in the order they land, each one pull request with its sentence, kind and expected size ([splitting](pull-requests.md#splitting-larger-work)).
+- **(B) Before an epic is built, each part is a sub-issue, and the owner has agreed to the list.** GitHub then shows how far it is. An epic that nobody builds yet has no sub-issues: its parts are lines of its text, because they still change.
+- **A part's text is short:** its outcome, its statements and its "Done when". What holds for all parts stands in the epic.
+- **When the plan changes,** the list changes with it: a part is added, or closed as not planned. A new part that widens the outcome needs the owner's yes.
+- **While it is built, the epic is in In progress.** Its parts stay in Backlog until one is started.
 - **One level is enough.** A sub-issue has no sub-issues of its own.
 - **"Blocked by"** records a real need: one issue cannot start or be accepted without the result of the other. A preferred order is a sentence in the epic, not a dependency.
 - **An epic closes** when its own "Done when" is met, not merely when its last part closes.
@@ -157,7 +175,7 @@ GitHub shows the [states](../../WORKFLOW.md#work-items) like this. Nobody writes
 3. **Start:** name the branch `change/<number>-<slug>` and say in a comment that work has begun, with the branch, and move the issue to In progress. Open the draft pull request as soon as there is something to push.
 4. **Connect:** the pull request says `Closes #<number>` when it completes the issue, `Part of #<number>` when it does not. GitHub closes an issue only when the pull request goes into `main`.
 5. **Comment only when something changed for the reader:** a decision, a surprise, a blocker, a hand-off. Progress is visible in the pull request.
-6. **What does not belong** to the issue becomes another issue. The outcome never grows silently.
+6. **What does not belong** to the issue goes where [the table](#what-gets-an-issue) says. The outcome never grows silently.
 
 ## Handing over unfinished work
 
@@ -183,7 +201,7 @@ Closed too early, or broken again by the same cause: reopen it. A new cause is a
 
 With each [maintenance round](../references/repository-maintenance.md), and whenever the owner asks:
 
-- **Every open issue** still describes a real gap, has one kind and an outcome one can test. Correct the text, merge duplicates, close what is done.
+- **Every open issue** still describes a real gap, has one kind and an outcome one can test, and has a priority or stands on the owner's next weekly list. Correct the text, merge duplicates, close what is done.
 - **Next or In progress** without a pull request or a comment for two weeks: ask the owner whether it still stands.
 - **`needs decision`:** bring the questions to the owner together, each with a recommendation.
 - **The status section of the README** and the milestones still say what is true.

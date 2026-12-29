@@ -117,7 +117,7 @@ Artifacts fall into three classes with different lifetimes. Confusing them is th
 | Artifact        | Where it is                                                                                                                                                           |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Work item       | One issue, in the form of the [template](.github/ISSUE_TEMPLATE/work-item.md)                                                                                         |
-| Epic plan       | The text of an issue with the label `epic`: its parts in order, as sub-issues or a checklist                                                                          |
+| Epic plan       | The text of an issue with the label `epic`: its parts in order, each a sub-issue before it is built                                                                   |
 | Design proposal | The text of an issue: problem, target requirements, alternatives, selected design. Rewritten in place. A prototype stays on a branch `spike/<slug>`, linked by commit |
 | Review record   | A review of the pull request, or for a design or plan a comment on its issue, bound to the revision reviewed                                                          |
 
@@ -152,7 +152,7 @@ Work management organizes effort; it is not the engineering method. We use the o
 | Spike         | A time-boxed investigation that answers a question; the output is knowledge, not code                                                        |
 | Operation     | A bounded action with no intended lasting diff: run a qualification test suite, apply a migration to a named database, execute an experiment |
 
-Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a maintained test), an operation (run an existing suite as a tracked action) or a spike (find a cause). An operation that reveals a needed repair produces a new issue; it does not quietly become one.
+Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a maintained test), an operation (run an existing suite as a tracked action) or a spike (find a cause). A repair that an operation shows to be needed is [a finding](.agents/rules/github-issues.md#what-gets-an-issue); the operation does not quietly become one.
 
 **States**
 

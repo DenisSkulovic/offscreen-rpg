@@ -25,7 +25,7 @@ So a pull request is finished when the owner can say, after one pass, what chang
 | Dependencies | Version changes and the edits they force                                                                     | Why now, and what breaks?                          |
 | Documents    | Requirements, designs, rules and records, with at most the checks that guard them and expected-failure tests | Do I agree with the words?                         |
 
-A refactoring that prepares a behavior goes first, as its own issue and pull request; that includes the [reshaping](service-structure.md#code-that-does-not-comply) of an operation the behavior is about to change, unless the move is small. A small cleanup inside the lines the change touches anyway stays with it. A defect found on the way becomes its own pull request, unless the change cannot work without its fix.
+A refactoring that prepares a behavior goes first, as its own issue and pull request; that includes the [reshaping](service-structure.md#code-that-does-not-comply) of an operation the behavior is about to change, unless the move is small. A small cleanup inside the lines the change touches anyway stays with it. A defect found on the way is not fixed here, unless the change cannot work without it; [where it goes](github-issues.md#what-gets-an-issue) depends on its weight.
 
 ## Size
 
