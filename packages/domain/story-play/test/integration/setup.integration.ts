@@ -914,10 +914,12 @@ describe('the commands before the story begins', () => {
   });
 
   it('SP-381 a setup that no longer fits with the changed prompt cannot be kept', async () => {
-    const { storyId, another, change, keep } = await readyStory({
+    const { owner, storyId, another, change, keep } = await readyStory({
       'world.md': 'x'.repeat(30_000),
     });
     granted(await change(1, '€'.repeat(24_000)));
+    const { setup } = granted(await h.play.readStory(owner, storyId));
+    assert.deepEqual(setup?.commands.keepSetup, { setup: 1, revision: 2 });
 
     await changesNothing(storyId, () => keep(1, 2), {
       refused: 'setup_too_large',
