@@ -93,8 +93,12 @@ const mainRunSchema = z.object({
 });
 export type MainRun = z.infer<typeof mainRunSchema>;
 
-/** The runs of the checks on `main`, the oldest first. */
-export async function readMainRuns(period: Period): Promise<MainRun[]> {
+/** The runs of the checks on `main`, from a day earlier, so that a `main` already red is seen. */
+export async function readMainRuns({
+  since,
+  until,
+}: Period): Promise<MainRun[]> {
+  const period = { since: new Date(since.getTime() - 24 * 3_600_000), until };
   const runs = await Promise.all(
     WORKFLOWS.map((workflow) =>
       list(
@@ -104,9 +108,7 @@ export async function readMainRuns(period: Period): Promise<MainRun[]> {
       ),
     ),
   );
-  return runs
-    .flat()
-    .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  return runs.flat();
 }
 
 const boardSchema = z

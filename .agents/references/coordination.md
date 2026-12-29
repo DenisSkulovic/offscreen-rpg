@@ -25,7 +25,7 @@ The coordinator edits directly only for a mechanical, locally understood change 
 - Each subtask owns its mechanism. Each shared resource named in the subtasks has exactly one owning subtask at a time; serialize everything else that touches it.
 - Use separate worktrees, or demonstrably disjoint work in one checkout with no shared test output, build output or Git index. Developers in a shared checkout never stage or commit.
 - Never parallelize an atomic mutation, conflicting migration or lockfile work.
-- Give out what parallel issues would otherwise both take: the next requirement numbers of a set and the next migration number stand in each developer's brief.
+- Parallel issues must not take the same requirement number: each developer's brief gives the numbers it may use. Only one open pull request at a time holds a migration.
 - **Commit a developer's result on its branch before you do anything else with it,** and only when the developer has stopped. Splitting, moving or correcting starts from that commit.
 - If ownership or staged state becomes uncertain, stop new writes and recover the exact state first.
 
