@@ -30,16 +30,57 @@ export interface StoryPlayHarness {
   removeMember(storyId: string, owner: Player, member: Player): Promise<void>;
   /** A story already at passage `passages`. */
   startedStory(owner: Player, passages: number): Promise<{ storyId: string }>;
+  /** A story whose setup 1 is published with these documents and waits for its participant. */
+  setUpStory(
+    owner: Player,
+    documents: Readonly<Record<string, string>>,
+  ): Promise<{ storyId: string }>;
   /** The maximum the story view shows for the next step. */
   maximumFor(actor: Player, storyId: string): Promise<string>;
   rows(sql: string): Promise<readonly Record<string, unknown>[]>;
   cleanup(): Promise<void>;
 }
 
-type Fixture = Readonly<{ provision: () => Promise<StoryPlayHarness> }>;
+/** The package's fixture: its harness, and the script of a setup. */
+type Provisioned = Omit<StoryPlayHarness, 'setUpStory'> &
+  Readonly<{
+    exec(sql: string, parameters: readonly unknown[]): Promise<unknown>;
+    storyteller(steps: unknown): unknown;
+    runAttempt(attemptId: string, storyteller: unknown): Promise<unknown>;
+  }>;
+
+type Fixture = Readonly<{
+  provision: () => Promise<Provisioned>;
+  settingUp: (documents: Readonly<Record<string, string>>) => unknown;
+}>;
 
 const isFixture = (loaded: unknown): loaded is Fixture =>
-  typeof loaded === 'object' && loaded !== null && 'provision' in loaded;
+  typeof loaded === 'object' &&
+  loaded !== null &&
+  'provision' in loaded &&
+  'settingUp' in loaded;
+
+/**
+ * A start still writes setup and passage together, so its step is turned into setup 1 before it
+ * is run, as the package's own setup cases do.
+ */
+async function setUpStory(
+  fixture: Fixture,
+  harness: Provisioned,
+  owner: Player,
+  documents: Readonly<Record<string, string>>,
+) {
+  const { storyId } = await harness.startedStory(owner, 0);
+  await harness.exec(
+    `update story_step set kind = 'setup', setup_number = 1 where story_id = $1`,
+    [storyId],
+  );
+  await harness.runAttempt(
+    harness.started.at(-1) ?? '',
+    harness.storyteller(fixture.settingUp(documents)),
+  );
+  return { storyId };
+}
 
 /** Compiles the fixture and provisions a database of its own. */
 export async function provisionStoryPlay(): Promise<StoryPlayHarness> {
@@ -52,5 +93,9 @@ export async function provisionStoryPlay(): Promise<StoryPlayHarness> {
   if (!isFixture(loaded)) {
     throw new Error('the Story Play fixture has no provision()');
   }
-  return loaded.provision();
+  const harness = await loaded.provision();
+  return Object.assign(harness, {
+    setUpStory: (owner: Player, documents: Readonly<Record<string, string>>) =>
+      setUpStory(loaded, harness, owner, documents),
+  });
 }

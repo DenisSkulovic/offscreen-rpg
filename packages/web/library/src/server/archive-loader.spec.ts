@@ -8,6 +8,7 @@ import {
   recordRequests,
   refusal,
   serveArchive,
+  serveSetup,
   STORY,
   V1,
 } from '../../test/fixtures/archive';
@@ -45,6 +46,14 @@ describe('the first view on the server', () => {
     });
   });
 
+  it('LW-41 the server names the setup where there is no passage yet', async () => {
+    serveSetup();
+    await expect(load({})).resolves.toEqual({
+      kind: 'redirect',
+      href: `${ARCHIVE}?passage=0`,
+    });
+  });
+
   it('LW-10 reads what the address names, with the session of the reader', async () => {
     const headers: (string | null)[][] = [];
     server.events.on('request:start', ({ request }) => {
@@ -59,15 +68,16 @@ describe('the first view on the server', () => {
       document: KEPT,
       version: V1,
     });
-    expect(statuses).toEqual(['success', 'success', 'success', 'success']);
+    expect(statuses).toEqual(Array.from({ length: 5 }, () => 'success'));
     expect(sent.toSorted()).toEqual([
       base,
+      `${base}/0/library`,
       `${base}/2/library`,
       `${base}/2/library/${KEPT}/history`,
       `${base}/2/library/${KEPT}?versionId=${V1}`,
     ]);
     expect(headers).toEqual(
-      Array.from({ length: 4 }, () => ['c=1', OWNER_TAG]),
+      Array.from({ length: 5 }, () => ['c=1', OWNER_TAG]),
     );
   });
 
@@ -77,7 +87,8 @@ describe('the first view on the server', () => {
     );
     const sent = recordRequests();
     expect(await statesOf({ passage: '2' })).toEqual(['success']);
-    expect(sent).toHaveLength(2);
+    // The passages, the documents and whether there is a setup.
+    expect(sent).toHaveLength(3);
   });
 
   it.each([

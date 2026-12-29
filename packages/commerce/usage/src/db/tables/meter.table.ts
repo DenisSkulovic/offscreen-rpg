@@ -18,6 +18,7 @@ export const usageMeter = pgTable(
   {
     id: uuid('id').primaryKey(),
     mode: text('mode', { enum: MODES }).notNull(),
+    // No index of its own: Usage deletes no account, and every read names the mode first.
     accountId: uuid('account_id').references(() => usageAccount.id),
     source: text('source'),
     provider: text('provider'),

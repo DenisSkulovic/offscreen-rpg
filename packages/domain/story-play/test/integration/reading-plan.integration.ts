@@ -1,0 +1,127 @@
+// How PostgreSQL reads the passages and the illustrations of a story among very many (SP-165). It
+// protects the system invariant that no request is served by an unbounded read
+// (docs/system/performance-and-capacity.md). Requires DB_TEST_ADMIN_URL.
+import assert from 'node:assert/strict';
+import { afterAll, beforeAll, test } from 'vitest';
+import type { Db, Tx } from '@offscreen/db';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
+import { IllustrationRepository } from '../../src/illustrations/passage-illustration/illustration.repository.js';
+import { StoryReadingRepository } from '../../src/reading/story-reading.repository.js';
+import { StepAdmissionRepository } from '../../src/steps/admission/step-admission.repository.js';
+import {
+  LONG_STORY,
+  LONG_STORY_PASSAGES,
+  seedReadingVolume,
+} from '../fixtures/reading-volume.js';
+
+const PAGE = 21;
+/** Far above what a few rows need and far below what reading a whole table takes. */
+const PAGES = 50;
+
+const passages = new StoryReadingRepository();
+
+let fx: TestDatabase;
+
+beforeAll(async () => {
+  fx = await createTestDatabase();
+  await seedReadingVolume(fx.admin);
+});
+afterAll(async () => {
+  // `before` may have failed: then there is nothing to close.
+  const made: { fx?: TestDatabase } = { fx };
+  await made.fx?.close();
+});
+
+/** What one repository call returns in a transaction, and the plan of its one statement. */
+async function planOf<R>(run: (tx: Tx, db: Db) => Promise<R>) {
+  const { result, plans } = await fx.planQueries((db) =>
+    db.transaction((tx) => run(tx, db)),
+  );
+  const [plan, ...others] = plans;
+  assert.ok(plan && others.length === 0, `${String(plans.length)} statements`);
+  return { result, plan };
+}
+
+test.each([
+  [
+    'the current passage as a reader sees it',
+    1,
+    async (tx: Tx) => [await passages.findLatestPassage(tx, LONG_STORY)],
+  ],
+  [
+    'the passage a participant may choose on',
+    1,
+    (tx: Tx) =>
+      new StepAdmissionRepository(() => new Date())
+        .findLatestPassage(tx, LONG_STORY)
+        .then((latest) => [latest]),
+  ],
+  [
+    'a page from the newest',
+    PAGE,
+    (tx: Tx) => passages.listPassages(tx, LONG_STORY, undefined, PAGE),
+  ],
+  [
+    'a later page',
+    PAGE,
+    (tx: Tx) => passages.listPassages(tx, LONG_STORY, 1500, PAGE),
+  ],
+])('SP-165 %s is read off the primary key', async (_name, rows, read) => {
+  const { result, plan } = await planOf<readonly unknown[]>(read);
+
+  assert.equal(result.length, rows);
+  assert.deepEqual(
+    plan.reads,
+    [{ table: 'story_passage', index: 'story_passage_pkey', rows }],
+    plan.text,
+  );
+  assert.equal(plan.sorts, false, plan.text);
+  assert.ok(plan.pages < PAGES, plan.text);
+});
+
+const illustrations = (db: Db) =>
+  new IllustrationRepository(db, () => new Date());
+
+test('SP-165 the newest illustration of a passage is read alone, without a sort', async () => {
+  const { result, plan } = await planOf((tx, db) =>
+    illustrations(db).findLatest(tx, LONG_STORY, 1501),
+  );
+
+  assert.equal(result?.state, 'shown');
+  assert.deepEqual(
+    plan.reads,
+    [
+      {
+        table: 'story_illustration',
+        index: 'story_illustration_story_id_passage_number_created_at_idx',
+        rows: 1,
+      },
+      { table: 'model_image_job', index: 'model_image_job_pkey', rows: 1 },
+    ],
+    plan.text,
+  );
+  assert.equal(plan.sorts, false, plan.text);
+  assert.ok(plan.pages < PAGES, plan.text);
+});
+
+test('SP-165 SP-218 the illustrations of a story to erase are found by the story', async () => {
+  const held = 2 * (LONG_STORY_PASSAGES / 10);
+
+  const { result, plan } = await planOf((tx, db) =>
+    illustrations(db).deleteByStory(tx, LONG_STORY),
+  );
+
+  assert.equal(result.length, held);
+  assert.deepEqual(
+    plan.reads,
+    [
+      {
+        table: 'story_illustration',
+        index: 'story_illustration_story_id_passage_number_created_at_idx',
+        rows: held,
+      },
+    ],
+    plan.text,
+  );
+});

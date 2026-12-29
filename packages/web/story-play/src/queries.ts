@@ -221,10 +221,12 @@ export const archiveAvailableOptions = (
     staleTime: Infinity,
   });
 
-/** The body of a command: the passage and option it names, or the attempt, and the maximum. */
+/** The body of a paid command: what it names and the maximum. */
 export type CommandBody =
   | { kind: 'choose'; passage: number; option: number; maximum: string }
-  | { kind: 'retry'; attemptId: string; maximum: string };
+  | { kind: 'retry'; attemptId: string; maximum: string }
+  | { kind: 'setup'; stepId: string; maximum: string }
+  | { kind: 'begin'; setup: number; maximum: string };
 
 /** A command is sent once; its 202 body is only an acknowledgement. */
 const sendRequest = (ownerTag: string, path: string, body: object) => ({
@@ -234,24 +236,32 @@ const sendRequest = (ownerTag: string, path: string, body: object) => ({
   expectedStatus: 202,
 });
 
+function commandPath(storyId: string, command: CommandBody) {
+  const story = storyPath(storyId);
+  switch (command.kind) {
+    case 'choose':
+      return `${passagePath(storyId, command.passage)}/choice`;
+    case 'retry':
+      return `${story}/attempts/${encodeURIComponent(command.attemptId)}/retry`;
+    case 'setup':
+      return `${story}/steps/${encodeURIComponent(command.stepId)}/setup`;
+    case 'begin':
+      return `${story}/setups/${String(command.setup)}/first-passage`;
+  }
+}
+
 export function postCommand(
   ownerTag: string,
   storyId: string,
   command: CommandBody,
 ) {
   const { maximum } = command;
-  return requestJson(
+  const body =
     command.kind === 'choose'
-      ? sendRequest(
-          ownerTag,
-          `${passagePath(storyId, command.passage)}/choice`,
-          { option: command.option, maximum },
-        )
-      : sendRequest(
-          ownerTag,
-          `${storyPath(storyId)}/attempts/${encodeURIComponent(command.attemptId)}/retry`,
-          { maximum },
-        ),
+      ? { option: command.option, maximum }
+      : { maximum };
+  return requestJson(
+    sendRequest(ownerTag, commandPath(storyId, command), body),
   );
 }
 

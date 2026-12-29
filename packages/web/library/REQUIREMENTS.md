@@ -91,9 +91,9 @@ None: the package reads no setting; the API's address arrives with the call of `
 - **LW-15** A response for an earlier selection never replaces what is shown for the current one. (for LW-P1)
 - **LW-16** The passages and the documents are read a page at a time, since [no read is unbounded](../../../docs/system/performance-and-capacity.md#invariants), and each further page when the reader asks for it.
   Without a way to ask, what lies beyond the first page could not be reached. (for LW-P1)
-- **LW-41** For a story that has a setup, the archive opens at passage 0 while there is no later one, instead of saying that there is none (LW-30), calls that place the setup, and offers it beside the passages afterwards. (not built)
+- **LW-41** For a story that has a setup, the archive opens at passage 0 while there is no later one, instead of saying that there is none (LW-30), calls that place the setup, and offers it beside the passages afterwards.
   Without it, the documents could not be read before the first passage. (for LW-P1, LW-P4)
-- **LW-42** Until the story begins, passage 0 is read again when the reader comes back to the page, LW-31 notwithstanding, because another setup may have taken its place. (not built) (for LW-P1, LW-P4)
+- **LW-42** Until the story begins, passage 0 is read again each time it is shown and when the reader comes back to the page, LW-10 and LW-31 notwithstanding, because another setup may have taken its place. (for LW-P1, LW-P4)
 - **LW-30** A story without a passage says that it has none yet, without calling anything unavailable; the list of passages, which grows, is read again when the reader comes back to the page.
   Without it, an open archive would go on saying that there is no passage, or miss the newest ones. (for LW-P4)
 - **LW-31** The documents as of a passage, a version and its history, whose content cannot change, are not read again while they are on the screen. (no reason found)

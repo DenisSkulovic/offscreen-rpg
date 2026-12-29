@@ -47,14 +47,16 @@ export function serveArchive() {
       HttpResponse.json({ items: [summary(2), summary(1)] }),
     ),
     http.get('*/api/stories/:story/passages/:number/library', ({ params }) =>
-      HttpResponse.json({
-        items: [
-          entry(KEPT, 'notes/a.txt'),
-          ...(params.number === '1'
-            ? [entry(GONE, 'notes/deleted.txt', V1)]
-            : []),
-        ],
-      }),
+      params.number === '0'
+        ? refusal(404, 'not_found')
+        : HttpResponse.json({
+            items: [
+              entry(KEPT, 'notes/a.txt'),
+              ...(params.number === '1'
+                ? [entry(GONE, 'notes/deleted.txt', V1)]
+                : []),
+            ],
+          }),
     ),
     http.get('*/passages/:number/library/:document', ({ params, request }) => {
       const versionId = new URL(request.url).searchParams.get('versionId');
@@ -73,6 +75,20 @@ export function serveArchive() {
       ]),
     ),
   );
+}
+
+/** The story has a setup of one document, and `passages` after it, newest first. */
+export function serveSetup(passages: number[] = [], path = 'world/tides.md') {
+  const setup = { path };
+  server.use(
+    http.get('*/api/stories/:story/passages', () =>
+      HttpResponse.json({ items: passages.map(summary) }),
+    ),
+    http.get('*/api/stories/:story/passages/0/library', () =>
+      HttpResponse.json({ items: [entry(KEPT, setup.path)] }),
+    ),
+  );
+  return setup;
 }
 
 /** Records the address of every request, as path and query. */

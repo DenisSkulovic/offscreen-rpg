@@ -707,23 +707,20 @@ describe('Now: choosing', () => {
     },
   );
 
-  it.fails(
-    'SPW-78 the focus stays in the story when a retry is accepted',
-    async () => {
-      let current = failedStep;
-      serve(() => current);
-      servePost(`attempts/${uuid(8)}/retry`, () => {
-        current = view(null, { continuation: writing.continuation });
-        return accepted();
-      });
-      renderNow();
-      await press('Try this step again');
-      expect(
-        await screen.findByText('The Storyteller is drafting.'),
-      ).toBeInTheDocument();
-      expect(document.body).not.toHaveFocus();
-    },
-  );
+  it('SPW-78 the focus stays in the story when a retry is accepted', async () => {
+    let current = failedStep;
+    serve(() => current);
+    servePost(`attempts/${uuid(8)}/retry`, () => {
+      current = view(null, { continuation: writing.continuation });
+      return accepted();
+    });
+    renderNow();
+    await press('Try this step again');
+    expect(
+      await screen.findByText('The Storyteller is drafting.'),
+    ).toBeInTheDocument();
+    expect(document.body).not.toHaveFocus();
+  });
 
   it('SPW-44 SPW-17 before passage 1 shows the opening step, and retries a failed one with its attempt', async () => {
     serve(() => failedStep);
@@ -774,24 +771,9 @@ describe('Now: illustrations', () => {
   });
 });
 
-it.todo(
-  'SPW-87 before the story begins its page shows the setup being written, failed or ready',
-);
-it.todo(
-  'SPW-88 a ready setup leads to its documents and offers the first passage',
-);
-it.todo(
-  'SPW-97 the page offers exactly the commands that the story view offers',
-);
-it.todo(
-  'SPW-91 a new setup is offered wherever it is possible, also after a failed one, and says that it uses the allowance',
-);
 it.todo('SPW-92 an open decision offers to keep, to write anew and to undo');
 it.todo(
   'SPW-93 a command that has to wait cannot be pressed, stays reachable and names its reason',
-);
-it.todo(
-  'SPW-94 the present setup stays while another is written and after it failed',
 );
 it.todo(
   'SPW-89 who may play changes the Story Prompt within the bounds of a start, and it is sent only when saved',
@@ -807,14 +789,319 @@ it.todo(
   'SPW-100 a save or a kept setup without an answer can be sent again and leaves no record',
 );
 it.todo(
-  'SPW-95 another setup and the first passage go out once, are recorded, and are settled by a later view',
-);
-it.todo(
   'SPW-96 each refusal before the story begins says what is so and what helps',
 );
-it.todo(
-  'SPW-101 a setup being written is followed like a passage being written',
-);
-it.todo(
-  'SPW-102 a screen reader is told what became of a setup, and the focus is never lost',
-);
+
+const maxima = { setup: '7000', opening: '9000' } as const;
+const another = { stepId: uuid(2), maximum: maxima.setup };
+const begin = { setup: 1, maximum: maxima.opening };
+
+/** A story that has not begun: by default its first setup is ready for a participant who may play. */
+const unbegun = ({
+  current = 1,
+  decisionOpen = false,
+  commands = { requestSetup: another, beginStory: begin },
+  continuation = null,
+}: Partial<NonNullable<StoryView['setup']>> & {
+  continuation?: StoryView['continuation'];
+} = {}) =>
+  view(null, {
+    continuation,
+    setup: { current, decisionOpen, commands },
+  });
+const settingUp = (current: number | null) =>
+  unbegun({
+    current,
+    commands: {},
+    continuation: { state: 'writing', activity: 'submitting' },
+  });
+const failedSetup = (
+  retry?: { attemptId: string; maximum: string },
+  current: number | null = null,
+) =>
+  unbegun({
+    current,
+    commands: { requestSetup: another },
+    continuation: {
+      state: 'failed',
+      reason: 'deadline',
+      ...(retry && { retry }),
+    },
+  });
+const retry = { attemptId: uuid(8), maximum: '15000' };
+
+const SETUP = `steps/${uuid(2)}/setup`;
+const BEGIN = 'setups/1/first-passage';
+const setupRegion = () => screen.findByRole('region', { name: 'Setup' });
+const firstPassage = () => option('Write the first passage');
+const button = (name: string) => screen.queryByRole('button', { name });
+
+function serveSetup(read: () => StoryView) {
+  server.use(
+    http.get(`${API}/passages/0/library`, () => HttpResponse.json({})),
+  );
+  return serve(read);
+}
+
+describe('Now: before the story begins', () => {
+  it('SPW-87 SPW-25 says what the Storyteller does while the setup is written, and offers no command', async () => {
+    serveSetup(() => settingUp(null));
+    renderNow();
+    const region = await setupRegion();
+    expect(region).toHaveTextContent('The Storyteller is finishing the setup.');
+    expect(announced()).toHaveTextContent('The setup is being written.');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Read the setup' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('SPW-87 SPW-88 SPW-91 SPW-14 a ready setup waits, leads to its documents and offers both ways on', async () => {
+    serveSetup(() => unbegun());
+    renderNow();
+    const region = await setupRegion();
+    expect(region).toHaveTextContent(
+      'The setup is ready. Nothing goes on by itself.',
+    );
+    expect(announced()).toHaveTextContent('The setup is ready.');
+    expect(
+      await within(region).findByRole('link', { name: 'Read the setup' }),
+    ).toHaveAttribute('href', `/stories/${STORY}/archive?passage=0`);
+    expect(firstPassage()).toBeEnabled();
+    expect(option('Write a new setup')).toHaveAccessibleDescription(
+      'It uses your allowance and takes the place of this one.',
+    );
+    expect(document.body).not.toHaveTextContent(/\$|7000|9000/);
+  });
+
+  it('SPW-97 whoever may only read sees the state and the documents, and no command', async () => {
+    serveSetup(() => unbegun({ commands: {} }));
+    renderNow();
+    const region = await setupRegion();
+    expect(region).toHaveTextContent('The setup is ready.');
+    await within(region).findByRole('link', { name: 'Read the setup' });
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('SPW-87 a failed setup gives its reason and its retry', async () => {
+    serveSetup(() => failedSetup(retry));
+    const sent = servePost(`attempts/${uuid(8)}/retry`, accepted);
+    renderNow();
+    const region = await setupRegion();
+    expect(region).toHaveTextContent(
+      'The setup could not be written. The Storyteller ran out of time.',
+    );
+    expect(region).not.toHaveTextContent('the story is unchanged');
+    expect(option('Write a new setup')).toHaveAccessibleDescription(
+      'It uses your allowance.',
+    );
+    await press('Try this step again');
+    await waitFor(() => {
+      expect(sent.map(({ body }) => body)).toEqual([{ maximum: '15000' }]);
+    });
+  });
+
+  it('SPW-91 SPW-94 says why a failed setup cannot be retried, and that the present one stays', async () => {
+    serveSetup(() => failedSetup(undefined, 1));
+    renderNow();
+    const region = await setupRegion();
+    expect(region).toHaveTextContent(
+      'The Story Prompt has changed, so this setup cannot be tried again.',
+    );
+    expect(region).toHaveTextContent('The present setup stays.');
+    await within(region).findByRole('link', { name: 'Read the setup' });
+  });
+
+  it('SPW-94 SPW-101 while another setup is written the present one stays, until the new one is read', async () => {
+    let read = settingUp(1);
+    serveSetup(() => read);
+    renderNow();
+    const region = await setupRegion();
+    expect(region).toHaveTextContent('The present setup stays.');
+    await within(region).findByRole('link', { name: 'Read the setup' });
+    await streamOpens();
+    read = unbegun({ current: 2 });
+    openStream().send({ storyId: STORY });
+    await waitFor(() => {
+      expect(announced()).toHaveTextContent('The setup is ready.');
+    });
+    expect(region).not.toHaveTextContent('The present setup stays.');
+  });
+
+  it('SPW-93 SPW-102 an open decision keeps the first passage waiting, with its reason, and is told', async () => {
+    serveSetup(() =>
+      unbegun({ decisionOpen: true, commands: { requestSetup: another } }),
+    );
+    const sent = servePost(BEGIN, accepted);
+    renderNow();
+    await setupRegion();
+    expect(firstPassage()).toHaveAttribute('aria-disabled', 'true');
+    expect(firstPassage()).toHaveAccessibleDescription(
+      'The Story Prompt has changed since the setup was written.',
+    );
+    firstPassage().focus();
+    expect(firstPassage()).toHaveFocus();
+    await userEvent.click(firstPassage());
+    expect(sent).toHaveLength(0);
+    expect(announced()).toHaveTextContent(
+      'The Story Prompt has changed since the setup was written.',
+    );
+  });
+
+  it.each([
+    ['a ready setup', null, 'The setup is ready.'],
+    [
+      'a failed setup',
+      { state: 'failed', reason: 'deadline' } as const,
+      'The present setup stays.',
+    ],
+  ])(
+    'SPW-102 a decision that opens or closes after %s is told',
+    async (_name, continuation, closed) => {
+      const open = unbegun({
+        continuation,
+        decisionOpen: true,
+        commands: { requestSetup: another },
+      });
+      let read = unbegun({ continuation });
+      serveSetup(() => read);
+      renderNow();
+      await setupRegion();
+      await streamOpens();
+      for (const [next, words] of [
+        [open, 'The Story Prompt has changed since the setup was written.'],
+        [unbegun({ continuation }), closed],
+      ] as const) {
+        read = next;
+        openStream().send({ storyId: STORY });
+        await waitFor(() => {
+          expect(announced()).toHaveTextContent(words);
+        });
+      }
+    },
+  );
+
+  it('SPW-102 who sees no decision is told none', async () => {
+    serveSetup(() => unbegun({ decisionOpen: true, commands: {} }));
+    renderNow();
+    await setupRegion();
+    expect(announced()).toHaveTextContent('The setup is ready.');
+    expect(document.body).not.toHaveTextContent(/Story Prompt/);
+  });
+
+  it.each([
+    ['Write a new setup', SETUP, { kind: 'setup', stepId: uuid(2) }, '7000'],
+    ['Write the first passage', BEGIN, { kind: 'begin', setup: 1 }, '9000'],
+  ])(
+    'SPW-95 SPW-102 %s goes out once, recorded before it leaves, and the focus goes to what took its place',
+    async (name, path, named, maximum) => {
+      let read = unbegun();
+      serveSetup(() => read);
+      const answer = held(accepted);
+      const sent = servePost(path, answer.respond);
+      renderNow();
+      await press(name);
+      await userEvent.click(option(name));
+      await waitFor(() => {
+        expect(sent).toHaveLength(1);
+      });
+      expect(sent[0]?.body).toEqual({ maximum });
+      expect(JSON.parse(sent[0]?.stored ?? '')).toEqual({
+        storyId: STORY,
+        command: { ...named, maximum },
+      });
+      expect(option(name)).toHaveFocus();
+      read =
+        path === SETUP
+          ? settingUp(1)
+          : view(null, {
+              continuation: { state: 'writing', activity: 'drafting' },
+            });
+      answer.release();
+      await waitFor(() => {
+        expect(button(name)).not.toBeInTheDocument();
+      });
+      expect(stored()).toBeNull();
+      expect(document.body).not.toHaveFocus();
+      expect(sent).toHaveLength(1);
+    },
+  );
+
+  it('SPW-95 a record that survived a reload is not sent again, and a later setup step settles it', async () => {
+    window.sessionStorage.setItem(
+      RECORD,
+      JSON.stringify({
+        storyId: STORY,
+        command: { kind: 'setup', stepId: uuid(2), maximum: '7000' },
+      }),
+    );
+    let read = unbegun();
+    serveSetup(() => read);
+    const sent = servePost(SETUP, accepted);
+    renderNow();
+    await screen.findByRole('region', { name: 'Unconfirmed request' });
+    expect(option('Write a new setup')).toBeDisabled();
+    expect(firstPassage()).toBeDisabled();
+    read = unbegun({
+      current: 2,
+      commands: { requestSetup: { ...another, stepId: uuid(3) } },
+    });
+    await press('Check status');
+    await waitFor(() => {
+      expect(stored()).toBeNull();
+    });
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each([
+    ['being_written', 'A setup is being written, so nothing was started.'],
+    [
+      'decision_open',
+      'The Story Prompt has changed since the setup was written, so nothing was started. Write a new setup first.',
+    ],
+    [
+      'maximum_changed',
+      'Something changed, so nothing was started. Try again.',
+    ],
+  ])(
+    'SPW-96 a refusal %s says what is so and reads the story again',
+    async (code, words) => {
+      const story = serveSetup(() => unbegun());
+      servePost(BEGIN, () => problem(409, code));
+      renderNow();
+      await press('Write the first passage');
+      expect(await said()).toHaveTextContent(words);
+      expect(story.reads).toBeGreaterThan(1);
+      expect(stored()).toBeNull();
+    },
+  );
+
+  it.each([
+    ['with a retry', retry],
+    ['without one', undefined],
+  ])(
+    'SPW-80 SPW-102 a setup that fails while the page is open is told once, %s',
+    async (_name, again) => {
+      let read = settingUp(null);
+      serveSetup(() => read);
+      renderNow();
+      await setupRegion();
+      await streamOpens();
+      expect(announcedFailure()).toBeEmptyDOMElement();
+      read = failedSetup(again);
+      openStream().send({ storyId: STORY });
+      await waitFor(() => {
+        expect(announcedFailure()).toHaveTextContent(
+          'The setup could not be written.',
+        );
+      });
+      const told = announcedFailure()?.firstElementChild;
+      read = failedSetup();
+      openStream().send({ storyId: STORY });
+      await waitFor(() => {
+        expect(button('Try this step again')).not.toBeInTheDocument();
+      });
+      expect(announcedFailure()?.firstElementChild).toBe(told);
+    },
+  );
+});

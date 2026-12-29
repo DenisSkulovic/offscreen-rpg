@@ -23,11 +23,14 @@ import {
 } from '@offscreen/design-system';
 import type { PassagePage } from '@offscreen/story-play/schemas';
 import { archiveHref, showSelection } from '../address';
+import { passageName } from '../passage-name';
 
 interface PassagePickerProps {
   storyId: string;
   passage: number;
   passages: UseInfiniteQueryResult<InfiniteData<PassagePage>>;
+  /** The story has a setup, which is offered below the passages (LW-41). */
+  hasSetup?: boolean;
 }
 
 /** The passages region: which passage the archive shows, newest first. */
@@ -35,12 +38,15 @@ export function PassagePicker({
   storyId,
   passage,
   passages,
+  hasSetup = false,
 }: PassagePickerProps) {
   const choiceRef = useRef<HTMLButtonElement>(null);
-  const listed =
-    passages.data?.pages.flatMap((page) =>
+  const listed = [
+    ...(passages.data?.pages.flatMap((page) =>
       page.items.map((item) => item.number),
-    ) ?? [];
+    ) ?? []),
+    ...(hasSetup ? [0] : []),
+  ];
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-3">
@@ -100,7 +106,7 @@ function PassageSelect({
 }) {
   const items = choices.map((choice) => ({
     value: choice,
-    label: `Passage ${String(choice)}`,
+    label: passageName(choice),
   }));
   return (
     <Field orientation="horizontal" className="w-auto max-w-full">

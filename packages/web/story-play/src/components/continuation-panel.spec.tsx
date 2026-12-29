@@ -11,6 +11,7 @@ const failed = {
   retry: { attemptId: uuid(8), maximum: '15000' },
 } as const;
 
+const areaRef = { current: null };
 const panel = () => screen.getByRole('region', { name: 'The next passage' });
 
 describe('ContinuationPanel', () => {
@@ -19,6 +20,7 @@ describe('ContinuationPanel', () => {
       <ContinuationPanel
         step={{ state: 'writing', activity: 'reading' }}
         command={commandState()}
+        areaRef={areaRef}
       />,
     );
     expect(
@@ -29,7 +31,9 @@ describe('ContinuationPanel', () => {
 
   it('SPW-17 offers to try a failed step again, naming the attempt', async () => {
     const command = commandState();
-    render(<ContinuationPanel step={failed} command={command} />);
+    render(
+      <ContinuationPanel step={failed} command={command} areaRef={areaRef} />,
+    );
     expect(within(panel()).getByText(/ran out of time/)).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole('button', { name: 'Try this step again' }),
@@ -46,6 +50,7 @@ describe('ContinuationPanel', () => {
       <ContinuationPanel
         step={failed}
         command={commandState({ status: 'unreadable' })}
+        areaRef={areaRef}
       />,
     );
     expect(
@@ -61,6 +66,7 @@ describe('ContinuationPanel', () => {
           status: 'sending',
           pressed: { kind: 'retry', ...failed.retry },
         })}
+        areaRef={areaRef}
       />,
     );
     const retry = screen.getByRole('button', { name: 'Try this step again' });

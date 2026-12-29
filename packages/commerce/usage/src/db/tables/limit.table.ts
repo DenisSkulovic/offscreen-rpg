@@ -33,6 +33,7 @@ export const usageLimit = pgTable(
   {
     id: uuid('id').primaryKey(),
     mode: text('mode', { enum: MODES }).notNull(),
+    // No index of its own: Usage deletes no account, and every read names the mode first.
     accountId: uuid('account_id').references(() => usageAccount.id),
     source: text('source'),
     provider: text('provider'),
@@ -137,6 +138,7 @@ export const usageOperationWindow = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.operationId, t.limitId] }),
+    // No index: Usage deletes no window, and no operation is looked up by one.
     foreignKey({
       name: 'usage_operation_window_window_fk',
       columns: [t.limitId, t.startsAt],

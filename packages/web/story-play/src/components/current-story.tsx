@@ -3,7 +3,7 @@
 import { Button, TextLink } from '@offscreen/design-system';
 import type { StoryView } from '@offscreen/story-play/schemas';
 import Link from 'next/link';
-import type { RefObject } from 'react';
+import { type RefObject, useRef } from 'react';
 import type { Command } from '../hooks/use-command';
 import { useFocusHandover } from '../hooks/use-focus-handover';
 import type { NewPassage } from '../hooks/use-new-passage';
@@ -13,6 +13,7 @@ import { ChoiceList } from './choice-list';
 import { ContinuationPanel } from './continuation-panel';
 import { Illustration } from './illustration';
 import { Passage } from './passage';
+import { SetupPanel } from './setup-panel';
 import { StoryNav } from './story-nav';
 import { StoryProgress } from './story-progress';
 
@@ -38,7 +39,7 @@ export function CurrentStory({
   connection,
   reading,
 }: CurrentStoryProps) {
-  const { storyId, passage, continuation } = view;
+  const { storyId, passage } = view;
   const refused = refusedOption(view, command);
   return (
     <>
@@ -58,9 +59,7 @@ export function CurrentStory({
         command={refused === null ? command : { ...command, notice: null }}
         connection={connection}
       />
-      {continuation && (
-        <ContinuationPanel step={continuation} command={command} />
-      )}
+      <StepArea ownerTag={ownerTag} view={view} command={command} />
       {passage && (
         <Illustration
           key={passage.number}
@@ -75,6 +74,40 @@ export function CurrentStory({
         <NewPassageNotice headingRef={headingRef} dismiss={reading.dismiss} />
       )}
     </>
+  );
+}
+
+/**
+ * The setup, then the opening and each continuation. The place stays while they take each
+ * other's in it, so that the focus of a control that goes has somewhere to be (SPW-102).
+ */
+function StepArea({
+  ownerTag,
+  view,
+  command,
+}: Pick<CurrentStoryProps, 'ownerTag' | 'view' | 'command'>) {
+  const areaRef = useRef<HTMLDivElement>(null);
+  const { continuation, setup } = view;
+  return (
+    <div ref={areaRef} tabIndex={-1} className="empty:hidden">
+      {setup ? (
+        <SetupPanel
+          ownerTag={ownerTag}
+          view={view}
+          setup={setup}
+          command={command}
+          areaRef={areaRef}
+        />
+      ) : (
+        continuation && (
+          <ContinuationPanel
+            step={continuation}
+            command={command}
+            areaRef={areaRef}
+          />
+        )
+      )}
+    </div>
   );
 }
 
