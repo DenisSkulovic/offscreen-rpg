@@ -3,51 +3,29 @@ import type { BillingConfig } from '@offscreen/billing';
 import { findRedisConfig } from '@offscreen/cache';
 import { readObjectStorageConfig } from '@offscreen/object-storage';
 import { inspectionConfigSchema } from '@offscreen/story-play/schemas';
-import type { z } from 'zod';
-import { apiEnvSchema, storyEnvSchema } from './env.schema.js';
-
-const RETIRED_ENV_VARS = [
-  'OFFSCREEN_DOCUMENT_STORE',
-  'OFFSCREEN_DOCUMENT_ROOT',
-  'OFFSCREEN_DEFAULT_RULE_ROOT_HASH',
-  'OFFSCREEN_DEFAULT_RULE_SOURCE',
-] as const;
-
-function refuseRetiredEnvVars(env: Record<string, string | undefined>): void {
-  for (const key of RETIRED_ENV_VARS) {
-    if (env[key]?.trim()) {
-      throw new Error(`${key} is retired`);
-    }
-  }
-}
-
-/** Field names only: the configuration holds credentials. */
-function parseEnv<T extends z.ZodType>(
-  shape: T,
-  env: Record<string, string | undefined>,
-): z.output<T> {
-  const parsed = shape.safeParse(env);
-  if (!parsed.success) {
-    throw new Error(
-      `Invalid API configuration: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
-    );
-  }
-  return parsed.data;
-}
+import {
+  hasStorySettings,
+  parseEnv,
+  refuseRetiredEnvVars,
+  requireStoryRedis,
+} from './env-check.rules.js';
+import {
+  apiEnvSchema,
+  storyDeploymentSchema,
+  storyEnvSchema,
+} from './env.schema.js';
 
 /**
  * Settings of the story routes: all absent (`undefined`, the routes that need them answer
  * unavailable) or all valid. A partial set is a startup error.
  */
 export function readStoryConfig(env: Record<string, string | undefined>) {
-  if (Object.keys(storyEnvSchema.shape).every((name) => !env[name]?.trim())) {
+  if (!hasStorySettings(env)) {
     return undefined;
   }
   const data = parseEnv(storyEnvSchema, env);
-  // The story routes publish and subscribe to hints on the process's Redis (`readConfig`).
-  if (findRedisConfig(env) === undefined) {
-    throw new Error('Invalid API configuration: REDIS_URL');
-  }
+  parseEnv(storyDeploymentSchema, env);
+  requireStoryRedis(env);
   let objectStorage;
   try {
     objectStorage = readObjectStorageConfig(env);

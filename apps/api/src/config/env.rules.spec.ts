@@ -45,7 +45,7 @@ test('API-5 API-6 a retired setting that is present refuses startup by name, wit
     'OFFSCREEN_DEFAULT_RULE_SOURCE',
   ]) {
     assert.throws(() => readConfig({ [name]: 'secret-canary' }), {
-      message: `${name} is retired`,
+      message: `Invalid API configuration: ${name}: retired`,
     });
     // A blank variable is an absent one.
     assert.ok(readConfig({ [name]: ' ' }));

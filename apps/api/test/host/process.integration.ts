@@ -309,8 +309,9 @@ describe('with story settings and a Redis that never answers', () => {
     assert.deepEqual(await endedInTime(ended), [0, null], output());
   });
 
-  test('API-96 a start that fails still exits', async () => {
+  test('API-95 API-96 a start whose port is taken says so and still exits', async () => {
     const { ended, output } = failingApi();
+    assert.match(output(), /"failed":"port","code":"EADDRINUSE"/);
     assert.deepEqual(await endedInTime(ended), [1, null], output());
   });
 });

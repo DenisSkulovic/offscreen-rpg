@@ -9,12 +9,14 @@ import type { INestApplication } from '@nestjs/common';
 import { NestApplicationContext } from '@nestjs/core';
 import { createAdminServices } from '@offscreen/admin';
 import type { RedisClient } from '@offscreen/cache';
+import { StarterReleaseError } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createLogger } from '@offscreen/observability';
 import type { Express } from 'express';
 import { recordPoolLimits } from '../../test/fixtures/host-pool-metrics.js';
 import { unconnectedRedis } from '../../test/fixtures/host-redis.js';
+import { STORY_ENV } from '../../test/fixtures/host-story-env.js';
 import { mockTimeouts } from '../../test/fixtures/mocked-time.js';
 import { stub } from '../../test/fixtures/stub.js';
 import type {
@@ -42,7 +44,13 @@ const ENV: Record<string, string | undefined> = {
   GITHUB_CLIENT_SECRET: 'test',
 };
 
-type LogRecord = Readonly<{ msg: string; port?: number }>;
+type LogRecord = Readonly<{
+  msg: string;
+  port?: number;
+  settings?: unknown;
+  failed?: unknown;
+  code?: unknown;
+}>;
 
 const isLogRecord = (value: unknown): value is LogRecord =>
   typeof value === 'object' && value !== null && 'msg' in value;
@@ -67,6 +75,8 @@ type Fault =
 type Scenario = Readonly<{
   env?: Record<string, string | undefined>;
   fault?: Fault | undefined;
+  /** The code of a listener that fails; by default that of a taken port. */
+  code?: string | undefined;
   /** What a close that must not stop the others does. */
   closing?: 'rejects' | undefined;
   adminClose?: (() => Promise<void>) | undefined;
@@ -75,7 +85,7 @@ type Scenario = Readonly<{
 }>;
 
 /** The listener answers at once, or as a taken port reports it. */
-function listener(events: string[], fails: boolean) {
+function listener(events: string[], fails: boolean, code = 'EADDRINUSE') {
   const servers: Server[] = [];
   vi.spyOn(Server.prototype, 'listen').mockImplementation(function listen(
     this: Server,
@@ -86,7 +96,7 @@ function listener(events: string[], fails: boolean) {
     queueMicrotask(() => {
       const done = args.at(-1);
       if (fails) {
-        this.emit('error', new Error('EADDRINUSE'));
+        this.emit('error', Object.assign(new Error('SECRET-CANARY'), { code }));
       } else {
         assert.ok(typeof done === 'function');
         Reflect.apply(done, this, []);
@@ -148,7 +158,10 @@ async function start(scenario: Scenario = {}) {
       events.push(given === redis ? 'story' : 'story without redis');
       seen.db = db;
       pools.push(await limits());
-      return fault === 'story' ? broken() : { close: close('story') };
+      if (fault === 'story') {
+        throw new StarterReleaseError('release-mismatch', 'SECRET-CANARY');
+      }
+      return { close: close('story') };
     },
   });
   // The package's real operations: Nest looks into what it is given as a provider.
@@ -204,7 +217,7 @@ async function start(scenario: Scenario = {}) {
     hostTls,
     flush,
   );
-  const servers = listener(events, fault === 'listen');
+  const servers = listener(events, fault === 'listen', scenario.code);
   await host.start(env, local);
   const exitCode = process.exitCode ?? 0;
   process.exitCode = 0;
@@ -352,7 +365,7 @@ test('API-59 a start that fails at any step closes what was opened, flushes and 
       ['api startup failed'],
       step,
     );
-    assert.ok(!JSON.stringify(failed.records).includes('SECRET'), step);
+    assert.ok(!JSON.stringify(failed.records).includes('SECRET-CANARY'), step);
     assert.equal(failed.exitCode, 1, step);
     // API-53: closed with the failed startup.
     assert.deepEqual(failed.pools.at(-1), [], step);
@@ -458,6 +471,109 @@ test('API-65 a drain that ends in time is drained; work still running at the dea
   assert.equal(result, 'forced');
 });
 
+/** What the record of a failed start says beside its fixed text. */
+async function causeOf(scenario: Scenario): Promise<Record<string, unknown>> {
+  const { records } = await start(scenario);
+  const record = records.find(({ msg }) => msg === 'api startup failed');
+  assert.ok(record);
+  const { settings, failed, code } = record;
+  return { settings, failed, code };
+}
+
+/** A cause of settings alone. */
+const settings = (...names: string[]) => ({
+  settings: names,
+  failed: undefined,
+  code: undefined,
+});
+
+test('API-95 a failed start names the invalid settings of every group, and no value', async () => {
+  const cause = await causeOf({
+    env: {
+      ...ENV,
+      LOG_LEVEL: 'SECRET-CANARY',
+      API_PORT: 'SECRET-CANARY',
+      REDIS_URL: 'SECRET-CANARY',
+      BETTER_AUTH_SECRET: undefined,
+      DATABASE_URL: undefined,
+      STRIPE_SECRET_KEY: 'SECRET-CANARY',
+      OFFSCREEN_DOCUMENT_ROOT: 'SECRET-CANARY',
+      TEMPORAL_ADDRESS: '127.0.0.1:1',
+    },
+  });
+
+  const { settings: named } = cause;
+  assert.ok(Array.isArray(named));
+  assert.deepEqual(named.toSorted(), [
+    'API_PORT',
+    'BETTER_AUTH_SECRET',
+    'DATABASE_URL',
+    'LOG_LEVEL',
+    'OBJECT_STORAGE_BUCKET',
+    'OFFSCREEN_DOCUMENT_ROOT',
+    'PAYLOAD_CODEC_KEYS',
+    'REDIS_URL',
+    'STARTER_CONTENT_DIR',
+    'STRIPE_MEMBERSHIP_PRICE_ID',
+    'STRIPE_WEBHOOK_SECRET',
+    'TEMPORAL_NAMESPACE',
+    'TEMPORAL_TASK_QUEUE',
+    'WRITER_ROUTES',
+  ]);
+  assert.equal(cause.failed, undefined);
+});
+
+test('API-95 a failed start whose story settings lack Redis names it', async () => {
+  assert.deepEqual(
+    await causeOf({
+      env: {
+        ...ENV,
+        ...STORY_ENV,
+        OFFSCREEN_DEPLOYMENT: 'development-poc',
+        REDIS_URL: undefined,
+      },
+      fault: 'story',
+    }),
+    settings('REDIS_URL'),
+  );
+});
+
+test.each<[Fault, string, string | undefined]>([
+  ['redis', 'redis client', undefined],
+  [
+    'tls',
+    'host TLS files of DEV_API_TLS_CERT_FILE and DEV_API_TLS_KEY_FILE',
+    undefined,
+  ],
+  ['story', 'story content and connections', 'release-mismatch'],
+  ['admin', 'staff access', undefined],
+  ['application', 'application', undefined],
+  ['listen', 'port', 'EADDRINUSE'],
+  ['signals', 'port', undefined],
+])(
+  'API-95 with valid settings, a start that fails at %s names %s',
+  async (fault, failed, code) => {
+    assert.deepEqual(await causeOf({ fault }), {
+      settings: undefined,
+      failed,
+      code,
+    });
+  },
+);
+
+test('API-95 an address that cannot be found leaves its code', async () => {
+  assert.deepEqual(await causeOf({ fault: 'listen', code: 'ENOTFOUND' }), {
+    settings: undefined,
+    failed: 'port',
+    code: 'ENOTFOUND',
+  });
+});
+
+test('API-95 a code that is not from the fixed list is left out', async () => {
+  const cause = await causeOf({ fault: 'listen', code: 'SECRET-CANARY' });
+  assert.equal(cause.code, undefined);
+});
+
 test.todo(
-  'API-95 the record of a failed start names every invalid setting, or what could not be opened or read, and no value',
+  'API-117 of several malformed settings of Stripe or of object storage, the record of a failed start names every one',
 );

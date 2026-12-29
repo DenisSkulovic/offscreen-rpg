@@ -1,8 +1,10 @@
 // The default import is the object mocked timers replace; a named import would keep the real timer.
+import { constants } from 'node:os';
 import timers from 'node:timers/promises';
 import type { INestApplication } from '@nestjs/common';
 import type { RedisClient } from '@offscreen/cache';
 import { createAuthnServices, readAuthConfig } from '@offscreen/authn';
+import { StarterReleaseError } from '@offscreen/content-packages';
 import {
   createDatabase,
   readDatabaseConfig,
@@ -13,11 +15,13 @@ import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import type { LocalInspectionRegistration } from '../app.module.js';
 import { createApp } from '../app.js';
 import { readConfig } from '../config/env.rules.js';
+import { findRefusedSettings } from '../config/refused-settings.rules.js';
 import type { HostTlsClient } from '../config/host-tls.client.js';
 import type { LocalAdmin } from '../modules/admin/admin.module.js';
 import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.providers.js';
 import type { ProcessEndClient } from './process-end.client.js';
 import type { ProcessRedisClient } from './redis.client.js';
+import { CannotOpenError, type StartupPart } from './startup.errors.js';
 import type { StoryRuntimeService } from './story-runtime/story-runtime.service.js';
 
 /**
@@ -47,6 +51,13 @@ export type LocalParts = Readonly<{
   /** Serves the page over the API's description (API-82). */
   serveDescription?: ((app: INestApplication) => void) | undefined;
 }>;
+
+/** The codes of the system and of a name that was not found: a fixed list, so none holds foreign text. */
+const KNOWN_CODES: ReadonlySet<string> = new Set([
+  ...Object.keys(constants.errno),
+  'ENOTFOUND',
+  'EAI_AGAIN',
+]);
 
 type Environment = Record<string, string | undefined>;
 type App = Awaited<ReturnType<typeof createApp>>;
@@ -85,16 +96,51 @@ export class ApiHostService {
     try {
       const config = readConfig(env);
       const app = await this.openApplication({ env, config, local }, opened);
-      await app.listen(config.port, config.host);
-      // Before the record: whoever reads it may send a stop at once (API-57).
-      this.stopOnSignal(app);
+      await this.attempt('port', async () => {
+        await app.listen(config.port, config.host);
+        // Before the record: whoever reads it may send a stop at once (API-57).
+        this.stopOnSignal(app);
+      });
       this.logger.info({ port: config.port }, 'api listening');
-    } catch {
-      // Nothing from the error is logged: even its name is arbitrary text.
-      this.logger.error('api startup failed');
+    } catch (error) {
+      this.logger.error(this.findCause(env, error), 'api startup failed');
       await this.closeAfterFailedStartup(opened);
       await this.flushTelemetry();
       process.exitCode = 1;
+    }
+  }
+
+  /** Only names and codes of fixed lists (API-95): the text of an error can hold anything. */
+  private findCause(env: Environment, error: unknown): object {
+    const settings = findRefusedSettings(env);
+    if (settings.length > 0) {
+      return { settings };
+    }
+    if (!(error instanceof CannotOpenError)) {
+      return {};
+    }
+    const code = this.findKnownCode(error.cause);
+    return { failed: error.failed, ...(code !== undefined && { code }) };
+  }
+
+  /** The system's code, such as `EADDRINUSE`, or that of a refused starter release. */
+  private findKnownCode(cause: unknown): string | undefined {
+    if (cause instanceof StarterReleaseError) {
+      return cause.code;
+    }
+    const code = cause instanceof Error && 'code' in cause ? cause.code : '';
+    return typeof code === 'string' && KNOWN_CODES.has(code) ? code : undefined;
+  }
+
+  /** One step of the start; its failure names `part`. */
+  private async attempt<T>(
+    part: StartupPart,
+    step: () => T | Promise<T>,
+  ): Promise<T> {
+    try {
+      return await step();
+    } catch (error) {
+      throw new CannotOpenError(part, error);
     }
   }
 
@@ -121,32 +167,48 @@ export class ApiHostService {
     { env, config, local }: Startup,
     opened: Opened,
   ): Promise<App> {
-    opened.redis = this.redisClient.open(config.redisUrl, this.logger);
-    const httpsOptions = this.hostTls.read(env);
+    const redis = await this.attempt('redis client', () =>
+      this.redisClient.open(config.redisUrl, this.logger),
+    );
+    opened.redis = redis;
+    const httpsOptions = await this.attempt(
+      'host TLS files of DEV_API_TLS_CERT_FILE and DEV_API_TLS_KEY_FILE',
+      () => this.hostTls.read(env),
+    );
     const authConfig = readAuthConfig(env);
-    const database = this.openDatabase(env);
+    const database = await this.attempt('database', () =>
+      this.openDatabase(env),
+    );
     opened.database = database;
-    opened.story = await this.storyRuntime.open(env, opened.redis, database.db);
-    opened.admin = await local.openLocalAdmin?.({
-      env,
-      runtimeDb: database.db,
-      cookiePrefix: authConfig.cookiePrefix,
-      logger: this.logger,
-    });
-    opened.app = await createApp(
-      database,
-      createAuthnServices(database.db, authConfig, this.logger),
-      authConfig.origin,
-      {
+    const story = await this.attempt('story content and connections', () =>
+      this.storyRuntime.open(env, redis, database.db),
+    );
+    opened.story = story;
+    const admin = await this.attempt('staff access', () =>
+      local.openLocalAdmin?.({
+        env,
+        runtimeDb: database.db,
+        cookiePrefix: authConfig.cookiePrefix,
         logger: this.logger,
-        httpsOptions,
-        story: opened.story,
-        admin: opened.admin,
-        localInspection: local.localInspection,
-        trustedProxyHops: config.trustedProxyHops,
-        redis: opened.redis,
-        billing: config.billing,
-      },
+      }),
+    );
+    opened.admin = admin;
+    opened.app = await this.attempt('application', () =>
+      createApp(
+        database,
+        createAuthnServices(database.db, authConfig, this.logger),
+        authConfig.origin,
+        {
+          logger: this.logger,
+          httpsOptions,
+          story,
+          admin,
+          localInspection: local.localInspection,
+          trustedProxyHops: config.trustedProxyHops,
+          redis,
+          billing: config.billing,
+        },
+      ),
     );
     local.serveDescription?.(opened.app);
     return opened.app;
