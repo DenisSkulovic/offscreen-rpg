@@ -23,7 +23,6 @@ const HEADER = /^([a-z]+)\(([A-Za-z0-9][A-Za-z0-9._/-]*)\): (.+)$/;
 
 const CATCH_ALL_OUTCOME =
   /^(?:update|changes|misc|stuff|wip|work|fixes|improvements)(?:\b|$)/i;
-const EMPTY_VALUE = /^(?:n\/?a|none|tbd|todo|unknown)$/i;
 
 /** Errors in the parts of a well-formed `type(scope): outcome` header. */
 function headerErrors(type: string, scope: string, outcome: string): string[] {
@@ -62,37 +61,11 @@ function subjectErrors(subject: string): string[] {
   const match = HEADER.exec(subject);
   if (!match) {
     return [
-      'Subject must be type(scope): achieved outcome (for example fix(STORY03/control): publish saved results through GA).',
+      'Subject must be type(scope): achieved outcome (for example fix(story-play): show new options without another click).',
     ];
   }
   const [, type = '', scope = '', outcome = ''] = match;
   return headerErrors(type, scope, outcome);
-}
-
-const isMissing = (value: string): boolean =>
-  value.length < 10 || EMPTY_VALUE.test(value);
-
-function bodyErrors(body: readonly string[]): string[] {
-  const errors: string[] = [];
-  const field = (name: string): string =>
-    body
-      .find((line) => line.startsWith(name))
-      ?.slice(name.length)
-      .trim() ?? '';
-  if (isMissing(field('Why:'))) {
-    errors.push('Add Why: with a concrete reason (at least 10 characters).');
-  }
-  const evidence = field('Evidence:');
-  if (isMissing(evidence)) {
-    errors.push(
-      'Add Evidence: with an actual check/result or NOT RUN (reason).',
-    );
-  } else if (/^NOT RUN\s*$/i.test(evidence)) {
-    errors.push(
-      'Evidence: NOT RUN requires a reason, e.g. NOT RUN (needs Temporal).',
-    );
-  }
-  return errors;
 }
 
 /** Validate NEW human-authored commits. Historical commits are never rewritten. */
@@ -113,14 +86,14 @@ function validateCommitMessage(raw: string): string[] {
       `Subject is ${String(subject.length)} characters; maximum is 100.`,
     );
   }
-  if (lines[1] !== '') {
+  if (lines.length > 1 && lines[1] !== '') {
     errors.push('Put exactly one blank line between subject and body.');
   }
-  return [...errors, ...bodyErrors(lines.slice(2))];
+  return errors;
 }
 
 const EXAMPLE =
-  '\nExample:\nfix(STORY03/control): publish saved results through Game Authority\n\nWhy: Control-worker SQL writes bypassed the selected publication owner.\nEvidence: targeted custody tests PASS; connected browser run NOT RUN.\nRemaining: cold kind browser proof in TURN03.\n';
+  '\nExample:\nfix(story-play): show new options without another click\n';
 
 function checkFile(path: string): void {
   try {

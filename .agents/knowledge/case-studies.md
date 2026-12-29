@@ -172,7 +172,7 @@ These test the [requirements law](../../AGENTS.md#requirements-are-the-authority
 
 **Challenge:** The product requirement does not yet exist. The history owner, the API contract, authorization and the participant-facing action each have their own requirement set. Export has consistency, escaping, encoding, authorization and failure behavior that none of those sets currently state. How many components the screen needs follows from the design inside each owner, not from the request.
 
-**Decision reversals:** This is a requirements change. Name each affected owner, write the new baseline into each affected specification and obtain the owner's approval before building, including the services and folders each owner gains, with the job of each. Implementing the controller first fails. Listing folders before knowing which unit owns the behavior also fails.
+**Decision reversals:** This is a requirements change. Name each affected owner, write the new baseline into each affected specification, including the services and folders each owner gains, with the job of each, and obtain the owner's approval of what changes between the packages before building. Implementing the controller first fails. Listing folders before knowing which unit owns the behavior also fails.
 
 ### Case R3: "Nothing documents this behavior, so delete it"
 

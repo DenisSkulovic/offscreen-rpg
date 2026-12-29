@@ -64,19 +64,19 @@ Never split a transaction, a security boundary or a migration from the code that
 - **At most three wait for the owner at once.** Others stay drafts or are not started. Work on what is waiting before you open more: finished work that nobody has read is not progress.
 - **Independent ones** start from `main` and can be merged in any order.
 - **One that needs an unmerged one** waits for it. When waiting would stop the work, it branches from that branch, is opened as a draft with that branch as its base, and names it in the description. Its diff then shows only its own change, and GitHub points it to `main` when the first is merged. CI does not run again by itself then: merge `origin/main` into it, push, and mark it ready only when that run is green. No chain is longer than three.
-- **GitHub's stacked pull requests (`gh stack`) are not used:** they rebase and force-push the branches above, which rewrites the requirement, test and code commits.
+- **GitHub's stacked pull requests (`gh stack`) are not used:** they rebase and force-push the branches above, which rewrites commits that were already read.
 
 ## The description
 
 The title is the outcome, in the form of a [commit subject](git-commits.md#format). The description has these headings, in this order, from the [template](../../.github/pull_request_template.md), and fits on one screen:
 
-| Heading              | Answers                                                                                                                                                                     |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **What and why**     | What is different now and what problem that solves, in words for someone who has not followed the work. Its place in the sequence ("2 of 5 of ...") with a link to the plan |
-| **How to read it**   | The kind; the two or three files to open first and why; what can be skipped because it repeats. Any pattern that is new to the repository, with the rule that allows it     |
-| **What changed**     | One row per package, app or folder: what changed in it, files, lines of code, tests and documents. Then what was deleted                                                    |
-| **What could break** | The riskiest place and what a user would notice if it is wrong. How to undo it, and whether reverting is enough. Each [sensitive area](#sensitive-areas) touched, or "none" |
-| **Evidence**         | What was verified and what is NOT RUN, whether the user journey was demonstrated, and the verdict of the independent review, or "small, read again by the author"           |
+| Heading              | Answers                                                                                                                                                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **What and why**     | What is different now and what problem that solves, in words for someone who has not followed the work. Its place in the sequence ("2 of 5 of ...") with a link to the plan                                                  |
+| **How to read it**   | The kind; the two or three files to open first and why; what can be skipped because it repeats. Any pattern that is new to the repository, with the rule that allows it                                                      |
+| **What changed**     | One row per package, app or folder: what changed in it, files, lines of code, tests and documents. Then what was deleted                                                                                                     |
+| **What could break** | The riskiest place and what a user would notice if it is wrong. How to undo it, and whether reverting is enough. Each [sensitive area](#sensitive-areas) touched, or "none"                                                  |
+| **Evidence**         | What was verified and what is NOT RUN, the tests that failed before the code was changed and why, whether the user journey was demonstrated, and the verdict of the independent review, or "small, read again by the author" |
 
 Write it for the owner, not as a list of commits: no internal codes without their meaning, no praise, no paragraph that the diff already says. Correct it when the pull request changes; a description that is not true of the diff is a High finding.
 

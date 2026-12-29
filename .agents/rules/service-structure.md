@@ -23,12 +23,12 @@ Its rules:
 - **As few services as the responsibilities allow.** Each beyond the first has a reason a reader can check: a different consumer, a different transaction, or a size no reader could hold. "The constructor had too many parameters" is not one. **A package with more than eight says in the section's first lines why it is still one package.**
 - **A service with five or six constructor dependencies says why,** in one line below the table: what each extra one is for and why nothing else should own it.
 - **A service is a responsibility, not an operation.** `AttemptService` reserves, authorizes and releases. A class with one public method that another service calls is a private method, a rule or a query of its caller, unless it is a real boundary such as a transaction runner.
-- **The owner approves the list and every change to it,** before the code. Adding, splitting, merging or renaming a service starts with an edit to this section. `pnpm check:trace` refuses a service file no row names.
+- **Whoever builds the change decides the list, and review judges it.** Adding, splitting, merging or renaming a service starts with an edit to this section, before the code. The owner's approval is needed only where the change reaches [outside the package](#what-the-owner-approves). `pnpm check:trace` refuses a service file no row names.
 - **Every statement of required behavior has one owning service,** or the section says it holds for the package as a whole.
 
 ## The folder list
 
-**A package's folders and what each may import are specified, not left to whoever builds it.** The `## Folders` section of `REQUIREMENTS.md` follows `## Services` and holds one table. Paths are relative to the unit's `src/` and stand in code spans.
+**A package's folders and what each may import are written down.** The `## Folders` section of `REQUIREMENTS.md` follows `## Services` and holds one table. Paths are relative to the unit's `src/` and stand in code spans.
 
 - **Folder:** the path, ending in `/`; `./` is `src/` itself.
 - **Holds:** the one thing the folder is about.
@@ -36,11 +36,15 @@ Its rules:
 
 Its rules:
 
-- **The list is written before the code, and the owner approves it with the services.** Adding, removing, renaming or repurposing a folder starts with an edit here, in the requirement commit.
-- **Files are not listed.** The developer chooses the files inside an approved folder, and review judges them. The file's name and [kind](#the-kinds-of-file) say what it does, and the comment on its first export says what the name cannot. The folder itself is the current list of its files.
+- **The list is written before the code.** Whoever builds the change decides it, as with the services. Adding, removing, renaming or repurposing a folder starts with an edit here.
+- **Files are not listed.** The developer chooses the files inside a folder, and review judges them. The file's name and [kind](#the-kinds-of-file) say what it does, and the comment on its first export says what the name cannot. The folder itself is the current list of its files.
 - **A file has a job of its own.** If it cannot be told apart from its neighbour's, the two are one file. If it needs "and" between unrelated things, it is two. "Shared types" or "helpers for X" is not a job.
 - `pnpm check:trace` refuses a file in a folder that no row describes, an empty cell, a row that names a file, and an import the table does not allow.
 - **A set without the section is unfinished,** and the check names it. Its package gets the section when it is next reshaped, before that work starts.
+
+### What the owner approves
+
+A new package; a responsibility that moves between packages; a change to stored data, to a public contract, or to who decides about money, permissions or a story's state. The inside of a package is not on this list: its services and folders are engineering decisions, and the pull request names what changed in them.
 
 ## The kinds of file
 
@@ -87,7 +91,7 @@ The tree under `src/` shows a reader the package's few subjects, not every part 
 - **Subjects that belong to a larger one are grouped,** even when neither uses the other: `watching/` holds `progress/` and `inspection/`. A group's folder holds the service that leads it, or only subfolders. A group is a subject a newcomer recognizes, never `shared/`, `common/`, `core/` or a layer; when no subject covers two folders, they are not a group.
 - **Do not nest for its own sake.** A package with a handful of folders needs no groups, and a folder that would hold one subfolder and nothing else is left out.
 - **Each nested folder has its own row** in the folder table. An inner folder may be imported from outside its parent only when its row and the importer's row say so; when that becomes usual, the service has several users and moves up.
-- **The tree is approved with the service list.** Moving a service to another folder changes both sections before the code moves.
+- **The tree and the service list agree.** Moving a service to another folder changes both sections before the code moves.
 
 ## How a service is written
 
