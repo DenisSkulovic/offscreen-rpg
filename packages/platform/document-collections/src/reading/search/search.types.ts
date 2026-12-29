@@ -16,7 +16,7 @@ export interface SearchItem {
   readonly documentId: string;
   readonly versionId: string;
   readonly path: string;
-  /** 1-based line of the first positive term in the best chunk; null for a document lead. */
+  /** 1-based line of the best match; null where no line holds a word, and in metadata mode. */
   readonly line: number | null;
   /** That line, or the first one with words of the best chunk; absent for metadata mode (DC-114). */
   readonly excerpt?: string;
@@ -80,7 +80,7 @@ export interface WorkingBody {
 export interface RankedWorkingBody {
   readonly id: string;
   readonly score: number;
-  /** 1-based line of the first positive term in the best chunk, as the indexed search gives it. */
+  /** 1-based line of the best match, as the indexed search gives it. */
   readonly line: number | null;
   readonly excerpt: string;
 }
@@ -128,4 +128,5 @@ export interface OnDemandRow extends MetadataRow {
   readonly byte_length: number | string;
 }
 
-type InvalidQueryReason = 'empty' | 'too_long' | 'nul' | 'no_positive_terms';
+type InvalidQueryReason =
+  'empty' | 'too_long' | 'nul' | 'no_words' | 'too_many_words';
