@@ -11,7 +11,8 @@ Opening Storyhand should feel like returning to a story ([vision](../foundations
 ### Home
 
 - Home offers one dominant, honest next action:
-  - **Continue** when the participant has exactly one story;
+  - **Continue** when the participant has exactly one story and it has its first passage;
+  - how that story stands, and the way to it, when the only story has no first passage yet;
   - **My stories** when they have several;
   - **Resume the draft** or **Begin a story** when they have no story yet, depending on whether a draft exists.
 - Home never enters a story by itself, and never claims to know which story was played last unless that is actually recorded.
@@ -25,8 +26,8 @@ Opening Storyhand should feel like returning to a story ([vision](../foundations
 | State         | Meaning                                                                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Draft         | An unfinished Story Prompt, kept for convenience. No passage has been written.                                                    |
-| Being set up  | The setup is being written or has failed, or what became of it is not yet known. No passage has been written. `(not built)`                       |
-| Set up        | The setup is ready, and the story waits for the participant to ask for the first passage. `(not built)`                                            |
+| Being set up  | The setup is being written or has failed, or what became of it is not yet known. No passage has been written.                       |
+| Set up        | The setup is ready, and the story waits for the participant to ask for the first passage.                                            |
 | Being started | The first passage has been requested and is being written, or whether it was written is not yet known. It is neither a draft nor a playable story. |
 | Playable      | The first passage has been published.                                                                                                              |
 | Ended         | The story has concluded. It can be opened and read, not continued.                                                                                 |
