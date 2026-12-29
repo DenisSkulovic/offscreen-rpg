@@ -69,6 +69,7 @@ const step = (kind: string, publishedPassage: number | null) => ({
 interface Given {
   readonly readable?: boolean;
   readonly playable?: boolean;
+  readonly administers?: boolean;
   readonly passages?: PassageRow[];
   readonly pending?: AttemptRow;
   readonly text?: TextRead;
@@ -149,6 +150,7 @@ function readingOver(given: Given = {}, reads: string[] = []) {
                 items: storyIds(given.stories ?? 1).map((storyId) => ({
                   storyId,
                   title: 'Lamp',
+                  canAdmin: given.administers ?? false,
                   canRead: true,
                   canPlay: true,
                 })),
@@ -314,4 +316,16 @@ it('SP-164 missing, corrupt and erased text are told apart from present, and not
 
 it('SP-200 the start offer is what admission answers', () => {
   assert.deepEqual(readingOver().readStartOffer('live'), { maximum: 'live' });
+});
+
+it('SP-384 a list entry says that who administers the story may rename it, and nobody else; the view says nothing of it', async () => {
+  for (const administers of [true, false]) {
+    const reading = readingOver({ passages: [passage(1)], administers });
+    const view = await reading.readStory(actor, STORY);
+    assert.ok(!('refused' in view));
+    assert.ok(!('mayRename' in view));
+    const page = await reading.listStories(actor);
+    assert.ok(!('refused' in page));
+    assert.equal(page.items[0]?.mayRename, administers ? true : undefined);
+  }
 });

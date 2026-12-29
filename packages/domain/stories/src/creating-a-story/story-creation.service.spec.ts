@@ -57,7 +57,11 @@ const service = new StoryCreationService(
   ),
 );
 
-const creationDigest = digestOf('create-story', creation);
+// The fingerprint names the title that every start has had; the request carries none any more.
+const creationDigest = digestOf('create-story', {
+  ...creation,
+  title: 'Untitled story',
+});
 const input = { ...creation, operationId: 'k' };
 const pinned = { ...creation, profile: chosen, operationId: 'k' };
 
@@ -81,7 +85,7 @@ test('STY-29 STY-31 a repeated creation replays its stored result for a current 
 test('STY-30 STY-52 STY-53 a record that holds only the fingerprint of the version 2 text replays the same request, and one changed character conflicts', async () => {
   const stored = createHash('sha256')
     .update(
-      '{"action":"create-story","actor":"alice","input":{"direction":"Begin.","profile":"default","references":[],"title":"A story"},"v":2}',
+      '{"action":"create-story","actor":"alice","input":{"direction":"Begin.","profile":"default","references":[],"title":"Untitled story"},"v":2}',
     )
     .digest('hex');
   const again = (changed: object) =>
@@ -101,7 +105,6 @@ test('STY-30 STY-52 STY-53 a record that holds only the fingerprint of the versi
     replayed: true,
   });
   for (const changed of [
-    { title: 'a story' },
     { direction: 'Begin!' },
     { references: [id(9)] },
     { storytellerPrompt: 'P' },
@@ -114,10 +117,10 @@ test('STY-30 STY-52 STY-53 a record that holds only the fingerprint of the versi
 // {"action":"create-story","actor":"bob","input":{"direction":"Begin.",
 // "profile":{"profileId":"00000000-0000-4000-8000-000000000007","revisionId":"00000000-0000-4000-8000-000000000008"},
 // "references":["00000000-0000-4000-8000-000000000009","00000000-0000-4000-8000-000000000010"],
-// "storytellerPrompt":"Like a pirate.","title":"A story"},"v":2}
+// "storytellerPrompt":"Like a pirate.","title":"Untitled story"},"v":2}
 test('STY-30 STY-53 a start with a pinned profile, references and a storyteller prompt keeps its recorded fingerprint, which names its user', async () => {
   const stored =
-    'f0a91c9ed34e3d34594375fb87b292eb00f15b3609d76a5758d166e7da99a927';
+    'fc125b5a63fce5b2334ed7b39b9ae13937ff87bd68e0ed233478e081c0d84226';
   const { db } = scriptedDatabase([
     {
       ...receipt('create-story', stored),
@@ -404,3 +407,25 @@ test.todo(
 );
 test.todo('STY-36 a repeated save replays and a stale one is refused');
 test.todo('STY-37 starting from a draft removes it in the same transaction');
+
+test('STY-77 a new story is named by the first words of its Story Prompt, and its request carries no title', async () => {
+  const { db, statements } = scriptedDatabase([
+    ...beginning.slice(0, 3),
+    { statement: 'insert into "story"' },
+    ...beginning.slice(4),
+    profileRoot(),
+  ]);
+  await service.create(db, alice, {
+    ...pinned,
+    direction: '# The  lighthouse\nat night',
+  });
+  const inserted = statements.find(({ text }) =>
+    text.startsWith('insert into "story" '),
+  );
+  assert.ok(inserted?.values.includes('The lighthouse at night'));
+  const refused = await service.create(scriptedDatabase([]).db, alice, {
+    ...pinned,
+    title: 'Mine',
+  });
+  assert.equal(refused.kind, 'invalid-input');
+});

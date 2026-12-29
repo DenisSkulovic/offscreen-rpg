@@ -8,6 +8,7 @@ import { ConfigurationService } from './configuration/configuration.service.js';
 import { StoryCreationService } from './creating-a-story/story-creation.service.js';
 import { MemberRepository } from './members/member.repository.js';
 import { MembershipService } from './members/membership.service.js';
+import { StoryNamingService } from './naming/story-naming.service.js';
 import { ReceiptRepository } from './receipts/receipt.repository.js';
 import { RequestReceiptService } from './receipts/request-receipt.service.js';
 import { StoryReadingService } from './story/story-reading.service.js';
@@ -19,6 +20,7 @@ export interface StoryServices {
   readonly configurations: ConfigurationService;
   readonly captures: AdmissionCaptureService;
   readonly members: MembershipService;
+  readonly naming: StoryNamingService;
   readonly stories: StoryReadingService;
 }
 
@@ -55,6 +57,7 @@ export function createStoryServices(
     configurations: settings,
     captures: new AdmissionCaptureService(stories, configurations, pins),
     members: new MembershipService(stories, members),
+    naming: new StoryNamingService(stories, members),
     stories: new StoryReadingService(stories),
   };
 }

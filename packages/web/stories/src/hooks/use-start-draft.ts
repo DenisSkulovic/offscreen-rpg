@@ -1,23 +1,26 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useKeptDraft } from './use-kept-draft';
 import { devCapabilitiesOptions, startOfferOptions } from '../queries';
 import { startProblem } from '../refusals';
 import {
-  EMPTY_DRAFT,
   modeOf,
   outcomeInMode,
   refusesChosenWriter,
   refusesWriter,
   toStartRequest,
 } from '../start-request';
-import type { LastStart, StartDraft } from '../start.types';
+import type { LastStart } from '../start.types';
 import { useRefusalLeftBehind } from './use-start';
 
 /** What the form holds, what a developer is offered, and the start both make with the last one's answer. */
-export function useStartDraft(ownerTag: string, last: LastStart | null) {
-  const [draft, setDraft] = useState(EMPTY_DRAFT);
+export function useStartDraft(
+  ownerTag: string,
+  accountTag: string,
+  last: LastStart | null,
+) {
+  const { draft, change } = useKeptDraft(accountTag);
   const capabilities = useQuery(devCapabilitiesOptions(ownerTag));
   const liveOffer = useQuery(startOfferOptions(ownerTag, 'live'));
   // Answered only where the scripted mode is offered, which a release never does.
@@ -35,9 +38,7 @@ export function useStartDraft(ownerTag: string, last: LastStart | null) {
   const maximum = said.maximum ?? offer.data?.maximum ?? null;
   return {
     draft,
-    change: (patch: Partial<StartDraft>) => {
-      setDraft((held) => ({ ...held, ...patch }));
-    },
+    change,
     offered,
     offer,
     maximum,

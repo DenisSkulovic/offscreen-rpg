@@ -11,6 +11,7 @@ export const EMPTY_DRAFT: StartDraft = {
   premise: '',
   chosen: undefined,
   references: [],
+  drafts: {},
   scripted: false,
   inspect: false,
 };

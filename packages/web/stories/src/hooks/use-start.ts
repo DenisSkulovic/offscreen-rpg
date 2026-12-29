@@ -18,7 +18,12 @@ import {
   storyListOptions,
 } from '../queries';
 import { isStartRefusal, refusedOutcome } from '../refusals';
-import { clearStartRecord, recordToSend, storedStart } from '../start-record';
+import {
+  clearStartRecord,
+  recordToSend,
+  resolveAccepted,
+  storedStart,
+} from '../start-record';
 import { hasArrived } from '../start-request';
 import type {
   LastStart,
@@ -47,10 +52,10 @@ export interface Start {
 let screensShown = 0;
 
 /** Starting is one action: a press sends the start once, with the maximum it carries (STW-34). */
-export function useStart(ownerTag: string): Start {
+export function useStart(ownerTag: string, accountTag: string): Start {
   const router = useRouter();
   const client = useQueryClient();
-  const stored = useStoredStart(ownerTag);
+  const stored = useStoredStart(accountTag);
   const sentRef = useRef(false);
   useEffect(() => {
     screensShown += 1;
@@ -63,7 +68,7 @@ export function useStart(ownerTag: string): Start {
   const sending = useMutation({
     mutationKey,
     mutationFn: (sent: StartRequest | StartRecord, { meta }) =>
-      sendOnce(client, ownerTag, sent, meta?.scope),
+      sendOnce(client, { ownerTag, accountTag }, sent, meta?.scope),
     onSuccess: async (outcome, _sent, _held, { meta }) => {
       // The answer resolved the record; an ended session reads nothing and moves nobody.
       if (!hasArrived(outcome) || meta?.scope.aborted) {
@@ -101,12 +106,12 @@ export function useStart(ownerTag: string): Start {
     last: toLastStart(sending),
     send: (request) => {
       // A new start never overwrites an unresolved record.
-      if (storedStart(ownerTag) === 'absent') {
+      if (storedStart(accountTag) === 'absent') {
         sendGuarded(request);
       }
     },
     sendAgain: () => {
-      const recorded = storedStart(ownerTag);
+      const recorded = storedStart(accountTag);
       if (typeof recorded !== 'string') {
         sendGuarded(recorded);
       }
@@ -162,14 +167,15 @@ export function useRefusalLeftBehind(ownerTag: string) {
  */
 async function sendOnce(
   client: QueryClient,
-  ownerTag: string,
+  /** The record is the account's; what is sent carries the session of the same page. */
+  { ownerTag, accountTag }: { ownerTag: string; accountTag: string },
   sent: StartRequest | StartRecord,
   scope: AbortSignal | undefined,
 ): Promise<StartOutcome> {
   if (scope?.aborted) {
     return 'not_sent';
   }
-  const record = recordToSend(ownerTag, sent);
+  const record = recordToSend(accountTag, sent);
   if (!record) {
     return 'storage_unavailable';
   }
@@ -178,7 +184,7 @@ async function sendOnce(
     await postStart(ownerTag, record);
   } catch (error) {
     if (isStartRefusal(error, 'clientKey' in sent)) {
-      clearStartRecord(ownerTag, clientKey);
+      clearStartRecord(accountTag, clientKey);
       return { ...refusedOutcome(error), clientKey };
     }
     if (isOwnerRefusal(error)) {
@@ -191,7 +197,7 @@ async function sendOnce(
       return found;
     }
   }
-  clearStartRecord(ownerTag, clientKey);
+  resolveAccepted(accountTag, clientKey);
   return { arrived: clientKey };
 }
 

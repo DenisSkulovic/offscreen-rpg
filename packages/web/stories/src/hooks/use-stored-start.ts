@@ -8,11 +8,11 @@ import {
 } from '../start-record';
 import type { StoredStart } from '../start.types';
 
-/** This session's unresolved start, as it is written and removed. */
-export function useStoredStart(ownerTag: string): StoredStart {
+/** This account's unresolved start, as it is written and removed. */
+export function useStoredStart(accountTag: string): StoredStart {
   const raw = useSyncExternalStore(
     subscribeToStartRecord,
-    () => readRawStart(ownerTag),
+    () => readRawStart(accountTag),
     () => null,
   );
   return parseStoredStart(raw);

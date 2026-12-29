@@ -139,7 +139,6 @@ const input = (
   const { references = [], ...rest } = extra;
   return {
     operationId: key(),
-    title: 'A story',
     profile: pin,
     direction: 'Begin at dawn.',
     references: references.map((r) => r.collectionId),
@@ -233,7 +232,6 @@ test('STY-73 no column of the record of a start or of a save holds a word of the
   const pin = await newProfile('alice');
   const src = await newSource(alice, 'Quetzal atlas');
   const words = {
-    title: 'The quetzal',
     direction: 'A quetzal wakes.',
     storytellerPrompt: 'Speak of the quetzal.',
     references: [src],
