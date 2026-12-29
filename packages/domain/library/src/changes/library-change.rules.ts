@@ -173,7 +173,11 @@ function copies(
 }
 
 /** Everything the changes name wrongly, against the documents the Library holds (LIB-33 to LIB-35, LIB-49). */
-function findChangeProblems(changes: Asked, live: Library): ChangeProblem[] {
+function findChangeProblems(
+  changes: Asked,
+  live: Library,
+  isReplacement: boolean,
+): ChangeProblem[] {
   const invalid = [
     ...invalidPaths(
       'publish',
@@ -190,7 +194,8 @@ function findChangeProblems(changes: Asked, live: Library): ChangeProblem[] {
     ...invalid,
     ...conflictingChanges(changes, live),
     ...(invalid.length > 0 ? [] : folderCollisions(changes, live)),
-    ...copies(changes, live),
+    // LIB-53: a replacement gives every text itself.
+    ...(isReplacement ? [] : copies(changes, live)),
   ];
 }
 
@@ -250,13 +255,21 @@ export function judgeChanges(
   {
     changes,
     expected,
-  }: { readonly changes: LibraryChanges } & Pick<ProposedCommit, 'expected'>,
+    isReplacement = false,
+  }: {
+    readonly changes: LibraryChanges;
+    readonly isReplacement?: boolean;
+  } & Pick<ProposedCommit, 'expected'>,
   live: Library,
 ): {
   readonly problems: ChangeProblem[];
   readonly editionProblems: EditionProblem[];
 } {
-  const problems = findChangeProblems({ ...changes, expected }, live);
+  const problems = findChangeProblems(
+    { ...changes, expected },
+    live,
+    isReplacement,
+  );
   const complete = changes.publish.every(
     ({ text, from }) => text !== undefined || from !== undefined,
   );
