@@ -74,6 +74,10 @@ async function createModels(config: WorkerConfig) {
   return { writers, describers };
 }
 
+const failTemporal = (error: unknown): never => {
+  throw new CannotReachError('temporal', error);
+};
+
 /** Every connection the role holds, opened in this order; Temporal's is the only one waited for. */
 async function openResources(
   databaseConfig: ReturnType<typeof readDatabaseSettings>,
@@ -85,9 +89,9 @@ async function openResources(
     keyRing: config.PAYLOAD_CODEC_KEYS,
     claimCheck: { storage: objects, namespace: config.TEMPORAL_NAMESPACE },
   });
-  const connection = await CannotReachError.attempt('temporal', () =>
-    Connection.connect({ address: config.TEMPORAL_ADDRESS }),
-  );
+  const connection = await Connection.connect({
+    address: config.TEMPORAL_ADDRESS,
+  }).catch(failTemporal);
   const client = new Client({
     connection,
     namespace: config.TEMPORAL_NAMESPACE,
@@ -130,7 +134,7 @@ async function confirmHistoryRetention(
   );
   checkHistoryRetention(
     config.TEMPORAL_HISTORY_RETENTION,
-    await retention.read(),
+    await retention.read().catch(failTemporal),
   );
 }
 

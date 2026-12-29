@@ -9,7 +9,7 @@ import { ConfigurationError } from '../config/env.errors.js';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { HealthProbes, HealthServer } from './health.server.js';
 import type { HostedRole } from './queue/task-queue.types.js';
-import { CannotReachError } from './startup.errors.js';
+import { CannotReachError, type StartupPart } from './startup.errors.js';
 import type { StopState } from './stop.state.js';
 import type {
   AttemptEnded,
@@ -109,7 +109,7 @@ export class WorkerHostService {
     try {
       const settings = composition.readSettings(env);
       const create = () =>
-        CannotReachError.attempt('role', () =>
+        this.attempt('role', () =>
           composition.createRole(env, settings, {
             log: this.roleLog(logger),
             attemptEnded: this.attemptEndLog(logger),
@@ -118,9 +118,7 @@ export class WorkerHostService {
         );
       const openQueue = async (role: HostedRole) => {
         const queue = composition.createTaskQueue(settings, logger);
-        await CannotReachError.attempt('temporal worker', () =>
-          queue.open(role),
-        );
+        await this.attempt('temporal worker', () => queue.open(role));
         return queue;
       };
       await this.startRole(create, openQueue, settings, stop);
@@ -133,6 +131,21 @@ export class WorkerHostService {
       }
       logger.error(toFailureFields(error), 'worker failed');
       return false;
+    }
+  }
+
+  /** One step of the start; its failure names `part`, unless it names its cause already. */
+  private async attempt<T>(
+    part: StartupPart,
+    step: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await step();
+    } catch (error) {
+      throw error instanceof ConfigurationError ||
+        error instanceof CannotReachError
+        ? error
+        : new CannotReachError(part, error);
     }
   }
 
@@ -190,7 +203,7 @@ export class WorkerHostService {
         settings.HEALTH_READY_TIMEOUT_MS,
         { isStarted: () => started, isStopping: () => stop.requested },
       );
-      health = await CannotReachError.attempt('health port', () =>
+      health = await this.attempt('health port', () =>
         this.health.listen(
           probes,
           settings.HEALTH_HOST,
@@ -199,7 +212,7 @@ export class WorkerHostService {
         ),
       );
       await Promise.race([
-        CannotReachError.attempt('role start', () => role.start()),
+        this.attempt('role start', () => role.start()),
         stop.expired,
       ]);
       // A signal while the role started: no Worker runs, so no unit is taken.
