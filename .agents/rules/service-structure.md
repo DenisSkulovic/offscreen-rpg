@@ -1,12 +1,12 @@
 # Service structure | named services, injected dependencies, one kind per file
 
-**Owns:** the one structure of all server-side logic: a package's lists of services and files, the kinds of file, how a service is written, wired and named, and what to do with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), the code inside a file ([TypeScript](typescript.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), test kinds and stubs ([testing](testing.md)).
+**Owns:** the one structure of all server-side logic: a package's lists of services and folders, the kinds of file, how a service is written, wired and named, and what to do with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), the code inside a file ([TypeScript](typescript.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), test kinds and stubs ([testing](testing.md)).
 
 **This is not negotiable.** It is a binding owner decision for every package and for `apps/worker` logic: new code, changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
 
 **Why.** An engineer who opens a package must see from its file names what it does, open one service, and read an operation as a sequence of steps.
 
-**Where it applies.** All logic in the server-side packages and in `apps/worker`. React components and hooks in `packages/web/` follow [stack web](stack-web.md); controllers, guards and modules in `apps/api` follow [Nest's own structure](stack-server.md#nestjs-appsapi). Repository scripts and tests are not services. [The file list](#the-file-list) applies to every package and app, web packages included.
+**Where it applies.** All logic in the server-side packages and in `apps/worker`. React components and hooks in `packages/web/` follow [stack web](stack-web.md); controllers, guards and modules in `apps/api` follow [Nest's own structure](stack-server.md#nestjs-appsapi). Repository scripts and tests are not services. [The folder list](#the-folder-list) applies to every package and app, web packages included.
 
 ## The service list
 
@@ -26,33 +26,21 @@ Its rules:
 - **The owner approves the list and every change to it,** before the code. Adding, splitting, merging or renaming a service starts with an edit to this section. `pnpm check:trace` refuses a service file no row names.
 - **Every statement of required behavior has one owning service,** or the section says it holds for the package as a whole.
 
-## The file list
+## The folder list
 
-**A package's inside is specified, not left to whoever builds it.** Two engineers given the same requirement set must arrive at the same files. When a set does not say which files exist and why, the set has failed, whatever the code looks like.
-
-The `## Files` section of `REQUIREMENTS.md` follows `## Services` and holds two tables. Paths are relative to the unit's `src/` and stand in code spans.
-
-The folder table:
+**A package's folders and what each may import are specified, not left to whoever builds it.** The `## Folders` section of `REQUIREMENTS.md` follows `## Services` and holds one table. Paths are relative to the unit's `src/` and stand in code spans.
 
 - **Folder:** the path, ending in `/`; `./` is `src/` itself.
 - **Holds:** the one thing the folder is about.
 - **May import from:** the folders of this package its files may import, types included, as code spans; or `none`, or `every folder`. Never in a circle, except that entry folders (such as `public/`) and `testing/` may use the wiring in `./`.
 
-The file table:
-
-- **File:** the path; `(not built)` after it until it exists.
-- **Its job:** what the file is responsible for: the class, decisions, records or shapes it holds, and the statements it carries out where that helps.
-- **Must not hold:** the nearest thing somebody would be tempted to put there, and the file where it belongs. The general limit of its [kind](#the-kinds-of-file) is enough only for an entry, a schema or a types file where nothing nearer exists.
-
 Its rules:
 
-- **Every source file has one row:** rules, mappers, types, tables, entries and `testing/` included. Test files have none; a unit spec [sits beside its file](testing.md#where-a-test-file-sits).
-- **The list is written before the code.** Adding, removing, renaming, moving or repurposing a file starts with an edit here, in the requirement commit. The owner approves services and folders; the developer proposes files inside an approved folder, and review judges them.
-- **A row must justify its file.** If its job cannot be told apart from its neighbour's, the two are one file. If the job needs "and" between unrelated things, it is two. "Shared types" or "helpers for X" is not a job.
-- **It specifies parts, not lines.** Private functions, local names and the steps of a method stay out, so a change inside a file needs no edit here.
-- **It is the package's only map.** The README links it and keeps no second list of files.
-- `pnpm check:trace` refuses a file no row names, a row without its file, an empty cell and an import the folder table does not allow. Whether a job is well cut, and whether a file keeps to it, the reviewer judges.
-- **A set without the section is unfinished,** and the check names it. Its package gets the section when it is next reshaped, before that work starts; until then, a change that adds files there lists them in its work item.
+- **The list is written before the code, and the owner approves it with the services.** Adding, removing, renaming or repurposing a folder starts with an edit here, in the requirement commit.
+- **Files are not listed.** The developer chooses the files inside an approved folder, and review judges them. The file's name and [kind](#the-kinds-of-file) say what it does, and the comment on its first export says what the name cannot. The folder itself is the current list of its files.
+- **A file has a job of its own.** If it cannot be told apart from its neighbour's, the two are one file. If it needs "and" between unrelated things, it is two. "Shared types" or "helpers for X" is not a job.
+- `pnpm check:trace` refuses a file in a folder that no row describes, an empty cell, a row that names a file, and an import the table does not allow.
+- **A set without the section is unfinished,** and the check names it. Its package gets the section when it is next reshaped, before that work starts.
 
 ## The kinds of file
 
@@ -165,6 +153,6 @@ The rules in this repository, this one above all, **stand above every pattern ob
 
 ## Review
 
-A reviewer opens the package cold, without the author's explanation, and answers: from the file list and the file names alone, what does it do, and does each file do only what its row says? Which file holds the operation? Can the operation be retold from the public method? Each "no" is a finding.
+A reviewer opens the package cold, without the author's explanation, and answers: from the folder list and the file names alone, what does it do, and does each file do only what its name and kind say? Which file holds the operation? Can the operation be retold from the public method? Each "no" is a finding.
 
-These are **High**: a service or file that is not on its list, a row its class or file does not keep to, or a row so vague that it would fit another file; a new or changed operation that is not a service; a file without a kind, or doing another kind's job; a bag of dependencies handed through calls; request state in a field; a violation copied from existing code; a violation seen and not raised.
+These are **High**: a service or folder that is not on its list, a row that its class or folder does not keep to, or a file whose job cannot be told apart from its neighbour's; a new or changed operation that is not a service; a file without a kind, or doing another kind's job; a bag of dependencies handed through calls; request state in a field; a violation copied from existing code; a violation seen and not raised.

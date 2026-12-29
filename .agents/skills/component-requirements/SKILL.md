@@ -45,7 +45,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
 5. **Propose the services.** For a unit with server-side logic, write its [service list](../../rules/service-structure.md#the-service-list) from the statements, not from the classes that exist, and get the owner's approval. Assign every statement of required behavior to one service.
 
-   Then, for every package and app, write its [file list](../../rules/service-structure.md#the-file-list) from the services and the [kinds of file](../../rules/service-structure.md#the-kinds-of-file) (a web package's kinds are in [stack web](../../rules/stack-web.md#web-package-shape)): the folders and what each may import, then every file with its job and what it must not hold. Design it; do not transcribe the files that exist. An existing file you cannot give a distinct job is merged or removed, and the set says so by not listing it.
+   Then, for every package and app, write its [folder list](../../rules/service-structure.md#the-folder-list) from the services: the folders and what each may import. Design it; do not transcribe the folders that exist.
 
 6. **Write** the set from the [template](assets/REQUIREMENTS.md), in its [format](../../rules/requirement-sets.md) and following [statement practice](#statement-practice). Fill Interface from the export map, the errors consumers handle and the settings the source reads. Answer every row of Concerns: a question no source answers goes under Open questions, never an invented answer. Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue.
 7. **Specify in tests.** Map every existing test to the IDs it proves:
@@ -57,7 +57,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
    Then write a specification test for every test-verified statement that has none. When the current code does not meet a statement, mark the statement `(not built)` and its test as an expected failure with Vitest's `it.fails` naming the statement; conformance work removes the mark. Run the unit's tests: everything else passes.
 
-8. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: the source map into the [file list](../../rules/service-structure.md#the-file-list), known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
+8. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: the source map into the [folder list](../../rules/service-structure.md#the-folder-list), known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
 9. **Link the set** from the README's first lines: `Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).`
 10. **Self-audit** with the [checklist](#self-audit) and fix every failure.
 11. **Hand off** a short list: proposals awaiting the owner, statements with a Needs clarification note, statements traced only to a consumer (for the owner to confirm), `(not built)` statements with their expected-failure tests, untraced tests and their disposition, content you moved and where, and behavior you found that no source requires.
@@ -113,7 +113,7 @@ Before handing off, check each item and fix every failure. `pnpm check:trace` en
 7. Every capability states its failure behavior.
 8. Every limit and objective is labelled; every missing consequential bound is a Needs clarification note.
 9. Not required names its other owners.
-10. The README links the set in its first lines and keeps development notes, known gaps and a link to the file list; nothing unique was lost in the move.
+10. The README links the set in its first lines and keeps development notes, known gaps and a link to the folder list; nothing unique was lost in the move.
 11. Every statement that needs one has a unique ID with the set's prefix; no ID was renumbered or reused.
 12. Every statement has a verification method: a specification test whose title names its ID, or `(inspection)`, `(analysis)` or `(demonstration)`.
 13. The set states the declared public surface, and a public-surface test proves it against the built export map; a designed but withheld name is `(not built)` with a `todo` test, not a comment.

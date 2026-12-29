@@ -62,7 +62,7 @@ packages/web/<feature>/src/
   <topic>.ts        plain modules, named for their topic
 ```
 
-- **(B)** Each file is one kind, and does only that. The package's requirement set names every file with its job before the code ([file list](service-structure.md#the-file-list)).
+- **(B)** Each file is one kind, and does only that. The package's requirement set names every folder before the code ([folder list](service-structure.md#the-folder-list)).
 
 | File                                     | Its one job                                                                                                                                            | Must not                                                                                |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |

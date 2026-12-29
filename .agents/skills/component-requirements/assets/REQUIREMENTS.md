@@ -60,7 +60,7 @@ Consumers: <the units that use it>.
 | --------------- | -------------------- | ---------- | -------- | ------------------------------------- |
 | `<Name>Service` | <one responsibility> | XX-1, XX-2 | none     | <nearest thing a reader might expect> |
 
-## Files
+## Folders
 
 <!-- Written before the code. Paths are relative to src/. Every source file has one row; test files have none. -->
 
@@ -68,10 +68,6 @@ Consumers: <the units that use it>.
 | ----------- | ---------------------- | --------------- |
 | `<things>/` | <the one thing>        | `db/`           |
 | `./`        | The entries and wiring | every folder    |
-
-| File                          | Its job                                    | Must not hold                           |
-| ----------------------------- | ------------------------------------------ | --------------------------------------- |
-| `<things>/<thing>.service.ts` | `<Thing>Service`: <its row under Services> | <the temptation> (`<where it belongs>`) |
 
 ## Owned data
 

@@ -150,7 +150,7 @@ Constrained by the [Agent Skills specification](https://agentskills.io/specifica
 
 None: the harness is text that agents read, with one hook, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of the harness are in its [index](README.md).
 
