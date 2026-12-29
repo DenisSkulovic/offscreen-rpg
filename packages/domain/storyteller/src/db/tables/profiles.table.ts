@@ -157,8 +157,9 @@ export const storytellerProfileReceipt = pgTable(
     uniqueIndex('storyteller_profile_receipt_scoped_key')
       .on(t.actorId, t.profileId, t.action, t.requestKey)
       .where(sql`${t.profileId} is not null`),
-    // No index on the three keys of a receipt: nothing deletes a profile or a revision today. The
-    // erasure of an account will, a few for one person, and adds the index its own lookups need.
+    // No index on the three keys of a receipt: nothing deletes a profile or a revision today. Once
+    // the erasure of an account does, the foreign-key checks of profile_id, result_profile_id and
+    // result_revision_id need them, and it adds them.
     foreignKey({
       name: 'storyteller_profile_receipt_profile_id_fkey',
       columns: [t.profileId],

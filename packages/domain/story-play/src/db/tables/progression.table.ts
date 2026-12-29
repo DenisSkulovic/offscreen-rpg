@@ -164,7 +164,7 @@ export const storyStep = pgTable(
       columns: [t.storyId],
       foreignColumns: [story.id],
     }).onDelete('restrict'),
-    // An index that begins with the story is enough: a story has one step for each passage.
+    // No index of its own: a configuration revision is never deleted or re-keyed.
     foreignKey({
       name: 'story_step_configuration_fkey',
       columns: [t.storyId, t.configurationRevision],
@@ -288,7 +288,7 @@ export const storySetup = pgTable(
       foreignColumns: [storyStep.storyId, storyStep.setupNumber],
     }).onDelete('restrict'),
     foreignKey({
-      name: 'story_setup_kept_for_revision_fkey',
+      name: 'story_setup_kept_for_revision_fkey', // No index: revisions are never deleted or re-keyed.
       columns: [t.storyId, t.keptForRevision],
       foreignColumns: [storyConfiguration.storyId, storyConfiguration.revision],
     }).onDelete('restrict'),
