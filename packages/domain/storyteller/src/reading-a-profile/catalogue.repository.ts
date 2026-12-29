@@ -4,7 +4,6 @@ import {
   desc,
   eq,
   isNotNull,
-  isNull,
   or,
   sql,
   type AnyColumn,
@@ -143,7 +142,10 @@ export class CatalogueRepository {
     return row;
   }
 
-  /** Every built-in has a key and no other profile has one, so its index finds them. */
+  /**
+   * Every built-in has a key and no other profile has one, so its index finds them. Statistics
+   * taken while there were only built-ins make PostgreSQL scan the table, until they are renewed.
+   */
   private builtinRoots(db: Db, after: PageInput['after']) {
     return db
       .select(rootColumns)
@@ -159,7 +161,9 @@ export class CatalogueRepository {
 
   /**
    * The custom profiles the actor owns. Each is looked up for its membership: joined beside the
-   * memberships, the profiles of everybody are read for an actor who has many.
+   * memberships, the profiles of everybody are read for an actor who has many. `kind` says that it
+   * is custom: a condition on `builtin_key` would let PostgreSQL look it up through that index,
+   * which holds everybody's, when its statistics are old. No index is on `kind`.
    */
   private ownedRoots(db: Db, actorId: string, after: PageInput['after']) {
     const root = db
@@ -168,7 +172,7 @@ export class CatalogueRepository {
       .where(
         and(
           eq(p.id, m.profileId),
-          isNull(p.builtinKey),
+          eq(p.kind, 'custom'),
           eq(p.isArchived, false),
           this.startAfter(after),
         ),

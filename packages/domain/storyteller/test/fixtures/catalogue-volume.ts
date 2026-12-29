@@ -5,8 +5,17 @@ import type { Client } from 'pg';
  * owns three and `many` owns 1,000. Every profile has three revisions. `few` also reads 100 profiles
  * of others, which are not theirs to choose.
  */
-export async function seedCatalogueVolume(admin: Client) {
+export async function seedCatalogueVolume(
+  admin: Client,
+  { statisticsBeforeCustomProfiles = false } = {},
+) {
+  // With the built-ins alone counted, PostgreSQL takes every profile to have a `builtin_key`.
+  const countProfiles = 'ANALYZE storyteller_profile;';
   await admin.query(`
+    ALTER TABLE storyteller_profile
+    SET
+      (autovacuum_enabled = FALSE);
+
     CREATE TEMPORARY TABLE seeded AS
     SELECT
       gen_random_uuid() AS profile_id,
@@ -35,7 +44,28 @@ export async function seedCatalogueVolume(admin: Client) {
       END,
       created_at
     FROM
-      seeded;
+      seeded
+    WHERE
+      owner IS NULL;
+
+    ${statisticsBeforeCustomProfiles ? countProfiles : ''}
+
+    INSERT INTO
+      storyteller_profile (id, kind, builtin_key, created_at)
+    SELECT
+      profile_id,
+      CASE
+        WHEN owner IS NULL THEN 'builtin'
+        ELSE 'custom'
+      END,
+      CASE
+        WHEN owner IS NULL THEN 'builtin-' || number
+      END,
+      created_at
+    FROM
+      seeded
+    WHERE
+      owner IS NOT NULL;
 
     INSERT INTO
       storyteller_profile_revision (
@@ -83,7 +113,7 @@ export async function seedCatalogueVolume(admin: Client) {
     WHERE
       number BETWEEN 2000 AND 2099;
 
-    ANALYZE storyteller_profile;
+    ${statisticsBeforeCustomProfiles ? '' : countProfiles}
 
     ANALYZE storyteller_profile_revision;
 

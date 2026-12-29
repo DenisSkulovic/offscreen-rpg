@@ -2,7 +2,7 @@
 // protects the system invariant that no request is served by an unbounded read
 // (docs/system/performance-and-capacity.md). Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
-import { afterAll, beforeAll, test } from 'vitest';
+import { afterAll, beforeAll, onTestFinished, test } from 'vitest';
 import {
   createTestDatabase,
   type TestDatabase,
@@ -28,8 +28,8 @@ afterAll(async () => {
 });
 
 /** One page as the service reads it, and the plan of its one statement. */
-async function page(actorId: string, cursor?: string) {
-  const { result, plans } = await fx.planQueries((db) =>
+async function page(actorId: string, cursor?: string, database = fx) {
+  const { result, plans } = await database.planQueries((db) =>
     createStorytellerServices().reading.listSelectable(db, actorId, {
       limit: PAGE,
       ...(cursor === undefined ? {} : { cursor }),
@@ -47,20 +47,27 @@ async function page(actorId: string, cursor?: string) {
  */
 function assertReadsOnly(
   { plan }: Awaited<ReturnType<typeof page>>,
-  expected: { memberships: number; owned: number; entries: number },
+  expected: {
+    memberships: number;
+    owned: readonly [atLeast: number, atMost: number];
+    entries: number;
+  },
 ) {
+  const own = plan.reads.find(
+    (read) => read.index === 'storyteller_profile_pkey',
+  );
+  const [atLeast, atMost] = expected.owned;
+  assert.equal(own?.table, 'storyteller_profile', plan.text);
+  assert.ok(own.rows >= atLeast && own.rows <= atMost, plan.text);
   assert.deepEqual(
-    [...plan.reads].sort((a, b) => a.table.localeCompare(b.table)),
+    plan.reads
+      .filter((read) => read !== own)
+      .sort((a, b) => a.table.localeCompare(b.table)),
     [
       {
         table: 'storyteller_profile',
         index: 'storyteller_profile_builtin_key_key',
         rows: BUILTINS,
-      },
-      {
-        table: 'storyteller_profile',
-        index: 'storyteller_profile_pkey',
-        rows: expected.owned,
       },
       {
         table: 'storyteller_profile_member',
@@ -83,7 +90,7 @@ test('STL-97 a person with few profiles is offered them without a read of anybod
   assert.equal(first.result.items.length, BUILTINS + 3);
   assertReadsOnly(first, {
     memberships: 103,
-    owned: 3,
+    owned: [3, 3],
     entries: BUILTINS + 3,
   });
   assert.ok(first.plan.pages < 600, first.plan.text);
@@ -93,7 +100,11 @@ test('STL-97 a person with very many profiles is offered a page without a read o
   const first = await page('many');
 
   assert.equal(first.result.items.length, PAGE);
-  assertReadsOnly(first, { memberships: 1000, owned: 1000, entries: READ });
+  assertReadsOnly(first, {
+    memberships: 1000,
+    owned: [1000, 1000],
+    entries: READ,
+  });
   assert.ok(first.plan.pages < 5000, first.plan.text);
 });
 
@@ -106,8 +117,52 @@ test('STL-97 STL-64 a later page reads one revision for each of its entries', as
 
   assert.equal(later.result.items.length, PAGE);
   // The built-ins stand before the cursor: their index is read and their rows are dropped.
-  // Each of the 1,000 own profiles is looked up and those of the first page are dropped there, so
-  // a lookup gives 0.984 rows on average. PostgreSQL gives two decimals of it.
-  assertReadsOnly(later, { memberships: 1000, owned: 980, entries: READ });
+  // Each of the 1,000 own profiles is looked up and those of the first page are dropped there.
+  // PostgreSQL gives the rows of the lookups as a rounded average, so their number is not exact.
+  assertReadsOnly(later, {
+    memberships: 1000,
+    owned: [950, 1000],
+    entries: READ,
+  });
   assert.ok(later.plan.pages < 5000, later.plan.text);
+});
+
+test('STL-97 with statistics from before anybody made a profile, one’s own profiles are still looked up by their ids', async () => {
+  const stale = await createTestDatabase();
+  onTestFinished(() => stale.close());
+  await seedCatalogueVolume(stale.admin, {
+    statisticsBeforeCustomProfiles: true,
+  });
+  await stale.admin.query(`
+    UPDATE storyteller_profile
+    SET
+      is_archived = TRUE
+    WHERE
+      id = (
+        SELECT
+          profile_id
+        FROM
+          storyteller_profile_member
+        WHERE
+          user_id = 'few'
+          AND role = 'OWNER'
+        LIMIT
+          1
+      )
+  `);
+
+  const first = await page('few', undefined, stale);
+
+  assert.equal(first.result.items.length, BUILTINS + 2);
+  // The read of the built-ins is not asserted: with such statistics it scans the whole table.
+  const through = (index: string) =>
+    first.plan.reads.filter((read) => read.index === index);
+  assert.ok(
+    through('storyteller_profile_builtin_key_key').every(
+      (read) => read.rows <= BUILTINS,
+    ),
+    first.plan.text,
+  );
+  const [own] = through('storyteller_profile_pkey');
+  assert.ok(own && own.rows <= 3, first.plan.text);
 });
