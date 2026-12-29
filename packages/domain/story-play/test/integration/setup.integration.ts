@@ -19,6 +19,8 @@ import {
   createSharedServices,
 } from '../../src/story-play.module.js';
 import { isRefusal } from '../fixtures/target.js';
+import { granted } from '../fixtures/admit.js';
+import { holdStory } from '../fixtures/story-lock.js';
 
 let h: Harness;
 beforeAll(async () => {
@@ -199,24 +201,6 @@ describe('the setup', () => {
       [],
     );
   });
-  it.todo(
-    'SP-364 another setup names the latest setup step and is written with the current prompt',
-  );
-  it.todo(
-    'SP-365 the Story Prompt can be changed until the story begins, which starts and costs nothing',
-  );
-  it.todo(
-    'SP-366 a decision is open while the prompt differs from the one written for and the one kept for',
-  );
-  it.todo(
-    'SP-367 keeping the setup closes the decision, and is not possible while another is being written',
-  );
-  it.todo(
-    'SP-368 the first passage names the current setup and is written with the current prompt',
-  );
-  it.todo(
-    'SP-369 each command sent again is answered as before, also when the state has moved on',
-  );
   /** A story with setup 1 published and setup 2, which was stored first, failed and unfinished. */
   async function twoSetups() {
     const owner = await h.participant();
@@ -302,15 +286,6 @@ describe('the setup', () => {
   );
   it.todo(
     'SP-378 a start and the list tell a setup being written, ready and failed apart',
-  );
-  it.todo(
-    'SP-379 a new command is refused with the first reason in the stated order',
-  );
-  it.todo(
-    'SP-381 a setup that no longer fits with the changed prompt cannot be kept',
-  );
-  it.todo(
-    'SP-382 of commands sent at the same time none acts on a state that another has changed',
   );
   it.todo(
     'SP-383 who may play reads the current Story Prompt and the one to go back to',
@@ -636,5 +611,394 @@ describe('passage 0', () => {
       ({ attempts }) => attempts[0]?.published[0]?.version ?? 0,
     );
     assert.ok(first !== undefined && second !== undefined && first < second);
+  });
+});
+
+const PROMPT = 'A lighthouse keeper finds a door.';
+const OTHER = 'A ferryman loses a river.';
+const notFound = { refused: 'not_found' };
+const outOfDate = { refused: 'out_of_date' };
+const beingWritten = { refused: 'being_written' };
+const decisionOpen = { refused: 'decision_open' };
+
+const scriptedCap = () => h.policy.setup.scripted.cap;
+
+/** The setup step of the story with this number. */
+async function setupStepId(storyId: string, number: number): Promise<string> {
+  const [step] = await h.rows<{ id: string }>(
+    'select id from story_step where story_id = $1 and setup_number = $2',
+    [storyId, number],
+  );
+  assert.ok(step);
+  return step.id;
+}
+
+/** The four commands before the story begins, as one participant sends them. */
+function beforeTheBeginning(owner: Participant, storyId: string) {
+  return {
+    another: async (number: number, maximum = scriptedCap()) =>
+      await h.play.requestSetup(owner, {
+        storyId,
+        stepId: await setupStepId(storyId, number),
+        maximum,
+      }),
+    change: (revision: number, prompt: string) =>
+      h.play.changePrompt(owner, { storyId, revision, prompt }),
+    keep: (setup: number, revision: number) =>
+      h.play.keepSetup(owner, { storyId, setup, revision }),
+    begin: (setup: number, maximum = h.policy.opening.scripted.cap) =>
+      h.play.beginStory(owner, { storyId, setup, maximum }),
+  };
+}
+
+/** A story whose setup 1 is published and waits for its participant. */
+async function readyStory(
+  documents: Readonly<Record<string, string>> = { 'keeper.md': 'Ada.' },
+) {
+  const owner = await h.participant();
+  const { storyId } = await h.startedStory(owner, 0);
+  await turnIntoSetup(storyId);
+  await h.runAttempt(
+    openingAttempt(),
+    h.storyteller(settingUp(documents, Object.keys(documents))),
+  );
+  return { owner, storyId, ...beforeTheBeginning(owner, storyId) };
+}
+
+/** Everything that a command before the beginning could write or charge. */
+async function stored(storyId: string) {
+  const [row] = await h.rows(
+    `select
+       (select count(*)::int from story_step where story_id = $1) as steps,
+       (select count(*)::int from story_attempt where story_id = $1) as attempts,
+       (select count(*)::int from usage_operation o
+          join story_attempt a on a.operation_id = o.id
+          where a.story_id = $1) as operations,
+       (select count(*)::int from story_configuration
+          where story_id = $1) as revisions,
+       (select json_agg(kept_for_revision order by "number") from story_setup
+          where story_id = $1) as kept`,
+    [storyId],
+  );
+  return { ...row, started: h.started.length };
+}
+
+async function changesNothing(
+  storyId: string,
+  command: () => Promise<unknown>,
+  answer: object,
+): Promise<void> {
+  const before = await stored(storyId);
+  assert.deepEqual(await command(), answer);
+  assert.deepEqual(await stored(storyId), before);
+}
+
+/** Sends both while the story is held, so that neither is decided before the other was sent. */
+async function atOnce<A, B>(
+  storyId: string,
+  first: () => Promise<A>,
+  second: () => Promise<B>,
+): Promise<[A, B]> {
+  const held = await holdStory(h, storyId);
+  const sent = Promise.all([first(), second()]);
+  await h.waitUntilBlocked(2);
+  await held.finish();
+  return await sent;
+}
+
+describe('the commands before the story begins', () => {
+  it('SP-364 another setup names the latest setup step and is written with the current prompt', async () => {
+    const { storyId, another, change } = await readyStory();
+    granted(await change(1, OTHER));
+
+    const answer = granted(await another(1));
+
+    assert.equal(answer.replayed, false);
+    assert.equal(answer.stepId, await setupStepId(storyId, 2));
+    const [step] = await h.rows(
+      `select s.configuration_revision, a.id from story_step s
+       join story_attempt a on a.step_id = s.id where s.id = $1`,
+      [answer.stepId],
+    );
+    assert.deepEqual(step, {
+      configuration_revision: 2,
+      id: h.started.at(-1),
+    });
+  });
+
+  it('SP-365 the Story Prompt can be changed until the story begins, which starts and costs nothing', async () => {
+    const { storyId, change, begin } = await readyStory();
+    const before = await stored(storyId);
+
+    assert.deepEqual(await change(1, OTHER), { revision: 2 });
+
+    assert.deepEqual(await stored(storyId), { ...before, revisions: 2 });
+    for (const prompt of ['x'.repeat(24_001), '\ud800']) {
+      await changesNothing(storyId, () => change(2, prompt), {
+        refused: 'invalid_request',
+      });
+    }
+    granted(await change(2, PROMPT));
+    granted(await begin(1));
+    await changesNothing(storyId, () => change(3, OTHER), outOfDate);
+  });
+
+  it('SP-366 a decision is open while the prompt differs from the one written for and the one kept for', async () => {
+    const { change, keep, begin } = await readyStory();
+    granted(await change(1, OTHER));
+    assert.deepEqual(await begin(1), decisionOpen);
+    granted(await keep(1, 2));
+    granted(await change(2, 'A third beginning.'));
+    assert.deepEqual(await begin(1), decisionOpen);
+    granted(await change(3, OTHER));
+    granted(await begin(1));
+
+    const undone = await readyStory();
+    granted(await undone.change(1, OTHER));
+    granted(await undone.change(2, PROMPT));
+    granted(await undone.begin(1));
+  });
+
+  it('SP-367 keeping the setup closes the decision, and is not possible while another is being written', async () => {
+    const { storyId, another, change, keep, begin } = await readyStory();
+    await changesNothing(storyId, () => keep(1, 1), { setup: 1 });
+    granted(await change(1, OTHER));
+    const before = await stored(storyId);
+
+    assert.deepEqual(await keep(1, 2), { setup: 1 });
+
+    assert.deepEqual(await stored(storyId), { ...before, kept: [2] });
+    granted(await change(2, 'A third beginning.'));
+    granted(await another(1));
+    await changesNothing(storyId, () => keep(1, 3), beingWritten);
+    await h.runAttempt(h.started.at(-1) ?? '', h.storyteller([MODEL_FAILURE]));
+    assert.deepEqual(await keep(1, 3), { setup: 1 });
+    granted(await begin(1));
+  });
+
+  it('SP-368 the first passage names the current setup and is written with the current prompt', async () => {
+    const { storyId, change, keep, begin } = await readyStory();
+    granted(await change(1, OTHER));
+    granted(await keep(1, 2));
+
+    const answer = granted(await begin(1));
+
+    assert.equal(answer.replayed, false);
+    const [step] = await h.rows(
+      `select s.kind, s.base, s.configuration_revision, a.id from story_step s
+       join story_attempt a on a.step_id = s.id where s.id = $1`,
+      [answer.stepId],
+    );
+    assert.deepEqual(step, {
+      kind: 'opening',
+      base: 0,
+      configuration_revision: 2,
+      id: h.started.at(-1),
+    });
+    const end = await h.runAttempt(
+      h.started.at(-1) ?? '',
+      h.storyteller(submitting({ text: 'The lamp is lit.' })),
+    );
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+    const [{ count } = {}] = await h.rows(
+      `select count(*)::int as count from story_step
+       where story_id = $1 and kind = 'opening'`,
+      [storyId],
+    );
+    assert.equal(count, 1);
+  });
+
+  it('SP-369 each command sent again is answered as before, also when the state has moved on', async () => {
+    const { storyId, another, change, keep, begin } = await readyStory();
+    granted(await change(1, OTHER));
+    await changesNothing(storyId, () => change(1, OTHER), { revision: 2 });
+    granted(await keep(1, 2));
+    await changesNothing(storyId, () => keep(1, 2), { setup: 1 });
+    const setup = granted(await another(1));
+    await changesNothing(storyId, () => another(1), {
+      ...setup,
+      replayed: true,
+    });
+    await h.runAttempt(h.started.at(-1) ?? '', h.storyteller([MODEL_FAILURE]));
+    granted(await another(2));
+    await h.runAttempt(
+      h.started.at(-1) ?? '',
+      h.storyteller(settingUp({ 'pilot.md': 'Bram.' })),
+    );
+    const begun = granted(await begin(3));
+
+    await changesNothing(storyId, () => begin(3), {
+      ...begun,
+      replayed: true,
+    });
+    await changesNothing(storyId, () => another(1), {
+      ...setup,
+      replayed: true,
+    });
+    await changesNothing(storyId, () => change(1, OTHER), { revision: 2 });
+    await changesNothing(storyId, () => keep(1, 2), { setup: 1 });
+    await changesNothing(storyId, () => begin(1), outOfDate);
+    await changesNothing(storyId, () => another(3), outOfDate);
+  });
+
+  it('SP-379 a new command is refused with the first reason in the stated order', async () => {
+    const { owner, storyId, another, change, keep, begin } = await readyStory();
+    const stranger = beforeTheBeginning(await h.participant(), storyId);
+    for (const command of [
+      () => stranger.another(1),
+      () => stranger.change(1, PROMPT),
+      () => stranger.keep(1, 1),
+      () => stranger.begin(1),
+    ]) {
+      await changesNothing(storyId, command, notFound);
+    }
+    granted(await change(1, OTHER));
+    await changesNothing(storyId, () => begin(1), decisionOpen);
+    await changesNothing(storyId, () => begin(2), outOfDate);
+    await changesNothing(storyId, () => keep(2, 2), outOfDate);
+    await changesNothing(storyId, () => keep(1, 1), outOfDate);
+    await changesNothing(storyId, () => change(1, 'Stale.'), outOfDate);
+    // What the admission of a step refuses comes after all of these.
+    await changesNothing(storyId, () => begin(1, '0'), decisionOpen);
+    await changesNothing(storyId, () => another(1, '0'), {
+      refused: 'maximum_changed',
+      maximum: scriptedCap(),
+    });
+    granted(await change(2, PROMPT));
+    await changesNothing(storyId, () => begin(1, '0'), {
+      refused: 'maximum_changed',
+      maximum: h.policy.opening.scripted.cap,
+    });
+    await owner.setAllowance('0');
+    for (const command of [() => another(1), () => begin(1)]) {
+      await changesNothing(storyId, command, {
+        refused: 'allowance_used_up',
+      });
+    }
+    await owner.setAllowance('50000000');
+
+    granted(await another(1));
+    await changesNothing(storyId, () => begin(1), beingWritten);
+    await changesNothing(storyId, () => change(3, OTHER), beingWritten);
+    await changesNothing(storyId, () => keep(1, 3), beingWritten);
+    await changesNothing(storyId, () => begin(2), outOfDate);
+    await changesNothing(storyId, () => change(2, OTHER), outOfDate);
+    await h.runAttempt(
+      h.started.at(-1) ?? '',
+      h.storyteller(settingUp({ 'pilot.md': 'Bram.' })),
+    );
+    await changesNothing(storyId, () => begin(1), outOfDate);
+  });
+
+  it('SP-381 a setup that no longer fits with the changed prompt cannot be kept', async () => {
+    const { storyId, another, change, keep } = await readyStory({
+      'world.md': 'x'.repeat(30_000),
+    });
+    granted(await change(1, '€'.repeat(24_000)));
+
+    await changesNothing(storyId, () => keep(1, 2), {
+      refused: 'setup_too_large',
+    });
+
+    granted(await change(2, OTHER));
+    granted(await another(1));
+  });
+
+  it('SP-382 SP-369 the same command sent twice at once takes effect once', async () => {
+    const { storyId, another, change, keep, begin } = await readyStory();
+    const before = await stored(storyId);
+
+    const changes = await atOnce(
+      storyId,
+      () => change(1, OTHER),
+      () => change(1, OTHER),
+    );
+    assert.deepEqual(changes, [{ revision: 2 }, { revision: 2 }]);
+    const keeps = await atOnce(
+      storyId,
+      () => keep(1, 2),
+      () => keep(1, 2),
+    );
+    assert.deepEqual(keeps, [{ setup: 1 }, { setup: 1 }]);
+    const setups = await atOnce(
+      storyId,
+      () => another(1),
+      () => another(1),
+    );
+    const [one, two] = [granted(setups[0]), granted(setups[1])];
+    assert.equal(one.stepId, two.stepId);
+    assert.notEqual(one.replayed, two.replayed);
+    await h.runAttempt(
+      h.started.at(-1) ?? '',
+      h.storyteller(settingUp({ 'pilot.md': 'Bram.' })),
+    );
+    const begins = await atOnce(
+      storyId,
+      () => begin(2),
+      () => begin(2),
+    );
+    const [first, second] = [granted(begins[0]), granted(begins[1])];
+    assert.equal(first.stepId, second.stepId);
+    assert.notEqual(first.replayed, second.replayed);
+
+    assert.deepEqual(await stored(storyId), {
+      ...before,
+      steps: 3,
+      attempts: 3,
+      operations: 3,
+      revisions: 2,
+      kept: [2, null],
+      started: before.started + 2,
+    });
+  });
+
+  it('SP-382 of different commands sent at once none acts on a state that another has changed', async () => {
+    const racing = await readyStory();
+    const [changed, begun] = await atOnce(
+      racing.storyId,
+      () => racing.change(1, OTHER),
+      () => racing.begin(1),
+    );
+    assert.deepEqual(
+      'refused' in begun ? [changed, begun] : [changed, 'begun'],
+      'refused' in begun
+        ? [{ revision: 2 }, decisionOpen]
+        : [outOfDate, 'begun'],
+    );
+
+    const keeping = await readyStory();
+    granted(await keeping.change(1, OTHER));
+    const [kept, first] = await atOnce(
+      keeping.storyId,
+      () => keeping.keep(1, 2),
+      () => keeping.begin(1),
+    );
+    assert.deepEqual(kept, { setup: 1 });
+    if ('refused' in first) {
+      assert.deepEqual(first, decisionOpen);
+    }
+
+    const writing = await readyStory();
+    const [another, start] = await atOnce(
+      writing.storyId,
+      () => writing.another(1),
+      () => writing.begin(1),
+    );
+    assert.deepEqual(
+      'refused' in start ? start : another,
+      'refused' in start ? beingWritten : outOfDate,
+    );
+    const counted = await stored(writing.storyId);
+    assert.equal(counted.attempts, 2);
+    assert.equal(counted.operations, 2);
+
+    const two = await readyStory();
+    const texts = await atOnce(
+      two.storyId,
+      () => two.change(1, OTHER),
+      () => two.change(1, 'A third beginning.'),
+    );
+    assert.equal(texts.filter((answer) => 'refused' in answer).length, 1);
+    assert.equal((await stored(two.storyId)).revisions, 2);
   });
 });
