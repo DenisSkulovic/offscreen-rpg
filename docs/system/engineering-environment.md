@@ -56,7 +56,7 @@ Let a small team and its coding agents change any part of the workspace concurre
 
 ### What CI runs
 
-- **Always the quick checks.** Every pull request and every push runs formatting, the structure gate, the documentation checks, the static checks (build, types, lint, dependency rules) and the unit tests. For the static checks and unit tests the task cache replays each result whose inputs did not change.
+- **Always the checks that need no services.** Every pull request and every push runs formatting, the structure gate, the documentation checks, the static checks (build, types, lint, dependency rules) and the unit tests. For the static checks and unit tests the task cache replays each result whose inputs did not change.
 - **Only the tests a change can reach.** On a pull request, an integration or end-to-end suite starts only when one of its [inputs](#invariants) differs from `main`. A job without a suite to run does not start.
 - **The decision holds up nobody.** The job that decides which suites start installs only the dependencies of the unit it runs, because every suite waits for it.
 - **Everything, when it cannot be told.** Every suite runs on a push to `main`, when a pull request changes what decides this (`.github/workflows/`, `.github/actions/`, `turbo.json`, [`tools/ci-scope`](../../tools/ci-scope/REQUIREMENTS.md)), and when the comparison with `main` fails.
@@ -207,7 +207,7 @@ These are all the steps of a push, in their order. A push stops at the first ste
 ### Verification
 
 - **Truthful results.** A check reports PASS only when it ran and succeeded on the stated revision. PASS, FAIL, BLOCKED, NOT RUN and TIMEOUT are distinct. Nothing passes from empty results, a bare exit status or omitted cases; a blocked case is reported BLOCKED or NOT RUN; an absent optional subject is NOT RUN, never PASS; an unimplemented subject never returns empty success. A timeout is not proof that the work stopped.
-- **Correct scope.** The admission checks never depend on a selection of units: they ask for every unit's tasks and the task cache decides what runs, so an incomplete selection cannot pass a change unchecked. A report states what it does not cover.
+- **Correct scope.** The static checks and unit tests of CI never depend on a selection of units: they ask for every unit's tasks and the task cache decides what runs, so an incomplete selection cannot pass a change unchecked. A report states what it does not cover.
 - **Evidence tiers stay apart.** Source, fixture and live evidence are distinct: a fake or compiled-source test does not establish a real connection, a real paid request or a deployed application.
 - **Explicit, bounded runs.** A verification run names its subject, profile, dependencies, time and resources, and refuses unknown subjects and unsupported combinations. Independent checks continue after a failure; dependent checks are blocked.
 - **Owned, disposable targets.** Integration tests and native qualification use run-owned, isolated resources with exact identities, and never a tenant, a shared development store or a release service as a fallback. They refuse ambient credentials, stop on an unknown mutation outcome and clean up in reverse order; a failed cleanup fails the run.
