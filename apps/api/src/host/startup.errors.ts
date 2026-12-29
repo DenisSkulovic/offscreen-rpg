@@ -1,7 +1,7 @@
 /** What a start opens or reads, as the record of a failed one names it (API-95). */
 export type StartupPart =
   | 'redis client'
-  | 'host TLS files'
+  | 'host TLS files of DEV_API_TLS_CERT_FILE and DEV_API_TLS_KEY_FILE'
   | 'database'
   | 'story content and connections'
   | 'staff access'

@@ -9,7 +9,11 @@ import {
   refuseRetiredEnvVars,
   requireStoryRedis,
 } from './env-check.rules.js';
-import { apiEnvSchema, storyEnvSchema } from './env.schema.js';
+import {
+  apiEnvSchema,
+  storyDeploymentSchema,
+  storyEnvSchema,
+} from './env.schema.js';
 
 /**
  * Settings of the story routes: all absent (`undefined`, the routes that need them answer
@@ -20,6 +24,7 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
     return undefined;
   }
   const data = parseEnv(storyEnvSchema, env);
+  parseEnv(storyDeploymentSchema, env);
   requireStoryRedis(env);
   let objectStorage;
   try {

@@ -46,25 +46,28 @@ const payloadKeyRing = z.string().transform((value, context) => {
   }
 });
 
-/** The settings of the story routes, complete or refused. */
-export const storyEnvSchema = z
-  .object({
-    STARTER_CONTENT_DIR: z.string().min(1),
-    TEMPORAL_ADDRESS: z.string().min(1),
-    TEMPORAL_NAMESPACE: z.string().min(1),
-    TEMPORAL_TASK_QUEUE: z.string().min(1),
-    PAYLOAD_CODEC_KEYS: payloadKeyRing,
-    WRITER_ROUTES: json.pipe(writerRoutesSchema),
-    // The off switch of the memory of built-in storytellers (API-86).
-    STORYTELLER_REVISION_CACHE: z.enum(['on', 'off']).default('on'),
-    // Listed so that they count towards a partial set; readObjectStorageConfig parses them.
-    OBJECT_STORAGE_BUCKET: z.string().optional(),
-    OBJECT_STORAGE_REGION: z.string().optional(),
-    OBJECT_STORAGE_ENDPOINT: z.string().optional(),
-    OBJECT_STORAGE_PREFIX: z.string().optional(),
-    OBJECT_STORAGE_FORCE_PATH_STYLE: z.string().optional(),
-    OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
-  })
+/** The settings of the story routes, each by itself. */
+export const storyEnvSchema = z.object({
+  STARTER_CONTENT_DIR: z.string().min(1),
+  TEMPORAL_ADDRESS: z.string().min(1),
+  TEMPORAL_NAMESPACE: z.string().min(1),
+  TEMPORAL_TASK_QUEUE: z.string().min(1),
+  PAYLOAD_CODEC_KEYS: payloadKeyRing,
+  WRITER_ROUTES: json.pipe(writerRoutesSchema),
+  // The off switch of the memory of built-in storytellers (API-86).
+  STORYTELLER_REVISION_CACHE: z.enum(['on', 'off']).default('on'),
+  // Listed so that they count towards a partial set; readObjectStorageConfig parses them.
+  OBJECT_STORAGE_BUCKET: z.string().optional(),
+  OBJECT_STORAGE_REGION: z.string().optional(),
+  OBJECT_STORAGE_ENDPOINT: z.string().optional(),
+  OBJECT_STORAGE_PREFIX: z.string().optional(),
+  OBJECT_STORAGE_FORCE_PATH_STYLE: z.string().optional(),
+  OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
+});
+
+/** What two of them allow together: scripted answers are for development only. */
+export const storyDeploymentSchema = storyEnvSchema
+  .pick({ WRITER_ROUTES: true, OFFSCREEN_DEPLOYMENT: true })
   .superRefine((env, context) => {
     if (
       env.WRITER_ROUTES.scripted !== undefined &&

@@ -52,6 +52,13 @@ export type LocalParts = Readonly<{
   serveDescription?: ((app: INestApplication) => void) | undefined;
 }>;
 
+/** The codes of the system and of a name that was not found: a fixed list, so none holds foreign text. */
+const KNOWN_CODES: ReadonlySet<string> = new Set([
+  ...Object.keys(constants.errno),
+  'ENOTFOUND',
+  'EAI_AGAIN',
+]);
+
 type Environment = Record<string, string | undefined>;
 type App = Awaited<ReturnType<typeof createApp>>;
 type Config = ReturnType<typeof readConfig>;
@@ -122,9 +129,7 @@ export class ApiHostService {
       return cause.code;
     }
     const code = cause instanceof Error && 'code' in cause ? cause.code : '';
-    return typeof code === 'string' && Object.hasOwn(constants.errno, code)
-      ? code
-      : undefined;
+    return typeof code === 'string' && KNOWN_CODES.has(code) ? code : undefined;
   }
 
   /** One step of the start; its failure names `part`. */
@@ -166,8 +171,9 @@ export class ApiHostService {
       this.redisClient.open(config.redisUrl, this.logger),
     );
     opened.redis = redis;
-    const httpsOptions = await this.attempt('host TLS files', () =>
-      this.hostTls.read(env),
+    const httpsOptions = await this.attempt(
+      'host TLS files of DEV_API_TLS_CERT_FILE and DEV_API_TLS_KEY_FILE',
+      () => this.hostTls.read(env),
     );
     const authConfig = readAuthConfig(env);
     const database = await this.attempt('database', () =>

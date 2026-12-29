@@ -11,7 +11,11 @@ import {
   requireStoryRedis,
 } from './env-check.rules.js';
 import { readInspectionConfig, readPreviewSubscriberUrl } from './env.rules.js';
-import { apiEnvSchema, storyEnvSchema } from './env.schema.js';
+import {
+  apiEnvSchema,
+  storyDeploymentSchema,
+  storyEnvSchema,
+} from './env.schema.js';
 
 type Environment = Record<string, string | undefined>;
 type Reader = (env: Environment) => unknown;
@@ -32,6 +36,7 @@ const READERS: readonly Reader[] = [
 /** Those of the story routes, which are read only when one of their settings is present. */
 const STORY_READERS: readonly Reader[] = [
   (env) => parseEnv(storyEnvSchema, env),
+  (env) => parseEnv(storyDeploymentSchema, env),
   requireStoryRedis,
   readObjectStorageConfig,
 ];
