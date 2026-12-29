@@ -20,6 +20,8 @@ describe('StoryLists', () => {
       screen.getByRole('region', { name: 'Stories being started' }),
     ).toHaveTextContent('Bells');
     await userEvent.click(screen.getByRole('button', { name: 'Rename Tides' }));
-    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Tides');
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue(
+      'Tides',
+    );
   });
 });
