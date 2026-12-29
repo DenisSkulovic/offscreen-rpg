@@ -17,6 +17,7 @@ import { Client, Connection } from '@temporalio/client';
 import { isRelease } from '../config/env.rules.js';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { HostedRole } from '../host/queue/task-queue.types.js';
+import { CannotReachError } from '../host/startup.errors.js';
 import type { RoleLog, RoleReports } from '../host/worker-host.types.js';
 import { HistoryRetentionClient } from './history-retention.client.js';
 import { checkHistoryRetention } from './history-retention.rules.js';
@@ -73,6 +74,10 @@ async function createModels(config: WorkerConfig) {
   return { writers, describers };
 }
 
+const failTemporal = (error: unknown): never => {
+  throw new CannotReachError('temporal', error);
+};
+
 /** Every connection the role holds, opened in this order; Temporal's is the only one waited for. */
 async function openResources(
   databaseConfig: ReturnType<typeof readDatabaseSettings>,
@@ -86,7 +91,7 @@ async function openResources(
   });
   const connection = await Connection.connect({
     address: config.TEMPORAL_ADDRESS,
-  });
+  }).catch(failTemporal);
   const client = new Client({
     connection,
     namespace: config.TEMPORAL_NAMESPACE,
@@ -129,7 +134,7 @@ async function confirmHistoryRetention(
   );
   checkHistoryRetention(
     config.TEMPORAL_HISTORY_RETENTION,
-    await retention.read(),
+    await retention.read().catch(failTemporal),
   );
 }
 

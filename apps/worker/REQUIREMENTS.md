@@ -24,7 +24,7 @@ The first ten hold for any work. The last two are those of the one role that exi
   For: [retries are bounded](../../docs/system/durability-and-recovery.md#bounds), [cancellation reaches running work](../../docs/system/durability-and-recovery.md#required-behavior), [Temporal Payloads](../../packages/foundation/temporal-payloads/REQUIREMENTS.md) (TP-P4).
 - **WRK-P5** **The platform always knows how the process is.** It can ask whether the process lives, has started and can work. Once it has started, an outage elsewhere makes it wait and does not restart it; without the service that hands it work it cannot start, ends and is started again. When the process itself is broken it ends, says so by the way it ends, and is started anew. What it can do without never holds it up.
   For: [health](../../docs/system/observability-and-operability.md#health), [no masking by an automatic restart](../../docs/system/durability-and-recovery.md#required-behavior), [telemetry never changes an outcome](../../docs/system/observability-and-operability.md#invariants), [the application chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-4), [Cache](../../packages/foundation/cache/REQUIREMENTS.md).
-- **WRK-P6** **The operator can see what happened.** Every piece of work leaves its beginning, its end and the time it took. Figures show how busy each source is, what failed and how long a stop took. Three things are not built yet: a start that failed does not say why, a click cannot be followed from the page into the work, and nothing is sent to the separate view of the steps inside a piece of work, which is for developers.
+- **WRK-P6** **The operator can see what happened.** Every piece of work leaves its beginning, its end and the time it took. Figures show how busy each source is, what failed and how long a stop took. A start that failed says whether its settings were refused or what could not be reached. Two things are not built yet: a click cannot be followed from the page into the work, and nothing is sent to the separate view of the steps inside a piece of work, which is for developers.
   For: [useful diagnostic coverage](../../docs/system/observability-and-operability.md#telemetry), [the observability group](../../infra/platform/observability/dev/REQUIREMENTS.md) (OBG-32, OBG-37), [the trace store of agents](../../infra/platform/observability/phoenix/REQUIREMENTS.md) (OBP-P1), [the API](../api/REQUIREMENTS.md) (API-69).
 - **WRK-P7** **Nothing private is written down or shown.** What the process records holds nothing that the work contains and nothing of an error's text. What it hands to the service that keeps track of the work is encrypted. Developers can look into the work only in development. One gap remains: an error that nobody expected is printed as it is.
   For: [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants), [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation), [Temporal Payloads](../../packages/foundation/temporal-payloads/REQUIREMENTS.md) (TP-P1).
@@ -60,13 +60,13 @@ Nothing imports this app: it is a process.
 
 What the platform and the operator can tell apart.
 
-| Error                                          | Means                                                                                       | What changed                                       | Statements                      |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------- |
-| Exit 1, after a line that names settings       | A setting is missing, invalid or does not fit another                                       | Nothing: no unit was taken                         | WRK-2, WRK-33, WRK-67 to WRK-70 |
-| Exit 1, after `worker failed` without a reason | The start failed, a source failed or stopped by itself, or a cleanup failed or was given up | Units in hand are offered again (WRK-7)            | WRK-23, WRK-25, WRK-77, WRK-79  |
-| The same, after a stop                         | Some units had to be stopped at the end of the drain                                        | They are offered again or made good (WRK-7)        | WRK-21, WRK-23                  |
-| `503` from `/readyz`                           | It has not started, is stopping, or cannot reach what it needs                              | Nothing                                            | WRK-14, WRK-17, WRK-30          |
-| `503` from `/livez`                            | A source has failed for good                                                                | Nothing by the answer; the process is about to end | WRK-25, WRK-28                  |
+| Error                                                                        | Means                                                                                       | What changed                                       | Statements                      |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------- |
+| Exit 1, after a line that names settings                                     | A setting is missing, invalid or does not fit another                                       | Nothing: no unit was taken                         | WRK-2, WRK-33, WRK-67 to WRK-70 |
+| Exit 1, after `worker failed`, whose fields name the cause of a failed start | The start failed, a source failed or stopped by itself, or a cleanup failed or was given up | Units in hand are offered again (WRK-7)            | WRK-23, WRK-25, WRK-77, WRK-79  |
+| The same, after a stop                                                       | Some units had to be stopped at the end of the drain                                        | They are offered again or made good (WRK-7)        | WRK-21, WRK-23                  |
+| `503` from `/readyz`                                                         | It has not started, is stopping, or cannot reach what it needs                              | Nothing                                            | WRK-14, WRK-17, WRK-30          |
+| `503` from `/livez`                                                          | A source has failed for good                                                                | Nothing by the answer; the process is about to end | WRK-25, WRK-28                  |
 
 ### Configuration
 
@@ -212,8 +212,9 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
   A telemetry setting that is invalid or cannot start refuses startup before the host loads, with a fixed line on stderr.
   Without this order, what the host loads would not be measured. (for WRK-P6, WRK-P8)
 - **WRK-34** The process records `worker starting` when the host begins, and then either `worker stopped` or `worker failed`. (for WRK-P6)
-- **WRK-79** When a start fails, the process also names, under a fixed name, what was refused or could not be reached, and nothing of the error itself. (not built)
-  Without it, an operator cannot tell a wrong address from a missing right. (for WRK-P6)
+- **WRK-79** When a start fails, `worker failed` also names what failed, from a fixed list: the settings, or what could not be opened or reached, with a known code where there is one.
+  It holds nothing of the error itself.
+  Without it, an operator cannot tell a refused setting from a Temporal that cannot be reached. (for WRK-P6)
 - **WRK-35** Every log record has a fixed message and bounded fields.
   No record carries an error's name, message, stack or cause, or any content of the work.
   This includes what the SDK of a transport logs. (for WRK-P7)
@@ -416,7 +417,7 @@ The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.sc
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** a start that failed does not say why. An address that cannot be reached, a missing right to ask Temporal for its retention and a port that is taken all leave the same `worker failed`. Of wrong settings, only those found by the first check are named; those of the database and of object storage come one start later. Decides: the tech lead, how. Waits: WRK-P6, WRK-79.
+- **Defect:** of wrong settings, a start names only those that its first check finds; those of the database and of object storage come one start later. Decides: the tech lead, how. Waits: WRK-P8.
 - **Defect:** an error that nobody handles is printed by Node, or by the Temporal SDK, with its whole text, and what was not yet sent of telemetry is lost. The [system](../../docs/system/privacy-and-data-lifecycle.md#invariants) keeps the message of an exception out of every log. The API ends in order in the same case ([API-60](../api/REQUIREMENTS.md#start-and-stop)). Decides: the tech lead, how. Waits: WRK-P7, WRK-80.
 - **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Decides: the tech lead, how. Waits: WRK-P8, WRK-81.
 - **Defect:** a rollout of a new build leaves no Worker of the old one, so a turn that outlives the drain waits until the limit of its execution ([WL-36, the chart's](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)). Waits: WRK-P10.

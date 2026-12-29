@@ -15,7 +15,13 @@ async function failedStart(settings: Readonly<Record<string, string>>) {
   const { stdout, stderr } = worker.printed();
   assert.doesNotMatch(stdout + stderr, /secret-canary/);
   const records = recordsOf(stdout.split('\n').filter(Boolean));
-  return { messages: records.map(({ msg }) => msg), stderr };
+  const { failed: part, code } = records.at(-1) ?? {};
+  return {
+    messages: records.map(({ msg }) => msg),
+    stderr,
+    ...(part !== undefined && { part }),
+    ...(code !== undefined && { code }),
+  };
 }
 
 /** A Temporal frontend that denies every call. */
@@ -47,17 +53,23 @@ test('WRK-23 WRK-33: a refused telemetry setting is named, and the process exits
   });
 });
 
-test('WRK-2 WRK-34: a refused setting is named, and the process exits 1', async () => {
+test('WRK-2 WRK-34 WRK-79: a refused setting is named, and the process exits 1', async () => {
   assert.deepEqual(await failedStart({ WORKER_ROLE: 'secret-canary' }), {
     messages: failed,
     stderr: 'Invalid Worker configuration: WORKER_ROLE\n',
+    part: 'settings',
   });
 });
 
 // A denied call fails at once; the SDK tries for ten seconds to reach a server that is not there.
-test('WRK-23 WRK-25 WRK-34: a role that Temporal denies its connection fails, and the process exits 1', async () => {
+test('WRK-23 WRK-25 WRK-34 WRK-79: a role that Temporal denies its connection fails, and the process exits 1', async () => {
   assert.deepEqual(
     await failedStart({ TEMPORAL_ADDRESS: await denyingTemporal() }),
-    { messages: failed, stderr: '' },
+    {
+      messages: failed,
+      stderr: '',
+      part: 'temporal',
+      code: 'PERMISSION_DENIED',
+    },
   );
 });
