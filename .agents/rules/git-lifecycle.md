@@ -36,10 +36,30 @@ The model is trunk-based development with short-lived branches. **`main` changes
 1. **Prepare the branch.** The issue is reviewed, reconciled and marked Done on the branch ([closing](#closing-an-issue)). Refresh it from `origin/main`: rebase before the first push; after it, merge `origin/main` into the branch, because a pushed branch is never force-pushed.
 2. **Push the branch** (`git push -u origin <issue-branch>`). The hook runs the [quick checks](../../docs/system/engineering-environment.md#what-runs-locally); CI runs the rest on the pull request. For an authorized change of a quality control, see the [structure gate](#structure-gate-at-merge).
 3. **Open the pull request** (`gh pr create --base main --body-file <file>`), one per issue; one that needs an unmerged pull request is a [draft on that branch](pull-requests.md#order-and-number-waiting). The [pull request rule](pull-requests.md) owns its kind, its size and its [description](pull-requests.md#the-description), written from the [template](../../.github/pull_request_template.md). Check its [size](pull-requests.md#size) before you open it.
-4. **Bring CI to green, then hand over.** Fix a red job on the same branch. Do not idle while CI runs: continue with other selected work and come back to it. When it is green, give the owner the link and say that it is ready.
+4. **Bring CI to green, then hand over.** Fix a red job on the same branch. Do not idle while CI runs: continue with other selected work and come back to it. When it is green, and the [batch](#several-open-pull-requests) with it, give the owner the link and say that it is ready.
 5. **The owner squash-merges.** The branch becomes one commit on `main`: the pull request's title is its subject, so the title has the form of a [commit subject](git-commits.md#format), and the pull request keeps the description, the commits and the review. A change of a [quality control](#structure-gate-at-merge) has the line `Quality-controls: declared` in its description and in the squashed commit's message.
-6. **Several open pull requests.** [How many wait, and in what order](pull-requests.md#order-and-number-waiting), is the pull request rule's. When one lands and another conflicts with it, its agent merges `origin/main` into that branch. So does the agent of a branch that was built on one that landed. If the one that landed declared a change of a quality control, the branch is made anew from `origin/main` with only its own commits, because the old declaration would otherwise count for it too.
-7. **After the merge,** retire the worktree and branch, and bring the primary checkout up to date with `git pull --ff-only` when it is clean. When CI on `main` is red, fix it on a new issue branch before other pull requests are handed over.
+6. **Several open pull requests** are [tested together](#several-open-pull-requests). [How many wait, and in what order](pull-requests.md#order-and-number-waiting), is the pull request rule's. When one lands and another conflicts with it, its agent merges `origin/main` into that branch. So does the agent of a branch that was built on one that landed. If the one that landed declared a change of a quality control, the branch is made anew from `origin/main` with only its own commits, because the old declaration would otherwise count for it too.
+7. **After the merge,** retire the worktree and branch, and bring the primary checkout up to date with `git pull --ff-only` when it is clean. When CI on `main` is red, [that comes first](#when-main-is-red).
+
+### Several open pull requests
+
+CI tests each pull request with the `main` of that moment, not with the others that wait. Two that are green alone can break `main` together: one adds a field that the other's test lacks, or both take the same requirement number. So **what is handed over together is tested together**, once for the whole batch:
+
+1. In a worktree of its own, make the branch `batch/<date>-<n>` from `origin/main` and merge into it every open pull request that is ready or about to be. Of two that conflict, the later one is left out: it waits until the first has landed and takes in `main`.
+2. Push the branch. The hook checks types and lint of the whole. Then start the checks: `gh workflow run code.yml --ref <branch>`, and the same with `docs.yml`. They run every suite. Do this while the pull requests' own CI runs, so that nobody waits longer.
+3. When all are green, hand over the links together, and say that they were tested together. The owner merges them in any order.
+4. Delete the batch branch and its worktree. Nobody merges a batch branch; it only answers whether its parts fit.
+
+Make a new batch when a pull request in it changes, when another one is to be handed over before the first are merged, or when something else lands on `main`. A single pull request needs one only when `main` has moved since its CI ran.
+
+### When main is red
+
+**A red `main` is an emergency:** every branch that starts from it, and every CI run after it, tells less.
+
+1. Tell the owner at once and ask them to merge nothing but the repair. Hand over nothing else until `main` is green.
+2. Repair the cause on a branch of its own. When the cause is not clear within 15 minutes, open a pull request that reverts the merge instead, and repair without hurry.
+3. A test that fails only sometimes is a defect of the same weight. Repair the test or the code; running it again until it passes repairs nothing.
+4. When it is green, say what let it through, and close that hole when it can come back.
 
 ## Worktree and branch lifetime
 

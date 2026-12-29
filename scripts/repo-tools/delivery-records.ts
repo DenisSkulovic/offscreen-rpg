@@ -85,6 +85,30 @@ export async function readRuns(period: Period): Promise<Run[]> {
     .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
+const mainRunSchema = z.object({
+  workflowName: z.string(),
+  conclusion: z.string(),
+  createdAt: time,
+  updatedAt: time,
+});
+export type MainRun = z.infer<typeof mainRunSchema>;
+
+/** The runs of the checks on `main`, the oldest first. */
+export async function readMainRuns(period: Period): Promise<MainRun[]> {
+  const runs = await Promise.all(
+    WORKFLOWS.map((workflow) =>
+      list(
+        mainRunSchema,
+        ...['run', 'list', '--workflow', workflow, '--branch', 'main'],
+        ...['--event', 'push', '--created', range(period)],
+      ),
+    ),
+  );
+  return runs
+    .flat()
+    .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
 const boardSchema = z
   .object({
     nodes: z.array(

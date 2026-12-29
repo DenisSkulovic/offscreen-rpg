@@ -1,13 +1,16 @@
 // Prints the measures of delivery (.agents/references/delivery.md, "The measures").
-// Usage: pnpm repo:delivery [--since <5h | 7d | time>] [--until <2h | 1d | time>]   (the last 7d)
+// Usage: pnpm repo:delivery [--since <5h | 7d | time>] [--until <2h | 1d | time>] [--agreed <462,463>]
+// Without --since: the last 7 days. --agreed names the issues that the owner chose for the session.
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 import {
   type Issue,
+  type MainRun,
   type Period,
   type PullRequest,
   readAllowance,
   readIssues,
+  readMainRuns,
   readMerged,
   readOpen,
   readRuns,
@@ -59,11 +62,58 @@ function printFinished(issues: Issue[], { since, until }: Period): void {
       !isAlarm(issue),
   );
   const important = finished.filter(isImportant).length;
-  print('P0 and P1 issues finished', share(important, finished.length));
-  const alarms = issues.filter(
-    (issue) => isAlarm(issue) && isWithin(issue.createdAt),
+  print('Finished issues that are P0 or P1', share(important, finished.length));
+}
+
+function printAgreed(issues: Issue[], agreed: string): void {
+  const numbers = agreed.split(',').map(Number);
+  const chosen = issues.filter(({ number }) => numbers.includes(number));
+  if (chosen.length !== numbers.length) {
+    process.stderr.write(`Not all of these are issues: "${agreed}".\n`);
+    process.exit(2);
+  }
+  const closed = chosen.filter(({ state }) => state === 'CLOSED');
+  const built = closed.filter(({ stateReason }) => stateReason === 'COMPLETED');
+  print(
+    'Agreed issues finished',
+    `${share(built.length, chosen.length)}, ${String(closed.length - built.length)} closed without building`,
   );
-  print('Times main turned red', String(alarms.length));
+}
+
+/** From the end of each failed run to the end of the next one that passed, over all workflows. */
+function printRedMain(runs: MainRun[], { until }: Period): void {
+  const workflows = [...new Set(runs.map(({ workflowName }) => workflowName))];
+  const red = workflows
+    .flatMap((workflow) => {
+      const spans: { from: number; to: number }[] = [];
+      let from: number | null = null;
+      for (const { conclusion, updatedAt } of runs.filter(
+        ({ workflowName }) => workflowName === workflow,
+      )) {
+        if (conclusion === 'failure') {
+          from ??= updatedAt.getTime();
+        } else if (conclusion === 'success' && from !== null) {
+          spans.push({ from, to: updatedAt.getTime() });
+          from = null;
+        }
+      }
+      return from === null
+        ? spans
+        : [...spans, { from, to: Math.min(until.getTime(), now) }];
+    })
+    .toSorted((a, b) => a.from - b.from);
+  let times = 0;
+  let total = 0;
+  let end = 0;
+  for (const { from, to } of red) {
+    times += from > end ? 1 : 0;
+    total += Math.max(0, to - Math.max(from, end));
+    end = Math.max(end, to);
+  }
+  print(
+    'main was red',
+    `${String(Math.round(total / 60_000))} min, ${String(times)} times`,
+  );
 }
 
 function printMerged(merged: PullRequest[], issues: Issue[]): void {
@@ -84,8 +134,6 @@ function printMerged(merged: PullRequest[], issues: Issue[]): void {
     'Pull requests for P0 and P1',
     `${share(serving, merged.length)}, ${String(without)} name no issue`,
   );
-  const repairs = merged.filter(({ title }) => /^(fix|revert)\b/i.test(title));
-  print('Pull requests that repair', share(repairs.length, merged.length));
   const open = merged
     .map(({ createdAt, mergedAt }) =>
       mergedAt ? mergedAt.getTime() - createdAt.getTime() : 0,
@@ -180,19 +228,25 @@ const { values } = parseArgs({
   options: {
     since: { type: 'string', default: '7d' },
     until: { type: 'string', default: '0h' },
+    agreed: { type: 'string' },
   },
 });
 const period = { since: timeOf(values.since), until: timeOf(values.until) };
-const [issues, merged, runs, open] = await Promise.all([
+const [issues, merged, runs, mainRuns, open] = await Promise.all([
   readIssues(),
   readMerged(period),
   readRuns(period),
+  readMainRuns(period),
   readOpen(),
 ]);
 process.stdout.write(
   `From ${period.since.toISOString()} to ${period.until.toISOString()}\n`,
 );
+if (values.agreed) {
+  printAgreed(issues, values.agreed);
+}
 printFinished(issues, period);
+printRedMain(mainRuns, period);
 printMerged(merged, issues);
 printFirstRuns(runs);
 process.stdout.write('\nToday\n');
