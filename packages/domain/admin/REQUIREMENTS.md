@@ -59,19 +59,19 @@ Consumers: the API's local Admin entry (the operations, `./schemas`), `@offscree
 
 An operation returns its refusal as a code; nothing is thrown.
 
-| Error                                                            | Means                                                                     | What changed                                | Statements                 |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------- | -------------------------- |
-| `forbidden`                                                      | The caller may not enter Control                                          | Nothing                                     | AD-36                      |
-| `not_available`                                                  | It is not granted, or does not exist; no difference is made               | Nothing                                     | AD-9, AD-13, AD-29         |
-| `invalid_request`                                                | The command or the cursor is not well formed                              | Nothing                                     | AD-46                      |
-| `allowance_revision_mismatch`, `freeze_revision_mismatch`        | It changed after the operator read it                                     | Nothing                                     | AD-45                      |
-| `allowance_command_conflict`, `freeze_command_conflict`          | The command id belongs to another change                                  | Nothing                                     | AD-47                      |
-| `allowance_unavailable`                                          | The usage account named is not that user's                                | Nothing                                     | AD-13                      |
-| `unauthenticated`, `web_owner_changed`                           | The operator's session has ended or is another one                        | Nothing by a read; unknown for a change     | AD-21, AD-28               |
-| `unavailable`                                                    | Something it needs could not be reached, or too many requests are running | Nothing                                     | AD-15, AD-21, AD-26, AD-30 |
-| `outcome_unknown`                                                | The change may or may not have been saved                                 | Unknown; the same command can be sent again | AD-15, AD-28               |
-| An error thrown by `createAdminServices`                         | The grants are not in order                                               | Nothing: Admin does not start               | AD-20                      |
-| An error thrown by `readProfile` or `checkAllowanceDatabaseRole` | The profile, or the file of rights, is not in order                       | Nothing: Admin does not start               | AD-55, AD-57               |
+| Error                                                            | Means                                                                     | What changed                                | Statements                        |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------- |
+| `forbidden`                                                      | The caller may not enter Control                                          | Nothing                                     | AD-36                             |
+| `not_available`                                                  | It is not granted, or does not exist; no difference is made               | Nothing                                     | AD-9, AD-13, AD-29                |
+| `invalid_request`                                                | The command or the cursor is not well formed                              | Nothing                                     | AD-46                             |
+| `allowance_revision_mismatch`, `freeze_revision_mismatch`        | It changed after the operator read it                                     | Nothing                                     | AD-45                             |
+| `allowance_command_conflict`, `freeze_command_conflict`          | The command id belongs to another change                                  | Nothing                                     | AD-47                             |
+| `allowance_unavailable`                                          | The usage account named is not that user's                                | Nothing                                     | AD-13                             |
+| `unauthenticated`, `web_owner_changed`                           | The operator's session has ended or is another one                        | Nothing by a read; unknown for a change     | AD-21, AD-28                      |
+| `unavailable`                                                    | Something it needs could not be reached, or too many requests are running | Nothing                                     | AD-15, AD-21, AD-26, AD-30, AD-74 |
+| `outcome_unknown`                                                | The change may or may not have been saved                                 | Unknown; the same command can be sent again | AD-15, AD-28                      |
+| An error thrown by `createAdminServices`                         | The grants are not in order                                               | Nothing: Admin does not start               | AD-20                             |
+| An error thrown by `readProfile` or `checkAllowanceDatabaseRole` | The profile, or the file of rights, is not in order                       | Nothing: Admin does not start               | AD-55, AD-57                      |
 
 ### Configuration
 
@@ -278,10 +278,11 @@ The columns are in [the table's declaration](src/db/access-audit.table.ts); the 
 
 ## Bounds
 
-- **AD-30** **Limit:** in a process, at most `MAX_ACTIVE_REQUESTS` requests that read or change a freeze, and as many others, run or wait at once; a further one of either kind is refused at once as `unavailable`.
-  The pages that a few operators open at once are all answered: one page asks for several things. (for AD-P8, AD-P9)
-- **AD-74** Reads of figures (`readUsage`, `readSpending`, `listUsageAccounts`) and changes of an allowance run one at a time, in the order of their arrival; a read or a change of a freeze waits for none of them.
-  Without it, they could hold both connections of the allowance login, and a freeze would be refused while spending goes on. (for AD-P8, AD-P9)
+- **AD-30** **Limit:** in a process, at most `MAX_ACTIVE_REQUESTS` freeze requests, as many `me` and as many others run or wait at once; a further one of its kind is refused at once as `unavailable`.
+  So the pages of a few operators are all answered, and waiting figures keep no page from opening. (for AD-P8, AD-P9)
+- **AD-74** Reads of figures (`readUsage`, `readSpending`, `listUsageAccounts`) and allowance changes run one at a time, as they arrived; freeze requests wait for none.
+  One whose turn comes later than `MAX_TURN_WAIT_MS` is answered `unavailable`, not started.
+  Without this, a freeze could find no connection, and an allowance be saved after its operator gave up. (for AD-P8, AD-P9)
 - **AD-65** **Limit:** the transaction of a change ends within 5 s, after waiting at most as long for Usage's lock as [Usage allows](../../commerce/usage/REQUIREMENTS.md#bounds) (USG-48).
   Without it, a stuck change would hold up everybody's paid work. (for AD-P9)
 - **AD-67** **Limit:** money is a whole number of microdollars in decimal text, never a floating point number; a total that is longer than 100 characters makes the read `unavailable` instead of being cut. (for AD-P5)
@@ -289,6 +290,7 @@ The columns are in [the table's declaration](src/db/access-audit.table.ts); the 
 | Policy value                         | Value                                                                       | Serves       |
 | ------------------------------------ | --------------------------------------------------------------------------- | ------------ |
 | `MAX_ACTIVE_REQUESTS`                | 16 of each kind                                                             | AD-30        |
+| `MAX_TURN_WAIT_MS`                   | 10 s                                                                        | AD-74        |
 | `PAGE_SIZE`                          | 50                                                                          | AD-17, AD-39 |
 | `MAX_GRANTS`                         | 200, and so at most 200 accounts in the list of AD-8                        | AD-20        |
 | `MAX_PROFILE_BYTES`                  | 64 KiB                                                                      | AD-55        |
@@ -346,7 +348,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** an operator cannot see how a passage was written, though the product [describes it](../../../docs/product/experience/operator-investigation.md) and gives it to Admin. Decides: the tech lead, when. Waits: AD-P2, AD-71.
 - **Defect:** the name and the sign-up time of a person are shown by the application's clock alone. If that clock is slow, an expired grant still opens them. Decides: the tech lead, how. Waits: AD-P1, AD-63.
 - **Defect:** an operator can neither see nor change an account's features, nor give a shared collection a new Owner, though both are decided. Decides: the tech lead, when; [Entitlements](../../commerce/entitlements/REQUIREMENTS.md) holds no feature yet ([issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160)), and [Document Collections](../../platform/document-collections/REQUIREMENTS.md) does not offer its part. Waits: AD-P8, AD-18, AD-33.
-- **Defect:** when a change that is not confirmed is sent again and refused, the screen says "Not saved", though the first sending may have saved it. It is a defect of [Admin Web](../../web/admin/REQUIREMENTS.md#defects-to-fix), whose ADW-56 asks for the opposite: AD-15 speaks of one sending.
 
 ### Questions for the owner
 

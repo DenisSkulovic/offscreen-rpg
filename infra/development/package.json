@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@offscreen/db": "workspace:*",
     "@offscreen/observability": "workspace:*",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/exporter-logs-otlp-grpc": "0.223.1",

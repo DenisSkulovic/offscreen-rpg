@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useLeaveWarning } from '@offscreen/design-system';
+import { speaksOfOneSending } from '../refusals';
 
 const LEAVE_WARNING =
   'A change is not confirmed yet. Leaving this page drops its retry. Leave anyway?';
@@ -63,7 +64,7 @@ interface ChangeSaveOptions<Command> {
   notSavedReason: (error: unknown) => string | undefined;
 }
 
-/** Sends one limit or freeze change and reads again what it changed (ADW-17, ADW-19 to ADW-23, ADW-55, ADW-57, ADW-73, ADW-86). */
+/** Sends one limit or freeze change and reads again what it changed (ADW-17, ADW-19 to ADW-23, ADW-55 to ADW-57, ADW-73, ADW-86). */
 export function useChangeSave<Command>({
   request,
   readKey,
@@ -117,7 +118,9 @@ function changeState<Command>(
   notSavedReason: ChangeSaveOptions<Command>['notSavedReason'],
 ): ChangeState<Command> {
   if (answer) {
-    return answeredState(answer, save.isPending, notSavedReason);
+    return answeredState(answer, save.isPending, (error) =>
+      isRetry && speaksOfOneSending(error) ? undefined : notSavedReason(error),
+    );
   }
   if (!save.isPending) {
     return { status: 'idle' };

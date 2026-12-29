@@ -83,6 +83,39 @@ describe('AccountListScreen', () => {
     ]);
   });
 
+  it('ADW-87 opens the account whose reference is typed, and reads nothing for it', async () => {
+    navigate.mockClear();
+    const user = show(false);
+    await user.type(
+      screen.getByRole('textbox', { name: 'Account reference' }),
+      '  player one ',
+    );
+    await user.click(screen.getByRole('button', { name: 'Open account' }));
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/control/player%20one');
+  });
+
+  it('ADW-62 what became of the platform’s freeze stays once its read is refused', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/api/admin/freeze', () => {
+        reads += 1;
+        return reads === 1
+          ? HttpResponse.json({ freeze: null, observedAt: OBSERVED })
+          : problem(403, 'forbidden');
+      }),
+    );
+    onWrite(PLATFORM_FREEZE_WRITES, saved);
+    const user = show(true);
+    await changeFreeze(user, 'Freeze', 'Stop all');
+    await screen.findByText('The platform’s freeze is not available.');
+    expect(
+      screen.getByText(/Saved to the platform’s freeze/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /spending/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it('ADW-23 every link asks before it leaves an unconfirmed freeze', async () => {
     const question = onLeaveQuestion(false);
     server.use(
@@ -101,6 +134,11 @@ describe('AccountListScreen', () => {
       await user.click(link);
     }
     expect(question).toHaveBeenCalledTimes(3);
+    await user.type(
+      screen.getByRole('textbox', { name: 'Account reference' }),
+      'other{Enter}',
+    );
+    expect(question).toHaveBeenCalledTimes(4);
     expect(navigate).not.toHaveBeenCalled();
   });
 });

@@ -36,6 +36,12 @@ export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
   return (
     <ControlSection title="Usage accounts" level={2}>
       <AccountRows list={list} userId={userId} />
+      {/* A page that is retried says it is loading itself. */}
+      <p role="status" className="text-sm text-muted-foreground">
+        {list.isPlaceholderData && list.errorUpdateCount === 0
+          ? 'Reading another page of the Usage accounts…'
+          : ''}
+      </p>
       {/* Both stay while one leads nowhere, so that the one just pressed keeps the focus. */}
       {(after !== null || next !== null || list.isPlaceholderData) && (
         <div className="flex gap-2">

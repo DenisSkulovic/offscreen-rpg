@@ -4,7 +4,9 @@ import { useState } from 'react';
 import {
   modeSchema,
   type AccountUsage,
+  type LimitUsage,
   type Mode,
+  type ModeUsage,
 } from '@offscreen/admin/schemas';
 import {
   Field,
@@ -16,7 +18,12 @@ import {
   RadioGroupItem,
 } from '@offscreen/design-system';
 import { useChangeSave } from '../hooks/use-change-save';
-import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from '../modes';
+import {
+  accountLifetimeLimit,
+  isEverything,
+  MODE_MEANING,
+  MODE_NAME,
+} from '../modes';
 import {
   accountMoneyKey,
   accountUsageOptions,
@@ -35,6 +42,8 @@ interface AllowanceFormProps {
   usage: AccountUsage;
   /** False while a read is running or has failed: no new change may start then. */
   current: boolean;
+  /** The figures may no longer be read: only what became of the change is shown (ADW-62). */
+  gone?: boolean;
 }
 
 /**
@@ -48,6 +57,7 @@ export function AllowanceForm({
   targetUserId,
   usage,
   current,
+  gone = false,
 }: AllowanceFormProps) {
   const { change, availability, isLocked, send } =
     useChangeSave<AllowanceCommand>({
@@ -62,25 +72,35 @@ export function AllowanceForm({
       notSavedReason,
     });
   const [mode, setMode] = useState<Mode>('scripted');
-  const { target, limit } = changeTarget(usage, mode);
+  const { target, limit, countedMicrousd } = changeTarget(usage, mode);
+  // Nothing was sent, so there is nothing left to say.
+  if (gone && change.status === 'idle') {
+    return null;
+  }
 
   return (
     <ControlSection title="Set the account's lifetime limit" level={3}>
-      <ModeChoice mode={mode} disabled={isLocked} onChange={setMode} />
+      {!gone && (
+        <ModeChoice mode={mode} disabled={isLocked} onChange={setMode} />
+      )}
+      {/* In the same place whether or not the figures are gone, so it is not drawn again. */}
       <ChangeOutcome
         change={change}
         target={(command) => `the ${command.body.mode} mode`}
         onRetry={send}
       />
       {/* Another account, mode or version of its limit starts an empty draft. */}
-      <AllowanceDraft
-        key={`${target.accountId ?? 'none'} ${mode} ${target.expectedVersion ?? 'not set'}`}
-        target={target}
-        current={limit}
-        availability={availability}
-        isLocked={isLocked}
-        onSubmit={send}
-      />
+      {!gone && (
+        <AllowanceDraft
+          key={`${target.accountId ?? 'none'} ${mode} ${target.expectedVersion ?? 'not set'}`}
+          target={target}
+          limitMicrousd={limit?.limitMicrousd}
+          countedMicrousd={countedMicrousd}
+          availability={availability}
+          isLocked={isLocked}
+          onSubmit={send}
+        />
+      )}
     </ControlSection>
   );
 }
@@ -116,11 +136,24 @@ function ModeChoice({ mode, disabled, onChange }: ModeChoiceProps) {
 /** What a change of this mode would replace: the account, or none, and its limit's version. */
 function changeTarget(usage: AccountUsage, mode: Mode) {
   const account = usage.status === 'account' ? usage : null;
-  const limit = account && accountLifetimeLimit(account.modes[mode]);
+  const figures = account?.modes[mode];
+  const limit = figures && accountLifetimeLimit(figures);
   const target: ChangeTarget = {
     mode,
     accountId: account?.accountId ?? null,
     expectedVersion: limit?.version ?? null,
   };
-  return { target, limit: limit ?? undefined };
+  return { target, limit, countedMicrousd: countedBy(figures, limit) };
+}
+
+/** What the limit counts; a first one counts all that the mode has spent before (ADW-79). */
+function countedBy(
+  figures: ModeUsage | undefined,
+  limit: LimitUsage | undefined,
+): string | undefined {
+  if (limit) {
+    return limit.countedMicrousd;
+  }
+  const all = figures?.spending.scopes.find(({ scope }) => isEverything(scope));
+  return all && String(BigInt(all.settledMicrousd) + BigInt(all.heldMicrousd));
 }

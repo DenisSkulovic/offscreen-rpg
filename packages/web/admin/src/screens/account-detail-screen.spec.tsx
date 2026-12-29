@@ -285,38 +285,54 @@ describe('setting a lifetime limit', () => {
     expect(writes[1]).toEqual(writes[0]);
   });
 
-  it.fails(
-    'ADW-56 an unconfirmed change that is sent again and cannot be saved now stays not confirmed',
-    async () => {
-      const writes = onWrite(ALLOWANCE_WRITES, unknown, () =>
-        problem(503, 'unavailable'),
-      );
-      const user = await open();
-      await submitDraft(user, '12');
-      await screen.findByText(/may or may not have been saved/);
-      await user.click(retryButton());
-      await waitFor(() => {
-        expect(writes).toHaveLength(2);
-        expect(usageReads).toBe(3);
-      });
-      expect(notConfirmed()).toBeInTheDocument();
-      expect(retryButton()).toBeInTheDocument();
-    },
-  );
+  it('ADW-56 an unconfirmed change that is sent again and cannot be saved now stays not confirmed', async () => {
+    const writes = onWrite(ALLOWANCE_WRITES, unknown, () =>
+      problem(503, 'unavailable'),
+    );
+    const user = await open();
+    await submitDraft(user, '12');
+    await screen.findByText(/may or may not have been saved/);
+    await user.click(retryButton());
+    await waitFor(() => {
+      expect(writes).toHaveLength(2);
+      expect(usageReads).toBe(3);
+    });
+    expect(notConfirmed()).toBeInTheDocument();
+    expect(retryButton()).toBeInTheDocument();
+  });
 
-  it.fails(
-    'ADW-62 what became of a change stays when the account can no longer be read',
-    async () => {
-      onWrite(ALLOWANCE_WRITES, unknown);
+  it('ADW-62 what became of a change stays when the account can no longer be read', async () => {
+    onWrite(ALLOWANCE_WRITES, unknown);
+    const user = await open();
+    server.use(
+      http.get('*/api/admin/accounts/:userId/usage', () =>
+        problem(404, 'not_available'),
+      ),
+    );
+    await submitDraft(user, '12');
+    await screen.findByText('Usage is not available for this account.');
+    expect(notConfirmed()).toBeInTheDocument();
+  });
+
+  it.each([403, 404])(
+    'ADW-62 a saved freeze stays said once its read is refused with %s',
+    async (status) => {
+      onWrite(ACCOUNT_FREEZE_WRITES, saved);
       const user = await open();
       server.use(
-        http.get('*/api/admin/accounts/:userId/usage', () =>
-          problem(404, 'not_available'),
+        http.get('*/api/admin/accounts/:userId/usage/freeze', () =>
+          problem(status, 'not_available'),
         ),
       );
-      await submitDraft(user, '12');
-      await screen.findByText('Usage is not available for this account.');
-      expect(notConfirmed()).toBeInTheDocument();
+      await changeFreeze(user, 'Freeze', 'Stop');
+      await screen.findByText('The account’s freeze is not available.');
+      expect(
+        screen.getByText(/Saved to this account’s freeze/),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /spending/ }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/is not frozen/)).not.toBeInTheDocument();
     },
   );
 
