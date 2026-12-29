@@ -89,6 +89,7 @@ export function FreezeChange({
         target={() =>
           accountId === null ? 'the platform’s freeze' : 'this account’s freeze'
         }
+        effect={(command) => (command.body.frozen ? 'frozen' : 'unfrozen')}
         onRetry={send}
       />
     </>

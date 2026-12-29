@@ -41,6 +41,8 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Find an account they were granted in Control | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `an operator opens an account from Control` |
 | Set what a person may spend, which then holds | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `a person is held to the limit an operator sets` |
 | Freeze a person's spending, who is told that writing is paused | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `a person whose spending is frozen cannot begin a story` |
+| Unfreeze a person's spending | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `an operator unfreezes an account that was frozen` |
+| Send a freeze again whose answer was lost, and have it count once | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `a freeze whose answer was lost is sent again and counts once` |
 | Use the pages of Control at 320 px, at 200 % zoom and by keyboard | [Accessibility](../../../docs/product/policies/accessibility.md) | `Control, ${name}, is usable at ${size}`, one case for each page and size |
 | Be the only one with Control | [Operator authority](../../../docs/product/policies/operator-authority.md) | `a person who is no operator has no Control` |
 

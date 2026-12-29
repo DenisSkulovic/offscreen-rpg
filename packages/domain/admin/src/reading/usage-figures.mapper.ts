@@ -6,6 +6,7 @@ import type {
 } from '@offscreen/usage/administration';
 import { usageAccountsSchema, type UsageAccounts } from '../schemas/index.js';
 import type {
+  AccountFreezeAnswer,
   AccountSpendingAnswer,
   AccountUsageAnswer,
 } from '../usage/usage.types.js';
@@ -110,7 +111,6 @@ export function toModeFigures(
   const { scopes, next } = spending;
   return {
     accountId: usage.accountId,
-    freeze: usage.freeze,
     mode: {
       limits: usage.limits.map(toLimit),
       provisionalMicrousd: usage.provisionalMicrousd.toString(),
@@ -125,19 +125,34 @@ type ModeFigures = ReturnType<typeof toModeFigures>;
 export function toBothModes(
   scripted: ModeFigures,
   live: ModeFigures,
-  platform: FreezeState | undefined,
   observedAt: string,
 ) {
-  const platformFreeze = toFreeze(platform);
   if (!scripted || !live) {
-    return { status: 'missingAccount', platformFreeze, observedAt };
+    return { status: 'missingAccount', observedAt };
   }
   return {
     status: 'account',
     accountId: live.accountId,
-    accountFreeze: toFreeze(live.freeze),
-    platformFreeze,
     observedAt,
     modes: { scripted: scripted.mode, live: live.mode },
+  };
+}
+
+/** One account's freeze and the platform's, or that the user has no Usage account. */
+export function toAccountFreeze(
+  own: AccountFreezeAnswer,
+  platform: FreezeState | undefined,
+  observedAt: string,
+) {
+  const platformFreeze = toFreeze(platform);
+  if (own.kind === 'account_missing') {
+    return { status: 'missingAccount', platformFreeze, observedAt };
+  }
+  return {
+    status: 'account',
+    accountId: own.accountId,
+    accountFreeze: toFreeze(own.freeze),
+    platformFreeze,
+    observedAt,
   };
 }

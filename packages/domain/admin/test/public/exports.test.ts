@@ -16,6 +16,7 @@ test('AD-1 @offscreen/admin exports exactly its declared runtime names', () => {
 
 test('AD-2 @offscreen/admin/schemas exports exactly its declared runtime names', () => {
   assert.deepEqual(Object.keys(api2).sort(), [
+    'accountFreezeSchema',
     'accountUsageSchema',
     'adminAccountSchema',
     'adminAccountsSchema',

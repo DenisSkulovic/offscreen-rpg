@@ -28,6 +28,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/admin/accounts/:userId',
     '/api/admin/accounts/:userId/usage',
     '/api/admin/accounts/:userId/usage/spending',
+    '/api/admin/accounts/:userId/usage/freeze',
     '/api/admin/usage-accounts',
     '/api/admin/freeze',
     '/api/billing',

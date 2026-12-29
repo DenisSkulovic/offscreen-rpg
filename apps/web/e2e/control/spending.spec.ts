@@ -41,6 +41,36 @@ test('a person whose spending is frozen cannot begin a story', async ({
   await expect(page.getByText('Writing is paused for now.')).toBeVisible();
 });
 
+test('an operator unfreezes an account that was frozen', async ({
+  reader,
+  control,
+}) => {
+  const screen = await control.toAccount(reader);
+  await screen.freeze.open.click();
+  await screen.freeze.reason.fill('e2e');
+  await screen.freeze.confirm.click();
+  await expect(screen.frozen).toBeVisible();
+  await screen.unfreeze.open.click();
+  await screen.unfreeze.reason.fill('e2e');
+  await screen.unfreeze.confirm.click();
+  await expect(screen.notFrozen).toBeVisible();
+});
+
+test('a freeze whose answer was lost is sent again and counts once', async ({
+  reader,
+  control,
+}) => {
+  const screen = await control.toAccount(reader);
+  await control.loseNextFreezeAnswer();
+  await screen.freeze.open.click();
+  await screen.freeze.reason.fill('e2e');
+  await screen.freeze.confirm.click();
+  await expect(screen.notConfirmed).toBeVisible();
+  await screen.retry.click();
+  await expect(screen.alreadySaved).toBeVisible();
+  await expect(screen.frozen).toBeVisible();
+});
+
 test('a person who is no operator has no Control', async ({ page, go }) => {
   await go.toControl();
   await expect(

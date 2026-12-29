@@ -605,46 +605,13 @@
                           "type": "string",
                           "enum": ["missingAccount"]
                         },
-                        "platformFreeze": {
-                          "nullable": true,
-                          "type": "object",
-                          "properties": {
-                            "frozen": {
-                              "type": "boolean"
-                            },
-                            "version": {
-                              "type": "string",
-                              "pattern": "^(0|[1-9][0-9]{0,18})$"
-                            },
-                            "operatorId": {
-                              "type": "string"
-                            },
-                            "reason": {
-                              "type": "string",
-                              "maxLength": 1024
-                            },
-                            "changedAt": {
-                              "type": "string",
-                              "format": "date-time",
-                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                            }
-                          },
-                          "required": [
-                            "frozen",
-                            "version",
-                            "operatorId",
-                            "reason",
-                            "changedAt"
-                          ],
-                          "additionalProperties": false
-                        },
                         "observedAt": {
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                         }
                       },
-                      "required": ["status", "platformFreeze", "observedAt"],
+                      "required": ["status", "observedAt"],
                       "additionalProperties": false
                     },
                     {
@@ -657,72 +624,6 @@
                         "accountId": {
                           "type": "string",
                           "format": "uuid"
-                        },
-                        "accountFreeze": {
-                          "nullable": true,
-                          "type": "object",
-                          "properties": {
-                            "frozen": {
-                              "type": "boolean"
-                            },
-                            "version": {
-                              "type": "string",
-                              "pattern": "^(0|[1-9][0-9]{0,18})$"
-                            },
-                            "operatorId": {
-                              "type": "string"
-                            },
-                            "reason": {
-                              "type": "string",
-                              "maxLength": 1024
-                            },
-                            "changedAt": {
-                              "type": "string",
-                              "format": "date-time",
-                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                            }
-                          },
-                          "required": [
-                            "frozen",
-                            "version",
-                            "operatorId",
-                            "reason",
-                            "changedAt"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "platformFreeze": {
-                          "nullable": true,
-                          "type": "object",
-                          "properties": {
-                            "frozen": {
-                              "type": "boolean"
-                            },
-                            "version": {
-                              "type": "string",
-                              "pattern": "^(0|[1-9][0-9]{0,18})$"
-                            },
-                            "operatorId": {
-                              "type": "string"
-                            },
-                            "reason": {
-                              "type": "string",
-                              "maxLength": 1024
-                            },
-                            "changedAt": {
-                              "type": "string",
-                              "format": "date-time",
-                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                            }
-                          },
-                          "required": [
-                            "frozen",
-                            "version",
-                            "operatorId",
-                            "reason",
-                            "changedAt"
-                          ],
-                          "additionalProperties": false
                         },
                         "observedAt": {
                           "type": "string",
@@ -1144,8 +1045,6 @@
                       "required": [
                         "status",
                         "accountId",
-                        "accountFreeze",
-                        "platformFreeze",
                         "observedAt",
                         "modes"
                       ],
@@ -1368,6 +1267,210 @@
           }
         ],
         "summary": "Lists more of an account's spending by scope",
+        "tags": ["Local staff"]
+      }
+    },
+    "/api/admin/accounts/{userId}/usage/freeze": {
+      "get": {
+        "operationId": "AdminController_freeze",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": ["missingAccount"]
+                        },
+                        "platformFreeze": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "frozen": {
+                              "type": "boolean"
+                            },
+                            "version": {
+                              "type": "string",
+                              "pattern": "^(0|[1-9][0-9]{0,18})$"
+                            },
+                            "operatorId": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "maxLength": 1024
+                            },
+                            "changedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "frozen",
+                            "version",
+                            "operatorId",
+                            "reason",
+                            "changedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "observedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": ["status", "platformFreeze", "observedAt"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": ["account"]
+                        },
+                        "accountId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "accountFreeze": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "frozen": {
+                              "type": "boolean"
+                            },
+                            "version": {
+                              "type": "string",
+                              "pattern": "^(0|[1-9][0-9]{0,18})$"
+                            },
+                            "operatorId": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "maxLength": 1024
+                            },
+                            "changedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "frozen",
+                            "version",
+                            "operatorId",
+                            "reason",
+                            "changedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "platformFreeze": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "frozen": {
+                              "type": "boolean"
+                            },
+                            "version": {
+                              "type": "string",
+                              "pattern": "^(0|[1-9][0-9]{0,18})$"
+                            },
+                            "operatorId": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "maxLength": 1024
+                            },
+                            "changedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "frozen",
+                            "version",
+                            "operatorId",
+                            "reason",
+                            "changedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "observedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "accountId",
+                        "accountFreeze",
+                        "platformFreeze",
+                        "observedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_available"
+          },
+          "409": {
+            "$ref": "#/components/responses/web_owner_changed"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Reads an account's freeze and the platform's",
         "tags": ["Local staff"]
       }
     },

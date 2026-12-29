@@ -12,7 +12,19 @@ export class Control {
     return accountsScreen(this.page);
   }
 
-  /** A person's account, once its figures are read and may be changed. */
+  /** The next freeze reaches the server, and its answer never reaches the operator. */
+  async loseNextFreezeAnswer() {
+    await this.page.route(
+      '**/api/admin/accounts/*/usage/freeze/*',
+      async (route) => {
+        await route.fetch();
+        await route.abort('connectionreset');
+      },
+      { times: 1 },
+    );
+  }
+
+  /** A person's account, once its freeze is read and may be changed. */
   async toAccount({ userId }: Person) {
     await openPage(this.page, `/control/${userId}`);
     const screen = accountScreen(this.page);

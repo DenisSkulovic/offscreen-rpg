@@ -81,6 +81,12 @@ const ROUTES: Route[] = [
     input: [ACCOUNTS],
   },
   {
+    name: 'freeze',
+    operation: 'readFreeze',
+    call: (a, r) => a.freeze(r, 'user-2'),
+    input: ['user-2'],
+  },
+  {
     name: 'platformFreeze',
     operation: 'readPlatformFreeze',
     call: (a, r) => a.platformFreeze(r),

@@ -3,6 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import {
   onlineManager,
   QueryClientProvider,
+  queryOptions,
+  useQuery,
   type QueryKey,
 } from '@tanstack/react-query';
 import { createElement, type ReactNode } from 'react';
@@ -12,6 +14,14 @@ import { useChangeSave } from './use-change-save';
 const KEY: QueryKey = ['figures'];
 const RECEIPT = { status: 'applied', version: '9' } as const;
 const refused = new Error('refused');
+
+/** The read of what is changed, whose reading again never ends. */
+const NEVER_READ_AGAIN = queryOptions({
+  queryKey: KEY,
+  queryFn: () => new Promise<string>(() => undefined),
+  initialData: 'read before',
+  staleTime: Infinity,
+});
 
 type Request = Parameters<typeof useChangeSave<string>>[0]['request'];
 
@@ -77,6 +87,46 @@ describe('useChangeSave', () => {
     expect(result.current.availability).toBe('ready');
     expect(isReadAgain()).toBe(true);
   });
+
+  it.each([
+    ['saved', () => Promise.resolve(RECEIPT), 'saved', 'sending'],
+    ['refused', () => Promise.reject(refused), 'refused', 'sending'],
+    [
+      'unknown',
+      () => Promise.reject(new Error('lost')),
+      'unconfirmed',
+      'unconfirmed',
+    ],
+  ])(
+    'ADW-86 shows a %s outcome while what was changed is still being read again',
+    async (name, request, status, availability) => {
+      const client = scopedQueryClient();
+      const { result } = renderHook(
+        () => {
+          useQuery(NEVER_READ_AGAIN);
+          return useChangeSave<string>({
+            request,
+            readKey: KEY,
+            current: false,
+            notSavedReason: (error) =>
+              error === refused ? 'stale' : undefined,
+          });
+        },
+        {
+          wrapper: ({ children }: { children: ReactNode }) =>
+            createElement(QueryClientProvider, { client }, children),
+        },
+      );
+      act(() => {
+        result.current.send('one change');
+      });
+      await waitFor(() => {
+        expect(result.current.change.status).toBe(status);
+      });
+      // Read again first: no other change starts from what was read before.
+      expect(result.current.availability).toBe(availability);
+    },
+  );
 
   it('ADW-20 ADW-55 reads again after a definite refusal, and a new change may start', async () => {
     const { result, send, isReadAgain } = setup(() => Promise.reject(refused));

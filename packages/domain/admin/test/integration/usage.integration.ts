@@ -468,7 +468,7 @@ test('AD-14 AD-16 AD-43 AD-45 AD-47 freezing an account and the platform is reco
   assert.ok(state.ok);
   assert.equal(state.value.freeze?.frozen, true);
   assert.equal(state.value.freeze.operatorId, 'staff');
-  const read = await ops.readUsage(caller, player.targetUserId);
+  const read = await ops.readFreeze(caller, player.targetUserId);
   assert.ok(read.ok && read.value.status === 'account');
   assert.equal(read.value.accountFreeze?.frozen, true);
   assert.equal(read.value.platformFreeze?.reason, 'stop all');

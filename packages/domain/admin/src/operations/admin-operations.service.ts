@@ -77,6 +77,12 @@ export class AdminOperationsService {
     );
   }
 
+  readFreeze(caller: AdminCaller, targetUserId: string) {
+    return this.admit('read-account-freeze', () =>
+      this.reading.readFreeze(caller, targetUserId),
+    );
+  }
+
   setFreeze(caller: AdminCaller, command: SetFreezeCommand) {
     return this.admit('set-freeze', () =>
       this.controls.setFreeze(caller, command),

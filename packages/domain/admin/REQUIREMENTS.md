@@ -45,7 +45,7 @@ Consumers: the API's local Admin entry (the operations, `./schemas`), `@offscree
 | `listAccounts`, `readAccount`                                                                     | methods   | AD-8, AD-42                              |
 | `listUsageAccounts`                                                                               | method    | AD-17, AD-42                             |
 | `readUsage`, `readSpending`                                                                       | methods   | AD-10, AD-11, AD-26, AD-39, AD-40, AD-42 |
-| `readPlatformFreeze`                                                                              | method    | AD-43                                    |
+| `readFreeze`, `readPlatformFreeze`                                                                | methods   | AD-43, AD-73                             |
 | `setAllowance`                                                                                    | method    | AD-12 to AD-15, AD-27, AD-44 to AD-47    |
 | `setFreeze`, `setPlatformFreeze`                                                                  | methods   | AD-13 to AD-16, AD-27, AD-45 to AD-47    |
 | `stopAdmission`, `settled`                                                                        | methods   | AD-54                                    |
@@ -121,16 +121,19 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
 Constrained by [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending). What the figures mean is [Usage's](../../commerce/usage/REQUIREMENTS.md#reads).
 
 - **AD-11** `readUsage` returns, for each mode, every active limit of the account and of the platform: whose it is, what it covers, its amount, version and current period, and what is counted, settled, held and left.
-  Also: the account's id, the part of each mode's settled money that may still change, and both last freeze changes: who, when, why. (for AD-P5)
+  Also: the account's id and the part of each mode's settled money that may still change. (for AD-P5)
 - **AD-39** The account's spending by kind, supplier and model comes in pages of at most `PAGE_SIZE`: the first of each mode with `readUsage`, each later one from `readSpending`, which goes on after the entry that the page before names in `next`.
   The last page names none. (for AD-P5, AD-P9)
 - **AD-10** The two modes, scripted and live, have figures and limits of their own: neither is shown in place of the other or added to it, and a change names the one it is for. (for AD-P5, AD-P6)
-- **AD-40** When a user has no usage account, the answer is `missingAccount`, with the platform's freeze from `readUsage`, and never zeros.
+- **AD-40** When a user has no usage account, the answer is `missingAccount`, with the platform's freeze from `readFreeze`, and never zeros.
   Without it, somebody who was never given an allowance would look like somebody who has spent nothing. (for AD-P5)
 - **AD-42** Every answer about accounts, their spending or the platform's freeze says when it was read.
   Without it, a figure of an hour ago would pass for one of now. (for AD-P5)
 - **AD-43** For a caller who may change it, `readPlatformFreeze` returns the last change of the platform's freeze, or that there was none.
   Without it, an operator could not say which state they want to change. (for AD-P8)
+- **AD-73** `readFreeze` returns, for one account, its usage account's id, the last change of its freeze and the last change of the platform's: who, when, why, or that there was none.
+  It reads no limit and no spending, under the grant and the record of `readUsage`.
+  Without it, a failing figure would keep an operator from stopping an account. (for AD-P8)
 
 ### Changing an allowance or a freeze
 
@@ -210,7 +213,7 @@ What the setup command and the API's start use before there is an operator. Whoe
 
 - **AD-1** `@offscreen/admin` exports at runtime exactly `createAdminLoginServices`, `createAdminServices`, `errorCode` and `expectedAllowanceRights`.
   Without it, another package could reach accounts past the checks and the record. (for AD-P1, AD-P4)
-- **AD-2** `@offscreen/admin/schemas` exports at runtime exactly `accountUsageSchema`, `adminAccountSchema`, `adminAccountsSchema`, `adminActionSchema`, `adminGrantSchema`, `adminGrantsSchema`, `adminMeSchema`, `adminProblemSchema`, `allowanceReceiptSchema`, `environmentSchema`, `freezeReceiptSchema`, `lowercaseUuidSchema`, `modeSchema`, `platformFreezeSchema`, `setAllowanceSchema`, `setFreezeSchema`, `setPlatformFreezeSchema`, `spendingPageSchema`, `spendingQuerySchema`, `usageAccountsQuerySchema`, `usageAccountsSchema` and `userIdSchema`.
+- **AD-2** `@offscreen/admin/schemas` exports at runtime exactly `accountFreezeSchema`, `accountUsageSchema`, `adminAccountSchema`, `adminAccountsSchema`, `adminActionSchema`, `adminGrantSchema`, `adminGrantsSchema`, `adminMeSchema`, `adminProblemSchema`, `allowanceReceiptSchema`, `environmentSchema`, `freezeReceiptSchema`, `lowercaseUuidSchema`, `modeSchema`, `platformFreezeSchema`, `setAllowanceSchema`, `setFreezeSchema`, `setPlatformFreezeSchema`, `spendingPageSchema`, `spendingQuerySchema`, `usageAccountsQuerySchema`, `usageAccountsSchema` and `userIdSchema`.
   `@offscreen/admin/db` exports at runtime exactly `accessAudit` and `adminSchema`. (no reason found)
 
 ## Services
@@ -221,7 +224,7 @@ A statement no row names holds for the package as a whole. AD-18 (features), AD-
 | Service                  | Responsible for                                                             | Statements                                                                  | May call                                          | Not its job                    |
 | ------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------ |
 | `AccessService`          | Who may do what now, and the audit row written first                        | AD-5, AD-9, AD-19 to AD-26, AD-29, AD-34, AD-36, AD-50, AD-52, AD-63, AD-70 | none                                              | Reading accounts or money      |
-| `AccountReadingService`  | What an operator may see: own actions, accounts, usage, platform freeze     | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67          | `AccessService`                                   | Changes                        |
+| `AccountReadingService`  | What an operator may see: own actions, accounts, usage, platform freeze     | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67, AD-73   | `AccessService`                                   | Changes                        |
 | `SpendingControlService` | Setting allowances and freezes, and what each outcome means                 | AD-12 to AD-16, AD-27, AD-28, AD-44 to AD-47, AD-65                         | `AccessService`                                   | The ledger, which is Usage's   |
 | `AdminOperationsService` | The API's entry point: four requests at once, clean shutdown, safe failures | AD-30, AD-31, AD-54, AD-69                                                  | `AccountReadingService`, `SpendingControlService` | Any rule about grants or money |
 | `LocalSetupService`      | Checking the private profile file and database logins                       | AD-4, AD-6, AD-55 to AD-60                                                  | none                                              | Requests                       |

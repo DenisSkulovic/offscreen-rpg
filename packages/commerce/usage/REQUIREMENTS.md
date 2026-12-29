@@ -43,31 +43,31 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 
 ### Offers
 
-| Name                                                                                                                                                    | Kind                | Statements                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------ |
-| `./composition`: `createUsageServices`                                                                                                                  | function            | USG-54, USG-230                                  |
-| `./administration`: `createAdministrationServices`                                                                                                      | function            | USG-53, USG-229                                  |
-| `createUsageReadServices`                                                                                                                               | function            | USG-52, USG-228                                  |
-| `finance.financeTransaction`                                                                                                                            | method              | USG-44, USG-48, USG-256 to USG-258, USG-260      |
-| `accounts`: `lockPayer`, `createAccount`                                                                                                                | methods             | USG-1, USG-2, USG-76, USG-78                     |
-| `accounts.setFreeze`                                                                                                                                    | method              | USG-69, USG-190 to USG-194                       |
-| `limits`: `setLimit`, `retireLimit`                                                                                                                     | methods             | USG-4, USG-61, USG-87 to USG-91, USG-93          |
-| `operations`: `openOperation`, `checkHeadroom`                                                                                                          | methods             | USG-9 to USG-13, USG-113, USG-124                |
-| `operations`: `bindExecution`, `closeOperation`, `readDeliverability`                                                                                   | methods             | USG-14, USG-15, USG-33, USG-58, USG-127, USG-199 |
-| `attempts`: `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `readAttemptClearance`                                                              | methods             | USG-16 to USG-21, USG-56, USG-57                 |
-| `settlement`: `recordEffect`, `settleAttempt`                                                                                                           | methods             | USG-22, USG-24 to USG-29                         |
-| `settlement`: `claimReconciliations`, `correctAttempt`, `postponeReconciliation`                                                                        | methods             | USG-73 to USG-75                                 |
-| `reports.findOperation`                                                                                                                                 | method              | USG-35, USG-210, USG-211                         |
-| `reports`: `readAccountUsage`, `readPlatformLimits`, `findPlatformFreeze`                                                                               | methods             | USG-36, USG-214, USG-217, USG-221                |
-| `reports`: `readAccountSpending`, `listUsageAccounts`                                                                                                   | methods             | USG-65, USG-71                                   |
-| `Mode`, `Outcome`, `FinanceResult`, `Refusal`, `RefusalCode`, `Conflict`, `CommitUnknown`, `FinanceLock`                                                | types               | USG-3, USG-22, USG-44, USG-256                   |
-| `OperationView`, `AttemptView`, `AttemptClearance`, `DueReconciliation`, `Settled`                                                                      | types               | USG-35, USG-56, USG-149, USG-172                 |
-| `AccountUsage`, `AccountSpending`, `LimitUsage`, `ListedAccount`, `ScopeSpending`, `FreezeState`                                                        | types               | USG-36, USG-65, USG-71, USG-220                  |
-| `UsageServices`, `AdministrationServices` and the class of each service an entry returns                                                                | types               | USG-53, USG-54, USG-228 to USG-230               |
-| `OpenInput`, `CloseInput`, `DeliverabilityInput`, `ReserveInput`, `AttemptClearanceInput`, `EffectInput`, `ClaimInput`, `CorrectInput`, `PostponeInput` | types               | USG-46, USG-269                                  |
-| `SetLimitInput`, `RetireLimitInput`, `SetFreezeInput`, `SpendingInput`                                                                                  | types               | USG-46, USG-263, USG-269                         |
-| `./db`: the twelve tables, `ATTEMPT_STATES`, `MODES`, `WINDOWS`                                                                                         | tables              | USG-55                                           |
-| `./testing`: `fakeUsage`, `createSeedingServices`, `FakeUsage`, `FakeUsageOptions`, `SeededOperation`, `SeededAttempt`                                  | functions and types | USG-60, USG-72, USG-232                          |
+| Name                                                                                                                                                    | Kind                | Statements                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------- |
+| `./composition`: `createUsageServices`                                                                                                                  | function            | USG-54, USG-230                                     |
+| `./administration`: `createAdministrationServices`                                                                                                      | function            | USG-53, USG-229                                     |
+| `createUsageReadServices`                                                                                                                               | function            | USG-52, USG-228                                     |
+| `finance.financeTransaction`                                                                                                                            | method              | USG-44, USG-48, USG-256 to USG-258, USG-260         |
+| `accounts`: `lockPayer`, `createAccount`                                                                                                                | methods             | USG-1, USG-2, USG-76, USG-78                        |
+| `accounts.setFreeze`                                                                                                                                    | method              | USG-69, USG-190 to USG-194                          |
+| `limits`: `setLimit`, `retireLimit`                                                                                                                     | methods             | USG-4, USG-61, USG-87 to USG-91, USG-93             |
+| `operations`: `openOperation`, `checkHeadroom`                                                                                                          | methods             | USG-9 to USG-13, USG-113, USG-124                   |
+| `operations`: `bindExecution`, `closeOperation`, `readDeliverability`                                                                                   | methods             | USG-14, USG-15, USG-33, USG-58, USG-127, USG-199    |
+| `attempts`: `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `readAttemptClearance`                                                              | methods             | USG-16 to USG-21, USG-56, USG-57                    |
+| `settlement`: `recordEffect`, `settleAttempt`                                                                                                           | methods             | USG-22, USG-24 to USG-29                            |
+| `settlement`: `claimReconciliations`, `correctAttempt`, `postponeReconciliation`                                                                        | methods             | USG-73 to USG-75                                    |
+| `reports.findOperation`                                                                                                                                 | method              | USG-35, USG-210, USG-211                            |
+| `reports`: `readAccountUsage`, `readPlatformLimits`, `findPlatformFreeze`, `findAccountFreeze`                                                          | methods             | USG-36, USG-214, USG-217, USG-220, USG-221, USG-281 |
+| `reports`: `readAccountSpending`, `listUsageAccounts`                                                                                                   | methods             | USG-65, USG-71                                      |
+| `Mode`, `Outcome`, `FinanceResult`, `Refusal`, `RefusalCode`, `Conflict`, `CommitUnknown`, `FinanceLock`                                                | types               | USG-3, USG-22, USG-44, USG-256                      |
+| `OperationView`, `AttemptView`, `AttemptClearance`, `DueReconciliation`, `Settled`                                                                      | types               | USG-35, USG-56, USG-149, USG-172                    |
+| `AccountFreeze`, `AccountUsage`, `AccountSpending`, `LimitUsage`, `ListedAccount`, `ScopeSpending`, `FreezeState`                                       | types               | USG-36, USG-65, USG-71, USG-220                     |
+| `UsageServices`, `AdministrationServices` and the class of each service an entry returns                                                                | types               | USG-53, USG-54, USG-228 to USG-230                  |
+| `OpenInput`, `CloseInput`, `DeliverabilityInput`, `ReserveInput`, `AttemptClearanceInput`, `EffectInput`, `ClaimInput`, `CorrectInput`, `PostponeInput` | types               | USG-46, USG-269                                     |
+| `SetLimitInput`, `RetireLimitInput`, `SetFreezeInput`, `SpendingInput`                                                                                  | types               | USG-46, USG-263, USG-269                            |
+| `./db`: the twelve tables, `ATTEMPT_STATES`, `MODES`, `WINDOWS`                                                                                         | tables              | USG-55                                              |
+| `./testing`: `fakeUsage`, `createSeedingServices`, `FakeUsage`, `FakeUsageOptions`, `SeededOperation`, `SeededAttempt`                                  | functions and types | USG-60, USG-72, USG-232                             |
 
 ### Errors
 
@@ -345,7 +345,9 @@ None: the package reads no setting; its database arrives with each call, and its
 - **USG-218** If the user has no account, `readAccountUsage` answers `account_missing`, never zeros. (for USG-P9)
 - **USG-219** `readAccountUsage` returns how much of the account's settled money in that mode is provisional: the estimated costs whose provider record is still to be read (USG-68).
   An estimate that stands is not counted. (for USG-P9)
-- **USG-220** `readAccountUsage` returns the account's own latest freeze change (frozen, version, operator, reason, time), or none. (for USG-P9)
+- **USG-220** `findAccountFreeze(userId)` returns the user's account and its own latest freeze change (frozen, version, operator, reason, time), or none.
+  It reads no limit and no total, so a freeze can be changed while the figures cannot be read. (for USG-P7, USG-P9)
+- **USG-281** If the user has no account, `findAccountFreeze` answers `account_missing`. (for USG-P9)
 - **USG-221** The platform's latest freeze change comes only from `findPlatformFreeze()`. (for USG-P9)
 - **USG-65** `readAccountSpending(userId, mode, after, limit)` returns one page of at most `limit` (1 to 100) of the account's scopes in that mode, in a stable order, starting after the scope `after` names. (for USG-P9)
 - **USG-222** Each scope of a page is returned with its settled and its held money. (for USG-P9)

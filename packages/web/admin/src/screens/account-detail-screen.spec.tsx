@@ -7,6 +7,7 @@ import {
   amountField,
   changeFreeze,
   findDialog,
+  findFreezeButton,
   freezeButton,
   paste,
   queryRetryButton,
@@ -32,7 +33,10 @@ import {
   OBSERVED,
   OTHER_ACCOUNT_ID,
   OWNER_TAG,
+  change,
+  freezeRead,
   missingAccount,
+  missingFreeze,
   summary,
   usage,
 } from '../../test/fixtures/usage';
@@ -40,6 +44,10 @@ import { server } from '../../test/server';
 import { AccountDetailScreen } from './account-detail-screen';
 
 let usageReads: number;
+let freezeReads: number;
+/** What each read of the freeze answers. */
+let nextFreeze: () =>
+  ReturnType<typeof freezeRead> | ReturnType<typeof missingFreeze>;
 /** What each usage read answers; by default the scripted account limit's version grows with each read. */
 let nextUsage: () =>
   ReturnType<typeof usage> | ReturnType<typeof missingAccount>;
@@ -47,7 +55,13 @@ let nextUsage: () =>
 beforeEach(() => {
   usageReads = 0;
   nextUsage = () => usage({ scripted: String(2 + usageReads) });
+  freezeReads = 0;
+  nextFreeze = () => freezeRead();
   server.use(
+    http.get('*/api/admin/accounts/:userId/usage/freeze', () => {
+      freezeReads += 1;
+      return HttpResponse.json(nextFreeze());
+    }),
     http.get('*/api/admin/accounts/:userId', () => HttpResponse.json(summary)),
     http.get('*/api/admin/accounts/:userId/usage', () => {
       usageReads += 1;
@@ -72,6 +86,16 @@ function show(canSetAllowance = true) {
 }
 
 /** Opens the screen and waits for the figures and, with the grant, the form. */
+/** The reads of the freeze after those made already answer nothing. */
+function holdNextFreezeReads() {
+  server.use(
+    http.get(
+      '*/api/admin/accounts/:userId/usage/freeze',
+      () => new Promise<Response>(() => undefined),
+    ),
+  );
+}
+
 async function open() {
   const user = show();
   await screen.findByRole('textbox', { name: 'New lifetime limit (USD)' });
@@ -359,7 +383,7 @@ describe('setting a lifetime limit', () => {
 });
 
 describe('freezing an account', () => {
-  it('ADW-18 ADW-55 ADW-63 freezes with the version just read and reads the figures again', async () => {
+  it('ADW-18 ADW-55 ADW-63 freezes with the version just read and reads the freeze again', async () => {
     const writes = onWrite(ACCOUNT_FREEZE_WRITES, saved);
     const user = await open();
     await changeFreeze(user, 'Freeze', 'Runaway spending');
@@ -369,11 +393,12 @@ describe('freezing an account', () => {
       expectedVersion: null,
     });
     await waitFor(() => {
-      expect(usageReads).toBe(2);
+      expect(freezeReads).toBe(2);
     });
+    expect(usageReads).toBe(1);
   });
 
-  it('ADW-17 ADW-36 a dialog opened while a limit change was sent sends nothing once the read after it failed', async () => {
+  it('ADW-17 ADW-85 a dialog open while a limit change is sent still freezes after the figures fail', async () => {
     const answer = Promise.withResolvers<null>();
     const writes = onWrite(ACCOUNT_FREEZE_WRITES, saved);
     server.use(
@@ -393,10 +418,120 @@ describe('freezing an account', () => {
     await user.click(
       dialog.getByRole('button', { name: 'Freeze this account' }),
     );
-    expect(await findDialog('Freeze')).toBeInTheDocument();
-    expect(dialog.getByRole('status')).toHaveTextContent(
-      'The freeze can be changed once its state is read again.',
+    await waitFor(() => {
+      expect(writes).toHaveLength(1);
+    });
+  });
+
+  it.each([
+    ['fail', () => problem(503, 'unavailable')],
+    ['never answer', () => new Promise<Response>(() => undefined)],
+  ])(
+    'ADW-17 ADW-85 ADW-86 while the figures %s, freezes the account and says so before the freeze is read again',
+    async (name, figures) => {
+      server.use(http.get('*/api/admin/accounts/:userId/usage', figures));
+      const writes = onWrite(ACCOUNT_FREEZE_WRITES, saved);
+      const user = show();
+      await screen.findByText('This account is not frozen.');
+      holdNextFreezeReads();
+      await changeFreeze(user, 'Freeze', 'Runaway spending');
+
+      expect(
+        await screen.findByText(
+          'Saved to this account’s freeze as version 9: frozen.',
+        ),
+      ).toBeInTheDocument();
+      expect(writes[0]?.body).toMatchObject({
+        accountId: ACCOUNT_ID,
+        frozen: true,
+      });
+      expect(freezeButton('Freeze')).toHaveAttribute('aria-disabled', 'true');
+    },
+  );
+
+  it('ADW-21 ADW-85 a lost answer is sent again unchanged while the figures fail', async () => {
+    server.use(
+      http.get('*/api/admin/accounts/:userId/usage', () =>
+        problem(503, 'unavailable'),
+      ),
     );
-    expect(writes).toHaveLength(0);
+    const writes = onWrite(
+      ACCOUNT_FREEZE_WRITES,
+      () => HttpResponse.error(),
+      saved,
+    );
+    const user = show();
+    await screen.findByText('This account is not frozen.');
+    await changeFreeze(user, 'Freeze', 'Runaway spending');
+    await screen.findByText(/may or may not have been saved/);
+    await waitFor(() => {
+      expect(retryButton()).not.toHaveAttribute('aria-disabled', 'true');
+    });
+    await user.click(retryButton());
+
+    await screen.findByText(/Saved to this account’s freeze/);
+    expect(writes[1]).toEqual(writes[0]);
+  });
+
+  it('ADW-18 ADW-20 ADW-55 ADW-85 an account that another operator froze meanwhile is said to be frozen, and nothing is overwritten', async () => {
+    const writes = onWrite(ACCOUNT_FREEZE_WRITES, () =>
+      problem(409, 'freeze_revision_mismatch'),
+    );
+    const user = show();
+    await screen.findByText('This account is not frozen.');
+    nextFreeze = () => freezeRead({ accountFreeze: change(true, '1') });
+    await changeFreeze(user, 'Freeze', 'Runaway spending');
+
+    await screen.findByText(/Not saved to this account’s freeze/);
+    expect(
+      await screen.findByText('This account is frozen.'),
+    ).toBeInTheDocument();
+    expect(await findFreezeButton('Unfreeze')).toBeEnabled();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.body).toMatchObject({ expectedVersion: null });
+  });
+
+  it('ADW-85 ADW-22 "Refresh figures" reads the freeze again too', async () => {
+    const user = await open();
+    nextFreeze = () => freezeRead({ accountFreeze: change(true, '1') });
+    await refresh(user);
+    expect(
+      await screen.findByText('This account is frozen.'),
+    ).toBeInTheDocument();
+  });
+
+  it('ADW-35 ADW-85 shows the freeze and its change above the figures', async () => {
+    await open();
+    const freeze = screen.getByRole('region', { name: 'Freeze' });
+    const figures = screen.getByRole('region', { name: 'Usage' });
+    expect(
+      freeze.compareDocumentPosition(figures) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('ADW-5 the figures go too once the read of the freeze is refused', async () => {
+    onWrite(ACCOUNT_FREEZE_WRITES, saved);
+    const user = await open();
+    server.use(
+      http.get('*/api/admin/accounts/:userId/usage/freeze', () =>
+        problem(404, 'not_available'),
+      ),
+    );
+    await changeFreeze(user, 'Freeze', 'Stop');
+    expect(
+      await screen.findByText('Usage is not available for this account.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Usage account/)).not.toBeInTheDocument();
+    expect(form()).not.toBeInTheDocument();
+  });
+
+  it('ADW-55 ADW-85 offers the freeze once a first limit has made the account', async () => {
+    const writes = onWrite(ALLOWANCE_WRITES, saved);
+    nextUsage = () => (writes.length === 0 ? missingAccount() : usage());
+    nextFreeze = () => (writes.length === 0 ? missingFreeze() : freezeRead());
+    const user = await open();
+    await submitDraft(user, '12');
+    expect(await findFreezeButton('Freeze')).toBeInTheDocument();
   });
 });

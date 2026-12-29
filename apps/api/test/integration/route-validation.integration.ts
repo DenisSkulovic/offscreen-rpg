@@ -75,6 +75,7 @@ async function withApp(run: (send: Send) => Promise<void>): Promise<void> {
             'setAllowance',
             'listUsageAccounts',
             'readPlatformFreeze',
+            'readFreeze',
             'setPlatformFreeze',
             'setFreeze',
           ],
@@ -201,6 +202,7 @@ const ROUTES = [
     { ...user, ...query(`mode=live&cursor=${after}`) },
     { ...badUser, ...query(`mode=other&cursor=${after}`) },
   ),
+  route('GET', (v) => `${account(v)}/usage/freeze`, user, badUser),
   route(
     'PUT',
     (v) => `${account(v)}/usage/allowance/${v.commandId}`,

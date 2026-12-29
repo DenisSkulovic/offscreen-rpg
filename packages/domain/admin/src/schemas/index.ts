@@ -31,6 +31,8 @@ export {
   type AdminRefusalCode,
 } from './admin.schema.js';
 export {
+  accountFreezeSchema,
+  type AccountFreeze,
   freezeReceiptSchema,
   platformFreezeSchema,
   setFreezeSchema,
