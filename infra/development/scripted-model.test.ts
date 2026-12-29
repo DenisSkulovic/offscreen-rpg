@@ -2,7 +2,13 @@
 // started at the same second repeats itself.
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
-import { attempt, framesOf, request } from './tests/scripted-replies.ts';
+import { z } from 'zod';
+import {
+  attempt,
+  framesOf,
+  request,
+  toolCallsOf,
+} from './tests/scripted-replies.ts';
 import type { SubmittedProposal } from './tests/scripted-replies.ts';
 
 // The end of the first message as the Storyteller frames it; scripted-model.integration.ts
@@ -95,6 +101,28 @@ test('DEV-17 a setup writes two documents and submits them without a passage', a
   const sent: unknown = JSON.parse(submitted.function.arguments);
   assert.ok(typeof sent === 'object' && sent !== null);
   assert.deepEqual(Object.keys(sent).sort(), ['atHand', 'publish']);
+});
+
+/** A setup's two replies: the files it writes, and those its submission publishes. */
+async function setUp(script: Awaited<ReturnType<typeof startedAt>>) {
+  const written = await toolCallsOf(script(request(SETUP)));
+  const [submitted] = await toolCallsOf(script(request(SETUP, { written })));
+  const paths = z.array(z.object({ input: z.object({ path: z.string() }) }));
+  const sent = z.object({ publish: z.array(z.object({ path: z.string() })) });
+  return {
+    written: paths.parse(written).map(({ input }) => input.path),
+    published: sent.parse(submitted?.input).publish.map(({ path }) => path),
+  };
+}
+
+test('DEV-17 another setup keeps the document at hand and writes another beside it', async () => {
+  const script = await startedAt(START);
+  const first = await setUp(script);
+  const second = await setUp(script);
+  assert.deepEqual(first.published, first.written);
+  assert.deepEqual(second.published, second.written);
+  assert.equal(second.written[0], first.written[0]);
+  assert.notEqual(second.written[1], first.written[1]);
 });
 
 test('DEV-17 an opening writes two documents, then submits a lorem ipsum passage with them', async () => {

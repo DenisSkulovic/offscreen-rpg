@@ -78,6 +78,12 @@ export async function arrangeStory(
   return { storyId, startKey, passages: published };
 }
 
+/** A story that is set up and waits for its first passage. */
+export async function arrangeSetUpStory({ api }: Person): Promise<string> {
+  const { storyId } = await start(api, PREMISE);
+  return storyId;
+}
+
 /** Chooses the first option of the current passage, elsewhere than on the page under test. */
 export async function choose(
   api: Person['api'],
