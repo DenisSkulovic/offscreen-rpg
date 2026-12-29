@@ -230,7 +230,7 @@ export const postRetry = (
     ...(signal && { signal }),
   });
 
-/** The new name of a story, with the one it replaces (API-118). */
+/** The new name of a story, with the one it replaces (API-119). */
 export const putStoryName = (
   ownerTag: string,
   storyId: string,
