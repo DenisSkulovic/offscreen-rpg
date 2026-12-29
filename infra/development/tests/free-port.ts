@@ -1,14 +1,6 @@
-import assert from 'node:assert/strict';
-import { once } from 'node:events';
-import { createServer } from 'node:net';
+import { freePort as sharedFreePort } from '@offscreen/config/free-port';
 
-/** A loopback port that nothing uses now. */
+/** A free port as the settings files and commands of these tests take it: as text. */
 export async function freePort(): Promise<string> {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address();
-  assert.ok(typeof address === 'object' && address !== null);
-  server.close();
-  await once(server, 'close');
-  return String(address.port);
+  return String(await sharedFreePort());
 }

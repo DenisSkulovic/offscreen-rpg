@@ -14,4 +14,6 @@ Unit tests run under one time limit per case (CFG-12, CFG-13, CFG-15), written o
 
 A server workspace's `vitest.config.ts` is one line, `export { default } from '@offscreen/config/vitest/server';` ([vitest/server.ts](vitest/server.ts), CFG-18 to CFG-20): a `unit` and an `integration` project with their file names, limits and coverage. A need of its own is added with Vitest's `mergeConfig`. Test files share a process (CFG-45); `serverWithOwnProcess(files)` gives the named ones a process each (CFG-46).
 
+A test that starts a program takes its port from `freePort` of `@offscreen/config/free-port` ([vitest/free-port.ts](vitest/free-port.ts), CFG-52), which keeps it from other tests until the program listens.
+
 This package has no build step of its own; its unit tests check the presets and entries, and its integration tests the commands, which start compilers and test runners. The [code-quality standard](../../../.agents/rules/code-quality.md) and [coding-agent harness](../../../.agents/HARNESS.md) distinguish coding rules from compile-time enforcement.

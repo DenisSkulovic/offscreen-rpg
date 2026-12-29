@@ -8,6 +8,7 @@ import { createServer, type Server } from 'node:net';
 import { setImmediate, setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, test } from 'vitest';
+import { freePort } from '@offscreen/config/free-port';
 import {
   createTestDatabase,
   type TestDatabase,
@@ -52,15 +53,6 @@ const API_ENV = {
   GITHUB_CLIENT_ID: 'test',
   GITHUB_CLIENT_SECRET: 'test',
 };
-
-/** A port nothing listens on, as a moment ago. */
-async function freePort(): Promise<number> {
-  const server = createServer();
-  const port = await listening(server);
-  server.close();
-  await once(server, 'close');
-  return port;
-}
 
 /** Listens on a free loopback port. */
 async function listening(server: Server): Promise<number> {

@@ -13,6 +13,7 @@
     "serve": "bash ../../scripts/dev.sh stripe-forward"
   },
   "devDependencies": {
+    "@offscreen/config": "workspace:*",
     "@offscreen/observability": "workspace:*",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/exporter-logs-otlp-grpc": "0.223.1",

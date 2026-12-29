@@ -1,7 +1,8 @@
 // Child processes of the stack: own process group, explicit environment, output to a log file.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { closeSync, openSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { once } from 'node:events';
+import { connect, createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { onExit } from 'signal-exit';
 
@@ -42,21 +43,28 @@ export function processEnv(
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-export function freePort(): Promise<number> {
-  return new Promise((done, fail) => {
-    const server = createServer();
-    server.on('error', fail);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (address === null || typeof address === 'string') {
-        fail(new Error('E2E harness: the probe server has no TCP address'));
-        return;
-      }
-      server.close(() => {
-        done(address.port);
-      });
-    });
+/**
+ * A loopback port held for a program that a test starts, as CFG-52 describes; the web application
+ * may not import the package that has it. A connection that the listening side closes first keeps
+ * the port from whoever asks for any, while a server that names it can listen there.
+ */
+export async function freePort(): Promise<number> {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  if (address === null || typeof address === 'string') {
+    throw new Error('E2E harness: the probe server has no TCP address');
+  }
+  const accepted = new Promise<Socket>((done) => {
+    server.once('connection', done);
   });
+  const client = connect(address.port, '127.0.0.1');
+  const [socket] = await Promise.all([accepted, once(client, 'connect')]);
+  socket.end();
+  await once(client.resume(), 'close');
+  server.close();
+  await once(server, 'close');
+  return address.port;
 }
 
 export async function httpOk(url: string): Promise<boolean> {

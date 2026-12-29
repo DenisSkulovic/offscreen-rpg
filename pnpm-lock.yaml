@@ -535,6 +535,9 @@ importers:
 
   infra/development:
     devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../packages/foundation/config
       '@offscreen/observability':
         specifier: workspace:*
         version: link:../../packages/foundation/observability

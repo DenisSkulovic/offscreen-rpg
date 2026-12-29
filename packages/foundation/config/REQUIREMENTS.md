@@ -2,7 +2,7 @@
 
 - **ID prefix:** `CFG`
 - **Kind:** server package
-- **Owns:** the shared TypeScript compiler settings, the build command that compiles a workspace with them, the limits every unit test runs under (its time, and no real dependency), and the Vitest configuration of the server workspaces.
+- **Owns:** the shared TypeScript compiler settings, the build command that compiles a workspace with them, the limits every unit test runs under (its time, and no real dependency), the Vitest configuration of the server workspaces, and the port that a test gives a program it starts.
 - **Does not own:** a workspace's roots, output directories and included files (that workspace), or lint, format and runtime settings ([code quality](../../../.agents/rules/code-quality.md)).
 
 ## Purpose
@@ -38,6 +38,7 @@ Nobody outside the team feels this package. Its promises are to the people and a
 | `./unit-test-vitest`                                                                 | command                                               | CFG-12, CFG-13, CFG-15, CFG-16, CFG-23, CFG-28, CFG-29, CFG-34 to CFG-37, CFG-45 to CFG-48, CFG-50 |
 | `./unit-test/vitest-reporter`, `./unit-test/guard`                                   | modules a runner loads                                | CFG-5, CFG-12, CFG-16                                                                              |
 | `./case-end`                                                                         | function `atCaseEnd`                                  | CFG-21, CFG-22                                                                                     |
+| `./free-port`                                                                        | function `freePort`                                   | CFG-52                                                                                             |
 | `./vitest/server`                                                                    | Vitest configuration, function `serverWithOwnProcess` | CFG-18 to CFG-20, CFG-44, CFG-46                                                                   |
 
 ### Errors
@@ -170,11 +171,19 @@ A stub that checks what it was asked needs to know when the case is over.
   This holds with the configuration of CFG-18. (for CFG-P3)
 - **CFG-22** Where the check would be dropped without a word, `atCaseEnd` throws instead: in a hook that runs once before the cases, and in any run without the configuration of CFG-18, another runner's included. (for CFG-P3)
 
+### A port for a test
+
+A test that starts a program has to tell it a port before the program listens.
+
+- **CFG-52** `freePort()` gives a loopback port that nobody who asks for any port gets during the next 30 s, while a program that names it can listen there.
+  Linux keeps it back for 60 s, so the time holds by inspection.
+  Without it, another test takes the port first, and a run fails by chance. (for CFG-P3)
+
 ### Public surface
 
 The package's entries are the contract workspaces extend and run.
 
-- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node`, `./typescript/scripts`, `./typescript/web`, `./tsc-build`, `./lint-deps`, `./unit-test-vitest`, `./unit-test/vitest-reporter`, `./unit-test/guard`, `./case-end` and `./vitest/server`, each of the kind that [Offers](#offers) names.
+- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node`, `./typescript/scripts`, `./typescript/web`, `./tsc-build`, `./lint-deps`, `./unit-test-vitest`, `./unit-test/vitest-reporter`, `./unit-test/guard`, `./case-end`, `./free-port` and `./vitest/server`, each of the kind that [Offers](#offers) names.
   Without it, a name that every workspace uses could go missing. (for CFG-P1)
 
 ## Services
@@ -197,6 +206,7 @@ The unit has no `src/`, so its files are listed here by their path in the packag
 - `unit-test/guard.ts`: refuses real effects in a unit test (CFG-16, CFG-37 to CFG-39); no stub.
 - `unit-test/case-end.ts`: `atCaseEnd` (CFG-21, CFG-22); no check of its own.
 - `vitest/server.ts`: the server configuration (CFG-18 to CFG-20, CFG-23, CFG-44, CFG-46); no workspace's need.
+- `vitest/free-port.ts`: `freePort` (CFG-52); no program is started here.
 - `vitest/setup.ts`: hands Vitest's hooks to `atCaseEnd` (CFG-21, CFG-22) and gives the real timers back (CFG-44); nothing else.
 
 ## Owned data
