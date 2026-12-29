@@ -13,6 +13,7 @@
 | A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else treated as a finding of a review                                                                                                                             |
 | A known limit or defect of one unit that nobody plans to work on | A [`Defect:` entry](requirement-sets.md#open-questions) in the requirement set of the unit. When the owner chooses to repair some, one issue names their entries, usually those of one unit or screen, and the pull request deletes them |
 | An idea or a wish of the owner                                   | An issue in the column Backlog                                                                                                                                                                                                           |
+| The review of a work session                                     | A comment on [the one issue that holds them all](https://github.com/DenisSkulovic/offscreen-rpg/issues/541). That issue stays open in Backlog, without a priority or a value                                                             |
 | A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it                                                                                                                               |
 | A finding of a review                                            | Corrected in the pull request, or recorded as a `Defect:` entry of its unit, or dropped. An issue only when it would be [P0 or P1](#priority). One about rules or tools that has no unit is corrected or dropped                         |
 | A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                                                                                                                                               |
@@ -108,6 +109,18 @@ A spike has the type of the work that it prepares, and its title is the question
 - **Kind is not priority.** A small defect can be P0, and a large feature P3. A long and careful text does not raise an issue either.
 - **Not everything found becomes an issue.** A finding below P1 gets none ([what gets an issue](#what-gets-an-issue)). A wish of the owner always may have one.
 - **Once a week the owner ranks what is new.** When an issue has had no priority for a week, the next agent that speaks with the owner brings one list: each issue without a priority in one plain line, with the suggested priority and its reason, the suggested P1 first. The owner answers the list as a whole or line by line, and the agent enters the answer.
+
+## Value
+
+**(B) Only the owner sets a value, in the field Value of the board, before the work starts:** on each epic, and on each issue that belongs to none. The parts of an epic have no value of their own, so splitting work adds nothing. An agent suggests one beside the priority.
+
+| Value | Means                                       |
+| ----- | ------------------------------------------- |
+| **3** | Changes what the product is or how it feels |
+| **2** | A clear gain that people notice             |
+| **1** | Useful, and small                           |
+
+Priority says what comes first, value what it is worth once it is there. [The review of a session](../references/delivery.md#the-review-of-a-session) sets the value of what was finished against the allowance it took. After the work has started a value is not changed, so that it cannot flatter the result.
 
 ## A healthy mix
 

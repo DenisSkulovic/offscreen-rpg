@@ -68,7 +68,7 @@ These environment variables limit ordinary agent spawning and the agents of one 
 
 Existing worktrees on older branches follow this policy as read from the primary checkout. Do not merge or copy policy files into those branches to refresh them.
 
-**Allowance.** The weekly allowance is paid for whether it is used or not. Use it up by its reset, on work that the owner chose, and never on agents without a real task. `pnpm repo:delivery` shows its pace, and [delivery](../.agents/references/delivery.md#the-measures) says what to do when it is off. The allowance is not an API price.
+**Allowance.** The weekly allowance is paid for whether it is used or not. Two things are judged: the value it brings, and how little is left over at its reset. Never spend it on agents without a real task. `pnpm repo:delivery` shows both, and [delivery](../.agents/references/delivery.md#the-measures) says what to do when one is off. The allowance is not an API price.
 
 ## What this client does not enforce
 
