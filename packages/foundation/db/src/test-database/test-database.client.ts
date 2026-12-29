@@ -1,10 +1,9 @@
 import { setTimeout as pause } from 'node:timers/promises';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import { Client } from 'pg';
 import { readDatabaseConfig } from '../connection/database-config.rules.js';
 import type { Database, Db } from '../connection/database.client.js';
 import { createDatabase } from '../connection/database.module.js';
-import { isTransactionControl, toQueryPlan } from './query-plan.rules.js';
+import { PLAN_SETTINGS, toQueryPlan } from './query-plan.rules.js';
 import type { QueryPlan } from './query-plan.rules.js';
 import type { TestServerClient } from './test-server.client.js';
 import type { LoginUrls, TestLogin } from './test-server.rules.js';
@@ -101,42 +100,39 @@ export class TestDatabaseClient {
   }
 
   /**
-   * Runs `run` with a runtime client like `db` and returns, with its result, PostgreSQL's plan of
-   * each statement it sent: what the code really sends, never a copy of it.
+   * Runs `run` with a runtime client like `db` and returns, with its result, PostgreSQL's own plan
+   * of each statement as it really ran: nothing is run a second time.
    */
   async planQueries<R>(
     run: (db: Db) => Promise<R>,
   ): Promise<{ readonly result: R; readonly plans: readonly QueryPlan[] }> {
-    const pool = this.openDatabase('runtime').db.$client;
-    const sent: {
-      readonly statement: string;
-      readonly values: readonly unknown[];
-    }[] = [];
-    const logQuery = (statement: string, values: unknown[]) => {
-      sent.push({ statement, values });
-    };
-    const result = await run(drizzle(pool, { logger: { logQuery } }));
+    const { db } = this.openDatabase('runtime');
+    const notices: string[] = [];
+    db.$client.on('connect', (client) => {
+      client.on('notice', ({ message }) => {
+        notices.push(message ?? '');
+      });
+    });
 
-    const plans: QueryPlan[] = [];
-    const client = await pool.connect();
+    // Only a superuser may load `auto_explain`, and a session takes the settings when it begins.
+    const settings = Object.entries(PLAN_SETTINGS);
+    const alter = `ALTER DATABASE ${this.name}`;
+    await this.admin.query(
+      settings
+        .map(([name, value]) => `${alter} SET ${name} = '${value}'`)
+        .join(';'),
+    );
     try {
-      for (const { statement, values } of sent) {
-        if (isTransactionControl(statement)) {
-          continue;
-        }
-        // ANALYZE runs the statement, so what it changes is rolled back.
-        await client.query('BEGIN');
-        const explained = await client.query(
-          `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${statement}`,
-          [...values],
-        );
-        await client.query('ROLLBACK');
-        plans.push(toQueryPlan(statement, explained.rows[0]));
-      }
+      const result = await run(db);
+      return {
+        result,
+        plans: notices.flatMap((notice) => toQueryPlan(notice) ?? []),
+      };
     } finally {
-      client.release(true);
+      await this.admin.query(
+        settings.map(([name]) => `${alter} RESET ${name}`).join(';'),
+      );
     }
-    return { result, plans };
   }
 
   /** Ends every connection opened here and drops the database. */

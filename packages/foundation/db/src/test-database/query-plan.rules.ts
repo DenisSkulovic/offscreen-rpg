@@ -32,6 +32,8 @@ interface PlanNode {
   readonly Plans?: readonly PlanNode[] | undefined;
 }
 
+const BITMAP_NODES = new Set(['BitmapAnd', 'BitmapOr', 'Bitmap Index Scan']);
+
 const nodeSchema: z.ZodType<PlanNode> = z.looseObject({
   'Node Type': z.string(),
   'Relation Name': z.string().optional(),
@@ -45,26 +47,43 @@ const nodeSchema: z.ZodType<PlanNode> = z.looseObject({
   Plans: z.lazy(() => z.array(nodeSchema)).optional(),
 });
 
-/** The row that `EXPLAIN (FORMAT JSON)` returns. */
-const explainedSchema = z.object({
-  'QUERY PLAN': z.tuple([z.looseObject({ Plan: nodeSchema })]),
+/**
+ * The settings under which `auto_explain` sends each plan to the session that ran the statement:
+ * the run itself with its figures, also of the statements a foreign key or a function runs.
+ */
+export const PLAN_SETTINGS: Readonly<Record<string, string>> = {
+  session_preload_libraries: 'auto_explain',
+  'auto_explain.log_min_duration': '0',
+  'auto_explain.log_analyze': 'on',
+  'auto_explain.log_buffers': 'on',
+  'auto_explain.log_timing': 'off',
+  'auto_explain.log_format': 'json',
+  'auto_explain.log_level': 'notice',
+  'auto_explain.log_nested_statements': 'on',
+};
+
+/** What `auto_explain` writes as JSON. */
+const explainedSchema = z.looseObject({
+  'Query Text': z.string(),
+  Plan: nodeSchema,
 });
 
-/** What Drizzle and the services send to open and end a transaction; PostgreSQL plans none of it. */
-export function isTransactionControl(statement: string): boolean {
-  return /^\s*(begin|commit|rollback|savepoint|release|set)\b/i.test(statement);
-}
-
-export function toQueryPlan(statement: string, row: unknown): QueryPlan {
-  const answer = explainedSchema.parse(row)['QUERY PLAN'];
-  const root = answer[0].Plan;
+/** The plan in a notice of the server; none where the notice is of something else. */
+export function toQueryPlan(notice: string): QueryPlan | undefined {
+  // `auto_explain` puts the duration before the JSON.
+  const json = /\bplan:\n(\{.*)$/s.exec(notice)?.[1];
+  if (json === undefined) {
+    return undefined;
+  }
+  const answer = explainedSchema.parse(JSON.parse(json));
+  const root = answer.Plan;
   const nodes = listNodes(root);
   return {
-    statement,
+    statement: answer['Query Text'],
     reads: nodes.flatMap(toTableReads),
     sorts: nodes.some((node) => node['Node Type'].includes('Sort')),
     pages: (root['Shared Hit Blocks'] ?? 0) + (root['Shared Read Blocks'] ?? 0),
-    text: JSON.stringify(answer, null, 1),
+    text: json,
   };
 }
 
@@ -73,14 +92,27 @@ function listNodes(node: PlanNode): readonly PlanNode[] {
   return [node, ...(node.Plans ?? []).flatMap(listNodes)];
 }
 
+/**
+ * The index a node reads through is its own. Only a bitmap scan names its indexes below itself; any
+ * other node below it, such as a subplan, reads for itself.
+ */
+function listIndexes(node: PlanNode): readonly string[] {
+  if (node['Node Type'] !== 'Bitmap Heap Scan') {
+    return node['Index Name'] === undefined ? [] : [node['Index Name']];
+  }
+  return (node.Plans ?? [])
+    .filter((below) => BITMAP_NODES.has(below['Node Type']))
+    .flatMap(listNodes)
+    .flatMap((below) => below['Index Name'] ?? []);
+}
+
 /** Empty for a node that reads no table; `ModifyTable` names the table it writes to. */
 function toTableReads(node: PlanNode): TableRead[] {
   const table = node['Relation Name'];
   if (table === undefined || node['Node Type'] === 'ModifyTable') {
     return [];
   }
-  // A bitmap scan names its indexes on the nodes below it.
-  const indexes = listNodes(node).flatMap((below) => below['Index Name'] ?? []);
+  const indexes = listIndexes(node);
   const perLoop =
     node['Actual Rows'] +
     (node['Rows Removed by Filter'] ?? 0) +

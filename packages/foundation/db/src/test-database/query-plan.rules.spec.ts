@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 
-import { isTransactionControl, toQueryPlan } from './query-plan.rules.js';
+import { toQueryPlan } from './query-plan.rules.js';
 
-/** One row of `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, with the plan given. */
+/** A notice as `auto_explain` sends it, with the plan given. */
 function explained(plan: object) {
-  return { 'QUERY PLAN': [{ Plan: plan }] };
+  const answer = { 'Query Text': 'the statement', Plan: plan };
+  return `duration: 0.021 ms  plan:\n${JSON.stringify(answer, null, 2)}`;
 }
 
 function node(type: string, fields: object = {}) {
@@ -48,7 +49,7 @@ test('DB-86 the rows read of a table are those returned and those dropped, over 
     }),
   );
 
-  const plan = toQueryPlan('the statement', row);
+  const plan = toQueryPlan(row);
 
   expect(plan).toMatchObject({
     statement: 'the statement',
@@ -59,7 +60,40 @@ test('DB-86 the rows read of a table are those returned and those dropped, over 
     sorts: true,
     pages: 9,
   });
-  expect(plan.text).toContain('"Rows Removed by Index Recheck": 2');
+  expect(plan?.text).toContain('"Rows Removed by Index Recheck": 2');
+});
+
+test('DB-86 a scan is not given the index that a subplan below it uses', () => {
+  const row = explained(
+    node('Seq Scan', {
+      'Relation Name': 'story',
+      Plans: [
+        node('Index Scan', {
+          'Relation Name': 'member',
+          'Index Name': 'member_a_idx',
+        }),
+      ],
+    }),
+  );
+  const bitmap = explained(
+    node('Bitmap Heap Scan', {
+      'Relation Name': 'story',
+      Plans: [
+        node('Bitmap Index Scan', { 'Index Name': 'story_a_idx' }),
+        node('Index Scan', {
+          'Relation Name': 'member',
+          'Index Name': 'member_a_idx',
+        }),
+      ],
+    }),
+  );
+
+  const plans = [row, bitmap].map((one) => toQueryPlan(one));
+
+  expect(plans.map((plan) => plan?.reads[0])).toStrictEqual([
+    { table: 'story', index: null, rows: 1 },
+    { table: 'story', index: 'story_a_idx', rows: 1 },
+  ]);
 });
 
 test('DB-86 the table that a change writes to is not counted as read', () => {
@@ -75,28 +109,16 @@ test('DB-86 the table that a change writes to is not counted as read', () => {
     }),
   );
 
-  const plan = toQueryPlan('the statement', row);
+  const plan = toQueryPlan(row);
 
-  expect(plan.reads).toStrictEqual([
+  expect(plan?.reads).toStrictEqual([
     { table: 'item', index: 'item_pkey', rows: 1 },
   ]);
-  expect(plan.sorts).toBe(false);
+  expect(plan?.sorts).toBe(false);
 });
 
-test.each([
-  'begin',
-  'commit',
-  'rollback',
-  'savepoint sp1',
-  'release savepoint sp1',
-  'set local transaction_timeout = 0',
-])('DB-85 %s is transaction control, which has no plan', (statement) => {
-  expect(isTransactionControl(statement)).toBe(true);
-});
+test('DB-85 a notice that holds no plan is not taken for one', () => {
+  const plan = toQueryPlan('there is already a transaction in progress');
 
-test.each(['SELECT 1', '  update item SET weight = 1'])(
-  'DB-85 %s is not transaction control',
-  (statement) => {
-    expect(isTransactionControl(statement)).toBe(false);
-  },
-);
+  expect(plan).toBeUndefined();
+});

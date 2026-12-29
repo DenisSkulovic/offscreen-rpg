@@ -243,10 +243,10 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 - **DB-59** `waitUntilBlocked(sessions?)` resolves once that many sessions of this database, one by default, wait for a lock, and rejects when they do not within its deadline.
   A session of another database never counts.
   Without it, a test of two writers could pass although they never met. (for DB-P7)
-- **DB-85** `planQueries(run)` hands `run` a runtime client like `db`, and returns what `run` returned with one plan for each statement sent through it, in the order sent, transaction control left out.
-  Without it, a test could only show the plan of a copy of the query. (for DB-P7)
-- **DB-86** A plan is PostgreSQL's own, of that statement with its values, run again under the runtime login and rolled back.
-  It names each table read, the index or none and the rows read, dropped ones included, and tells whether it sorts, what pages it touched and PostgreSQL's whole answer.
+- **DB-85** `planQueries(run)` hands `run` a client like `db`, and returns what `run` returned with PostgreSQL's plan of each statement as it ran there, rolled back or not.
+  Nothing runs twice, and what a foreign key or a function runs has a plan of its own.
+  Without it, a test could prove another run or a copy. (for DB-P7)
+- **DB-86** A plan says which statement it is of, names each table read, the index or none and the rows read, dropped ones included, and tells whether it sorts, what pages it touched and PostgreSQL's whole answer.
   Without it, a lost index would go unnoticed. (for DB-P7)
 - **DB-60** `close()` ends every client the database handed out and drops that database only.
   If one of them fails to end, the others are ended and the database is dropped all the same, and the promise then rejects with that failure.

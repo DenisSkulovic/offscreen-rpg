@@ -54,46 +54,103 @@ test('DB-86 a lookup reads only its rows through the index, and every row once t
   ]);
 });
 
-test('DB-85 each statement of a transaction has its plan, and planning a change does not make it again', async () => {
+test('DB-85 a plan is of the one real run of its statement, also in a transaction that rolls back', async () => {
   const database = await itemDatabase();
 
-  const { result, plans } = await database.planQueries((db) =>
-    db.transaction(async (tx) => {
-      await tx.execute(sql`
-        UPDATE item
-        SET
-          weight = coalesce(weight, 0) + 1
-        WHERE
-          id = ${7}
-      `);
-      await tx.execute(sql`
-        SELECT
-          label
-        FROM
-          item
-        ORDER BY
-          weight
-      `);
-      return 'done';
-    }),
+  const { plans } = await database.planQueries(async (db) => {
+    await db.execute(sql`
+      INSERT INTO
+        item (id, label)
+      VALUES
+        (${ITEMS + 1}, 'new')
+    `);
+    await assert.rejects(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`
+          DELETE FROM item
+          WHERE
+            id = ${7}
+        `);
+        tx.rollback();
+      }),
+    );
+  });
+
+  assert.deepEqual(
+    plans.map((plan) => plan.reads),
+    [[], [{ table: 'item', index: 'item_pkey', rows: 1 }]],
   );
-  const { rows } = await database.admin.query(`
+  assert.match(plans[1]?.statement ?? '', /^\s*DELETE FROM item/);
+});
+
+test('DB-86 what a foreign key deletes along with a row has a plan of its own', async () => {
+  const database = await itemDatabase();
+  await database.admin.query(`
+    CREATE TABLE part (
+      id integer PRIMARY KEY,
+      item_id integer NOT NULL REFERENCES item ON DELETE CASCADE
+    );
+
+    CREATE INDEX part_item_id_idx ON part (item_id);
+
+    GRANT
     SELECT
-      weight
+,
+    DELETE ON part TO game_runtime;
+
+    INSERT INTO
+      part (id, item_id)
+    SELECT
+      id,
+      id
     FROM
-      item
-    WHERE
-      id = 7
+      item;
+
+    ANALYZE part;
   `);
 
-  assert.equal(result, 'done');
+  const { plans } = await database.planQueries((db) =>
+    db.execute(sql`
+      DELETE FROM item
+      WHERE
+        id = ${7}
+    `),
+  );
+
   assert.deepEqual(
-    plans.map((plan) => [plan.reads, plan.sorts]),
+    plans.map((plan) => plan.reads),
     [
-      [[{ table: 'item', index: 'item_pkey', rows: 1 }], false],
-      [[{ table: 'item', index: null, rows: ITEMS }], true],
+      [{ table: 'part', index: 'part_item_id_idx', rows: 1 }],
+      [{ table: 'item', index: 'item_pkey', rows: 1 }],
     ],
   );
-  assert.match(plans[0]?.statement ?? '', /^\s*UPDATE item/);
-  assert.deepEqual(rows, [{ weight: 1 }]);
+});
+
+test('DB-86 a scan is not given the index of a subquery on another table', async () => {
+  const database = await itemDatabase();
+
+  const { plans } = await database.planQueries((db) =>
+    db.execute(sql`
+      SELECT
+        (
+          SELECT
+            label
+          FROM
+            item AS other
+          WHERE
+            other.id = item.id
+        )
+      FROM
+        item
+      WHERE
+        weight IS NULL
+      LIMIT
+        1
+    `),
+  );
+
+  assert.deepEqual(plans[0]?.reads, [
+    { table: 'item', index: null, rows: 1 },
+    { table: 'item', index: 'item_pkey', rows: 1 },
+  ]);
 });
