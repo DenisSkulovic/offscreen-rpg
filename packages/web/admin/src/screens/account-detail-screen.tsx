@@ -107,11 +107,11 @@ function AccountFigures(props: FiguresProps) {
       <p role="status" className="text-sm text-muted-foreground">
         {usage.isFetching && usage.data ? 'Reading the figures again…' : ''}
       </p>
-      {isNotAvailable(freeze.error) ? (
-        <p>Usage is not available for this account.</p>
-      ) : (
-        <Figures {...props} usage={usage} />
-      )}
+      <Figures
+        {...props}
+        usage={usage}
+        refused={isNotAvailable(freeze.error)}
+      />
     </ControlSection>
   );
 }
@@ -121,14 +121,18 @@ function Figures({
   ownerTag,
   targetUserId,
   canSetAllowance,
-}: FiguresProps & { usage: UseQueryResult<AccountUsage> }) {
+  refused,
+}: FiguresProps & {
+  usage: UseQueryResult<AccountUsage>;
+  /** The read of the freeze is refused. */
+  refused: boolean;
+}) {
   const generation = useAccountGeneration(
     usage.data?.status === 'account' ? usage.data.accountId : null,
   );
   // Refused comes first: after access is withdrawn, nothing read earlier stays on screen.
-  if (isNotAvailable(usage.error)) {
-    return <p>Usage is not available for this account.</p>;
-  }
+  const gone = refused || isNotAvailable(usage.error);
+  const notAvailable = <p>Usage is not available for this account.</p>;
   if (usage.data) {
     const parts = {
       ownerTag,
@@ -138,24 +142,16 @@ function Figures({
     };
     return (
       <>
-        {usage.isError && (
-          <NotRefreshed
-            observedAt={usage.data.observedAt}
-            onRetry={usage.refetch}
-            retrying={usage.isFetching}
-          />
-        )}
-        <UsageView
-          ownerTag={ownerTag}
-          targetUserId={targetUserId}
-          usage={usage.data}
-        />
+        {gone ? notAvailable : <ReadFigures {...parts} read={usage} />}
         {/* One account's change state: another account, or none where there was one, starts empty. */}
         <Fragment key={generation}>
-          {canSetAllowance && <AllowanceForm {...parts} />}
+          {canSetAllowance && <AllowanceForm {...parts} gone={gone} />}
         </Fragment>
       </>
     );
+  }
+  if (gone) {
+    return notAvailable;
   }
   return (
     <FirstRead
@@ -168,6 +164,34 @@ function Figures({
         <Skeleton className="h-40 w-full" />
       </Loading>
     </FirstRead>
+  );
+}
+
+/** The figures of one read, labelled when a later read of them failed. */
+function ReadFigures({
+  ownerTag,
+  targetUserId,
+  usage,
+  read,
+}: Pick<FiguresProps, 'ownerTag' | 'targetUserId'> & {
+  usage: AccountUsage;
+  read: UseQueryResult<AccountUsage>;
+}) {
+  return (
+    <>
+      {read.isError && (
+        <NotRefreshed
+          observedAt={usage.observedAt}
+          onRetry={read.refetch}
+          retrying={read.isFetching}
+        />
+      )}
+      <UsageView
+        ownerTag={ownerTag}
+        targetUserId={targetUserId}
+        usage={usage}
+      />
+    </>
   );
 }
 

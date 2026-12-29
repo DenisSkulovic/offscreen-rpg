@@ -63,5 +63,6 @@ export function createAdminServices({
     new AccountReadingService(access, usage, users),
     new SpendingControlService(access, usage, log),
     log,
+    () => performance.now(),
   );
 }

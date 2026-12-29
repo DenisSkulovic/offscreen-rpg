@@ -13,7 +13,7 @@ export const MODE_MEANING = {
   live: 'real provider expense',
 } as const satisfies Record<Mode, string>;
 
-const isEverything = (scope: UsageScope) =>
+export const isEverything = (scope: UsageScope) =>
   scope.source === null && scope.provider === null && scope.item === null;
 
 /** The limit an allowance change sets: the account's lifetime limit over all spending in one mode, if it exists. */

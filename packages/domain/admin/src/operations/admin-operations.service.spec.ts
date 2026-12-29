@@ -20,12 +20,15 @@ import { AdminOperationsService } from './admin-operations.service.js';
 
 const setup = (facts: StackFacts = {}) => {
   const stack = adminStack(facts);
+  /** Milliseconds on the clock by which a wait for a turn is measured. */
+  const clock = { at: 0 };
   const operations = new AdminOperationsService(
     new AccountReadingService(stack.access, stack.client, stack.users),
     new SpendingControlService(stack.access, stack.client, stack.log),
     stack.log,
+    () => clock.at,
   );
-  return { ...stack, operations };
+  return { ...stack, operations, clock };
 };
 
 const platform = {
@@ -331,6 +334,38 @@ test('AD-30 AD-74 both pages of four operators, opened at once, are all answered
   );
 });
 
+test('AD-30 what an operator may do is answered however many other requests wait', async () => {
+  const { operations, caller, gates, flush, drain } = held();
+  const running = [
+    ...full(() => operations.readUsage(caller, 'player')),
+    ...full(() => operations.readFreeze(caller, 'player')),
+  ];
+  const me = operations.me(caller);
+  await flush();
+  assert.equal(gates.length, 18, 'one figure read, the freeze reads and `me`');
+  await drain([...running, me]);
+  assert.equal(code(await me), 'ok');
+});
+
+test('AD-74 a turn that comes too late is refused, and its work is not started', async () => {
+  const { operations, caller, gates, flush, drain, clock, usage } = held();
+  const first = operations.readUsage(caller, 'player');
+  const inTime = operations.readSpending(caller, 'player', spending);
+  await flush();
+  clock.at = 1;
+  const late = operations.setAllowance(caller, allowance);
+  clock.at = 10_000;
+  gates[0]?.();
+  await first;
+  await flush();
+  assert.equal(gates.length, 2, 'a wait of exactly the limit is in time');
+  clock.at = 10_002;
+  await drain([inTime]);
+  assert.equal(code(await inTime), 'ok');
+  assert.deepEqual(await late, { ok: false, code: 'unavailable' });
+  assert.equal(usage.inserts('usage_limit').length, 0);
+});
+
 test('AD-54 shutdown refuses new requests and waits for the admitted ones', async () => {
   let finish = () => {
     void 0;
@@ -338,7 +373,7 @@ test('AD-54 shutdown refuses new requests and waits for the admitted ones', asyn
   const blocked = new Promise<void>((resolve) => (finish = resolve));
   const { operations, caller, events } = setup({ authnBlocks: blocked });
   const running = full(() => operations.readAccount(caller, 'player'));
-  assert.equal(code(await operations.me(caller)), 'unavailable');
+  assert.equal(code(await operations.listAccounts(caller)), 'unavailable');
 
   operations.stopAdmission();
   let drained = false;
