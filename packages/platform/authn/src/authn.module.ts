@@ -6,6 +6,7 @@ import type { Auth } from './better-auth/better-auth.client.js';
 import { BetterAuthClient } from './better-auth/better-auth.client.js';
 import { FailedCallbackClient } from './better-auth/failed-callback.client.js';
 import type { AuthConfig } from './config/auth-config.rules.js';
+import { ExpiryService } from './session/expiry.service.js';
 import { SessionRepository } from './session/session.repository.js';
 import { SessionService } from './session/session.service.js';
 import type { SessionSource } from './session/session.types.js';
@@ -23,13 +24,18 @@ export function createUserDirectory(db: Db): UserDirectoryService {
   return new UserDirectoryService(new UserRepository(db));
 }
 
+/** For the command that clears what expired: the database and nothing of the sign-in. */
+export function createExpiryService(db: Db): ExpiryService {
+  return new ExpiryService(new SessionRepository(db), () => new Date());
+}
+
 /** For the host that signs users in. */
 export function createAuthnServices(
   db: Db,
   config: AuthConfig,
   logger: Pick<Logger, 'warn' | 'error'>,
 ): AuthnServices {
-  const sessions = createSessions(db, () => auth, logger);
+  const sessions = createSessions(() => auth, logger);
   const auth: Auth = new BetterAuthClient(
     db,
     config,
@@ -49,20 +55,14 @@ export function authOptions(
     // Only the request hook asks for the instance, and the bare options have none.
     throw new Error('the bare options have no instance');
   };
-  const sessions = createSessions(db, noInstance, logger);
+  const sessions = createSessions(noInstance, logger);
   const failedCallback = new FailedCallbackClient(config.origin, logger);
   return new BetterAuthClient(db, config, sessions, failedCallback).options();
 }
 
 function createSessions(
-  db: Db,
   auth: () => SessionSource,
   logger: Pick<Logger, 'warn'>,
 ): SessionService {
-  return new SessionService(
-    auth,
-    new SessionRepository(db),
-    () => new Date(),
-    logger,
-  );
+  return new SessionService(auth, logger);
 }

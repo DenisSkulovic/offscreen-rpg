@@ -21,7 +21,7 @@ const options = authOptions(
   { warn: () => undefined, error: () => undefined },
 );
 
-// The SDK declares no index on the expiry, by which each sign-in removes what expired (AN-109).
+// The SDK declares no index on the expiry, by which what expired is found (AN-109).
 const byExpiry = { fields: {}, indexes: [{ fields: ['expiresAt'] as const }] };
 export const auth = betterAuth({
   ...options,

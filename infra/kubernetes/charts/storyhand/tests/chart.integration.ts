@@ -96,7 +96,7 @@ test.each(APPLICATIONS)(
 
 test('WL-5 no application Pod mounts a service account token', () => {
   const pods = podsOf([...apps(WITH_BILLING), ...migration()]);
-  assert.equal(pods.length, 5);
+  assert.equal(pods.length, 6);
   for (const { owner, pod } of pods) {
     assert.equal(pod.automountServiceAccountToken, false, owner);
   }

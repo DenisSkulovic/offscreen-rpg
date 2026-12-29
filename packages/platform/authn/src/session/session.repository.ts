@@ -1,20 +1,20 @@
 import type { Db } from '@offscreen/db';
 import { sql } from 'drizzle-orm';
 
-/** How many expired rows of each table one removal takes (AN-109). */
+/** How many rows of one table one batch takes (AN-109). */
 const EXPIRED_REMOVAL_LIMIT = 100;
 
 /** The sessions and the OAuth state nobody can use any more. */
 export class SessionRepository {
   constructor(private readonly db: Pick<Db, 'execute'>) {}
 
-  async deleteExpired(now: Date): Promise<void> {
-    // The columns hold UTC without a zone, so the time goes as text: the driver would turn a Date
+  /** One batch of the sessions that expired before this time; how many it deleted. */
+  async deleteExpiredSessions(before: Date): Promise<number> {
+    // The column holds UTC without a zone, so the time goes as text: the driver would turn a Date
     // into local time.
-    const before = now.toISOString();
-    // The lock keeps removals at the same time apart: each passes the rows that another one holds,
+    // The lock keeps runs at the same time apart: each passes the rows that another one holds,
     // so none waits and none deadlocks. MATERIALIZED, so that the limit is applied once.
-    await this.db.execute(sql`
+    const { rowCount } = await this.db.execute(sql`
       WITH
         expired AS MATERIALIZED (
           SELECT
@@ -22,7 +22,7 @@ export class SessionRepository {
           FROM
             session
           WHERE
-            expires_at < ${before}
+            expires_at < ${before.toISOString()}
           ORDER BY
             expires_at
           LIMIT
@@ -34,7 +34,12 @@ export class SessionRepository {
       WHERE
         stale.id = expired.id
     `);
-    await this.db.execute(sql`
+    return rowCount ?? 0;
+  }
+
+  /** One batch of the OAuth state that expired before this time, as above. */
+  async deleteExpiredStates(before: Date): Promise<number> {
+    const { rowCount } = await this.db.execute(sql`
       WITH
         expired AS MATERIALIZED (
           SELECT
@@ -42,7 +47,7 @@ export class SessionRepository {
           FROM
             verification
           WHERE
-            expires_at < ${before}
+            expires_at < ${before.toISOString()}
           ORDER BY
             expires_at
           LIMIT
@@ -54,5 +59,6 @@ export class SessionRepository {
       WHERE
         stale.id = expired.id
     `);
+    return rowCount ?? 0;
   }
 }

@@ -1,0 +1,45 @@
+{{- if eq .Values.component "applications" }}
+{{- $labels := include "storyhand.labels" (dict "name" "expired-sign-ins" "root" .) }}
+# One run of authn's `clear-expired` command every hour (WL-38). A run that fails is not retried:
+# the next one removes the same rows.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: expired-sign-ins
+  labels: {{ $labels | nindent 4 }}
+spec:
+  # A run starts on time or is skipped, and is over before the next is due (WL-39).
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels: {{ $labels | nindent 8 }}
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels: {{ $labels | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          terminationGracePeriodSeconds: 10
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext: {{ include "storyhand.podSecurity" (dict "uid" 1000) | nindent 12 }}
+          containers:
+            - name: clear-expired
+              image: {{ include "storyhand.image" (dict "name" "api" "root" .) }}
+              workingDir: /app
+              command: [node, packages/platform/authn/dist/src/clear-expired.entry.js]
+              env:
+                - {name: NODE_ENV, value: production}
+                - name: DATABASE_URL
+                  valueFrom: {secretKeyRef: {name: {{ .Values.database.runtimeSecret }}, key: uri}}
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 512Mi}
+              securityContext: {{ include "storyhand.containerSecurity" . | nindent 16 }}
+{{- end }}
