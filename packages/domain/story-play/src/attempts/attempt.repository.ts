@@ -7,7 +7,7 @@ import {
   storySetup,
   storyStep,
 } from '../db/tables/progression.table.js';
-import type { Proposal } from '../schemas/proposal.schema.js';
+import type { Submission } from '../schemas/proposal.schema.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { AttemptRow, LockedStepRow, StepRow } from './attempt.types.js';
 
@@ -133,7 +133,11 @@ export class AttemptRepository {
   }
 
   /** Stores the proposal and seals a running attempt that nobody asked to cancel; false if it was not. */
-  async seal(tx: Tx, attemptId: string, proposal: Proposal): Promise<boolean> {
+  async seal(
+    tx: Tx,
+    attemptId: string,
+    proposal: Submission,
+  ): Promise<boolean> {
     const [sealed] = await tx
       .update(storyAttempt)
       .set({

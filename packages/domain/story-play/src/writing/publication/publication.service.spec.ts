@@ -59,7 +59,6 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     submission,
     parts.changes,
     parts.access,
-    parts.setups,
   );
   const outcome = await service
     .publish(ATTEMPT, 'run-1', TALLY)

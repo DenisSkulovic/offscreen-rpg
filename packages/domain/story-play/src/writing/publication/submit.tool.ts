@@ -7,7 +7,10 @@ import {
   type ObserveEffect,
 } from '@offscreen/agents/composition';
 import type { AttemptService } from '../../attempts/attempt.service.js';
-import { submitInputSchema } from '../../schemas/proposal.schema.js';
+import {
+  setupInputSchema,
+  submitInputSchema,
+} from '../../schemas/proposal.schema.js';
 import {
   CALL_INPUT_BYTES,
   CALL_INPUT_COUNTS,
@@ -19,7 +22,13 @@ import type {
   SubmissionCheckService,
 } from './submission-check.service.js';
 
-/** The Storyteller's `submit` (SP-61, SP-62): every problem is correctable before the seal. */
+const SUBMIT_PASSAGE =
+  'Publish the passage, its options and your Library changes together, and end your turn. Write supporting documents with write_file first, then list them in publish. A refused submission names its problems; correct them and submit again.';
+/** SP-359. */
+const SUBMIT_SETUP =
+  'Publish the documents the story rests on, without a passage and without options, and end your turn. Write them with write_file first, then list them in publish. A refused submission names its problems; correct them and submit again.';
+
+/** The Storyteller's `submit` (SP-61, SP-62, SP-359): every problem is correctable before the seal. */
 export class SubmitTool implements StoryTool {
   constructor(
     private readonly submission: Pick<SubmissionCheckService, 'check'>,
@@ -27,13 +36,14 @@ export class SubmitTool implements StoryTool {
   ) {}
 
   bind(scope: ToolScope): Promise<LocalToolBinding[]> {
+    const setup = scope.attempt.kind === 'setup';
+    const inputSchema: z.ZodType = setup ? setupInputSchema : submitInputSchema;
     const submit = bindLocalTool(
       {
         name: 'submit',
-        description:
-          'Publish the passage, its options and your Library changes together, and end your turn. Write supporting documents with write_file first, then list them in publish. A refused submission names its problems; correct them and submit again.',
+        description: setup ? SUBMIT_SETUP : SUBMIT_PASSAGE,
         kind: 'write',
-        inputSchema: submitInputSchema,
+        inputSchema,
         outputSchema: z.strictObject({ sealed: z.literal(true) }),
         maxInputBytes: CALL_INPUT_BYTES,
       },

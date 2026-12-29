@@ -63,7 +63,7 @@ export type FailedAttempt =
   ({ readonly reason: FailureReason } & FoundEnded) | 'other';
 
 /**
- * Writes the passage a sealed attempt submitted and answers its number, inside the transaction that
+ * Writes the passage or setup a sealed attempt submitted and answers its number, inside the transaction that
  * ends the attempt. It asks `requireDeliverable` before it writes anything.
  */
 export type Delivery = (

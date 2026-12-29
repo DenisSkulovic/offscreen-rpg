@@ -118,12 +118,6 @@ export function stubbed(given: Case = {}) {
   const saved: unknown[] = [];
   const committed: unknown[] = [];
   const savedSetups: unknown[] = [];
-  const setups = {
-    save: (_tx: unknown, setup: unknown) => {
-      savedSetups.push(setup);
-      return Promise.resolve();
-    },
-  };
   /** How often the story's captured configuration was read (SP-234). */
   const captured = { count: 0 };
   const row = given.row ?? sealedRow();
@@ -132,6 +126,10 @@ export function stubbed(given: Case = {}) {
     findSealed: () => Promise.resolve(row),
     savePassage: (_tx, passage) => {
       saved.push(passage);
+      return Promise.resolve();
+    },
+    saveSetup: (_tx, setup) => {
+      savedSetups.push(setup);
       return Promise.resolve();
     },
     findPassage: (_tx: unknown, _storyId: string, number: number) =>
@@ -239,7 +237,6 @@ export function stubbed(given: Case = {}) {
   return {
     saved,
     savedSetups,
-    setups,
     committed,
     captured,
     row,
