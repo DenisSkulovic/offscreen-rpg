@@ -139,6 +139,8 @@ Constrained by the [Agent Skills specification](https://agentskills.io/specifica
 - **AH-45** Where an issue stands, put off or chosen or in progress, is kept only in the columns of the board, whose names and meanings are in the GitHub issues rule.
   No page names a label for it.
   Without it, a label and a column contradict each other. (for AH-P8)
+- **AH-46** The [delivery reference](references/delivery.md) owns how a work session of several issues is run and by which measures delivery is judged.
+  `AGENTS.md` links it, and `pnpm repo:delivery` prints every measure it names. (inspection) (for AH-P8)
 
 ### Changing the harness
 

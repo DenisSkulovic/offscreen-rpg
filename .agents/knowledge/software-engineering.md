@@ -175,7 +175,7 @@ Measure outcomes, not activity:
 | Regressions found after integration                | Number of agents running                        |
 | Cost per accepted outcome                          | Pages of design written                         |
 
-Start from Git history and existing records; do not build a measurement platform before the questions it answers are known.
+The measures in use, and how to read them, are in [delivery](../references/delivery.md#the-measures). Start from Git history and existing records; do not build a measurement platform before the questions it answers are known.
 
 ## 10. Professional conduct: advise the owner, do not just obey
 

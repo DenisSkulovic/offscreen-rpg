@@ -61,7 +61,7 @@ Never split a transaction, a security boundary or a migration from the code that
 
 ## Order and number waiting
 
-- **At most three wait for the owner at once.** Others stay drafts or are not started. Work on what is waiting before you open more: finished work that nobody has read is not progress.
+- **At most six wait for the owner at once.** Others stay drafts or are not started. Work on what is waiting before you open more: finished work that nobody has read is not progress.
 - **Independent ones** start from `main` and can be merged in any order.
 - **One that needs an unmerged one** waits for it. When waiting would stop the work, it branches from that branch, is opened as a draft with that branch as its base, and names it in the description. Its diff then shows only its own change, and GitHub points it to `main` when the first is merged. CI does not run again by itself then: merge `origin/main` into it, push, and mark it ready only when that run is green. No chain is longer than three.
 - **GitHub's stacked pull requests (`gh stack`) are not used:** they rebase and force-push the branches above, which rewrites commits that were already read.

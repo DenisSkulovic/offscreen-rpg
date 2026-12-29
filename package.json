@@ -38,6 +38,7 @@
     "docs:check": "pnpm docs:links && vitest run --project=check && pnpm check:trace --target origin/main && pnpm agents:lint",
     "agents:lint": "agnix .",
     "repo:footprint": "node scripts/repo-tools/footprint.ts",
+    "repo:delivery": "node scripts/repo-tools/delivery.ts",
     "typecheck:root": "tsc -p tsconfig.json",
     "lint": "turbo run lint lint:root --continue=dependencies-successful --concurrency=2",
     "lint:root": "oxlint -c oxlint.config.ts --threads=2 --ignore-pattern 'apps/**' --ignore-pattern 'packages/**' --ignore-pattern 'tools/**' --ignore-pattern 'infra/development/**'",

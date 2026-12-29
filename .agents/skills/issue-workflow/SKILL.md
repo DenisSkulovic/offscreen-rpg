@@ -48,4 +48,4 @@ One issue is one independently mergeable, verifiable outcome ([work items](../..
      - A cancelled issue records the reason and keeps its unique findings.
    - **Unrun checks.** Never record an unrun check as passed.
    - **Design proposals.** When this issue completes a design proposal's approved increment, close the proposal too.
-   - **What comes next.** Nothing starts automatically after closure.
+   - **What comes next.** Nothing starts automatically after closure, except the next issue of a [work session](../../references/delivery.md#before-the-session) that the owner approved.
