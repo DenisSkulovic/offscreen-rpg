@@ -27,6 +27,7 @@ const show = (value: ChosenReference[] = []) => {
       scope="mine"
       value={value}
       onChange={onChange}
+      onLookInside={vi.fn()}
     />,
   );
   return { client, onChange };

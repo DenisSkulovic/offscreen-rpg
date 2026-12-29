@@ -3,12 +3,12 @@
 - **ID prefix:** `DV`
 - **Kind:** web package
 - **Owns:** safe, accessible, read-only rendering of one document's text, as Markdown or plain text, whole or as a fragment, and the display of the state its caller reports.
-- **Does not own:** fetching, choosing or authorizing the document (the calling package, today [library-web](../library/REQUIREMENTS.md)), the tokens and typography it is styled with ([design system](../design-system/REQUIREMENTS.md)), what a document contains ([library and workbench](../../../docs/product/storyteller/library-and-workbench.md)).
+- **Does not own:** fetching, choosing or authorizing the document (the calling package: [library-web](../library/REQUIREMENTS.md) or [stories-web](../stories/REQUIREMENTS.md)), the tokens and typography it is styled with ([design system](../design-system/REQUIREMENTS.md)), what a document contains ([library and workbench](../../../docs/product/storyteller/library-and-workbench.md)).
 
 ## Purpose
 
 The viewer shows a document whose author is not trusted, such as a model, so that a reader can read it comfortably and nothing in it can act on the reader's behalf.
-Consumers: `@offscreen/library-web` (the story archive).
+Consumers: `@offscreen/library-web` (the story archive) and `@offscreen/stories-web` (looking into a collection).
 
 ## Promises
 
