@@ -13,16 +13,19 @@ const RETIRED_ENV_VARS = [
   'OFFSCREEN_DEFAULT_RULE_SOURCE',
 ] as const;
 
-function refuseRetiredEnvVars(env: Record<string, string | undefined>): void {
-  for (const key of RETIRED_ENV_VARS) {
-    if (env[key]?.trim()) {
-      throw new Error(`${key} is retired`);
-    }
+export function refuseRetiredEnvVars(
+  env: Record<string, string | undefined>,
+): void {
+  const present = RETIRED_ENV_VARS.filter((name) => env[name]?.trim());
+  if (present.length > 0) {
+    throw new Error(
+      `Invalid API configuration: ${present.join(', ')}: retired`,
+    );
   }
 }
 
 /** Field names only: the configuration holds credentials. */
-function parseEnv<T extends z.ZodType>(
+export function parseEnv<T extends z.ZodType>(
   shape: T,
   env: Record<string, string | undefined>,
 ): z.output<T> {
@@ -35,19 +38,32 @@ function parseEnv<T extends z.ZodType>(
   return parsed.data;
 }
 
+/** Whether any setting of the story routes is present: then all of them are needed. */
+export function hasStorySettings(
+  env: Record<string, string | undefined>,
+): boolean {
+  return Object.keys(storyEnvSchema.shape).some((name) => env[name]?.trim());
+}
+
+/** The story routes publish and subscribe to hints on the process's Redis (`readConfig`). */
+export function requireStoryRedis(
+  env: Record<string, string | undefined>,
+): void {
+  if (findRedisConfig(env) === undefined) {
+    throw new Error('Invalid API configuration: REDIS_URL');
+  }
+}
+
 /**
  * Settings of the story routes: all absent (`undefined`, the routes that need them answer
  * unavailable) or all valid. A partial set is a startup error.
  */
 export function readStoryConfig(env: Record<string, string | undefined>) {
-  if (Object.keys(storyEnvSchema.shape).every((name) => !env[name]?.trim())) {
+  if (!hasStorySettings(env)) {
     return undefined;
   }
   const data = parseEnv(storyEnvSchema, env);
-  // The story routes publish and subscribe to hints on the process's Redis (`readConfig`).
-  if (findRedisConfig(env) === undefined) {
-    throw new Error('Invalid API configuration: REDIS_URL');
-  }
+  requireStoryRedis(env);
   let objectStorage;
   try {
     objectStorage = readObjectStorageConfig(env);

@@ -28,6 +28,7 @@ import {
   readPreviewSubscriberUrl,
   readStoryConfig,
 } from '../../config/env.rules.js';
+import { CannotOpenError } from '../startup.errors.js';
 import type { StoryRuntimeDependencies } from '../../modules/story-play/story-play.providers.js';
 import { ExecutionTraceClient } from './execution-trace.client.js';
 import { StoryHintsClient } from './story-hints.client.js';
@@ -98,9 +99,11 @@ export class StoryRuntimeService {
     if (!redis) {
       throw new Error('story settings need the process Redis client');
     }
-    const release = await createContentPackageServices().starterReleases.read(
-      config.starterContentDir,
-    );
+    const release = await createContentPackageServices()
+      .starterReleases.read(config.starterContentDir)
+      .catch((error: unknown) => {
+        throw new CannotOpenError('starter content', error);
+      });
     // Made before Redis, so a refused Temporal address leaves nothing open.
     const connections = this.connectTemporal(config);
     const hints = new StoryHintsClient(redis, this.logger);

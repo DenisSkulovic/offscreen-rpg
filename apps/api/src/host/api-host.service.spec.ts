@@ -362,7 +362,7 @@ test('API-59 a start that fails at any step closes what was opened, flushes and 
       ['api startup failed'],
       step,
     );
-    assert.ok(!JSON.stringify(failed.records).includes('SECRET'), step);
+    assert.ok(!JSON.stringify(failed.records).includes('SECRET-CANARY'), step);
     assert.equal(failed.exitCode, 1, step);
     // API-53: closed with the failed startup.
     assert.deepEqual(failed.pools.at(-1), [], step);

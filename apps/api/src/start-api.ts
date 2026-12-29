@@ -1,4 +1,7 @@
-import { readTelemetryConfig } from '@offscreen/observability/config';
+import {
+  readTelemetryConfig,
+  type TelemetryConfig,
+} from '@offscreen/observability/config';
 import { startTelemetry } from '@offscreen/observability/startup';
 import { apiTelemetryOptions } from './observation/telemetry-options.mapper.js';
 import type { LocalParts, OpenLocalAdmin } from './host/api-host.service.js';
@@ -19,7 +22,13 @@ export async function startApi(
   { openLocalAdmin, loadLocalInspection, loadDescription }: LocalStartup = {},
 ): Promise<void> {
   // Telemetry starts before anything that imports Pino or a framework, so its hooks see them.
-  const config = readTelemetryConfig(env);
+  let config: TelemetryConfig;
+  try {
+    config = readTelemetryConfig(env);
+  } catch {
+    await reportRefusedSettings(env);
+    return;
+  }
   const telemetry = startTelemetry(apiTelemetryOptions(config));
 
   const { createLogger } = await import('@offscreen/observability');
@@ -48,4 +57,18 @@ export async function startApi(
     localInspection,
     serveDescription,
   });
+}
+
+/** The record of a failed start (API-95), when telemetry's own settings are refused: it cannot start. */
+async function reportRefusedSettings(
+  env: Record<string, string | undefined>,
+): Promise<void> {
+  const { createLogger } = await import('@offscreen/observability');
+  const { findRefusedSettings } =
+    await import('./config/refused-settings.rules.js');
+  createLogger({ serviceName: 'game-api' }).error(
+    { settings: findRefusedSettings(env) },
+    'api startup failed',
+  );
+  process.exitCode = 1;
 }

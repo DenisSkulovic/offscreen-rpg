@@ -13,11 +13,13 @@ import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import type { LocalInspectionRegistration } from '../app.module.js';
 import { createApp } from '../app.js';
 import { readConfig } from '../config/env.rules.js';
+import { findRefusedSettings } from '../config/refused-settings.rules.js';
 import type { HostTlsClient } from '../config/host-tls.client.js';
 import type { LocalAdmin } from '../modules/admin/admin.module.js';
 import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.providers.js';
 import type { ProcessEndClient } from './process-end.client.js';
 import type { ProcessRedisClient } from './redis.client.js';
+import { CannotOpenError, type StartupPart } from './startup.errors.js';
 import type { StoryRuntimeService } from './story-runtime/story-runtime.service.js';
 
 /**
@@ -85,16 +87,44 @@ export class ApiHostService {
     try {
       const config = readConfig(env);
       const app = await this.openApplication({ env, config, local }, opened);
-      await app.listen(config.port, config.host);
-      // Before the record: whoever reads it may send a stop at once (API-57).
-      this.stopOnSignal(app);
+      await this.attempt('port', async () => {
+        await app.listen(config.port, config.host);
+        // Before the record: whoever reads it may send a stop at once (API-57).
+        this.stopOnSignal(app);
+      });
       this.logger.info({ port: config.port }, 'api listening');
-    } catch {
-      // Nothing from the error is logged: even its name is arbitrary text.
-      this.logger.error('api startup failed');
+    } catch (error) {
+      this.logger.error(this.findCause(env, error), 'api startup failed');
       await this.closeAfterFailedStartup(opened);
       await this.flushTelemetry();
       process.exitCode = 1;
+    }
+  }
+
+  /** Only names and codes of fixed lists (API-95): the text of an error can hold anything. */
+  private findCause(env: Environment, error: unknown): object {
+    const settings = findRefusedSettings(env);
+    if (settings.length > 0) {
+      return { settings };
+    }
+    if (!(error instanceof CannotOpenError)) {
+      return {};
+    }
+    const { failed, code } = error;
+    return { failed, ...(code !== undefined && { code }) };
+  }
+
+  /** One step of the start; its failure names `part`, unless the step already named a closer one. */
+  private async attempt<T>(
+    part: StartupPart,
+    step: () => T | Promise<T>,
+  ): Promise<T> {
+    try {
+      return await step();
+    } catch (error) {
+      throw error instanceof CannotOpenError
+        ? error
+        : new CannotOpenError(part, error);
     }
   }
 
@@ -121,32 +151,47 @@ export class ApiHostService {
     { env, config, local }: Startup,
     opened: Opened,
   ): Promise<App> {
-    opened.redis = this.redisClient.open(config.redisUrl, this.logger);
-    const httpsOptions = this.hostTls.read(env);
+    const redis = await this.attempt('redis client', () =>
+      this.redisClient.open(config.redisUrl, this.logger),
+    );
+    opened.redis = redis;
+    const httpsOptions = await this.attempt('host TLS files', () =>
+      this.hostTls.read(env),
+    );
     const authConfig = readAuthConfig(env);
-    const database = this.openDatabase(env);
+    const database = await this.attempt('database', () =>
+      this.openDatabase(env),
+    );
     opened.database = database;
-    opened.story = await this.storyRuntime.open(env, opened.redis, database.db);
-    opened.admin = await local.openLocalAdmin?.({
-      env,
-      runtimeDb: database.db,
-      cookiePrefix: authConfig.cookiePrefix,
-      logger: this.logger,
-    });
-    opened.app = await createApp(
-      database,
-      createAuthnServices(database.db, authConfig, this.logger),
-      authConfig.origin,
-      {
+    const story = await this.attempt('story connections', () =>
+      this.storyRuntime.open(env, redis, database.db),
+    );
+    opened.story = story;
+    const admin = await this.attempt('staff access', () =>
+      local.openLocalAdmin?.({
+        env,
+        runtimeDb: database.db,
+        cookiePrefix: authConfig.cookiePrefix,
         logger: this.logger,
-        httpsOptions,
-        story: opened.story,
-        admin: opened.admin,
-        localInspection: local.localInspection,
-        trustedProxyHops: config.trustedProxyHops,
-        redis: opened.redis,
-        billing: config.billing,
-      },
+      }),
+    );
+    opened.admin = admin;
+    opened.app = await this.attempt('application', () =>
+      createApp(
+        database,
+        createAuthnServices(database.db, authConfig, this.logger),
+        authConfig.origin,
+        {
+          logger: this.logger,
+          httpsOptions,
+          story,
+          admin,
+          localInspection: local.localInspection,
+          trustedProxyHops: config.trustedProxyHops,
+          redis,
+          billing: config.billing,
+        },
+      ),
     );
     local.serveDescription?.(opened.app);
     return opened.app;
