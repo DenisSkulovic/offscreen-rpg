@@ -49,7 +49,7 @@ pnpm -s dev:data query 'select kind, count(*) from story_step group by kind'
 
 `\dt` lists the tables. `\d <table>` shows the columns, the constraints, and the tables it points to and is pointed to by. Anything else is one SQL statement; put a `limit` on a list.
 
-## Clear expired sign-ins
+### Clear expired sign-ins
 
 In a release a job deletes expired sessions and begun sign-ins every hour. Development has no such job, and such rows are accepted from nobody. To delete them by hand, build the package and run its command with the database address of the API:
 
