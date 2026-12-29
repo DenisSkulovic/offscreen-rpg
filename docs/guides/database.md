@@ -49,7 +49,7 @@ pnpm -s dev:data query 'select kind, count(*) from story_step group by kind'
 
 `\dt` lists the tables. `\d <table>` shows the columns, the constraints, and the tables it points to and is pointed to by. Anything else is one SQL statement; put a `limit` on a list.
 
-## Which statements cost the most
+### Which statements cost the most
 
 The database counts what each statement costs, with PostgreSQL's [`pg_stat_statements`](https://www.postgresql.org/docs/18/pgstatstatements.html). Play a story or run the journey you care about, then:
 
