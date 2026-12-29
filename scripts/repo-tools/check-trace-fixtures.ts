@@ -29,21 +29,13 @@ export const BASE = setOf('DM-1** Works. (inspection)');
 type Cells = readonly string[];
 const table = (head: string, rows: readonly Cells[]): string =>
   `| ${head} |\n| --- | --- | --- |\n${rows.map((row) => `| ${row.join(' | ')} |`).join('\n')}\n`;
-/** The base set with a `## Files` section of these rows. */
-export const listing = (
-  folders: readonly Cells[],
-  files: readonly Cells[],
-): string =>
-  `${BASE}\n## Files\n\nThe files.\n\n${table('Folder | Holds | May import from', folders)}\n${table('File | Its job | Must not hold', files)}`;
+/** The base set with a `## Folders` section of these rows. */
+export const listing = (folders: readonly Cells[]): string =>
+  `${BASE}\n## Folders\n\nThe folders.\n\n${table('Folder | Holds | May import from', folders)}`;
 export const folder = (name: string, may = 'none'): Cells => [
   `\`${name}\``,
   'Things',
   may,
-];
-export const file = (name: string, mark = ''): Cells => [
-  `\`${name}\`${mark}`,
-  'A job',
-  'The rest',
 ];
 
 /** Builds a repository of workspaces, each with a set, a README and its files. */
@@ -107,12 +99,9 @@ export function build(units: Readonly<Record<string, Unit>>) {
 }
 export const run = (units: Readonly<Record<string, Unit>>): Result =>
   build(units).check();
-/** One package whose set lists these folders and files. */
-export const demo = (
-  folders: readonly Cells[],
-  files: readonly Cells[],
-  src: Files = {},
-): Result => run({ 'packages/demo': { set: listing(folders, files), src } });
+/** One package whose set lists these folders. */
+export const demo = (folders: readonly Cells[], src: Files = {}): Result =>
+  run({ 'packages/demo': { set: listing(folders), src } });
 
 /** The check passes and says that it applied the rule and found nothing. */
 export function passes({ status, out }: Result, rule: number): void {

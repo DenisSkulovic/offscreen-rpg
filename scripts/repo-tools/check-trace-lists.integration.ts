@@ -1,14 +1,7 @@
 // Witness for the gaps of trace rules 5 and 6: what a list may not permit or leave unseen.
 import { test } from 'vitest';
 
-import {
-  BASE,
-  demo,
-  file,
-  folder,
-  refuses,
-  run,
-} from './check-trace-fixtures.ts';
+import { BASE, demo, folder, refuses, run } from './check-trace-fixtures.ts';
 
 const ONE = 'export const one = 1;\n';
 const circle = (...folders: string[]) =>
@@ -18,37 +11,28 @@ const circle = (...folders: string[]) =>
 
 test('rule 6 refuses two folders that may import each other', () => {
   refuses(
-    demo([folder('a/', '`b/`'), folder('b/', '`a/`')], []),
+    demo([folder('a/', '`b/`'), folder('b/', '`a/`')]),
     circle('a/', 'b/'),
-  );
-});
-
-test('rule 6 refuses a (not built) row whose file exists', () => {
-  refuses(
-    demo([folder('a/')], [file('a/one.ts', ' (not built)')], {
-      'a/one.ts': ONE,
-    }),
-    /marks a\/one\.ts \(not built\), and it exists/,
   );
 });
 
 test('rule 6 refuses May import from naming a folder no row describes', () => {
   refuses(
-    demo([folder('a/', '`ghost/`')], []),
+    demo([folder('a/', '`ghost/`')]),
     /the `a\/` row of .* allows `ghost\/`, which no row describes/,
   );
 });
 
 test('rule 6 refuses one folder in two rows', () => {
   refuses(
-    demo([folder('a/'), folder('a/')], []),
+    demo([folder('a/'), folder('a/')]),
     /describes a\/ in more than one row/,
   );
 });
 
 test('rule 6 refuses a source file that imports a test file', () => {
   refuses(
-    demo([folder('a/', 'every folder')], [file('a/one.ts')], {
+    demo([folder('a/', 'every folder')], {
       'a/one.ts': "import './one.test.js';\n",
       'a/one.test.ts': ONE,
     }),
