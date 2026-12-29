@@ -15,6 +15,7 @@ import { attemptWorkflowsPath } from '@offscreen/story-play/worker';
 import { failureConverterPath } from '@offscreen/temporal-payloads';
 import { HistoryRetentionClient } from '../../src/roles/history-retention.client.js';
 import { env, WRITER_ROUTES_LIVE } from '../fixtures/env.js';
+import { recordsOf } from '../fixtures/logger.js';
 import {
   becomes,
   startTemporal,
@@ -57,8 +58,10 @@ const startRelease = (
   address: string,
   databaseUrl: string,
   retention: string,
+  asked: string = namespace,
 ) =>
   startWorker({
+    TEMPORAL_NAMESPACE: asked,
     OFFSCREEN_DEPLOYMENT: 'staging',
     WRITER_ROUTES: WRITER_ROUTES_LIVE,
     MODELS_API_KEY: 'k',
@@ -103,6 +106,25 @@ test('WRK-70 a release whose declared retention is not the reported one is refus
     worker.printed().stderr,
     'Invalid Worker configuration: TEMPORAL_HISTORY_RETENTION\n',
   );
+}, 30_000);
+
+test('WRK-70 WRK-79 a release whose namespace Temporal does not know names Temporal as what failed', async () => {
+  const { address } = await startTemporal();
+
+  const worker = await startRelease(
+    address,
+    await testDatabaseUrl(),
+    '3d',
+    'not-there',
+  );
+
+  assert.equal(await worker.exited, 1);
+  const last = recordsOf(
+    worker.printed().stdout.split('\n').filter(Boolean),
+  ).at(-1);
+  assert.equal(last?.msg, 'worker failed');
+  assert.equal(last.failed, 'temporal');
+  assert.equal(last.code, 'NOT_FOUND');
 }, 30_000);
 
 /** A Temporal frontend that takes a call and never answers it. */

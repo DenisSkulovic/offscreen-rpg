@@ -552,7 +552,12 @@ test('WRK-79: a Temporal Worker that cannot be created and a role that cannot st
 
   const role = host({
     start: () =>
-      Promise.reject(Object.assign(new Error('secret-text'), { code: 7 })),
+      // As Temporal's client reports a refused call: its status is on the cause.
+      Promise.reject(
+        new Error('secret-text', {
+          cause: Object.assign(new Error('secret-cause'), { code: 7 }),
+        }),
+      ),
   });
   await role.run();
   assert.deepEqual(causeOf(role), {
