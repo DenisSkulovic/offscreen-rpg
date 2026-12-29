@@ -138,4 +138,16 @@ test.todo(
   'WRK-54 WRK-55: the role starts agent tracing and its Activities reach the tracer',
 );
 
-test.todo('WRK-79: a start that fails names what it could not reach');
+test('WRK-79: a start that cannot reach Temporal names it', async () => {
+  vi.spyOn(Connection, 'connect').mockRejectedValue(
+    new Error('secret-canary: unreachable'),
+  );
+  const { logger, records } = recordingLogger();
+  await new WorkerHostService(
+    () => ({ shutdown: () => Promise.resolve() }),
+    new HealthServer(),
+    () => Promise.resolve({ ...hosting, createWorkerLogger: () => logger }),
+    () => undefined,
+  ).startProcess({ ...liveEnv, ...database }, new StopState());
+  assert.equal(records().at(-1)?.failed, 'temporal');
+});

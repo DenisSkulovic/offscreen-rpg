@@ -499,7 +499,15 @@ test('WRK-34 WRK-35: a failed role reports failure without anything from its err
   assert.doesNotMatch(h.log.lines.join(''), /secret-/);
 });
 
-test('WRK-2 WRK-35: a configuration refusal is printed locally and not logged', async () => {
+/** What the record of a failed run says beside its fixed text. */
+function causeOf(h: ReturnType<typeof host>) {
+  const record = h.log.records().find(({ msg }) => msg === 'worker failed');
+  assert.ok(record);
+  const { failed, code } = record;
+  return { failed, code };
+}
+
+test('WRK-2 WRK-35 WRK-79: a configuration refusal is printed locally, and the record says only that settings were refused', async () => {
   const stderr = printed();
   const h = host(
     failing(
@@ -508,7 +516,65 @@ test('WRK-2 WRK-35: a configuration refusal is printed locally and not logged', 
   );
   await h.run();
   assert.deepEqual(stderr, [['Invalid Worker configuration: WORKER_ROLE']]);
+  assert.deepEqual(causeOf(h), {
+    failed: 'settings',
+    code: undefined,
+  });
   assert.doesNotMatch(h.log.lines.join(''), /WORKER_ROLE/);
+});
+
+test.each([
+  ['EADDRINUSE', 'EADDRINUSE'],
+  ['secret-code', undefined],
+])(
+  'WRK-79: a health port that cannot be opened is named, and of the code %s is kept %s',
+  async (code, kept) => {
+    const h = host({
+      listen: () =>
+        Promise.reject(Object.assign(new Error('secret-text'), { code })),
+    });
+    await h.run();
+    assert.deepEqual(causeOf(h), {
+      failed: 'health port',
+      code: kept,
+    });
+    assert.doesNotMatch(h.log.lines.join(''), /secret-/);
+  },
+);
+
+test('WRK-79: a Temporal Worker that cannot be created and a role that cannot start are named', async () => {
+  const queue = host();
+  vi.spyOn(queue.sdk.client, 'connect').mockRejectedValue(
+    new Error('secret-text'),
+  );
+  await queue.run();
+  assert.equal(causeOf(queue).failed, 'temporal worker');
+
+  const role = host({
+    start: () =>
+      Promise.reject(Object.assign(new Error('secret-text'), { code: 7 })),
+  });
+  await role.run();
+  assert.deepEqual(causeOf(role), {
+    failed: 'role start',
+    code: 'PERMISSION_DENIED',
+  });
+});
+
+test('WRK-79: a role that cannot be composed is named', async () => {
+  const h = host(failing(new Error('secret-text')));
+  await h.run();
+  assert.deepEqual(causeOf(h), { failed: 'role', code: undefined });
+});
+
+test('WRK-25 WRK-79: a source that fails after the start is not named as a failed start', async () => {
+  const h = await ready();
+  h.sdk.fail();
+  await h.running;
+  assert.deepEqual(causeOf(h), {
+    failed: undefined,
+    code: undefined,
+  });
 });
 
 test('WRK-36 WRK-89: declared role messages keep their text and others become worker diagnostic', async () => {
