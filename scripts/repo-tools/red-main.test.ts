@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { describeRun, isRed } from './red-main.ts';
+import { describeIssue, describeRun, isRed } from './red-main.ts';
 
 const run = {
   name: 'Code checks',
@@ -59,4 +59,13 @@ test('without a known pull request, nothing is said about what it ran', () => {
 
 test('a run without a failed job says so', () => {
   assert.match(describeRun(run, [], []), /No job reported a failure/u);
+});
+
+test('the issue is a bug of the platform, and its title says what will be true', () => {
+  assert.deepEqual(describeIssue(run, 'text'), {
+    title: 'Code checks: main is green again',
+    type: 'Bug',
+    labels: ['platform'],
+    body: 'text',
+  });
 });
