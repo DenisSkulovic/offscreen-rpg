@@ -667,7 +667,13 @@ async function readyStory(
 
 /** Everything that a command before the beginning could write or charge. */
 async function stored(storyId: string) {
-  const [row] = await h.rows(
+  const [row] = await h.rows<{
+    steps: number;
+    attempts: number;
+    operations: number;
+    revisions: number;
+    kept: (number | null)[] | null;
+  }>(
     `select
        (select count(*)::int from story_step where story_id = $1) as steps,
        (select count(*)::int from story_attempt where story_id = $1) as attempts,
@@ -680,6 +686,7 @@ async function stored(storyId: string) {
           where story_id = $1) as kept`,
     [storyId],
   );
+  assert.ok(row);
   return { ...row, started: h.started.length };
 }
 
