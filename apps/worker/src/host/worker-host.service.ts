@@ -9,6 +9,7 @@ import { ConfigurationError } from '../config/env.errors.js';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { HealthProbes, HealthServer } from './health.server.js';
 import type { HostedRole } from './queue/task-queue.types.js';
+import { CannotReachError, type StartupPart } from './startup.errors.js';
 import type { StopState } from './stop.state.js';
 import type {
   AttemptEnded,
@@ -20,6 +21,7 @@ import {
   isExportedScope,
   roleDiagnosticLevel,
   roleDiagnosticMessage,
+  toFailureFields,
 } from './worker-record.rules.js';
 
 type Environment = Record<string, string | undefined>;
@@ -92,8 +94,8 @@ export class WorkerHostService {
 
   /**
    * Whether the role ran to a clean stop, or a signal ended its start. Log records are exported:
-   * the host's own hold only fixed text and the fields of a unit or attempt-end report, nothing
-   * from an error. The role is also given the logger, for what its packages log, which they keep
+   * the host's own hold only fixed text, the fields of a unit or attempt-end report and the names
+   * of what failed a start, nothing else from an error. The role is also given the logger, for what its packages log, which they keep
    * free of content themselves (WRK-35, WRK-90).
    */
   private async serveRole(
@@ -107,14 +109,16 @@ export class WorkerHostService {
     try {
       const settings = composition.readSettings(env);
       const create = () =>
-        composition.createRole(env, settings, {
-          log: this.roleLog(logger),
-          attemptEnded: this.attemptEndLog(logger),
-          logger,
-        });
+        this.attempt('role', () =>
+          composition.createRole(env, settings, {
+            log: this.roleLog(logger),
+            attemptEnded: this.attemptEndLog(logger),
+            logger,
+          }),
+        );
       const openQueue = async (role: HostedRole) => {
         const queue = composition.createTaskQueue(settings, logger);
-        await queue.open(role);
+        await this.attempt('temporal worker', () => queue.open(role));
         return queue;
       };
       await this.startRole(create, openQueue, settings, stop);
@@ -125,8 +129,23 @@ export class WorkerHostService {
       if (error instanceof ConfigurationError) {
         console.error(error.message);
       }
-      logger.error('worker failed');
+      logger.error(toFailureFields(error), 'worker failed');
       return false;
+    }
+  }
+
+  /** One step of the start; its failure names `part`, unless it names its cause already. */
+  private async attempt<T>(
+    part: StartupPart,
+    step: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await step();
+    } catch (error) {
+      throw error instanceof ConfigurationError ||
+        error instanceof CannotReachError
+        ? error
+        : new CannotReachError(part, error);
     }
   }
 
@@ -178,16 +197,24 @@ export class WorkerHostService {
     let started = false;
     let health: Server | undefined;
     try {
-      health = await this.health.listen(
-        this.probes(queue, role, settings.HEALTH_READY_TIMEOUT_MS, {
-          isStarted: () => started,
-          isStopping: () => stop.requested,
-        }),
-        settings.HEALTH_HOST,
-        settings.HEALTH_PORT,
+      const probes = this.probes(
+        queue,
+        role,
         settings.HEALTH_READY_TIMEOUT_MS,
+        { isStarted: () => started, isStopping: () => stop.requested },
       );
-      await Promise.race([role.start(), stop.expired]);
+      health = await this.attempt('health port', () =>
+        this.health.listen(
+          probes,
+          settings.HEALTH_HOST,
+          settings.HEALTH_PORT,
+          settings.HEALTH_READY_TIMEOUT_MS,
+        ),
+      );
+      await Promise.race([
+        this.attempt('role start', () => role.start()),
+        stop.expired,
+      ]);
       // A signal while the role started: no Worker runs, so no unit is taken.
       if (!stop.requested) {
         started = true;
