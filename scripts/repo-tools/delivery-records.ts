@@ -1,0 +1,188 @@
+// Reads from GitHub, and from Claude Code's own file, what delivery.ts measures. Changes nothing.
+import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { z } from 'zod';
+
+const OWNER = 'DenisSkulovic';
+const REPOSITORY = 'offscreen-rpg';
+// GitHub answers a search with no more than this.
+const LIMIT = 1000;
+const time = z.coerce.date();
+
+export interface Period {
+  since: Date;
+  until: Date;
+}
+const range = ({ since, until }: Period): string =>
+  `${since.toISOString()}..${until.toISOString()}`;
+
+const execute = promisify(execFile);
+async function gh(...args: string[]): Promise<unknown> {
+  const { stdout } = await execute('gh', args, { maxBuffer: 64 * 1024 * 1024 });
+  return JSON.parse(stdout);
+}
+
+async function list<Shape extends z.ZodRawShape>(
+  item: z.ZodObject<Shape>,
+  ...args: string[]
+): Promise<z.infer<z.ZodObject<Shape>>[]> {
+  const fields = Object.keys(item.shape).join(',');
+  const found = z
+    .array(item)
+    .parse(await gh(...args, '--json', fields, '--limit', String(LIMIT)));
+  if (found.length === LIMIT) {
+    throw new Error(
+      `GitHub gives at most ${String(LIMIT)} entries of "gh ${args.join(' ')}". Ask for a shorter period.`,
+    );
+  }
+  return found;
+}
+
+const pullRequestSchema = z.object({
+  title: z.string(),
+  body: z.string(),
+  createdAt: time,
+  mergedAt: time.nullable(),
+  isDraft: z.boolean(),
+  closingIssuesReferences: z.array(z.object({ number: z.number() })),
+});
+export type PullRequest = z.infer<typeof pullRequestSchema>;
+
+export const readMerged = (period: Period): Promise<PullRequest[]> =>
+  list(
+    pullRequestSchema,
+    ...['pr', 'list', '--state', 'merged'],
+    ...['--search', `merged:${range(period)}`],
+  );
+export const readOpen = (): Promise<PullRequest[]> =>
+  list(pullRequestSchema, 'pr', 'list', '--state', 'open');
+
+const runSchema = z.object({
+  conclusion: z.string(),
+  headBranch: z.string(),
+  headSha: z.string(),
+  createdAt: time,
+});
+export type Run = z.infer<typeof runSchema>;
+const WORKFLOWS = ['Code checks', 'Structure gate', 'Documentation checks'];
+
+/** The runs of the checks on pull requests, the oldest first. */
+export async function readRuns(period: Period): Promise<Run[]> {
+  const runs = await Promise.all(
+    WORKFLOWS.map((workflow) =>
+      list(
+        runSchema,
+        ...['run', 'list', '--workflow', workflow, '--event', 'pull_request'],
+        ...['--created', range(period)],
+      ),
+    ),
+  );
+  return runs
+    .flat()
+    .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+const boardSchema = z
+  .object({
+    nodes: z.array(
+      z.object({
+        priority: z.object({ name: z.string() }).nullable(),
+        status: z.object({ name: z.string() }).nullable(),
+      }),
+    ),
+  })
+  .transform(({ nodes }) => ({
+    priority: nodes[0]?.priority?.name,
+    status: nodes[0]?.status?.name,
+  }));
+const issueSchema = z
+  .object({
+    number: z.number(),
+    title: z.string(),
+    state: z.string(),
+    stateReason: z.string().nullable(),
+    createdAt: time,
+    closedAt: time.nullable(),
+    projectItems: boardSchema,
+    parent: z.object({ projectItems: boardSchema }).nullable(),
+    labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
+    subIssues: z.object({ totalCount: z.number() }),
+    blockedBy: z.object({ nodes: z.array(z.object({ state: z.string() })) }),
+  })
+  .transform(
+    ({ projectItems, parent, labels, subIssues, blockedBy, ...issue }) => ({
+      ...issue,
+      status: projectItems.status,
+      // A part of an epic has the priority of its epic.
+      priority: projectItems.priority ?? parent?.projectItems.priority,
+      labels: labels.nodes.map(({ name }) => name),
+      parts: subIssues.totalCount,
+      isBlocked: blockedBy.nodes.some(({ state }) => state === 'OPEN'),
+    }),
+  );
+export type Issue = z.infer<typeof issueSchema>;
+
+const issuePagesSchema = z.array(
+  z.object({
+    data: z.object({
+      repository: z.object({
+        issues: z.object({ nodes: z.array(issueSchema) }),
+      }),
+    }),
+  }),
+);
+const BOARD = `projectItems(first: 1) { nodes {
+  priority: fieldValueByName(name: "Priority") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+  status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+} }`;
+const ISSUES = `query($endCursor: String) { repository(owner: "${OWNER}", name: "${REPOSITORY}") {
+  issues(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes {
+    number title state stateReason createdAt closedAt ${BOARD}
+    parent { ${BOARD} }
+    labels(first: 10) { nodes { name } }
+    subIssues { totalCount }
+    blockedBy(first: 20) { nodes { state } }
+  } }
+} }`;
+
+export async function readIssues(): Promise<Issue[]> {
+  const pages = await gh(
+    ...['api', 'graphql', '--paginate', '--slurp', '-f', `query=${ISSUES}`],
+  );
+  return issuePagesSchema
+    .parse(pages)
+    .flatMap((page) => page.data.repository.issues.nodes);
+}
+
+const usageSchema = z.object({
+  cachedUsageUtilization: z.object({
+    fetchedAtMs: z.number(),
+    utilization: z.object({
+      seven_day: z.object({ utilization: z.number(), resets_at: time }),
+    }),
+  }),
+});
+
+/**
+ * The weekly allowance as Claude Code last saw it. The file is its own and undocumented, so the
+ * answer can be missing.
+ */
+export function readAllowance() {
+  try {
+    const file: unknown = JSON.parse(
+      readFileSync(join(homedir(), '.claude.json'), 'utf8'),
+    );
+    const { fetchedAtMs, utilization } =
+      usageSchema.parse(file).cachedUsageUtilization;
+    return {
+      used: utilization.seven_day.utilization,
+      resetsAt: utilization.seven_day.resets_at.getTime(),
+      readAt: fetchedAtMs,
+    };
+  } catch {
+    return undefined;
+  }
+}

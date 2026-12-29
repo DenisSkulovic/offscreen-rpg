@@ -31,11 +31,11 @@ Start the coordinator in a fresh Sonnet session. The coordinator owns:
 
 It dispatches under [parallel dispatch](../.agents/references/coordination.md#parallel-dispatch):
 
-- `developer` for one subtask;
+- `developer` for one subtask, or for one issue of a single pull request;
 - `utility-worker` for non-trivial deterministic chores;
 - `evidence-runner` for assigned factual checks.
 
-Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. The two directions of a requirement set's [review](../.agents/rules/requirement-sets.md#review) each run in a fresh `general-purpose` agent, and so does a code review. Any other exception needs a concrete need the named agents cannot meet, explained before dispatch. Never delegate a whole issue to one developer. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
+Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. The two directions of a requirement set's [review](../.agents/rules/requirement-sets.md#review) each run in a fresh `general-purpose` agent, and so does a code review. Any other exception needs a concrete need the named agents cannot meet, explained before dispatch. An issue of one pull request may go to one developer whole; a larger one is split into subtasks. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
 
 Launch from the repository root (Claude Code v2.1.269 or later; confirm the installed version and the loaded agent roster):
 
@@ -48,7 +48,7 @@ claude --model sonnet
 
 **Dispatch.**
 
-- Up to six agents run at once, those of a workflow included. The client does not count workflow agents, so leave room for them before you start one. Fill the slots only with independent work that is ready, and never beyond what the owner can review: [at most three pull requests wait](../.agents/rules/pull-requests.md#order-and-number-waiting).
+- Up to six agents run at once, those of a workflow included. The client does not count workflow agents, so leave room for them before you start one. Fill the slots only with independent work that is ready, and never beyond what the owner can review: [at most six pull requests wait](../.agents/rules/pull-requests.md#order-and-number-waiting).
 - One heavy command (tests, build, lint, type check, push) runs at a time on a machine, across every agent and session. On the owner's workstation a personal hook makes the others wait. When it answers `NOT RUN: another heavy command held the lock`, do other work and try again; never work around it.
 - Do not nest agents, queue workers behind the cap, or spawn replacements for routine reports.
 - Wait on long checks through a completion notification or a bounded wait, not repeated polling turns. Look at progress only for a material failure, a resource risk or a scheduling decision.
@@ -68,14 +68,7 @@ These environment variables limit ordinary agent spawning and the agents of one 
 
 Existing worktrees on older branches follow this policy as read from the primary checkout. Do not merge or copy policy files into those branches to refresh them.
 
-**Measuring a batch (optional).** Capture `/usage` before and after. In the ordinary final report, record:
-
-- the model and agent types actually used;
-- the number of launches and repair passes;
-- the accepted outcomes and the elapsed time;
-- which measurements were unavailable.
-
-Distinguish five-hour and weekly allowance from API-equivalent estimates. For resumed work, separate inherited from new contribution. One follow-up is not a controlled comparison, and no extra metrics file or review gate is created.
+**Allowance.** The weekly allowance is paid for whether it is used or not. Use it up by its reset, on work that the owner chose, and never on agents without a real task. `pnpm repo:delivery` shows its pace, and [delivery](../.agents/references/delivery.md#the-measures) says what to do when it is off. The allowance is not an API price.
 
 ## What this client does not enforce
 

@@ -143,6 +143,7 @@ This file is the only one always loaded. Load only what the task needs.
 | Doing one issue end to end | [Issue workflow](.agents/skills/issue-workflow/SKILL.md) |
 | Choosing specialist roles, briefing or handing off | [Roles](.agents/references/roles.md) |
 | Planning issues and subtasks | [Planning](.agents/references/planning.md), [construction](.agents/rules/construction.md), [pull requests](.agents/rules/pull-requests.md) |
+| Running a work session of several issues, or judging how delivery goes | [Delivery](.agents/references/delivery.md) |
 | Coordinating a selected issue or epic, opening a pull request, or merging | [Coordination](.agents/references/coordination.md), [Git lifecycle](.agents/rules/git-lifecycle.md), [pull requests](.agents/rules/pull-requests.md) |
 | Developer on one assigned subtask | The subtask, its named anchors, [construction](.agents/rules/construction.md), and [planning: subtasks](.agents/references/planning.md#subtasks) |
 | Plan review before selection | [Plan review](.agents/rules/review-policy.md#plan-review), [construction](.agents/rules/construction.md) |

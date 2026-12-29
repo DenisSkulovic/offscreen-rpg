@@ -63,6 +63,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | ------------------------------------------------------------ | ------------------------------------------------------------------ |
 | [planning](references/planning.md)                           | The tech lead: from a baseline to issues and [subtasks](references/planning.md#subtasks) |
 | [coordination](references/coordination.md)                   | The coordinator: running an issue with delegated subtasks          |
+| [delivery](references/delivery.md) | Running a work session of several issues, and the measures it is judged by |
 | [roles](references/roles.md)                                 | Choosing specialist roles; assignment briefs and handoff reports   |
 | [checkpoint-report](references/checkpoint-report.md) | Any agent working with the owner: what it reports at every checkpoint |
 | [decision-briefing](references/decision-briefing.md)         | Presenting a material decision to the owner                        |
@@ -88,6 +89,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 ## Repository commands
 
 - `pnpm check:structure`: the structure gate. Run it while building and before handoff; `--prune` after fixing inherited debt; merges run the target's copy ([Git lifecycle](rules/git-lifecycle.md#structure-gate-at-merge)).
+- `pnpm repo:delivery --since <5h, 7d or time>`: what was delivered, how well, and what can start next.
 - `pnpm repo:footprint --base <ref>`: lines added and removed per package and kind of file.
 - `pnpm docs:check`: broken Markdown links and heading anchors, then the specification tests of the [documentation requirements](../docs/REQUIREMENTS.md) and of the [harness requirements](REQUIREMENTS.md), then `pnpm agents:lint` (agnix: agent-configuration errors fail, size and clarity warnings are reported). Passing it does not make a page true.
 - `pnpm repo:snapshot`: writes `out/offscreen-snapshot.zip` from committed HEAD.

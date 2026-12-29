@@ -84,7 +84,7 @@ A spike has the type of the work that it prepares, and its title is the question
 
 - **Only the owner names, changes or drops a goal.** An agent may recommend one, with the reason and what it would push back.
 - **Architecture is a reason of its own.** The owner may want a part of the system built well although nobody is harmed today. The questions under [Priority](#priority) do not argue against a goal.
-- **The goals are the epic in In progress and the highest epic in Next.** No label and no sentence repeats it.
+- **The goals are the epics in In progress and, while only one is there, the highest epic in Next.** No label and no sentence repeats it.
 - **A goal is reached** when its "Done when" is met and shown to the owner. Then the owner names the next one.
 
 ## Priority
@@ -113,10 +113,10 @@ A spike has the type of the work that it prepares, and its title is the question
 
 Repairs are easy to find, easy to split and never run out. Left alone they push out everything large. These limits hold against that:
 
-- **(B) One goal is always under way, and only one epic at a time.** It is served first. Work goes to the other goal only when the first is finished, or when no part of it can go on until the owner answers; the first then rests in Next.
-- **(B) At most three issues are in progress.** The epic and the parts of it that are being built count as one. Finish or put back before you start.
+- **(B) One goal is always under way.** It is served first. The other goal may run beside it when its parts are agreed and share no mechanism with the first. No third epic starts.
+- **(B) At most six issues are in progress,** each part of an epic counted, and the epic itself not. Six is the number of agents that can run. Finish or put back before you start.
 - **(D) About 60% of the work goes into features** and what they need, about 40% into defects, upkeep and rules, counted in merged pull requests over two weeks. The figure is [GitLab's](https://handbook.gitlab.com/handbook/product/product-processes/cross-functional-prioritization/); it is a compass, not a quota.
-- **(B) Free agents are no reason to start small work.** A repair starts when it is P0 or P1, blocks a goal, or lies in code that a goal changes anyway.
+- **(B) Free agents are no reason to start small work.** When P0 and P1 issues run low, [tell the owner](../references/delivery.md#when-important-work-runs-low). A repair starts when it is P0 or P1, blocks a goal, or lies in code that a goal changes anyway.
 - **(B) The goal that is not under way stands ready to begin in Next,** its parts agreed. When it is missing or not ready, the next task is to name or plan it with the owner, before any repair below P1.
 
 **Review the list** when a goal is reached, and at least every two weeks. It takes minutes:
@@ -166,6 +166,7 @@ GitHub shows the [states](../../WORKFLOW.md#work-items) like this. Nobody writes
 
 - **Only the owner chooses,** by moving an issue to Next or by naming it. An agent moves one there when the owner has said so in the conversation, and says so in a comment. An issue that is open, ready, labelled or old is not thereby chosen.
 - A choice covers the routine work of that issue through its pull request. It does not cover other issues, spending, live systems or destructive steps ([decision rights](decision-rights.md#selection-and-authorization)). Choosing an epic chooses its parts.
+- **The owner's go for a [work session](../references/delivery.md#before-the-session)** chooses every issue on its list.
 - **From Next, take the top one** that keeps [the mix](#a-healthy-mix), not the one that is easiest to run beside others.
 - Asked what comes next, recommend one issue with the reason, by its [priority](#priority).
 

@@ -10,7 +10,7 @@ This procedure does not select work or grant live-resource permission.
 
 **Never split one mechanism across developers by file.** If two subtasks turn out to touch the same mechanism, run them as one or in sequence and tell the tech lead.
 
-One session may coordinate a named batch of several issues, keeping separate subtask queues, worktrees, verification records and closure for each. Prefer this flat topology: the coordinator dispatches developers directly. **No nested delegation:** a developer never spawns developers, and no coordinator dispatches a whole other issue as a child.
+One session may coordinate a named batch of several issues, keeping separate subtask queues, worktrees, verification records and closure for each. Prefer this flat topology: the coordinator dispatches developers directly. **No nested delegation:** a developer never spawns developers, and no agent coordinates an issue for another coordinator. An issue that is one pull request may go to one developer whole. How a session of several issues is prepared, kept busy and judged is in [delivery](delivery.md).
 
 When several subtasks need the same unsettled factual answer (current paths, command syntax, a baseline failure), establish it once and pass each affected developer only the finding and its revision. Material contract or architecture questions go back to the tech lead. When a repeated pattern is new and getting it wrong would mean redoing many subtasks, run one representative subtask first while unrelated ones proceed, correct a shared misunderstanding once, then dispatch the rest.
 
@@ -45,7 +45,7 @@ For each subtask verification record:
 
 ## Closing the issue
 
-When the issue's own gate passes, transfer outstanding epic obligations to the epic plan without marking them passed, reconcile inbound links, and merge into the recorded target under [closing an issue](../rules/git-lifecycle.md#closing-an-issue). That target is `main`, through a [pull request](../rules/pull-requests.md), unless the epic has an epic branch. Before starting, check that the issue is still open. If indispensable issue-level verification is pending, record **In verification**, keep the worktree and do not merge. When a merge releases a dependent, prioritize it. Retire the clean merged worktree afterwards. No automatic next issue.
+When the issue's own gate passes, transfer outstanding epic obligations to the epic plan without marking them passed, reconcile inbound links, and merge into the recorded target under [closing an issue](../rules/git-lifecycle.md#closing-an-issue). That target is `main`, through a [pull request](../rules/pull-requests.md), unless the epic has an epic branch. Before starting, check that the issue is still open. If indispensable issue-level verification is pending, record **In verification**, keep the worktree and do not merge. When a merge releases a dependent, prioritize it. Retire the clean merged worktree afterwards. The next issue starts by itself only when the owner chose it for this [work session](delivery.md#before-the-session).
 
 Never claim Done from a structural check, a developer's completion or a commit count. Guards detect structural defects, not semantic correctness.
 
