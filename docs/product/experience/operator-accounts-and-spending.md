@@ -11,6 +11,7 @@ An operator must be able to answer "why can't this participant continue?" and co
 ### Finding an account
 
 - An operator finds exactly the accounts their grant covers, and no others. Accounts outside the grant do not appear, not even as a count.
+- An operator who has an account's reference can open that account by it.
 - An operator whose grant covers every account's spending also sees the list of accounts that spend or may spend, each with whether it is frozen and what it may and did spend. The list names accounts by reference only, with no name or address.
 
 ### Reading spending

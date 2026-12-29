@@ -39,6 +39,8 @@ export interface FreezeChangeProps {
   readKey: QueryKey;
   /** False while a read is running or has failed: no new change may start then. */
   current: boolean;
+  /** The state may no longer be read: only what became of the change is shown (ADW-62). */
+  gone?: boolean;
 }
 
 /** The one button, its dialog and what became of the change. */
@@ -51,6 +53,7 @@ export function FreezeChange({
   unfreezeEffect,
   readKey,
   current,
+  gone = false,
 }: FreezeChangeProps) {
   const { change, availability, send } = useChangeSave<FreezeCommand>({
     request: (command, signal) => sendFreeze(ownerTag, userId, command, signal),
@@ -73,15 +76,17 @@ export function FreezeChange({
 
   return (
     <>
-      <FreezeDialog
-        userId={userId}
-        accountName={accountName}
-        state={state}
-        unfreezeEffect={unfreezeEffect}
-        availability={availability}
-        onConfirm={handleConfirm}
-      />
-      {availability === 'stale' && (
+      {!gone && (
+        <FreezeDialog
+          userId={userId}
+          accountName={accountName}
+          state={state}
+          unfreezeEffect={unfreezeEffect}
+          availability={availability}
+          onConfirm={handleConfirm}
+        />
+      )}
+      {!gone && availability === 'stale' && (
         <p className="text-sm text-muted-foreground">{NOT_CURRENT}</p>
       )}
       <ChangeOutcome

@@ -125,18 +125,29 @@ describe('AllowanceForm', () => {
     expect(writes[1]?.body).toMatchObject({ expectedVersion: '4' });
   });
 
-  it.fails(
-    'ADW-79 a first limit below what is already spent needs the confirmation too',
-    async () => {
-      onWrite(ALLOWANCE_WRITES, saved);
-      const { user } = show(usage({ live: null }));
-      await chooseLive(user);
-      await submitDraft(user, '1');
-      expect(
-        screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
-      ).toBeInvalid();
-    },
-  );
+  it('ADW-79 a first limit below what is already spent needs the confirmation too', async () => {
+    onWrite(ALLOWANCE_WRITES, saved);
+    const spent = usage({ live: null });
+    // What the mode has spent in all, which no limit counts yet.
+    const everything = {
+      scope: { source: null, provider: null, item: null },
+      settledMicrousd: '2000000',
+      heldMicrousd: '500000',
+    };
+    const live = {
+      ...spent.modes.live,
+      spending: { scopes: [everything], next: null },
+    };
+    const { user } = show({ ...spent, modes: { ...spent.modes, live } });
+    await chooseLive(user);
+    await submitDraft(user, '1');
+    expect(screen.getByText(/-\$1\.50/)).toHaveTextContent(
+      'Remaining after this change',
+    );
+    expect(
+      screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
+    ).toBeInvalid();
+  });
 
   it('ADW-27 chooses the mode with the keyboard', async () => {
     const { user } = show();

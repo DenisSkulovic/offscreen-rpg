@@ -22,7 +22,7 @@ Consumers: the `/control` pages of `apps/web`.
   For: [acting](../../../docs/product/policies/operator-authority.md#acting), [setting the limit](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit), [only the targeted account changes](../../../docs/product/experience/operator-accounts-and-spending.md#invariants), [Admin](../../domain/admin/REQUIREMENTS.md) (AD-45, AD-47).
 - **ADW-P5** **One press sends one change.** By themselves the pages send nothing, neither again nor later.
   For: [unknown outcomes are never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [nothing changes that the operator did not ask for](../../../docs/product/policies/operator-authority.md#acting).
-- **ADW-P6** **The operator learns what became of a change.** The page says saved, not saved, or not known. In the last case they can send the very same change again, and are asked before they leave it behind; only the browser's Back button leaves without asking. Three cases still go wrong ([ADW-56, ADW-62 and ADW-78](#defects-to-fix)).
+- **ADW-P6** **The operator learns what became of a change.** The page says saved, not saved, or not known. In the last case they can send the very same change again, and are asked before they leave it behind; only the browser's Back button leaves without asking.
   For: [the result of an action is shown as it actually is](../../../docs/product/policies/operator-authority.md#acting), [setting the limit](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit), [Admin](../../domain/admin/REQUIREMENTS.md) (AD-14, AD-15).
 - **ADW-P7** **An operator can let an account spend, limit it, and stop it.** They set an account's allowance, also the first one, and freeze and unfreeze the spending of one account or of everybody; a freeze takes no more than one question. Changing a feature is not built yet.
   For: [setting the limit, freezing spending and features](../../../docs/product/experience/operator-accounts-and-spending.md#required-behavior).
@@ -37,7 +37,7 @@ Consumers: the `/control` pages of `apps/web`.
 
 | Name                         | Kind      | Statements                                                                                                      |
 | ---------------------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
-| `AccountListScreen`          | screen    | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-63, ADW-81 to ADW-83, ADW-86                                |
+| `AccountListScreen`          | screen    | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-62, ADW-63, ADW-81 to ADW-83, ADW-86, ADW-87                |
 | `AccountDetailScreen`        | screen    | ADW-5 to ADW-26, ADW-35, ADW-36, ADW-42, ADW-47 to ADW-65, ADW-67 to ADW-71, ADW-77 to ADW-81, ADW-83 to ADW-86 |
 | `ControlShell`               | component | ADW-72                                                                                                          |
 | `ControlLoading`             | component | ADW-9, ADW-68                                                                                                   |
@@ -81,6 +81,10 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
 - **ADW-3** The first list shows exactly the accounts that the API returns. (for ADW-P1, ADW-P3)
 - **ADW-39** The filter of the first list works in the browser and asks the server for nothing.
   Without it, each letter that is typed would leave a row in the record. (for ADW-P9)
+- **ADW-87** A field on the list page opens the account page of the typed reference, also of one that no list shows.
+  Spaces around it are ignored, and nothing is asked of the server before that page.
+  An empty or ill-formed reference is refused at the field.
+  Without it, an operator would page through the accounts. (for ADW-P3)
 - **ADW-4** When the API returns no account, the first list says that nothing is granted, and shows no count ([finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account)). (for ADW-P1)
 - **ADW-40** The first list has a shortcut to the operator's own account exactly when that is among its accounts, and the second list marks it. (no reason found)
 - **ADW-34** The second list shows each of Usage's records by its user ID, never by a name or an email address, linked to that account's page, with when the record was created, whether it is frozen, and for each mode its allowance and the money spent. (for ADW-P1, ADW-P3)
@@ -123,7 +127,7 @@ Constrained by [setting the limit](../../../docs/product/experience/operator-acc
   Without it, somebody new could never be given an allowance here. (for ADW-P7)
 - **ADW-12** The form sets the whole lifetime limit of one mode, which it names; the amount is not added to the limit before. (for ADW-P4, ADW-P7)
 - **ADW-13** An amount is accepted only as a plain, non-negative amount in USD with at most six decimal places, and is sent exactly; for anything else nothing is sent, and the field says why. (for ADW-P4)
-- **ADW-80** Of an amount that is too large, the field says that it is too large. (not built)
+- **ADW-80** Of an amount that is too large, the field says that it is too large.
   Told of decimal places instead, the operator would look for the wrong mistake. (for ADW-P4)
 - **ADW-14** A change needs a reason, and the field for it starts empty.
   The button works while something is missing: pressed then, it sends nothing, says at each field what is missing and moves the focus to the first of them.
@@ -132,7 +136,7 @@ Constrained by [setting the limit](../../../docs/product/experience/operator-acc
   If that is less than nothing, nothing is sent until the operator confirms that those amounts remain owed; another amount needs a new confirmation. (for ADW-P4)
 - **ADW-84** Once it accepts the typed amount, the form also says the lifetime limit it changes from and to, as in "from $50.00 to $500.00"; for a mode without that limit, it says in words that none is set yet.
   Without the old amount, a slip of one digit would look right. (for ADW-P4)
-- **ADW-79** ADW-15 holds also for a first limit of a mode that has already spent. (not built)
+- **ADW-79** ADW-15 holds also for a first limit of a mode that has already spent.
   Without it, an operator could give an account a first limit so that it can spend, and not notice that it still cannot. (for ADW-P4)
 
 ### Freezing spending
@@ -166,8 +170,8 @@ These hold for a change of a limit and for a freeze or unfreeze. Constrained by 
   Its words do not claim that the figures have been read again. (for ADW-P6)
 - **ADW-86** What became of a change is shown as soon as its answer arrives, before anything is read again; a saved freeze says whether it froze or unfroze.
   Without it, an operator who is stopping spending would wait for the reads, which may be what fails. (for ADW-P6)
-- **ADW-78** The screen says the same when Admin refuses a change as `forbidden`, because the operator may no longer enter Control. (not built) (for ADW-P6)
-- **ADW-56** If an unconfirmed change is sent again and refused as `unavailable`, `not_available` or `forbidden`, it stays not confirmed, with its retry. (not built)
+- **ADW-78** The screen says the same when Admin refuses a change as `forbidden`, because the operator may no longer enter Control. (for ADW-P6)
+- **ADW-56** If an unconfirmed change is sent again and refused as `unavailable`, `not_available` or `forbidden`, it stays not confirmed, with its retry.
   Admin's refusal speaks of one sending only (AD-15); the first may have been saved. (for ADW-P6)
 - **ADW-21** After any other failure the screen says that the change is not confirmed, and offers to send the identical one again: the same identity and the same body.
   With a new identity, a change that was saved would come back as refused. (for ADW-P6)
@@ -175,11 +179,11 @@ These hold for a change of a limit and for a freeze or unfreeze. Constrained by 
   Without it, a second change would take the place of the retry. (for ADW-P6)
 - **ADW-55** After every outcome, what the change was about is read again.
   Without it, the old figures would stand beside "Saved", and after an unknown outcome nobody could see what holds. (for ADW-P2, ADW-P6)
-- **ADW-62** When the refused read of ADW-5 follows a change, what became of that change stays on the screen. (not built) (for ADW-P6)
+- **ADW-62** When the refused read of ADW-5 follows a change, what became of that change stays on the screen. (for ADW-P6)
 - **ADW-22** When a refresh shows another account, or none where there was one, the draft, its confirmation, its outcome and its retry are discarded.
   When it shows a first account, or another version of the chosen mode's limit, only the draft and its confirmation are; otherwise all four stay.
   Without it, an old decision would meet new figures. (for ADW-P4, ADW-P6)
-- **ADW-23** While a change is being sent or not confirmed, closing or reloading the page, an address outside it and every link of Control, the header's included, ask before they leave.
+- **ADW-23** While a change is being sent or not confirmed, closing or reloading the page, an address outside it, every link of Control, the header's included, and the field of ADW-87 ask before they leave.
   Whoever declines keeps the page, the change and its retry.
   The browser's Back button within Control does not ask. (for ADW-P6)
 
@@ -197,7 +201,7 @@ Constrained by [the rule for every screen](../../../.agents/rules/web-interface.
 - **ADW-27** Every control and every table has a label, and every control can be operated with the keyboard. (for ADW-P8)
 - **ADW-68** Each page of Control has one level-one heading, also while it loads. (for ADW-P8)
 - **ADW-69** That something is loading, is being sent or was saved is announced politely; a refusal or a failure is an alert. (for ADW-P8)
-- **ADW-82** That another page of the second list is being read is announced too. (not built) (for ADW-P8)
+- **ADW-82** That another page of the second list is being read is announced too. (for ADW-P8)
 - **ADW-24** When the outcome of a change arrives, the focus moves to it. (for ADW-P8)
 - **ADW-70** A button that is busy because it was pressed keeps the focus, and so do the two controls of ADW-43 where they lead nowhere.
   When the last page of spending takes its button away, the heading of the spending gets the focus.
@@ -252,7 +256,7 @@ None: whatever is not done is said on the screen.
 | Concern                   | Answer                                                                                                              |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Authorization             | ADW-1, ADW-2, ADW-5, ADW-11, ADW-63; what is shown or hidden here decides nothing, the server does                  |
-| Untrusted input           | ADW-13, ADW-14, ADW-31                                                                                              |
+| Untrusted input           | ADW-13, ADW-14, ADW-31, ADW-87                                                                                      |
 | Secrets and personal data | ADW-42, ADW-75, ADW-76                                                                                              |
 | Concurrent calls          | ADW-18, ADW-22, ADW-36, ADW-57, ADW-73                                                                              |
 | Repetition and retry      | ADW-21, ADW-28, ADW-29, ADW-56                                                                                      |
@@ -276,12 +280,6 @@ None: whatever is not done is said on the screen.
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open. Control runs only on a developer's machine today, so no real operator is affected yet.
 
-- **Defect:** a change that is not confirmed is sent again, and Admin refuses this second sending as `unavailable` or `not_available`. The page then says "Not saved" and offers no retry, though the first sending may have saved the change. Target: ADW-56. Decides: the tech lead, how. Waits: ADW-P6, ADW-56.
-- **Defect:** an operator's right ends while a change is on its way. Admin answers that the outcome is unknown ([AD-28](../../domain/admin/REQUIREMENTS.md#what-became-of-a-change)), the read that follows is refused, and the page shows only "not available": not a word about the change, which may have been saved. It is the same for a freeze. Target: ADW-62. Decides: the tech lead, how. Waits: ADW-P6, ADW-62.
-- **Defect:** an operator may no longer enter Control and sends a change. Admin answers `forbidden`, which means that nothing was saved (AD-15), and the page says that nobody knows. Target: ADW-78. Decides: the tech lead, how. Waits: ADW-P6, ADW-78.
-- **Defect:** an account has spent, but its mode has no lifetime limit. The form then neither shows what a first one would leave nor asks for a confirmation, though such a limit [counts what was spent before](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit) and may leave the account unable to spend. The figures that Admin sends hold no total for such a mode. Target: ADW-79. Decides: the tech lead, how. Waits: ADW-P4, ADW-79.
-- **Defect:** an amount that is too large is refused with the words about decimal places. Target: ADW-80. Decides: the tech lead, the words. Waits: ADW-P4, ADW-80.
-- **Defect:** while the second list reads another page, a screen reader hears nothing. Target: ADW-82. Decides: the tech lead, how. Waits: ADW-P8, ADW-82.
 - **Defect:** a page that is open goes on showing an account after the operator's right to it has ended, until it next asks the server. The target, that a right ends at once also for an open page, is [Admin's](../../domain/admin/REQUIREMENTS.md#defects-to-fix) (AD-34), which has to tell the page. Waits: ADW-P1, ADW-29.
 
 ### Questions for the owner
