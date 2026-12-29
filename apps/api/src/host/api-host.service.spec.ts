@@ -75,6 +75,8 @@ type Fault =
 type Scenario = Readonly<{
   env?: Record<string, string | undefined>;
   fault?: Fault | undefined;
+  /** The code of a listener that fails; by default that of a taken port. */
+  code?: string | undefined;
   /** What a close that must not stop the others does. */
   closing?: 'rejects' | undefined;
   adminClose?: (() => Promise<void>) | undefined;
@@ -83,7 +85,7 @@ type Scenario = Readonly<{
 }>;
 
 /** The listener answers at once, or as a taken port reports it. */
-function listener(events: string[], fails: boolean) {
+function listener(events: string[], fails: boolean, code = 'EADDRINUSE') {
   const servers: Server[] = [];
   vi.spyOn(Server.prototype, 'listen').mockImplementation(function listen(
     this: Server,
@@ -94,10 +96,7 @@ function listener(events: string[], fails: boolean) {
     queueMicrotask(() => {
       const done = args.at(-1);
       if (fails) {
-        this.emit(
-          'error',
-          Object.assign(new Error('SECRET-CANARY'), { code: 'EADDRINUSE' }),
-        );
+        this.emit('error', Object.assign(new Error('SECRET-CANARY'), { code }));
       } else {
         assert.ok(typeof done === 'function');
         Reflect.apply(done, this, []);
@@ -218,7 +217,7 @@ async function start(scenario: Scenario = {}) {
     hostTls,
     flush,
   );
-  const servers = listener(events, fault === 'listen');
+  const servers = listener(events, fault === 'listen', scenario.code);
   await host.start(env, local);
   const exitCode = process.exitCode ?? 0;
   process.exitCode = 0;
@@ -541,7 +540,11 @@ test('API-95 a failed start whose story settings lack Redis names it', async () 
 
 test.each<[Fault, string, string | undefined]>([
   ['redis', 'redis client', undefined],
-  ['tls', 'host TLS files', undefined],
+  [
+    'tls',
+    'host TLS files of DEV_API_TLS_CERT_FILE and DEV_API_TLS_KEY_FILE',
+    undefined,
+  ],
   ['story', 'story content and connections', 'release-mismatch'],
   ['admin', 'staff access', undefined],
   ['application', 'application', undefined],
@@ -557,6 +560,19 @@ test.each<[Fault, string, string | undefined]>([
     });
   },
 );
+
+test('API-95 an address that cannot be found leaves its code', async () => {
+  assert.deepEqual(await causeOf({ fault: 'listen', code: 'ENOTFOUND' }), {
+    settings: undefined,
+    failed: 'port',
+    code: 'ENOTFOUND',
+  });
+});
+
+test('API-95 a code that is not from the fixed list is left out', async () => {
+  const cause = await causeOf({ fault: 'listen', code: 'SECRET-CANARY' });
+  assert.equal(cause.code, undefined);
+});
 
 test.todo(
   'API-117 of several malformed settings of Stripe or of object storage, the record of a failed start names every one',

@@ -28,6 +28,17 @@ test('API-95 a setting that two readers refuse is named once', () => {
   );
 });
 
+test('API-95 scripted answers outside development are named beside another wrong story setting', () => {
+  assert.deepEqual(
+    findRefusedSettings({
+      ...VALID_STORY,
+      OFFSCREEN_DEPLOYMENT: undefined,
+      STARTER_CONTENT_DIR: undefined,
+    }),
+    ['STARTER_CONTENT_DIR', 'WRITER_ROUTES', 'OFFSCREEN_DEPLOYMENT'],
+  );
+});
+
 test.each([
   [
     'a parameter of the database address',
