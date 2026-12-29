@@ -11,19 +11,7 @@ const hook = readFileSync('.githooks/pre-push', 'utf8').replace(
   '',
 );
 /** What it does after its functions. */
-const [, body = ''] = hook.split(/^coverage\(\) \{$[\s\S]*?^\}$/mu);
-
-/** The two steps beside each other, whose failures are collected before the push goes on. */
-const BESIDE = `step 'structure gate' structure_gate >"$report" 2>&1 &
-gate_job=$!
-step 'documentation' pnpm -s docs:check &
-documents_job=$!
-failed=0
-wait "$documents_job" || failed=1
-wait "$gate_job" || failed=1
-cat "$report"
-[ "$failed" = 0 ] || exit 1
-`;
+const [, body = ''] = hook.split(/^turbo\(\) \{$[\s\S]*?^\}$/mu);
 
 test('the push hook runs exactly the listed steps, in their order', () => {
   const [steps = []] = readTables('What runs locally');
@@ -32,7 +20,7 @@ test('the push hook runs exactly the listed steps, in their order', () => {
     return `${step}: ${toCode(command, true).join()}`;
   });
   const run = Array.from(
-    body.matchAll(/^step '([^']+)' (.+?)(?: >"\$report" 2>&1)?(?: &)?$/gmu),
+    body.matchAll(/^step '([^']+)' (.+)$/gmu),
     ([, step = '', command = '']) => `${step}: ${command}`,
   );
   assert.ok(listed.length > 0);
@@ -46,9 +34,7 @@ test('a step that fails stops the push', () => {
     hook,
     /^step\(\) \{\n(?: {2}\w.*\n)*? {2}"\$@"\n(?: {2}.*\n)*?\}$/mu,
   );
-  assert.equal(body.split(BESIDE).length, 2);
   const rest = body
-    .replace(BESIDE, '')
     .replace(
       /^if \[ -n "\$\(git status --porcelain\)" \]; then$[\s\S]*?^fi$/mu,
       '',
@@ -56,7 +42,5 @@ test('a step that fails stops the push', () => {
     .split('\n')
     .filter((line) => line !== '')
     .filter((line) => !/^step '[^']+' [\w :=.-]+$/u.test(line));
-  assert.deepEqual(rest, [
-    'report=$(git rev-parse --git-path pre-push-structure.log)',
-  ]);
+  assert.deepEqual(rest, []);
 });
