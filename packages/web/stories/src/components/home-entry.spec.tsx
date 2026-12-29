@@ -67,7 +67,7 @@ describe('HomeEntry', () => {
     [
       'opening_failed',
       'The first passage could not be written.',
-      'Try the opening again',
+      'See what happened',
     ],
   ] as const)(
     'STW-86 STW-120 says of the only story that is %s how it stands, and leads to it without Continue',

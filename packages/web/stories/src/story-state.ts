@@ -18,6 +18,6 @@ export const HOME_ACTION: Record<State, string> = {
   setup_failed: 'See what happened',
   set_up: 'See the setup',
   being_started: 'See how it is going',
-  opening_failed: 'Try the opening again',
+  opening_failed: 'See what happened',
   playable: 'Continue',
 };
