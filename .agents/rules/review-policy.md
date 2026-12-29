@@ -12,7 +12,7 @@ Terms follow IEEE 1028: a **technical review** judges whether an artifact is fit
 | Plan review   | An issue or epic plan with delegated subtasks       | Level 3 epics and significant multi-subtask delegation, before selection | [Below](#plan-review)                                  |
 | Code review   | The built result: diff plus the mechanism around it | Rigor levels 1 to 3, before merge                                        | [What every review checks](#what-every-review-checks)  |
 
-[Rigor level](../../WORKFLOW.md#rigor-levels) 0 work gets no independent review: its author reads the whole diff once more. A reviewer or the owner who finds that a change is not small sends it back for one. Level 1 work gets one code review, and its author checks the corrections instead of a second pass. Level 3 work gets three: the design, the plan and the built result. Any further pass needs a stated reason.
+[Rigor level](../../WORKFLOW.md#rigor-levels) 0 work gets no independent review: its author reads the whole diff once more. A reviewer or the owner who finds that a change is not small sends it back for one. Level 1 work gets one code review, and its author checks the corrections instead of a second pass. The reviewer confirms a correction when it changes how the code handles money, permissions, privacy or stored data, also when CI and not the review asked for it: only whether the named failure is closed and no new one opened. Level 3 work gets three: the design, the plan and the built result. Any further pass needs a stated reason.
 
 ## Finding severity and blocking
 
@@ -46,7 +46,7 @@ Conditions never cover an uncertain permission, contract, transaction or indispe
 
 ## Review cadence
 
-One substantive review, one coordinated correction of the blocking findings, then a focused confirmation of only the affected changes, at level 1 [by the author](#review-types). Proceed as soon as acceptance is met. A third substantive pass on the same scope needs a reason in the verdict: a remaining Critical or High issue, indispensable missing evidence, or a materially changed target. Do not split a review into artificial passes, inflate severity to earn another pass, or waive required verification to fit the cadence.
+One substantive review, one coordinated correction of the blocking findings, then a focused confirmation of only the affected changes, at level 1 [by the author, or by the reviewer for a sensitive one](#review-types). Proceed as soon as acceptance is met. A third substantive pass on the same scope needs a reason in the verdict: a remaining Critical or High issue, indispensable missing evidence, or a materially changed target. Do not split a review into artificial passes, inflate severity to earn another pass, or waive required verification to fit the cadence.
 
 ## What every review checks
 

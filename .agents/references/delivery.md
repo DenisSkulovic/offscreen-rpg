@@ -27,7 +27,9 @@ A session turns four scarce things into finished, important work:
 - **One developer for each issue, each in its own worktree.** An issue that is one pull request goes to one developer whole. The coordinator reads the result, commits, gets the review and opens the pull request.
 - **Start with four developers,** which leaves two of the six places for reviews. Go to more only when the heavy commands do not queue, and to fewer when they do.
 - **An empty place is filled only with a chosen issue that is ready.** An unused place costs nothing.
-- **Finish before you start:** first a red `main`, then a red pull request, a review finding, a finished result to integrate, and only then a new issue.
+- **A red `main` [stops everything else](../rules/git-lifecycle.md#when-main-is-red).**
+- **What you hand over together is [tested together](../rules/git-lifecycle.md#several-open-pull-requests).**
+- **Finish before you start:** first a red pull request, a review finding, a finished result to integrate, and only then a new issue.
 - **Two issues that touch the same mechanism run one after the other.**
 - **A blocked issue is put back** with its question. The question goes into the next message to the owner, and another issue starts.
 - **Look at the measures about once an hour,** and change something when a line is out of its range. Do not report each look.
@@ -44,16 +46,16 @@ A session turns four scarce things into finished, important work:
 
 `pnpm repo:delivery --since 5h` prints them, and `--until` ends the period earlier, so a session can be judged long afterwards. Priorities, the supply of work and the allowance are always today's, so the session's report records them. The command reads GitHub and changes nothing.
 
-| Measure                                                                       | Tells                                                                                                                       | Look into it when                                        |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| P0 and P1 issues finished                                                     | **The result.** Everything else explains it                                                                                 | It falls between similar sessions                        |
-| Pull requests for P0 and P1                                                   | Direction: did the work serve what the owner chose? It counts the issue that a pull request names, so the name must be true | Under half over a week                                   |
-| Opened to merged, median, and pull requests waiting                           | How long work lies unmerged, the time as a draft included                                                                   | Over a working day, or six are waiting                   |
-| Pull requests that repair                                                     | Rework, roughly: titles that start with `fix` or `revert`, old defects included                                             | Over 20%                                                 |
-| First push green in CI                                                        | Whether work is pushed finished. One replaced by a newer push is not green; a rerun shows only its last result              | Under 90%, those replaced left out                       |
-| Times `main` turned red                                                       | What got past every check, by the [alarm](../../docs/system/engineering-environment.md#what-ci-runs)                        | Any: repair it, then name the hole in CI                 |
-| P0 and P1 that can start now, behind another issue, and for the owner to plan | How long the work lasts                                                                                                     | [Important work runs low](#when-important-work-runs-low) |
-| Weekly allowance used                                                         | Pace: compare it with the share of the week that has passed                                                                 | More than ten points apart                               |
+| Measure                                                                       | Tells                                                                                                                       | Look into it when                                               |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Agreed issues finished, with `--agreed 462,463`                               | **The result.** Everything else explains it. One closed because it proved unnecessary is settled too                        | It falls between similar sessions                               |
+| Finished issues that are P0 or P1                                             | Direction, for a period without an agreed list                                                                              | Under half over a week                                          |
+| Pull requests for P0 and P1                                                   | Direction: did the work serve what the owner chose? It counts the issue that a pull request names, so the name must be true | Under half over a week                                          |
+| Opened to merged, median, and pull requests waiting                           | How long work lies unmerged, the time as a draft included                                                                   | Over a working day, or six are waiting                          |
+| First push green in CI                                                        | Whether work is pushed finished. One replaced by a newer push is not green; a rerun shows only its last result              | Under 90%, those replaced left out                              |
+| `main` was red                                                                | How long, and how often, a check on `main` stood failed before it passed again                                              | Any: [an emergency](../rules/git-lifecycle.md#when-main-is-red) |
+| P0 and P1 that can start now, behind another issue, and for the owner to plan | How long the work lasts                                                                                                     | [Important work runs low](#when-important-work-runs-low)        |
+| Weekly allowance used                                                         | Pace: compare it with the share of the week that has passed                                                                 | More than ten points apart                                      |
 
 - **They are signals, not goals.** DORA names [setting metrics as a goal](https://dora.dev/guides/dora-metrics/) as the first pitfall: a counted number gets fed. So the number of pull requests, lines, agents and tokens is no measure here, and nobody splits an issue or picks an easy one to raise a figure.
 - **Read speed and quality together.** More issues finished with more repairs or a red `main` is not better. DORA's five metrics are paired in the same way.
@@ -67,6 +69,7 @@ End with the [checkpoint report](checkpoint-report.md), and before it at most te
 1. What a person can do now that they could not before.
 2. Issues finished, of those agreed; what was not finished, and why.
 3. The measures, and the one that was out of range, with its cause.
-4. Elapsed time, the allowance before and after, the agents started by model, and how many results had to be repaired.
+4. Elapsed time, the allowance before and after, the agents started by model, and the rework: which first pushes failed and why, what the reviews found, and which pull requests repaired work of the same session. No title tells that, so name them.
 5. What held the session back most, and one change for the next session. A rule changes only when the same thing happened twice.
-6. What waits for the owner: pull requests in the order to merge, decisions, and work to plan.
+6. What nobody has tried yet: the new things that no person has used, and those that never ran for real.
+7. What waits for the owner: pull requests in the order to merge, decisions, and work to plan.
