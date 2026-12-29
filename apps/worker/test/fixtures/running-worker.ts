@@ -3,37 +3,15 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { connect, createServer, type Socket } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { freePort } from '@offscreen/config/free-port';
 import { Connection } from '@temporalio/client';
 import { onTestFailed, onTestFinished } from 'vitest';
 import { env } from './env.js';
 
 const main = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
 const script = fileURLToPath(new URL('script.ts', import.meta.url));
-
-/**
- * A port that the system hands to nobody who asks for any port during the next minute, as
- * Temporal's SDK picks one: a connection that the listening side closes first stays in TIME_WAIT,
- * while a server that names the port can still listen there.
- */
-async function freePort(): Promise<number> {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address();
-  assert.ok(address !== null && typeof address === 'object');
-  const accepted = new Promise<Socket>((resolve) =>
-    server.once('connection', resolve),
-  );
-  const client = connect(address.port, '127.0.0.1');
-  const socket = await accepted;
-  socket.end();
-  await once(client.resume(), 'close');
-  server.close();
-  await once(server, 'close');
-  return address.port;
-}
 
 /** What a process has printed so far, which a case that fails shows, however it fails. */
 function printedBy(name: string, child: ChildProcess) {
