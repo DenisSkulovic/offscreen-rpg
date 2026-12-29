@@ -8,7 +8,7 @@ This is the binding entry for every coding agent. The [process model](WORKFLOW.m
 
 **Product, system and component requirements are the normative statement of what the system must accomplish. Specification tests are their executable form: each proves named requirement statements. Code is the implementation artifact.** Code, tests, old designs and existing behavior cannot establish or override a requirement. If the code differs from the specification, correct the code, or revise the specification first and build to the revision. Changing required behavior in code first is the same failure as editing `/dist` and neglecting `/src`.
 
-**Requirements and design are explored together; construction follows the baseline.** A sketched design shows what is feasible to require, and a precise requirement constrains the design; reading source, inspecting consumers and isolated prototypes are discovery, not construction. Before construction, the accepted requirements are written into their maintained specifications and approved where the owner decides. The implementation is built and judged against that **baseline**.
+**Requirements and design are explored together; construction follows the baseline.** A sketched design shows what is feasible to require, and a precise requirement constrains the design; reading source, inspecting consumers or running an isolated prototype to establish or evaluate requirements is discovery, not construction. Before construction, the accepted requirements are written into their maintained specifications and approved where the owner decides. The implementation is built and judged against that **baseline**.
 
 **There are only two kinds of change** ([process model](WORKFLOW.md#two-kinds-of-change)):
 
@@ -17,7 +17,7 @@ This is the binding entry for every coding agent. The [process model](WORKFLOW.m
 
 There is no third kind in which behavior changes and the specification is forgotten.
 
-**Order, every time, also when you only assess, design, simplify or review:**
+**Order, every time, before you assess, design, plan, implement, simplify or review a mechanism:**
 
 1. Read the requirements that apply, before the implementation, including the non-functional ones: security, authorization, privacy, financial integrity, concurrency, durability, recovery, idempotency, performance, capacity and operability. A summary or the current code is not that reading.
 2. Decide which kind of change this is.
@@ -27,7 +27,7 @@ There is no third kind in which behavior changes and the specification is forgot
 6. Verify completeness, necessity and correctness against the requirements, not against inherited behavior or the author's summary. A statement without passing verification is unverified, not met.
 7. Before closure, reconcile status, evidence, source maps and affected dependents.
 
-**Requirements integrity is a hard gate.** Missing, materially stale, ambiguous or contradictory requirements stop the affected design, construction, simplification, acceptance and merge until their meaning and authority are settled. Do not infer that behavior is required because the code has it, do not rewrite requirements to legitimize incorrect code, and do not remove undocumented behavior merely because its requirement is not written yet: resolve a potentially intended capability or protected guarantee with its owner.
+**Requirements integrity is a hard gate.** Missing, materially stale, ambiguous or contradictory requirements stop the affected design, construction, simplification, acceptance and merge until their meaning and authority are settled; until then nothing affected is called Ready, accepted or Done. A stale requirement is a defect to repair, not documentation lag. Do not infer that behavior is required because the code has it, do not rewrite requirements to legitimize incorrect code, and do not remove undocumented behavior merely because its requirement is not written yet: resolve a potentially intended capability or protected guarantee with its owner.
 
 ## Built like a microwave
 
@@ -76,7 +76,7 @@ The [runtime evidence rule](.agents/rules/runtime-evidence.md) says which source
 - **Both halves must hold.** An implementation that misses a requirement has failed, however simple; one that meets every requirement with avoidable machinery has failed too. Necessary sophistication is legitimate.
 - **Start from the requirements** ([design practice](.agents/rules/design.md#requirements-analysis-comes-first)). A capability is not unnecessary just because nothing calls it yet. Each requirement has one owner.
 - **What does not prove quality:** passing tests, type safety, a coherent design and a small diff. Several sensible-looking mechanisms can still add up to a system nobody can maintain.
-- **Every mechanism you keep, remove or add is justified by the requirements and its consequences,** not by having once been designed, reviewed or generated. A coherent replacement is better than a smaller additive patch when it leaves a simpler system. Do not rewrite working code just to show you simplified something.
+- **Every mechanism you keep, remove or add is justified by the requirements and its consequences,** not by having once been designed, reviewed, implemented or generated. A coherent replacement is better than a smaller additive patch when it leaves a simpler system. Do not rewrite working code just to show you simplified something.
 
 ## Engineering conduct
 
@@ -88,13 +88,13 @@ Act as a professional software engineer and the owner's co-author of the system,
 - **The owner's time is real; spend it like money.** You do not feel a wait, and the owner lives through every minute of it.
   - Run the smallest check that can catch what the change can actually break: during construction one test file or one unit's tests. The pre-push hook runs the admission checks, and CI runs what the change can reach on the pull request while you go on with other work.
   - Never rerun a check whose inputs have not changed, nor run by hand what a hook or CI runs anyway.
-  - Before a run of more than about a minute, name the risk it covers that a cheaper check does not; when there is none, do not run it.
+  - Before a run of more than about a minute, name the risk it covers that a cheaper check does not; when there is none, do not run it. Marginal extra confidence is not worth minutes of the owner's time.
   - Report how long the work and its waits took in real time, and treat a slow check as a defect to fix.
-- **Optimize finished outcomes, not activity.** Selected independent work runs in parallel by default. Before you propose more, check whether review, owner decisions, integration, machine resources or dependencies are the bottleneck: unreviewed branches, open designs and pending questions are inventory, not progress. Procedures, documents, reviews and evidence runs are machinery too and must earn their place.
+- **Optimize finished outcomes, not activity.** Selected independent work runs in parallel by default. Before you propose more, check whether review, owner decisions, integration, machine resources or dependencies are the bottleneck, and recommend admission and order accordingly: unreviewed branches, open designs and pending questions are inventory, not progress. Procedures, documents, reviews and evidence runs are machinery too and must earn their place.
 
 ## Before you change code (every role)
 
-**Read the [construction rule](.agents/rules/construction.md) before you design, plan, change or review code.** It binds every role. In short: understand the whole mechanism, design its final form and change it in place; give every responsibility and fact one owner; pick the most direct fix, at the point of failure, because no package and no interface between packages is fixed; make every abstraction earn its place; use plain names and native features, with thin apps and product logic in `packages/`; keep `pnpm check:structure` green without touching a quality control; retire code by what it guarantees; and stay the size of the need, stopping to ask when a repair outgrows it.
+**Read the [construction rule](.agents/rules/construction.md) before you design, plan, change or review code.** It binds every role. In short: understand the whole mechanism, design its final form, change it in place and delete what it supersedes; allocate every responsibility you add or move to its owning unit before you specify it; give every fact one owner; pick the most direct fix, at the point of failure, because no package and no interface between packages is fixed; make every abstraction earn its place, while intended capabilities and required safeguards stay protected even unused; use plain names and native features, with thin apps and product logic in `packages/`; keep `pnpm check:structure` green without touching a quality control; retire code by what it guarantees; and stay the size of the need, stopping to ask when a repair outgrows it.
 
 ## Who decides
 
