@@ -296,6 +296,16 @@ test('DEV-25 connect says where the password is, shows it nowhere and keeps it',
   assert.equal(launcher.read(name).trim(), password);
 });
 
+test('DEV-68 statements renews the login and asks the one query as that login', async () => {
+  const launcher = await createLauncher();
+  const { log } = await launcher.succeeds(['data', 'statements']);
+  assert.match(log, / exec -T postgres psql [^\n]* -U postgres -d game\n/);
+  assert.match(
+    log,
+    / exec -T --user nobody postgres psql [^\n]* -U game_viewer -d game -c [\s\S]*statements\.pg_stat_statements/,
+  );
+});
+
 test('DEV-13 DEV-42 web admits only its role after authenticated API readiness and starts Next directly', async () => {
   const launcher = await createLauncher();
   await launcher.serveApi();

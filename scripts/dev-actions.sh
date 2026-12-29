@@ -497,6 +497,12 @@ data_query() {
   compose exec -T --user nobody postgres psql -X -v ON_ERROR_STOP=1 -P pager=off -U game_viewer -d game -c "$1"
 }
 
+# Renewing the login also adds what the list needs, so a database from before gets it here.
+data_statements() {
+  data_renew_login
+  data_query "$(cat "$ROOT/infra/development/statements.sql")"
+}
+
 data_connect() {
   data_renew_login
   printf '%s\n' "host      127.0.0.1" "port      $POSTGRES_PORT" "database  game" "user      game_viewer" \
@@ -508,7 +514,7 @@ data_map() {
   data_renew_login
   # tbls takes its whole configuration on stdin, and prints its errors where its answer goes.
   tables="$(printf '%s\n' "dsn: postgres://game_viewer:$(data_password)@127.0.0.1:5432/game?sslmode=disable" \
-    "exclude: ['drizzle.*', 'usage_archive.*']" \
+    "exclude: ['drizzle.*', 'usage_archive.*', 'statements.*']" \
     | dk run --rm -i --network "container:$COMPOSE_PROJECT_NAME-postgres-1" --memory 256m "$TBLS_IMAGE" \
       out -c /dev/stdin -t json)" || refuse "the tables could not be read: ${tables:0:300}"
   exec node "$ROOT/infra/development/data-map.ts" "$1" <<<"$tables"
@@ -653,7 +659,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | stripe-forward | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect> | up | stop-all | status | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | stripe-forward | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect|statements> | up | stop-all | status | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
 
 check_play_services() {
   local service state
@@ -885,12 +891,12 @@ case "$action" in
       *) refuse "usage: dev.sh admin <setup <email>|disable>" ;;
     esac ;;
   data)
-    usage='usage: dev.sh data <query <statement>|map [port]|connect>'
+    usage='usage: dev.sh data <query <statement>|map [port]|connect|statements>'
     sub="${1:-}"
     [ "$#" -gt 0 ] && shift
     case "$sub" in
       query) [ "$#" -eq 1 ] || refuse "$usage" ;;
-      connect) [ "$#" -eq 0 ] || refuse "$usage" ;;
+      connect|statements) [ "$#" -eq 0 ] || refuse "$usage" ;;
       map) [ "$#" -le 1 ] && [[ "${1:-8791}" =~ ^[1-9][0-9]{3,4}$ ]] || refuse "$usage" ;;
       *) refuse "$usage" ;;
     esac
@@ -899,6 +905,7 @@ case "$action" in
     case "$sub" in
       query) data_query "$1" ;;
       connect) data_connect ;;
+      statements) data_statements ;;
       map) data_map "${1:-8791}" ;;
     esac ;;
   check-db)

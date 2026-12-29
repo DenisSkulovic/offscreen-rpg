@@ -75,7 +75,12 @@ const COPIED = [
   'scripts/dev-actions.sh',
   'compose.phoenix.yaml',
   ...[
-    ...['package.json', 'scripted-route.json', 'data-viewer.sql'],
+    ...[
+      'package.json',
+      'scripted-route.json',
+      'data-viewer.sql',
+      'statements.sql',
+    ],
     ...['admin-setup.ts', 'admin-setup-database.ts', 'compose-members.ts'],
     ...['config.ts', 'docker-engine.ts', 'docker-identity.ts', 'errors.ts'],
     ...['host-identity.ts', 'host-readiness.ts', 'object-storage-bucket.ts'],
