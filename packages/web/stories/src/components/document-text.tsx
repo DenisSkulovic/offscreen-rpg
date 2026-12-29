@@ -2,7 +2,8 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { catchError } from 'next/error';
-import { useRef } from 'react';
+// eslint-disable-next-line offscreen-web/feature-syntax -- measured as slow: a long text takes seconds to parse (DrawnText)
+import { memo, type MouseEvent, useRef } from 'react';
 import {
   DefectNotice,
   FirstRead,
@@ -15,6 +16,7 @@ import { DocumentViewer } from '@offscreen/document-viewer';
 import { collectionDocumentOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
 import type { EditionRef } from '../start.types';
+import { GoneNotice } from './gone-notice';
 
 interface DocumentTextProps {
   ownerTag: string;
@@ -33,7 +35,7 @@ export function DocumentText({
     collectionDocumentOptions(ownerTag, collection, document),
   );
   if (isNotAvailable(parts.error)) {
-    return <p role="status">This document is no longer available.</p>;
+    return <GoneNotice text="This document is no longer available." />;
   }
   if (!parts.data) {
     return (
@@ -53,18 +55,16 @@ export function DocumentText({
   return (
     <>
       {/* Takes the focus when the last part takes its button away, without scrolling back up. */}
-      <div ref={textRef} tabIndex={-1}>
+      <div
+        ref={textRef}
+        tabIndex={-1}
+        onClickCapture={stayOnPage}
+        onAuxClickCapture={stayOnPage}
+      >
         <TextBoundary>
-          <DocumentViewer
-            label="Document"
-            headingLevel={3}
-            body={text}
-            mode={
-              document.mediaType.startsWith('text/markdown')
-                ? 'markdown'
-                : 'text'
-            }
-            state={text === '' ? 'empty' : 'ready'}
+          <DrawnText
+            text={text}
+            isMarkdown={document.mediaType.startsWith('text/markdown')}
           />
         </TextBoundary>
       </div>
@@ -76,6 +76,48 @@ export function DocumentText({
       />
     </>
   );
+}
+
+/**
+ * Drawn once for each text: parsing one of 512 KiB takes seconds, and the states of the next part
+ * would each parse it again.
+ */
+const DrawnText = memo(function DrawnText({
+  text,
+  isMarkdown,
+}: {
+  text: string;
+  isMarkdown: boolean;
+}) {
+  return (
+    <DocumentViewer
+      label="Document"
+      headingLevel={3}
+      body={text}
+      mode={isMarkdown ? 'markdown' : 'text'}
+      state={text === '' ? 'empty' : 'ready'}
+    />
+  );
+});
+
+/** A link to a heading of the text goes there, and puts none of its words in the address (STW-132). */
+function stayOnPage(event: MouseEvent<HTMLElement>) {
+  const link =
+    event.target instanceof Element
+      ? event.target.closest('a[href^="#"]')
+      : null;
+  if (link) {
+    event.preventDefault();
+    const id = link.getAttribute('href')?.slice(1);
+    // A heading's identifier holds no quote: the viewer makes it of letters, digits and hyphens.
+    const heading = event.currentTarget.querySelector<HTMLElement>(
+      `[id="${String(id)}"]`,
+    );
+    if (event.type === 'click' && heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  }
 }
 
 /** Keeps a defect in showing a text inside the window (STW-131). */

@@ -152,14 +152,14 @@ const previewRead = (
   path: string,
   query: z.ZodType,
   answer: z.ZodType<Record<string, unknown>>,
-  respond: (request: Request) => object | Response,
+  respond: (request: Request) => object | Promise<object>,
 ) =>
-  http.get(path, ({ request }) => {
+  http.get(path, async ({ request }) => {
     const given = Object.fromEntries(new URL(request.url).searchParams);
     if (!query.safeParse(given).success) {
       return refusal(400, 'invalid_request');
     }
-    const body = respond(request);
+    const body = await respond(request);
     return body instanceof Response
       ? body
       : HttpResponse.json(answer.parse(body));
@@ -184,7 +184,9 @@ export const documentPage = (items: object[], nextCursor?: string) => ({
 });
 
 /** A range of one document: `start` is where the reader asked to go on. */
-export const documentAnswer = (respond: (start: number) => object | Response) =>
+export const documentAnswer = (
+  respond: (start: number) => object | Promise<object>,
+) =>
   previewRead(
     '*/api/collections/:collectionId/editions/:edition/documents/:documentId',
     documentRangeQuerySchema,

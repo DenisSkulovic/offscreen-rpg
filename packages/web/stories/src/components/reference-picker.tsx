@@ -70,6 +70,7 @@ function CollectionChoices(props: ReferencePickerProps) {
     <div className="flex min-h-0 flex-col">
       <div
         ref={listRef}
+        tabIndex={-1}
         hidden={opened !== undefined}
         className="space-y-4 overflow-y-auto"
       >

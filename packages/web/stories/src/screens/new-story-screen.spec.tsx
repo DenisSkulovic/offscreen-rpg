@@ -36,6 +36,8 @@ import { server } from '../../test/server';
 import { HomeScreen } from './home-screen';
 import { LaunchStatusScreen } from './launch-status-screen';
 import { NewStoryScreen } from './new-story-screen';
+// Loaded before the cases, so that none of them waits for its transform.
+import '../components/document-text';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));

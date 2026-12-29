@@ -1,6 +1,7 @@
 'use client';
 
 import { useInfiniteQuery } from '@tanstack/react-query';
+import dynamic from 'next/dynamic';
 import { type RefObject, useRef } from 'react';
 import {
   Button,
@@ -14,7 +15,19 @@ import { useWayBack } from '../hooks/use-way-back';
 import { collectionDocumentsOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
 import type { EditionRef, ListedCollection } from '../start.types';
-import { DocumentText } from './document-text';
+import { GoneNotice } from './gone-notice';
+
+/** Only who reads a document loads what draws one: the Markdown code is heavy (WEB-71). */
+const DocumentText = dynamic(
+  async () => (await import('./document-text')).DocumentText,
+  {
+    loading: () => (
+      <Loading label="Loading the document">
+        <Skeleton className="h-40" />
+      </Loading>
+    ),
+  },
+);
 
 interface CollectionContentsProps {
   ownerTag: string;
@@ -38,7 +51,11 @@ export function CollectionContents({
         <Button variant="ghost" className="self-start" onClick={onBack}>
           Back to collections
         </Button>
-        <div ref={listRef} className="space-y-2 overflow-y-auto p-1">
+        <div
+          ref={listRef}
+          tabIndex={-1}
+          className="space-y-2 overflow-y-auto p-1"
+        >
           <Heading text={collection.title} />
           <DocumentRows
             ownerTag={ownerTag}
@@ -98,7 +115,7 @@ function DocumentRows({
     collectionDocumentsOptions(ownerTag, collection),
   );
   if (isNotAvailable(pages.error)) {
-    return <p role="status">This collection is no longer available.</p>;
+    return <GoneNotice text="This collection is no longer available." />;
   }
   if (!pages.data) {
     return (

@@ -3,18 +3,24 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { useWayBack } from './use-way-back';
 
-function List() {
+function List({ entry = 'Entry' }: { entry?: string }) {
   const { opened, listRef, open, back } = useWayBack<string>();
   return (
     <>
-      <div ref={listRef} data-testid="list" hidden={opened !== undefined}>
+      <div
+        ref={listRef}
+        data-testid="list"
+        tabIndex={-1}
+        hidden={opened !== undefined}
+      >
         <button
+          key={entry}
           type="button"
           onClick={(event) => {
             open('a', event.currentTarget);
           }}
         >
-          Entry
+          {entry}
         </button>
       </div>
       {opened !== undefined && (
@@ -37,5 +43,13 @@ describe('useWayBack', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(list.scrollTop).toBe(120);
     expect(screen.getByRole('button', { name: 'Entry' })).toHaveFocus();
+  });
+
+  it('STW-130 with the entry gone meanwhile, the list itself takes the focus', async () => {
+    const view = render(<List />);
+    await userEvent.click(screen.getByRole('button', { name: 'Entry' }));
+    view.rerender(<List entry="Another" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('list')).toHaveFocus();
   });
 });

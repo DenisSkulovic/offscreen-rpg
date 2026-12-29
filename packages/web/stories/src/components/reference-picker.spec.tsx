@@ -17,6 +17,8 @@ import { closed, renderScoped } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import type { ChosenReference } from '../start.types';
 import { ReferencePicker } from './reference-picker';
+// Loaded before the cases, so that none of them waits for its transform.
+import './document-text';
 
 /** The form's part: it holds what is attached. */
 const onChange = vi.fn();
@@ -127,6 +129,7 @@ describe('Looking inside a collection', () => {
     );
     await lookInside();
     await press('Page 2');
+    expect(await screen.findByText('Text.')).toBeVisible();
     await press('Back to documents');
     expect(button('Page 2')).toHaveFocus();
     expect(screen.queryByText('Text.')).not.toBeInTheDocument();

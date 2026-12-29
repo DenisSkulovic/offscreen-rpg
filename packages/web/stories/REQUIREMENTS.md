@@ -155,7 +155,7 @@ Presets, Storytellers and collections are each chosen in a window over the form.
 - **STW-131** A document that a participant looks into is shown by [document-viewer](../document-viewer/REQUIREMENTS.md), as Markdown where its media type says so and as plain text otherwise.
   One that cannot be shown says so in its place.
   Without the last, one bad text would take the whole form with it. (for STW-P4, STW-P10)
-- **STW-132** What is read of a collection is held only while the window shows it: none of it is written to the tab's storage or put in a log or report, and no text is put in an address.
+- **STW-132** What is read of a collection is held only while the window shows it: it is written to no tab storage, log or report, and no text is put in an address, not even by a link within a document.
   Without it, a private text could stay where the next person finds it. (for STW-P9)
 
 ### Sending the start
@@ -327,9 +327,9 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 The limits of a Story Prompt and of the number of references are those of [Stories](../../domain/stories/REQUIREMENTS.md), and that of a storyteller prompt is [Storyteller's](../../domain/storyteller/REQUIREMENTS.md).
 
-| Policy value                         | Value                                                                             | Serves |
-| ------------------------------------ | --------------------------------------------------------------------------------- | ------ |
-| `START_POLL_MS`, `START_POLL_MAX_MS` | After the n-th answer 0.5 s × 2ⁿ, at most 15 s, in [`queries.ts`](src/queries.ts) | STW-26 |
+| Policy value                         | Value                                                                                   | Serves |
+| ------------------------------------ | --------------------------------------------------------------------------------------- | ------ |
+| `START_POLL_MS`, `START_POLL_MAX_MS` | After the n-th answer 0.5 s × 2ⁿ, at most 15 s, in [`start-poll.ts`](src/start-poll.ts) | STW-26 |
 
 These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20):
 

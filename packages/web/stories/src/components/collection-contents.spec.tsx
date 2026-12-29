@@ -15,6 +15,8 @@ import {
 import { renderScoped } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { CollectionContents } from './collection-contents';
+// Loaded before the cases, so that none of them waits for its transform.
+import './document-text';
 
 const button = (name: string) => screen.getByRole('button', { name });
 const lore = `/api/collections/${id(11)}/editions/1/documents`;
@@ -102,7 +104,7 @@ describe('CollectionContents', () => {
     await press('More documents');
     expect(
       await screen.findByText('This collection is no longer available.'),
-    ).toBeVisible();
+    ).toHaveFocus();
   });
 
   it('STW-68 a document that is gone says so', async () => {

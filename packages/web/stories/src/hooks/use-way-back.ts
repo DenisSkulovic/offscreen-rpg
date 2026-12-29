@@ -6,14 +6,18 @@ import { useLayoutEffect, useRef, useState } from 'react';
  */
 export function useWayBack<Item>() {
   const [opened, setOpened] = useState<Item>();
-  /** The scrolling region of the list, which stays mounted and hidden meanwhile. */
+  /** The list's scrolling region, mounted and hidden meanwhile; it must be able to take the focus. */
   const listRef = useRef<HTMLDivElement>(null);
   const leftRef = useRef<{ entry: HTMLElement; top: number }>(null);
   // The list must be shown again before it can be scrolled or take the focus.
   useLayoutEffect(() => {
     if (opened === undefined && listRef.current && leftRef.current) {
-      listRef.current.scrollTop = leftRef.current.top;
-      leftRef.current.entry.focus({ preventScroll: true });
+      const { entry, top } = leftRef.current;
+      listRef.current.scrollTop = top;
+      // The list may have been read again meanwhile, without the entry.
+      (entry.isConnected ? entry : listRef.current).focus({
+        preventScroll: true,
+      });
     }
   }, [opened]);
   return {
