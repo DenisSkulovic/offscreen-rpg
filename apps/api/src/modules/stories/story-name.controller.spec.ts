@@ -14,7 +14,13 @@ import { StoryNameController } from './story-name.controller.js';
 
 const STORY = '11111111-1111-4111-8111-111111111111';
 const request = stub<AuthenticatedRequest>({
-  user: { id: 'user-1', name: 'Ada', email: 'ada@example.com', ownerTag: 't' },
+  user: {
+    id: 'user-1',
+    name: 'Ada',
+    email: 'ada@example.com',
+    ownerTag: 't',
+    accountTag: 'a',
+  },
 });
 
 function naming() {
