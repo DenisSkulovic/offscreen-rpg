@@ -85,7 +85,6 @@ function show(canSetAllowance = true) {
   return userEvent.setup();
 }
 
-/** Opens the screen and waits for the figures and, with the grant, the form. */
 /** The reads of the freeze after those made already answer nothing. */
 function holdNextFreezeReads() {
   server.use(
@@ -96,6 +95,7 @@ function holdNextFreezeReads() {
   );
 }
 
+/** Opens the screen and waits for the figures and, with the grant, the form. */
 async function open() {
   const user = show();
   await screen.findByRole('textbox', { name: 'New lifetime limit (USD)' });
