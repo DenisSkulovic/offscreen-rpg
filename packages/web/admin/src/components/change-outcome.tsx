@@ -12,6 +12,8 @@ interface ChangeOutcomeProps<Command> {
   change: ChangeState<Command>;
   /** Names what the frozen command was sent to change. */
   target: (command: Command) => string;
+  /** What a saved change did, where the target and version do not say it. */
+  effect?: ((command: Command) => string) | undefined;
   onRetry: (command: Command) => void;
 }
 
@@ -22,6 +24,7 @@ interface ChangeOutcomeProps<Command> {
 export function ChangeOutcome<Command>({
   change,
   target,
+  effect,
   onRetry,
 }: ChangeOutcomeProps<Command>) {
   const isRetrying = change.status === 'unconfirmed' && change.isRetrying;
@@ -30,10 +33,7 @@ export function ChangeOutcome<Command>({
       <div role="status">
         {(change.status === 'sending' || isRetrying) && <p>Saving…</p>}
         {change.status === 'saved' && (
-          <p tabIndex={-1} ref={focusOnArrival}>
-            {change.receipt.status === 'applied' ? 'Saved' : 'Already saved'} to{' '}
-            {target(change.command)} as version {change.receipt.version}.
-          </p>
+          <Saved change={change} target={target} effect={effect} />
         )}
       </div>
       <div role="alert">
@@ -60,7 +60,7 @@ export function ChangeOutcome<Command>({
             </AlertDescription>
             <Button
               variant="outline"
-              pending={isRetrying}
+              pending={isRetrying || isReading(change)}
               className="mt-2 justify-self-start text-foreground"
               onClick={() => {
                 onRetry(change.command);
@@ -74,6 +74,24 @@ export function ChangeOutcome<Command>({
     </>
   );
 }
+
+type SavedProps<Command> = Pick<
+  ChangeOutcomeProps<Command>,
+  'target' | 'effect'
+> & { change: Extract<ChangeState<Command>, { status: 'saved' }> };
+
+function Saved<Command>({ change, target, effect }: SavedProps<Command>) {
+  return (
+    <p tabIndex={-1} ref={focusOnArrival}>
+      {change.receipt.status === 'applied' ? 'Saved' : 'Already saved'} to{' '}
+      {target(change.command)} as version {change.receipt.version}
+      {effect && `: ${effect(change.command)}`}.
+    </p>
+  );
+}
+
+const isReading = <Command,>(change: ChangeState<Command>) =>
+  change.status === 'unconfirmed' && change.isReading === true;
 
 /** An outcome is drawn when it arrives; focus moves to it there. */
 function focusOnArrival(node: HTMLElement | null) {

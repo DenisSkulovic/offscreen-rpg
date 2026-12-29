@@ -57,6 +57,16 @@ test('AD-17 the account list is asked for the rows after the given user, and no 
   assert.deepEqual(page?.values, ['player', 7]);
 });
 
+test('AD-73 the account freeze read names the user', async () => {
+  const { client } = setup({
+    accounts: [accountRow('player')],
+    accountFreeze: 9,
+  });
+  const read = await client.readAccountFreeze('player');
+  assert.ok(read.kind === 'account');
+  assert.equal(read.freeze?.version, 9);
+});
+
 test('AD-43 the platform freeze read is the platform’s latest', async () => {
   const { client } = setup({ platformFreeze: 3, accountFreeze: 9 });
   assert.equal((await client.readPlatformFreeze())?.version, 3);

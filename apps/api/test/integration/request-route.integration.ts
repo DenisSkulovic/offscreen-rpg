@@ -25,6 +25,7 @@ GET /api/admin/accounts
 GET /api/admin/accounts/:userId
 GET /api/admin/accounts/:userId/usage
 GET /api/admin/accounts/:userId/usage/spending
+GET /api/admin/accounts/:userId/usage/freeze
 GET /api/admin/usage-accounts
 GET /api/admin/freeze
 GET /api/billing

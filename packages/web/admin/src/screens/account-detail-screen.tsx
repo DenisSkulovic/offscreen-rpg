@@ -1,6 +1,10 @@
 'use client';
 
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { Fragment } from 'react';
 import type { AccountUsage } from '@offscreen/admin/schemas';
 import {
@@ -21,7 +25,11 @@ import { ControlLink } from '../components/control-link';
 import { ControlSection } from '../components/control-section';
 import { UsageView } from '../components/usage-view';
 import { useAccountGeneration } from '../hooks/use-account-generation';
-import { accountUsageOptions } from '../queries';
+import {
+  accountFreezeOptions,
+  accountMoneyKey,
+  accountUsageOptions,
+} from '../queries';
 import { isNotAvailable } from '../refusals';
 
 interface AccountDetailScreenProps {
@@ -33,7 +41,7 @@ interface AccountDetailScreenProps {
   canReadSummary: boolean;
 }
 
-/** One account: who it is, its figures, and the changes the grants allow. */
+/** One account: who it is, whether it is stopped, its figures, and the changes the grants allow. */
 export function AccountDetailScreen({
   ownerTag,
   targetUserId,
@@ -58,6 +66,11 @@ export function AccountDetailScreen({
         targetUserId={targetUserId}
         granted={canReadSummary}
       />
+      <AccountFreeze
+        ownerTag={ownerTag}
+        targetUserId={targetUserId}
+        changeable={canSetAllowance}
+      />
       <AccountFigures
         ownerTag={ownerTag}
         targetUserId={targetUserId}
@@ -73,13 +86,20 @@ function AccountFigures(props: FiguresProps) {
   const usage = useQuery(
     accountUsageOptions(props.ownerTag, props.targetUserId),
   );
+  // The freeze is read under the same grant; this only looks and never asks (ADW-5).
+  const freeze = useQuery({
+    ...accountFreezeOptions(props.ownerTag, props.targetUserId),
+    enabled: false,
+  });
+  const client = useQueryClient();
   return (
     <ControlSection title="Usage" level={2}>
       <Button
         variant="outline"
         pending={usage.isFetching}
         onClick={() => {
-          usage.refetch().catch(() => undefined);
+          const queryKey = accountMoneyKey(props.ownerTag, props.targetUserId);
+          client.refetchQueries({ queryKey }).catch(() => undefined);
         }}
       >
         Refresh figures
@@ -87,7 +107,11 @@ function AccountFigures(props: FiguresProps) {
       <p role="status" className="text-sm text-muted-foreground">
         {usage.isFetching && usage.data ? 'Reading the figures again…' : ''}
       </p>
-      <Figures {...props} usage={usage} />
+      {isNotAvailable(freeze.error) ? (
+        <p>Usage is not available for this account.</p>
+      ) : (
+        <Figures {...props} usage={usage} />
+      )}
     </ControlSection>
   );
 }
@@ -128,7 +152,6 @@ function Figures({
         />
         {/* One account's change state: another account, or none where there was one, starts empty. */}
         <Fragment key={generation}>
-          <AccountFreeze {...parts} changeable={canSetAllowance} />
           {canSetAllowance && <AllowanceForm {...parts} />}
         </Fragment>
       </>
