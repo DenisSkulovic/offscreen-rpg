@@ -42,6 +42,7 @@ test('API-80 the document holds every route of every controller and the authenti
     'get /healthz/ready',
     'get /api/me',
     'post /api/stories',
+    'put /api/stories/{storyId}/name',
     'post /api/stories/{storyId}/prompt',
     'get /api/stories/{storyId}/prompts',
     'post /api/billing/webhook',

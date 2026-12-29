@@ -25,8 +25,8 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
   For: [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials), [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
 - **DEV-P6** **A change to the API or to Web is seen at once.** While they run, an edit reaches them without a restart by hand, and a mistake in the code leaves the last good version running. The Worker, which may be in the middle of long work, takes an edit only when the developer restarts `pnpm dev`.
   For: [a safe edit loop](../../docs/system/engineering-environment.md#local-environments).
-- **DEV-P7** **Anybody may look at the data, and nobody can break it that way.** A developer who knows no SQL sees a map of the tables or browses them, and a coding agent asks one question at a time. All rows can be seen, private texts included, except those that would let somebody sign in as another person.
-  For: [see the database](../../docs/guides/database.md), [what is true now](../../.agents/rules/runtime-evidence.md#which-source-answers-which-question), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
+- **DEV-P7** **Anybody may look at the data, and nobody can break it that way.** A developer who knows no SQL sees a map of the tables or browses them, and a coding agent asks one question at a time. All rows can be seen, private texts included, except those that would let somebody sign in as another person. One command names the statements that cost the database the most.
+  For: [see the database](../../docs/guides/database.md), [what is true now](../../.agents/rules/runtime-evidence.md#which-source-answers-which-question), [the database at the design load](../../docs/system/performance-and-capacity.md#design-load), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
 - **DEV-P8** **A story can be played without a model and without money.** A scripted writer answers in the model's place and pays no heed to what was written to it. All else on the way is the real thing.
   For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-120, SP-121), [automated checks are provider-free](../../docs/system/engineering-environment.md#invariants), [write stories locally](../../docs/guides/story-play.md#scripted-story-writing).
 - **DEV-P9** **Real money is spent only up to the amount the developer names.** One command gives an account that amount, and never lifts a freeze. That spending stops there is kept by Usage.
@@ -50,7 +50,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `temporal`, `objects`, `observability` and `phoenix` | command   | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59                                   |
 | `pnpm dev`                                                                                                                             | command   | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45                                                |
 | `bash scripts/dev.sh host-identity`                                                                                                    | command   | DEV-65                                                                                |
-| `pnpm dev:data query`, `map`, `connect`                                                                                                | command   | DEV-22 to DEV-25, DEV-38                                                              |
+| `pnpm dev:data query`, `map`, `connect`, `statements`                                                                                  | command   | DEV-22 to DEV-25, DEV-38, DEV-68 to DEV-70                                            |
 | `pnpm dev:play prepare`, `provision-scripted`, `provision-live`                                                                        | command   | DEV-11, DEV-18, DEV-21                                                                |
 | `pnpm dev:admin setup`, `disable`                                                                                                      | command   | DEV-20, DEV-42                                                                        |
 | `script`, in `./scripted-model`                                                                                                        | function  | DEV-16, DEV-17, DEV-47, DEV-48, DEV-67                                                |
@@ -131,7 +131,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Without it, a statement could work here that the release refuses. (for DEV-P5, DEV-P11)
 - **DEV-66** The database server writes to its log no line about a refused statement, as the release's does ([PG-18](../kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior)).
   Without it, private text that the database refuses would be in the log. (for DEV-P11)
-- **DEV-10** Only `pnpm dev:migrate` changes the structure of the database ([schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes)). (inspection)
+- **DEV-10** Only `pnpm dev:migrate` changes the structure of the application's data ([schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes)). (inspection)
   Without it, starting an unfinished branch could change the data for good. (for DEV-P2)
 
 ### Looking at the data
@@ -144,6 +144,12 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   It serves them on `127.0.0.1` until stopped, and names a table that belongs to no area. (for DEV-P7)
 - **DEV-25** `pnpm dev:data connect` renews the login and prints what a database client needs: host, port, database, login, and the file that holds the password, never the password.
   `query` and `map` create the login where it is absent. (for DEV-P5, DEV-P7)
+- **DEV-68** `pnpm dev:data statements` lists the statements on this checkout's database that took the most time in all, each with its count, mean time, rows and login.
+  It first renews the login and adds, where absent, what the list needs, so a database from before has it after `pnpm dev:up`. (for DEV-P7)
+- **DEV-69** The server keeps these counts with [`pg_stat_statements`](https://www.postgresql.org/docs/18/pgstatstatements.html), of `SELECT`, `INSERT`, `UPDATE`, `DELETE` and `MERGE` only.
+  A statement's text is kept as it was sent, its constants replaced by numbers where PostgreSQL can, so no value sent as a parameter is in it.
+  Without it, a password or the text of a story could be read there. (for DEV-P5, DEV-P7)
+- **DEV-70** Of the logins, only `game_viewer` and the bootstrap one can read these counts: the login of the applications cannot. (for DEV-P5)
 
 ### Object storage and cache
 
@@ -281,9 +287,9 @@ None: what the forwarder of DEV-29 cannot deliver is listed under [Not required]
 
 | Concern                   | Answer                                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | DEV-6, DEV-8, DEV-9, DEV-23, DEV-42; whoever uses this computer as the developer may run every command.               |
+| Authorization             | DEV-6, DEV-8, DEV-9, DEV-23, DEV-42, DEV-70; whoever uses this computer as the developer may run every command.       |
 | Untrusted input           | DEV-18, DEV-35, DEV-55                                                                                                |
-| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-40, DEV-42; the texts here are the developer's own, never another person's.               |
+| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-69, DEV-40, DEV-42; the texts here are the developer's own, never another person's.       |
 | Concurrent calls          | DEV-5, DEV-7; two starts of one service meet in Docker Compose.                                                       |
 | Repetition and retry      | DEV-7, DEV-18, DEV-20, DEV-21, DEV-26                                                                                 |
 | A dependency fails        | DEV-3, DEV-12, DEV-26, DEV-52                                                                                         |

@@ -4,6 +4,7 @@ import type {
   DocumentCollectionServices,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
+import { UNTITLED_STORY_TITLE } from '../schemas/stories.types.js';
 import type { ConfigurationService } from '../configuration/configuration.service.js';
 import {
   deriveManagedCollectionOperationId,
@@ -13,6 +14,7 @@ import {
 import type { RequestReceiptService } from '../receipts/request-receipt.service.js';
 import { issuesOf } from '../story/invalid-input.mapper.js';
 import { actorSchema, createStorySchema } from '../story/operation.schema.js';
+import { promptTitle } from '../story/story-title.rules.js';
 import { StoryCreationRefused } from '../story/story.errors.js';
 import { toStoryScope } from '../story/story-scope.rules.js';
 import type { StoryRepository } from '../story/story.repository.js';
@@ -108,9 +110,10 @@ export class StoryCreationService {
     if (!parsed.success) {
       return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
     }
-    const { operationId, title, profile, direction, references } = parsed.data;
+    const { operationId, profile, direction, references } = parsed.data;
     const digest = requestDigest('create-story', actor, {
-      title,
+      // Not a field of the request: every record holds this title, so it stays (STY-53).
+      title: UNTITLED_STORY_TITLE,
       profile,
       direction,
       references,
@@ -176,7 +179,7 @@ export class StoryCreationService {
   ): Promise<void> {
     await this.stories.insert(
       tx,
-      { id: storyId, title: input.title, libraryId },
+      { id: storyId, title: promptTitle(input.direction), libraryId },
       actor.userId,
     );
     await this.configurations.writeFirst(tx, actor, {
@@ -197,7 +200,8 @@ export class StoryCreationService {
           actor,
           input.operationId,
         ),
-        title: input.title,
+        // No screen shows the Library's title; the story's own can change.
+        title: UNTITLED_STORY_TITLE,
       },
     );
   }

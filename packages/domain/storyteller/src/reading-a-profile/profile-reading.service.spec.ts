@@ -317,7 +317,7 @@ test('STL-9 a selectable entry carries the instructions of its head revision', a
   const { db } = scriptedDatabase([
     {
       statement: 'from "storyteller_profile"',
-      values: ['alice', 'builtin', 'OWNER', false],
+      values: [false, false, 1, 'alice', 'OWNER'],
       times: 2,
       answer: [row, row],
     },

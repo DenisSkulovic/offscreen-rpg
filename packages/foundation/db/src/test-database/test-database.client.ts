@@ -3,6 +3,8 @@ import { Client } from 'pg';
 import { readDatabaseConfig } from '../connection/database-config.rules.js';
 import type { Database, Db } from '../connection/database.client.js';
 import { createDatabase } from '../connection/database.module.js';
+import { PLAN_SETTINGS, toQueryPlan } from './query-plan.rules.js';
+import type { QueryPlan } from './query-plan.rules.js';
 import type { TestServerClient } from './test-server.client.js';
 import type { LoginUrls, TestLogin } from './test-server.rules.js';
 
@@ -94,6 +96,42 @@ export class TestDatabaseClient {
         );
       }
       await pause(LOOK_EVERY_MS);
+    }
+  }
+
+  /**
+   * Runs `run` with a runtime client like `db` and returns, with its result, PostgreSQL's own plan
+   * of each statement as it really ran: nothing is run a second time.
+   */
+  async planQueries<R>(
+    run: (db: Db) => Promise<R>,
+  ): Promise<{ readonly result: R; readonly plans: readonly QueryPlan[] }> {
+    const { db } = this.openDatabase('runtime');
+    const notices: string[] = [];
+    db.$client.on('connect', (client) => {
+      client.on('notice', ({ message }) => {
+        notices.push(message ?? '');
+      });
+    });
+
+    // Only a superuser may load `auto_explain`, and a session takes the settings when it begins.
+    const settings = Object.entries(PLAN_SETTINGS);
+    const alter = `ALTER DATABASE ${this.name}`;
+    await this.admin.query(
+      settings
+        .map(([name, value]) => `${alter} SET ${name} = '${value}'`)
+        .join(';'),
+    );
+    try {
+      const result = await run(db);
+      return {
+        result,
+        plans: notices.flatMap((notice) => toQueryPlan(notice) ?? []),
+      };
+    } finally {
+      await this.admin.query(
+        settings.map(([name]) => `${alter} RESET ${name}`).join(';'),
+      );
     }
   }
 

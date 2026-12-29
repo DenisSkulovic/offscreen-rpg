@@ -130,6 +130,63 @@ test('STL-64 profiles made at the same instant are paged once each, without thos
   assert.deepEqual(pages, [[a, b], [c]]);
 });
 
+/** The pages of the selectable list, by their profile ids. */
+async function selectablePages(actorId: string, limit: number) {
+  const pages: string[][] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await world.services.reading.listSelectable(
+      world.db,
+      actorId,
+      {
+        limit,
+        ...(cursor === undefined ? {} : { cursor }),
+      },
+    );
+    assert.ok('items' in page);
+    pages.push(page.items.map((item) => item.profileId));
+    cursor = page.nextCursor;
+  } while (cursor !== undefined && pages.length < 10);
+  return pages;
+}
+
+test('STL-9 STL-40 STL-64 built-in and own profiles are offered in one order, and no profile of another appears or shifts a page', async () => {
+  const offered: { profileId: string }[] = [];
+  offered.push(await world.newProfile('owner'));
+  const secret = await world.newProfile('other');
+  offered.push(await world.publish(builtin('novelist')));
+  const shared = await world.newProfile('other');
+  await world.share('other', shared, 'owner', 'EDITOR');
+  offered.push(await world.newProfile('owner'));
+  const open = await world.newProfile('other');
+  await world.makePublic('other', open);
+  offered.push(await world.publish(builtin('observer')));
+  await world.archive('owner', await world.newProfile('owner'));
+  offered.push(await world.newProfile('owner'));
+
+  const ids = offered.map((pin) => pin.profileId);
+  assert.deepEqual(await selectablePages('owner', 2), [
+    ids.slice(0, 2),
+    ids.slice(2, 4),
+    ids.slice(4),
+  ]);
+  assert.equal(
+    (await selectablePages('owner', 50)).flat().includes(secret.profileId),
+    false,
+  );
+
+  // Of one instant, the id alone decides, also across built-ins and own ones.
+  await world.database.admin.query(
+    `update storyteller_profile set created_at = '2026-12-09 10:00:00.123456+00'`,
+  );
+  const sorted = [...ids].sort();
+  assert.deepEqual(await selectablePages('owner', 2), [
+    sorted.slice(0, 2),
+    sorted.slice(2, 4),
+    sorted.slice(4),
+  ]);
+});
+
 test('STL-19 the default is the newest revision of the novelist', async () => {
   await world.publish(builtin('observer'));
   await world.publish(builtin('novelist'));
