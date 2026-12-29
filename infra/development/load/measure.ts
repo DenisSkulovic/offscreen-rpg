@@ -5,15 +5,17 @@ import process from 'node:process';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import { Client } from 'pg';
+import type { ClientBase, QueryConfig } from 'pg';
 import { refuseForeignServer } from './guard.ts';
 import { readRecorded } from './recorded.ts';
 import type { Recorded } from './recorded.ts';
-import { toTable } from './report.ts';
+import { shorten, toTable } from './report.ts';
 import type { Measured } from './report.ts';
 import { Values } from './values.ts';
 import type { Bound } from './values.ts';
 
 const RUNS = 5;
+const LIMIT_MS = 30_000;
 
 interface Timed extends Bound {
   readonly text: string;
@@ -37,17 +39,24 @@ async function measure(log: string): Promise<void> {
       'SELECT pg_size_pretty(pg_database_size(current_database())) AS size',
     );
     console.error(`dev: planning ${String(statements.length)} statements`);
-    const failures = new Map<string, number>();
-    const measured = await planAll(
-      database,
-      await timeAll(database, statements, failures),
-    );
+    /** Each statement that could not run, with the reason. */
+    const failures: string[] = [];
+    const timed = await timeAll(database, statements, failures);
+    const measured = await planAll(database, timed, failures);
     console.log(toTable(measured));
     console.log(
       `\n${String(statements.length)} shapes of statement recorded, ${String(measured.length)} planned, database ${size.rows[0]?.size ?? '?'}.`,
     );
-    for (const [reason, count] of failures) {
-      console.log(`Not planned, ${String(count)}: ${reason}`);
+    const empty = timed.filter((one) => one.rows === 0 && one.unproven);
+    console.log(
+      `\nNo rows, with a value that is not from the load data, so the figures say little: ${String(empty.length)}.`,
+    );
+    for (const { text } of empty) {
+      console.log(`- ${shorten(text)}`);
+    }
+    console.log(`\nNot planned: ${String(failures.length)}.`);
+    for (const failure of failures) {
+      console.log(`- ${failure}`);
     }
   } finally {
     await database.close();
@@ -70,11 +79,31 @@ async function refuseOtherServers(): Promise<void> {
   }
 }
 
+/** Runs `run` in a transaction of its own that is undone, with a limit on each statement. */
+async function rolledBack<R>(
+  client: ClientBase,
+  run: () => Promise<R>,
+): Promise<R> {
+  await client.query(
+    `BEGIN; SET LOCAL statement_timeout = ${String(LIMIT_MS)}`,
+  );
+  try {
+    return await run();
+  } finally {
+    await client.query('ROLLBACK');
+  }
+}
+
+function toFailure(text: string, error: unknown): string {
+  const reason = error instanceof Error ? error.message : 'unknown';
+  return `${reason}: ${shorten(text)}`;
+}
+
 /** Binds each statement and times it as the application's login, undoing what it writes. */
 async function timeAll(
   database: TestDatabase,
   statements: readonly Recorded[],
-  failures: Map<string, number>,
+  failures: string[],
 ): Promise<readonly Timed[]> {
   const values = await Values.read(database.admin);
   const client = await database.openClient('runtime');
@@ -85,19 +114,17 @@ async function timeAll(
       const times: number[] = [];
       let rows = 0;
       for (let run = 0; run < RUNS; run += 1) {
-        await client.query('BEGIN; SET LOCAL statement_timeout = 30000');
-        const start = performance.now();
-        const answer = await client.query(statement.text, [...bound.values]);
-        times.push(performance.now() - start);
-        rows = answer.rowCount ?? 0;
-        await client.query('ROLLBACK');
+        await rolledBack(client, async () => {
+          const start = performance.now();
+          const answer = await client.query(statement.text, [...bound.values]);
+          times.push(performance.now() - start);
+          rows = answer.rowCount ?? 0;
+        });
       }
       const ms = times.toSorted((a, b) => a - b)[Math.floor(RUNS / 2)] ?? 0;
       timed.push({ ...bound, text: statement.text, ms, rows });
     } catch (error) {
-      await client.query('ROLLBACK');
-      const reason = error instanceof Error ? error.message : String(error);
-      failures.set(reason, (failures.get(reason) ?? 0) + 1);
+      failures.push(toFailure(statement.text, error));
     }
   }
   return timed;
@@ -107,14 +134,23 @@ async function timeAll(
 async function planAll(
   database: TestDatabase,
   timed: readonly Timed[],
+  failures: string[],
 ): Promise<readonly Measured[]> {
   const { plans } = await database.planQueries(async (db) => {
     const client = await db.$client.connect();
     try {
       for (const { text, values } of timed) {
-        await client.query('BEGIN; SET LOCAL statement_timeout = 30000');
-        await client.query(text, [...values]);
-        await client.query('ROLLBACK');
+        // The pool's own deadline is shorter than the limit here; its typings omit this one.
+        const query: QueryConfig & { readonly query_timeout: number } = {
+          text,
+          values: [...values],
+          query_timeout: LIMIT_MS + 1000,
+        };
+        await rolledBack(client, () => client.query(query)).catch(
+          (error: unknown) => {
+            failures.push(toFailure(text, error));
+          },
+        );
       }
     } finally {
       client.release();

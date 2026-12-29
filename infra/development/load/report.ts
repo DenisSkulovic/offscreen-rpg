@@ -28,18 +28,23 @@ export function toTable(measured: readonly Measured[]): string {
         `${read.table} ${read.index === null ? 'whole' : `by ${read.index}`} (${String(read.rows)})`,
     );
     const how = [...reads, ...(plan.sorts ? ['sorts'] : [])].join(', ');
-    const short = text
-      .replaceAll(/\s+/g, ' ')
-      .trim()
-      .replace(/^select .*? from /i, 'select … from ')
-      .replaceAll('|', String.raw`\|`);
-    return `| ${ms.toFixed(1)} | ${String(rows)} | ${String(plan.pages)} | ${how} | ${source} | \`${short.slice(0, 240)}\` |`;
+    return `| ${ms.toFixed(1)} | ${String(rows)} | ${String(plan.pages)} | ${how} | ${source} | ${shorten(text)} |`;
   });
   return [
     '| ms | rows returned | pages | tables read (rows) | values | statement |',
     '| --- | --- | --- | --- | --- | --- |',
     ...lines,
   ].join('\n');
+}
+
+/** A statement on one line, without what it selects, fit for a cell of the table. */
+export function shorten(text: string): string {
+  const short = text
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+    .replace(/^select .*? from /i, 'select … from ')
+    .replaceAll('|', String.raw`\|`);
+  return `\`${short.slice(0, 240)}\``;
 }
 
 function isSlow({ ms, rows, plan }: Measured): boolean {

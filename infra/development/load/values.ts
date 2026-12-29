@@ -5,13 +5,15 @@ import type { Recorded } from './recorded.ts';
 export interface Bound {
   readonly values: readonly (string | null)[];
   readonly source: 'recorded' | 'load' | 'missing';
+  /** A value was neither found in the load data nor taken from it. */
+  readonly unproven: boolean;
 }
 
 /** `"table"."column" = $1`, `column = $1` and `"column" in ($1, $2`. */
 const COMPARED =
-  /(?:"?(\w+)"?\.)?"?(\w+)"? (?:= |in \((?:\$\d+, )*)\$(\d+)\b/gi;
+  /(?:"?(\w+)"?\.)?"?(\w+)"?(?:\s*=\s*|\s+in\s*\(\s*(?:\$\d+,\s*)*)\$(\d+)\b/gi;
 const NAMED =
-  /\b(?:from|join|update) (?:"(\w+)"\.)?"?(\w+)"?(?: (?:as )?(?!(?:where|set|on|inner|left)\b)"?(\w+)"?)?/gi;
+  /\b(?:from|join|update)\s+(?:"(\w+)"\.)?"?(\w+)"?(?:\s+(?:as\s+)?(?!(?:where|set|on|inner|left)\b)"?(\w+)"?)?/gi;
 
 /**
  * A test's ids name nothing in the load data, and a plan for a value that is not there is not the
@@ -39,6 +41,7 @@ export class Values {
   async bind({ text, values }: Recorded): Promise<Bound> {
     const bound = [...values];
     let source: Bound['source'] = 'recorded';
+    const proven = new Set<number>();
     /** What was already chosen in each table, so that one statement's ids fit together. */
     const chosen = new Map<string, [string, string][]>();
     for (const { table, column, index } of this.listComparisons(text)) {
@@ -46,7 +49,11 @@ export class Values {
       if (value === null || value === undefined) {
         continue;
       }
-      if (await this.exists(table, column, value)) {
+      const exists = await this.exists(table, column, value);
+      if (exists !== false) {
+        if (exists === true) {
+          proven.add(index);
+        }
         continue;
       }
       const before = chosen.get(table) ?? [];
@@ -58,12 +65,16 @@ export class Values {
         continue;
       }
       bound[index] = found;
+      proven.add(index);
       chosen.set(table, [...before, [column, found]]);
       if (source === 'recorded') {
         source = 'load';
       }
     }
-    return { values: bound, source };
+    const unproven = bound.some(
+      (value, index) => value !== null && !proven.has(index),
+    );
+    return { values: bound, source, unproven };
   }
 
   private listComparisons(text: string) {
@@ -91,7 +102,7 @@ export class Values {
     );
   }
 
-  /** A value the column's type does not take stays as it was sent. */
+  /** Unknown for a value that the column's type does not take; it stays as it was sent. */
   private async exists(table: string, column: string, value: string) {
     try {
       const { rowCount } = await this.admin.query(
@@ -100,7 +111,7 @@ export class Values {
       );
       return rowCount !== 0;
     } catch {
-      return true;
+      return undefined;
     }
   }
 

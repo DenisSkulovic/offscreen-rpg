@@ -51,17 +51,17 @@ It lists the 20 statements that took the most time in all since counting began, 
 
 **The design load: which statements are slow with much data.**
 
-This one needs Docker only, no running checkout:
+This one needs Docker and no running checkout. It also needs the Temporal CLI that `scripts/test-services.sh start` downloads once, and says so when it is missing.
 
 ```sh
 pnpm dev:load
 ```
 
-It starts a database of its own, records each statement that the integration tests of the server packages send there, fills a database at the [design load](../system/performance-and-capacity.md#design-load) with invented data and runs each statement on it with bound values (DEV-71, DEV-72). It takes about ten minutes, up to 4 GB of memory and about 10 GB of disk, and removes all of it at the end.
+It starts a database of its own, records each statement that the integration tests of the server packages send there, fills a database at the [design load](../system/performance-and-capacity.md#design-load) with invented data and runs each statement on it with bound values (DEV-71, DEV-72). It takes about ten minutes, about 10 GB of disk, 4 GB of memory for its container and as much again for the tests, a limit it can set only where `systemd-run` works, and removes all of it at the end.
 
 The table holds the statements that take 5 ms or more, touch 1,000 pages or more, read a table of 1,000 rows or more without an index, or read at least 1,000 rows and ten times what they return. The column `values` says `recorded` where the values are as a test sent them, `load` where an id that names nothing in the invented data was replaced by the commonest one, such as the account with 5,000 stories, and `missing` where none was found, so that row says little. The limits are the largest a test asked for.
 
-A few rows of the table are the tests' own questions, not the application's. Statements refused to the application's login, which tests send on purpose, are counted as not planned. Not seen are statements that no such test sends, those of `apps/`, and plain inserts. One connection runs one statement at a time, so nothing is said about many people at once.
+Under the table it names each statement that returned no rows with a value that is not from the invented data, whose figures therefore say little, and each that it could not run, with the reason. A few rows of the table are the tests' own questions, not the application's. Statements refused to the application's login, which tests send on purpose, are counted as not planned. Not seen are statements that no such test sends, those of `apps/`, and plain inserts. One connection runs one statement at a time, so nothing is said about many people at once.
 
 **The terminal: one question, one answer.** Coding agents use this one.
 
