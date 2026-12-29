@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ParticipantHeader } from '@/src/navigation/participant-header';
 import { SkipLink } from '@/src/navigation/skip-link';
 import { requireUser } from '@/src/server/session';
-import { ParticipantScope } from '@/src/session/participant-scope';
+import { AccountScope } from '@/src/session/account-scope';
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -14,10 +14,10 @@ export default async function AuthenticatedLayout({
 }) {
   const { ownerTag, accountTag } = await requireUser();
   return (
-    <ParticipantScope ownerTag={ownerTag} accountTag={accountTag}>
+    <AccountScope ownerTag={ownerTag} accountTag={accountTag}>
       <SkipLink />
       <ParticipantHeader />
       <div id="content">{children}</div>
-    </ParticipantScope>
+    </AccountScope>
   );
 }

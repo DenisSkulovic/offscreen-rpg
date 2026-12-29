@@ -30,4 +30,31 @@ describe('what was typed', () => {
     forgetUsedText('Sent');
     expect(window.sessionStorage.getItem(TYPED_KEY)).toBeNull();
   });
+
+  /** As an earlier release wrote it: a profile without a field asked for now, and no list. */
+  const older = {
+    writer: ACCOUNT_TAG,
+    premise: 'An hour of typing.',
+    chosen: { profile: { name: 'Novelist' }, prompt: 'My voice.' },
+    drafts: { x: { prompt: 'Other.' } },
+  };
+  const keepOlder = () => {
+    window.sessionStorage.setItem(TYPED_KEY, JSON.stringify(older));
+  };
+
+  it('STW-103 shows the Story Prompt of an entry whose other parts cannot be read', () => {
+    keepOlder();
+    expect(readTypedText(ACCOUNT_TAG)).toEqual({
+      premise: older.premise,
+      chosen: undefined,
+      drafts: {},
+      references: [],
+    });
+  });
+
+  it('STW-102 STW-103 keeps such an entry when another Story Prompt was accepted', () => {
+    keepOlder();
+    forgetUsedText('Another prompt');
+    expect(window.sessionStorage.getItem(TYPED_KEY)).not.toBeNull();
+  });
 });

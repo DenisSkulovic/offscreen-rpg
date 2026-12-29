@@ -8,21 +8,21 @@ import {
 } from '@offscreen/stories-web';
 import type { ReactNode } from 'react';
 
-interface ParticipantScopeProps {
+interface AccountScopeProps {
   ownerTag: string;
   accountTag: string;
   children: ReactNode;
 }
 
 /**
- * The owner scope of the participant area, wired to what the tab keeps of a person's text, which
- * no package may wire to the other (WEB-83).
+ * The owner scope of a signed-in area, wired to what the tab keeps of a person's text, which no
+ * package may wire to the other (WEB-83).
  */
-export function ParticipantScope({
+export function AccountScope({
   ownerTag,
   accountTag,
   children,
-}: ParticipantScopeProps) {
+}: AccountScopeProps) {
   return (
     <OwnerScope
       ownerTag={ownerTag}

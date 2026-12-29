@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { ParticipantScope } from './participant-scope';
+import { AccountScope } from './account-scope';
 
 const host = vi.hoisted(() => ({
   onSignedOut: undefined as (() => void) | undefined,
@@ -20,13 +20,13 @@ vi.mock('@offscreen/authn-web', () => ({
 const accountTag = `v1.account.${'b'.repeat(64)}`;
 const entry = JSON.stringify({ writer: accountTag, premise: 'Mine.' });
 
-describe('ParticipantScope', () => {
+describe('AccountScope', () => {
   it('WEB-83 gives the scope what a sign-out removes and what an ended session says', () => {
     window.sessionStorage.setItem('offscreen.typed', entry);
     render(
-      <ParticipantScope ownerTag="a" accountTag={accountTag}>
+      <AccountScope ownerTag="a" accountTag={accountTag}>
         page
-      </ParticipantScope>,
+      </AccountScope>,
     );
 
     expect(host.describeKept?.()).toContain('kept in this tab');

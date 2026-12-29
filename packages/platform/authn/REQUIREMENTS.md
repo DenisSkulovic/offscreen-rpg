@@ -195,11 +195,11 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 ### The tag of an account
 
-- **AN-109** An account's tag is the same for every session of the user, on every instance configured with the same secret.
+- **AN-112** An account's tag is the same for every session of the user, on every instance configured with the same secret.
   Without it, a browser would not recognise the account that wrote a text it kept. (for AN-P2)
-- **AN-110** Another user has another account tag, and so has the same user under another secret. (for AN-P5)
-- **AN-111** The account tag reveals neither the user id nor the secret: it is a keyed one-way derivation, under a key of its own derived from the secret. (analysis) (for AN-P6)
-- **AN-112** The account tag is proof of nothing: `checkOwnerTag` refuses it as `malformed`, and no operation of the package takes it. (for AN-P1)
+- **AN-113** Another user has another account tag, and so has the same user under another secret. (for AN-P5)
+- **AN-114** The account tag reveals neither the user id nor the secret: it is a keyed one-way derivation, under a key of its own derived from the secret. (analysis) (for AN-P6)
+- **AN-115** The account tag is proof of nothing: `checkOwnerTag` refuses it as `malformed`, and no operation of the package takes it. (for AN-P1)
 
 ### Signing out
 

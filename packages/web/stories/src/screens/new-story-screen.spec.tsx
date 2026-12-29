@@ -486,11 +486,18 @@ describe('A start whose answer comes after the participant left New Story', () =
       HttpResponse.json({ state: 'not_found' }),
     );
   const status = (clientKey: string) => (
-    <LaunchStatusScreen clientKey={clientKey} ownerTag={OWNER_TAG} />
+    <LaunchStatusScreen
+      clientKey={clientKey}
+      ownerTag={OWNER_TAG}
+      accountTag={ACCOUNT_TAG}
+    />
   );
 
   it.each([
-    ['Home', () => <HomeScreen ownerTag={OWNER_TAG} />],
+    [
+      'Home',
+      () => <HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />,
+    ],
     [
       'New Story',
       () => (
@@ -514,7 +521,7 @@ describe('A start whose answer comes after the participant left New Story', () =
 
   it('STW-77 on Home the refusal says which start it speaks of', async () => {
     const release = await leftFor(
-      () => <HomeScreen ownerTag={OWNER_TAG} />,
+      () => <HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />,
       paused,
     );
     release();
@@ -580,7 +587,7 @@ describe('A start whose answer comes after the participant left New Story', () =
     });
     await user.click(begin());
     expect(await screen.findByText(/Writing is paused/)).toBeVisible();
-    rerender(<HomeScreen ownerTag={OWNER_TAG} />);
+    rerender(<HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />);
     expect(await screen.findByRole('link', { name: 'Begin' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -683,6 +690,44 @@ describe('What the tab keeps of New Story', () => {
     expect(prompt()).toHaveValue('Fish');
     expect(asksBeforeLeaving()).toBe(true);
     full.mockRestore();
+  });
+
+  const unresolved = () => {
+    window.sessionStorage.setItem(
+      RECORD_KEY,
+      JSON.stringify(startRecord(id(9), 'A tide that never turns.')),
+    );
+  };
+
+  it('STW-106 STW-19 a new sign-in of the same account finds its unresolved start, sends it again under its key and starts no other', async () => {
+    onStart();
+    unresolved();
+    const sentUnder: (string | null)[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST') {
+        sentUnder.push(request.headers.get('x-offscreen-owner'));
+      }
+    });
+    const user = userEvent.setup();
+    comeBack();
+    expect(begin()).toBeDisabled();
+    await user.click(button('Send the same start again'));
+    await sent();
+    expect(startInputSchema.parse(posts[0]).clientKey).toBe(id(9));
+    expect(sentUnder).toEqual(['b'.repeat(32)]);
+  });
+
+  it('STW-106 STW-101 another account is not shown an unresolved start and cannot send it', () => {
+    unresolved();
+    renderScoped(
+      <NewStoryScreen
+        ownerTag={'b'.repeat(32)}
+        accountTag={OTHER_ACCOUNT_TAG}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Send the same start again' }),
+    ).not.toBeInTheDocument();
   });
 
   it('STW-103 an entry that cannot be read leaves the form empty', () => {

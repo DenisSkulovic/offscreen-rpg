@@ -6,7 +6,12 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useState,
+} from 'react';
 import {
   Alert,
   AlertDescription,
@@ -79,13 +84,17 @@ function reloadDocument() {
 const TABS = 'offscreen.session';
 
 /** This scope's place among the tabs of the browser. */
-function createTabs(ownerTag: string, end: () => void) {
+function createTabs(ownerTag: string, end: () => void, signOut: () => void) {
   let open: BroadcastChannel | null = null;
   return {
     /** Hears the other tabs, and tells them that a page of this session has opened. */
     listen: () => {
       const channel = new BroadcastChannel(TABS);
       channel.onmessage = ({ data }) => {
+        // Before the scope ends, so that its notice says nothing of what is now gone.
+        if (data === null) {
+          signOut();
+        }
         if (data !== ownerTag) {
           end();
         }
@@ -110,7 +119,7 @@ function createTabs(ownerTag: string, end: () => void) {
 
 function createOwnerScope(
   ownerTag: string,
-  show: (ended: Ended) => void,
+  show: Dispatch<SetStateAction<Ended | null>>,
   { onSignedOut, describeKept }: Host,
 ) {
   const controller = new AbortController();
@@ -142,9 +151,17 @@ function createOwnerScope(
     mutationCache: new MutationCache({ onError }),
     defaultOptions: scopeDefaults(controller.signal),
   });
-  const tabs = createTabs(ownerTag, () => {
-    fence('refused');
-  });
+  const tabs = createTabs(
+    ownerTag,
+    () => {
+      fence('refused');
+    },
+    () => {
+      onSignedOut?.();
+      // A scope that had already ended may have said that something was kept.
+      show((ended) => ended && { ...ended, kept: null });
+    },
+  );
   const signedOut = () => {
     onSignedOut?.();
     tabs.signedOut();

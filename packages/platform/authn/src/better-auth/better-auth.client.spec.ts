@@ -306,7 +306,7 @@ test('AN-82 the name of the session cookie begins with the configured prefix', a
   expect(cookie).toMatch(/^slot-2\.session_token=;/);
 });
 
-test('AN-23 AN-111 the instance carries both tag keys of the configured secret', () => {
+test('AN-23 AN-114 the instance carries both tag keys of the configured secret', () => {
   const { client } = setup();
 
   const { ownerTagKey, accountTagKey } = client.createInstance();

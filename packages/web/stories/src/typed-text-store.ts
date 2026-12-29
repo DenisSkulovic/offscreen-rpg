@@ -53,7 +53,7 @@ export function readRawTypedText(): string | null {
 }
 
 /** Whether the entry is that of this account; one that names no writer is nobody's. */
-export function isTypedBy(raw: string | null, accountTag: string): boolean {
+function isTypedBy(raw: string | null, accountTag: string): boolean {
   try {
     const entry: unknown = JSON.parse(raw ?? '');
     return (
@@ -77,21 +77,34 @@ export function removeTypedText() {
   }
 }
 
-/**
- * For a sign-out on purpose: the next person at this computer finds nothing, neither the entry
- * nor a record of a start, which no later session reads (STW-102).
- */
-export function forgetTypedText() {
-  removeTypedText();
+/** Removes every record of a start but the one under `kept`. */
+function removeStartRecords(kept?: string) {
   try {
     Object.keys(window.sessionStorage)
-      .filter((key) => key.startsWith(START_RECORDS))
+      .filter((key) => key.startsWith(START_RECORDS) && key !== kept)
       .forEach((key) => {
         window.sessionStorage.removeItem(key);
       });
   } catch {
-    // As above.
+    // A tab that refuses storage holds no record.
   }
+}
+
+/**
+ * For a sign-out on purpose: the next person at this computer finds nothing, neither the entry
+ * nor a record of a start (STW-102).
+ */
+export function forgetTypedText() {
+  removeTypedText();
+  removeStartRecords();
+}
+
+/** Removes what any other account left in this tab, its records of starts too (STW-101). */
+export function removeOfOtherAccounts(accountTag: string) {
+  if (!isTypedBy(readRawTypedText(), accountTag)) {
+    removeTypedText();
+  }
+  removeStartRecords(`${START_RECORDS}${accountTag}`);
 }
 
 /** Says that the text is kept, never what it is (STW-105). */

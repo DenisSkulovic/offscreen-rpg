@@ -26,7 +26,7 @@ export function NewStoryScreen({
   ownerTag: string;
   accountTag: string;
 }) {
-  const start = useStart(ownerTag);
+  const start = useStart(ownerTag, accountTag);
   const { stored, last, sendAgain } = start;
   const underWay = startUnderWay(last);
   return (

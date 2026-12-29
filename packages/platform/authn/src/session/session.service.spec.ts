@@ -104,7 +104,7 @@ test('AN-17 AN-22 a found session is authenticated, with exactly the id, name, e
   });
 });
 
-test('AN-109 every session of one user carries the same account tag', async () => {
+test('AN-112 every session of one user carries the same account tag', async () => {
   const tagOf = async (id: string) => {
     const { sessions } = setup({
       found: () => ({ ...FOUND, session: { id, token: 'secret-token' } }),

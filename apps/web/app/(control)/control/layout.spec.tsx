@@ -1,6 +1,7 @@
 import { render as show, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  accountTag,
   adminAnswers,
   ownerTag,
   refused,
@@ -66,5 +67,16 @@ describe('Control layout', () => {
     );
     expect(screen.getByText('private')).toBeInTheDocument();
     expect(requested).toEqual(['/api/me', '/api/admin/me']);
+    // A sign-out in another tab removes what this account typed.
+    window.sessionStorage.setItem(
+      'offscreen.typed',
+      JSON.stringify({ writer: accountTag }),
+    );
+    const elsewhere = new BroadcastChannel('offscreen.session');
+    elsewhere.postMessage(null);
+    await vi.waitFor(() => {
+      expect(window.sessionStorage.getItem('offscreen.typed')).toBeNull();
+    });
+    elsewhere.close();
   });
 });

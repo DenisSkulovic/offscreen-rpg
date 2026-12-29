@@ -184,16 +184,17 @@ Constrained by [drafts](../../../docs/product/experience/story-creation.md#draft
 
 Constrained by [what a browser keeps](../../../docs/system/privacy-and-data-lifecycle.md#what-a-browser-keeps).
 
-- **STW-99** New Story's prompts, chosen Storyteller and attached collections are kept in one entry of the tab's storage, with their writer's account tag ([Authn](../../platform/authn/REQUIREMENTS.md), AN-109).
+- **STW-99** New Story's prompts, chosen Storyteller and attached collections are kept in one entry of the tab's storage, with their writer's account tag ([Authn](../../platform/authn/REQUIREMENTS.md), AN-112).
   It is written a moment after the last change, at once when the page is hidden or the form is left.
   A form with nothing in it keeps none. (for STW-P5)
 - **STW-100** New Story of the same account, under whichever session, shows the kept text in its fields exactly as typed. (for STW-P5)
-- **STW-101** A page of another account never shows or sends the kept text, and removes it. (for STW-P9)
+- **STW-101** A page of another account never shows or sends the kept text or a record of a start, and removes both. (for STW-P9)
 - **STW-102** The kept text is removed once a start with its Story Prompt is accepted, though a prompt changed since is kept.
   A sign-out on purpose removes it, with the tab's records of starts (STW-19).
   Without the last, the next person at the computer could find a text in the tab. (for STW-P5, STW-P9)
 - **STW-103** When the tab cannot keep the text, typing goes on, and leaving still asks (STW-52).
-  An entry that cannot be read leaves New Story empty. (for STW-P5)
+  An entry that cannot be read leaves New Story empty.
+  Where only its storyteller prompts or collections cannot be read, as after a release, the Story Prompt is still shown and kept. (for STW-P5)
 - **STW-104** The kept text is sent only by a start that the participant makes, and is written to no log or report. (inspection)
   Without it, a private text would leave the tab unasked. (for STW-P9)
 - **STW-105** When asked at the end of a session, the package says that what was written is kept in the tab for its account, and only when the tab holds it; it never gives the text itself. (for STW-P5, STW-P9)
@@ -208,8 +209,11 @@ Constrained by [starting](../../../docs/product/experience/story-creation.md#sta
 - **STW-18** The record is checked against a schema when read.
   If it cannot be read, it is kept and nothing can be started from this tab.
   The participant is told, with the way out: to allow site storage, or to open the page in a new tab. (for STW-P6)
-- **STW-19** The record belongs to the session that wrote it, and holds only the client key and the request itself: the mode, the maximum, and what the participant wrote and chose.
+- **STW-19** The record belongs to the account that wrote it, and holds only the client key and the request: the mode, the maximum, and what the participant wrote and chose.
   It is removed once the start resolves: it is refused before admission (STW-21), its response arrives, or the server's read by client key finds it. (for STW-P6, STW-P9)
+- **STW-106** After a new sign-in of the same account, the tab's unresolved start is found again: it is checked, sent again under its client key or resolved, and no other start is sent until then.
+  Another account is never shown it and never sends it.
+  Without it, a story that had begun could be started a second time. (for STW-P6, STW-P9)
 - **STW-21** A refusal that [Story Play's codes](../../domain/story-play/REQUIREMENTS.md#admitting-a-step) (SP-39) mark as made before admission shows its reason and says that nothing was started; any other failure keeps the record.
   So does `not_found` to a start sent again, which may have been admitted before the participant lost access: it is read like a lost answer (STW-20). (for STW-P6, STW-P7)
 - **STW-20** After a lost or unacknowledged answer, the screen reads that same start by its client key ([SP-18](../../domain/story-play/REQUIREMENTS.md#starting-a-story)).
@@ -296,7 +300,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 | Data                                                                                        | Kept until                                                                 | Erased by                                 | Statements               |
 | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- | ------------------------ |
-| The record of an unresolved start, with its Story Prompt, in the storage of the browser tab | The start resolves, or the tab is closed                                   | This package, or the browser with the tab | STW-16 to STW-19, STW-25 |
+| The record of an unresolved start, with its Story Prompt, in the storage of the browser tab | It resolves, another account signs in there, sign-out, or the tab closes   | This package, or the browser with the tab | STW-16 to STW-19, STW-25 |
 | New Story's text, with the account tag of its writer, in the storage of the browser tab     | It is used, another account signs in there, sign-out, or the tab is closed | This package, or the browser with the tab | STW-99 to STW-103        |
 
 ## Invariants
@@ -329,7 +333,7 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Authorization             | STW-19, STW-51: the API decides who may see or start a story ([SP-33](../../domain/story-play/REQUIREMENTS.md)).            |
 | Untrusted input           | STW-11, STW-18, STW-46                                                                                                      |
-| Secrets and personal data | STW-19, STW-37, STW-51, STW-99 to STW-105                                                                                   |
+| Secrets and personal data | STW-19, STW-37, STW-51, STW-99 to STW-106                                                                                   |
 | Concurrent calls          | STW-16, STW-24, STW-49; two tabs that each start a story make two, as two starts do.                                        |
 | Repetition and retry      | STW-16, STW-24, STW-25                                                                                                      |
 | A dependency fails        | STW-1, STW-7, STW-20, STW-34, STW-60, STW-78, STW-89 to STW-91                                                              |
@@ -366,5 +370,4 @@ No new question was found. When a start is shown as [taking longer than expected
 - **Not built yet:** drafts wait for a place to store them ([Stories](../../domain/stories/REQUIREMENTS.md), STY-33); endings, and what a story is about and where it stands, wait for Story Play, which does not report them; a prompt before signing in waits for a page that offers the field. Decides: the tech lead, when. Waits: STW-10, STW-35 to STW-38.
 - **Not built yet:** looking inside a collection before attaching it. The API already serves both reads, the documents of an edition and the text of one, and nothing else calls them. Decides: the tech lead, when. Waits: STW-50, STW-68.
 - **Needs clarification:** how does a person see that a start is [queued](../../../docs/product/experience/story-creation.md#starting)? Story Play reports a start that no Worker has taken up yet as being written (SP-18), and the screen repeats it. Decides: the tech lead, with Story Play. Waits: STW-22.
-- **Needs clarification:** what becomes of the record when the session ends before the start is resolved? It stays in the tab until that is closed, and no later session reads it, not even one of the same person. The text it holds is also kept for the account (STW-99), so removing the record would lose no text. Recommended: remove it when the session's scope ends. Decides: the tech lead. Waits: STW-19.
 - **Needs clarification:** does leaving New Story also ask first when only a storyteller prompt was edited? Today it does not. The edit is kept in the tab (STW-99), so only closing the tab loses it. The product speaks of [drafts](../../../docs/product/experience/story-creation.md#drafts) of a Story Prompt alone. Recommended: ask in both cases. Decides: the tech lead. Waits: STW-P5, STW-52.

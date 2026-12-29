@@ -393,9 +393,17 @@ describe('OwnerScope', () => {
 });
 
 /** Another tab of this browser: a scope in a document tree of its own. */
-function tab(tag: string, text: string, children?: React.ReactNode) {
+function tab(
+  tag: string,
+  text: string,
+  children?: React.ReactNode,
+  host?: {
+    onSignedOut?: () => void;
+    describeKept?: () => string | null;
+  },
+) {
   return render(
-    <OwnerScope ownerTag={tag}>
+    <OwnerScope ownerTag={tag} {...host}>
       <p>{text}</p>
       {children}
     </OwnerScope>,
@@ -538,5 +546,37 @@ describe('OwnerScope and what its host keeps', () => {
     hosted({ describeKept });
     expect(await screen.findByRole('alert')).toHaveTextContent(NOTICE);
     expect(describeKept).toHaveBeenCalledTimes(1);
+  });
+
+  const signOutElsewhere = () => {
+    const channel = new BroadcastChannel('offscreen.session');
+    channel.postMessage(null);
+    channel.close();
+  };
+
+  it('AW-41 AW-42 a sign-out confirmed in another tab tells the host first, and the notice says nothing was kept', async () => {
+    let isKept = true;
+    const onSignedOut = vi.fn(() => {
+      isKept = false;
+    });
+    tab('a', 'private', undefined, {
+      onSignedOut,
+      describeKept: () => (isKept ? kept : null),
+    });
+    signOutElsewhere();
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOTICE);
+    expect(screen.getByRole('alert')).not.toHaveTextContent(kept);
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('AW-41 AW-42 tells the host also in a scope that has already ended, whose notice stops saying it', async () => {
+    const onSignedOut = vi.fn();
+    hosted({ onSignedOut, describeKept: () => kept });
+    expect(await screen.findByRole('alert')).toHaveTextContent(kept);
+    signOutElsewhere();
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).not.toHaveTextContent(kept);
+    });
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
   });
 });

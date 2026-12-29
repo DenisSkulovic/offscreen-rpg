@@ -118,11 +118,11 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
   Without the focus, a person who does not see the screen would not learn where the page went. (for AW-P6)
 - **AW-26** The notice of an ended scope says that the last change may or may not have taken effect exactly when the outcome of a command is not known: it is still running, got no answer, or was recorded as unknown by a feature; not when the server refused it. (not built) (for AW-P4)
 
-- **AW-41** Once a sign-out is confirmed, and before the page is left, the scope tells its host through `onSignedOut`.
+- **AW-41** Once a sign-out is confirmed, in this tab before the page is left or in another tab (AW-31), the scope tells its host through `onSignedOut`, also when it has ended already.
   A refused or unconfirmed sign-out tells nothing.
-  Without it, what a tab keeps for the account would stay for the next person at the computer. (for AW-P2, AW-P3)
+  Without it, what a tab keeps would stay for the next person at the computer. (for AW-P2, AW-P3)
 - **AW-42** As a scope ends without reloading by itself, it asks its host through `describeKept` what the tab kept, and the notice says that sentence.
-  The notice shows nothing else of what was on the page.
+  The notice shows nothing else of what was on the page, and after a sign-out it says nothing was kept.
   Without it, a person would think that what they wrote is gone. (for AW-P3)
 
 ### The policy of reads and commands

@@ -20,8 +20,9 @@ A participant's account details, Story Prompts, guidance, stories and Library ar
 
 - Text that a person typed and has not yet used may be kept in the storage of the one browser tab it was typed in, for the account that wrote it, and nowhere else in a browser.
 - It is removed when it is used, when another account signs in at that tab, when the person signs out, or with the tab. A session that ends leaves it.
+- A tab that shows a public page while the person signs out in another one is not told, and keeps the text until a signed-in page of another account opens in it or it closes.
 - Only the account that wrote it is shown it. A page whose session ended shows none of it, it is sent only by a command that the person makes, and no log or report holds it.
-- A page tells the writer's account by a one-way mark that says nothing about the person and proves nothing to any server ([Authn](../../packages/platform/authn/REQUIREMENTS.md), AN-109 to AN-112).
+- A page tells the writer's account by a one-way mark that says nothing about the person and proves nothing to any server ([Authn](../../packages/platform/authn/REQUIREMENTS.md), AN-112 to AN-115).
 
 ### Erasure
 
