@@ -59,7 +59,9 @@ describe('My stories', () => {
     expect(
       screen.queryByRole('button', { name: 'Rename Bells' }),
     ).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Save name' }),
+    );
     expect(
       await screen.findByRole('link', { name: 'Open Low water' }),
     ).toBeInTheDocument();
@@ -78,7 +80,7 @@ describe('My stories', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Rename Tides' }),
     );
-    const field = screen.getByRole('textbox', { name: 'Name' });
+    const field = await screen.findByRole('textbox', { name: 'Name' });
     await userEvent.type(field, ' at night');
     state = 'playable';
     await act(() => client.refetchQueries());
