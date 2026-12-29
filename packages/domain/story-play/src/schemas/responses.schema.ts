@@ -80,6 +80,8 @@ export type SetupState = (typeof SETUP_STATES)[number];
 export const storyViewSchema = z.strictObject({
   storyId: z.string(),
   title: z.string(),
+  /** There for who may rename the story (SP-384). */
+  mayRename: z.literal(true).optional(),
   mode: z.enum(['live', 'scripted']),
   passage: passageSchema.nullable(),
   continuation: stepStateSchema.nullable(),
@@ -102,6 +104,8 @@ export type PassagePage = z.infer<typeof passagePageSchema>;
 export const storySummarySchema = z.strictObject({
   storyId: z.string(),
   title: z.string(),
+  /** There for who may rename the story (SP-384). */
+  mayRename: z.literal(true).optional(),
   state: z.enum([
     'being_started',
     'opening_failed',

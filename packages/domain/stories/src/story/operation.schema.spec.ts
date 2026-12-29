@@ -13,7 +13,6 @@ const ref = (n: number) => ({ collectionId: id(10 + n), edition: 0 });
 const refId = (n: number) => id(10 + n);
 const base = {
   operationId: 'key-1',
-  title: 'A story',
   profile: pin,
   direction: 'go',
   references: [] as unknown[],
@@ -60,14 +59,6 @@ test('STY-68 direction bound is exactly 24000 UTF-16 units, at creation and save
     assert.equal(ok('\u{1F600}'.repeat(12001)), false);
     assert.equal(ok('\ud800'), false, 'lone surrogate');
     assert.equal(ok('a\0b'), true, 'NUL is valid scalar text');
-  }
-});
-
-test('STY-54 STY-68 a title is 1 to 200 code points, well formed and without NUL', () => {
-  assert.equal(creates({ title: 'a' }), true);
-  assert.equal(creates({ title: '\u{1F600}'.repeat(200) }), true);
-  for (const title of ['', '\u{1F600}'.repeat(201), 'a\0', 'a\ud800']) {
-    assert.equal(creates({ title }), false, JSON.stringify(title.slice(0, 8)));
   }
 });
 

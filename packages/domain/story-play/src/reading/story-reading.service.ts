@@ -58,6 +58,7 @@ export class StoryReadingService {
       | 'inTransaction'
       | 'mayRead'
       | 'mayPlay'
+      | 'mayAdminister'
       | 'readTitle'
       | 'readSetupPrompts'
       | 'listForMember'
@@ -100,9 +101,11 @@ export class StoryReadingService {
         latest !== undefined &&
         continuation === null &&
         (await this.access.mayPlay(tx, actor, storyId));
+      const mayRename = await this.access.mayAdminister(tx, actor, storyId);
       return {
         storyId,
         title,
+        ...(mayRename && { mayRename }),
         mode,
         passage:
           latest === undefined
@@ -341,7 +344,11 @@ export class StoryReadingService {
   /** One read of the beginnings and one of the profile names, however many stories there are (SP-233). */
   private async summarize(
     tx: Tx,
-    stories: readonly { readonly storyId: string; readonly title: string }[],
+    stories: readonly {
+      readonly storyId: string;
+      readonly title: string;
+      readonly canAdmin: boolean;
+    }[],
   ): Promise<StorySummary[]> {
     const beginnings = await this.records.listBeginnings(
       tx,
@@ -364,13 +371,19 @@ export class StoryReadingService {
       tx,
       [...byStory.values()].map(({ revisionId }) => revisionId),
     );
-    return stories.map(({ storyId, title }) => {
+    return stories.map(({ storyId, title, canAdmin }) => {
       const beginning = byStory.get(storyId);
       const profileName = beginning && names.get(beginning.revisionId);
       if (beginning === undefined || profileName === undefined) {
         throw new Error('story has no first step or no setting');
       }
-      return { storyId, title, ...beginning.state, profileName };
+      return {
+        storyId,
+        title,
+        ...(canAdmin && { mayRename: true as const }),
+        ...beginning.state,
+        profileName,
+      };
     });
   }
 
