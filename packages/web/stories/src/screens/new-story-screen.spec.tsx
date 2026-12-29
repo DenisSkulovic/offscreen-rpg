@@ -9,6 +9,11 @@ import {
   accepted,
   catalogue,
   collectionsAnswer,
+  documentAnswer,
+  documentListAnswer,
+  documentPage,
+  documentRange,
+  documentSummary,
   id,
   offers,
   OTHER_ACCOUNT_TAG,
@@ -31,6 +36,8 @@ import { server } from '../../test/server';
 import { HomeScreen } from './home-screen';
 import { LaunchStatusScreen } from './launch-status-screen';
 import { NewStoryScreen } from './new-story-screen';
+// Loaded before the cases, so that none of them waits for its transform.
+import '../components/document-text';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
@@ -292,10 +299,6 @@ describe('Beginning a story', () => {
   });
 
   it.todo(
-    'STW-50 STW-68 a collection can be looked into before it is attached',
-  );
-
-  it.todo(
     'STW-35 an unfinished prompt is saved as a draft with an honest outcome',
   );
 });
@@ -345,6 +348,26 @@ describe('What the form adds to the start', () => {
     ).toBeTruthy();
     await choose('Observer');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('STW-50 looking into a collection changes nothing that the start sends', async () => {
+    server.use(
+      documentListAnswer(() => documentPage([documentSummary(1)])),
+      documentAnswer(() => documentRange('Text.')),
+    );
+    onStart();
+    const user = await typed();
+    await user.click(button('Add collections'));
+    await user.click(
+      await screen.findByRole('button', { name: 'Look inside Lore 11' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Page 1' }));
+    await screen.findByText('Text.');
+    await user.click(screen.getByText('Done'));
+    await closed();
+    await user.click(begin());
+    await sent();
+    expect(posts[0]).not.toHaveProperty('references.0');
   });
 
   it('STW-44 the start carries the attached collections', async () => {

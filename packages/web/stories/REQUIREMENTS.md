@@ -43,17 +43,17 @@ The package exports TypeScript source through its export map; consumers import o
 
 ### Offers
 
-| Name                                                            | Kind      | Statements                                                                 |
-| --------------------------------------------------------------- | --------- | -------------------------------------------------------------------------- |
-| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120            |
-| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120           |
-| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91                |
-| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94 |
-| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                      |
-| `TypedTextGuard`, for every page of a signed-in account         | component | STW-101                                                                    |
-| `forgetTypedText`, for the host's sign-out                      | function  | STW-102                                                                    |
-| `describeKeptText`, for the notice of an ended session          | function  | STW-105                                                                    |
-| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                                     |
+| Name                                                            | Kind      | Statements                                                                      |
+| --------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------- |
+| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120                 |
+| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120                |
+| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132 |
+| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94      |
+| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                           |
+| `TypedTextGuard`, for every page of a signed-in account         | component | STW-101                                                                         |
+| `forgetTypedText`, for the host's sign-out                      | function  | STW-102                                                                         |
+| `describeKeptText`, for the notice of an ended session          | function  | STW-105                                                                         |
+| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                                          |
 
 ### Errors
 
@@ -148,10 +148,18 @@ Presets, Storytellers and collections are each chosen in a window over the form.
   Without the last, a story would count as edited though nobody edited anything. (for STW-P5)
 - **STW-44** Add collections opens a window that lists the participant's own collections and those shared with them, each attached or detached there at once, up to the number of references that Stories allows.
   The form lists the attached ones, each with a control that removes it and moves the focus to Add collections. (for STW-P4, STW-P10)
-- **STW-50** In the window of the collections a participant can look inside one before attaching it: its documents, a page at a time, and the text of the one viewed, continued on request when longer than one read.
-  That is the very version that attaching would attach.
-  Looking, and closing the window, changes nothing in the form. (not built) (for STW-P4)
-- **STW-68** If a collection or document that a participant looks into is no longer available, the window says so, distinct from a failed read, which offers a retry. (not built) (for STW-P2)
+- **STW-50** In the window of the collections a participant can look inside one before attaching it: its documents, a page at a time, and the text of each, continued on request.
+  That is the very version that attaching would attach then.
+  Looking changes nothing in the form. (for STW-P4)
+- **STW-68** If a collection or document that a participant looks into is no longer available, the window says so, distinct from a failed read, which offers a retry. (for STW-P2)
+- **STW-130** A collection, and a document of it, is looked into in the same window.
+  Going back shows the list as it was left, with its pages, and the focus on the entry that one came from.
+  Without it, a person would search a long list again after each look. (for STW-P4, STW-P10)
+- **STW-131** A document that a participant looks into is shown by [document-viewer](../document-viewer/REQUIREMENTS.md), as Markdown where its media type says so and as plain text otherwise.
+  One that cannot be shown says so in its place.
+  Without the last, one bad text would take the whole form with it. (for STW-P4, STW-P10)
+- **STW-132** What is read of a collection is held only while the window shows it: it is written to no tab storage, log or report, and no text is put in an address, not even by a link within a document.
+  Without it, a private text could stay where the next person finds it. (for STW-P9)
 
 ### Sending the start
 
@@ -322,9 +330,9 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 The limits of a Story Prompt and of the number of references are those of [Stories](../../domain/stories/REQUIREMENTS.md), and that of a storyteller prompt is [Storyteller's](../../domain/storyteller/REQUIREMENTS.md).
 
-| Policy value                         | Value                                                                             | Serves |
-| ------------------------------------ | --------------------------------------------------------------------------------- | ------ |
-| `START_POLL_MS`, `START_POLL_MAX_MS` | After the n-th answer 0.5 s × 2ⁿ, at most 15 s, in [`queries.ts`](src/queries.ts) | STW-26 |
+| Policy value                         | Value                                                                                   | Serves |
+| ------------------------------------ | --------------------------------------------------------------------------------------- | ------ |
+| `START_POLL_MS`, `START_POLL_MAX_MS` | After the n-th answer 0.5 s × 2ⁿ, at most 15 s, in [`start-poll.ts`](src/start-poll.ts) | STW-26 |
 
 These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20):
 
@@ -341,11 +349,11 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 | Concern                   | Answer                                                                                                                      |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Authorization             | STW-19, STW-51: the API decides who may see or start a story ([SP-33](../../domain/story-play/REQUIREMENTS.md)).            |
-| Untrusted input           | STW-11, STW-18, STW-46                                                                                                      |
-| Secrets and personal data | STW-19, STW-37, STW-51, STW-99 to STW-106                                                                                   |
+| Untrusted input           | STW-11, STW-18, STW-46, STW-131                                                                                             |
+| Secrets and personal data | STW-19, STW-37, STW-51, STW-99 to STW-106, STW-132                                                                          |
 | Concurrent calls          | STW-16, STW-24, STW-49; two tabs that each start a story make two, as two starts do.                                        |
 | Repetition and retry      | STW-16, STW-24, STW-25                                                                                                      |
-| A dependency fails        | STW-1, STW-7, STW-20, STW-34, STW-60, STW-78, STW-89 to STW-91                                                              |
+| A dependency fails        | STW-1, STW-7, STW-20, STW-34, STW-60, STW-68, STW-78, STW-89 to STW-91                                                      |
 | Atomicity                 | STW-17: the record is written before the start is sent.                                                                     |
 | Retention and erasure     | STW-19, STW-102 and an [open question](#for-the-tech-lead-to-find-out)                                                      |
 | Telemetry                 | None: the package records nothing; errors in the browser are reported by [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51). |
@@ -376,6 +384,5 @@ No new question was found. When a start is shown as [taking longer than expected
 
 - **Needs clarification:** this package and [story-play-web](../story-play/REQUIREMENTS.md) each follow the connection with a hook of their own and each word why writing failed. Should either have one owner? Decides: the tech lead. Waits: STW-85, STW-89.
 - **Not built yet:** drafts wait for a place to store them ([Stories](../../domain/stories/REQUIREMENTS.md), STY-33); endings, and what a story is about and where it stands, wait for Story Play, which does not report them; a prompt before signing in waits for a page that offers the field. Decides: the tech lead, when. Waits: STW-10, STW-35 to STW-38.
-- **Not built yet:** looking inside a collection before attaching it. The API already serves both reads, the documents of an edition and the text of one, and nothing else calls them. Decides: the tech lead, when. Waits: STW-50, STW-68.
 - **Needs clarification:** how does a person see that a start is [queued](../../../docs/product/experience/story-creation.md#starting)? Story Play reports a start that no Worker has taken up yet as being written (SP-18), and the screen repeats it. Decides: the tech lead, with Story Play. Waits: STW-22.
 - **Needs clarification:** does leaving New Story also ask first when only a storyteller prompt was edited? Today it does not. The edit is kept in the tab (STW-99), so only closing the tab loses it. The product speaks of [drafts](../../../docs/product/experience/story-creation.md#drafts) of a Story Prompt alone. Recommended: ask in both cases. Decides: the tech lead. Waits: STW-P5, STW-52.

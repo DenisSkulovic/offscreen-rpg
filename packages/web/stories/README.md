@@ -23,3 +23,4 @@ Every folder and its job: [folders](REQUIREMENTS.md#folders). Start with `src/sc
 
 - A long Story Prompt at 320 CSS pixels wide and with enlarged text (STW-83) was not demonstrated in a browser, and the announcements (STW-30) were not heard with a screen reader.
 - An unexpected failure does not show the request's reference: the problem schema of `wire.ts` does not read it, as in the other web packages.
+- Looking into a collection (STW-50, STW-130) was not demonstrated in a browser.
