@@ -124,8 +124,10 @@ None: the package reads no setting; what it reads arrives with each call.
   Without it, a [setup](../../../docs/product/story/configuration.md#setup-and-first-passage) that takes the place of another would leave some of its documents behind. (for LIB-P5)
 - **LIB-55** A replacement is given by path and text alone, and takes neither an earlier path nor a path to remove. (inspection)
   Without it, it could rest on a document that its writer was not shown. (for LIB-P5)
-- **LIB-53** A replacement is checked and saved by the same rules as other changes, and a document published at the path of an existing one revises it. LIB-35 names nothing in it, because a replacement gives every text itself.
-  Without it, a check could accept what the commit then refuses, or refuse a text because of a document that its writer was not shown. (for LIB-P5)
+- **LIB-53** A replacement is checked and saved by the same rules as other changes, and a document published at the path of an existing one revises it.
+  Without it, a check could accept what the commit then refuses. (for LIB-P5)
+- **LIB-56** LIB-35 names no copy in a replacement, which gives every text itself.
+  Without it, a text could be refused because of a document that its writer was not shown. (for LIB-P5)
 
 ### What the package gives out
 

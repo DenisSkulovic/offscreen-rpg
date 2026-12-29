@@ -1,6 +1,6 @@
 // Specification: what a check and a commit ask of the current edition of a Library, what they
 // answer and what they refuse (LIB-30 to LIB-32, LIB-37, LIB-39 to LIB-41, LIB-52,
-// LIB-53). Every dependency is a stub.
+// LIB-53, LIB-56). Every dependency is a stub.
 import { expect, test } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
@@ -291,7 +291,7 @@ test('LIB-53 a check of a replacement counts its removals against the limit of a
   ]);
 });
 
-test('LIB-53 a text given twice is no copy of a replaced document that stays at one of the paths', async () => {
+test('LIB-56 a text given twice is no copy of a replaced document that stays at one of the paths', async () => {
   const document = { ...kept, digest: calculateDigest('Fog.') };
   const { checkReplacement } = setup({ live: new Map([['a.md', document]]) });
 

@@ -194,7 +194,7 @@ function findChangeProblems(
     ...invalid,
     ...conflictingChanges(changes, live),
     ...(invalid.length > 0 ? [] : folderCollisions(changes, live)),
-    // LIB-53: a replacement gives every text itself.
+    // LIB-56: a replacement gives every text itself.
     ...(isReplacement ? [] : copies(changes, live)),
   ];
 }
