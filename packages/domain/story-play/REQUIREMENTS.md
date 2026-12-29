@@ -166,6 +166,7 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
   Without it, a page left open could replace the setup of a story that has begun. (for SP-P1, SP-P2)
 - **SP-371** Passage 0 stands for the current setup: the opening step has its documents at hand and its Library, and SP-96 reads it so. (for SP-P5, SP-P6)
 - **SP-372** Of the versions that a document had by the current setup, only the newest is given, with passage 0; what was left of an earlier setup is answered as not there, also when it is named.
+  This holds for the participant and for the Storyteller's tools.
   Without it, the history would tell of documents that never belonged to the story. (for SP-P5)
 - **SP-373** Until the story begins, the story view gives the state of the latest setup step in the words of SP-90, the current setup, if any, whether a decision is open, and which commands of this section are possible, each with its maximum if it starts a step.
   A retry that SP-370 refuses is not among them. (not built) (for SP-P5)

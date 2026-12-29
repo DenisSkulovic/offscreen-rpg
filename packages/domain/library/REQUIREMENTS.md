@@ -27,19 +27,19 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 
 ### Offers
 
-| Name                                                                                    | Kind     | Statements                               |
-| --------------------------------------------------------------------------------------- | -------- | ---------------------------------------- |
-| `.`: `createLibraryServices`                                                            | function | LIB-14                                   |
-| `reading.listPage`, `reading.listLive`                                                  | methods  | LIB-4 to LIB-8                           |
-| `reading.readVersion`, `listVersions`, `findEditionVersions`                            | methods  | LIB-9, LIB-10, LIB-22                    |
-| `reading.findDocument`, `reading.readText`                                              | methods  | LIB-11, LIB-12                           |
-| `reading.readChanges`                                                                   | method   | LIB-13                                   |
-| `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41, LIB-52, LIB-53, LIB-56 |
-| `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32                           |
-| `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36, LIB-49                 |
-| `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13                            |
-| `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29                           |
-| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44                         |
+| Name                                                                                    | Kind     | Statements                                       |
+| --------------------------------------------------------------------------------------- | -------- | ------------------------------------------------ |
+| `.`: `createLibraryServices`                                                            | function | LIB-14                                           |
+| `reading.listPage`, `reading.listLive`                                                  | methods  | LIB-4 to LIB-8                                   |
+| `reading.readVersion`, `listVersions`, `findEditionVersions`                            | methods  | LIB-9, LIB-10, LIB-22                            |
+| `reading.findDocument`, `reading.readText`                                              | methods  | LIB-11, LIB-12                                   |
+| `reading.readChanges`                                                                   | method   | LIB-13                                           |
+| `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41, LIB-52, LIB-53, LIB-56, LIB-57 |
+| `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32                                   |
+| `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36, LIB-49                         |
+| `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13                                    |
+| `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29                                   |
+| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44                                 |
 
 ### Errors
 
@@ -124,8 +124,10 @@ None: the package reads no setting; what it reads arrives with each call.
   Without it, a [setup](../../../docs/product/story/configuration.md#setup-and-first-passage) that takes the place of another would leave some of its documents behind. (for LIB-P5)
 - **LIB-55** A replacement is given by path and text alone, and takes neither an earlier path nor a path to remove. (inspection)
   Without it, it could rest on a document that its writer was not shown. (for LIB-P5)
-- **LIB-53** A replacement is checked and saved by the same rules as other changes, and a document published at the path of an existing one revises it.
+- **LIB-53** A replacement is checked and saved by the same rules as other changes.
   Without it, a check could accept what the commit then refuses. (for LIB-P5)
+- **LIB-57** Every document of a replacement is a new one, also at the path and with the text of one that it replaces.
+  Without it, the history of a document would show a text of a setup that its story no longer has. (for LIB-P2, LIB-P5)
 - **LIB-56** LIB-35 names no copy in a replacement, which gives every text itself.
   Without it, a text could be refused because of a document that its writer was not shown. (for LIB-P5)
 
@@ -168,11 +170,11 @@ The **scope** of a tool is the Libraries it is bound to: one of its own, and ref
 
 Library is three services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). One serves every reader inside the caller's transaction, one a model, in words and in a snapshot of its own, and one whoever changes a Library.
 
-| Service                 | Responsible for                                       | Statements                                                           | May call         | Not its job                                                             |
-| ----------------------- | ----------------------------------------------------- | -------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------- |
-| `LibraryReadingService` | Reads a Library as it stood at an edition             | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46                               | none             | Who may read, and which edition a reader is at                          |
-| `LibraryToolsService`   | Answers the Storyteller's four tools over a scope     | LIB-18 to LIB-24, LIB-26, LIB-45                                     | `LibraryReading` | Which editions are in the scope                                         |
-| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49, LIB-51 to LIB-53, LIB-55, LIB-56 | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
+| Service                 | Responsible for                                       | Statements                                                             | May call         | Not its job                                                             |
+| ----------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------- |
+| `LibraryReadingService` | Reads a Library as it stood at an edition             | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46                                 | none             | Who may read, and which edition a reader is at                          |
+| `LibraryToolsService`   | Answers the Storyteller's four tools over a scope     | LIB-18 to LIB-24, LIB-26, LIB-45                                       | `LibraryReading` | Which editions are in the scope                                         |
+| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49, LIB-51 to LIB-53, LIB-55 to LIB-57 | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
 
 `LibraryToolsService` has four constructor dependencies: `documents` lists for a model, `search` compares words, `reading` finds a document, reads a version of it and pages its history, and `snapshot` gives each call one state.
 
