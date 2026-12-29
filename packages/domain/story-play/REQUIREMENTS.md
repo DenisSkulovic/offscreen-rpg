@@ -157,8 +157,9 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
   Saving the earlier text again closes it. (for SP-P5, SP-P6)
 - **SP-367** While a decision is open and no setup is being written, a participant who may play can keep the current setup, naming it and the revision they saw; this closes the decision, starts nothing and costs nothing.
   Asked while no decision is open, it is answered as kept and changes nothing. (for SP-P3, SP-P6)
-- **SP-381** Keeping a setup is refused with `setup_too_large` if its documents at hand would not fit, with the changed Story Prompt, into what the first passage can be given (SP-231); another setup and another change of the prompt stay possible.
-  Without it, the story could never begin, and nothing about it could be changed any more. (for SP-P9)
+- **SP-381** Keeping a setup is refused with `setup_too_large` if its documents at hand and the changed Story Prompt would not fit into what the first passage can be given (SP-231); only the command finds this, so the view still offers it.
+  Another setup and another change of the prompt stay possible.
+  Without the refusal, the story could never begin. (for SP-P9)
 - **SP-368** A participant who may play can ask for the first passage, naming the current setup; this admits the opening step with the current revision. (for SP-P1, SP-P6)
 - **SP-379** A new command of this section is refused with the first of these that is so: `not_found`; `out_of_date`, when the story has begun or what the command names is no longer the latest; `being_written`, while a setup is; `decision_open`, for the first passage.
   Then the rules of [admitting a step](#admitting-a-step) apply. (for SP-P1, SP-P5)
@@ -169,8 +170,8 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
 - **SP-371** Passage 0 stands for the current setup: the opening step has its documents at hand and its Library, and SP-96 reads it so. (for SP-P5, SP-P6)
 - **SP-372** Of the versions that a document had by the current setup, the participant and the Storyteller are given only the newest, with passage 0; what was left of an earlier setup is not there, also when it is named.
   Without it, the history would tell of documents that never belonged to the story. (for SP-P5)
-- **SP-373** Until the story begins, the story view gives the state of the latest setup step in the words of SP-90, any current setup, whether a decision is open, and, to whoever may play, the possible commands of this section, each with its maximum if it starts a step.
-  A retry that SP-370 refuses is not among them. (for SP-P4, SP-P5)
+- **SP-373** Until the story begins, the story view gives the state of the latest setup step (SP-90), any current setup, and whether a decision is open.
+  Whoever may play is also given the possible commands of this section, with the maximum of those that start a step, and the retry of a failed setup, unless SP-370 refuses it. (for SP-P4, SP-P5)
 - **SP-383** Until the story begins, a participant who may play can read its current Story Prompt with its revision and, while a decision is open, the one that the setup was kept for, else written for.
   Without it, the page could neither show what is changed nor undo it. (for SP-P5, SP-P6)
 - **SP-378** Until the story begins, the outcome of a start and the list of stories say that its setup is being written, while a setup is; else that it is ready, when there is a current one; else that it failed. (for SP-P5)
