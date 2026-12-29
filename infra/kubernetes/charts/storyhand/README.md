@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-The Helm chart for Web, API, Worker, the migration Job and the billing repair in the [release definition](../../README.md).
+The Helm chart for Web, API, Worker, the migration Job, the billing repair and the clearing of expired sign-ins in the [release definition](../../README.md).
 
 ## Source map
 
@@ -17,6 +17,10 @@ The chart is installed twice: as `storyhand-migration` with `component: migratio
 
 `kubectl get jobs -l app.kubernetes.io/name=billing-repair` lists the last runs, and the log of a run's Pod holds its reports, each line what it had listed, taken and seen fail until then ([BIL-117](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)). `kubectl create job --from=cronjob/billing-repair <name>` starts one at once.
 
+## Expired sign-ins
+
+`kubectl get jobs -l app.kubernetes.io/name=expired-sign-ins` lists the last runs, and the log of a run's Pod says how many rows it deleted. `kubectl create job --from=cronjob/expired-sign-ins <name>` starts one at once.
+
 ## Expiry periods of the Worker
 
 A Worker of the release does not start until it is told how long histories and stored payloads live (WL-24). For external services an environment says it in `services.temporal.external.historyRetention` and `services.objectStorage.external.payloadExpiry`, with the values that the services apply, such as `72h` and `5d`. With a Worker, an environment that names neither does not render.
@@ -27,6 +31,6 @@ A Worker of the release does not start until it is told how long histories and s
 - The API runs without its story routes: the chart cannot give it the other story settings yet (Temporal, payload keys, writer routes, Redis, object storage), and the image does not carry `content/starter`.
 - The API does not receive the address of Redis, also where there is one, so each of its copies counts the limits by itself (WL-35).
 - No image carries `content/storyteller` or the command that publishes it, so an environment has no built-in Storyteller (STL-P4).
-- Nobody is told when the billing repair keeps failing: a failed run is only visible as a failed Job.
+- Nobody is told when the billing repair or the clearing of expired sign-ins keeps failing: a failed run is only visible as a failed Job.
 
 - No Worker image is published yet (IMG-7), so environments run without a Worker (`replicas.worker: 0`).
