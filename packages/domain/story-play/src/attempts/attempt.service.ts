@@ -4,7 +4,7 @@ import type {
   FundedTransaction,
   SpendingService,
 } from '../spending/spending.service.js';
-import type { Proposal } from '../schemas/proposal.schema.js';
+import type { Submission } from '../schemas/proposal.schema.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { CallTally } from '../story/attempt-end.types.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
@@ -147,7 +147,7 @@ export class AttemptService {
   }
 
   /** Stores the proposal of a running attempt; false when it ended. An attempt already sealed stays so. */
-  async seal(attemptId: string, proposal: Proposal): Promise<boolean> {
+  async seal(attemptId: string, proposal: Submission): Promise<boolean> {
     const sealed = await this.access.inTransaction((tx) =>
       this.sealUnlessErased(tx, attemptId, proposal),
     );
@@ -262,7 +262,7 @@ export class AttemptService {
   private async sealUnlessErased(
     tx: Tx,
     attemptId: string,
-    proposal: Proposal,
+    proposal: Submission,
   ): Promise<boolean> {
     const storyId = await this.records.findStoryId(tx, attemptId);
     if (storyId === undefined) {
@@ -342,12 +342,14 @@ export class AttemptService {
       await this.fence(funding, row, execution);
       return { outcome: { state: 'fenced' }, storyId };
     }
-    const passage = await this.publishInTransaction(funding, row, {
+    const number = await this.publishInTransaction(funding, row, {
       attemptId,
       execution,
       deliver,
     });
-    const outcome = { state: 'published', passage } as const;
+    const published =
+      row.step.kind === 'setup' ? { setup: number } : { passage: number };
+    const outcome = { state: 'published', ...published } as const;
     return { outcome, storyId };
   }
 
@@ -368,14 +370,14 @@ export class AttemptService {
     }
   }
 
-  /** Saves the passage and closes the money as delivered, both or neither (SP-80). */
+  /** Saves what the step wrote and closes the money as delivered, both or neither (SP-80). */
   private async publishInTransaction(
     funding: FundedTransaction,
     row: StepRow,
     { execution, deliver }: Publication,
   ): Promise<number> {
     const { operationId } = row.attempt;
-    const passage = await deliver(funding.tx, row, () =>
+    const number = await deliver(funding.tx, row, () =>
       this.requireDeliverable(funding, operationId),
     );
     await this.records.markPublished(funding.tx, row.attempt.id);
@@ -387,7 +389,7 @@ export class AttemptService {
     if (decideAfterClose(closed) === 'cancel') {
       throw new PublicationCancelled();
     }
-    return passage;
+    return number;
   }
 
   private async requireDeliverable(

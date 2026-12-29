@@ -3,6 +3,7 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   storyAttempt,
   storyPassage,
+  storySetup,
   storyStep,
 } from '../../db/tables/progression.table.js';
 
@@ -13,7 +14,7 @@ export interface PassageRecord {
   readonly textId: string;
 }
 
-/** What publishing reads and writes: the sealed attempt, and passages. */
+/** What publishing reads and writes: the sealed attempt, passages and setups. */
 export class PublicationRepository {
   constructor(
     private readonly db: Db,
@@ -42,6 +43,18 @@ export class PublicationRepository {
       .update(storyStep)
       .set({ publishedPassage: passage.number })
       .where(eq(storyStep.id, passage.stepId));
+  }
+
+  async saveSetup(
+    tx: Tx,
+    setup: Pick<
+      typeof storySetup.$inferInsert,
+      'storyId' | 'number' | 'libraryEdition' | 'atHand'
+    >,
+  ): Promise<void> {
+    await tx
+      .insert(storySetup)
+      .values({ ...setup, publishedAt: this.clock().toISOString() });
   }
 
   async findPassage(

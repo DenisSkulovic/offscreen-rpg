@@ -68,7 +68,6 @@ async function endOf(
   end: ProductEnd,
 ): Promise<AttemptEnd> {
   if (end.state === 'published') {
-    assert.ok('passage' in end, 'the harness runs no setup');
     return end;
   }
   const [row] = await env.sql(
@@ -135,11 +134,13 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
     `create trigger harness_tool_result before insert on agent_tool_call
        for each row execute function harness_fault_fires()`,
   );
-  await env.sql(`drop trigger if exists harness_publish on story_passage`);
-  await env.sql(
-    `create constraint trigger harness_publish after insert on story_passage
-       deferrable initially deferred for each row execute function harness_fault_fires()`,
-  );
+  for (const table of ['story_passage', 'story_setup']) {
+    await env.sql(`drop trigger if exists harness_publish on ${table}`);
+    await env.sql(
+      `create constraint trigger harness_publish after insert on ${table}
+         deferrable initially deferred for each row execute function harness_fault_fires()`,
+    );
+  }
 }
 
 /** Where a process is lost: just before it prepares this model call, which is 1-based. */

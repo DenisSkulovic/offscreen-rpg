@@ -7,8 +7,16 @@ import type {
 import { PublicationCancelled } from '../../attempts/attempt.errors.js';
 import type { StepRow, PublishOutcome } from '../../attempts/attempt.types.js';
 import type { AttemptService } from '../../attempts/attempt.service.js';
-import { readSealedProposal } from '../../schemas/proposal.rules.js';
-import { PASSAGE_UNITS, type Proposal } from '../../schemas/proposal.schema.js';
+import {
+  readSealedProposal,
+  readSealedSetup,
+} from '../../schemas/proposal.rules.js';
+import {
+  PASSAGE_UNITS,
+  type Proposal,
+  type SetupProposal,
+  type Submission,
+} from '../../schemas/proposal.schema.js';
 import type { CallTally } from '../../story/attempt-end.types.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import { storedTextId } from '../../story/stored-text.rules.js';
@@ -29,11 +37,10 @@ export interface PublishedPassage {
 }
 
 /** A sealed proposal and its texts, the passage encoded so that no codec work runs under a lock. */
-interface Sealed {
-  readonly proposal: Proposal;
-  readonly passage: PreparedText;
-  readonly files: ProposalTexts['files'];
-}
+type Sealed = { readonly files: ProposalTexts['files'] } & (
+  | { readonly proposal: Proposal; readonly passage: PreparedText }
+  | { readonly proposal: SetupProposal; readonly passage?: undefined }
+);
 
 /** The publication of what was sealed (SP-80 to SP-85). */
 export class PublicationService {
@@ -110,18 +117,23 @@ export class PublicationService {
     if (row?.attempt.state !== 'sealed') {
       return undefined;
     }
-    const proposal = readSealedProposal(row.attempt.proposal);
+    const read =
+      row.step.kind === 'setup' ? readSealedSetup : readSealedProposal;
+    const proposal: Submission | undefined = read(row.attempt.proposal);
     return proposal && (await this.encodeSealed(row.step, proposal));
   }
 
   private async encodeSealed(
     step: StepRow['step'],
-    proposal: Proposal,
+    proposal: Submission,
   ): Promise<Sealed> {
     const { passage, files } = await this.submission.readProposalTexts(
       step,
       proposal,
     );
+    if (!('passage' in proposal)) {
+      return { proposal, files };
+    }
     if (passage.length > PASSAGE_UNITS) {
       // SP-193 also binds a passage given as a workspace file; nothing is stored.
       throw new Error('the sealed passage exceeds the passage length limit');
@@ -129,7 +141,10 @@ export class PublicationService {
     return { proposal, passage: await this.texts.prepareText(passage), files };
   }
 
-  /** The documents to the Library, then the passage; returns its number, one past its base. */
+  /**
+   * The documents to the Library, then the passage or the setup; returns its number: a passage's is
+   * one past its base, a setup's that of its step.
+   */
   private async deliver(
     tx: Tx,
     row: StepRow,
@@ -142,9 +157,6 @@ export class PublicationService {
     },
   ): Promise<number> {
     const { step } = row;
-    if (step.kind === 'setup') {
-      throw new Error('publishing a setup is not built');
-    }
     // Checked under the story lock: nothing is written for an erased story (SP-204).
     if (await this.texts.isScopeErased(tx, step.storyId)) {
       throw new PublicationCancelled();
@@ -153,15 +165,51 @@ export class PublicationService {
     if (sealed === undefined) {
       throw new Error('the sealed proposal does not parse');
     }
-    const { proposal } = sealed;
     const libraryEdition = await this.changes.commit(
       tx,
       await this.access.readStoryLibrary(tx, step.storyId, row.attempt.actorId),
       {
         operationId: row.attempt.id,
-        changes: toLibraryChanges(proposal, sealed.files),
+        changes: toLibraryChanges(sealed.proposal, sealed.files),
       },
     );
+    return sealed.passage === undefined
+      ? await this.saveSetup(tx, step, sealed.proposal, libraryEdition)
+      : await this.savePassage(tx, row, { ...sealed, libraryEdition });
+  }
+
+  /** SP-361: the setup's row makes it the current one and its step finished. */
+  private async saveSetup(
+    tx: Tx,
+    { storyId, setupNumber }: StepRow['step'],
+    { atHand }: SetupProposal,
+    libraryEdition: number,
+  ): Promise<number> {
+    if (setupNumber === null) {
+      throw new Error('a setup step has no number');
+    }
+    await this.records.saveSetup(tx, {
+      storyId,
+      number: setupNumber,
+      libraryEdition,
+      atHand,
+    });
+    return setupNumber;
+  }
+
+  private async savePassage(
+    tx: Tx,
+    { step }: StepRow,
+    {
+      proposal,
+      passage,
+      libraryEdition,
+    }: {
+      readonly proposal: Proposal;
+      readonly passage: PreparedText;
+      readonly libraryEdition: number;
+    },
+  ): Promise<number> {
     const number = step.base + 1;
     const { profile } = captureSchema.parse(step.capture);
     await this.records.savePassage(tx, {
@@ -170,7 +218,7 @@ export class PublicationService {
       title: proposal.title ?? '',
       textId: storedTextId(
         step.storyId,
-        await this.texts.putText(tx, step.storyId, sealed.passage),
+        await this.texts.putText(tx, step.storyId, passage),
       ),
       options: proposal.options,
       profileRevision: profile.revision,

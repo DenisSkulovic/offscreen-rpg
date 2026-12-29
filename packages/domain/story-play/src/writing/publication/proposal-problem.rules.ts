@@ -1,6 +1,6 @@
 // SP-61, SP-62: what a proposal names wrongly, decided from facts already read.
 import type { LibraryCheck, LiveDocument } from '@offscreen/library';
-import type { Proposal } from '../../schemas/proposal.schema.js';
+import type { Submission } from '../../schemas/proposal.schema.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
 import { toChangeWords, toEditionWords } from './library-problem.rules.js';
 
@@ -23,7 +23,7 @@ export function unstorableText(value: unknown, at = ''): string[] {
  */
 function publishEntryProblems(
   live: ReadonlyMap<string, LiveDocument>,
-  proposal: Proposal,
+  proposal: Submission,
   texts: {
     readonly passage: string;
     readonly files: ReadonlyMap<string, string>;
@@ -31,7 +31,9 @@ function publishEntryProblems(
   copies: ReadonlyMap<number, string>,
 ): string[] {
   const passageFile =
-    'file' in proposal.passage ? proposal.passage.file : undefined;
+    'passage' in proposal && 'file' in proposal.passage
+      ? proposal.passage.file
+      : undefined;
   return proposal.publish.flatMap(({ file, from, path }, i) => {
     if (file === undefined) {
       return [];
@@ -50,7 +52,10 @@ function publishEntryProblems(
           : `${file}: the workspace has no such file; the Library already holds ${held}, which stays as it is. Publish it only if you changed it, from a workspace file with its new full text`,
       ];
     }
-    if (file === passageFile || text === texts.passage) {
+    if (
+      'passage' in proposal &&
+      (file === passageFile || text === texts.passage)
+    ) {
       return [
         `publish.${String(i)}.file "${file}": this is the passage; the passage is kept by itself and is not published. Remove this entry`,
       ];
@@ -66,13 +71,16 @@ function publishEntryProblems(
  */
 export function editionProblems(
   check: Pick<LibraryCheck, 'live' | 'problems' | 'editionProblems'>,
-  proposal: Proposal,
+  proposal: Submission,
   texts: {
     readonly passage: string;
     readonly files: ReadonlyMap<string, string>;
   },
 ): string[] {
-  const { live, problems } = check;
+  const { problems } = check;
+  // SP-360: the writer of a setup is told of no document that it replaces.
+  const live: typeof check.live =
+    'passage' in proposal ? check.live : new Map();
   const copies = new Map(
     problems.flatMap((p) =>
       p.code === 'copy'
@@ -95,21 +103,25 @@ export function editionProblems(
  * the passage file it does not. A missing published file is named with what the Library holds
  * (publishEntryProblems).
  */
-export function omitMissingFiles(
-  proposal: Proposal,
+export function omitMissingFiles<T extends Submission>(
+  proposal: T,
   paths: readonly string[],
-): { readonly readable: Proposal; readonly missing: string[] } {
+): { readonly readable: T; readonly missing: string[] } {
   const files = new Set(paths);
   const held = (file: string) => files.has(normalize(file));
+  const has = ({ file }: { readonly file?: string | undefined }) =>
+    file === undefined || held(file);
+  if (!('passage' in proposal)) {
+    const publish = proposal.publish.filter(has);
+    return { readable: { ...proposal, publish }, missing: [] };
+  }
   const { passage } = proposal;
   const absent = 'file' in passage && !held(passage.file);
   return {
     readable: {
       ...proposal,
       passage: absent ? { text: '-' } : passage,
-      publish: proposal.publish.filter(
-        (p) => p.file === undefined || held(p.file),
-      ),
+      publish: proposal.publish.filter(has),
     },
     missing: absent ? [`${passage.file}: the workspace has no such file`] : [],
   };

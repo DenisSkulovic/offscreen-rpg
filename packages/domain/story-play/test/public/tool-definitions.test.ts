@@ -28,4 +28,21 @@ describe('the tool definitions the model receives', () => {
       [],
     );
   });
+
+  it('SP-359 SP-229 SP-380 the submit of a setup takes documents and documents at hand alone, with its counts', async () => {
+    const submit = (await sentTools({ kind: 'setup' })).get('submit');
+    assert.ok(submit);
+    assert.deepEqual(Object.keys(submit.parameters.properties ?? {}), [
+      'publish',
+      'atHand',
+    ]);
+    const { publish, atHand } = submit.parameters.properties ?? {};
+    assert.deepEqual(Object.keys(publish?.items?.properties ?? {}), [
+      'file',
+      'path',
+    ]);
+    assert.deepEqual(undescribed(submit.parameters, 'submit'), []);
+    assert.match(publish?.description ?? '', /1 to 128/);
+    assert.match(atHand?.description ?? '', /at most 20/);
+  });
 });

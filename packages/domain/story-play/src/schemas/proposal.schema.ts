@@ -6,6 +6,9 @@ import { optionSchema, type Option } from './shapes.schema.js';
 /** SP-193: what one passage and one step may make the system store. */
 export const PASSAGE_UNITS = 100_000;
 const MAX_AT_HAND = 20;
+/** SP-380. */
+const MIN_SETUP_DOCUMENTS = 1;
+const MAX_SETUP_DOCUMENTS = 128;
 const MAX_PATH = 512;
 /** SP-192. */
 const MIN_OPTIONS = 2;
@@ -21,6 +24,8 @@ const LIBRARY_PATH_FORM = `relative and slash-separated, with no leading or trai
 /** SP-231: said of both parts that count toward it. */
 const NEXT_INPUT = `The premise, this passage and the documents at hand together must fit ${String(CONTEXT_CAPS.inputBytes)} bytes, or the submission is refused.`;
 
+const SETUP_COUNT = `a setup publishes at least ${String(MIN_SETUP_DOCUMENTS)} and at most ${String(MAX_SETUP_DOCUMENTS)} documents`;
+
 /** SP-229: what `submit` tells the model about each part of a proposal. */
 const ABOUT = {
   passage: `The passage, in Markdown: exactly what the participant reads, without a label or a heading that announces it, at most ${String(PASSAGE_UNITS)} characters: either its text, or the workspace file that holds it. ${NEXT_INPUT}`,
@@ -33,6 +38,9 @@ const ABOUT = {
   publishFile: `The path of the workspace file you wrote, at most ${String(MAX_PATH)} characters.`,
   publishFrom:
     'To rename or move a document, give from: the Library path it has now, and do not list it in remove. Leave out file to keep its text.',
+  setupPublish: `The documents the story rests on, ${String(MIN_SETUP_DOCUMENTS)} to ${String(MAX_SETUP_DOCUMENTS)} of them: all that the story's Library holds once this is published.`,
+  setupPath: `The Library path to publish the file to, ${LIBRARY_PATH_FORM}, for example "characters/keeper.md"; its last part becomes the document's title. No document may also be the folder of another.`,
+  setupAtHand: `Library paths of the documents whose full text you are given with the first passage, at most ${String(MAX_AT_HAND)}, each one that you publish here. The premise and these documents together must fit ${String(CONTEXT_CAPS.inputBytes)} bytes, or the submission is refused.`,
   publishPath: `The Library path to publish the file to, ${LIBRARY_PATH_FORM}, for example "characters/keeper.md"; its last part becomes the document's title. No document may also be the folder of another. A new path creates a document; the path of an existing one revises it with the file's full text.`,
   remove:
     "Library paths of existing documents to remove from the story's Library, each once and none of them also revised or moved. Empty to remove none.",
@@ -114,6 +122,41 @@ export const sealedProposalSchema = proposalSchema.extend({
     }),
   ),
 });
+
+const setupEntrySchema = z.strictObject({
+  file: pathSchema.describe(ABOUT.publishFile),
+  path: libraryPathSchema.describe(ABOUT.setupPath),
+});
+
+/** What `submit` accepts from the model in a setup: documents, and no passage (SP-359). */
+export const setupInputSchema = z.strictObject({
+  publish: z.array(setupEntrySchema).describe(ABOUT.setupPublish),
+  atHand: atHand.describe(ABOUT.setupAtHand),
+});
+
+/** A setup's submission with its counts (SP-193, SP-380). */
+export const setupSchema = setupInputSchema.extend({
+  publish: z
+    .array(setupEntrySchema)
+    .min(MIN_SETUP_DOCUMENTS, SETUP_COUNT)
+    .max(MAX_SETUP_DOCUMENTS, SETUP_COUNT)
+    .describe(ABOUT.setupPublish),
+  atHand: atHand.max(MAX_AT_HAND).describe(ABOUT.setupAtHand),
+});
+
+/** What a setup step submits: all the documents of the story's Library, and those at hand. */
+export interface SetupProposal {
+  readonly publish: readonly {
+    readonly file: string;
+    /** A setup sees an empty Library, so it has nothing to move. */
+    readonly from?: undefined;
+    readonly path: string;
+  }[];
+  readonly atHand: readonly string[];
+}
+
+/** What `submit` seals: of a setup step a setup, of any other a passage. */
+export type Submission = Proposal | SetupProposal;
 
 export interface Proposal {
   readonly passage: { readonly file: string } | { readonly text: string };

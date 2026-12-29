@@ -5,11 +5,12 @@ import type {
   LibraryChangeService,
   LibraryReadingService,
 } from '@offscreen/library';
-import { checkProposal } from '../../schemas/proposal.rules.js';
-import type { Proposal } from '../../schemas/proposal.schema.js';
+import { checkProposal, checkSetup } from '../../schemas/proposal.rules.js';
+import type { Submission } from '../../schemas/proposal.schema.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import { readText } from '../../story/stored-text.rules.js';
 import { StoryErased } from '../../story/story-play.errors.js';
+import type { StepKind } from '../../story/story-play.types.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
 import type { WorkspaceService } from '../turn/workspace/workspace.service.js';
 import type { CurrentFile } from '../turn/workspace/workspace.types.js';
@@ -29,13 +30,17 @@ export interface SubmittingAttempt {
   readonly storyId: string;
   readonly stepId: string;
   readonly actorId: string;
+  readonly kind: StepKind;
 }
 
 export type CheckedSubmission =
-  | { readonly ok: true; readonly proposal: Proposal }
+  | { readonly ok: true; readonly proposal: Submission }
   | { readonly ok: false; readonly problems: readonly string[] };
 
-/** The passage's text and each published file's, by the name the proposal gives the file. */
+/**
+ * The passage's text, empty for a setup, which has none, and each published file's, by the name the
+ * proposal gives the file.
+ */
 export interface ProposalTexts {
   readonly passage: string;
   readonly files: ReadonlyMap<string, string>;
@@ -45,7 +50,7 @@ export interface ProposalTexts {
 interface Judged {
   readonly attempt: SubmittingAttempt;
   readonly nextPolicy: NextPolicy;
-  readonly proposal: Proposal;
+  readonly proposal: Submission;
   readonly texts: ProposalTexts;
 }
 
@@ -71,7 +76,8 @@ export class SubmissionCheckService {
     nextPolicy: NextPolicy,
     input: unknown,
   ): Promise<CheckedSubmission> {
-    const checked = checkProposal(input);
+    const checked =
+      attempt.kind === 'setup' ? checkSetup(input) : checkProposal(input);
     const proposal = checked.ok ? checked.proposal : checked.draft;
     const found =
       proposal === undefined
@@ -86,7 +92,7 @@ export class SubmissionCheckService {
   /** The words of the files the proposal names and of its passage; each must be there to read. */
   async readProposalTexts(
     step: { readonly id: string; readonly storyId: string },
-    proposal: Proposal,
+    proposal: Submission,
   ): Promise<ProposalTexts> {
     const listed = await this.workspace.listLive(step.id);
     return await this.readListedTexts(step.storyId, listed, proposal);
@@ -95,7 +101,7 @@ export class SubmissionCheckService {
   private async readListedTexts(
     storyId: string,
     listed: readonly CurrentFile[],
-    proposal: Proposal,
+    proposal: Submission,
   ): Promise<ProposalTexts> {
     const held = new Map(listed.map((f) => [f.path, f]));
     const read = (path: string) =>
@@ -105,6 +111,9 @@ export class SubmissionCheckService {
       if (file !== undefined) {
         files.set(file, await read(file));
       }
+    }
+    if (!('passage' in proposal)) {
+      return { passage: '', files };
     }
     const passage =
       'file' in proposal.passage
@@ -152,7 +161,7 @@ export class SubmissionCheckService {
   private async findProblems(
     attempt: SubmittingAttempt,
     nextPolicy: NextPolicy,
-    proposal: Proposal,
+    proposal: Submission,
   ): Promise<string[]> {
     const unstorable = unstorableText(proposal);
     if (unstorable.length > 0) {
@@ -166,7 +175,7 @@ export class SubmissionCheckService {
     const texts = await this.readListedTexts(attempt.storyId, listed, readable);
     return [
       ...missing,
-      ...passageProblems(texts.passage),
+      ...('passage' in proposal ? passageProblems(texts.passage) : []),
       ...(await this.findLibraryProblems({
         attempt,
         nextPolicy,
@@ -226,8 +235,8 @@ export class SubmissionCheckService {
     }
     return nextStepProblems(
       { capture, policy: nextPolicy, atHand },
-      proposal.options,
-      texts.passage,
+      'passage' in proposal ? proposal.options : [],
+      'passage' in proposal ? texts.passage : undefined,
     );
   }
 
@@ -244,6 +253,10 @@ export class SubmissionCheckService {
     const published = proposal.publish.find((p) => p.path === path);
     if (published?.file !== undefined) {
       return texts.files.get(published.file) ?? '';
+    }
+    // A setup keeps nothing of the Library it replaces (SP-362).
+    if (!('passage' in proposal)) {
+      return '';
     }
     // A move without a file keeps the text it has at its earlier path.
     const now = published?.from ?? path;

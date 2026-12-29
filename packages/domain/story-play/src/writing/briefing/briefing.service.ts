@@ -42,20 +42,21 @@ export class BriefingService {
   }
 
   /**
-   * The Library as of the step's base passage, the captured reference Libraries at their captured
-   * editions, the captured profile's skills and what the next step may spend (SP-54).
+   * The Library as of the step's base passage, empty for a setup (SP-360), the captured reference
+   * Libraries at their captured editions, the captured profile's skills and what the next step may
+   * spend (SP-54).
    */
   async readToolScope(attempt: RunningAttempt): Promise<BriefedToolContext> {
     const { storyId, stepId, kind, mode } = attempt;
-    if (kind === 'setup') {
-      throw new Error('briefing a setup is not built');
-    }
     const step = await this.records.findStep(stepId);
     if (step === undefined) {
       throw new Error('the step does not exist');
     }
     const capture = toolCaptureSchema.parse(step.capture);
-    const edition = await this.records.findPassageEdition(storyId, step.base);
+    const edition =
+      kind === 'setup'
+        ? 0
+        : await this.records.findPassageEdition(storyId, step.base);
     return {
       own: { collectionId: capture.libraryId, edition: edition ?? 0 },
       references: capture.references,
@@ -89,7 +90,13 @@ export class BriefingService {
         instructions: capture.storytellerPrompt ?? profile.body,
         hasSkills: profile.skillVersionIds.length > 0,
       },
-      stepContext({ capture, policy: limits, continuation, atHand }),
+      stepContext({
+        capture,
+        policy: limits,
+        continuation,
+        atHand,
+        ...(kind === 'setup' && { stage: 'setup' }),
+      }),
     );
     return { instructions, userInput, limits };
   }

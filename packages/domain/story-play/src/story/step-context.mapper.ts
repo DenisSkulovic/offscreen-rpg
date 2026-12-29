@@ -20,12 +20,15 @@ export const chosenOptionText = (option: {
 
 /**
  * SP-53: the Storyteller's bounded orientation for one step, from the story's captured
- * configuration, the step's policy and the documents at hand. An opening has no continuation.
+ * configuration, the step's policy and the documents at hand. A setup and an opening have no
+ * continuation.
  */
 export function stepContext(input: {
   readonly capture: Pick<ConfigurationCapture, 'direction' | 'references'>;
   readonly policy: Pick<StepPolicy, 'steps' | 'toolCalls' | 'tokens'>;
   readonly continuation: ContinuationInput | null;
+  /** Without a continuation: which step this is, if not the opening that writes documents too. */
+  readonly stage?: 'setup' | 'opening-after-setup' | undefined;
   readonly atHand: StepContext['atHand'];
 }): StepContext {
   const { capture, policy, continuation } = input;
@@ -33,7 +36,7 @@ export function stepContext(input: {
     direction: capture.direction,
     task:
       continuation === null
-        ? { kind: 'opening' }
+        ? { kind: input.stage ?? 'opening' }
         : { kind: 'continuation', ...continuation },
     atHand: input.atHand,
     references: capture.references.map((reference) => reference.alias),

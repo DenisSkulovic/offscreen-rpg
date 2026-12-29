@@ -35,7 +35,10 @@ export const proposal = {
   atHand: [],
 };
 
-export const sealedRow = (over: Partial<StepRow['attempt']> = {}): StepRow => ({
+export const sealedRow = (
+  over: Partial<StepRow['attempt']> = {},
+  step: Partial<StepRow['step']> = {},
+): StepRow => ({
   attempt: {
     id: ATTEMPT,
     storyId: STORY,
@@ -76,6 +79,7 @@ export const sealedRow = (over: Partial<StepRow['attempt']> = {}): StepRow => ({
     publishedPassage: null,
     setupNumber: null,
     createdAt: NOW.toISOString(),
+    ...step,
   },
 });
 
@@ -113,6 +117,7 @@ export interface Case {
 export function stubbed(given: Case = {}) {
   const saved: unknown[] = [];
   const committed: unknown[] = [];
+  const savedSetups: unknown[] = [];
   /** How often the story's captured configuration was read (SP-234). */
   const captured = { count: 0 };
   const row = given.row ?? sealedRow();
@@ -121,6 +126,10 @@ export function stubbed(given: Case = {}) {
     findSealed: () => Promise.resolve(row),
     savePassage: (_tx, passage) => {
       saved.push(passage);
+      return Promise.resolve();
+    },
+    saveSetup: (_tx, setup) => {
+      savedSetups.push(setup);
       return Promise.resolve();
     },
     findPassage: (_tx: unknown, _storyId: string, number: number) =>
@@ -227,6 +236,7 @@ export function stubbed(given: Case = {}) {
   });
   return {
     saved,
+    savedSetups,
     committed,
     captured,
     row,

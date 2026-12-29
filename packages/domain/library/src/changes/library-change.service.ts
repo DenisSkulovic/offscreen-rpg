@@ -34,7 +34,11 @@ export class LibraryChangeService {
         operationId,
         baseEdition: ref.edition,
       },
-      { changes: toNamedChanges(changes, live), expected },
+      {
+        changes: toNamedChanges(changes, live),
+        expected,
+        isReplacement: 'replaceWith' in changes,
+      },
       live,
     );
     return { ref, live, ...found };

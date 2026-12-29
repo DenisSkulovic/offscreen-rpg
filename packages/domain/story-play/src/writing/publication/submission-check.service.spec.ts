@@ -2,7 +2,7 @@
 // the seal (SP-61, SP-62, SP-231). Every dependency is a stub.
 import assert from 'node:assert/strict';
 import { calculateDigest } from '@offscreen/text-versioning';
-import { expect, it, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import {
   ATTEMPT,
   STORY,
@@ -24,6 +24,7 @@ const submission = {
   storyId: STORY,
   stepId: 'step',
   actorId: USER,
+  kind: 'opening' as const,
 };
 const policy = { steps: 1, toolCalls: 1, tokens: 1 };
 /** The check over stubs of what it reads. */
@@ -336,3 +337,116 @@ test.each([
     ]);
   },
 );
+
+/** The problems of what a setup step submits. */
+const setupProblems = async (
+  given: Case,
+  input: object,
+): Promise<readonly string[]> => {
+  const checked = await checkOver(given).check(
+    { ...submission, kind: 'setup' },
+    policy,
+    input,
+  );
+  return checked.ok ? [] : checked.problems;
+};
+
+/** That many documents, each from a workspace file of its own with a text of its own. */
+function documents(count: number) {
+  const files = Array.from({ length: count }, (_, i) => `f${String(i)}.md`);
+  return {
+    held: files,
+    texts: new Map(files.map((file) => [file, `Text of ${file}.`])),
+    publish: files.map((file) => ({ file, path: `world/${file}` })),
+  };
+}
+
+const earlier = new Map([
+  [
+    'old.md',
+    { documentId: HELD, versionId: VERSION, digest: calculateDigest('Old.') },
+  ],
+]);
+
+describe('the submission of a setup', () => {
+  const one = documents(1);
+  const setup = { publish: one.publish, atHand: ['world/f0.md'] };
+
+  it('SP-359 takes documents and documents at hand', async () => {
+    const checked = await checkOver(one).check(
+      { ...submission, kind: 'setup' },
+      policy,
+      setup,
+    );
+    assert.deepEqual(checked, { ok: true, proposal: setup });
+  });
+
+  it.each([
+    ['passage', { text: 'The tide turns.' }],
+    ['options', [{ label: 'Wait' }, { label: 'Go' }]],
+    ['remove', ['old.md']],
+  ])('SP-359 refuses %s', async (part, value) => {
+    const problems = await setupProblems(one, { ...setup, [part]: value });
+    assert.match(problems.join(), new RegExp(part));
+  });
+
+  it('SP-380 takes 1 to 128 documents and refuses another number for correction', async () => {
+    const of = async (count: number) => {
+      const many = documents(count);
+      const input = { publish: many.publish, atHand: [] };
+      return await setupProblems(many, input);
+    };
+    assert.deepEqual(await of(1), []);
+    assert.deepEqual(await of(128), []);
+    for (const count of [0, 129]) {
+      const problems = await of(count);
+      assert.equal(problems.length, 1);
+      assert.match(problems[0] ?? '', /^publish: .*1.*128/);
+    }
+  });
+
+  it('SP-362 is judged against a Library that holds the submitted documents and nothing else', async () => {
+    const library = { ...one, live: earlier };
+    // The earlier text under another path is no copy, and its path may become a folder.
+    const moved = {
+      ...library,
+      texts: new Map([['f0.md', 'Old.']]),
+    };
+    const under = { file: 'f0.md', path: 'old.md/child.md' };
+    assert.deepEqual(
+      await setupProblems(moved, { publish: [under], atHand: [] }),
+      [],
+    );
+    const kept = await setupProblems(library, {
+      ...setup,
+      atHand: ['old.md'],
+    });
+    assert.deepEqual(kept, [
+      'atHand.0: there will be no document at old.md after this publication',
+    ]);
+  });
+
+  it('SP-360 names a missing workspace file without telling of an earlier document', async () => {
+    const problems = await setupProblems(
+      { held: [], live: earlier },
+      { publish: [{ file: 'none.md', path: 'old.md' }], atHand: [] },
+    );
+    assert.deepEqual(problems, ['none.md: the workspace has no such file']);
+  });
+
+  it('SP-362 SP-231 refuses documents at hand that would not fit into the first passage', async () => {
+    // A file without a text of its own is over the bound in this store.
+    const problems = await setupProblems(
+      { held: ['big.md'] },
+      {
+        publish: [{ file: 'big.md', path: 'a.md' }],
+        atHand: ['a.md'],
+      },
+    );
+    assert.equal(problems.length, 1);
+    assert.match(
+      problems[0] ?? '',
+      /^atHand: the first passage would be given \d+ bytes .* can take 98304/,
+    );
+  });
+});
