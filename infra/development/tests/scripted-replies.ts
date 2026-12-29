@@ -40,10 +40,13 @@ export const request = (
   {
     system = 'Write plainly.',
     results = 0,
+    written = [],
     tools = ['write_file', 'submit'],
   }: {
     system?: string;
     results?: number;
+    /** The calls of an earlier reply, sent back with their results as a runtime does. */
+    written?: readonly { name: string; input: unknown }[];
     tools?: readonly string[];
   } = {},
 ): Uint8Array =>
@@ -52,7 +55,20 @@ export const request = (
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: userInput },
-        ...Array.from({ length: results }, (_, index) => ({
+        ...(written.length === 0
+          ? []
+          : [
+              {
+                role: 'assistant',
+                content: null,
+                tool_calls: written.map(({ name, input }, index) => ({
+                  id: `call-${String(index)}`,
+                  type: 'function',
+                  function: { name, arguments: JSON.stringify(input) },
+                })),
+              },
+            ]),
+        ...Array.from({ length: results || written.length }, (_, index) => ({
           role: 'tool',
           tool_call_id: `call-${String(index)}`,
           content: 'ok',
@@ -71,7 +87,7 @@ export async function framesOf(response: Response) {
     .map((line) => Frame.parse(JSON.parse(line.slice('data: '.length))));
 }
 
-async function toolCallsOf(response: Response) {
+export async function toolCallsOf(response: Response) {
   return (await framesOf(response))
     .flatMap(({ choices }) => choices.flatMap(({ delta }) => delta.tool_calls))
     .map(({ function: { name, arguments: input } }) => ({
@@ -90,7 +106,7 @@ export async function attempt(
   const first = await toolCallsOf(writer(request(userInput, framing)));
   assert.ok(first.every(({ name }) => name === 'write_file'));
   const second = await toolCallsOf(
-    writer(request(userInput, { ...framing, results: first.length })),
+    writer(request(userInput, { ...framing, written: first })),
   );
   assert.deepEqual(
     second.map(({ name }) => name),
