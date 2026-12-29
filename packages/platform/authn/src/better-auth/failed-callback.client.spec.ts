@@ -31,9 +31,6 @@ const NO_SESSIONS = {
   revokeCurrentSession: async () => {
     await Promise.resolve();
   },
-  removeExpired: async () => {
-    await Promise.resolve();
-  },
 };
 /** The error URL the sign-in page gives its start, and where a failed callback comes back to. */
 const ERROR_URL = '/sign-in?error=signin&returnTo=%2Flibrary';

@@ -210,3 +210,105 @@ test('API-12 a JSON route refuses a body that is not application/json or is cont
     assert.notEqual(empty.status, 415);
   });
 });
+
+/** A Story Play that records what reaches a command before the story begins. */
+const settingUp = (received: unknown[]) => {
+  const take =
+    <T>(answer: T) =>
+    (_actor: unknown, input: unknown) => {
+      received.push(input);
+      return Promise.resolve(answer);
+    };
+  const step = { stepId: ID, replayed: false };
+  return stub<StoryPlay>({
+    commands: stub<StoryPlay['commands']>({
+      requestSetup: take(step),
+      changePrompt: take({ revision: 2 }),
+      keepSetup: take({ setup: 1 }),
+      beginStory: take(step),
+    }),
+    reading: stub<StoryPlay['reading']>({
+      readPrompts: () =>
+        Promise.resolve({ current: { revision: 2, prompt: 'Begin.' } }),
+    }),
+  });
+};
+
+test('API-114 API-116 each route before the story begins is reached over HTTP and answers its status', async () => {
+  const received: unknown[] = [];
+  await withApp(
+    { story: { storyPlay: settingUp(received) } },
+    async ({ raw, get }) => {
+      for (const [path, body, status, answer] of [
+        [
+          `steps/${ID}/setup`,
+          { maximum: '5' },
+          202,
+          { stepId: ID, replayed: false },
+        ],
+        ['prompt', { revision: 1, prompt: 'x' }, 200, { revision: 2 }],
+        ['setups/1/keep', { revision: 2 }, 200, { setup: 1 }],
+        [
+          'setups/1/first-passage',
+          { maximum: '5' },
+          202,
+          { stepId: ID, replayed: false },
+        ],
+      ] as const) {
+        const response = await raw(
+          `stories/${ID}/${path}`,
+          post(JSON.stringify(body)),
+        );
+        assert.equal(response.status, status, path);
+        assert.deepEqual(await response.json(), answer, path);
+      }
+      assert.equal(received.length, 4);
+
+      const prompts = await get(`stories/${ID}/prompts`);
+      assert.equal(prompts.status, 200);
+      assert.deepEqual(prompts.body, {
+        current: { revision: 2, prompt: 'Begin.' },
+      });
+    },
+  );
+});
+
+test('API-12 API-115 a changed Story Prompt as long as a start takes is accepted, a body over the limit refused', async () => {
+  const received: unknown[] = [];
+  await withApp(
+    { story: { storyPlay: settingUp(received) } },
+    async ({ raw }) => {
+      // Fully escaped, the longest prompt is over the limit of every other route.
+      const longest = `{"revision":1,"prompt":"${'\\u20ac'.repeat(24_000)}"}`;
+      assert.ok(Buffer.byteLength(longest) > 64 * 1024);
+      const path = `stories/${ID}/prompt`;
+      const accepted = await raw(path, post(longest));
+      assert.equal(accepted.status, 200);
+      assert.equal(received.length, 1);
+
+      const over = await raw(
+        path,
+        post(JSON.stringify({ prompt: 'x'.repeat(256 * 1024) })),
+      );
+      assert.equal(over.status, 413);
+      assert.equal((await bodyOf(over)).code, 'body_too_large');
+      assert.equal(received.length, 1);
+    },
+  );
+});
+
+test('API-13 API-115 a changed Story Prompt without a session cookie is refused before its body is read', async () => {
+  await withApp(
+    { story: { storyPlay: settingUp([]) } },
+    async ({ owner, fetch, url }) => {
+      const anonymous = await fetch(
+        `${url}/api/stories/${ID}/prompt`,
+        post('x'.repeat(300 * 1024), {
+          origin: 'http://localhost:3000',
+          'x-offscreen-owner': owner,
+        }),
+      );
+      assert.equal(anonymous.status, 401);
+    },
+  );
+});

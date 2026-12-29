@@ -9,7 +9,7 @@
 
 The chart runs the Storyhand applications in a released environment from their immutable images ([infra/images](../../../images/REQUIREMENTS.md)), with the explicit migration step that a release uses.
 Nothing is released today, and the chart is checked by rendering only ([README](../../README.md)).
-Consumers: the [release definition](../../REQUIREMENTS.md), which installs it twice, and through it the [API](../../../../apps/api/REQUIREMENTS.md), [Web](../../../../apps/web/REQUIREMENTS.md), the [Worker](../../../../apps/worker/REQUIREMENTS.md) and [Billing's repair](../../../../packages/commerce/billing/REQUIREMENTS.md).
+Consumers: the [release definition](../../REQUIREMENTS.md), which installs it twice, and through it the [API](../../../../apps/api/REQUIREMENTS.md), [Web](../../../../apps/web/REQUIREMENTS.md), the [Worker](../../../../apps/worker/REQUIREMENTS.md), [Billing's repair](../../../../packages/commerce/billing/REQUIREMENTS.md) and [the clearing of expired sign-ins](../../../../packages/platform/authn/REQUIREMENTS.md).
 
 ## Promises
 
@@ -29,17 +29,20 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
   For: [health](../../../../docs/system/observability-and-operability.md#health), [telemetry](../../../../docs/system/observability-and-operability.md#telemetry), [more processes carry more load](../../../../docs/system/performance-and-capacity.md#design-load).
 - **WL-P8** **What a person erased does not live on unnoticed.** While a passage is written, copies of the text lie in other services for a while. The program that writes is told for how long, so that it can refuse to start where that is too long. For services inside the cluster this is not built yet.
   For: [the bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-67 to WRK-69).
+- **WL-P9** **Sign-ins that have expired do not stay.** Every hour they are cleared away, apart from anybody's sign-in, and one run is over before the next begins. A run that failed can be seen; nobody is told of it yet.
+  For: [privacy and data lifecycle](../../../../docs/system/privacy-and-data-lifecycle.md), [authn](../../../../packages/platform/authn/REQUIREMENTS.md) (AN-P9).
 
 ## Interface
 
 ### Offers
 
-| Name                                                       | Kind    | Statements                |
-| ---------------------------------------------------------- | ------- | ------------------------- |
-| `component: applications`: Web, API, Worker, route, repair | release | WL-1 to WL-3, WL-6, WL-22 |
-| `component: migration`: the migration Job of one API image | release | WL-7, WL-8                |
-| `game-api` on port 3001                                    | Service | WL-13, WL-31, WL-37       |
-| `billing-repair`                                           | CronJob | WL-22, WL-23              |
+| Name                                                                 | Kind    | Statements                       |
+| -------------------------------------------------------------------- | ------- | -------------------------------- |
+| `component: applications`: Web, API, Worker, route, repair, clearing | release | WL-1 to WL-3, WL-6, WL-22, WL-38 |
+| `component: migration`: the migration Job of one API image           | release | WL-7, WL-8                       |
+| `game-api` on port 3001                                              | Service | WL-13, WL-31, WL-37              |
+| `billing-repair`                                                     | CronJob | WL-22, WL-23                     |
+| `expired-sign-ins`                                                   | CronJob | WL-38, WL-39                     |
 
 ### Errors
 
@@ -102,7 +105,7 @@ Each of these stops the rendering, so nothing is applied.
 Constrained by [least secret per process](../../../../docs/system/security-boundaries.md#invariants). A service has the same keys whether it runs in the cluster or outside ([KUB-4](../../REQUIREMENTS.md)).
 
 - **WL-9** The API and the Worker receive the credential of each backing service they use from Secrets named in values. (for WL-P2)
-- **WL-10** Only the migration Job receives the migration database credential; the API and the Worker receive the runtime credential only, and so does the billing repair. (for WL-P2)
+- **WL-10** Only the migration Job receives the migration database credential; the API and the Worker receive the runtime credential only, and so do the billing repair and the clearing of expired sign-ins, which receives no other. (for WL-P2)
 - **WL-11** Web receives no Secret: no credential of the database, of signing in, of payments, of storage or of any other backing service. (for WL-P2)
 - **WL-5** No application Pod mounts a Kubernetes service account token; the applications never call the Kubernetes API.
   Without it, whoever broke into one could also speak to the cluster in its name. (for WL-P2)
@@ -136,6 +139,12 @@ Off unless the environment turns it on with one value, `billing.enabled`. Constr
 - **WL-23** A scheduled run of the billing repair is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going.
   A CronJob can rarely start two all the same; that nothing is then done twice is Billing's (BIL-14). (for WL-P6)
 
+### Expired sign-ins
+
+- **WL-38** Every hour, in every environment, a job runs the `clear-expired` command of the API image named for the release ([AN-51, AN-52](../../../../packages/platform/authn/REQUIREMENTS.md#best-effort)).
+  A run that fails is not retried, because the next removes the same rows, and the last three failed runs stay visible as failed Jobs. (for WL-P9)
+- **WL-39** A scheduled run of that job is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going. (for WL-P9)
+
 ### The migration step
 
 Constrained by [schema changes](../../../../docs/system/compatibility-and-delivery.md#schema-changes).
@@ -155,10 +164,11 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                                         | Kept until                                                         | Erased by                   | Statements |
-| -------------------------------------------- | ------------------------------------------------------------------ | --------------------------- | ---------- |
-| The migration Job and its log                | 7 days after it ended; one that succeeded goes with the next image | Helm, or the cluster itself | WL-8       |
-| The last runs of the billing repair, as Jobs | One newer successful run, or three newer failed ones               | The cluster itself          | WL-22      |
+| Data                                                       | Kept until                                                         | Erased by                   | Statements |
+| ---------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------- | ---------- |
+| The migration Job and its log                              | 7 days after it ended; one that succeeded goes with the next image | Helm, or the cluster itself | WL-8       |
+| The last runs of the billing repair, as Jobs               | One newer successful run, or three newer failed ones               | The cluster itself          | WL-22      |
+| The last runs of the clearing of expired sign-ins, as Jobs | One newer successful run, or three newer failed ones               | The cluster itself          | WL-38      |
 
 The applications' own data is in the services that they use.
 
@@ -168,13 +178,14 @@ None: every rule that always holds stands under Required behavior, beside the pr
 
 ## Bounds
 
-| Policy value          | Value                                                                                                                                                              | Serves       |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| Web and API, stopping | A 5 s delay inside a 30 s grace period, which leaves 25 s for their drain deadline of 20 s                                                                         | WL-16        |
-| Worker, stopping      | A 420 s grace period: `WORKER_SHUTDOWN_GRACE_MS` 360000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, `WORKER_SHUTDOWN_CLEANUP_MS` 20000, 5 s for telemetry and 5 s to spare | WL-17        |
-| Trusted proxies       | `API_TRUSTED_PROXY_HOPS` 1                                                                                                                                         | WL-19        |
-| Billing repair        | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later                                                                                  | WL-22, WL-23 |
-| Migration Job         | Stopped after 5 minutes                                                                                                                                            | WL-8         |
+| Policy value                 | Value                                                                                                                                                              | Serves       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| Web and API, stopping        | A 5 s delay inside a 30 s grace period, which leaves 25 s for their drain deadline of 20 s                                                                         | WL-16        |
+| Worker, stopping             | A 420 s grace period: `WORKER_SHUTDOWN_GRACE_MS` 360000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, `WORKER_SHUTDOWN_CLEANUP_MS` 20000, 5 s for telemetry and 5 s to spare | WL-17        |
+| Trusted proxies              | `API_TRUSTED_PROXY_HOPS` 1                                                                                                                                         | WL-19        |
+| Billing repair               | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later                                                                                  | WL-22, WL-23 |
+| Clearing of expired sign-ins | Every hour, started within 5 minutes, stopped after 10 minutes and gone 10 s later                                                                                 | WL-38, WL-39 |
+| Migration Job                | Stopped after 5 minutes                                                                                                                                            | WL-8         |
 
 ## Best effort
 
@@ -187,11 +198,11 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 | Authorization             | None: the chart decides what can be reached (WL-13, WL-14); who may do something is the [API's](../../../../apps/api/REQUIREMENTS.md). |
 | Untrusted input           | WL-14, WL-15, WL-19                                                                                                                    |
 | Secrets and personal data | WL-5, WL-9 to WL-11, WL-21                                                                                                             |
-| Concurrent calls          | WL-3, WL-23, WL-27, WL-36                                                                                                              |
-| Repetition and retry      | WL-8, WL-22                                                                                                                            |
-| A dependency fails        | WL-4, WL-23                                                                                                                            |
+| Concurrent calls          | WL-3, WL-23, WL-27, WL-36, WL-39                                                                                                       |
+| Repetition and retry      | WL-8, WL-22, WL-38                                                                                                                     |
+| A dependency fails        | WL-4, WL-23, WL-39                                                                                                                     |
 | Atomicity                 | None: each workload is applied by itself; that a failed one stops what follows is the [release definition's](../../REQUIREMENTS.md).   |
-| Retention and erasure     | WL-8, WL-22, WL-24                                                                                                                     |
+| Retention and erasure     | WL-8, WL-22, WL-24, WL-38                                                                                                              |
 | Telemetry                 | WL-12, WL-15                                                                                                                           |
 | Paid or external calls    | WL-21 to WL-23: the repair asks Stripe, in test mode only (BIL-37); the Worker's model calls are held to once by its own packages.     |
 

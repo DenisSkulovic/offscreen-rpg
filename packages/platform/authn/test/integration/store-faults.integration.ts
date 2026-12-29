@@ -34,11 +34,7 @@ useNativeStore(
 
 /** Runs `effect` before every `write`, until the returned function takes it away. */
 async function onEach(
-  write:
-    | 'INSERT ON account'
-    | 'INSERT ON session'
-    | 'DELETE ON session'
-    | 'DELETE ON verification',
+  write: 'INSERT ON account' | 'INSERT ON session' | 'DELETE ON session',
   effect: string,
 ) {
   await sql(
@@ -162,45 +158,6 @@ test('AN-28 a sign-out whose session is still there answers 503 and keeps the co
   await repair();
   assert.equal((await github.signOut(jar)).status, 200);
   assert.equal(await sessions(tokenOf(jar)), 0);
-});
-
-test('AN-84 a sign-in succeeds with one warning when an expired session cannot be deleted', async () => {
-  const { jar } = await github.signIn(person);
-  await sql(
-    `UPDATE session SET expires_at = now() - interval '1 minute' WHERE token = '${tokenOf(jar)}'`,
-  );
-  await onEach('DELETE ON session', RAISE);
-  const warnings: unknown[] = [];
-  auth = instance(recording(warnings));
-  const later = await client(auth).signIn(person);
-  assert.equal(await kindOf(later.jar), 'authenticated');
-  assert.deepEqual(warnings, [[{}, 'expired sign-in records not removed']]);
-});
-
-test('AN-84 a sign-in succeeds with one warning when expired OAuth state cannot be deleted', async () => {
-  await sql(
-    `
-  INSERT INTO
-    verification (id, identifier, value, expires_at, updated_at)
-  VALUES
-    (
-      'stale',
-      'stale',
-      'x',
-      now() - interval '1 minute',
-      now()
-    )
-`,
-  );
-  await onEach(
-    'DELETE ON verification',
-    `IF OLD.id = 'stale' THEN ${RAISE}; END IF; RETURN OLD`,
-  );
-  const warnings: unknown[] = [];
-  auth = instance(recording(warnings));
-  const { jar } = await client(auth).signIn(person);
-  assert.equal(await kindOf(jar), 'authenticated');
-  assert.deepEqual(warnings, [[{}, 'expired sign-in records not removed']]);
 });
 
 test('AN-105 a new user that cannot be stored leaves the host one error', async () => {
