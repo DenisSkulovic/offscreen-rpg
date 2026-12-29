@@ -40,6 +40,16 @@ test('renders exactly one project-scoped postgres service with the selected shap
   assert.equal(service.environment.POSTGRES_DB, 'game');
 });
 
+test('DEV-69 the database records what statements cost, utility statements left out', () => {
+  const command = serviceOf(render('compose.yaml'), 'postgres').command ?? [];
+  for (const setting of [
+    'shared_preload_libraries=pg_stat_statements',
+    'pg_stat_statements.track_utility=off',
+  ]) {
+    assert.ok(command.includes(setting), setting);
+  }
+});
+
 test('the redis file alone renders only the pinned cache service on its private network', () => {
   const config = render('compose.redis.yaml');
   assert.deepEqual(Object.keys(config.services), ['redis']);

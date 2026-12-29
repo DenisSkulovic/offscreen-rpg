@@ -23,6 +23,9 @@ spec:
       archive_timeout: 5min
       # No line about a refused statement: the CSV log holds the refused row (PG-18).
       log_min_messages: log
+      # What each statement costs (PG-23). Naming a setting of the module makes the operator load it.
+      # Utility statements stay out: the operator sets passwords with them.
+      pg_stat_statements.track_utility: 'off'
     # Unencrypted connections are refused (PG-15); the operator's own rules come first.
     pg_hba:
       - hostnossl all all 0.0.0.0/0 reject
@@ -47,6 +50,11 @@ spec:
         - GRANT USAGE ON SCHEMA public TO game_runtime
         - ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO game_runtime
         - ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO game_runtime
+        # The record of statement costs, closed to the applications as in development (PG-23). The operator
+        # leaves an installed extension where it is, so it stays in this schema.
+        - CREATE SCHEMA IF NOT EXISTS statements
+        - CREATE EXTENSION IF NOT EXISTS pg_stat_statements SCHEMA statements
+        - REVOKE ALL ON ALL TABLES IN SCHEMA statements FROM PUBLIC
   managed:
     roles:
       {{- range concat (list "game_migrate" "game_runtime") (ternary (list "temporal") (list) .Values.temporal) }}

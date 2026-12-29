@@ -31,6 +31,7 @@ test.each([
   ['service', 'redis', 'setup'],
   ['admin', 'setup'],
   ['data', 'drop'],
+  ['data', 'statements', 'all'],
   ['play', 'prepare'],
 ])(
   'DEV-55 an unknown, missing or surplus argument changes nothing: %s %s',
