@@ -1937,6 +1937,9 @@ importers:
       '@offscreen/document-collections':
         specifier: workspace:*
         version: link:../../platform/document-collections
+      '@offscreen/document-viewer':
+        specifier: workspace:*
+        version: link:../document-viewer
       '@offscreen/stories':
         specifier: workspace:*
         version: link:../../domain/stories

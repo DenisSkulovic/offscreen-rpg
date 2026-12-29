@@ -30,6 +30,10 @@ export function refusedOutcome(error: RefusedError): RefusedStart {
   };
 }
 
+/** What was asked for is gone, or no longer the participant's to see (STW-68). */
+export const isNotAvailable = (error: unknown): boolean =>
+  error instanceof ApiError && error.code === 'not_available';
+
 const REFUSED = 'This could not be started. Nothing was started.';
 
 const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {

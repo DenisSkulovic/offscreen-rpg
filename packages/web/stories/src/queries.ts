@@ -3,7 +3,12 @@ import {
   queryOptions,
   type QueryState,
 } from '@tanstack/react-query';
-import { collectionPageSchema } from '@offscreen/document-collections/schemas';
+import {
+  collectionDocumentPageSchema,
+  collectionDocumentSchema,
+  collectionPageSchema,
+  type DocumentSummaryDto,
+} from '@offscreen/document-collections/schemas';
 import {
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
@@ -18,6 +23,7 @@ import {
   requestJson,
   retryTransientOnce,
 } from '@offscreen/web-http';
+import type { EditionRef } from './start.types';
 import {
   acknowledgementSchema,
   devCapabilitiesSchema,
@@ -115,6 +121,66 @@ export const referenceCatalogueOptions = (
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor,
+  });
+
+const editionPath = ({ collectionId, edition }: EditionRef) =>
+  `/api/collections/${encodeURIComponent(collectionId)}/editions/${String(edition)}/documents`;
+
+/* Read once while shown and kept no longer (STW-132), so the next look finds what is gone. */
+const LOOKED_INTO = { staleTime: 'static', gcTime: 0 } as const;
+
+/** The documents of one edition, a page at a time. */
+export const collectionDocumentsOptions = (ownerTag: string, ref: EditionRef) =>
+  infiniteQueryOptions({
+    queryKey: ['stories', ownerTag, 'collection', ref],
+    queryFn: ({ pageParam, signal }) =>
+      requestJson({
+        ...request(
+          ownerTag,
+          pageParam
+            ? `${editionPath(ref)}?${new URLSearchParams({ cursor: pageParam })}`
+            : editionPath(ref),
+          collectionDocumentPageSchema,
+        ),
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor,
+    ...LOOKED_INTO,
+  });
+
+/** The text of one version, a range at a time, continued where the last one ended. */
+export const collectionDocumentOptions = (
+  ownerTag: string,
+  ref: EditionRef,
+  { documentId, versionId }: DocumentSummaryDto,
+) =>
+  infiniteQueryOptions({
+    queryKey: [
+      'stories',
+      ownerTag,
+      'collection-document',
+      ref,
+      documentId,
+      versionId,
+    ],
+    queryFn: ({ pageParam, signal }) => {
+      const query = new URLSearchParams({
+        versionId,
+        ...(pageParam !== undefined && { start: String(pageParam) }),
+      });
+      return requestJson({
+        ...request(
+          ownerTag,
+          `${editionPath(ref)}/${encodeURIComponent(documentId)}?${query}`,
+          collectionDocumentSchema,
+        ),
+        signal,
+      });
+    },
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) => last.nextStart,
+    ...LOOKED_INTO,
   });
 
 /** What a start would draw at most (SP-200); read before the click. */
