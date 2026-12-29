@@ -33,18 +33,9 @@ export function StoryPrompt({ prompt, stage, areaRef }: StoryPromptProps) {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [isChecked, setIsChecked] = useState(false);
   const saved = prompt.prompts?.current;
-  if (prompt.isReadFailed) {
-    return (
-      <ReadFailure
-        title="The Story Prompt could not be loaded."
-        onRetry={prompt.reread}
-        retrying={prompt.isReading}
-      />
-    );
-  }
   const text = prompt.draft ?? saved?.prompt;
   if (text === undefined) {
-    return null;
+    return <PromptReadFailure prompt={prompt} />;
   }
   return (
     <div className="space-y-2">
@@ -55,6 +46,7 @@ export function StoryPrompt({ prompt, stage, areaRef }: StoryPromptProps) {
         readOnly={stage === 'begun'}
         onEdit={prompt.edit}
       />
+      <PromptReadFailure prompt={prompt} />
       {prompt.isChangedElsewhere && saved && (
         <ChangedElsewhere saved={saved.prompt} />
       )}
@@ -86,6 +78,19 @@ export function StoryPrompt({ prompt, stage, areaRef }: StoryPromptProps) {
         />
       )}
     </div>
+  );
+}
+
+/** A read that failed is told, also where an earlier one is still shown (SPW-63). */
+function PromptReadFailure({ prompt }: { prompt: StoryPromptState }) {
+  return (
+    prompt.isReadFailed && (
+      <ReadFailure
+        title={`The Story Prompt could not be ${prompt.prompts ? 'refreshed' : 'loaded'}.`}
+        onRetry={prompt.reread}
+        retrying={prompt.isReading}
+      />
+    )
   );
 }
 
@@ -145,6 +150,17 @@ function ChangedElsewhere({ saved }: { saved: string }) {
   );
 }
 
+/** The save that is under way is its own reason. */
+function whySaveWaits(
+  { pending, blockedText }: StoryPromptState,
+  stage: StoryPromptProps['stage'],
+): string | null {
+  if (stage === 'beingWritten') {
+    return BEING_WRITTEN_TEXT;
+  }
+  return pending?.kind === 'save' ? null : blockedText;
+}
+
 function DraftActions({
   prompt,
   stage,
@@ -157,15 +173,15 @@ function DraftActions({
 }) {
   const noteId = useId();
   const reasonId = useId();
-  const isWritten = stage === 'beingWritten';
   const { pending } = prompt;
+  const reason = whySaveWaits(prompt, stage);
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap gap-2">
         {stage !== 'begun' && (
           <ChangeButton
             areaRef={areaRef}
-            heldBy={isWritten ? reasonId : undefined}
+            heldBy={reason ? reasonId : undefined}
             pending={pending?.kind === 'save'}
             aria-describedby={noteId}
             onClick={onSave}
@@ -183,7 +199,7 @@ function DraftActions({
           Discard my change
         </Button>
       </div>
-      {isWritten && <p id={reasonId}>{BEING_WRITTEN_TEXT}</p>}
+      {reason && <p id={reasonId}>{reason}</p>}
       {stage !== 'begun' && (
         <p id={noteId} className="text-sm text-muted-foreground">
           Saving starts nothing.

@@ -118,7 +118,7 @@ Constrained by [the setup is ready](../../../docs/product/experience/story-creat
 - **SPW-91** Wherever another setup is possible, the page offers **Write a new setup**, and beside it stands that it uses the allowance and takes the place of a present one.
   Where a failed setup can no longer be retried because the Story Prompt has changed, the page says so. (for SPW-P3, SPW-P5)
 - **SPW-92** While a decision is open, the page says that the Story Prompt has changed since the setup was written, and offers **Keep this setup**, **Write a new setup** and **Undo my change**, which saves the earlier text again. (for SPW-P3)
-- **SPW-93** A command of this section that has to wait cannot be pressed, stays reachable by keyboard, and names its reason beside it and to a screen reader: an open decision, a setup being written, or a change that is not saved. (for SPW-P3, SPW-P9)
+- **SPW-93** A command of this section that has to wait cannot be pressed, stays reachable by keyboard, and names its reason beside it and to a screen reader: an open decision, a setup being written, a change being sent, a Story Prompt that is not read up to date, or a change that is not saved. (for SPW-P3, SPW-P9)
 - **SPW-94** While another setup is being written, or after it failed, the page says so and that the present one stays, whose documents can still be read. (for SPW-P3, SPW-P4)
 - **SPW-89** Whoever may play sees the Story Prompt in full and can change it, within the bounds of a start and with the same words for a blank or a too long one.
   It is sent only when they save it, and the page says that saving starts nothing. (for SPW-P3, SPW-P6)

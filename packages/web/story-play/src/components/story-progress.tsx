@@ -4,25 +4,20 @@ import { Alert, AlertTitle, Button } from '@offscreen/design-system';
 import { useId } from 'react';
 import type { Command } from '../hooks/use-command';
 import type { StreamConnection } from '../hooks/use-story-events';
-import {
-  againAfter,
-  noticeText,
-  OFFLINE_TEXT,
-  UNSAVED_TEXT,
-} from '../story-text';
+import { againAfter, noticeText, OFFLINE_TEXT } from '../story-text';
 
 interface StoryProgressProps {
   command: Command;
   connection: StreamConnection;
-  /** A Story Prompt is changed and not saved, so nothing is sent again (SPW-98). */
-  isHeld?: boolean;
+  /** Why nothing is sent again meanwhile (SPW-98). */
+  heldText?: string | null;
 }
 
 /** The connection, and what became of the participant's own request. */
 export function StoryProgress({
   command,
   connection,
-  isHeld = false,
+  heldText = null,
 }: StoryProgressProps) {
   const { status, notice, pressed } = command;
   return (
@@ -45,7 +40,7 @@ export function StoryProgress({
       {(status === 'unconfirmed' ||
         status === 'checking' ||
         status === 'resending') && (
-        <Unconfirmed command={command} isHeld={isHeld} />
+        <Unconfirmed command={command} heldText={heldText} />
       )}
       {connection === 'offline' && <p>{OFFLINE_TEXT}</p>}
       {connection === 'unavailable' && (
@@ -58,12 +53,13 @@ export function StoryProgress({
 /** A sent command of which nobody knows whether it arrived, with the two ways on. */
 function Unconfirmed({
   command: { status, checkStatus, sendAgain },
-  isHeld,
+  heldText,
 }: {
   command: Command;
-  isHeld: boolean;
+  heldText: string | null;
 }) {
   const reasonId = useId();
+  const isHeld = heldText !== null;
   return (
     <section aria-label="Unconfirmed request" className="space-y-2">
       <p>
@@ -89,7 +85,7 @@ function Unconfirmed({
           Send it again
         </Button>
       </div>
-      {isHeld && <p id={reasonId}>{UNSAVED_TEXT}</p>}
+      {isHeld && <p id={reasonId}>{heldText}</p>}
     </section>
   );
 }

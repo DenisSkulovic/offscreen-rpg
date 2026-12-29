@@ -61,6 +61,8 @@ export function promptProblemText(
 /** Why a command before the story begins waits (SPW-93, SPW-98). */
 export const UNSAVED_TEXT = 'Save or discard your change first.';
 export const BEING_WRITTEN_TEXT = 'A setup is being written.';
+export const SENDING_TEXT = 'Your change is being sent.';
+export const STALE_TEXT = 'The Story Prompt is not up to date yet.';
 
 /** A change of the Story Prompt, or keeping the setup: neither starts or costs anything. */
 export type ChangeKind = 'save' | 'keep';

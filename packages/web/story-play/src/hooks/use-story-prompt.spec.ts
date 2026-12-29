@@ -8,7 +8,11 @@ import { server } from '../../test/server';
 import { useStoryPrompt } from './use-story-prompt';
 
 const waiting = view(null, {
-  setup: { current: 1, decisionOpen: false, commands: {} },
+  setup: {
+    current: 1,
+    decisionOpen: false,
+    commands: { changePrompt: { revision: 1 } },
+  },
 });
 
 describe('useStoryPrompt', () => {

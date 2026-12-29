@@ -13,6 +13,8 @@ export const promptState = (
   isChangedElsewhere: false,
   pending: null,
   outcome: null,
+  blockedText: null,
+  heldText: null,
   edit: vi.fn(),
   discard: vi.fn(),
   save: vi.fn(),

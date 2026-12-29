@@ -69,7 +69,7 @@ export function CurrentStory({
       <StoryProgress
         command={refused === null ? command : { ...command, notice: null }}
         connection={connection}
-        isHeld={prompt.draft !== null}
+        heldText={prompt.heldText}
       />
       <StepArea
         ownerTag={ownerTag}

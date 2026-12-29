@@ -9,7 +9,6 @@ import {
   changeNoticeText,
   DECISION_TEXT,
   isDecisionShown,
-  UNSAVED_TEXT,
 } from '../story-text';
 import { ArchiveLink } from './archive-link';
 import { ChangeButton } from './change-button';
@@ -26,7 +25,7 @@ interface SetupPanelProps {
   areaRef: RefObject<HTMLElement | null>;
 }
 
-/** With what a command waits for: the id of the words about a change that is not saved. */
+/** With the id of the words that say what a command waits for. */
 type HeldProps = SetupPanelProps & { heldBy: string | undefined };
 
 /**
@@ -39,7 +38,7 @@ export function SetupPanel(props: SetupPanelProps) {
   const { continuation } = view;
   const { current } = setup;
   const reasonId = useId();
-  const heldBy = prompt.draft === null ? undefined : reasonId;
+  const heldBy = prompt.heldText === null ? undefined : reasonId;
   return (
     <section aria-label="Setup" className="space-y-3">
       {continuation ? (
@@ -73,13 +72,13 @@ export function SetupPanel(props: SetupPanelProps) {
         areaRef={areaRef}
       />
       {heldBy && Object.keys(setup.commands).length > 0 && (
-        <p id={reasonId}>{UNSAVED_TEXT}</p>
+        <p id={reasonId}>{prompt.heldText}</p>
       )}
       <FirstPassage {...props} heldBy={heldBy} />
       <KeepSetup {...props} heldBy={heldBy} />
       <NewSetup {...props} heldBy={heldBy} />
       <UndoChange {...props} heldBy={heldBy} />
-      <ChangeNotice prompt={prompt} />
+      <ChangeNotice prompt={prompt} isDecisionOpen={setup.decisionOpen} />
     </section>
   );
 }
@@ -160,7 +159,7 @@ function UndoChange({ setup, prompt, areaRef, heldBy }: HeldProps) {
         variant="outline"
         areaRef={areaRef}
         heldBy={heldBy}
-        pending={pending?.kind === 'save' && pending.undo === true}
+        pending={pending?.kind === 'save' && pending.prompt === earlier.prompt}
         onClick={() => {
           prompt.undo(earlier);
         }}
@@ -172,12 +171,18 @@ function UndoChange({ setup, prompt, areaRef, heldBy }: HeldProps) {
 }
 
 /** Why a change was not made; a text changed elsewhere is told by the field instead. */
-function ChangeNotice({ prompt }: { prompt: StoryPromptState }) {
+function ChangeNotice({
+  prompt,
+  isDecisionOpen,
+}: {
+  prompt: StoryPromptState;
+  isDecisionOpen: boolean;
+}) {
   const { outcome, isChangedElsewhere } = prompt;
   const isSaveUnchanged =
     outcome?.kind === 'save' &&
     outcome.code === null &&
-    outcome.wasOpen === outcome.isOpen;
+    outcome.wasOpen === isDecisionOpen;
   return (
     <>
       {outcome?.code && !isChangedElsewhere && (

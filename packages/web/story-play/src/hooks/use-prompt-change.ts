@@ -14,7 +14,7 @@ import { isDefinitive, refusalNotice } from '../refusals';
 import type { ChangeCode } from '../story-text';
 
 export type PromptChange =
-  | { kind: 'save'; revision: number; prompt: string; undo?: true }
+  | { kind: 'save'; revision: number; prompt: string }
   | { kind: 'keep'; setup: number; revision: number };
 
 interface Target {
@@ -117,12 +117,12 @@ export function usePromptChange({
       const wasOpen = isDecisionOpenIn(target);
       const result = await change(target, wanted);
       return {
-        kind: wanted.kind,
         saved: result.saved,
-        result: {
+        outcome: {
+          kind: wanted.kind,
+          sent: wanted.kind === 'save' ? wanted.prompt : undefined,
           code: result.code,
           wasOpen,
-          isOpen: isDecisionOpenIn(target),
         },
         position: positionOf(readSnapshot(target)),
       };
@@ -135,12 +135,10 @@ export function usePromptChange({
   });
   const { data } = submit;
   const isStillTrue =
-    data !== undefined &&
-    (data.result.code === 'stillUnknown' ||
-      data.position === positionOf(readSnapshot(target)));
+    data !== undefined && data.position === positionOf(readSnapshot(target));
   return {
     pending: submit.isPending ? submit.variables : null,
-    outcome: isStillTrue ? { kind: data.kind, ...data.result } : null,
+    outcome: isStillTrue ? data.outcome : null,
     send: (wanted: PromptChange) => {
       if (!submit.isPending) {
         submit.mutate(wanted);
