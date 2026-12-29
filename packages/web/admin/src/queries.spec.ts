@@ -20,12 +20,14 @@ import {
   OBSERVED,
   OWNER_TAG,
   summary,
+  missingFreeze,
   usage,
 } from '../test/fixtures/usage';
 import { server } from '../test/server';
 import {
   accountListOptions,
   accountOptions,
+  accountFreezeOptions,
   accountUsageOptions,
   platformFreezeOptions,
   sendAllowance,
@@ -103,6 +105,9 @@ function answerTo(path: string) {
   if (path.endsWith('/usage')) {
     return usage();
   }
+  if (path.endsWith('/usage/freeze')) {
+    return missingFreeze();
+  }
   if (path.endsWith('/freeze')) {
     return { freeze: null, observedAt };
   }
@@ -113,18 +118,20 @@ function answerTo(path: string) {
 }
 
 describe('reads', () => {
-  it('ADW-3 ADW-6 ADW-34 ADW-42 ADW-63 ask each read at its own address', async () => {
+  it('ADW-3 ADW-6 ADW-34 ADW-42 ADW-63 ADW-85 ask each read at its own address', async () => {
     const asked = onReads();
     const client = new QueryClient();
     await client.query(accountListOptions(OWNER_TAG));
     await client.query(accountOptions(OWNER_TAG, 'a/b'));
     await client.query(accountUsageOptions(OWNER_TAG, 'a/b'));
     await client.query(platformFreezeOptions(OWNER_TAG));
+    await client.query(accountFreezeOptions(OWNER_TAG, 'a/b'));
     expect(asked).toEqual([
       '/api/admin/accounts',
       '/api/admin/accounts/a%2Fb',
       '/api/admin/accounts/a%2Fb/usage',
       '/api/admin/freeze',
+      '/api/admin/accounts/a%2Fb/usage/freeze',
     ]);
   });
 

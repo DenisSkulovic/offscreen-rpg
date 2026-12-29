@@ -1,14 +1,18 @@
 import Link from 'next/link';
-import { Badge, Card, CardContent, TextLink } from '@offscreen/design-system';
+import { useId } from 'react';
+import { Button, Card, CardContent, TextLink } from '@offscreen/design-system';
 import type { StorySummary } from '@offscreen/story-play/schemas';
 import { storyHref } from '../address';
+import { STATE_TEXT } from '../story-state';
 
 interface StoryListProps {
   title: string;
   stories: readonly StorySummary[];
+  /** Asked of a story that the person may rename. */
+  onRename: (story: StorySummary) => void;
 }
 
-export function StoryList({ title, stories }: StoryListProps) {
+export function StoryList({ title, stories, onRename }: StoryListProps) {
   if (stories.length === 0) {
     return null;
   }
@@ -18,7 +22,7 @@ export function StoryList({ title, stories }: StoryListProps) {
       <ul className="space-y-3">
         {stories.map((story) => (
           <li key={story.storyId}>
-            <StoryRow story={story} />
+            <StoryRow story={story} onRename={onRename} />
           </li>
         ))}
       </ul>
@@ -26,16 +30,14 @@ export function StoryList({ title, stories }: StoryListProps) {
   );
 }
 
-const STATE_LABEL: Record<StorySummary['state'], string> = {
-  being_started: 'Being started',
-  opening_failed: 'The opening failed; open it to retry',
-  playable: 'Playable',
-  being_set_up: 'Being set up',
-  set_up: 'Set up',
-  setup_failed: 'The setup failed',
-};
-
-function StoryRow({ story }: { story: StorySummary }) {
+function StoryRow({
+  story,
+  onRename,
+}: {
+  story: StorySummary;
+  onRename: (story: StorySummary) => void;
+}) {
+  const stateId = useId();
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
@@ -44,14 +46,34 @@ function StoryRow({ story }: { story: StorySummary }) {
             {story.title}
           </h3>
           <p dir="auto">{story.profileName}</p>
-          <Badge variant="secondary">{STATE_LABEL[story.state]}</Badge>
+          <p id={stateId} className="text-sm text-muted-foreground">
+            {STATE_TEXT[story.state]}
+            {story.state === 'opening_failed' &&
+              ' Open the story to try again.'}
+          </p>
         </div>
-        <TextLink
-          aria-label={`Open ${story.title}`}
-          render={<Link href={storyHref(story.storyId)} prefetch={false} />}
-        >
-          Open
-        </TextLink>
+        <div className="flex flex-wrap items-center gap-3">
+          {story.mayRename && (
+            <Button
+              variant="outline"
+              size="touch"
+              aria-haspopup="dialog"
+              aria-label={`Rename ${story.title}`}
+              onClick={() => {
+                onRename(story);
+              }}
+            >
+              Rename
+            </Button>
+          )}
+          <TextLink
+            aria-label={`Open ${story.title}`}
+            aria-describedby={stateId}
+            render={<Link href={storyHref(story.storyId)} prefetch={false} />}
+          >
+            Open
+          </TextLink>
+        </div>
       </CardContent>
     </Card>
   );

@@ -3,6 +3,7 @@ import { test } from 'vitest';
 import {
   freezeReceiptSchema,
   freezeStateSchema,
+  accountFreezeSchema,
   platformFreezeSchema,
   setFreezeSchema,
   setPlatformFreezeSchema,
@@ -98,4 +99,22 @@ test('AD-17 a page of Usage accounts holds at most 50 and no identity fact', () 
   assert.ok(accepts(usageAccountsQuerySchema, { cursor: 'player' }));
   assert.ok(!accepts(usageAccountsQuerySchema, { cursor: '' }));
   assert.ok(!accepts(usageAccountsQuerySchema, { before: 'x' }));
+});
+
+test('AD-73 AD-40 an account’s freeze answer says which account, or that there is none', () => {
+  const missing = {
+    status: 'missingAccount',
+    platformFreeze: null,
+    observedAt: AT,
+  };
+  assert.ok(accepts(accountFreezeSchema, missing));
+  assert.ok(
+    accepts(accountFreezeSchema, {
+      ...missing,
+      status: 'account',
+      accountId: '33333333-3333-4333-8333-333333333333',
+      accountFreeze: null,
+    }),
+  );
+  assert.ok(!accepts(accountFreezeSchema, { ...missing, status: 'account' }));
 });

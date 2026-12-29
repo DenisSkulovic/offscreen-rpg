@@ -11,6 +11,7 @@ export const setFreeze = accounts.setFreeze.bind(accounts);
 export const setLimit = limits.setLimit.bind(limits);
 export const retireLimit = limits.retireLimit.bind(limits);
 export const findPlatformFreeze = reports.findPlatformFreeze.bind(reports);
+export const findAccountFreeze = reports.findAccountFreeze.bind(reports);
 export const listUsageAccounts = reports.listUsageAccounts.bind(reports);
 export const readAccountUsage = reports.readAccountUsage.bind(reports);
 export const readAccountSpending = reports.readAccountSpending.bind(reports);

@@ -1,5 +1,5 @@
 import { HydrationBoundary } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -37,6 +37,61 @@ describe('My stories', () => {
     expect(starting).not.toHaveTextContent('Tides');
     expect(playable).toHaveTextContent('Tides');
     expect(playable).not.toHaveTextContent('Bells');
+  });
+
+  it('STW-110 offers to rename a story only to who may, and reads the list again after it', async () => {
+    let name = 'Tides';
+    server.use(
+      http.get('*/api/stories', () =>
+        HttpResponse.json({
+          items: [{ ...story(1, name), mayRename: true }, story(2, 'Bells')],
+        }),
+      ),
+      http.put('*/api/stories/:storyId/name', () => {
+        name = 'Low water';
+        return HttpResponse.json({ name });
+      }),
+    );
+    show();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Rename Tides' }),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Rename Bells' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Save name' }),
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Open Low water' }),
+    ).toBeInTheDocument();
+  });
+
+  it('STW-111 keeps the open window and its text when the story moves to the other list', async () => {
+    let state: 'being_started' | 'playable' = 'being_started';
+    server.use(
+      http.get('*/api/stories', () =>
+        HttpResponse.json({
+          items: [{ ...story(1, 'Tides', state), mayRename: true }],
+        }),
+      ),
+    );
+    const { client } = show();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Rename Tides' }),
+    );
+    const field = await screen.findByRole('textbox', { name: 'Name' });
+    await userEvent.type(field, ' at night');
+    state = 'playable';
+    await act(() => client.refetchQueries());
+    await waitFor(() => {
+      expect(
+        screen.getByRole('region', { name: 'Your stories', hidden: true }),
+      ).toHaveTextContent('Tides');
+    });
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
+      'Tides at night',
+    );
   });
 
   it('STW-28 renders the stories the server read, without reading again', () => {
@@ -194,6 +249,26 @@ describe('My stories', () => {
   );
 });
 
-it.todo(
-  'STW-96 the five states before and after a story begins are told apart, and each leads to its page',
-);
+it('STW-96 STW-120 the states before and after a story begins are told apart, and each leads to its page', async () => {
+  const states = [
+    ['being_set_up', 'The setup is being written.'],
+    ['setup_failed', 'The setup could not be written.'],
+    ['set_up', 'The setup is ready.'],
+    ['being_started', 'The first passage is being written.'],
+    ['playable', 'Ready to play.'],
+  ] as const;
+  server.use(
+    http.get('*/api/stories', () =>
+      HttpResponse.json({
+        items: states.map(([state], n) => story(n + 1, state, state)),
+      }),
+    ),
+  );
+  show();
+  for (const [n, [state, words]] of states.entries()) {
+    const link = await screen.findByRole('link', { name: `Open ${state}` });
+    expect(link).toHaveAccessibleDescription(words);
+    expect(link).toHaveAttribute('href', `/stories/${id(n + 1)}`);
+    expect(screen.getByText(words)).toBeVisible();
+  }
+});

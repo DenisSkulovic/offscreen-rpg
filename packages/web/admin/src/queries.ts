@@ -4,6 +4,7 @@ import {
   queryOptions,
 } from '@tanstack/react-query';
 import {
+  accountFreezeSchema,
   accountUsageSchema,
   adminAccountSchema,
   adminAccountsSchema,
@@ -91,9 +92,31 @@ export function accountOptions(ownerTag: string, userId: string) {
   });
 }
 
+/**
+ * What one account may spend and whether it is stopped: the prefix of both reads. The summary
+ * is not under it, so reading these again asks for no name.
+ */
+export const accountMoneyKey = (ownerTag: string, userId: string) =>
+  ['admin', ownerTag, 'account', userId, 'money'] as const;
+
+/** The freeze by itself: no figure is read with it (ADW-85). */
+export function accountFreezeOptions(ownerTag: string, userId: string) {
+  return queryOptions({
+    queryKey: [...accountMoneyKey(ownerTag, userId), 'freeze'],
+    queryFn: ({ signal }) =>
+      get(
+        `${accountPath(userId)}/usage/freeze`,
+        accountFreezeSchema,
+        ownerTag,
+        signal,
+      ),
+    ...ON_REQUEST_ONLY,
+  });
+}
+
 export function accountUsageOptions(ownerTag: string, userId: string) {
   return queryOptions({
-    queryKey: ['admin', ownerTag, 'account', userId, 'usage'],
+    queryKey: [...accountMoneyKey(ownerTag, userId), 'usage'],
     queryFn: ({ signal }) =>
       get(`${accountPath(userId)}/usage`, accountUsageSchema, ownerTag, signal),
     ...ON_REQUEST_ONLY,

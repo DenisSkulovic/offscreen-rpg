@@ -25,7 +25,7 @@ const REFUSALS = {
   'invalid-input': 'invalid_request',
 } as const;
 
-/** The name of a story, which Stories owns (API-118). */
+/** The name of a story, which Stories owns (API-119). */
 @ApiTags('Stories')
 @Controller('stories')
 @RequireOwnerTag()

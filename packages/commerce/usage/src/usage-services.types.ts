@@ -56,6 +56,7 @@ export interface AdministrationServices {
     | 'readAccountSpending'
     | 'readPlatformLimits'
     | 'findPlatformFreeze'
+    | 'findAccountFreeze'
   >;
 }
 

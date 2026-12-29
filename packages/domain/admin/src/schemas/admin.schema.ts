@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { freezeStateSchema } from './freeze.schema.js';
 import { boundedText, utf8Length } from './values.rules.js';
 import {
   userIdSchema,
@@ -191,14 +190,11 @@ export type ModeUsage = z.infer<typeof modeUsageSchema>;
 export const accountUsageSchema = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('missingAccount'),
-    platformFreeze: freezeStateSchema.nullable(),
     observedAt: instantSchema,
   }),
   z.strictObject({
     status: z.literal('account'),
     accountId: lowercaseUuidSchema,
-    accountFreeze: freezeStateSchema.nullable(),
-    platformFreeze: freezeStateSchema.nullable(),
     observedAt: instantSchema,
     modes: z.strictObject({ scripted: modeUsageSchema, live: modeUsageSchema }),
   }),
