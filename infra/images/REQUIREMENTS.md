@@ -134,6 +134,7 @@ None: a build makes the whole image or fails.
 - **IMG-8:** `BUILD_ID` has no check, and the [runbook](../../docs/runbooks/release/deploy.md#steps) builds without it, so the images made by it name no source.
 - **IMG-7:** nothing builds a bundle of the Workflows, and there is no Worker image.
 - **IMG-12:** `.dockerignore` keeps the whole folder `content` out. What waits for it: [the ready-made prompts](../../packages/domain/content-packages/REQUIREMENTS.md#defects-to-fix) and the built-in Storytellers ([WL-29](../kubernetes/charts/storyhand/REQUIREMENTS.md#telling-stories)).
+- **Defect:** no job of CI builds an image, and the test of the images only compares the text of the Dockerfiles. A change that breaks an image, or lets a serious known security hole into it, is first seen on the day of the release. Decides: the tech lead, how. Waits: IMG-P1, IMG-1, IMG-2, IMG-5, IMG-13 ([#329](https://github.com/DenisSkulovic/offscreen-rpg/issues/329)).
 
 ### Questions for the owner
 

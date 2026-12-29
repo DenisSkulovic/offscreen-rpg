@@ -37,7 +37,9 @@ A road intersection is specified for the most cars an hour it must carry, and wo
 
 > **Needs clarification:** objectives for how long the first passage of a new story and an ordinary next passage may take. The product leaves the same question open in [responsiveness](../product/policies/responsiveness.md#required-behavior).
 
-> **Needs clarification:** whether fairness is required: that one busy account or story can never monopolize Storyteller work or delay control operations such as cancellation. Bounded concurrency is stated; fair admission across accounts and stories is not yet decided or measured.
+> **Decided, not built:** capacity is shared fairly between people ([Story Play](../../packages/domain/story-play/REQUIREMENTS.md#defects-to-fix)).
+
+> **Needs clarification:** whether one busy story may delay the other stories of the same person, or control operations such as cancellation.
 
 ## Not required
 

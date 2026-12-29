@@ -6,16 +6,16 @@
 
 ## What gets an issue
 
-| Situation                                                        | Where it goes                                                                                                                                                                                           |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Work that ends in a pull request, or an operation to carry out   | An issue                                                                                                                                                                                                |
-| A small settled edit the owner asks for directly                 | The pull request alone                                                                                                                                                                                  |
-| A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else treated as a finding of a review                                                                                            |
-| A known limit or defect of one unit that nobody plans to work on | The known gaps in the README of the unit; its open questions only when something has to be decided                                                                                                      |
-| An idea or a wish of the owner                                   | An issue in the column Backlog                                                                                                                                                                          |
-| A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it                                                                                              |
-| A finding of a review                                            | Corrected in the pull request, or noted as a known gap of its unit, or dropped. An issue only when it would be [P0 or P1](#priority). One about rules or tools that has no unit is corrected or dropped |
-| A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                                                                                                              |
+| Situation                                                        | Where it goes                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Work that ends in a pull request, or an operation to carry out   | An issue                                                                                                                                                                                                                                 |
+| A small settled edit the owner asks for directly                 | The pull request alone                                                                                                                                                                                                                   |
+| A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else treated as a finding of a review                                                                                                                             |
+| A known limit or defect of one unit that nobody plans to work on | A [`Defect:` entry](requirement-sets.md#open-questions) in the requirement set of the unit. When the owner chooses to repair some, one issue names their entries, usually those of one unit or screen, and the pull request deletes them |
+| An idea or a wish of the owner                                   | An issue in the column Backlog                                                                                                                                                                                                           |
+| A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it                                                                                                                               |
+| A finding of a review                                            | Corrected in the pull request, or recorded as a `Defect:` entry of its unit, or dropped. An issue only when it would be [P0 or P1](#priority). One about rules or tools that has no unit is corrected or dropped                         |
+| A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                                                                                                                                               |
 
 **Search before you create,** closed issues included: `gh issue list --state all --search "<words>"`. When one exists, add to it. Many small leads of one kind go into one issue with a checklist, not into many issues.
 
@@ -191,7 +191,7 @@ Write it when you stop, not when the context is nearly full. Without write acces
 ## Closing
 
 1. The outcome is on `main` and "Done when" is met. A check that did not run keeps the issue open, or moves to an issue of its own that is linked.
-2. What is still worth knowing has a lasting home: a requirement, a decision record, a known gap ([durable knowledge](../../REPOSITORY-STRUCTURE.md#durable-engineering-knowledge)).
+2. What is still worth knowing has a lasting home: a requirement, a decision record, a `Defect:` entry ([durable knowledge](../../REPOSITORY-STRUCTURE.md#durable-engineering-knowledge)).
 3. The merge closes the issue. For an operation or a spike, a last comment gives the result with its evidence, then close it by hand.
 4. Check its line in the epic, and look at what it was blocking.
 

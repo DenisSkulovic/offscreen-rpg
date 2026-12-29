@@ -377,6 +377,9 @@ Here a page above this set says one thing and the build does another. The target
 - **Defect:** the journal keeps its place only on the way back from a past passage, and only while the browser still holds the list, which is five minutes. Its link on the story's own page always leads to the top. The [product](../../../docs/product/experience/journal-and-return.md#the-journal) wants the place kept between the two. Decides: the tech lead, how. Waits: SPW-P7, SPW-66.
 - **Defect:** the journal shows the first 160 characters of a passage without saying that they are a [preview](../../../docs/product/experience/journal-and-return.md#the-journal), and Story Play cuts them without a sign, also inside a word. Decides: the tech lead, how. Waits: SPW-P7, SPW-67.
 - **Defect:** an illustration would still be shown with [art turned off](../../../docs/product/experience/settings.md#personal-settings), because it is not marked as the design system asks. Nobody can turn art off yet. Decides: the tech lead, together with the display settings ([AN-54](../../platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out)). Waits: SPW-P8, SPW-76.
+- **Defect:** a past passage has no way to the passage before or after it, so reading back goes through the journal each time. Decides: the tech lead, how. Waits: SPW-30 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
+- **Defect:** the journal can lack the newest passage for half a minute, because what was read before counts as current that long. Decides: the tech lead, how. Waits: SPW-28 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
+- **Defect:** a past passage has no way to the archive as it was at that passage, so a reader finds the passage again by hand in the archive. Decides: the tech lead, how. Waits: SPW-30 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).
 
 ### Questions for the owner
 

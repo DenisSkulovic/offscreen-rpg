@@ -400,6 +400,11 @@ None: a part is drawn as its caller asks, or its caller hears of the error.
 - **DS-65:** two files of stories switch the check off (`stories/expression-isolation.stories.tsx`, `stories/composition.stories.tsx`). They pass it when it is on. No story shows a part under the pointer or focused by keyboard, and few show one that is invalid (`stories/`).
 - **DS-67:** in forced colors the chosen tab and the current page look like the others (`src/components/tabs.tsx`, `src/components/pagination.tsx`).
 - **DS-68:** a label of 55 characters widens a page of 320 px, with text at 200 %, to more than 700 px (`src/components/button.tsx`, `badge.tsx`, `select.tsx`, `tabs.tsx`). An option of an open Select is cut off there.
+- **Defect:** a placeholder differs from the background by 1.04 to 1 in light and 1.18 in dark, and the word that something is loading is there for screen readers only, so to the eye a wait looks like an empty page. This was calculated, not seen. Decides: the tech lead, how. Waits: DS-P1 ([#368](https://github.com/DenisSkulovic/offscreen-rpg/issues/368)).
+- **Defect:** Alert Dialog and Sheet have no greatest height and do not scroll inside as a Dialog does (DS-69), so on a small window or at 400 % their buttons can lie outside it. Decides: the tech lead, how. Waits: DS-21 ([#368](https://github.com/DenisSkulovic/offscreen-rpg/issues/368)).
+- **Defect:** the red button under the pointer has a contrast of 4.40 to 1 in light and 4.09 in dark, where 4.5 is needed. This was calculated, not seen. Decides: the tech lead, how. Waits: DS-6 ([#368](https://github.com/DenisSkulovic/offscreen-rpg/issues/368)).
+- **Defect:** the README names the tooltip pattern for Tooltip without saying that, as its library says itself, a tooltip does not serve screen readers, so a screen may rely on it for them. Decides: the tech lead, how. Waits: DS-29 ([#368](https://github.com/DenisSkulovic/offscreen-rpg/issues/368)).
+- **Defect:** the components use four style names that are defined nowhere (`cn-font-heading`, `cn-menu-target`, `cn-menu-translucent`, `cn-rtl-flip`), so they do nothing and mislead whoever reads them. Decides: the tech lead, how ([#368](https://github.com/DenisSkulovic/offscreen-rpg/issues/368)).
 
 ### Questions for the owner
 

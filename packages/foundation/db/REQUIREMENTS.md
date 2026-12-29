@@ -383,7 +383,8 @@ None: the package starts no work whose loss it hides from its caller.
 
 ### Defects to fix
 
-None.
+- **Defect:** the check whether the API or the Worker is ready asks over the same pool that serves its work. When all connections are in use for the connect timeout, a busy copy counts as broken and is taken out of service, which leaves its load to the others. Target: the check has a connection of its own, counted in the sum of connections. Decides: the tech lead, how. Waits: DB-6, DB-39 ([#302](https://github.com/DenisSkulovic/offscreen-rpg/issues/302)).
+- **Defect:** a deadlock (`40P01`) is named `refused`, like a lasting refusal, so a caller that repeats only a passing failure does not repeat it, although PostgreSQL ends one of two transactions and expects it to be repeated, as with `40001`. No real deadlock was seen. Decides: the tech lead, how. Waits: DB-80 ([#357](https://github.com/DenisSkulovic/offscreen-rpg/issues/357)).
 
 ### For the tech lead to find out
 

@@ -222,6 +222,8 @@ None: a call answers its caller, and a stream carries only hints; what a lost hi
 ### Defects to fix
 
 - **Defect:** `keepStreamOpen` opens a connection, and never closes it, when its caller had already left before the start. None of its callers can do that today. Decides: the tech lead, how. Waits: WH-38.
+- **Defect:** the number of the request in an API refusal is dropped, so a page cannot show it on an unexpected failure, as [the rule on web data](../../../.agents/rules/web-data.md) asks, and a person has nothing to quote that finds the line in the API's log. Decides: the tech lead, how. Waits: WH-26 ([#364](https://github.com/DenisSkulovic/offscreen-rpg/issues/364)).
+- **Defect:** the browser refuses an answer that holds a field it does not know, so a page left open over two releases can show an error on a story that is all right. Target: an unknown field is ignored, while tests still notice one that no schema declares; and a page that meets an answer it cannot use after a release asks to reload and keeps what the person has written. The second needs a way to know that there was a release. Decides: the tech lead, how, with API-61 and API-P11 of the [API](../../../apps/api/REQUIREMENTS.md) ([#352](https://github.com/DenisSkulovic/offscreen-rpg/issues/352)).
 
 ### Questions for the owner
 
