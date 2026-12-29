@@ -33,7 +33,7 @@ One issue is one independently mergeable, verifiable outcome ([work items](../..
 4. **Verify and review.**
    - Record what ran in the pull request, or for an operation in a comment on the issue: commands, revision, environment, result, and anything NOT RUN.
    - An exit code of zero is not proof of the outcome. Check the observable postcondition.
-   - Get one independent review of the actual diff before merge, under the [review policy](../../rules/review-policy.md).
+   - Get the review of the actual diff that the [rigor level](../../../WORKFLOW.md#rigor-levels) asks for before merge, under the [review policy](../../rules/review-policy.md).
 
 5. **Close.**
    - **Removals.** List what was removed and what was kept.

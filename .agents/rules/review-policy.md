@@ -10,9 +10,9 @@ Terms follow IEEE 1028: a **technical review** judges whether an artifact is fit
 | ------------- | --------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------ |
 | Design review | A design proposal at an exact revision              | Rigor level 3, before baseline approval                                  | [Design practice](design.md#independent-design-review) |
 | Plan review   | An issue or epic plan with delegated subtasks       | Level 3 epics and significant multi-subtask delegation, before selection | [Below](#plan-review)                                  |
-| Code review   | The built result: diff plus the mechanism around it | Every issue, before merge                                                | [What every review checks](#what-every-review-checks)  |
+| Code review   | The built result: diff plus the mechanism around it | Rigor levels 1 to 3, before merge                                        | [What every review checks](#what-every-review-checks)  |
 
-Rigor level 1 work gets one code review. Level 3 work gets three: the design, the plan and the built result. Any further pass needs a stated reason.
+[Rigor level](../../WORKFLOW.md#rigor-levels) 0 work gets no independent review: its author reads the whole diff once more. A reviewer or the owner who finds that a change is not small sends it back for one. Level 1 work gets one code review, and its author checks the corrections instead of a second pass; a correction that changes the mechanism, or touches a [sensitive area](pull-requests.md#sensitive-areas), is confirmed by a reviewer. Level 3 work gets three: the design, the plan and the built result. Any further pass needs a stated reason.
 
 ## Finding severity and blocking
 
@@ -46,7 +46,7 @@ Conditions never cover an uncertain permission, contract, transaction or indispe
 
 ## Review cadence
 
-One substantive review, one coordinated correction of the blocking findings, then a focused confirmation of only the affected changes. Proceed as soon as acceptance is met. A third substantive pass on the same scope needs a reason in the verdict: a remaining Critical or High issue, indispensable missing evidence, or a materially changed target. Do not split a review into artificial passes, inflate severity to earn another pass, or waive required verification to fit the cadence.
+One substantive review, one coordinated correction of the blocking findings, then a focused confirmation of only the affected changes, at level 1 [by the author](#review-types). Proceed as soon as acceptance is met. A third substantive pass on the same scope needs a reason in the verdict: a remaining Critical or High issue, indispensable missing evidence, or a materially changed target. Do not split a review into artificial passes, inflate severity to earn another pass, or waive required verification to fit the cadence.
 
 ## What every review checks
 
@@ -124,4 +124,4 @@ Not run by the reviewer: verification cited but not executed
 
 - **Independence.** A formal reviewer is not the author and has independent context, source access and the review procedure. A short consultation is not a formal review.
 - **Binding.** Bind the verdict to the full candidate SHA, baseline, branch, scope, role, date, evidence, findings and limits. An authorized reviewer or the integrator records it unchanged before any decision relies on it. Owner approval is separate.
-- **Re-review.** On a changed candidate, re-review only the affected scope and keep valid evidence outside it. Prefer the original reviewer if still independent; give them both revisions, the diff and the prior findings. Use a fresh reviewer when anchoring, missing expertise or a material scope change warrants it.
+- **Re-review.** Where the [review types](#review-types) ask for a reviewer again, re-review only the affected scope and keep valid evidence outside it. Prefer the original reviewer if still independent; give them both revisions, the diff and the prior findings. Use a fresh reviewer when anchoring, missing expertise or a material scope change warrants it.
