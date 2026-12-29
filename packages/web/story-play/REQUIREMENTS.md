@@ -130,7 +130,7 @@ Constrained by [the setup is ready](../../../docs/product/experience/story-creat
   When the Story Prompt was changed elsewhere meanwhile, nothing is overwritten: the page says so and shows the saved text beside the one in the field. (not built) (for SPW-P2, SPW-P3)
 - **SPW-100** After an unknown answer to a saved change or a kept setup, the page reads the story again and the control can be pressed again; no record is made of either, because a repeat changes nothing (SP-369). (not built) (for SPW-P2, SPW-P3)
 - **SPW-95** Another setup and the first passage go out once, with the maximum that the view gave, and are recorded and followed up as a choice is (SPW-5 to SPW-13, SPW-59).
-  The record names the setup step or the setup; a view that shows a later setup step, or that the story has begun, settles it. (for SPW-P2, SPW-P5)
+  The record names the setup step or the setup; a view that names a later step or setup, or a begun story, settles it. (for SPW-P2, SPW-P5)
 - **SPW-96** A refusal of a command of this section says what is so, that nothing was started, and what helps; the story is read again.
   For a setup too large to be kept, a shorter text or a new setup helps. (not built) (for SPW-P3)
 - **SPW-101** What SPW-25, SPW-26, SPW-48 and SPW-65 say of a passage being written holds for a setup being written.

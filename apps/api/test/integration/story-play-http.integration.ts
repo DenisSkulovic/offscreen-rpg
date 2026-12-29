@@ -6,6 +6,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, it, onTestFinished } from 'vitest';
 import type { AuthnServices } from '@offscreen/authn';
 import type { Database } from '@offscreen/db';
+import {
+  libraryHistorySchema,
+  libraryPageSchema,
+} from '@offscreen/story-play/schemas';
 import { createApp } from '../../src/app.js';
 import { ProcessRedisClient } from '../../src/host/redis.client.js';
 import {
@@ -167,6 +171,35 @@ const storyRows = async () =>
   (await harness.rows('select count(*)::int as n from story'))[0]?.n;
 
 describe('Story Play over HTTP', () => {
+  it('API-118 the documents of a setup are read at passage 0, and no passage is', async () => {
+    const player = await harness.participant();
+    const { storyId } = await harness.setUpStory(player, {
+      'keeper.md': 'Ada.',
+    });
+    const ada = browser(player);
+    const library = `stories/${storyId}/passages/0/library`;
+
+    const list = await ada.call('GET', library);
+    assert.equal(list.status, 200, JSON.stringify(list.body));
+    const [document, ...others] = libraryPageSchema.parse(list.body).items;
+    assert.deepEqual([document?.path, others], ['keeper.md', []]);
+
+    const at = `${library}/${String(document?.documentId)}`;
+    const read = await ada.call('GET', at);
+    assert.deepEqual([read.status, read.body.text], [200, 'Ada.']);
+    // A history is a list, which `call` does not read.
+    const history = await fetch(`${url}/api/${at}/history`, {
+      headers: ada.headers,
+    });
+    assert.equal(history.status, 200);
+    assert.equal(libraryHistorySchema.parse(await history.json()).length, 1);
+    problem(
+      await ada.call('GET', `stories/${storyId}/passages/0`),
+      400,
+      'invalid_request',
+    );
+  });
+
   it('API-31 API-32 an owner-tag refusal admits nothing', async () => {
     const ada = browser(await harness.participant());
     const before = [await storyRows(), harness.started.length];

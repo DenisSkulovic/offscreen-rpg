@@ -4,7 +4,7 @@ import { Button } from '@offscreen/design-system';
 import type { StoryView } from '@offscreen/story-play/schemas';
 import { type RefObject, useId } from 'react';
 import type { Command } from '../hooks/use-command';
-import { DECISION_TEXT } from '../story-text';
+import { DECISION_TEXT, isDecisionShown } from '../story-text';
 import { ArchiveLink } from './archive-link';
 import { CommandButton } from './command-button';
 import { StepStatus } from './continuation-panel';
@@ -72,7 +72,7 @@ function RetryGone({ view, setup }: SetupPanelProps) {
 /** The main action; while a decision is open it waits, and says for what (SPW-93). */
 function FirstPassage({ setup, command, areaRef }: SetupPanelProps) {
   const reasonId = useId();
-  const { beginStory, requestSetup } = setup.commands;
+  const { beginStory } = setup.commands;
   if (beginStory) {
     return (
       <CommandButton
@@ -84,7 +84,7 @@ function FirstPassage({ setup, command, areaRef }: SetupPanelProps) {
       </CommandButton>
     );
   }
-  if (!setup.decisionOpen || !requestSetup) {
+  if (!isDecisionShown(setup)) {
     return null;
   }
   return (

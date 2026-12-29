@@ -96,11 +96,23 @@ test('API-14 a document is addressed by its story, passage number and document',
     assert.deepEqual(schema.parse(path), AT, route);
     for (const patch of [
       { storyId: 'x' },
-      { number: '0' },
+      { number: '-1' },
       { documentId: 'x' },
     ]) {
       assert.equal(schema.safeParse({ ...path, ...patch }).success, false);
     }
+  }
+});
+
+test('API-118 each library route takes passage 0, the setup, and nothing below it', () => {
+  const list = parameterSchema(StoryLibraryController, 'library', 2);
+  assert.equal(list.parse('0'), 0);
+  assert.equal(list.safeParse('-1').success, false);
+  const path = { storyId: STORY, number: '0', documentId: DOCUMENT };
+  for (const route of ['libraryDocument', 'libraryHistory']) {
+    const schema = parameterSchema(StoryLibraryController, route, 1);
+    assert.deepEqual(schema.parse(path), { ...AT, passage: 0 }, route);
+    assert.equal(schema.safeParse({ ...path, number: '-1' }).success, false);
   }
 });
 

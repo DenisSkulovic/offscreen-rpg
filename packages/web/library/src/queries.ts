@@ -66,11 +66,12 @@ const withQuery = (path: string, name: string, value: string | undefined) =>
 
 /*
  * What a concrete passage shows never changes, so it is read once; `Infinity` would still read
- * a list again after a further page failed. The passages grow, so they keep the ordinary freshness,
- * and so does passage 0, the setup, which another one may replace until the story begins (LW-42).
+ * a list again after a further page failed. The passages grow, so they keep the ordinary freshness.
+ * Passage 0, the setup, which another one may replace until the story begins, is stale at once, so
+ * that it is read again each time it is shown (LW-42).
  */
 const freshness = (passage: number) =>
-  passage === 0 ? {} : ({ staleTime: 'static' } as const);
+  ({ staleTime: passage === 0 ? 0 : 'static' }) as const;
 
 async function readHasSetup(archive: StoryArchive, signal: AbortSignal) {
   try {

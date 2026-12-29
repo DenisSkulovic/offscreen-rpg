@@ -416,15 +416,41 @@ describe('the setup of a story', () => {
     ).toBeVisible();
   });
 
-  it('LW-42 the setup is read again when the reader comes back', async () => {
+  it('LW-41 the setup stands last, also where the archive is opened at it', async () => {
+    serveSetup([2, 1]);
+    visit('?passage=0');
+    const { user } = show();
+    await screen.findByText('tides.md');
+    await user.click(choice());
+    await screen.findByRole('option', { name: 'Passage 1' });
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Passage 2', 'Passage 1', 'Setup']);
+  });
+
+  it('LW-42 the setup is read again when the reader comes back to the window', async () => {
     const setup = serveSetup();
     visit('?passage=0');
-    const { client } = show();
+    show();
     await screen.findByText('tides.md');
     setup.path = 'world/storms.md';
-    // Older than the freshness that every read of the session has.
-    await client.invalidateQueries({ refetchType: 'none' });
     returnToWindow();
+    expect(await screen.findByText('storms.md')).toBeVisible();
+  });
+
+  it('LW-42 the setup is read again each time it is shown', async () => {
+    const setup = serveSetup([1]);
+    visit('?passage=0');
+    show();
+    await screen.findByText('tides.md');
+    act(() => {
+      visit('?passage=1');
+    });
+    await screen.findByText('a.txt');
+    setup.path = 'world/storms.md';
+    act(() => {
+      visit('?passage=0');
+    });
     expect(await screen.findByText('storms.md')).toBeVisible();
   });
 });

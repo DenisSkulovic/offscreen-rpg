@@ -949,6 +949,47 @@ describe('Now: before the story begins', () => {
   });
 
   it.each([
+    ['a ready setup', null, 'The setup is ready.'],
+    [
+      'a failed setup',
+      { state: 'failed', reason: 'deadline' } as const,
+      'The present setup stays.',
+    ],
+  ])(
+    'SPW-102 a decision that opens or closes after %s is told',
+    async (_name, continuation, closed) => {
+      const open = unbegun({
+        continuation,
+        decisionOpen: true,
+        commands: { requestSetup: another },
+      });
+      let read = unbegun({ continuation });
+      serveSetup(() => read);
+      renderNow();
+      await setupRegion();
+      await streamOpens();
+      for (const [next, words] of [
+        [open, 'The Story Prompt has changed since the setup was written.'],
+        [unbegun({ continuation }), closed],
+      ] as const) {
+        read = next;
+        openStream().send({ storyId: STORY });
+        await waitFor(() => {
+          expect(announced()).toHaveTextContent(words);
+        });
+      }
+    },
+  );
+
+  it('SPW-102 who sees no decision is told none', async () => {
+    serveSetup(() => unbegun({ decisionOpen: true, commands: {} }));
+    renderNow();
+    await setupRegion();
+    expect(announced()).toHaveTextContent('The setup is ready.');
+    expect(document.body).not.toHaveTextContent(/Story Prompt/);
+  });
+
+  it.each([
     ['Write a new setup', SETUP, { kind: 'setup', stepId: uuid(2) }, '7000'],
     ['Write the first passage', BEGIN, { kind: 'begin', setup: 1 }, '9000'],
   ])(

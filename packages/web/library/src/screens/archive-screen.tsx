@@ -95,7 +95,7 @@ function PassageArchive({
         storyId={storyId}
         passage={passage}
         passages={passages}
-        hasSetup={setup.data === true}
+        hasSetup={passage === 0 || setup.data === true}
       />
       <div className="grid gap-6 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
         <DocumentList

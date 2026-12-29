@@ -164,6 +164,8 @@ Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust
 - **API-14** Every path parameter, query field and body is checked against the owning package's schema before the handler runs, and an identifier is a UUID in its canonical lowercase form.
   A failure answers `400` `invalid_request`.
   Without it, a wrong request would look like a failure of ours. (for API-P4)
+- **API-118** The routes of a story's Library take passage 0, which stands for the setup ([SP-371](../../packages/domain/story-play/REQUIREMENTS.md#the-setup)); every other passage number is 1 or more.
+  Without it, nobody could read a setup before the first passage. (for API-P2, API-P4)
 - **API-90** Every list takes its next page as `cursor`, and a route that takes a query refuses a field it does not read.
   Without the last, a misspelled `cursor` would silently answer the first page again. (for API-P11)
 

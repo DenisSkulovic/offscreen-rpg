@@ -134,15 +134,28 @@ export function announcement(
   return settledText(story.view, { pressed, notice }, isSettled);
 }
 
-/** A failed setup is told by the region of failures. */
+/** The page shows an open decision to who may play, and to nobody else. */
+export const isDecisionShown = ({
+  decisionOpen,
+  commands,
+}: NonNullable<StoryView['setup']>) =>
+  decisionOpen && commands.requestSetup !== undefined;
+
+/** What the page says of the setup; why one failed is told by the region of failures. */
 function setupText(
-  { decisionOpen }: NonNullable<StoryView['setup']>,
+  setup: NonNullable<StoryView['setup']>,
   step: StepState | null,
 ): string {
-  if (step) {
-    return step.state === 'writing' ? 'The setup is being written.' : '';
+  if (step?.state === 'writing') {
+    return 'The setup is being written.';
   }
-  return decisionOpen ? DECISION_TEXT : 'The setup is ready.';
+  if (isDecisionShown(setup)) {
+    return DECISION_TEXT;
+  }
+  if (!step) {
+    return 'The setup is ready.';
+  }
+  return setup.current === null ? '' : 'The present setup stays.';
 }
 
 /** A choice refused on this passage is told by its alert; the passage is old news by then. */
