@@ -3,6 +3,7 @@
 import { calculateDigest } from '@offscreen/text-versioning';
 import { expect, test } from 'vitest';
 import { judgeChanges } from './library-change.rules.js';
+import type { LibraryChanges } from './library-change.types.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 
@@ -42,7 +43,7 @@ const findProblems = (
     publish,
     remove,
     expected,
-  }: Parameters<typeof judgeChanges>[2]['changes'] & {
+  }: LibraryChanges & {
     readonly expected: readonly string[];
   },
   documents: typeof live,
@@ -307,7 +308,7 @@ const makeMove = (from: string, path: string, text?: string) => ({
 });
 
 const findMoveProblems = (
-  publish: Parameters<typeof judgeChanges>[2]['changes']['publish'],
+  publish: LibraryChanges['publish'],
   remove: readonly string[] = [],
   expected: readonly string[] = [],
 ) => findProblems({ publish, remove, expected }, live);

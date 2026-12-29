@@ -1,6 +1,6 @@
 // Specification: what a check and a commit ask of the current edition of a Library, what they
 // answer and what they refuse (LIB-30 to LIB-32, LIB-37, LIB-39 to LIB-41, LIB-52,
-// LIB-53, LIB-56). Every dependency is a stub.
+// LIB-53, LIB-56, LIB-57). Every dependency is a stub.
 import { expect, test } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
@@ -253,12 +253,19 @@ test('LIB-52 a replacement leaves only the documents it publishes', async () => 
   ]);
 });
 
-test('LIB-53 a replacement revises the document at a published path', async () => {
-  const { replace, saved } = setup({ commit: fourthEdition });
+test('LIB-57 a replacement makes a new document also at the path of one that it replaces', async () => {
+  const { checkReplacement, replace, saved } = setup({ commit: fourthEdition });
+  const again = [{ path: 'kept.md', text: 'Fog.' }];
 
-  await replace([{ path: 'kept.md', text: 'Fog.' }]);
+  const judged = await checkReplacement(again, ['kept.md']);
+  await replace(again);
 
-  expect(saved).toStrictEqual([['update', kept.documentId]]);
+  expect(judged.problems).toStrictEqual([]);
+  expect(judged.editionProblems).toStrictEqual([]);
+  expect(saved).toStrictEqual([
+    ['create', 'kept.md'],
+    ['remove', kept.documentId],
+  ]);
 });
 
 test('LIB-53 the text of a removed document and its path as a folder are no problem', async () => {

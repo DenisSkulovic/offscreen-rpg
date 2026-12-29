@@ -530,6 +530,7 @@ async function writeOpening(owner: Participant, storyId: string) {
   await turnIntoOpening(attemptId);
   const storyteller = h.storyteller([
     tools(call('library_list', {})),
+    tools(call('library_history', { path: 'keeper.md' })),
     tools(
       call('submit', {
         passage: { text: 'The lamp is lit.' },
@@ -551,7 +552,7 @@ describe('passage 0', () => {
   const later = { 'keeper.md': 'Bram.' };
   const nothing = { refused: 'not_found' };
 
-  it('SP-371 the opening after a setup is given its Library and documents at hand, and passage 0 reads them', async () => {
+  it('SP-371 SP-372 the opening after a setup is given its Library and documents at hand, and passage 0 reads them', async () => {
     const { owner, storyId } = await firstSetup(earlier);
     await replaceSetup(owner, storyId, later);
 
@@ -568,6 +569,9 @@ describe('passage 0', () => {
     const found = requests[1]?.messages.at(-1)?.content ?? '';
     assert.match(found, /keeper\.md/);
     assert.doesNotMatch(found, /lamp\.md/);
+    // SP-372: the first setup had a document at this path too.
+    const history = requests[2]?.messages.at(-1)?.content ?? '';
+    assert.equal(history.match(/"version"/g)?.length, 1, history);
   });
 
   it('SP-372 of the setups only the newest version is read, also when an earlier one is named', async () => {

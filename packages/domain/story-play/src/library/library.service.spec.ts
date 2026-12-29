@@ -231,16 +231,16 @@ it('SP-99 SP-96 a person who may not read the story finds none of its Library', 
 });
 
 /**
- * Two setups, then passage 1. The second setup, edition 2, wrote the bell anew, kept the map and
- * left the tides out; passage 1, edition 3, changed the bell again and removed the stray note.
+ * Two setups, then passage 1. The second setup, edition 2, has a bell of its own and leaves the
+ * tides out; passage 1, edition 3, changed that bell and removed the stray note.
  */
 const staged = new MemoryLibraryReading(
   {
     [OWN]: [
-      { id: 'bell', path: 'bell.md', from: 1, text: 'A bell.' },
+      { id: 'old-bell', path: 'bell.md', from: 1, text: 'A bell.' },
+      { id: 'old-bell', path: 'bell.md', from: 2, text: null },
       { id: 'bell', path: 'bell.md', from: 2, text: 'A cracked bell.' },
       { id: 'bell', path: 'bell.md', from: 3, text: 'It rings.' },
-      { id: 'map', path: 'map.md', from: 1, text: 'The harbor.' },
       { id: 'tides', path: 'tides.md', from: 1, text: 'Low at noon.' },
       { id: 'tides', path: 'tides.md', from: 2, text: null },
       { id: 'stray', path: 'stray.md', from: 2, text: 'A stray note.' },
@@ -273,9 +273,6 @@ it('SP-372 a history gives of the setups only the newest version, with passage 0
     { versionId: 'bell@2', passage: 0 },
     { versionId: 'bell@3', passage: 1 },
   ]);
-  assert.deepEqual(await reads.readHistory(ACTOR, at(1, 'map')), [
-    { versionId: 'map@1', passage: 0 },
-  ]);
   assert.deepEqual(await reads.readHistory(ACTOR, at(0)), [
     { versionId: 'bell@2', passage: 0 },
   ]);
@@ -286,8 +283,8 @@ it('SP-372 what only an earlier setup held is not there, also when its version o
   for (const passage of [0, 1]) {
     for (const answer of [
       await reads.readForParticipant(ACTOR, {
-        ...at(passage),
-        versionId: 'bell@1',
+        ...at(passage, 'old-bell'),
+        versionId: 'old-bell@1',
       }),
       await reads.readForParticipant(ACTOR, at(passage, 'tides')),
       await reads.readForParticipant(ACTOR, {
@@ -305,4 +302,9 @@ it('SP-372 SP-96 what a passage removed after the setup is still read by its id'
   const read = await stagedReads().readForParticipant(ACTOR, at(1, 'stray'));
   assert.ok('text' in read);
   assert.equal(read.text, 'A stray note.');
+});
+
+it('SP-351 SP-371 the documents at hand around passage 1 are also those of the setup', async () => {
+  const around = await stagedReads().readAroundPassage(STORY, 1);
+  assert.deepEqual(around, [{ path: 'bell.md', text: 'It rings.' }]);
 });
