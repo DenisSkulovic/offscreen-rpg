@@ -27,6 +27,8 @@ The migration lock is free once the server has ended the run's session. After a 
 
 `createTestDatabase()` copies a migrated template on the server of `scripts/test-services.sh`, in tens of milliseconds. The first call on a server creates the two roles and, for each content of the history, the template, under one advisory lock. A finished template accepts no connections, which is also its mark. Templates and roles stay until the server goes: never drop them from a test.
 
+Its `planQueries` gives a second Drizzle client over a runtime pool, with a logger that keeps each statement and its values in memory, and then explains each one. It sees what goes through Drizzle, as every query of the repository does, and not what is sent on a `pg` client of its own. [Which queries need that proof](../../../.agents/rules/integration-testing.md#the-plan-of-a-query) is the integration testing rule.
+
 ## Errors
 
 The pool's connections and the migration's connection are a `CleaningClient`, pg's client whose failed query gives an error without the server's or the driver's words; [statement-error.rules.ts](src/connection/statement-error.rules.ts) says what stays. A connection that could not be had or that ended gets a code of db's own, and [database-failure.rules.ts](src/connection/database-failure.rules.ts) says which kind of failure an error is. The patch below keeps the parameters out of Drizzle's own error.

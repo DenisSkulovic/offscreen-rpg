@@ -43,8 +43,8 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 | `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                                 |
 | `storedRows`, `storedRow`                                              | functions | DB-50, DB-63, DB-65                                                          |
 | `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-84, DB-47                                                                 |
-| `createTestDatabase`                                                   | function  | DB-52 to DB-60, DB-73, DB-75                                                 |
-| `TestDatabase`                                                         | type      | DB-58                                                                        |
+| `createTestDatabase`                                                   | function  | DB-52 to DB-60, DB-73, DB-75, DB-85, DB-86                                   |
+| `TestDatabase`                                                         | type      | DB-58, DB-85, DB-86                                                          |
 
 ### Errors
 
@@ -243,6 +243,11 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 - **DB-59** `waitUntilBlocked(sessions?)` resolves once that many sessions of this database, one by default, wait for a lock, and rejects when they do not within its deadline.
   A session of another database never counts.
   Without it, a test of two writers could pass although they never met. (for DB-P7)
+- **DB-85** `planQueries(run)` hands `run` a runtime client like `db`, and returns what `run` returned with one plan for each statement sent through it, in the order sent, transaction control left out.
+  Without it, a test could only show the plan of a copy of the query. (for DB-P7)
+- **DB-86** A plan is PostgreSQL's own, of that statement with its values, run again under the runtime login and rolled back.
+  It names each table read, the index or none and the rows read, dropped ones included, and tells whether it sorts, what pages it touched and PostgreSQL's whole answer.
+  Without it, a lost index would go unnoticed. (for DB-P7)
 - **DB-60** `close()` ends every client the database handed out and drops that database only.
   If one of them fails to end, the others are ended and the database is dropped all the same, and the promise then rejects with that failure.
   Repeated calls return the same promise.
