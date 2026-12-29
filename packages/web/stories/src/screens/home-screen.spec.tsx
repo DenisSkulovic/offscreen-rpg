@@ -1,8 +1,8 @@
 import { HydrationBoundary } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   id,
   OWNER_TAG,
@@ -25,6 +25,10 @@ const show = () =>
 const link = (name: string) => screen.queryByRole('link', { name });
 
 describe('Home', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('STW-1 shows loading, not an empty state, while reading', () => {
     answer({ items: [] });
     show();
@@ -68,21 +72,23 @@ describe('Home', () => {
     expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
   });
 
-  // Not built: an unresolved start takes the place of every action.
-  it.fails(
-    'STW-54 still offers the way into the only story over an unresolved start',
-    () => {
+  it.each([
+    ['the only story', [story(1)], 'Continue'],
+    ['several stories', [story(1), story(2)], 'My stories'],
+  ])(
+    'STW-54 still offers the way into %s over an unresolved start',
+    (_name, items, name) => {
       window.sessionStorage.setItem(
         RECORD_KEY,
         JSON.stringify(startRecord(id(7))),
       );
       renderScoped(
-        <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>
+        <HydrationBoundary state={readOnServer(OWNER_TAG, items)}>
           <HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />
         </HydrationBoundary>,
       );
       expect(link('Check status')).toBeVisible();
-      expect(link('Continue')).toBeVisible();
+      expect(link(name)).toBeVisible();
     },
   );
 
@@ -147,4 +153,23 @@ describe('Home', () => {
       expect(link('Begin')).not.toBeInTheDocument();
     },
   );
+
+  it('STW-140 STW-141 shows that the only story became ready, and says so', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    answer({ items: [story(1, 'Tides')] });
+    renderScoped(
+      <HydrationBoundary
+        state={readOnServer(OWNER_TAG, [story(1, 'Tides', 'being_started')])}
+      >
+        <HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />
+      </HydrationBoundary>,
+    );
+    expect(link('See how it is going')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(await screen.findByRole('link', { name: 'Continue' })).toBeVisible();
+    expect(screen.getByText('Tides: Ready to play.')).toHaveAttribute(
+      'aria-live',
+      'polite',
+    );
+  });
 });

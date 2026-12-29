@@ -5,9 +5,15 @@ import {
   QueryObserver,
 } from '@tanstack/react-query';
 import { ApiError } from '@offscreen/web-http';
-import type { StartState } from '@offscreen/story-play/schemas';
+import type { StartState, StorySummary } from '@offscreen/story-play/schemas';
 import { describe, expect, it, vi } from 'vitest';
-import { accepted, id, OWNER_TAG, recordRequests } from '../test/fixtures/api';
+import {
+  accepted,
+  id,
+  OWNER_TAG,
+  recordRequests,
+  story,
+} from '../test/fixtures/api';
 import { server } from '../test/server';
 import {
   postRetry,
@@ -235,5 +241,58 @@ describe('the commands', () => {
       '?usableAsStoryReference=true&scope=shared',
       '?usableAsStoryReference=true&scope=shared&cursor=n',
     ]);
+  });
+});
+
+describe('the list of stories', () => {
+  const options = storyListOptions(OWNER_TAG);
+  /** The next interval after each read that found these stories, or that failed with `error`. */
+  function watch() {
+    const queries = new QueryClient();
+    return (state: StorySummary['state'], error?: Error) => {
+      queries.setQueryData(options.queryKey, {
+        pages: [{ items: [story(1, 'Tides'), story(2, 'Bells', state)] }],
+        pageParams: [undefined],
+      });
+      const query = queries
+        .getQueryCache()
+        .find({ queryKey: options.queryKey });
+      const { refetchInterval } = options;
+      if (!query || typeof refetchInterval !== 'function') {
+        throw new Error('expected a cached list and a computed interval');
+      }
+      if (error) {
+        query.setState({ status: 'error', error });
+      }
+      return Reflect.apply(refetchInterval, undefined, [query]) as unknown;
+    };
+  }
+
+  it.each(['being_set_up', 'being_started'] as const)(
+    'STW-140 is read again with bounded back-off while a story is %s',
+    (state) => {
+      const next = watch();
+      expect([1, 2, 3, 4, 5, 6].map(() => next(state))).toEqual([
+        2_000, 4_000, 8_000, 16_000, 30_000, 30_000,
+      ]);
+      expect(options.refetchIntervalInBackground).not.toBe(true);
+    },
+  );
+
+  it.each(['set_up', 'setup_failed', 'opening_failed', 'playable'] as const)(
+    'STW-140 is not read again where the story that moved is %s, and begins anew',
+    (state) => {
+      const next = watch();
+      next('being_started');
+      next('being_started');
+      expect(next(state)).toBe(false);
+      expect(next('being_started')).toBe(2_000);
+    },
+  );
+
+  it('STW-140 goes on after a passing failure and stops at a refused read', () => {
+    const next = watch();
+    expect(next('being_started', new ApiError(503, 'unavailable'))).toBe(2_000);
+    expect(next('being_started', new ApiError(404, 'not_found'))).toBe(false);
   });
 });

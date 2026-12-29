@@ -1,4 +1,5 @@
 import {
+  type InfiniteData,
   infiniteQueryOptions,
   queryOptions,
   type QueryState,
@@ -13,6 +14,7 @@ import {
   storyPageSchema,
   type StartInput,
   type StartState,
+  type StoryPage,
 } from '@offscreen/story-play/schemas';
 import {
   type JsonParser,
@@ -24,6 +26,7 @@ import {
   devCapabilitiesSchema,
   problemSchema,
 } from './wire';
+import { isBeingWritten } from './story-state';
 
 const STORIES_PATH = '/api/stories';
 
@@ -51,6 +54,8 @@ export const storyListOptions = (ownerTag: string) =>
       requestJson({ ...storyPageRequest(ownerTag, pageParam), signal }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next,
+    // Its stories move while it is looked at, and nothing tells of it (STW-140).
+    refetchInterval: listPollDelay,
   });
 
 /** The developer controls (DWB). A 404 or any failed read leaves them absent. */
@@ -140,8 +145,36 @@ const START_POLL_MAX_MS = 15_000;
 export const isPassingFailure = (error: Error | null) =>
   retryTransientOnce(0, error);
 
-/** How many times each start had been read when it was last not being started. */
-const readsBeforeStart = new WeakMap<object, number>();
+const LIST_POLL_MS = 2_000;
+const LIST_POLL_MAX_MS = 30_000;
+
+/** How many times each start, or list, had been read when nothing of it was last moving. */
+const readsAtRest = new WeakMap<object, number>();
+
+/**
+ * The delay before the next read of the list while it holds a story that is being written, growing
+ * from the last read that held none; every loaded page is read (STW-140).
+ */
+function listPollDelay(query: {
+  state: QueryState<InfiniteData<StoryPage>>;
+}): number | false {
+  const { data, error, dataUpdateCount, errorUpdateCount } = query.state;
+  const answered = dataUpdateCount + errorUpdateCount;
+  const isMoving = data?.pages.some((page) =>
+    page.items.some(({ state }) => isBeingWritten(state)),
+  );
+  if (!isMoving) {
+    if (data) {
+      readsAtRest.set(query, answered);
+    }
+    return false;
+  }
+  if (error && !isPassingFailure(error)) {
+    return false;
+  }
+  const reads = answered - (readsAtRest.get(query) ?? 0);
+  return Math.min(LIST_POLL_MAX_MS, LIST_POLL_MS * 2 ** Math.max(0, reads - 1));
+}
 
 /** The delay before the next read of a start; it grows from the start, or from its latest retry. */
 function startPollDelay(query: {
@@ -157,11 +190,11 @@ function startPollDelay(query: {
   } else if (data?.state !== 'being_started') {
     // A read under way with nothing answered yet says nothing, so the intervals go on growing.
     if (data) {
-      readsBeforeStart.set(query, answered);
+      readsAtRest.set(query, answered);
     }
     return false;
   }
-  const reads = answered - (readsBeforeStart.get(query) ?? 0);
+  const reads = answered - (readsAtRest.get(query) ?? 0);
   return Math.min(START_POLL_MAX_MS, START_POLL_MS * 2 ** reads);
 }
 
