@@ -4305,6 +4305,537 @@
         "tags": ["Stories"]
       }
     },
+    "/api/stories/{storyId}/steps/{stepId}/setup": {
+      "post": {
+        "description": "Name the latest setup step and send `maximum` as the story view showed it. Repeating it returns the same step.",
+        "operationId": "StorySetupController_anotherSetup",
+        "parameters": [
+          {
+            "name": "storyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "stepId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "maximum": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,17})$"
+                  }
+                },
+                "required": ["maximum"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stepId": {
+                      "type": "string"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["stepId", "replayed"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "402": {
+            "$ref": "#/components/responses/allowance_used_up"
+          },
+          "403": {
+            "$ref": "#/components/responses/invalid_origin"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/being_written-maximum_changed-out_of_date-web_owner_changed"
+          },
+          "413": {
+            "$ref": "#/components/responses/body_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          },
+          "422": {
+            "$ref": "#/components/responses/mode_unavailable"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/outcome_unknown-unavailable-writing_paused-writing_unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Asks for another setup of a story that has not begun",
+        "tags": ["Stories"]
+      }
+    },
+    "/api/stories/{storyId}/prompt": {
+      "post": {
+        "description": "Send the `revision` that was seen. It starts nothing and costs nothing.",
+        "operationId": "StorySetupController_changePrompt",
+        "parameters": [
+          {
+            "name": "storyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "maxLength": 24000
+                  }
+                },
+                "required": ["revision", "prompt"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": ["revision"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/invalid_origin"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/being_written-out_of_date-web_owner_changed"
+          },
+          "413": {
+            "$ref": "#/components/responses/body_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/outcome_unknown-unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Changes the Story Prompt of a story that has not begun",
+        "tags": ["Stories"]
+      }
+    },
+    "/api/stories/{storyId}/setups/{setup}/keep": {
+      "post": {
+        "description": "Send the `revision` of the prompt that it is kept for. It starts nothing and costs nothing.",
+        "operationId": "StorySetupController_keepSetup",
+        "parameters": [
+          {
+            "name": "storyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "setup",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["revision"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "setup": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": ["setup"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/invalid_origin"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/being_written-out_of_date-setup_too_large-web_owner_changed"
+          },
+          "413": {
+            "$ref": "#/components/responses/body_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          },
+          "422": {
+            "$ref": "#/components/responses/mode_unavailable"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/outcome_unknown-unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Keeps the current setup for a changed Story Prompt",
+        "tags": ["Stories"]
+      }
+    },
+    "/api/stories/{storyId}/setups/{setup}/first-passage": {
+      "post": {
+        "description": "Name the current setup and send `maximum` as the story view showed it. Repeating it returns the same step.",
+        "operationId": "StorySetupController_beginStory",
+        "parameters": [
+          {
+            "name": "storyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "setup",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "maximum": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,17})$"
+                  }
+                },
+                "required": ["maximum"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stepId": {
+                      "type": "string"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["stepId", "replayed"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "402": {
+            "$ref": "#/components/responses/allowance_used_up"
+          },
+          "403": {
+            "$ref": "#/components/responses/invalid_origin"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/being_written-decision_open-maximum_changed-out_of_date-web_owner_changed"
+          },
+          "413": {
+            "$ref": "#/components/responses/body_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          },
+          "422": {
+            "$ref": "#/components/responses/mode_unavailable"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/outcome_unknown-unavailable-writing_paused-writing_unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Asks for the first passage, so that the story begins",
+        "tags": ["Stories"]
+      }
+    },
+    "/api/stories/{storyId}/prompts": {
+      "get": {
+        "description": "The current one with its revision and, while a decision is open, the one to go back to.",
+        "operationId": "StorySetupController_prompts",
+        "parameters": [
+          {
+            "name": "storyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "current": {
+                      "type": "object",
+                      "properties": {
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "prompt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["revision", "prompt"],
+                      "additionalProperties": false
+                    },
+                    "earlier": {
+                      "type": "object",
+                      "properties": {
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "prompt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["revision", "prompt"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["current"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/web_owner_changed"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Reads the Story Prompts of a story that has not begun",
+        "tags": ["Stories"]
+      }
+    },
     "/api/stories/{storyId}/passages/{number}/library": {
       "get": {
         "operationId": "StoryLibraryController_library",
@@ -6046,6 +6577,118 @@
                   "properties": {
                     "code": {
                       "enum": ["already_subscribed", "web_owner_changed"]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "being_written-decision_open-maximum_changed-out_of_date-web_owner_changed": {
+        "description": "`being_written`, `decision_open`, `maximum_changed`, `out_of_date`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "being_written",
+                        "decision_open",
+                        "maximum_changed",
+                        "out_of_date",
+                        "web_owner_changed"
+                      ]
+                    },
+                    "maximum": {
+                      "type": "string",
+                      "description": "The current maximum, in micro-dollars."
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "being_written-maximum_changed-out_of_date-web_owner_changed": {
+        "description": "`being_written`, `maximum_changed`, `out_of_date`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "being_written",
+                        "maximum_changed",
+                        "out_of_date",
+                        "web_owner_changed"
+                      ]
+                    },
+                    "maximum": {
+                      "type": "string",
+                      "description": "The current maximum, in micro-dollars."
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "being_written-out_of_date-setup_too_large-web_owner_changed": {
+        "description": "`being_written`, `out_of_date`, `setup_too_large`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "being_written",
+                        "out_of_date",
+                        "setup_too_large",
+                        "web_owner_changed"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "being_written-out_of_date-web_owner_changed": {
+        "description": "`being_written`, `out_of_date`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "being_written",
+                        "out_of_date",
+                        "web_owner_changed"
+                      ]
                     }
                   }
                 }

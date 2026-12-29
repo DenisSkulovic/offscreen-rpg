@@ -36,12 +36,14 @@ const isShape = (schema: unknown): boolean =>
   JSON.stringify(schema) !== '{"type":"object"}';
 
 test('API-80 the document holds every route of every controller and the authentication operations', () => {
-  assert.equal(operations().length, 45);
+  assert.equal(operations().length, 50);
   const names = new Set(operations().map(({ name }) => name));
   for (const name of [
     'get /healthz/ready',
     'get /api/me',
     'post /api/stories',
+    'post /api/stories/{storyId}/prompt',
+    'get /api/stories/{storyId}/prompts',
     'post /api/billing/webhook',
     'put /api/admin/freeze/{commandId}',
     'get /api/dev/stories/{storyId}/events',
@@ -135,12 +137,7 @@ test('API-80 the sign-in and the sign-out state that they refuse a foreign origi
 
 test('API-41 API-80 every code of the refusal table is one some route can answer', () => {
   const stated = new Set(operations().flatMap(({ name }) => codesOf(name)));
-  // Story Play refuses with these already; the routes that answer them are API-114, not built.
-  const awaited = ['being_written', 'decision_open', 'setup_too_large'];
-  assert.deepEqual(
-    [...stated, ...awaited].sort(),
-    Object.keys(REFUSAL_STATUS).sort(),
-  );
+  assert.deepEqual([...stated].sort(), Object.keys(REFUSAL_STATUS).sort());
 });
 
 test('API-80 a command that spends states that its outcome can be unknown', () => {
@@ -149,6 +146,10 @@ test('API-80 a command that spends states that its outcome can be unknown', () =
     'post /api/stories/{storyId}/passages/{number}/choice',
     'post /api/stories/{storyId}/attempts/{attemptId}/retry',
     'post /api/stories/{storyId}/passages/{number}/illustration',
+    'post /api/stories/{storyId}/steps/{stepId}/setup',
+    'post /api/stories/{storyId}/prompt',
+    'post /api/stories/{storyId}/setups/{setup}/keep',
+    'post /api/stories/{storyId}/setups/{setup}/first-passage',
     'put /api/admin/accounts/{userId}/usage/allowance/{commandId}',
     'put /api/admin/accounts/{userId}/usage/freeze/{commandId}',
     'put /api/admin/freeze/{commandId}',
