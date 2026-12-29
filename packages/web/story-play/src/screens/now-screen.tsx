@@ -16,6 +16,7 @@ import { CurrentStory } from '../components/current-story';
 import { type Command, useCommand } from '../hooks/use-command';
 import { useNewFailure } from '../hooks/use-new-failure';
 import { useNewPassage } from '../hooks/use-new-passage';
+import { useStoryPrompt } from '../hooks/use-story-prompt';
 import {
   type StreamConnection,
   useStoryEvents,
@@ -43,6 +44,7 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
   const command = useCommand({ storyId, ownerTag, story: shown });
   const headingRef = useRef<HTMLHeadingElement>(null);
   const reading = useNewPassage(view, headingRef);
+  const prompt = useStoryPrompt({ ownerTag, storyId, view });
 
   return (
     <Page width="prose">
@@ -61,6 +63,7 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
           headingRef={headingRef}
           connection={connection}
           reading={reading}
+          prompt={prompt}
         />
       )}
       <ReadState story={story} shown={shown} />

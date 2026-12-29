@@ -15,19 +15,31 @@ interface FreezeReadProps<Read> {
   read: UseQueryResult<Read>;
   /** Names what was read, in each message. */
   subject: 'The platform’s freeze' | 'The account’s freeze';
-  /** `current` is false while the state is read again or could not be. */
-  children: (data: Read, current: boolean) => ReactNode;
+  /** Another read under the same grant was refused, so this one counts as refused too. */
+  refused?: boolean;
+  /**
+   * `current` is false while the state is read again or could not be. `gone`: the read is
+   * refused, and only what became of a change may still be said (ADW-62).
+   */
+  children: (data: Read, current: boolean, gone: boolean) => ReactNode;
 }
 
-/** A read of a freeze, in each of its states (ADW-5, ADW-9, ADW-17, ADW-81). */
+/** A read of a freeze, in each of its states (ADW-5, ADW-9, ADW-17, ADW-62, ADW-81). */
 export function FreezeRead<Read extends { observedAt: string }>({
   read,
   subject,
+  refused = false,
   children,
 }: FreezeReadProps<Read>) {
   // Refused comes first: after access is withdrawn, nothing read earlier stays on screen.
-  if (isNotAvailable(read.error)) {
-    return <p>{subject} is not available.</p>;
+  if (refused || isNotAvailable(read.error)) {
+    return (
+      <>
+        <p>{subject} is not available.</p>
+        {/* In the same place as below, so that a change keeps its state. */}
+        {read.data && children(read.data, false, true)}
+      </>
+    );
   }
   const what = subject.replace('The', 'the');
   if (read.data) {
@@ -46,7 +58,7 @@ export function FreezeRead<Read extends { observedAt: string }>({
             </p>
           </>
         )}
-        {children(read.data, !read.isError && !read.isFetching)}
+        {children(read.data, !read.isError && !read.isFetching, false)}
       </>
     );
   }

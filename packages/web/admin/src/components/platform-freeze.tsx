@@ -14,9 +14,11 @@ export function PlatformFreeze({ ownerTag }: { ownerTag: string }) {
   return (
     <ControlSection title="Freeze" level={2}>
       <FreezeRead read={read} subject="The platform’s freeze">
-        {({ freeze }, current) => (
+        {({ freeze }, current, gone) => (
           <>
-            <FreezeSummary subject="The whole platform" state={freeze} />
+            {!gone && (
+              <FreezeSummary subject="The whole platform" state={freeze} />
+            )}
             <FreezeChange
               ownerTag={ownerTag}
               userId={null}
@@ -25,6 +27,7 @@ export function PlatformFreeze({ ownerTag }: { ownerTag: string }) {
               unfreezeEffect="New provider calls are allowed again, within each allowance, except for accounts that are frozen themselves."
               readKey={options.queryKey}
               current={current}
+              gone={gone}
             />
           </>
         )}

@@ -26,8 +26,10 @@ export type ChangeTarget = Pick<
 
 export interface AllowanceDraftProps {
   target: ChangeTarget;
-  /** The chosen limit as just read; undefined while it is not set. */
-  current: Pick<LimitUsage, 'limitMicrousd' | 'countedMicrousd'> | undefined;
+  /** The chosen limit's amount as just read; undefined while it is not set. */
+  limitMicrousd: LimitUsage['limitMicrousd'] | undefined;
+  /** What the limit counts, also a first one; undefined while the mode has spent nothing. */
+  countedMicrousd: LimitUsage['countedMicrousd'] | undefined;
   availability: ChangeAvailability;
   /** A change is in doubt: nothing here can be edited. */
   isLocked: boolean;
@@ -37,7 +39,8 @@ export interface AllowanceDraftProps {
 /** The typed limit and its reason, checked when the button is pressed (ADW-13 to ADW-15, ADW-18). */
 export function AllowanceDraft({
   target,
-  current,
+  limitMicrousd,
+  countedMicrousd,
   availability,
   isLocked,
   onSubmit,
@@ -47,7 +50,7 @@ export function AllowanceDraft({
   // Which limit was confirmed, so another amount needs confirming again.
   const [confirmedLimit, setConfirmedLimit] = useState<string | null>(null);
   const [isPressed, setIsPressed] = useState(false);
-  const draft = readDraft(amount, reason, current, confirmedLimit);
+  const draft = readDraft(amount, reason, countedMicrousd, confirmedLimit);
   const problems = isPressed ? draft.problems : [];
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -74,6 +77,7 @@ export function AllowanceDraft({
       <TextField
         {...AMOUNT}
         value={amount}
+        problem={draft.isTooLarge ? TOO_LARGE : AMOUNT.problem}
         invalid={problems.includes('amount')}
         disabled={isLocked}
         onChange={setAmount}
@@ -85,7 +89,7 @@ export function AllowanceDraft({
         disabled={isLocked}
         onChange={setReason}
       />
-      <LimitChange from={current?.limitMicrousd} to={draft.limit} />
+      <LimitChange from={limitMicrousd} to={draft.limit} />
       <Headroom
         draft={draft}
         invalid={problems.includes('confirmation')}
@@ -102,21 +106,26 @@ const remainingAfter = (limit?: string, countedMicrousd?: string) =>
     ? undefined
     : BigInt(limit) - BigInt(countedMicrousd);
 
+const TOO_LARGE = 'This amount is too large.';
+
 /** What is typed as the command takes it, what is still wrong with it, and what it would leave (ADW-15). */
 function readDraft(
   amount: string,
   typedReason: string,
-  current: AllowanceDraftProps['current'],
+  countedMicrousd: string | undefined,
   confirmedLimit: string | null,
 ) {
   const { limitMicrousd, reason } = setAllowanceSchema.shape;
-  const limit = limitMicrousd.safeParse(usdToMicrousd(amount)).data;
+  const typed = usdToMicrousd(amount);
+  const limit = limitMicrousd.safeParse(typed).data;
   const valid = reason.safeParse(typedReason).data;
-  const remaining = remainingAfter(limit, current?.countedMicrousd);
+  const remaining = remainingAfter(limit, countedMicrousd);
   const isBelowCounted = remaining !== undefined && remaining < 0n;
   const isConfirmed = !isBelowCounted || confirmedLimit === limit;
   return {
     limit,
+    /** A plain amount that the server's limits cannot hold (ADW-80). */
+    isTooLarge: typed !== null && limit === undefined,
     remaining,
     isConfirmed,
     /** The fields that keep it from being sent, in the order of the form. */

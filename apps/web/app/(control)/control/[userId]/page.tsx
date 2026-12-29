@@ -8,7 +8,8 @@ export const metadata: Metadata = { title: 'Account details' };
 export default async function ControlAccountPage({
   params,
 }: PageProps<'/control/[userId]'>) {
-  const { userId } = await params;
+  // Next hands the segment over encoded, and refuses one that is no encoding itself.
+  const userId = decodeURIComponent((await params).userId);
   const operator = await requireOperator();
   if (!operator) {
     return <ControlUnavailable />;

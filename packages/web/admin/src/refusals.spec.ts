@@ -4,6 +4,7 @@ import {
   freezeNotSavedReason,
   isNotAvailable,
   notSavedReason,
+  speaksOfOneSending,
 } from './refusals';
 
 describe('refusals', () => {
@@ -44,11 +45,24 @@ describe('refusals', () => {
     expect(told).not.toMatch(/refreshed/);
   });
 
-  it.fails('ADW-78 forbidden says that nothing was saved', () => {
+  it('ADW-78 forbidden says that nothing was saved', () => {
     const failure = new ApiError(403, 'forbidden');
-    expect(notSavedReason(failure)).toBeDefined();
-    expect(freezeNotSavedReason(failure)).toBeDefined();
+    expect(notSavedReason(failure)).toMatch(/no longer enter Control/);
+    expect(freezeNotSavedReason(failure)).toMatch(/no longer enter Control/);
   });
+
+  it.each([
+    [503, 'unavailable', true],
+    [404, 'not_available', true],
+    [403, 'forbidden', true],
+    [409, 'allowance_revision_mismatch', false],
+    [409, 'freeze_command_conflict', false],
+  ])(
+    'ADW-56 %s %s speaks of one sending only: %s',
+    (status, code, expected) => {
+      expect(speaksOfOneSending(new ApiError(status, code))).toBe(expected);
+    },
+  );
 
   it.each([
     [503, 'outcome_unknown'],

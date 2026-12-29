@@ -49,6 +49,20 @@ pnpm -s dev:data statements
 
 It lists the 20 statements that took the most time in all since counting began, each with its calls, mean time, rows and login. A value sent as a parameter shows as `$1`; utility statements are not counted. A database from before needs `pnpm dev:up` once, which restarts PostgreSQL and keeps its data; until then the command answers `pg_stat_statements must be loaded via "shared_preload_libraries"`.
 
+**The design load: which statements are slow with much data.**
+
+This one needs Docker and no running checkout. It also needs the Temporal CLI that `scripts/test-services.sh start` downloads once, and says so when it is missing.
+
+```sh
+pnpm dev:load
+```
+
+It starts a database of its own, records each statement that the integration tests of the server packages send there, fills a database at the [design load](../system/performance-and-capacity.md#design-load) with invented data and runs each statement on it with bound values (DEV-71, DEV-72). It takes about ten minutes, about 10 GB of disk, 4 GB of memory for its container and as much again for the tests, a limit it can set only where `systemd-run` works, and removes all of it at the end.
+
+The table holds the statements that take 5 ms or more, touch 1,000 pages or more, read a table of 1,000 rows or more without an index, or read at least 1,000 rows and ten times what they return. The column `values` says `recorded` where the values are as a test sent them, `load` where an id that names nothing in the invented data was replaced by the commonest one, such as the account with 5,000 stories, and `missing` where none was found, so that row says little. The limits are the largest a test asked for.
+
+Under the table it names each statement that returned no rows with a value that is not from the invented data, whose figures therefore say little, and each that it could not run, with the reason. A few rows of the table are the tests' own questions, not the application's. Statements refused to the application's login, which tests send on purpose, are counted as not planned. Not seen are statements that no such test sends, those of `apps/`, and plain inserts. One connection runs one statement at a time, so nothing is said about many people at once.
+
 **The terminal: one question, one answer.** Coding agents use this one.
 
 ```sh
@@ -92,6 +106,7 @@ It prints how many rows it deleted.
 - The map command prints `dev data: <n> tables drawn` and an address, and the address shows one card for each area.
 - The client lists the tables and refuses an edit.
 - The query prints a table, or PostgreSQL's own error.
+- `pnpm dev:load` prints a Markdown table, how many statements it planned and why others were not, and how long it took.
 
 ## Troubleshooting
 
@@ -100,4 +115,5 @@ It prints how many rows it deleted.
 | `password authentication failed` in the client | The database volume was recreated, or the password was renewed | Run `pnpm dev:data connect` and copy the password again |
 | `permission denied for table session` | The rows are live credentials | Read the structure with `\d session`; the rows stay closed |
 | `permission denied` for another table | It is in a schema added after the login was created | Run `pnpm dev:data connect`, which renews the rights |
+| `dev:load` says that a container name is already in use | An earlier run was killed before it could clean up | Remove it with `docker rm -fv <name>` |
 | The map says a table is in no area | A new table's name matches no area | Add it to `AREAS` in [`data-map.ts`](../../infra/development/data-map.ts) |

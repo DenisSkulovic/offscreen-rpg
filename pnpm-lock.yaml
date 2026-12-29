@@ -538,6 +538,9 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../packages/foundation/config
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../packages/foundation/db
       '@offscreen/observability':
         specifier: workspace:*
         version: link:../../packages/foundation/observability
@@ -2022,6 +2025,9 @@ importers:
       '@offscreen/design-system':
         specifier: workspace:*
         version: link:../design-system
+      '@offscreen/stories':
+        specifier: workspace:*
+        version: link:../../domain/stories
       '@offscreen/story-play':
         specifier: workspace:*
         version: link:../../domain/story-play

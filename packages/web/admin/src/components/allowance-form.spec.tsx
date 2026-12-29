@@ -25,8 +25,14 @@ import { OWNER_TAG, usage } from '../../test/fixtures/usage';
 import { accountUsageOptions } from '../queries';
 import { AllowanceForm } from './allowance-form';
 
-const form = (read: AccountUsage) => (
-  <AllowanceForm ownerTag={OWNER_TAG} targetUserId="u1" usage={read} current />
+const form = (read: AccountUsage, gone = false) => (
+  <AllowanceForm
+    ownerTag={OWNER_TAG}
+    targetUserId="u1"
+    usage={read}
+    current
+    gone={gone}
+  />
 );
 
 /** Renders the form beside a reader of the figures, to see when they are asked for again. */
@@ -44,6 +50,10 @@ function show(read: AccountUsage = usage()) {
     user: userEvent.setup(),
     reread: (next: AccountUsage) => {
       view.rerender(form(next));
+    },
+    /** The figures may no longer be read. */
+    lose: () => {
+      view.rerender(form(read, true));
     },
   };
 }
@@ -125,18 +135,42 @@ describe('AllowanceForm', () => {
     expect(writes[1]?.body).toMatchObject({ expectedVersion: '4' });
   });
 
-  it.fails(
-    'ADW-79 a first limit below what is already spent needs the confirmation too',
-    async () => {
-      onWrite(ALLOWANCE_WRITES, saved);
-      const { user } = show(usage({ live: null }));
-      await chooseLive(user);
-      await submitDraft(user, '1');
-      expect(
-        screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
-      ).toBeInvalid();
-    },
-  );
+  it('ADW-79 a first limit below what is already spent needs the confirmation too', async () => {
+    onWrite(ALLOWANCE_WRITES, saved);
+    const spent = usage({ live: null });
+    // What the mode has spent in all, which no limit counts yet.
+    const everything = {
+      scope: { source: null, provider: null, item: null },
+      settledMicrousd: '2000000',
+      heldMicrousd: '500000',
+    };
+    const live = {
+      ...spent.modes.live,
+      spending: { scopes: [everything], next: null },
+    };
+    const { user } = show({ ...spent, modes: { ...spent.modes, live } });
+    await chooseLive(user);
+    await submitDraft(user, '1');
+    expect(screen.getByText(/-\$1\.50/)).toHaveTextContent(
+      'Remaining after this change',
+    );
+    expect(
+      screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
+    ).toBeInvalid();
+  });
+
+  it('ADW-62 the outcome stays the same element when the figures are gone, and takes no focus again', async () => {
+    onWrite(ALLOWANCE_WRITES, saved);
+    const read = usage();
+    const { user, lose } = show(read);
+    await submitDraft(user, '1000');
+    const outcome = await screen.findByText(/Saved to the scripted mode/);
+    outcome.blur();
+    lose();
+    expect(screen.getByText(/Saved to the scripted mode/)).toBe(outcome);
+    expect(outcome).not.toHaveFocus();
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  });
 
   it('ADW-27 chooses the mode with the keyboard', async () => {
     const { user } = show();

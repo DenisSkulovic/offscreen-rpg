@@ -44,6 +44,44 @@ export function stepText(
 export const DECISION_TEXT =
   'The Story Prompt has changed since the setup was written.';
 
+/** Why a command before the story begins waits (SPW-93, SPW-98). */
+export const UNSAVED_TEXT = 'Save or discard your change first.';
+export const BEING_WRITTEN_TEXT = 'A setup is being written.';
+export const SENDING_TEXT = 'Your change is being sent.';
+export const STALE_TEXT = 'The Story Prompt is not up to date yet.';
+
+/** A change of the Story Prompt, or keeping the setup: neither starts or costs anything. */
+export type ChangeKind = 'save' | 'keep';
+export type ChangeCode = NoticeCode | 'setupTooLarge';
+
+const UNDONE_TEXT: Record<ChangeKind, string> = {
+  save: 'your change was not saved',
+  keep: 'the setup was not kept',
+};
+
+const DOUBT_TEXT: Record<ChangeKind, string> = {
+  save: 'It is not yet known whether your change was saved. You can save it again.',
+  keep: 'It is not yet known whether the setup was kept. You can keep it again.',
+};
+
+/** What became of a change or a kept setup that did not happen, and what helps (SPW-96, SPW-100). */
+export function changeNoticeText(kind: ChangeKind, code: ChangeCode): string {
+  if (code === 'stillUnknown') {
+    return DOUBT_TEXT[kind];
+  }
+  if (code === 'setupTooLarge') {
+    return 'This setup and your new Story Prompt are too large together, so it was not kept. Nothing was started. Shorten the Story Prompt or write a new setup.';
+  }
+  const not = `so ${UNDONE_TEXT[kind]}. Nothing was started.`;
+  if (code === 'beingWritten') {
+    const again = kind === 'keep' ? 'Keep' : 'Save';
+    return `A setup is being written, ${not} ${again} it when the setup is done.`;
+  }
+  return code === 'movedOn'
+    ? `The story or its Story Prompt has changed, ${not}`
+    : `The request was refused, ${not}`;
+}
+
 const NOTICE_TEXT: Record<NoticeCode, string> = {
   maximumChanged: '',
   allowanceUsedUp: 'Your allowance cannot pay for this. Nothing was started.',
@@ -51,9 +89,10 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
   writerUnavailable:
     'The Storyteller cannot write right now. Nothing was started; try again soon.',
   movedOn: 'The story moved on, so nothing was started.',
-  beingWritten: 'A setup is being written, so nothing was started.',
+  beingWritten:
+    'A setup is being written, so nothing was started. Try again when it is done.',
   decisionOpen:
-    'The Story Prompt has changed since the setup was written, so nothing was started. Write a new setup first.',
+    'The Story Prompt has changed since the setup was written, so nothing was started. Keep this setup, write a new one or undo your change.',
   refused: 'The request was refused. Nothing was started.',
   storageUnavailable:
     'This browser cannot keep a record of the request, so nothing was sent. Allow site storage and try again.',
