@@ -83,7 +83,7 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
   Without it, each letter that is typed would leave a row in the record. (for ADW-P9)
 - **ADW-87** A field on the list page opens the account page of the typed reference, also of one that no list shows.
   Spaces around it are ignored, and nothing is asked of the server before that page.
-  An empty or ill-formed reference is refused at the field.
+  An empty or ill-formed reference, `.` or `..` is refused at the field.
   Without it, an operator would page through the accounts. (for ADW-P3)
 - **ADW-4** When the API returns no account, the first list says that nothing is granted, and shows no count ([finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account)). (for ADW-P1)
 - **ADW-40** The first list has a shortcut to the operator's own account exactly when that is among its accounts, and the second list marks it. (no reason found)

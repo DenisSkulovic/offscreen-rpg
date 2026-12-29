@@ -73,31 +73,34 @@ export function AllowanceForm({
     });
   const [mode, setMode] = useState<Mode>('scripted');
   const { target, limit, countedMicrousd } = changeTarget(usage, mode);
-  const outcome = (
-    <ChangeOutcome
-      change={change}
-      target={(command) => `the ${command.body.mode} mode`}
-      onRetry={send}
-    />
-  );
-  if (gone) {
-    return outcome;
+  // Nothing was sent, so there is nothing left to say.
+  if (gone && change.status === 'idle') {
+    return null;
   }
 
   return (
     <ControlSection title="Set the account's lifetime limit" level={3}>
-      <ModeChoice mode={mode} disabled={isLocked} onChange={setMode} />
-      {outcome}
-      {/* Another account, mode or version of its limit starts an empty draft. */}
-      <AllowanceDraft
-        key={`${target.accountId ?? 'none'} ${mode} ${target.expectedVersion ?? 'not set'}`}
-        target={target}
-        limitMicrousd={limit?.limitMicrousd}
-        countedMicrousd={countedMicrousd}
-        availability={availability}
-        isLocked={isLocked}
-        onSubmit={send}
+      {!gone && (
+        <ModeChoice mode={mode} disabled={isLocked} onChange={setMode} />
+      )}
+      {/* In the same place whether or not the figures are gone, so it is not drawn again. */}
+      <ChangeOutcome
+        change={change}
+        target={(command) => `the ${command.body.mode} mode`}
+        onRetry={send}
       />
+      {/* Another account, mode or version of its limit starts an empty draft. */}
+      {!gone && (
+        <AllowanceDraft
+          key={`${target.accountId ?? 'none'} ${mode} ${target.expectedVersion ?? 'not set'}`}
+          target={target}
+          limitMicrousd={limit?.limitMicrousd}
+          countedMicrousd={countedMicrousd}
+          availability={availability}
+          isLocked={isLocked}
+          onSubmit={send}
+        />
+      )}
     </ControlSection>
   );
 }

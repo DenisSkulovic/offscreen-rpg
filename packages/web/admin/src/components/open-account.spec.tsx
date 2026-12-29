@@ -8,7 +8,7 @@ import { OpenAccount } from './open-account';
 const field = () => screen.getByRole('textbox', { name: 'Account reference' });
 
 describe('OpenAccount', () => {
-  it.each(['', '   ', 'x'.repeat(257)])(
+  it.each(['', '   ', 'x'.repeat(257), '.', ' .. '])(
     'ADW-87 says at the field what is wrong with %j and opens nothing',
     async (typed) => {
       navigate.mockClear();

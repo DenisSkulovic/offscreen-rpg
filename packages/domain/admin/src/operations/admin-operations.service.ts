@@ -11,10 +11,12 @@ import type {
 } from '../spending/spending.types.js';
 
 /**
- * Room for the pages that a few operators open at once. Freeze requests are counted apart,
- * so that no other request takes the place of one (AD-30).
+ * Room for the pages that a few operators open at once. Freeze requests and `me` are counted
+ * apart, so that no other request takes the place of one (AD-30).
  */
 const MAX_ACTIVE_REQUESTS = 16;
+/** As long as a browser waits for a read: after that nobody is waiting for the answer. */
+const MAX_TURN_WAIT_MS = 10_000;
 
 /**
  * Everything the API may ask of local administration: a bounded number of requests, the rest
@@ -26,6 +28,7 @@ const MAX_ACTIVE_REQUESTS = 16;
 export class AdminOperationsService {
   private readonly active = new Set<Promise<unknown>>();
   private readonly activeFreezes = new Set<Promise<unknown>>();
+  private readonly activeSelfReads = new Set<Promise<unknown>>();
   /** Ends when the latest request that took a turn has ended. */
   private turn: Promise<unknown> = Promise.resolve();
   private stopped = false;
@@ -34,10 +37,17 @@ export class AdminOperationsService {
     private readonly reading: AccountReadingService,
     private readonly controls: SpendingControlService,
     private readonly log: FailureLog,
+    /** Milliseconds that only go forwards. */
+    private readonly clock: () => number,
   ) {}
 
   me(caller: AdminCaller) {
-    return this.admit('me', () => this.reading.describeCaller(caller));
+    // Apart: every page asks it first, and it takes no connection of the allowance login.
+    return this.admit(
+      'me',
+      () => this.reading.describeCaller(caller),
+      this.activeSelfReads,
+    );
   }
 
   listAccounts(caller: AdminCaller) {
@@ -108,16 +118,25 @@ export class AdminOperationsService {
   }
 
   async settled(): Promise<void> {
-    await Promise.allSettled([...this.active, ...this.activeFreezes]);
+    await Promise.allSettled([
+      ...this.active,
+      ...this.activeFreezes,
+      ...this.activeSelfReads,
+    ]);
   }
 
-  /** Waits for the requests that took a turn before this one (AD-74). */
+  /** Waits for the requests that took a turn before this one, but not for ever (AD-74). */
   private admitInTurn<T>(
     operation: string,
     work: () => Promise<AdminResult<T>>,
   ): Promise<AdminResult<T>> {
     return this.admit(operation, () => {
-      const running = this.turn.then(work);
+      const arrived = this.clock();
+      const running = this.turn.then(() =>
+        this.clock() - arrived > MAX_TURN_WAIT_MS
+          ? refused('unavailable')
+          : work(),
+      );
       this.turn = running.catch(() => undefined);
       return running;
     });

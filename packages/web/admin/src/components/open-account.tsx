@@ -14,12 +14,16 @@ const REFERENCE = {
   problem: 'Enter an account reference: one line of at most 256 bytes.',
 };
 
+/** In an address these two mean another page, however they are encoded. */
+const DOT_SEGMENTS = new Set(['.', '..']);
+
 /** Opens one account by its reference; nothing is asked of the server before its page (ADW-87). */
 export function OpenAccount() {
   const router = useRouter();
   const [typed, setTyped] = useState('');
   const [isPressed, setIsPressed] = useState(false);
-  const reference = userIdSchema.safeParse(typed.trim()).data;
+  const parsed = userIdSchema.safeParse(typed.trim()).data;
+  const reference = DOT_SEGMENTS.has(parsed ?? '') ? undefined : parsed;
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();

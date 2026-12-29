@@ -66,6 +66,21 @@ describe('Control account page', () => {
     },
   );
 
+  // Next hands a segment to the page encoded, whatever the address was typed as.
+  it.each([
+    ['player%20one', 'player one'],
+    ['ada%40example.test', 'ada@example.test'],
+    ['%D0%96%2F100%25', 'Ж/100%'],
+  ])('ADW-87 the segment %s is the account %j', async (segment, userId) => {
+    adminAnswers(200, {
+      environment: 'offscreen-0123456789abcdef',
+      actions: ['control.enter'],
+    });
+    expect((await account(segment)).props).toMatchObject({
+      children: { key: userId, props: { targetUserId: userId } },
+    });
+  });
+
   it.each([
     [403, 'forbidden'],
     // A release host has no Admin routes.
