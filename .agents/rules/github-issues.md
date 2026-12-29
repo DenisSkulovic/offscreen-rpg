@@ -6,16 +6,16 @@
 
 ## What gets an issue
 
-| Situation                                                        | Where it goes                                                                                                                                                      |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Work that ends in a pull request, or an operation to carry out   | An issue                                                                                                                                                           |
-| A small settled edit the owner asks for directly                 | The pull request alone                                                                                                                                             |
-| A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else treated as a finding of a review                                                       |
-| A known limit or defect of one unit that nobody plans to work on | The unit's requirement set, under its open questions. It gets an issue when somebody should act on it                                                              |
-| An idea or a wish of the owner                                   | An issue in the column Backlog                                                                                                                                     |
-| A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it                                                         |
-| A finding of a review                                            | Corrected in the pull request, or written under the open questions of the unit's requirement set, or dropped. An issue only when it would be [P0 or P1](#priority) |
-| A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                                                                         |
+| Situation                                                        | Where it goes                                                                                                                                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Work that ends in a pull request, or an operation to carry out   | An issue                                                                                                                                                                                                |
+| A small settled edit the owner asks for directly                 | The pull request alone                                                                                                                                                                                  |
+| A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else treated as a finding of a review                                                                                            |
+| A known limit or defect of one unit that nobody plans to work on | The known gaps in the README of the unit; its open questions only when something has to be decided                                                                                                      |
+| An idea or a wish of the owner                                   | An issue in the column Backlog                                                                                                                                                                          |
+| A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it                                                                                              |
+| A finding of a review                                            | Corrected in the pull request, or noted as a known gap of its unit, or dropped. An issue only when it would be [P0 or P1](#priority). One about rules or tools that has no unit is corrected or dropped |
+| A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                                                                                                              |
 
 **Search before you create,** closed issues included: `gh issue list --state all --search "<words>"`. When one exists, add to it. Many small leads of one kind go into one issue with a checklist, not into many issues.
 
@@ -83,7 +83,7 @@ A spike has the kind of the work that it prepares, and its title is the question
 
 - **Only the owner names, changes or drops a goal.** An agent may recommend one, with the reason and what it would push back.
 - **Architecture is a reason of its own.** The owner may want a part of the system built well although nobody is harmed today. The questions under [Priority](#priority) do not argue against a goal.
-- **The goals are the two epics at the top** of In progress and Next. No label and no sentence repeats it.
+- **The goals are the epic in In progress and the highest epic in Next.** No label and no sentence repeats it.
 - **A goal is reached** when its "Done when" is met and shown to the owner. Then the owner names the next one.
 
 ## Priority
@@ -100,28 +100,28 @@ A spike has the kind of the work that it prepares, and its title is the question
 | **P0**   | Harm now: `main` is broken, data or money is being lost, something private is exposed                                                   | Everything else stops                                                                   |
 | **P1**   | The [goals](#goals), their parts and what blocks them, and defects that people meet on the way through a story or that spend real money | It is in Next, or comes there soon. About fifteen at most, parts of an epic not counted |
 | **P2**   | Worth doing, and not now. What must be true before other people come in is P2 until the owner decides to let them in                    | It waits in Backlog. It is started when a goal touches it anyway                        |
-| **P3**   | An idea, a rare case, or neatness inside                                                                                                | Nobody starts it. A review of the list raises it or closes it                           |
+| **P3**   | An idea, a rare case, or neatness inside                                                                                                | Nobody starts it. At a review of the list the owner raises it or closes it              |
 
 - **Judge by who is affected today,** [goals](#goals) excepted. Storyhand has no public users. A rare case that needs many of them is P3, however serious it sounds.
 - **Four questions, in this order:** What harm comes if it stays? What can a person do afterwards that they cannot do now? What does it unblock, or teach us? What does it cost? Of two that are equal, the smaller comes first.
 - **Kind is not priority.** A small defect can be P0, and a large feature P3. A long and careful text does not raise an issue either.
-- **Not everything found becomes an issue.** A P3 finding about one unit goes under the open questions of its requirement set ([what gets an issue](#what-gets-an-issue)).
-- **Once a week the owner ranks what is new.** An agent brings one list: each issue without a priority in one plain line, with the suggested priority and its reason, the suggested P1 first. The owner answers the list as a whole or line by line, and the agent enters the answer.
+- **Not everything found becomes an issue.** A finding below P1 gets none ([what gets an issue](#what-gets-an-issue)). A wish of the owner always may have one.
+- **Once a week the owner ranks what is new.** When an issue has had no priority for a week, the next agent that speaks with the owner brings one list: each issue without a priority in one plain line, with the suggested priority and its reason, the suggested P1 first. The owner answers the list as a whole or line by line, and the agent enters the answer.
 
 ## A healthy mix
 
 Repairs are easy to find, easy to split and never run out. Left alone they push out everything large. These limits hold against that:
 
-- **(B) One goal is always under way, and only one epic at a time.** It is served first. Work goes to the other goal when the first is finished or waits for the owner.
+- **(B) One goal is always under way, and only one epic at a time.** It is served first. Work goes to the other goal only when the first is finished, or when no part of it can go on until the owner answers; the first then rests in Next.
 - **(B) At most three issues are in progress.** The epic and the parts of it that are being built count as one. Finish or put back before you start.
 - **(D) About 60% of the work goes into features** and what they need, about 40% into defects, upkeep and rules, counted in merged pull requests over two weeks. The figure is [GitLab's](https://handbook.gitlab.com/handbook/product/product-processes/cross-functional-prioritization/); it is a compass, not a quota.
 - **(B) Free agents are no reason to start small work.** A repair starts when it is P0 or P1, blocks a goal, or lies in code that a goal changes anyway.
-- **(B) The goal that is not under way stands ready to begin in Next,** its parts agreed. When it is missing or not ready, the next task is to name or plan it with the owner, before any further repair.
+- **(B) The goal that is not under way stands ready to begin in Next,** its parts agreed. When it is missing or not ready, the next task is to name or plan it with the owner, before any repair below P1.
 
 **Review the list** when a goal is reached, and at least every two weeks. It takes minutes:
 
 1. What was finished: which epics, how many repairs? What can a person do now that they could not before?
-2. Is every priority still true? Raise, lower, or close as not planned. A P3 that nobody missed for three months is closed; it can be opened again.
+2. Is every priority still true? Suggest to the owner what to raise, to lower or to close as not planned. A P3 that nobody missed for three months is suggested for closing; it can be opened again.
 3. Do Next and In progress keep the limits above?
 4. Tell the owner in a few plain sentences, with the goal you recommend next.
 
