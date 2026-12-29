@@ -58,7 +58,6 @@ export class StoryReadingService {
       | 'inTransaction'
       | 'mayRead'
       | 'mayPlay'
-      | 'mayAdminister'
       | 'readTitle'
       | 'readSetupPrompts'
       | 'listForMember'
@@ -101,11 +100,9 @@ export class StoryReadingService {
         latest !== undefined &&
         continuation === null &&
         (await this.access.mayPlay(tx, actor, storyId));
-      const mayRename = await this.access.mayAdminister(tx, actor, storyId);
       return {
         storyId,
         title,
-        ...(mayRename && { mayRename }),
         mode,
         passage:
           latest === undefined

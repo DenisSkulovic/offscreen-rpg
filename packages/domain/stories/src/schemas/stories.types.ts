@@ -25,7 +25,8 @@ export const storyTitleSchema = z
   .trim()
   .refine(
     (title) =>
-      title !== '' &&
+      // At least one character that is seen.
+      /[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}]/u.test(title) &&
       Array.from(title).length <= STORY_LIMITS.titleCodePoints &&
       // Line breaks, other control characters and halves of a surrogate pair.
       !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(title),

@@ -83,8 +83,8 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-11** When a signed-in person begins a story, they give a client key, a profile (an exact revision or `default`), a direction (the Story Prompt), the ids of reference collections, which may be none, and optionally a storyteller prompt.
   The answer names the story and its first configuration revision. (for STY-P1)
 - **STY-77** A new story's title is the first words of its direction, without control characters or the Markdown marks of headings, quotes, lists, emphasis and code.
-  It ends after the last whole word that fits [its length](#bounds), in any language; a longer first word is cut.
-  If nothing is left, it is `Untitled story`.
+  It ends after the last whole word within [its length](#bounds); a longer first word is cut.
+  If nothing visible is left, it is `Untitled story`.
   Without it, stories look alike. (for STY-P7)
 - **STY-13** When a creation succeeds, the story, its creator as a member who may administer, read and play it, its first configuration, its own Library and the record of the request exist together.
   Otherwise none of them does, whether the transaction is the package's own or the caller's. (for STY-P1)
@@ -155,14 +155,14 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-75** If the current revision already has exactly that Story Prompt, that revision is the answer, whichever one was named, and nothing changes; otherwise STY-32 applies.
   Without it, a change sent again after a lost answer would be told that it is out of date. (for STY-P2)
 
-- **STY-78** When STY-74 saves another Story Prompt, a title that STY-77 gave for the earlier one, or `Untitled story`, gives way to that of the new one.
+- **STY-78** When STY-74 saves another Story Prompt, a title equal to what STY-77 gives the earlier one, or `Untitled story`, gives way to that of the new one, also if a person typed it: it counts as not chosen.
   Any other title stays.
   Without it, a story would be named after a replaced text, or lose a chosen name. (for STY-P7)
 
 ### A story's name
 
 - **STY-79** A current administrator can give a story another title, naming the one they saw.
-  It is kept trimmed; if it is then blank, too long, broken or more than one line, the answer is `invalid-input`.
+  It is kept trimmed; if it then shows nothing, is too long, broken or more than one line, the answer is `invalid-input`.
   If the story has neither title, the answer is `stale-title` with the current one.
   It waits for the story's lock (STY-41). (for STY-P6, STY-P7)
 

@@ -3760,10 +3760,6 @@
                     "title": {
                       "type": "string"
                     },
-                    "mayRename": {
-                      "type": "boolean",
-                      "enum": [true]
-                    },
                     "mode": {
                       "type": "string",
                       "enum": ["live", "scripted"]

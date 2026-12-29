@@ -132,7 +132,6 @@ function readingOver(given: Given = {}, reads: string[] = []) {
       inTransaction: (work) => db.transaction(work),
       mayRead: () => Promise.resolve(given.readable ?? true),
       mayPlay: () => Promise.resolve(given.playable ?? true),
-      mayAdminister: () => Promise.resolve(given.administers ?? false),
       readMode: () => Promise.resolve('scripted' as const),
       readTitle: () => Promise.resolve('Lamp'),
       readSetupPrompts: () => assert.fail('no setup is read'),
@@ -319,12 +318,12 @@ it('SP-200 the start offer is what admission answers', () => {
   assert.deepEqual(readingOver().readStartOffer('live'), { maximum: 'live' });
 });
 
-it('SP-384 the view and the list say that who administers the story may rename it, and nobody else', async () => {
+it('SP-384 a list entry says that who administers the story may rename it, and nobody else; the view says nothing of it', async () => {
   for (const administers of [true, false]) {
     const reading = readingOver({ passages: [passage(1)], administers });
     const view = await reading.readStory(actor, STORY);
     assert.ok(!('refused' in view));
-    assert.equal(view.mayRename, administers ? true : undefined);
+    assert.ok(!('mayRename' in view));
     const page = await reading.listStories(actor);
     assert.ok(!('refused' in page));
     assert.equal(page.items[0]?.mayRename, administers ? true : undefined);

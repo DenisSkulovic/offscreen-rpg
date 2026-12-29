@@ -15,3 +15,10 @@ test('STY-54 STY-79 a blank title, a line break, a control character and a broke
     assert.equal(read(title).success, false, JSON.stringify(title));
   }
 });
+
+test('STY-79 a title that shows nothing is refused', () => {
+  for (const title of ['\u200b', '\u200b \u2060', '\u3164']) {
+    assert.equal(read(title).success, false, JSON.stringify(title));
+  }
+  assert.equal(read('\u{1F600}').success, true);
+});

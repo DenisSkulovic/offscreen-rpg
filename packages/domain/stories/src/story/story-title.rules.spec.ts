@@ -53,3 +53,26 @@ test('STY-78 a title that came from the prompt follows it, and a chosen one stay
   assert.equal(next('My own'), 'My own');
   assert.equal(followingTitle('A lamp', 'A lamp', '***'), 'Untitled story');
 });
+
+test('STY-77 emphasis at the start is left out whole, and an underscore inside a word stays', () => {
+  assert.equal(promptTitle('_She_ woke at dawn.'), 'She woke at dawn.');
+  assert.equal(
+    promptTitle('the snake_case __keeper__'),
+    'the snake_case keeper',
+  );
+});
+
+test('STY-77 a long first word after a quotation mark or a dash is cut, not dropped', () => {
+  for (const start of ['"', '\u2014 ']) {
+    assert.equal(
+      promptTitle(start + 'a'.repeat(70)),
+      start + 'a'.repeat(60 - start.length),
+    );
+  }
+});
+
+test('STY-77 a prompt that shows nothing names the story Untitled story', () => {
+  for (const nothing of ['\u200b\u200b', '\ufeff \u200d', '\u3164']) {
+    assert.equal(promptTitle(nothing), 'Untitled story');
+  }
+});

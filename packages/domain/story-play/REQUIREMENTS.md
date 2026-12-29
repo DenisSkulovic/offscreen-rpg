@@ -412,7 +412,7 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
 - **SP-200** Before a start, a signed-in actor can read the most that a start in a mode would cost, which the start must repeat (SP-32).
   A value that is no mode is refused with `invalid_request`, and a mode that is not offered with `mode_unavailable`. (no reason found)
 - **SP-98** No read admits, starts, retries, spends or changes anything ([reading is not steering](../../../docs/product/story/options-and-choices.md#invariants)). (for SP-P1, SP-P3)
-- **SP-384** The story view and each entry of the list say whether the actor may rename the story, which is who administers it ([STY-79](../stories/REQUIREMENTS.md#a-storys-name)).
+- **SP-384** Each entry of the list says whether the actor may rename the story, which is who administers it ([STY-79](../stories/REQUIREMENTS.md#a-storys-name)).
   Without it, a page would offer a change that is refused. (for SP-P7)
 - **SP-99** Each read and command checks the actor's present membership before it reads what is protected.
   A story that is missing and one the actor may not read are both answered `not_found`, with nothing that tells them apart. (for SP-P4)

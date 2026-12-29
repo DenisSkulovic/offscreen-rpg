@@ -68,16 +68,6 @@ export class StoryAccessService {
     return await this.hasCapability(tx, actor, storyId, 'read');
   }
 
-  /** Whether a reader of the story administers it, which renaming it takes (SP-384). */
-  async mayAdminister(tx: Tx, actor: Actor, storyId: string): Promise<boolean> {
-    const member = await this.members.requireCurrent(tx, {
-      storyId,
-      userId: actor.userId,
-      capability: 'read',
-    });
-    return member.canAdmin;
-  }
-
   /** Playing needs read access too. */
   async mayPlay(tx: Tx, actor: Actor, storyId: string): Promise<boolean> {
     return (
