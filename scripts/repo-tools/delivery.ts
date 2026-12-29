@@ -48,8 +48,8 @@ const isImportant = ({ priority }: Issue): boolean =>
   priority === 'P0' || priority === 'P1';
 const isEpic = ({ labels }: Issue): boolean => labels.includes('epic');
 // red-main.ts opens such an issue when a run on `main` is red.
-const isAlarm = ({ title }: Issue): boolean =>
-  title.endsWith(': main is green again');
+const ALARM = ': main is green again';
+const isAlarm = ({ title }: Issue): boolean => title.endsWith(ALARM);
 
 function printFinished(issues: Issue[], { since, until }: Period): void {
   const isWithin = (time: Date | null): boolean =>
@@ -65,14 +65,16 @@ function printFinished(issues: Issue[], { since, until }: Period): void {
   print('Finished issues that are P0 or P1', share(important, finished.length));
 }
 
-function printAgreed(issues: Issue[], agreed: string): void {
-  const numbers = agreed.split(',').map(Number);
+function printAgreed(issues: Issue[], agreed: string, { until }: Period): void {
+  const numbers = [...new Set(agreed.split(',').map(Number))];
   const chosen = issues.filter(({ number }) => numbers.includes(number));
   if (chosen.length !== numbers.length) {
     process.stderr.write(`Not all of these are issues: "${agreed}".\n`);
     process.exit(2);
   }
-  const closed = chosen.filter(({ state }) => state === 'CLOSED');
+  const closed = chosen.filter(
+    ({ closedAt }) => closedAt !== null && closedAt <= until,
+  );
   const built = closed.filter(({ stateReason }) => stateReason === 'COMPLETED');
   print(
     'Agreed issues finished',
@@ -80,35 +82,53 @@ function printAgreed(issues: Issue[], agreed: string): void {
   );
 }
 
-/** From the end of each failed run to the end of the next one that passed, over all workflows. */
-function printRedMain(runs: MainRun[], { until }: Period): void {
-  const workflows = [...new Set(runs.map(({ workflowName }) => workflowName))];
-  const red = workflows
-    .flatMap((workflow) => {
-      const spans: { from: number; to: number }[] = [];
-      let from: number | null = null;
-      for (const { conclusion, updatedAt } of runs.filter(
-        ({ workflowName }) => workflowName === workflow,
-      )) {
-        if (conclusion === 'failure') {
-          from ??= updatedAt.getTime();
-        } else if (conclusion === 'success' && from !== null) {
-          spans.push({ from, to: updatedAt.getTime() });
-          from = null;
-        }
-      }
-      return from === null
-        ? spans
-        : [...spans, { from, to: Math.min(until.getTime(), now) }];
-    })
-    .toSorted((a, b) => a.from - b.from);
+/**
+ * From each failure to the next run that passed, over all workflows. A run says only how its last
+ * attempt ended, so the alarm of red-main.ts tells of a failure that was run again until it passed.
+ */
+function printRedMain(
+  runs: MainRun[],
+  issues: Issue[],
+  { since, until }: Period,
+): void {
+  const events = [
+    ...runs
+      .filter(({ conclusion }) => !['', 'cancelled'].includes(conclusion))
+      .map((run) => ({
+        workflow: run.workflowName,
+        at: run.updatedAt.getTime(),
+        isRed: run.conclusion !== 'success',
+      })),
+    ...issues.filter(isAlarm).map(({ title, createdAt }) => ({
+      workflow: title.slice(0, -ALARM.length),
+      at: createdAt.getTime(),
+      isRed: true,
+    })),
+  ].toSorted((a, b) => a.at - b.at);
+  const red = new Set<string>();
+  const end = Math.min(until.getTime(), now);
+  let from = 0;
   let times = 0;
   let total = 0;
-  let end = 0;
-  for (const { from, to } of red) {
-    times += from > end ? 1 : 0;
-    total += Math.max(0, to - Math.max(from, end));
-    end = Math.max(end, to);
+  const count = (to: number): void => {
+    const length = Math.min(to, end) - Math.max(from, since.getTime());
+    times += length > 0 ? 1 : 0;
+    total += Math.max(0, length);
+  };
+  for (const { workflow, at, isRed } of events) {
+    const wasRed = red.size > 0;
+    if (isRed) {
+      red.add(workflow);
+      from = wasRed ? from : at;
+    } else {
+      red.delete(workflow);
+      if (wasRed && red.size === 0) {
+        count(at);
+      }
+    }
+  }
+  if (red.size > 0) {
+    count(end);
   }
   print(
     'main was red',
@@ -242,11 +262,11 @@ const [issues, merged, runs, mainRuns, open] = await Promise.all([
 process.stdout.write(
   `From ${period.since.toISOString()} to ${period.until.toISOString()}\n`,
 );
-if (values.agreed) {
-  printAgreed(issues, values.agreed);
+if (values.agreed !== undefined) {
+  printAgreed(issues, values.agreed, period);
 }
 printFinished(issues, period);
-printRedMain(mainRuns, period);
+printRedMain(mainRuns, issues, period);
 printMerged(merged, issues);
 printFirstRuns(runs);
 process.stdout.write('\nToday\n');

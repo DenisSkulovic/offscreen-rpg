@@ -87,7 +87,7 @@ Choose cadence and evidence by the repository's lifecycle, supported behavior an
 4. no credible unresolved Critical or High defect or material uncertainty affecting it or its consumers;
 5. safe containment of all unqualified functionality.
 
-- **A red check, local or in CI, blocks a checkpoint,** and a red CI run on `main` is fixed forward before anything else lands. A red test with an obsolete expectation is first reconciled with its requirement; one that tests nothing required is deleted with its reason; one whose statement is not built is an expected failure (`todo`, `it.fails`). Never weaken an assertion, change accepted behavior to appease a test, or treat a diagnosis as verification.
+- **A red check, local or in CI, blocks a checkpoint,** and a red CI run on `main` is an [emergency](git-lifecycle.md#when-main-is-red). A red test with an obsolete expectation is first reconciled with its requirement; one that tests nothing required is deleted with its reason; one whose statement is not built is an expected failure (`todo`, `it.fails`). Never weaken an assertion, change accepted behavior to appease a test, or treat a diagnosis as verification.
 - **The tech lead and coordinator release early what others wait for:** the smallest coherent increment, to selected dependents, as soon as their real prerequisites hold. The epic plan records integrated and tested revisions, PASS, FAIL and NOT RUN, remaining findings with their owner, and the final verification point.
 - **A checkpoint changes scheduling,** not scope, guarantees, live permissions or spending authority. It is not final acceptance or exposure, which still need their verification. [Git lifecycle](git-lifecycle.md#epic-integration-to-main) owns its custody.
 

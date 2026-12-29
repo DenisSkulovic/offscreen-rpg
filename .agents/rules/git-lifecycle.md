@@ -10,6 +10,7 @@ The model is trunk-based development with short-lived branches. **`main` changes
 - **An epic lands on `main` issue by issue,** each through its own [pull request](pull-requests.md#splitting-larger-work), in the order of its plan. It has no branch of its own.
 - **An epic branch is the exception,** for an epic whose steps cannot each leave `main` working. The owner agrees to it when selecting the epic, because its checkpoints are harder to review; the plan records that reason, the branch, base revision, scope and dependency schedule. It is named `implementation/<slug>` and created from the verified `main` revision that holds the approved design and plan. That epic's issues merge only into it. Existing epic branches keep their names.
 - **Issue branches** are named `change/<id>-<slug>`, one per issue, never one per subtask. `infra/monitoring/operation-event.ts` reads the issue ID from that prefix.
+- **A batch branch,** `batch/<date>-<n>`, is thrown away after its [checks](#several-open-pull-requests), here and on GitHub.
 - An initiative is not a branch.
 - Preserve in-flight work. Do not force-push or delete a branch with unmerged or unpushed work before a verified migration. A merged, abandoned or superseded issue's branch is deleted at once ([lifetime](#worktree-and-branch-lifetime)).
 
@@ -46,19 +47,19 @@ The model is trunk-based development with short-lived branches. **`main` changes
 CI tests each pull request with the `main` of that moment, not with the others that wait. Two that are green alone can break `main` together: one adds a field that the other's test lacks, or both take the same requirement number. So **what is handed over together is tested together**, once for the whole batch:
 
 1. In a worktree of its own, make the branch `batch/<date>-<n>` from `origin/main` and merge into it every open pull request that is ready or about to be. Of two that conflict, the later one is left out: it waits until the first has landed and takes in `main`.
-2. Push the branch. The hook checks types and lint of the whole. Then start the checks: `gh workflow run code.yml --ref <branch>`, and the same with `docs.yml`. They run every suite. Do this while the pull requests' own CI runs, so that nobody waits longer.
-3. When all are green, hand over the links together, and say that they were tested together. The owner merges them in any order.
-4. Delete the batch branch and its worktree. Nobody merges a batch branch; it only answers whether its parts fit.
+2. Run `pnpm install --frozen-lockfile` and push the branch. The hook checks types and lint of the whole. Then start the three workflows that also run on `main`: `for w in code docs structure; do gh workflow run $w.yml --ref <branch>; done`. They run every suite. Do this while the pull requests' own CI runs, so that nobody waits longer.
+3. When all are green, hand over exactly these pull requests together, and say so. The owner merges independent ones in any order.
+4. Delete the batch branch, also on GitHub, and its worktree. Nobody merges it; it only answers whether its parts fit.
 
-Make a new batch when a pull request in it changes, when another one is to be handed over before the first are merged, or when something else lands on `main`. A single pull request needs one only when `main` has moved since its CI ran.
+Make a new batch when its set changes: a pull request in it gets a commit, is left out or joins, or something else lands on `main`. A single pull request needs one only when `main` has moved since its CI ran.
 
 ### When main is red
 
 **A red `main` is an emergency:** every branch that starts from it, and every CI run after it, tells less.
 
 1. Tell the owner at once and ask them to merge nothing but the repair. Hand over nothing else until `main` is green.
-2. Repair the cause on a branch of its own. When the cause is not clear within 15 minutes, open a pull request that reverts the merge instead, and repair without hurry.
-3. A test that fails only sometimes is a defect of the same weight. Repair the test or the code; running it again until it passes repairs nothing.
+2. Repair the cause on a branch of its own. When it is not clear within 15 minutes, open a pull request that reverts the merge instead, and repair without hurry. A merge with a migration is never reverted: it is [repaired forward](stack-data.md).
+3. A test that failed by chance is a red `main` too: it is repaired, not run again until it passes.
 4. When it is green, say what let it through, and close that hole when it can come back.
 
 ## Worktree and branch lifetime
