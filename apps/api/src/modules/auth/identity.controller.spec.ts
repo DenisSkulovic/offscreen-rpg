@@ -10,6 +10,7 @@ test("API-20 API-22 the answer is the verified session's user, whatever the requ
     name: 'Ada',
     email: 'ada@example.com',
     ownerTag: 'tag',
+    accountTag: 'a',
   };
   // The stub refuses a read of the body, the headers or the query.
   const request = stub<AuthenticatedRequest>({ user });

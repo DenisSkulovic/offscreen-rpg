@@ -2,9 +2,17 @@ import { vi } from 'vitest';
 
 export const ownerTag = `v1.player.${'a'.repeat(64)}`;
 
+export const accountTag = `v1.account.${'b'.repeat(64)}`;
+
 export const signedIn = () =>
   new Response(
-    JSON.stringify({ id: 'u1', name: 'N', email: 'n@example.com', ownerTag }),
+    JSON.stringify({
+      id: 'u1',
+      name: 'N',
+      email: 'n@example.com',
+      ownerTag,
+      accountTag,
+    }),
     { status: 200 },
   );
 export const signedOut = () => new Response(null, { status: 401 });

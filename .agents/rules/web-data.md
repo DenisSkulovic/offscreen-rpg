@@ -98,7 +98,7 @@ return (
 ## One person's data
 
 - **(B)** On the server a `QueryClient` lives for one request. In the browser one lives for one confirmed session, identified by the owner tag and not only by the user: signing in again as the same person is a new scope. The tag is an opaque marker; no credential appears in a key, an address or a log.
-- **(B)** Leaving a scope cancels its reads, clears its cache and drafts, and stops its commands: a mutation that chains steps stops when `meta.scope` is aborted. A result that arrives after its scope ended is dropped, and every command carries the owner tag, so the API refuses it under another session. Nothing private is persisted by the cache.
+- **(B)** Leaving a scope cancels its reads, clears its cache and the drafts it holds in memory, and stops its commands: a mutation that chains steps stops when `meta.scope` is aborted. A result that arrives after its scope ended is dropped, and every command carries the owner tag, so the API refuses it under another session. Nothing private is persisted by the cache. What a tab may keep of a person's own typed text is said in [what a browser keeps](../../docs/system/privacy-and-data-lifecycle.md#what-a-browser-keeps).
 - **(B)** Tests cover signing in again as the same person, an old tab, answers in reversed order, a change of scope, and a refused stale command.
 
 ## Changing a contract

@@ -25,6 +25,7 @@ const user = {
   name: 'Ada',
   email: 'ada@example.com',
   ownerTag: 't',
+  accountTag: 'a',
 };
 
 function inheriting<T extends object>(prototype: object, own: T): T {

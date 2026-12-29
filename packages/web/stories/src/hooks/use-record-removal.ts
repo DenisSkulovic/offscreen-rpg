@@ -1,17 +1,17 @@
 'use client';
 
 import { useEffect } from 'react';
-import { clearStartRecord } from '../start-record';
+import { resolveAccepted } from '../start-record';
 
 /** Only a read that finds the start resolves this tab's record of it (STW-19, STW-25). */
 export function useRecordRemoval(
-  ownerTag: string,
+  accountTag: string,
   clientKey: string,
   found: boolean,
 ) {
   useEffect(() => {
     if (found) {
-      clearStartRecord(ownerTag, clientKey);
+      resolveAccepted(accountTag, clientKey);
     }
-  }, [found, ownerTag, clientKey]);
+  }, [found, accountTag, clientKey]);
 }

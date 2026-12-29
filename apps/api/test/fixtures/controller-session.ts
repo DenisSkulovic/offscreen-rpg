@@ -12,6 +12,7 @@ export const USER = {
   name: 'Ada',
   email: 'ada@example.com',
   ownerTag: 'tag-1',
+  accountTag: 'a',
 };
 
 export function sessionCheck() {

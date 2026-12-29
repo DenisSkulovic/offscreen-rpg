@@ -25,7 +25,14 @@ vi.mock('next/navigation', () => ({
 }));
 
 const ownerTag = `v1.player.${'a'.repeat(64)}`;
-const user = { id: 'u1', name: 'N', email: 'n@example.com', ownerTag };
+const accountTag = `v1.account.${'b'.repeat(64)}`;
+const user = {
+  id: 'u1',
+  name: 'N',
+  email: 'n@example.com',
+  ownerTag,
+  accountTag,
+};
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
@@ -182,7 +189,13 @@ describe('fetchSessionUser', () => {
           ? 'first'
           : 'second';
         return Promise.resolve(
-          json({ id, name: id, email: `${id}@example.com`, ownerTag }),
+          json({
+            id,
+            name: id,
+            email: `${id}@example.com`,
+            ownerTag,
+            accountTag,
+          }),
         );
       }),
     );

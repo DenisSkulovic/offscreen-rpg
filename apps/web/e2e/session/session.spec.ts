@@ -16,6 +16,26 @@ test('signing out ends the session', async ({ page, go }) => {
   await expect(page).toHaveURL(/\/sign-in/);
 });
 
+test('a prompt being written is there again when its writer signs in after the session ended', async ({
+  page,
+  go,
+  people,
+  reader,
+}) => {
+  const premise = '  A prompt that took an hour.\n\nKeep every character. ';
+  const form = await go.toNewStory({ premise });
+  await page.context().clearCookies();
+  await form.begin.click();
+  await expect(page.getByRole('main')).toContainText(
+    'What you wrote is kept in this tab for your account.',
+  );
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  await people.signInAgain(page.context(), reader);
+  await page.goto('/stories/new');
+  await expect(form.premise).toHaveValue(premise);
+});
+
 test('a tab of the account before cannot start a story, and shows none of its draft', async ({
   page,
   go,
