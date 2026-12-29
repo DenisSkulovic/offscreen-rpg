@@ -1,15 +1,8 @@
-// Which test jobs of code.yml a pull request needs (docs/system/engineering-environment.md, "What CI
-// runs"). Turbo gives every suite a hash of its inputs; a suite with the same hash
-// on the base cannot have another result, so it is left out. On a push, after a change of CI itself
-// and whenever the base cannot be read, every suite runs.
-//
-// Usage, in a checkout of the pull request's merge commit with its first parent:
-//   node scripts/repo-tools/ci-scope.ts [--all] >> "$GITHUB_OUTPUT"
-import { execFileSync } from 'node:child_process';
-import process from 'node:process';
-import { z } from 'zod';
+// Which test jobs of code.yml a run needs. Turbo gives every suite a hash of its inputs; a suite with
+// the same hash on the base cannot have another result, so it is left out.
+import type { PlannedTask } from './turbo-plan.schema.ts';
 
-type Hashes = Readonly<Record<string, string>>;
+export type Hashes = Readonly<Record<string, string>>;
 
 /** Turbo's tasks whose results depend on services, a browser or a server. */
 export const SUITES: readonly string[] = [
@@ -56,20 +49,9 @@ const JOURNEYS = new Map([
   ['//#test:e2e:root', 'local Admin'],
 ]);
 
-const dryRunSchema = z.object({
-  tasks: z.array(
-    z.object({
-      taskId: z.string(),
-      task: z.string(),
-      command: z.string(),
-      hash: z.string(),
-    }),
-  ),
-});
-
 /** Whether one of the files, one a line, decides what CI runs. */
 export function changesCi(files: string): boolean {
-  return /^(?:\.github\/(?:workflows|actions)\/|(?:turbo\.json|scripts\/repo-tools\/ci-scope\.ts)$)/mu.test(
+  return /^(?:\.github\/(?:workflows|actions)\/|turbo\.json$|tools\/ci-scope\/(?:package\.json$|src\/(?!.*\.spec\.ts$)))/mu.test(
     files,
   );
 }
@@ -114,20 +96,8 @@ export function jobsFor(suites: readonly string[]) {
   };
 }
 
-const run = (command: string, args: string[]): string =>
-  execFileSync(command, args, {
-    encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-
-/** The hash of every suite in the checked-out revision; a dry run executes nothing. */
-function readHashes(): Hashes {
-  const { tasks } = dryRunSchema.parse(
-    JSON.parse(
-      run('pnpm', ['-s', 'exec', 'turbo', 'run', ...SUITES, '--dry=json']),
-    ),
-  );
+/** The hash of every suite that a unit really has. */
+export function toHashes(tasks: readonly PlannedTask[]): Hashes {
   return Object.fromEntries(
     tasks
       .filter(
@@ -136,30 +106,4 @@ function readHashes(): Hashes {
       )
       .map(({ taskId, hash }) => [taskId, hash]),
   );
-}
-
-/** The hashes on the base, none when CI itself changed or the base cannot be read. */
-function readBase(): Hashes {
-  try {
-    if (changesCi(run('git', ['diff', '--name-only', 'HEAD^1', 'HEAD']))) {
-      return {};
-    }
-    run('git', ['checkout', '--quiet', 'HEAD^1']);
-    return readHashes();
-  } catch (error) {
-    console.error('The base cannot be compared, so every suite runs.', error);
-    return {};
-  }
-}
-
-if (import.meta.main) {
-  const after = readHashes();
-  const before = process.argv.includes('--all') ? {} : readBase();
-  const reached = reachedBy(before, after);
-  console.error(
-    `${String(reached.length)} of ${String(Object.keys(after).length)} suites: ${reached.join(', ')}`,
-  );
-  for (const [name, value] of Object.entries(jobsFor(reached))) {
-    console.log(`${name}=${JSON.stringify(value)}`);
-  }
 }

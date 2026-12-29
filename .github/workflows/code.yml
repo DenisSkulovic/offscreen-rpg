@@ -14,7 +14,7 @@ concurrency:
 # Each job runs static checks or one kind of test, never a mix (.agents/rules/testing.md); its name says which.
 jobs:
   # A pull request starts only the integration and end-to-end tests that its change can reach
-  # (scripts/repo-tools/ci-scope.ts); a push starts all. Static checks and unit tests always run,
+  # (tools/ci-scope); a push starts all. Static checks and unit tests always run,
   # because their cache already skips what is unchanged.
   scope:
     name: Which tests the change can reach
@@ -33,11 +33,12 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          filter: '{.}' # the tools of the root, not the workspaces
+          filter: '@offscreen/ci-scope'
+          only-dependencies: 'true'
           task-cache: 'false'
       - id: scope
         shell: bash # with pipefail, so a failed comparison fails the job
-        run: node scripts/repo-tools/ci-scope.ts ${{ github.event_name != 'pull_request' && '--all' || '' }} | tee -a "$GITHUB_OUTPUT"
+        run: node tools/ci-scope/src/cli.ts ${{ github.event_name != 'pull_request' && '--all' || '' }} | tee -a "$GITHUB_OUTPUT"
   static:
     name: Static checks
     runs-on: ubuntu-latest

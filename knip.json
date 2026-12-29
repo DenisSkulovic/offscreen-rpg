@@ -19,6 +19,12 @@
         "!**/*.spec.{ts,tsx}!"
       ]
     },
+    "tools/*": {
+      "project": [
+        "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,css}!",
+        "!**/*.spec.{ts,tsx}!"
+      ]
+    },
     "apps/api": {
       "entry": ["src/admin-dev-main.ts"],
       "project": [

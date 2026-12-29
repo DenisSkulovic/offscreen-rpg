@@ -29,6 +29,8 @@ const WORDS = new Map([
 ]);
 const ROOT = 'root';
 const LOCAL_DEVELOPMENT = 'infra-development';
+/** The unit without a build that the checks of the root import. */
+const DECIDING = '@offscreen/ci-scope#typecheck';
 
 const dryRunSchema = z.object({
   globalCacheInputs: z.object({ files: z.record(z.string(), z.string()) }),
@@ -171,7 +173,7 @@ function buildsBefore(taskId: string): Set<string> {
   const direct =
     planned.find((task) => task.taskId === taskId)?.dependencies ?? [];
   return new Set([
-    ...direct.filter((id) => id.endsWith('#build')),
+    ...direct.filter((id) => id.endsWith('#build') || id === DECIDING),
     ...direct.flatMap((id) => [...buildsBefore(id)]),
   ]);
 }
@@ -199,9 +201,10 @@ test('a task waits for the builds of what its unit depends on, and for no other'
   expectNone(
     tasks.flatMap(({ taskId, unit, dependencies }) => {
       const before = buildsBefore(taskId);
-      const builds = (needed.get(unit) ?? [])
-        .map((name) => `@offscreen/${name}#build`)
-        .filter((id) => existing.has(id));
+      const builds = [
+        ...(needed.get(unit) ?? []).map((name) => `@offscreen/${name}#build`),
+        ...(unit === ROOT ? [DECIDING] : []),
+      ].filter((id) => existing.has(id));
       return [
         ...dependencies
           .filter(

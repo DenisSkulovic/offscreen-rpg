@@ -30,6 +30,8 @@ catalog:
   react-dom: 19.3.0
   # The compiler: `tsc` in every workspace.
   typescript: 7.1.2
+  # One version for the root and for the unit that asks it which tests a change reaches.
+  turbo: 2.10.13
   vite: 7.3.8
   vitest: 5.1.2
 catalogs:

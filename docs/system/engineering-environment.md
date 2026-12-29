@@ -58,7 +58,8 @@ Let a small team and its coding agents change any part of the workspace concurre
 
 - **Always the quick checks.** Every pull request and every push runs formatting, the structure gate, the documentation checks, the static checks (build, types, lint, dependency rules) and the unit tests. For the static checks and unit tests the task cache replays each result whose inputs did not change.
 - **Only the tests a change can reach.** On a pull request, an integration or end-to-end suite starts only when one of its [inputs](#invariants) differs from `main`. A job without a suite to run does not start.
-- **Everything, when it cannot be told.** Every suite runs on a push to `main`, when a pull request changes what decides this (`.github/workflows/`, `.github/actions/`, `turbo.json`, `scripts/repo-tools/ci-scope.ts`), and when the comparison with `main` fails.
+- **The decision holds up nobody.** The job that decides which suites start installs only the dependencies of the unit it runs, because every suite waits for it.
+- **Everything, when it cannot be told.** Every suite runs on a push to `main`, when a pull request changes what decides this (`.github/workflows/`, `.github/actions/`, `turbo.json`, [`tools/ci-scope`](../../tools/ci-scope/REQUIREMENTS.md)), and when the comparison with `main` fails.
 - **Several changes add up.** A pull request starts the suites that any of its files reaches. Taking in the newest `main` adds none.
 - **One answer for a pull request.** The job `Everything needed has passed` waits for all other jobs of its workflow, and fails unless each of them succeeded or had nothing to do. GitHub can therefore require it, `docs` and `structure` before a merge, whichever jobs a change starts.
 - **A red `main` is told.** When the run after a push to `main` fails, or one of its jobs is stopped, an issue names the run, the commit and those jobs. A run that a newer push replaced before it began is no failure. While that issue is open, a further red run of the same workflow becomes a comment on it. For each failed job it says when the pull request had not run that job, because then an [input](#invariants) is probably missing. A run of a pull request, also one from a fork, never opens an issue.
@@ -115,7 +116,8 @@ This table is exact, and every file of the repository has its row: the last one 
 | The types that a unit's tests are checked with | `packages/*/*/tsconfig.test.json` | its own | repository tools |
 | A public type test, a static check | `packages/*/*/test/public/**`, `scripts/**/*.check.ts` | none | none |
 | A unit test | `**/*.{spec,test}.{ts,tsx}` | none | none |
-| CI itself | `.github/{workflows,actions}/**`, `scripts/repo-tools/ci-scope.ts` | all | all |
+| CI itself | `.github/{workflows,actions}/**`, `tools/ci-scope/{package.json,src/**}` | all | all |
+| A unit test of what decides this | `tools/ci-scope/src/*.spec.ts` | none | none |
 | A browser test | `apps/web/{e2e/**,playwright.config.ts}` | none | application |
 | The support of the browser tests | `apps/web/e2e/{fixtures,screens,support}/**`, `apps/web/e2e/*.ts` | web | application |
 | A test of that support | `apps/web/e2e/support/*.{integration,test}.ts` | web | none |
@@ -137,7 +139,7 @@ These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.chec
 | --- | --- | --- | --- | --- |
 | `docs` | always | 3 minutes | none | `pnpm docs:check` |
 | `structure` | always | 3 minutes | none | the [structure gate](../../.agents/rules/code-quality.md#structure-gate) of the base |
-| `Which tests the change can reach` | always | 2 minutes | none | `ci-scope.ts` |
+| `Which tests the change can reach` | always | 2 minutes | none | `pnpm install --frozen-lockfile --prod --filter @offscreen/ci-scope`, `node tools/ci-scope/src/cli.ts` |
 | `Static checks` | always | 7 minutes | none | `pnpm exec turbo run build typecheck typecheck:root lint lint:root --continue=dependencies-successful --concurrency=4`, `pnpm --filter @offscreen/design-system storybook:build`, `pnpm -s lint:deps` |
 | `Static checks (formatting)` | always | 3 minutes | none | `pnpm format:check` |
 | `Unit tests` | always | 7 minutes | none | `pnpm test:unit`, `pnpm test:unit:root` |
@@ -154,7 +156,7 @@ Which test commands a job may hold is listed by [test-kinds.check.ts](../../scri
 ### What runs locally
 
 - **Only the tasks a change can reach.** Build, types, lint, dependency rules and unit tests are tasks of the [shared task cache](#best-effort). A push runs a task again only when a file it reads differs, or when a build it waits for does.
-- **A task waits for the builds it uses, and for no other.** These are the builds of its own unit and of the units that unit depends on. The tasks of the root wait for the API's build. Those of local development also wait for the units whose build they import.
+- **A task waits for the builds it uses, and for no other.** These are the builds of its own unit and of the units that unit depends on. The tasks of the root wait for the API's build, and for the types of `tools/ci-scope`, which has no build and which the checks import. Those of local development also wait for the units whose build they import.
 
 This table is exact, as the one of [what CI runs](#what-ci-runs), and is read the same way: the last row that names a file is its row. `its own` is every task of the unit that the file is in. `but` leaves tasks out. The root is what lies outside every unit.
 

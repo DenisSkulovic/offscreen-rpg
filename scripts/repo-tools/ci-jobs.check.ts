@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { test } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { jobsFor } from './ci-scope.ts';
+import { jobsFor } from '@offscreen/ci-scope/rules';
 import {
   OTHER_SUITES,
   suites,
@@ -33,7 +33,13 @@ const workflowSchema = z.object({
       strategy: z
         .object({ matrix: z.record(z.string(), z.unknown()) })
         .optional(),
-      steps: z.array(z.object({ run: z.string().optional() })),
+      steps: z.array(
+        z.object({
+          run: z.string().optional(),
+          uses: z.string().optional(),
+          with: z.record(z.string(), z.unknown()).default({}),
+        }),
+      ),
     }),
   ),
 });
@@ -106,7 +112,7 @@ const runs = (text: string, command: string) =>
   command === 'jq --exit-status'
     ? text ===
       `jq --exit-status 'map_values(.result) | debug | all(.[]; . == "success" or . == "skipped")' <<< "$RESULTS"`
-    : text === command;
+    : text === command || text.startsWith(`${command} \${{ github.event_name `);
 
 test('every suite has exactly one job, which runs when the suite is reached', () => {
   expectNone(
@@ -145,7 +151,8 @@ test.each(listed)('$name runs when its row says, what its row says', (row) => {
   expectNone(
     toCode(row.commands, false).filter(
       (command) =>
-        command !== 'ci-scope.ts' && !run.some((text) => runs(text, command)),
+        !command.startsWith('pnpm install ') &&
+        !run.some((text) => runs(text, command)),
     ),
   );
 });
@@ -163,7 +170,30 @@ test('the scope job compares a pull request, starts all else, and says all it fo
   );
   assert.equal(
     scope.steps.at(-1)?.run,
-    `node scripts/repo-tools/ci-scope.ts \${{ github.event_name != 'pull_request' && '--all' || '' }} | tee -a "$GITHUB_OUTPUT"`,
+    `node tools/ci-scope/src/cli.ts \${{ github.event_name != 'pull_request' && '--all' || '' }} | tee -a "$GITHUB_OUTPUT"`,
+  );
+});
+
+test('the job that decides installs only what it runs, without the store of all packages', () => {
+  const scope = jobs.find(({ outputs }) => outputs !== undefined);
+  assert.deepEqual(
+    scope?.steps.find(({ uses }) => uses === './.github/actions/setup')?.with,
+    {
+      filter: '@offscreen/ci-scope',
+      'only-dependencies': 'true',
+      'task-cache': 'false',
+    },
+  );
+  const setup = readFileSync('.github/actions/setup/action.yml', 'utf8');
+  assert.ok(
+    setup.includes(
+      "cache: ${{ inputs.only-dependencies != 'true' && 'pnpm' || '' }}",
+    ),
+  );
+  assert.ok(
+    setup.includes(
+      `run: pnpm install --frozen-lockfile \${{ inputs.only-dependencies == 'true' && '--prod' || '' }} \${{ inputs.filter && format('--filter "{0}"', inputs.filter) || '' }}\n`,
+    ),
   );
 });
 
