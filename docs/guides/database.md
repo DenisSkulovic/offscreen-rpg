@@ -66,6 +66,17 @@ pnpm -s dev:data query "explain (analyze, buffers)
 
 A development database holds few rows, and there PostgreSQL rightly reads a whole table although an index exists. So this shows the shape of a query, not that it stays fast: that is proven [at volume in a test](../../.agents/rules/integration-testing.md#the-plan-of-a-query).
 
+### Clear expired sign-ins
+
+In a release a job deletes expired sessions and begun sign-ins every hour. Development has no such job, and such rows are accepted from nobody. To delete them by hand, build the package and run its command with the database address of the API:
+
+```bash
+pnpm exec turbo run build --filter=@offscreen/authn
+node --env-file=.env.api packages/platform/authn/dist/src/clear-expired.entry.js
+```
+
+It prints how many rows it deleted.
+
 ## Result
 
 - The map command prints `dev data: <n> tables drawn` and an address, and the address shows one card for each area.

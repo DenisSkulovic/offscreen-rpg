@@ -44,11 +44,18 @@ function migrationJob() {
 }
 /** Billing's one CronJob, the Job it starts and that Job's one container. */
 function billingRepair() {
-  const [repair, ...others] = ofKind(apps(WITH_BILLING), CRON_JOB);
-  assert.ok(repair && others.length === 0);
+  const repair = byName(apps(WITH_BILLING), CRON_JOB, 'billing-repair');
   const { jobTemplate, ...schedule } = repair.spec;
   const [container] = jobTemplate.spec.template.spec.containers;
   assert.ok(container);
+  return { ...schedule, job: jobTemplate.spec, container };
+}
+/** The CronJob that clears expired sign-ins, its Job and that Job's one container. */
+function expiredSignIns(values = {}) {
+  const clearing = byName(apps(values), CRON_JOB, 'expired-sign-ins');
+  const { jobTemplate, ...schedule } = clearing.spec;
+  const [container, ...others] = jobTemplate.spec.template.spec.containers;
+  assert.ok(container && others.length === 0);
   return { ...schedule, job: jobTemplate.spec, container };
 }
 function routeOf(objects = apps()) {
@@ -89,7 +96,7 @@ test.each(APPLICATIONS)(
 
 test('WL-5 no application Pod mounts a service account token', () => {
   const pods = podsOf([...apps(WITH_BILLING), ...migration()]);
-  assert.equal(pods.length, 5);
+  assert.equal(pods.length, 6);
   for (const { owner, pod } of pods) {
     assert.equal(pod.automountServiceAccountToken, false, owner);
   }
@@ -338,7 +345,10 @@ test('WL-21 the billing repair does not receive the webhook secret', () => {
 });
 
 test('WL-21 without billing nobody has Stripe’s settings and there is no repair', () => {
-  assert.deepEqual(ofKind(apps(), CRON_JOB), []);
+  const scheduled = ofKind(apps(), CRON_JOB).map(
+    ({ metadata }) => metadata.name,
+  );
+  assert.ok(!scheduled.includes('billing-repair'), scheduled.join());
   for (const name of APPLICATIONS) {
     assert.deepEqual(stripeOf(application(name).container), [], name);
   }
@@ -367,6 +377,40 @@ test('WL-23 a repair starts on time or is skipped, and is over before the next i
   assert.equal(repair.concurrencyPolicy, 'Forbid');
   assert.equal(repair.startingDeadlineSeconds, 30);
   assert.equal(job.activeDeadlineSeconds, 240);
+  assert.equal(job.template.spec.terminationGracePeriodSeconds, 10);
+});
+
+test.each([{ billing: {} }, { billing: WITH_BILLING }])(
+  'WL-10 WL-38 the clearing of expired sign-ins runs the command of the API image, is never retried and gets the database alone: $billing',
+  ({ billing }) => {
+    const { failedJobsHistoryLimit, job, container } = expiredSignIns(billing);
+    assert.equal(job.backoffLimit, 0);
+    assert.equal(failedJobsHistoryLimit, 3);
+    assert.equal(job.template.spec.restartPolicy, 'Never');
+    assert.equal(container.image, application('api').container.image);
+    assert.deepEqual(container.command, [
+      'node',
+      'packages/platform/authn/dist/src/clear-expired.entry.js',
+    ]);
+    assert.deepEqual(
+      container.env.map(({ name, valueFrom }) => [
+        name,
+        valueFrom?.secretKeyRef?.name,
+      ]),
+      [
+        ['NODE_ENV', undefined],
+        ['DATABASE_URL', 'postgres-game-runtime'],
+      ],
+    );
+  },
+);
+
+test('WL-39 a clearing starts on time or is skipped, and is over before the next is due', () => {
+  const { job, ...clearing } = expiredSignIns();
+  assert.equal(clearing.schedule, '0 * * * *');
+  assert.equal(clearing.concurrencyPolicy, 'Forbid');
+  assert.equal(clearing.startingDeadlineSeconds, 300);
+  assert.equal(job.activeDeadlineSeconds, 600);
   assert.equal(job.template.spec.terminationGracePeriodSeconds, 10);
 });
 

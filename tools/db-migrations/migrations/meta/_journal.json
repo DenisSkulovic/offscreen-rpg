@@ -421,6 +421,13 @@
       "when": 1798549665156,
       "tag": "0059_story_setup_kept_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798565498153,
+      "tag": "0060_expired_sign_in_index",
+      "breakpoints": true
     }
   ]
 }

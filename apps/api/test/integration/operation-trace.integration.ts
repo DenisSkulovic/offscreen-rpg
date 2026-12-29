@@ -49,6 +49,18 @@ const RETRY: Case = [
   { maximum: '1' },
   ['story.retry'],
 ];
+const SETUP: Case = [
+  'POST',
+  `stories/${ID}/steps/${OTHER}/setup`,
+  { maximum: '1' },
+  ['story.setup'],
+];
+const BEGIN: Case = [
+  'POST',
+  `stories/${ID}/setups/1/first-passage`,
+  { maximum: '1' },
+  ['story.begin'],
+];
 
 async function until(condition: () => boolean) {
   for (let i = 0; i < 200 && !condition(); i++) {
@@ -64,6 +76,8 @@ const storyPlay = stub<StoryPlay>({
       Promise.resolve({ storyId: ID, stepId: OTHER, replayed: false }),
     choose: () => Promise.resolve({ stepId: OTHER, replayed: false }),
     retry: () => Promise.resolve({ attemptId: OTHER, replayed: false }),
+    requestSetup: () => Promise.resolve({ stepId: OTHER, replayed: false }),
+    beginStory: () => Promise.resolve({ stepId: OTHER, replayed: false }),
   }),
   illustrations: stub<StoryPlay['illustrations']>({
     request: () => Promise.resolve({ illustrationId: OTHER, replayed: false }),
@@ -141,6 +155,8 @@ test('API-91 every instrumented route has its session check and its operation as
       START,
       CHOOSE,
       RETRY,
+      SETUP,
+      BEGIN,
       ILLUSTRATE,
     ]) {
       const result = await traceOf(() => call(method, path, body));
