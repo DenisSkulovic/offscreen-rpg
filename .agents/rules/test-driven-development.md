@@ -24,13 +24,13 @@ Repeat the cycle for each statement. "I already know the fix" does not skip step
 
 ## What never changes the order
 
-- **Size.** A one-line fix, a label, a colour, a copy change.
+- **Size.** A one-line fix of a defect. A label, a colour or a copy change that a statement or a specification test holds. Only a [small](../../WORKFLOW.md#rigor-levels) change has no red step.
 - **Source and urgency.** A complaint from the owner in conversation, a demo tonight, a red build.
 - **Removal.** Retiring a capability is a requirements change. Its statements retire first, and their tests follow the [retirement table](verification.md#retiring-code-and-its-tests): a guarantee that is still required keeps or transfers its test. A new test asserts the absence (the screen no longer offers it, the export map no longer names it) and fails while the capability is still there.
 - **Kind of artifact.** Documentation, the harness, tooling, configuration, infrastructure and migrations each have requirements and tests, and the same order applies.
 - **Budget.** If the whole cycle does not fit an agent's budget, the subtask is too large. Split it; never shorten the cycle.
 
-The one change with no red step is one that changes no behavior: a private rename or an internal refactoring. When it adds, removes, moves or repurposes a file, the package's [file list](service-structure.md#the-file-list) is edited and committed first, and `pnpm check:trace` refuses the code until it matches. Its judges are the unchanged specification tests, green before and green after. If any of them has to change, it is not that kind of change.
+The one change with no red step is one that changes no behavior: a private rename, an internal refactoring or a [small](../../WORKFLOW.md#rigor-levels) change. When it adds, removes, moves or repurposes a file, the package's [file list](service-structure.md#the-file-list) is edited and committed first, and `pnpm check:trace` refuses the code until it matches. Its judges are the unchanged specification tests, green before and green after. If one of them has to change what it asserts, it is not that kind of change.
 
 ## Examples
 

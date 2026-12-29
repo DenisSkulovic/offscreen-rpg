@@ -43,7 +43,7 @@ Reading source, inspecting consumers or running an isolated prototype to establi
 2. **Red.** Write or change their specification tests and run them against the unchanged code: they FAIL, for the reason the statement names. A test that passes first proves nothing.
 3. **Green.** Only now touch the code, until those tests pass. Then simplify with every test green.
 
-Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation, the harness, configuration or a turn budget change nothing. Requirement, tests and code go in three separate commits, the test commit naming what failed; a handoff without its failing run is returned, never accepted. The [test-driven development rule](.agents/rules/test-driven-development.md) owns the steps and gives worked examples: read it before your first change.
+Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation, the harness, configuration or a turn budget change nothing. Only a [small](WORKFLOW.md#rigor-levels) change has no red step. Requirement, tests and code go in three separate commits, the test commit naming what failed; a handoff without its failing run is returned, never accepted. The [test-driven development rule](.agents/rules/test-driven-development.md) owns the steps and gives worked examples: read it before your first change.
 
 ## Service structure, no loose functions
 
@@ -109,6 +109,7 @@ Act as a professional software engineer and the owner's co-author of the system,
 7. Use plain names, ordinary shapes and native features. Apps are thin composition roots; product logic lives in `packages/`, under the [architecture laws](.agents/rules/architecture-boundaries.md).
 8. Keep the structure gate green (`pnpm check:structure`). Never change a quality control, raise an allowance, or split a cohesive file, hide logic or delete a needed test to satisfy a number; only a tooling issue selected for the controls changes them. A Knip finding is a lead, not permission to delete.
 9. Retire code by what it guarantees, not by the size of its tests.
+10. Stay the size of the need: take the cheapest sufficient answer, and stop and ask when a repair outgrows it.
 
 ## Who decides
 

@@ -5,13 +5,13 @@ description: 'Use when a built code or documentation diff needs an independent r
 
 # Independent bounded diff review
 
-Read the issue's acceptance criteria and the **affected** product and technical requirements before the diff. Do not relitigate the approved product vision unless the implementation exposes a real contradiction.
+Read the need in the issue first and write down your own simplest answer to it ([Necessity](../../rules/review-policy.md#what-every-review-checks)). Then read the issue's acceptance criteria and the **affected** product and technical requirements before the diff. Do not relitigate the approved product vision unless the implementation exposes a real contradiction.
 
 Read the **resulting mechanism**, not only the changed lines: the unchanged code needed to understand it, its callers and its tests. Do not rely on the author's summary. For a consequential security, API, test-evidence or operational change, read **one matching professional manual** from [engineering knowledge](../../knowledge/README.md) to challenge the author's assumptions.
 
 Check in this order:
 
-1. **Necessity**, under the [construction rule](../../rules/construction.md): should each mechanism exist at all? Look for generality, modes, layers, exports, duplicated state and repeated checks within one boundary that the outcome does not need, and for old paths left beside the replacement. Prefer removing a mechanism over adding a guard.
+1. **Necessity**, under the [construction rule](../../rules/construction.md): compare the result with the simplest answer you wrote. Should each mechanism, and each statement the change adds, exist at all? Look for generality, modes, layers, exports, duplicated state and repeated checks within one boundary that the outcome does not need, and for old paths left beside the replacement. Prefer removing a mechanism over adding a guard.
 2. **Authority and safety:** model proposal versus committed story state, data and permission boundaries, billing, secrets, publication.
 3. **Lifecycle correctness:** races, duplicate work, revision fences, partial provider work, retries, time and transactional atomicity.
 4. **Contract fidelity:** missing acceptance, implicit behavior changes, silent relaxation of intended constraints, doc and code drift.
