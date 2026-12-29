@@ -9,7 +9,7 @@ import { dirname, join, relative } from 'node:path';
 import process from 'node:process';
 
 import { citationFindings } from './check-trace-citations.ts';
-import { fileListFindings } from './check-trace-files.ts';
+import { folderListFindings } from './check-trace-folders.ts';
 import { formatFindings } from './check-trace-format.ts';
 import { kindFindings } from './check-trace-kinds.ts';
 import { missingSections, type Finding } from './check-trace-sections.ts';
@@ -112,7 +112,7 @@ const findings = [
   ...ofRule(3, cited.disagreeing),
   ...ofRule(4, unitFindings()),
   ...ofRule(5, serviceListFindings({ root, files, setFiles, statements })),
-  ...ofRule(6, fileListFindings({ root, setFiles })),
+  ...ofRule(6, folderListFindings({ root, setFiles })),
   ...ofRule(7, missingSections({ root, files, setFiles })),
   ...ofRule(8, specs.findings),
   ...ofRule(9, kindFindings({ root, files, units })),
@@ -146,8 +146,8 @@ const TITLES = [
   '(not built) and expected-failure test disagree',
   'unit without a set, or README without the set link',
   'service list and service files disagree',
-  'file list and code disagree',
-  'set without the `## Files` or `## Services` section',
+  'folder list and code disagree',
+  'set without the `## Folders` or `## Services` section',
   'file with logic without its spec beside it, or a unit test elsewhere',
   'server-side file without a kind, or that breaks its kind',
   'requirement set that departs from the one format',
