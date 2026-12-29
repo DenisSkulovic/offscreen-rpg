@@ -1,13 +1,9 @@
 import Link from 'next/link';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  TextLink,
-} from '@offscreen/design-system';
+import { useId } from 'react';
+import { Button, Card, CardContent, TextLink } from '@offscreen/design-system';
 import type { StorySummary } from '@offscreen/story-play/schemas';
 import { storyHref } from '../address';
+import { STATE_TEXT } from '../story-state';
 
 interface StoryListProps {
   title: string;
@@ -34,15 +30,6 @@ export function StoryList({ title, stories, onRename }: StoryListProps) {
   );
 }
 
-const STATE_LABEL: Record<StorySummary['state'], string> = {
-  being_started: 'Being started',
-  opening_failed: 'The opening failed; open it to retry',
-  playable: 'Playable',
-  being_set_up: 'Being set up',
-  set_up: 'Set up',
-  setup_failed: 'The setup failed',
-};
-
 function StoryRow({
   story,
   onRename,
@@ -50,6 +37,7 @@ function StoryRow({
   story: StorySummary;
   onRename: (story: StorySummary) => void;
 }) {
+  const stateId = useId();
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
@@ -58,7 +46,11 @@ function StoryRow({
             {story.title}
           </h3>
           <p dir="auto">{story.profileName}</p>
-          <Badge variant="secondary">{STATE_LABEL[story.state]}</Badge>
+          <p id={stateId} className="text-sm text-muted-foreground">
+            {STATE_TEXT[story.state]}
+            {story.state === 'opening_failed' &&
+              ' Open the story to try again.'}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {story.mayRename && (
@@ -76,6 +68,7 @@ function StoryRow({
           )}
           <TextLink
             aria-label={`Open ${story.title}`}
+            aria-describedby={stateId}
             render={<Link href={storyHref(story.storyId)} prefetch={false} />}
           >
             Open
