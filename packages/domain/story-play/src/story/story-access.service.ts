@@ -8,7 +8,7 @@ import {
 } from '@offscreen/stories';
 import type { ManagedLibrary } from '@offscreen/library';
 import { Refused } from './story-play.errors.js';
-import type { Actor, Mode } from './story-play.types.js';
+import type { Actor, Mode, SetupPrompts } from './story-play.types.js';
 import type {
   StorySetting,
   StorySettingRepository,
@@ -121,9 +121,44 @@ export class StoryAccessService {
     return await this.captures.readForAdmission(tx, storyId, revision);
   }
 
+  /** The Story Prompts that decide whether a decision is open about this setup (SP-366). */
+  async readSetupPrompts(
+    tx: Tx,
+    storyId: string,
+    setup:
+      | {
+          readonly writtenRevision: number;
+          readonly keptForRevision: number | null;
+        }
+      | undefined,
+  ): Promise<SetupPrompts> {
+    const current = await this.readPrompt(tx, storyId);
+    if (setup === undefined) {
+      return { current };
+    }
+    const { writtenRevision, keptForRevision } = setup;
+    const written = await this.readPrompt(tx, storyId, writtenRevision);
+    return keptForRevision === null
+      ? { current, written }
+      : {
+          current,
+          written,
+          kept: await this.readPrompt(tx, storyId, keptForRevision),
+        };
+  }
+
   /** What an earlier start under this client key created. */
   async readCreation(tx: Tx, actor: Actor, clientKey: string) {
     return await this.receipts.readCreation(tx, actor, clientKey);
+  }
+
+  private async readPrompt(tx: Tx, storyId: string, revision?: number) {
+    const { configurationRevision, direction } = await this.readConfiguration(
+      tx,
+      storyId,
+      revision,
+    );
+    return { revision: configurationRevision, prompt: direction };
   }
 
   private async hasCapability(

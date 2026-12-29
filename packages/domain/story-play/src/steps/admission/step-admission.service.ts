@@ -172,6 +172,11 @@ export class StepAdmissionService {
     return await this.records.findOpeningStep(tx, storyId);
   }
 
+  /** The setup that the story's first passage would rest on; none before one was published. */
+  async findCurrentSetup(tx: Tx, storyId: string) {
+    return await this.records.findCurrentSetup(tx, storyId);
+  }
+
   /** What an earlier start gave the story; refused to a participant who may no longer play it (SP-99). */
   async findEarlierStart(tx: Tx, actor: Actor, storyId: string) {
     await this.access.lockForPlay(tx, actor, storyId);

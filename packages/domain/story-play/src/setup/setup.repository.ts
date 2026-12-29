@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import {
   NON_FINAL_ATTEMPT_STATES,
@@ -51,28 +51,6 @@ export class SetupRepository {
       )
       .limit(1);
     return running.length > 0;
-  }
-
-  /** The current setup: the latest published, with the revision its step was written with. */
-  async findCurrent(tx: Tx, storyId: string) {
-    const [current] = await tx
-      .select({
-        number: storySetup.number,
-        writtenRevision: storyStep.configurationRevision,
-        keptForRevision: storySetup.keptForRevision,
-      })
-      .from(storySetup)
-      .innerJoin(
-        storyStep,
-        and(
-          eq(storyStep.storyId, storySetup.storyId),
-          eq(storyStep.setupNumber, storySetup.number),
-        ),
-      )
-      .where(eq(storySetup.storyId, storyId))
-      .orderBy(desc(storySetup.number))
-      .limit(1);
-    return current;
   }
 
   /** Null for a setup that was never kept, none for a number without a setup. */
