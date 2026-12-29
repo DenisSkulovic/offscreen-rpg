@@ -511,7 +511,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis) (for USG-P11)
 - **USG-280** **Limit:** a page of accounts is read with the same number of queries whatever number of accounts it shows.
   Without it, a full page waits for one more round trip per account. (for USG-P11)
-- **USG-284** **Limit:** of the history of spending, a page of accounts reads only the operations of the current UTC day and those that still hold money, whatever the number of past operations. (for USG-P11)
+- **USG-284** **Limit:** the number of rows that a page of accounts reads does not grow with the number of past operations: it is bounded by the operations of the current UTC day, those that still hold money and those with an estimate still to be checked (USG-68). (for USG-P11)
 - **USG-49** **Objective:** the duration of opening, reserving, authorizing, settling and closing does not grow with history: p95 is at most 100 ms at 1,000,000 past operations and 20 changes per second. (analysis) (for USG-P11)
 
 | Policy value                                 | Value                     | Serves                 |

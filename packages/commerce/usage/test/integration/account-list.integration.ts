@@ -301,13 +301,18 @@ async function admittedYesterday(db: TestDatabase, operationId: string) {
 /** An account in `live` mode with an operation holding `cap` and, if given, a call settled in it. */
 async function spender(
   db: TestDatabase,
-  { cap, costUsd }: { readonly cap: bigint; readonly costUsd?: string },
-) {
-  const account = await fundedAccount(db, { mode: 'live' });
-  const operationId = await openBound(db.db, account.accountId, {
-    mode: 'live',
+  {
     cap,
-  });
+    costUsd,
+    mode = 'live',
+  }: {
+    readonly cap: bigint;
+    readonly costUsd?: string;
+    readonly mode?: 'live' | 'scripted';
+  },
+) {
+  const account = await fundedAccount(db, { mode });
+  const operationId = await openBound(db.db, account.accountId, { mode, cap });
   if (costUsd !== undefined) {
     const attemptId = await authorized(db.db, operationId, cap);
     await run(db.db, (tx, fin) =>
@@ -361,13 +366,19 @@ test('USG-71 USG-225 USG-282 the accounts are listed by what each spent today in
     const yesterday = await spender(own, { cap: 800n, costUsd: '0.0008' });
     await close(own, yesterday.operationId);
     await admittedYesterday(own, yesterday.operationId);
-    // Scripted play spends no real money.
-    const scripted = await fundedAccount(own);
-    await openBound(own.db, scripted.accountId, { cap: 1000n });
+    // Admitted today and still open, a part of its cap settled: the whole cap counts.
+    const running = await spender(own, { cap: 1000n, costUsd: '0.0003' });
+    // Scripted play spends no real money, settled or held.
+    const scripted = await spender(own, {
+      cap: 900n,
+      costUsd: '0.0004',
+      mode: 'scripted',
+    });
 
     const nothing = [yesterday.userId, scripted.userId].sort();
 
     assert.deepEqual(await listedToday(own), [
+      [running.userId, 1000n],
       [held.userId, 500n],
       [settled.userId, 300n],
       [waiting.userId, 200n],

@@ -6,6 +6,7 @@ export const ACCOUNTS = 50_000;
 export const PAST_OPERATIONS = 500_000;
 export const OPERATIONS_TODAY = 5000;
 export const OPERATIONS_OPEN = 500;
+export const ESTIMATES_DUE = 500;
 
 export async function seedSpendingVolume(admin: Client): Promise<void> {
   await admin.query(
@@ -168,5 +169,30 @@ export async function seedSpendingVolume(admin: Client): Promise<void> {
           account_id
       ) AS held ON held.account_id = account.id
   `);
+  // Past calls of accounts that the first page shows, settled at an estimate still to be checked.
+  await admin.query(
+    `
+      UPDATE usage_attempt AS attempt
+      SET
+        state = 'settled',
+        effect_id = operation.task_key,
+        cost_usd = 0.0004,
+        cost_microusd = 400,
+        cost_basis = 'estimated',
+        reconcile_after = now(),
+        ended_at = now()
+      FROM
+        usage_operation AS operation
+      WHERE
+        operation.id = attempt.operation_id
+        AND operation.task_key IN (
+          SELECT
+            'task-' || n
+          FROM
+            generate_series($1::int + 1, $1::int + $2::int) AS series (n)
+        )
+    `,
+    [ACCOUNTS, ESTIMATES_DUE],
+  );
   await admin.query('ANALYZE');
 }

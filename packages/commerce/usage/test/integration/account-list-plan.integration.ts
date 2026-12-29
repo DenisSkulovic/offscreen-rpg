@@ -6,6 +6,7 @@ import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import { listUsageAccounts } from '../fixtures/administration.js';
 import {
+  ESTIMATES_DUE,
   OPERATIONS_OPEN,
   OPERATIONS_TODAY,
   seedSpendingVolume,
@@ -23,28 +24,35 @@ afterAll(async () => {
   await made.fx?.close();
 });
 
-test('USG-284 a page at the design load reads, of 500,000 past operations, only today’s and those still open', async () => {
+test('USG-284 a page at the design load reads, of 500,000 past operations, only today’s, those still open and those with an estimate to check', async () => {
   const { result, plans } = await fx.planQueries((db) =>
     listUsageAccounts(db, { after: null, limit: 51 }),
   );
 
   assert.equal(result.length, 51);
-  const [plan, ...others] = plans.filter(({ statement }) =>
-    statement.includes('usage_operation AS operation'),
+  assert.ok(
+    result.some(({ modes }) => modes.live.provisionalMicrousd > 0n),
+    'the page shows an estimate to check',
   );
-  assert.ok(plan && others.length === 0, `${String(plans.length)} statements`);
-  // Of the history: the operations, their calls and what their routes settled.
-  const history = plan.reads.filter(({ table }) =>
-    ['usage_operation', 'usage_allocation', 'usage_attempt'].includes(table),
-  );
-  assert.ok(history.length > 0, plan.text);
-  for (const read of history) {
-    assert.notEqual(read.index, null, plan.text);
-    assert.ok(read.rows <= OPERATIONS_TODAY + OPERATIONS_OPEN, plan.text);
-  }
-  const meters = plan.reads.filter(({ table }) => table === 'usage_meter');
-  for (const read of meters) {
-    assert.notEqual(read.index, null, plan.text);
-    assert.ok(read.rows <= OPERATIONS_OPEN, plan.text);
+  for (const plan of plans) {
+    const shown = `${plan.statement}\n${plan.text}`;
+    for (const read of plan.reads) {
+      // Of the history: the operations, their calls and what their routes settled.
+      if (
+        ['usage_operation', 'usage_allocation', 'usage_attempt'].includes(
+          read.table,
+        )
+      ) {
+        assert.notEqual(read.index, null, shown);
+        assert.ok(
+          read.rows <= OPERATIONS_TODAY + OPERATIONS_OPEN + ESTIMATES_DUE,
+          shown,
+        );
+      }
+      if (read.table === 'usage_meter') {
+        assert.notEqual(read.index, null, shown);
+        assert.ok(read.rows <= OPERATIONS_OPEN, shown);
+      }
+    }
   }
 });
