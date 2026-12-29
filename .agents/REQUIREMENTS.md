@@ -224,7 +224,6 @@ agnix warns at these values (AH-35), which never block:
 The owner decides about rules, adapters and native agents.
 
 - **Defect:** no check in a fresh session is recorded for the present `AGENTS.md`, in any client. Waits: AH-25.
-- **Defect:** [code quality](rules/code-quality.md#structure-gate) lists the files that the structure gate protects, and the list already lacks `check-coverage.ts`. Waits: AH-30.
 - **Defect:** the three tiers of [code quality](rules/code-quality.md#convention-tiers), two of the [verdicts](rules/review-policy.md#verdicts) and keeping issues in the repository depart from the usual forms, and no reason stands beside them. Waits: AH-27.
 - **Defect:** a review does not show what it checked. For finished code nothing asks for outside standards, "no findings" needs no proof, and nobody knows how many serious defects our reviews miss. Target, decided by the owner: sources for each subject, each point met, not met or not checked; the strongest case against the code first; depth that follows the risk; the whole review posted on the pull request with the commit it read, a short check for a pure move, and the same form for the review of a whole package. The reviewers are tested before and after the change on old code, with at least six cases that hold a known defect and two that hold none. Decides: the tech lead, when ([#322](https://github.com/DenisSkulovic/offscreen-rpg/issues/322)).
 
