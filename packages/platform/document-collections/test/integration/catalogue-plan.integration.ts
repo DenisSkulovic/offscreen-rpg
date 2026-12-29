@@ -65,12 +65,14 @@ async function inOrder(userId: string, limit: number) {
 }
 
 /**
- * Only the member's own grants are read, and for each of them its collection and its newest edition.
- * The order is by a title of that edition, so all of theirs are read and sorted.
+ * Only the member's own grants are read, for each of them its collection, and the newest edition of
+ * those that are not retired: no history is read, however long. The order is by a title of that
+ * edition, so all of theirs are read and sorted.
  */
 function assertReadsOwn(
   { plan }: Awaited<ReturnType<typeof page>>,
   own: number,
+  retired: number,
 ) {
   assert.deepEqual(
     plan.reads.toSorted((a, b) => a.table.localeCompare(b.table)),
@@ -83,7 +85,7 @@ function assertReadsOwn(
       {
         table: 'collection_grant',
         index: 'collection_grant_user_id_collection_id_idx',
-        rows: own,
+        rows: own + retired,
       },
       {
         table: 'document_collection',
@@ -97,11 +99,11 @@ function assertReadsOwn(
   assert.ok(plan.pages < 10 * own, plan.text);
 }
 
-test('DC-48 a page of a member with a few collections reads those and nobody else’s', async () => {
+test('DC-48 a page of a member with a few collections reads those, nobody else’s and no history of a retired one', async () => {
   const first = await page('bob');
 
   assert.equal(first.result.items.length, PAGE);
-  assertReadsOwn(first, FEW);
+  assertReadsOwn(first, FEW, 1);
 });
 
 test('DC-48 the pages of a member with thousands of collections read only theirs, in the same order', async () => {
@@ -117,6 +119,6 @@ test('DC-48 the pages of a member with thousands of collections read only theirs
     ),
     await inOrder('alice', 2 * PAGE),
   );
-  assertReadsOwn(first, MANY);
-  assertReadsOwn(later, MANY);
+  assertReadsOwn(first, MANY, 0);
+  assertReadsOwn(later, MANY, 0);
 });

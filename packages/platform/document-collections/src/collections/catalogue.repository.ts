@@ -31,7 +31,8 @@ export class CatalogueRepository {
     executor: Executor,
     { userId, scope, name, after, take }: CatalogueQuery,
   ): Promise<ListCollectionItem[]> {
-    const head = this.adoptableHead(executor);
+    const root = this.adoptableRoot(executor);
+    const head = this.newestEdition(executor, root.id);
 
     // The order is by the newest title, which no index of the member's grants holds. So a page
     // reads and sorts all the collections of the one who asks: it grows with those, not with others'.
@@ -42,6 +43,7 @@ export class CatalogueRepository {
         title: head.title,
       })
       .from(collectionGrant)
+      .innerJoinLateral(root, sql`true`)
       .innerJoinLateral(head, sql`true`)
       .where(
         and(
@@ -58,27 +60,33 @@ export class CatalogueRepository {
   }
 
   /**
-   * The newest edition of the collection that a grant names, if that collection can be adopted. It
-   * ends in a limit, so PostgreSQL looks it up for each grant: joined beside the grants, the
-   * collections of everybody are read whole for a member who has many.
+   * The collection that a grant names, if it can be adopted. It ends in a limit, so PostgreSQL looks
+   * it up for each grant: joined beside the grants, the collections of everybody are read whole for
+   * a member who has many.
    */
-  private adoptableHead(executor: Executor) {
+  private adoptableRoot(executor: Executor) {
+    return executor
+      .select({ id: documentCollection.id })
+      .from(documentCollection)
+      .where(
+        and(
+          eq(documentCollection.id, collectionGrant.collectionId),
+          adoptableRootWhere(),
+        ),
+      )
+      .limit(1)
+      .as('root');
+  }
+
+  /** Apart from the root, so that the history of one that cannot be adopted is never searched. */
+  private newestEdition(executor: Executor, collectionId: AnyColumn) {
     return executor
       .select({
         edition: collectionEdition.edition,
         title: collectionEdition.title,
       })
       .from(collectionEdition)
-      .innerJoin(
-        documentCollection,
-        eq(documentCollection.id, collectionEdition.collectionId),
-      )
-      .where(
-        and(
-          eq(collectionEdition.collectionId, collectionGrant.collectionId),
-          adoptableRootWhere(),
-        ),
-      )
+      .where(eq(collectionEdition.collectionId, collectionId))
       .orderBy(desc(collectionEdition.edition))
       .limit(1)
       .as('head');

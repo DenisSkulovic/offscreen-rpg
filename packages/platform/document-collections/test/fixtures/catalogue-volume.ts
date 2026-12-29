@@ -4,10 +4,12 @@ import type { Client } from 'pg';
 export const MANY = 3000;
 /** The collections of the one who has a few. */
 export const FEW = 30;
+/** The editions of the one collection that Bob owns besides and has retired. */
+const RETIRED_EDITIONS = 5000;
 
 /**
  * Alice owns 3,000 collections, Bob 30, and two thousand others 20 each. Every collection is at its
- * third edition. Triggers are off so that the editions need no operations.
+ * third edition. Bob has also retired one with a long history. Triggers are off so that the editions need no operations.
  */
 export async function seedCatalogue(admin: Client) {
   await admin.query(`
@@ -61,6 +63,51 @@ export async function seedCatalogue(admin: Client) {
     FROM
       seeded,
       generate_series(0, 2) AS edition;
+
+    CREATE TEMPORARY TABLE retired AS
+    SELECT
+      gen_random_uuid() AS collection_id;
+
+    INSERT INTO
+      document_collection (
+        id,
+        creator_user_id,
+        creation_operation_id,
+        creation_digest,
+        mode,
+        retired_at
+      )
+    SELECT
+      collection_id,
+      'bob',
+      gen_random_uuid(),
+      repeat('0', 64),
+      'ordinary',
+      now()
+    FROM
+      retired;
+
+    INSERT INTO
+      collection_grant (collection_id, user_id, role)
+    SELECT
+      collection_id,
+      'bob',
+      'owner'
+    FROM
+      retired;
+
+    INSERT INTO
+      collection_edition (collection_id, edition, title, operation_id)
+    SELECT
+      collection_id,
+      edition,
+      'Retired title',
+      CASE
+        WHEN edition > 0 THEN gen_random_uuid()
+      END
+    FROM
+      retired,
+      generate_series(0, ${String(RETIRED_EDITIONS)}) AS edition;
 
     SET session_replication_role = origin;
 
