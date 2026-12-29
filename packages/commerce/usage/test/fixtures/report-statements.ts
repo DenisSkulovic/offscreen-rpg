@@ -13,9 +13,10 @@ import {
   usageLimit,
   usageMeter,
 } from '../../src/db/tables/index.js';
+import { AccountListRepository } from '../../src/reports/account-list.repository.js';
 import { UsageReportRepository } from '../../src/reports/usage-report.repository.js';
 import type { UsageReportService } from '../../src/reports/usage-report.service.js';
-import { ACCOUNT, makeRead, OPERATION, ROUTE } from './scripted-ledger.js';
+import { ACCOUNT, AT, makeRead, OPERATION, ROUTE } from './scripted-ledger.js';
 
 /** What the reports read, each statement once, with the rows a case answers it with. */
 
@@ -34,6 +35,7 @@ export function makeUsageReportParts(): ConstructorParameters<
   const clock = new DatabaseClockRepository();
   return [
     new UsageReportRepository(),
+    new AccountListRepository(),
     accounts,
     new LimitService(
       new LimitRepository(),
@@ -72,23 +74,45 @@ export function makeUserRead(found: 'found' | 'none'): ExpectedStatement {
   );
 }
 
-/** A page of accounts in user order, strictly after the user `after`. */
+/**
+ * A page of accounts in the order of what each spent on the day of the clock's moment, strictly
+ * after the position `after`.
+ */
 export function makePageRead(
-  after: string,
+  after: {
+    readonly spentTodayMicrousd: bigint;
+    readonly userId: string;
+  } | null,
   size: number,
   accounts: readonly Row[],
 ): ExpectedStatement {
-  return after === 'the first'
-    ? makeRead(
-        /from "usage_account" order by "usage_account"."user_id" asc limit \$1$/,
-        [size],
-        accounts,
-      )
-    : makeRead(
-        /from "usage_account" where "usage_account"."user_id" > \$1 order by "usage_account"."user_id" asc limit \$2$/,
-        [after, size],
-        accounts,
-      );
+  return {
+    statement:
+      /FROM usage_account AS account .* ORDER BY listed\.spent_today DESC, user_id/,
+    values:
+      after === null
+        ? [AT, size]
+        : [
+            AT,
+            after.spentTodayMicrousd,
+            after.spentTodayMicrousd,
+            after.userId,
+            size,
+          ],
+    answer: accounts.map((account) => ({ spent_today: '0', ...account })),
+    times: 1,
+  };
+}
+
+/** A listed account as the page's one statement answers it. */
+export function makeListedRow(changes: Row = {}): Row {
+  return {
+    id: ACCOUNT,
+    user_id: 'user-1',
+    created_at: CHANGED_AT,
+    spent_today: '0',
+    ...changes,
+  };
 }
 
 /** The latest freeze change of `accountId`, or of the platform for null. */
@@ -294,7 +318,8 @@ export function listEffects(
     .map(({ text }) => text.trim())
     .filter(
       (text) =>
-        !/^select\s/i.test(text) ||
+        !/^(select|with)\s/i.test(text) ||
+        /\b(insert into|delete from|update)\s/i.test(text) ||
         /\sfor (update|share|no key|key)\b/i.test(text),
     );
 }

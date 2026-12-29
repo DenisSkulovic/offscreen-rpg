@@ -8,6 +8,7 @@ import type { Mode } from '../input/input-value.schema.js';
 import type { LimitService } from '../allowance/limits/limit.service.js';
 import { canonicalDecimal, parseDecimal } from '../money/money.rules.js';
 import { toAttemptView, toLimitUsages } from './usage-report.mapper.js';
+import type { AccountListRepository } from './account-list.repository.js';
 import type {
   OperationSelector,
   UsageReportRepository,
@@ -23,6 +24,7 @@ import { spendingInput } from './usage-report.schema.js';
 import type { SpendingInput } from './usage-report.schema.js';
 import type {
   AccountFreeze,
+  AccountPosition,
   AccountSpending,
   AccountUsage,
   AttemptView,
@@ -43,6 +45,7 @@ interface AccountMode {
 export class UsageReportService {
   constructor(
     private readonly reports: UsageReportRepository,
+    private readonly accountList: AccountListRepository,
     private readonly accounts: AccountRepository,
     private readonly limits: LimitService,
     private readonly clock: DatabaseClockRepository,
@@ -85,12 +88,16 @@ export class UsageReportService {
   }
 
   /**
-   * One page of accounts in user-identifier order, strictly after `after` (USG-71). A `limit`
-   * outside 1 to 100 is moved to the nearest number inside (USG-275).
+   * One page of accounts in the order of what each spent today, the most first, strictly after
+   * `after` (USG-71, USG-282). A `limit` outside 1 to 100 is moved to the nearest number inside
+   * (USG-275).
    */
   async listUsageAccounts(
     db: Db,
-    { after, limit }: { readonly after: string | null; readonly limit: number },
+    {
+      after,
+      limit,
+    }: { readonly after: AccountPosition | null; readonly limit: number },
   ): Promise<readonly ListedAccount[]> {
     const size = Math.min(Math.max(Math.trunc(limit), 1), MAX_PAGE);
     return await this.readSnapshot(
@@ -189,10 +196,15 @@ export class UsageReportService {
 
   private async listAccounts(
     db: Executor,
-    after: string | null,
+    after: AccountPosition | null,
     size: number,
   ): Promise<readonly ListedAccount[]> {
-    const accounts = await this.accounts.listAccounts(db, after, size);
+    const at = await this.clock.readTime(db);
+    const accounts = await this.accountList.listAccountsBySpending(db, {
+      at,
+      after,
+      size,
+    });
     const ids = accounts.map(({ id }) => id);
     const rows = await this.readTotalRows(db, ids);
     const freezes = await this.reports.listLatestFreezes(db, ids);
@@ -202,6 +214,7 @@ export class UsageReportService {
       frozen: freezes.some(
         ({ accountId, frozen }) => accountId === account.id && frozen,
       ),
+      spentTodayMicrousd: account.spentTodayMicrousd,
       modes: {
         scripted: toModeTotals(rows, account.id, 'scripted'),
         live: toModeTotals(rows, account.id, 'live'),

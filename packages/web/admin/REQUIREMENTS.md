@@ -37,7 +37,7 @@ Consumers: the `/control` pages of `apps/web`.
 
 | Name                         | Kind      | Statements                                                                                                      |
 | ---------------------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
-| `AccountListScreen`          | screen    | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-62, ADW-63, ADW-81 to ADW-83, ADW-86, ADW-87                |
+| `AccountListScreen`          | screen    | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-62, ADW-63, ADW-81 to ADW-83, ADW-86 to ADW-88              |
 | `AccountDetailScreen`        | screen    | ADW-5 to ADW-26, ADW-35, ADW-36, ADW-42, ADW-47 to ADW-65, ADW-67 to ADW-71, ADW-77 to ADW-81, ADW-83 to ADW-86 |
 | `ControlShell`               | component | ADW-72                                                                                                          |
 | `ControlLoading`             | component | ADW-9, ADW-68                                                                                                   |
@@ -87,7 +87,8 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
   Without it, an operator would page through the accounts. (for ADW-P3)
 - **ADW-4** When the API returns no account, the first list says that nothing is granted, and shows no count ([finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account)). (for ADW-P1)
 - **ADW-40** The first list has a shortcut to the operator's own account exactly when that is among its accounts, and the second list marks it. (no reason found)
-- **ADW-34** The second list shows each of Usage's records by its user ID, never by a name or an email address, linked to that account's page, with when the record was created, whether it is frozen, and for each mode its allowance and the money spent. (for ADW-P1, ADW-P3)
+- **ADW-34** The second list shows each of Usage's records by its user ID, never by a name or an email address, linked to that account's page, with when the record was created, whether it is frozen, what it spent or has reserved today (UTC) in live play, and for each mode its allowance and the money spent. (for ADW-P1, ADW-P3)
+- **ADW-88** The second list says that its order is what was spent today (UTC), the most first. (for ADW-P3)
 - **ADW-43** The second list comes one page at a time, with a control for the next page and one back to the first, both there as soon as there is more than one page.
   While another page is read, the one before stays, dimmed.
   Undimmed, it would pass for the page that was asked for. (for ADW-P2, ADW-P3)

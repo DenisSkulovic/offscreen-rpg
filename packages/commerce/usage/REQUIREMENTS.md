@@ -353,8 +353,11 @@ None: the package reads no setting; its database arrives with each call, and its
 - **USG-222** Each scope of a page is returned with its settled and its held money. (for USG-P9)
 - **USG-223** Successive pages of `readAccountSpending` return every scope once. (for USG-P9)
 - **USG-224** If the user has no account, `readAccountSpending` answers `account_missing`. (for USG-P9)
-- **USG-71** `listUsageAccounts(after, limit)` returns one page of at most `limit` (1 to 100) accounts in user-identifier order, strictly after `after`. (for USG-P9)
-- **USG-225** Each listed account shows its user identifier, its creation time and whether its latest freeze change says frozen. (for USG-P9)
+- **USG-71** `listUsageAccounts(after, limit)` returns one page of at most `limit` (1 to 100) accounts in the order of what each spent today (USG-282), the most first, and accounts with the same amount in user-identifier order, strictly after the position `after` names: such an amount and a user identifier. (for USG-P9)
+- **USG-282** What an account spent today is what a calendar day counts of it (USG-6), with the day in UTC and the spending of `live` mode alone: the settled money of its operations admitted on the current UTC day, late corrections among it (USG-179), and everything its operations still hold, whenever they were admitted. (for USG-P9)
+- **USG-283** A further page is read in the order as it stands then.
+  An account whose amount did not change between two pages is on exactly one of them; one whose amount changed may be on both or on neither, and has its place again from the first page on. (for USG-P9)
+- **USG-225** Each listed account shows its user identifier, its creation time, whether its latest freeze change says frozen, and what it spent today (USG-282). (for USG-P9)
 - **USG-226** Each listed account shows, for each mode, its allowance (the `lifetime` limit of scope everything, or none), its settled money and how much of that is provisional (USG-219). (for USG-P9)
 - **USG-275** `listUsageAccounts` moves a `limit` outside 1 to 100 to the nearest number inside. (no reason found)
 - **USG-227** A page of accounts shorter than its `limit`, once moved into range, is the last. (for USG-P9)
@@ -397,7 +400,7 @@ A statement no row names holds for the package as a whole; a bound that several 
 | `OperationService`          | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered                                         | USG-9, USG-11 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-106, USG-113 to USG-116, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-208 | `AccountService`, `LimitService` | Single provider calls                           |
 | `AttemptService`            | One provider call before its cost is known: reserving, authorizing and releasing it, and whether it is clear                                                              | USG-16 to USG-21, USG-56, USG-57, USG-128 to USG-146, USG-278, USG-203, USG-204                                                                             | `AccountService`                 | What the call cost                              |
 | `SettlementService`         | What a provider call cost: the provider's identity for it, the cost, its one correction, and when an estimate is checked again                                            | USG-22, USG-24 to USG-29, USG-68, USG-73 to USG-75, USG-147 to USG-189, USG-279                                                                             | none                             | Permission to send; reading a provider's record |
-| `UsageReportService`        | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275, USG-280                                                                                        | `LimitService`                   | Any decision to spend                           |
+| `UsageReportService`        | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275, USG-280, USG-282 to USG-284                                                                    | `LimitService`                   | Any decision to spend                           |
 
 ## Folders
 
@@ -508,6 +511,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis) (for USG-P11)
 - **USG-280** **Limit:** a page of accounts is read with the same number of queries whatever number of accounts it shows.
   Without it, a full page waits for one more round trip per account. (for USG-P11)
+- **USG-284** **Limit:** of the history of spending, a page of accounts reads only the operations of the current UTC day and those that still hold money, whatever the number of past operations. (for USG-P11)
 - **USG-49** **Objective:** the duration of opening, reserving, authorizing, settling and closing does not grow with history: p95 is at most 100 ms at 1,000,000 past operations and 20 changes per second. (analysis) (for USG-P11)
 
 | Policy value                                 | Value                     | Serves                 |

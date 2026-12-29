@@ -64,6 +64,8 @@ export interface LedgerFacts {
   /** The database clock's answer to each grant check in turn; the last one repeats. */
   grantCurrent?: readonly boolean[];
   accounts?: readonly ReturnType<typeof accountRow>[];
+  /** What each user of the list spent today; the others spent nothing. */
+  spentToday?: Readonly<Record<string, string>>;
   platformFreeze?: number | undefined;
   accountFreeze?: number | undefined;
   /** The freeze change already recorded under the command's ID. */
@@ -84,6 +86,7 @@ export function usageLedger(facts: LedgerFacts = {}, events: string[] = []) {
   const {
     grantCurrent = [true],
     accounts = [],
+    spentToday = {},
     platformFreeze,
     accountFreeze,
     recordedFreeze,
@@ -144,8 +147,15 @@ export function usageLedger(facts: LedgerFacts = {}, events: string[] = []) {
       answer: ({ values }) => found(values[0]),
     },
     {
-      statement: /from "usage_account".* order by/,
-      answer: accounts,
+      // The account list, in the order of what each spent today.
+      statement: 'FROM usage_account AS account',
+      answer: () =>
+        accounts.map(({ id, userId, createdAt }) => ({
+          id,
+          user_id: userId,
+          created_at: createdAt,
+          spent_today: spentToday[userId] ?? '0',
+        })),
     },
     { statement: 'insert into "usage_account"' },
     { statement: 'from "usage_limit_change" inner join' },

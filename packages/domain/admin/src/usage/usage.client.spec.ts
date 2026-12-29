@@ -48,13 +48,14 @@ test('AD-10 AD-11 AD-39 the account reads name the user and the mode', async () 
   assert.deepEqual(page?.values, ['live', ID, 'a\u001f\u001f', 7]);
 });
 
-test('AD-17 the account list is asked for the rows after the given user, and no more than the limit', async () => {
+test('AD-17 the account list is asked for the rows after the given position, and no more than the limit', async () => {
   const { client, usage } = setup();
-  await client.listAccounts('player', 7);
+  const after = { spentTodayMicrousd: 700n, userId: 'player' };
+  await client.listAccounts(after, 7);
   const page = usage.statements.find((s) =>
-    s.text.includes('from "usage_account"'),
+    /FROM\s+usage_account AS account/.test(s.text),
   );
-  assert.deepEqual(page?.values, ['player', 7]);
+  assert.deepEqual(page?.values.slice(1), [700n, 700n, 'player', 7]);
 });
 
 test('AD-73 the account freeze read names the user', async () => {

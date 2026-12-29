@@ -10,6 +10,7 @@ import {
   totalSchema,
   signedTotalSchema,
   reasonSchema,
+  jsonTextSchema,
 } from './values.schema.js';
 
 /*
@@ -206,18 +207,7 @@ export type AccountUsage = z.infer<typeof accountUsageSchema>;
 /** A later page of one mode's spending; `cursor` is the previous page's `next`, as JSON text. */
 export const spendingQuerySchema = z.strictObject({
   mode: modeSchema,
-  cursor: z
-    .string()
-    .max(2048)
-    .transform((text, context) => {
-      try {
-        return JSON.parse(text) as unknown;
-      } catch {
-        context.addIssue({ code: 'custom', message: 'not JSON' });
-        return z.NEVER;
-      }
-    })
-    .pipe(usageScopeSchema),
+  cursor: jsonTextSchema.pipe(usageScopeSchema),
 });
 export type SpendingQuery = z.infer<typeof spendingQuerySchema>;
 

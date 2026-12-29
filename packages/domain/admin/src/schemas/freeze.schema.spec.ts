@@ -79,6 +79,7 @@ const totals = {
   provisionalMicrousd: '0',
 };
 const account = {
+  spentTodayMicrousd: '0',
   userId: 'player',
   createdAt: AT,
   frozen: false,
@@ -96,8 +97,13 @@ test('AD-17 a page of Usage accounts holds at most 50 and no identity fact', () 
   assert.ok(!accepts(usageAccountsSchema, page(many)));
   assert.ok(!accepts(usageAccountsSchema, page([{ ...account, name: 'Ada' }])));
   assert.ok(accepts(usageAccountsQuerySchema, {}));
-  assert.ok(accepts(usageAccountsQuerySchema, { cursor: 'player' }));
-  assert.ok(!accepts(usageAccountsQuerySchema, { cursor: '' }));
+  const position = { spentTodayMicrousd: '7', userId: 'player' };
+  assert.ok(
+    accepts(usageAccountsQuerySchema, { cursor: JSON.stringify(position) }),
+  );
+  for (const cursor of ['', 'player', '{"userId":"player"}']) {
+    assert.ok(!accepts(usageAccountsQuerySchema, { cursor }), cursor);
+  }
   assert.ok(!accepts(usageAccountsQuerySchema, { before: 'x' }));
 });
 

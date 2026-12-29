@@ -19,6 +19,7 @@ export type {
   AccountFreeze,
   AccountUsage,
   LimitUsage,
+  AccountPosition,
   ListedAccount,
   ScopeSpending,
 } from '../reports/usage-report.types.js';

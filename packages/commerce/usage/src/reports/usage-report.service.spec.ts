@@ -11,6 +11,7 @@ import {
   FROZEN,
   makeFreezeRead,
   makeLatestFreezesRead,
+  makeListedRow,
   EMPTY_TOTALS,
   makeOperationParts,
   makeOperationRead,
@@ -18,7 +19,6 @@ import {
   makePageRead,
   makePlatformReads,
   makeProvisionalRead,
-  makeStoredAccount,
   makeStoredScope,
   makeTotalReads,
   makeUserRead,
@@ -41,6 +41,8 @@ const NOTHING = {
   spentMicrousd: 0n,
   provisionalMicrousd: 0n,
 };
+
+const POSITION = { spentTodayMicrousd: 700n, userId: 'user-1' };
 
 function setup(script: readonly ExpectedStatement[] = []) {
   const { db, queries, statements } = scriptedDatabase(script);
@@ -271,11 +273,12 @@ test.each([
   },
 );
 
-test('USG-71 USG-212 USG-213 USG-225 USG-226 a page lists each account with its freeze and, for each mode, its allowance, settled money and what of that is provisional', async () => {
+test('USG-71 USG-212 USG-213 USG-225 USG-226 USG-282 a page lists each account with its freeze, what it spent today and, for each mode, its allowance, settled money and what of that is provisional', async () => {
   const { usageReportService, db, start, effects } = setup([
-    makePageRead('the first', 2, [
-      makeStoredAccount(),
-      makeStoredAccount({ id: 'account-2', user_id: 'user-2' }),
+    CLOCK_READ,
+    makePageRead(null, 2, [
+      makeListedRow({ spent_today: '900' }),
+      makeListedRow({ id: 'account-2', user_id: 'user-2' }),
     ]),
     ...makeTotalReads([ACCOUNT, 'account-2']),
     makeProvisionalRead(
@@ -295,6 +298,7 @@ test('USG-71 USG-212 USG-213 USG-225 USG-226 a page lists each account with its 
       userId: 'user-1',
       createdAt: CHANGED_AT,
       frozen: true,
+      spentTodayMicrousd: 900n,
       modes: {
         scripted: NOTHING,
         live: {
@@ -308,6 +312,7 @@ test('USG-71 USG-212 USG-213 USG-225 USG-226 a page lists each account with its 
       userId: 'user-2',
       createdAt: CHANGED_AT,
       frozen: false,
+      spentTodayMicrousd: 0n,
       modes: { scripted: NOTHING, live: NOTHING },
     },
   ]);
@@ -322,15 +327,16 @@ test.each([
   { limit: 0, size: 1 },
   { limit: -5, size: 1 },
 ])(
-  'USG-71 USG-275 a page after user-1 of at most $limit accounts asks for $size, strictly after that user',
+  'USG-71 USG-275 a page after user-1 at 700 of at most $limit accounts asks for $size, strictly after that position',
   async ({ limit, size }) => {
     const { usageReportService, db } = setup([
-      makePageRead('user-1', size, []),
+      CLOCK_READ,
+      makePageRead(POSITION, size, []),
       ...EMPTY_TOTALS,
     ]);
 
     const page = await usageReportService.listUsageAccounts(db, {
-      after: 'user-1',
+      after: POSITION,
       limit,
     });
 

@@ -517,18 +517,29 @@ test('AD-43 the platform freeze is read under its own grant', async () => {
   );
 });
 
-test('AD-17 AD-22 the Usage account list is paged and audited per disclosed account', async () => {
+test('AD-17 AD-22 AD-76 the Usage account list is paged and audited per disclosed account', async () => {
   const staff = setup({
     grants: everyAccount,
     ledger: {
       accounts: users(51),
+      spentToday: { 'user-10': '900', 'user-59': '30' },
       provisional: [{ accountId: 'account-1', mode: 'live', microusd: '40' }],
     },
   });
   const page = await staff.reading.listUsageAccounts(staff.caller, {});
   assert.ok(page.ok);
   assert.equal(page.value.accounts.length, 50);
-  assert.equal(page.value.next, 'user-59');
+  assert.deepEqual(page.value.next, {
+    spentTodayMicrousd: '30',
+    userId: 'user-59',
+  });
+  assert.deepEqual(
+    page.value.accounts
+      .slice(0, 2)
+      .map((account): unknown => account.spentTodayMicrousd),
+    ['900', '0'],
+    'the amount the order is made from',
+  );
   assert.deepEqual(
     page.value.accounts
       .slice(0, 2)
@@ -542,23 +553,23 @@ test('AD-17 AD-22 the Usage account list is paged and audited per disclosed acco
   // No name or other AuthN fact is read.
   assert.deepEqual(staff.queried, []);
   const read = staff.usage.statements.find((s) =>
-    s.text.includes('from "usage_account"'),
+    /FROM\s+usage_account AS account/.test(s.text),
   );
-  assert.deepEqual(read?.values, [51]);
+  assert.deepEqual(read?.values.slice(1), [51]);
 });
 
-test('AD-17 AD-22 a page resumes after the given user, and an empty one is one audit row', async () => {
+test('AD-17 AD-22 a page resumes after the given position, and an empty one is one audit row', async () => {
   const empty = setup({ grants: everyAccount });
   const none = await empty.reading.listUsageAccounts(empty.caller, {
-    cursor: 'user-99',
+    cursor: { spentTodayMicrousd: '700', userId: 'user-99' },
   });
   assert.ok(none.ok);
   assert.equal(none.value.next, null);
   assert.equal(empty.audit[0]?.[0]?.coverage, 'empty-list');
   const read = empty.usage.statements.find((s) =>
-    s.text.includes('from "usage_account"'),
+    /FROM\s+usage_account AS account/.test(s.text),
   );
-  assert.deepEqual(read?.values, ['user-99', 51]);
+  assert.deepEqual(read?.values.slice(1), [700n, 700n, 'user-99', 51]);
 });
 
 test('AD-29 a grant expired by the database clock before or during a read releases and audits nothing', async () => {
@@ -606,10 +617,16 @@ test('AD-9 AD-46 the list and the platform freeze are refused without the grant,
   assert.equal(shell.audit.length, 0);
   assert.deepEqual(shell.usage.statements, []);
   const staff = setup({ grants: everyAccount });
-  assert.equal(
-    code(await staff.reading.listUsageAccounts(callerWith(), { cursor: '' })),
-    'invalid_request',
-  );
+  for (const cursor of [
+    { spentTodayMicrousd: '0', userId: '' },
+    { spentTodayMicrousd: '-1', userId: 'user-99' },
+  ]) {
+    assert.equal(
+      code(await staff.reading.listUsageAccounts(callerWith(), { cursor })),
+      'invalid_request',
+      JSON.stringify(cursor),
+    );
+  }
   assert.equal(staff.audit.length, 0);
   assert.deepEqual(staff.usage.statements, []);
 });

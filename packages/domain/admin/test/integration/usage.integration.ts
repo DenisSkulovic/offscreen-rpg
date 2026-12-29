@@ -653,6 +653,10 @@ test('AD-17 the account list reads Usage only, needs the every-account grant and
     assert.equal(shown.frozen, true);
     assert.equal(shown.modes.live.allowanceMicrousd, '5000000');
     assert.equal(shown.modes.live.provisionalMicrousd, '40');
+    // The one who spent today is first, with the amount the order is made from.
+    assert.equal(listed.value.accounts[0]?.userId, player.targetUserId);
+    assert.notEqual(shown.spentTodayMicrousd, '0');
+    assert.equal(accounts.get(plain.targetUserId)?.spentTodayMicrousd, '0');
     assert.equal(listed.value.next, null);
     const audited = await database.admin.query<{ subject: string }>(
       `select subject_user_id as subject from admin.access_audit

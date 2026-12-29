@@ -1,0 +1,1 @@
+CREATE INDEX "usage_operation_opened_at_idx" ON "usage_operation" USING btree ("opened_at");

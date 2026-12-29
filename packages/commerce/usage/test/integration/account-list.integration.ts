@@ -8,7 +8,11 @@ import {
   createAccount,
   listUsageAccounts,
 } from '../fixtures/administration.js';
-import { correctAttempt, settleAttempt } from '../fixtures/funded.js';
+import {
+  closeOperation,
+  correctAttempt,
+  settleAttempt,
+} from '../fixtures/funded.js';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import { freeze } from '../fixtures/freeze.js';
@@ -37,6 +41,8 @@ afterAll(async () => {
   await t.close();
 });
 afterEach(() => assertReconciled(t.admin));
+
+type Position = NonNullable<Parameters<typeof listUsageAccounts>[1]['after']>;
 
 /** How many queries `read` sends on the connections it takes from `db`. */
 async function queriesOf(db: TestDatabase['db'], read: () => Promise<unknown>) {
@@ -92,7 +98,7 @@ async function readDuringCorrection<T>(
   return await reading;
 }
 
-test('USG-71 accounts are listed by user identifier, a page at a time', async () => {
+test('USG-71 accounts that spent nothing today are listed by user identifier, a page at a time', async () => {
   const own = await createTestDatabase();
   try {
     // Names that byte order and a language's order sort differently.
@@ -103,7 +109,9 @@ test('USG-71 accounts are listed by user identifier, a page at a time', async ()
     const listed: string[] = [];
     let page;
     do {
-      const after = listed.at(-1) ?? null;
+      const last = listed.at(-1);
+      const after =
+        last === undefined ? null : { spentTodayMicrousd: 0n, userId: last };
       page = await listUsageAccounts(own.db, { after, limit: 2 });
       listed.push(...page.map((row) => row.userId));
     } while (page.length === 2);
@@ -228,10 +236,13 @@ test('USG-227 a page of accounts shorter than its limit is the last', async () =
       await run(own.db, (tx, fin) => createAccount(tx, fin, name));
     }
 
-    const page = async (after: string | null) =>
-      (await listUsageAccounts(own.db, { after, limit: 2 })).map(
-        ({ userId }) => userId,
-      );
+    const page = async (userId: string | null) =>
+      (
+        await listUsageAccounts(own.db, {
+          after: userId === null ? null : { spentTodayMicrousd: 0n, userId },
+          limit: 2,
+        })
+      ).map((row) => row.userId);
 
     assert.deepEqual(await page(null), ['a', 'b']);
     assert.deepEqual(await page('b'), ['c']);
@@ -271,4 +282,158 @@ test('USG-213 a page of accounts shows what was spent and its estimates as of on
 
   assert.deepEqual(during, [200n, 200n]);
   assert.deepEqual(await read(), [50n, 0n]);
+});
+
+/** Moves the operation to the day before the current UTC day, as if it was admitted then. */
+async function admittedYesterday(db: TestDatabase, operationId: string) {
+  await db.admin.query(
+    `
+      UPDATE usage_operation
+      SET
+        opened_at = date_trunc('day', now(), 'UTC') - interval '1 second'
+      WHERE
+        id = $1
+    `,
+    [operationId],
+  );
+}
+
+/** An account in `live` mode with an operation holding `cap` and, if given, a call settled in it. */
+async function spender(
+  db: TestDatabase,
+  { cap, costUsd }: { readonly cap: bigint; readonly costUsd?: string },
+) {
+  const account = await fundedAccount(db, { mode: 'live' });
+  const operationId = await openBound(db.db, account.accountId, {
+    mode: 'live',
+    cap,
+  });
+  if (costUsd !== undefined) {
+    const attemptId = await authorized(db.db, operationId, cap);
+    await run(db.db, (tx, fin) =>
+      settleAttempt(tx, fin, {
+        attemptId,
+        outcome: {
+          costUsd,
+          effectId: `e-${randomUUID()}`,
+          basis: 'estimated',
+        },
+      }),
+    );
+  }
+  return { ...account, operationId };
+}
+
+async function close(db: TestDatabase, operationId: string) {
+  await run(db.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'delivered',
+    }),
+  );
+}
+
+/** Every account with what it spent today, in the order of the list. */
+async function listedToday(db: TestDatabase) {
+  const listed = await listUsageAccounts(db.db, { after: null, limit: 100 });
+  return listed.map(({ userId, spentTodayMicrousd }) => [
+    userId,
+    spentTodayMicrousd,
+  ]);
+}
+
+test('USG-71 USG-225 USG-282 the accounts are listed by what each spent today in live mode, the most first, holds of earlier days among it', async () => {
+  const own = await createTestDatabase();
+  try {
+    // Settled today, and closed, so nothing is held.
+    const settled = await spender(own, { cap: 900n, costUsd: '0.0003' });
+    await close(own, settled.operationId);
+    // Held by an operation admitted yesterday that is still open.
+    const held = await spender(own, { cap: 500n });
+    await admittedYesterday(own, held.operationId);
+    // Held by a call of yesterday that its closed operation still waits for.
+    const waiting = await spender(own, { cap: 200n });
+    await authorized(own.db, waiting.operationId, 200n);
+    await close(own, waiting.operationId);
+    await admittedYesterday(own, waiting.operationId);
+    // Settled yesterday: nothing of today.
+    const yesterday = await spender(own, { cap: 800n, costUsd: '0.0008' });
+    await close(own, yesterday.operationId);
+    await admittedYesterday(own, yesterday.operationId);
+    // Scripted play spends no real money.
+    const scripted = await fundedAccount(own);
+    await openBound(own.db, scripted.accountId, { cap: 1000n });
+
+    const nothing = [yesterday.userId, scripted.userId].sort();
+
+    assert.deepEqual(await listedToday(own), [
+      [held.userId, 500n],
+      [settled.userId, 300n],
+      [waiting.userId, 200n],
+      ...nothing.map((userId) => [userId, 0n]),
+    ]);
+  } finally {
+    await own.close();
+  }
+});
+
+test('USG-282 a late correction goes to the day its operation was admitted on', async () => {
+  const own = await createTestDatabase();
+  try {
+    const { userId, operationId } = await spender(own, {
+      cap: 900n,
+      costUsd: '0.0003',
+    });
+    await close(own, operationId);
+    const { rows } = await own.admin.query<{ id: string }>(
+      `
+        SELECT
+          id
+        FROM
+          usage_attempt
+      `,
+    );
+    await run(own.db, (tx, fin) =>
+      correctAttempt(tx, fin, {
+        attemptId: must(rows[0]).id,
+        costUsd: '0.0007',
+      }),
+    );
+    assert.deepEqual(await listedToday(own), [[userId, 700n]]);
+
+    await admittedYesterday(own, operationId);
+    assert.deepEqual(await listedToday(own), [[userId, 0n]]);
+  } finally {
+    await own.close();
+  }
+});
+
+test('USG-71 USG-283 a further page is read in the order of then: an unchanged account is on exactly one page, a changed one is found from the first page again', async () => {
+  const own = await createTestDatabase();
+  try {
+    const first = await spender(own, { cap: 500n });
+    const second = await spender(own, { cap: 400n });
+    const third = await spender(own, { cap: 300n });
+    const last = await spender(own, { cap: 100n });
+    const page = async (after: Position | null) =>
+      await listUsageAccounts(own.db, { after, limit: 2 });
+    const before = await page(null);
+    const end = must(before.at(-1));
+    // The last of all now spends the most.
+    await openBound(own.db, last.accountId, { mode: 'live', cap: 900n });
+
+    const further = await page({
+      spentTodayMicrousd: end.spentTodayMicrousd,
+      userId: end.userId,
+    });
+
+    assert.deepEqual(
+      [...before, ...further].map(({ userId }) => userId),
+      [first.userId, second.userId, third.userId],
+    );
+    assert.equal((await page(null))[0]?.userId, last.userId);
+  } finally {
+    await own.close();
+  }
 });

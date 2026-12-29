@@ -31,6 +31,7 @@ const listed = (userId: string) => ({
   userId,
   createdAt: AT_OFFSET,
   frozen: false,
+  spentTodayMicrousd: 3n,
   modes: {
     scripted: { ...totals, allowanceMicrousd: null },
     live: totals,
@@ -56,6 +57,7 @@ test('AD-17 the account list shows exact decimal totals and only these fields', 
         userId: 'player',
         createdAt: AT,
         frozen: false,
+        spentTodayMicrousd: '3',
         modes: {
           scripted: {
             allowanceMicrousd: null,
@@ -75,11 +77,14 @@ test('AD-17 the account list shows exact decimal totals and only these fields', 
   });
 });
 
-test('AD-17 next is the last shown user, and only when one row more was read', () => {
+test('AD-17 next is the place of the last shown account, and only when one row more was read', () => {
   assert.equal(toAccountPage(users(2), 2, AT).next, null);
   const more = toAccountPage(users(3), 2, AT);
   assert.equal(more.accounts.length, 2);
-  assert.equal(more.next, 'user-11');
+  assert.deepEqual(more.next, {
+    spentTodayMicrousd: '3',
+    userId: 'user-11',
+  });
   assert.equal(toAccountPage([], 2, AT).next, null);
 });
 

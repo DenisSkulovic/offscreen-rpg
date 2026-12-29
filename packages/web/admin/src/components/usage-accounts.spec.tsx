@@ -19,14 +19,18 @@ function show(answer: (after: string | null) => Response) {
 }
 
 describe('UsageAccounts', () => {
-  it('ADW-8 ADW-34 ADW-40 ADW-43 ADW-47 lists each account with its money, marks the operator and pages', async () => {
+  it('ADW-8 ADW-34 ADW-40 ADW-43 ADW-47 ADW-83 ADW-88 lists each account with its money, marks the operator and pages', async () => {
+    const position = { spentTodayMicrousd: '0', userId: 'other' };
     const user = show((after) =>
       HttpResponse.json({
-        ...(after === 'other'
+        ...(after === JSON.stringify(position)
           ? { accounts: [usageRow('third')], next: null }
           : {
-              accounts: [usageRow('me'), usageRow('other', true)],
-              next: 'other',
+              accounts: [
+                { ...usageRow('me'), spentTodayMicrousd: '1250000000' },
+                usageRow('other', true),
+              ],
+              next: position,
             }),
         observedAt: OBSERVED,
       }),
@@ -47,6 +51,17 @@ describe('UsageAccounts', () => {
     expect(rows[0]).toHaveTextContent(
       'spent $2.50. $0.12 of it is an estimate and may still change.',
     );
+    expect(rows[0]).toHaveTextContent(
+      'Live, spent or reserved today (UTC): $1,250.00',
+    );
+    expect(rows[1]).toHaveTextContent(
+      'Live, spent or reserved today (UTC): $0.00',
+    );
+    expect(
+      list.getByText(
+        'Sorted by what was spent or reserved today (UTC), highest first.',
+      ),
+    ).toBeInTheDocument();
     expect(rows[0]).not.toHaveTextContent('Frozen');
     expect(rows[1]).toHaveTextContent('Frozen');
     expect(rows[1]).not.toHaveTextContent('(you)');
@@ -70,7 +85,7 @@ describe('UsageAccounts', () => {
         }
         return HttpResponse.json({
           accounts: [usageRow(isNext ? 'second' : 'first')],
-          next: isNext ? null : 'first',
+          next: isNext ? null : { spentTodayMicrousd: '0', userId: 'first' },
           observedAt: OBSERVED,
         });
       }),
@@ -96,7 +111,7 @@ describe('UsageAccounts', () => {
     const user = show(() =>
       HttpResponse.json({
         accounts: [usageRow('first')],
-        next: 'first',
+        next: { spentTodayMicrousd: '0', userId: 'first' },
         observedAt: OBSERVED,
       }),
     );
@@ -111,7 +126,7 @@ describe('UsageAccounts', () => {
       after === null
         ? HttpResponse.json({
             accounts: [usageRow('first')],
-            next: 'first',
+            next: { spentTodayMicrousd: '0', userId: 'first' },
             observedAt: OBSERVED,
           })
         : problem(403, 'forbidden'),
@@ -131,7 +146,7 @@ describe('UsageAccounts', () => {
       after === null
         ? HttpResponse.json({
             accounts: [usageRow('first')],
-            next: 'first',
+            next: { spentTodayMicrousd: '0', userId: 'first' },
             observedAt: OBSERVED,
           })
         : problem(503, 'unavailable'),

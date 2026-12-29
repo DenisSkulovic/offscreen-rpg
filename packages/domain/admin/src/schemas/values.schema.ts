@@ -38,3 +38,16 @@ export const reasonSchema = boundedText(1024).refine(
   (value) => value.trim() !== '' && !hasControlCharacter(value),
   'reason must not be blank or contain control characters',
 );
+
+/** JSON text of a query parameter, read for the schema that follows to judge. */
+export const jsonTextSchema = z
+  .string()
+  .max(2048)
+  .transform((text, context) => {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      context.addIssue({ code: 'custom', message: 'not JSON' });
+      return z.NEVER;
+    }
+  });
