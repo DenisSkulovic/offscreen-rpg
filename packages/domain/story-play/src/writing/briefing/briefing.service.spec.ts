@@ -41,6 +41,8 @@ interface Case {
   readonly missing?: 'step' | 'passage' | 'text';
   readonly revision?: number;
   readonly ownPrompt?: false;
+  readonly base?: number;
+  readonly setup?: number;
 }
 
 function serviceOver(given: Case = {}, captured = { count: 0 }) {
@@ -50,7 +52,7 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
         given.missing === 'step'
           ? undefined
           : {
-              base: 2,
+              base: given.base ?? 2,
               revision: given.revision ?? 7,
               capture: {
                 libraryId: 'library',
@@ -61,7 +63,6 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
               },
             },
       ),
-    findPassageEdition: () => Promise.resolve(5),
     findLatestPassage: () =>
       Promise.resolve(
         given.missing === 'passage'
@@ -91,8 +92,15 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
         ),
     },
     {
-      readAtHand: () =>
-        Promise.resolve([{ path: 'world/a.md', text: 'Harbour.' }]),
+      // Passage 0 is the current setup, where the story has one; passage 2 is at edition 5.
+      readAtHand: (_storyId, passage) =>
+        Promise.resolve(
+          passage === 0 && given.setup === undefined
+            ? []
+            : [{ path: 'world/a.md', text: 'Harbour.' }],
+        ),
+      readEdition: (_storyId, passage) =>
+        Promise.resolve(passage === 0 ? given.setup : 5),
     },
     {
       inTransaction: (work) => db.transaction(work),
@@ -219,4 +227,25 @@ it('SP-360 SP-359 a setup is told its task, that its Library is empty and nothin
   assert.match(userInput, /the story's own Library is still empty/);
   assert.doesNotMatch(userInput, /last-passage|Harbour/);
   assert.equal(limits.steps, 6);
+});
+
+/** The opening step: its base is passage 0. */
+const atBeginning = { ...attempt, kind: 'opening' } as const;
+
+it('SP-371 the opening after a setup has its Library and its documents at hand, and its own task', async () => {
+  const service = serviceOver({ base: 0, setup: 4 });
+  const scope = await service.readToolScope(atBeginning);
+  assert.deepEqual(scope.own, { collectionId: 'library', edition: 4 });
+  const { userInput } = await service.compose(atBeginning);
+  assert.match(userInput, /Harbour\./);
+  assert.match(userInput, /chosen with the setup/);
+});
+
+it('SP-371 the opening of a story without a setup has an empty Library and the task that writes it', async () => {
+  const service = serviceOver({ base: 0 });
+  const scope = await service.readToolScope(atBeginning);
+  assert.deepEqual(scope.own, { collectionId: 'library', edition: 0 });
+  const { userInput } = await service.compose(atBeginning);
+  assert.match(userInput, /First prepare the foundation of the story/);
+  assert.doesNotMatch(userInput, /Harbour|chosen with the setup/);
 });
