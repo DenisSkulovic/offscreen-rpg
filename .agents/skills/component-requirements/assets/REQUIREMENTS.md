@@ -122,3 +122,4 @@ Consumers: <the units that use it>.
 ## Open questions
 
 - **Needs clarification:** <the question>. Decides: <who>. Waits: <IDs or work>.
+- **Defect:** <what is wrong today, and what it causes>. Decides: <who, and what>. Waits: <IDs>.

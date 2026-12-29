@@ -31,7 +31,7 @@ Every set has all of these headings, in this order, and no other heading of the 
 | Best effort       | What may be lost, and how does the loss show?                                   | Statements                                                                  |
 | Concerns          | Has each question that is easily forgotten been answered?                       | One table with fixed rows                                                   |
 | Not required      | What might a reader expect here that this unit does not do?                     | A list that links the owner                                                 |
-| Open questions    | What is not settled?                                                            | A list: the question, who decides, what waits for it                        |
+| Open questions    | What is not settled, and what is known to be wrong?                             | A list of [questions and defects](#open-questions)                          |
 
 - **A section is never left out and never empty.** One that does not apply holds a single line: `None: <reason>.` Silence would leave the reader to guess whether it was considered.
 - **The same holds for the three parts of Interface,** which are always present under their `###` headings.
@@ -78,6 +78,17 @@ Signatures, columns and route bodies stay in the source, the schema and `openapi
 ### Owned data
 
 The table has the columns Data, Kept until, Erased by, Statements, with one row for each table, bucket, key family, queue or volume. Its layout stays in the schema. A unit whose source declares tables cannot say `None:`.
+
+### Open questions
+
+One list holds both, and an entry goes when it is settled or repaired:
+
+```markdown
+- **Needs clarification:** <the question>. Decides: <who>. Waits: <IDs or work>.
+- **Defect:** <what is wrong today, and what it causes>. Decides: <who, and what>. Waits: <IDs>.
+```
+
+**This is the home of every known defect of the unit** that nobody works on now. An issue is opened only when the owner chooses to repair it ([what gets an issue](github-issues.md#what-gets-an-issue)). An entry may link a closed issue for its details, and still says by itself what is wrong. `Waits:` is left out when no statement is concerned. A weakness that somebody could exploit never stands here. Proof that is still missing is no defect and belongs to the README's known gaps.
 
 ### Concerns
 
