@@ -76,7 +76,7 @@ Evidence: sampled history reviewed; local hook acceptance and rejection tested.
 
 1. Check a proposed message with `node scripts/repo-tools/check-commit-message.ts <message-file>`.
 2. `pnpm repo:hooks:install` sets the local `core.hooksPath=.githooks`.
-   - This installs three hooks: `commit-msg` checks the message, `pre-commit` the staged files and `pre-push` the [local admission checks](../../docs/system/engineering-environment.md#what-runs-locally).
+   - This installs three hooks: `commit-msg` checks the message, `pre-commit` the staged files and `pre-push` the [quick checks](../../docs/system/engineering-environment.md#what-runs-locally).
    - `pnpm install` runs it too, except in CI. It replaces a custom hooks path.
    - Each clone installs its own hooks.
 3. **The hooks are local, not server-side enforcement.** `--no-verify` and direct GitHub API writes bypass them. A client that commits through an API must check the message's shape and truthfulness itself. Remote rejection would need a server rule or a required status check, and neither is configured.
