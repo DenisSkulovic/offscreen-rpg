@@ -290,3 +290,16 @@ test('LIB-53 a check of a replacement counts its removals against the limit of a
     { code: 'refused_edition', reason: 'too_many_changes' },
   ]);
 });
+
+test('LIB-53 a text given twice is no copy of a replaced document that stays at one of the paths', async () => {
+  const document = { ...kept, digest: calculateDigest('Fog.') };
+  const { checkReplacement } = setup({ live: new Map([['a.md', document]]) });
+
+  const judged = await checkReplacement([
+    { path: 'a.md', text: 'Fog.' },
+    { path: 'b.md', text: 'Fog.' },
+  ]);
+
+  expect(judged.problems).toStrictEqual([]);
+  expect(judged.editionProblems).toStrictEqual([]);
+});
