@@ -1,3 +1,4 @@
+import type { StorySummary } from '@offscreen/story-play/schemas';
 import { http, HttpResponse } from 'msw';
 import { vi } from 'vitest';
 import { server } from '../server';
@@ -10,7 +11,7 @@ export const id = (n: number) =>
 export const story = (
   n: number,
   title = `Story ${String(n)}`,
-  state: 'being_started' | 'opening_failed' | 'playable' = 'playable',
+  state: StorySummary['state'] = 'playable',
 ) => ({
   storyId: id(n),
   title,

@@ -1,3 +1,4 @@
+import type { StorySummary } from '@offscreen/story-play/schemas';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { id, story } from '../../test/fixtures/api';
@@ -44,36 +45,43 @@ describe('HomeEntry', () => {
     },
   );
 
-  // Not built, both: Home says Continue for a story in any state.
-  it.fails('STW-86 says that the only story is still being written', () => {
-    render(
-      <HomeEntry
-        stories={[story(1, 'Tides', 'being_started')]}
-        hasMore={false}
-      />,
-    );
-    expect(screen.getByRole('link')).toHaveAttribute(
-      'href',
-      `/stories/${id(1)}`,
-    );
-    expect(screen.getByRole('link')).not.toHaveAccessibleName(/Continue|Open/);
-    expect(document.body).toHaveTextContent(/being (written|started)/i);
-  });
+  function expectStanding(
+    state: StorySummary['state'],
+    words: string,
+    action: string,
+  ) {
+    render(<HomeEntry stories={[story(1, 'Tides', state)]} hasMore={false} />);
+    expect(screen.getByText(words)).toBeVisible();
+    const link = screen.getByRole('link');
+    expect(link).toHaveAccessibleName(action);
+    expect(link).toHaveAccessibleDescription(words);
+    expect(link).toHaveAttribute('href', `/stories/${id(1)}`);
+  }
 
-  it.fails('STW-86 says that the opening of the only story failed', () => {
-    render(
-      <HomeEntry
-        stories={[story(1, 'Tides', 'opening_failed')]}
-        hasMore={false}
-      />,
-    );
-    expect(screen.getByRole('link')).toHaveAttribute(
-      'href',
-      `/stories/${id(1)}`,
-    );
-    expect(screen.getByRole('link')).not.toHaveAccessibleName(/Continue|Open/);
-    expect(document.body).toHaveTextContent(/failed/i);
-  });
+  it.each([
+    [
+      'being_started',
+      'The first passage is being written.',
+      'See how it is going',
+    ],
+    [
+      'opening_failed',
+      'The first passage could not be written.',
+      'Try the opening again',
+    ],
+  ] as const)(
+    'STW-86 STW-120 says of the only story that is %s how it stands, and leads to it without Continue',
+    expectStanding,
+  );
+
+  it.each([
+    ['being_set_up', 'The setup is being written.', 'See how it is going'],
+    ['setup_failed', 'The setup could not be written.', 'See what happened'],
+    ['set_up', 'The setup is ready.', 'See the setup'],
+  ] as const)(
+    'STW-97 STW-120 says of the only story that is %s how it stands, and leads to it without Continue',
+    expectStanding,
+  );
 
   it('STW-53 shows a title in its own direction', () => {
     render(<HomeEntry stories={[story(1, 'Tides')]} hasMore={false} />);

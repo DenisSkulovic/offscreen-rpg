@@ -1,0 +1,23 @@
+import type { StorySummary } from '@offscreen/story-play/schemas';
+
+type State = StorySummary['state'];
+
+/** How a story stands, in the words of its page where the page has them (STW-120). */
+export const STATE_TEXT: Record<State, string> = {
+  being_set_up: 'The setup is being written.',
+  setup_failed: 'The setup could not be written.',
+  set_up: 'The setup is ready.',
+  being_started: 'The first passage is being written.',
+  opening_failed: 'The first passage could not be written.',
+  playable: 'Ready to play.',
+};
+
+/** The step Home offers into the only story; one that has not begun is not continued (STW-86, STW-97). */
+export const HOME_ACTION: Record<State, string> = {
+  being_set_up: 'See how it is going',
+  setup_failed: 'See what happened',
+  set_up: 'See the setup',
+  being_started: 'See how it is going',
+  opening_failed: 'Try the opening again',
+  playable: 'Continue',
+};
