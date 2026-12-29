@@ -35,14 +35,14 @@ Consumers: the `/control` pages of `apps/web`.
 
 ### Offers
 
-| Name                         | Kind      | Statements                                                                                                    |
-| ---------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
-| `AccountListScreen`          | screen    | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-63, ADW-81 to ADW-83                                      |
-| `AccountDetailScreen`        | screen    | ADW-5 to ADW-26, ADW-35, ADW-36, ADW-42, ADW-47 to ADW-65, ADW-67 to ADW-71, ADW-77 to ADW-80, ADW-83, ADW-84 |
-| `ControlShell`               | component | ADW-72                                                                                                        |
-| `ControlLoading`             | component | ADW-9, ADW-68                                                                                                 |
-| `ControlUnavailable`         | component | ADW-2                                                                                                         |
-| `loadAdminEntry`, `./server` | function  | ADW-1: whether Control may open, and what this operator may do                                                |
+| Name                         | Kind      | Statements                                                                                                      |
+| ---------------------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
+| `AccountListScreen`          | screen    | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-63, ADW-81 to ADW-83, ADW-86                                |
+| `AccountDetailScreen`        | screen    | ADW-5 to ADW-26, ADW-35, ADW-36, ADW-42, ADW-47 to ADW-65, ADW-67 to ADW-71, ADW-77 to ADW-81, ADW-83 to ADW-86 |
+| `ControlShell`               | component | ADW-72                                                                                                          |
+| `ControlLoading`             | component | ADW-9, ADW-68                                                                                                   |
+| `ControlUnavailable`         | component | ADW-2                                                                                                           |
+| `loadAdminEntry`, `./server` | function  | ADW-1: whether Control may open, and what this operator may do                                                  |
 
 ### Errors
 
@@ -110,7 +110,7 @@ Constrained by [reading spending](../../../docs/product/experience/operator-acco
 - **ADW-9** While something is read, the screen says so; if the read fails, it says that it could not be loaded and offers to try again.
   A figure that was not read is never shown as zero. (for ADW-P2)
 - **ADW-10** When a refresh of the figures fails, they stay, with the time at which they were read. (for ADW-P2)
-- **ADW-81** When a refresh of the platform's freeze fails, its state too stays with the time at which it was read. (not built) (for ADW-P2)
+- **ADW-81** When a refresh of a freeze fails, the account's or the platform's, its state too stays with the time at which it was read. (for ADW-P2)
 - **ADW-52** Every instant is shown in the operator's local date and time, to the minute ([DS-50](../design-system/REQUIREMENTS.md)), also the one at which an account's figures were observed.
   With a date alone, the figures of this morning would pass for those of now. (for ADW-P2)
 
@@ -143,6 +143,10 @@ Constrained by [freezing spending](../../../docs/product/experience/operator-acc
 - **ADW-63** An operator who may change allowances can freeze and unfreeze the account on its page.
   One who may freeze the platform sees its state, as ADW-35 shows it, on the list page and can change it there; for anybody else that state is not read there. (for ADW-P1, ADW-P7)
 - **ADW-64** One button opens an ordinary dialog, which says what the change does and asks for a reason as ADW-14 does, and for nothing more. (for ADW-P4, ADW-P7)
+- **ADW-85** The account page reads the account's and the platform's freeze by themselves, and shows them above the figures.
+  The account can be frozen and unfrozen while the figures are read or could not be.
+  "Refresh figures" reads the freeze again too.
+  Without it, nobody could stop an account whose figures fail. (for ADW-P7)
 - **ADW-77** The dialog names what it would freeze or unfreeze, and so does the button that confirms it: this account, by its reference and, where the page may show it, its name, or the whole platform.
   Without it, an operator could stop everybody's stories and mean those of one person. (for ADW-P4)
 - **ADW-65** The dialog of an unfreeze says which calls stay stopped: an account's, that none is allowed while the platform is frozen; the platform's, that accounts frozen themselves stay frozen. (for ADW-P4)
@@ -152,13 +156,16 @@ Constrained by [freezing spending](../../../docs/product/experience/operator-acc
 
 These hold for a change of a limit and for a freeze or unfreeze. Constrained by [acting](../../../docs/product/policies/operator-authority.md#acting) and Admin's [what became of a change](../../domain/admin/REQUIREMENTS.md#what-became-of-a-change).
 
-- **ADW-17** While what is to be changed is being read, or could not be read, no new change can be sent, and the screen says that one can be made once it is read again. (for ADW-P4)
+- **ADW-17** While what is to be changed is being read, or could not be read, no new change can be sent, and the screen says that one can be made once it is read again.
+  A freeze waits only for its own state, never for the figures. (for ADW-P4, ADW-P7)
 - **ADW-18** A new change carries a new command identity, the version just read of the limit or the freeze, and its target: the account, that the user has none yet, or the platform; for a limit also the mode.
   Without the version, it could undo what another operator did in the meantime. (for ADW-P4)
 - **ADW-19** What is said of a change names what it was to change: the mode, the account's freeze or the platform's.
   It is shown as saved only when Admin acknowledged it, as `applied` or `sameCommand`. (for ADW-P6)
 - **ADW-20** If Admin refuses a change with one of the codes for which [Errors](#errors) names this statement, the screen says that it is not saved and why, except as ADW-56 says.
   Its words do not claim that the figures have been read again. (for ADW-P6)
+- **ADW-86** What became of a change is shown as soon as its answer arrives, before anything is read again; a saved freeze says whether it froze or unfroze.
+  Without it, an operator who is stopping spending would wait for the reads, which may be what fails. (for ADW-P6)
 - **ADW-78** The screen says the same when Admin refuses a change as `forbidden`, because the operator may no longer enter Control. (not built) (for ADW-P6)
 - **ADW-56** If an unconfirmed change is sent again and refused as `unavailable`, `not_available` or `forbidden`, it stays not confirmed, with its retry. (not built)
   Admin's refusal speaks of one sending only (AD-15); the first may have been saved. (for ADW-P6)
@@ -274,7 +281,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** an operator may no longer enter Control and sends a change. Admin answers `forbidden`, which means that nothing was saved (AD-15), and the page says that nobody knows. Target: ADW-78. Decides: the tech lead, how. Waits: ADW-P6, ADW-78.
 - **Defect:** an account has spent, but its mode has no lifetime limit. The form then neither shows what a first one would leave nor asks for a confirmation, though such a limit [counts what was spent before](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit) and may leave the account unable to spend. The figures that Admin sends hold no total for such a mode. Target: ADW-79. Decides: the tech lead, how. Waits: ADW-P4, ADW-79.
 - **Defect:** an amount that is too large is refused with the words about decimal places. Target: ADW-80. Decides: the tech lead, the words. Waits: ADW-P4, ADW-80.
-- **Defect:** when the platform's freeze cannot be read again, the page says so and keeps the old state, but not from when it is; the product shows [what is delayed as delayed](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending). Target: ADW-81. Decides: the tech lead, how. Waits: ADW-P2, ADW-81.
 - **Defect:** while the second list reads another page, a screen reader hears nothing. Target: ADW-82. Decides: the tech lead, how. Waits: ADW-P8, ADW-82.
 - **Defect:** a page that is open goes on showing an account after the operator's right to it has ended, until it next asks the server. The target, that a right ends at once also for an open page, is [Admin's](../../domain/admin/REQUIREMENTS.md#defects-to-fix) (AD-34), which has to tell the page. Waits: ADW-P1, ADW-29.
 

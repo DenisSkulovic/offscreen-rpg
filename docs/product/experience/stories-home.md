@@ -19,6 +19,7 @@ Opening Storyhand should feel like returning to a story ([vision](../foundations
 ### My stories
 
 - My stories lists the participant's stories by title, with the Storyteller profile that writes each where it has a name, and an explicit **Open** for each.
+- A story's name is the first words of its Story Prompt. A participant who administers the story can change it in My stories at any time. A name they chose stays, also when the Story Prompt is changed before the story begins; a name equal to those first words, or `Untitled story`, counts as not chosen. `Untitled story` stands where no words are left to name a story. A story from before stories were named keeps it until it is renamed or its Story Prompt changes.
 - Drafts, stories that are being set up or wait for their first passage, stories still being started and playable stories are shown as distinct things:
 
 | State         | Meaning                                                                                                                                            |

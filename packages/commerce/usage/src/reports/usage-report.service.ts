@@ -22,6 +22,7 @@ import type { TotalRows } from './usage-report.rules.js';
 import { spendingInput } from './usage-report.schema.js';
 import type { SpendingInput } from './usage-report.schema.js';
 import type {
+  AccountFreeze,
   AccountSpending,
   AccountUsage,
   AttemptView,
@@ -138,6 +139,22 @@ export class UsageReportService {
     }));
   }
 
+  /** The user's account and its latest freeze change, with no figure (USG-220, USG-281). */
+  async findAccountFreeze(
+    db: Db,
+    { userId }: { readonly userId: string },
+  ): Promise<AccountFreeze> {
+    const account = await this.accounts.findByUser(db, userId);
+    if (account === undefined) {
+      return { kind: 'account_missing' };
+    }
+    return {
+      kind: 'account',
+      accountId: account.id,
+      freeze: await this.accounts.findLatestFreeze(db, account.id),
+    };
+  }
+
   /** The platform's latest freeze change, if any (USG-221). */
   async findPlatformFreeze(db: Db): Promise<FreezeState | undefined> {
     return await this.accounts.findLatestFreeze(db, null);
@@ -216,7 +233,6 @@ export class UsageReportService {
     return {
       kind: 'account',
       accountId: account.id,
-      freeze: await this.accounts.findLatestFreeze(db, account.id),
       mode,
       provisionalMicrousd: toProvisional(provisional, account.id, mode),
       limits,

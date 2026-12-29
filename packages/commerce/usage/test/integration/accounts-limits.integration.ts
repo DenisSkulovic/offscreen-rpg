@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, test } from 'vitest';
 import {
   createAccount,
+  findAccountFreeze,
   setFreeze,
   setLimit,
 } from '../fixtures/administration.js';
@@ -75,8 +76,10 @@ test('USG-2 USG-78 createAccount creates one account per user and never unfreeze
   await freeze(t, first.accountId);
   const again = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.deepEqual(again, first);
-  const { freeze: state } = await usageOf(t, first.accountId, 'live');
-  assert.partialDeepStrictEqual(state, { frozen: true });
+  assert.partialDeepStrictEqual(await findAccountFreeze(t.db, { userId }), {
+    accountId: first.accountId,
+    freeze: { frozen: true },
+  });
 });
 
 test('USG-70 a frozen account opens nothing in either mode, and another account still does', async () => {

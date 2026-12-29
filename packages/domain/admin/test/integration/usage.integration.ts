@@ -18,7 +18,7 @@ import type {
 import { createAdminServices } from '../../src/admin.module.js';
 import { UsageClient } from '../../src/usage/usage.client.js';
 import type { AdminAction, AdminGrant } from '../../src/schemas/index.js';
-import { openAllowanceLogin } from '../fixtures/allowance-login.js';
+import { openAllowanceLogin, openAs } from '../fixtures/allowance-login.js';
 
 const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const DESIGNATION = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
@@ -468,7 +468,7 @@ test('AD-14 AD-16 AD-43 AD-45 AD-47 freezing an account and the platform is reco
   assert.ok(state.ok);
   assert.equal(state.value.freeze?.frozen, true);
   assert.equal(state.value.freeze.operatorId, 'staff');
-  const read = await ops.readUsage(caller, player.targetUserId);
+  const read = await ops.readFreeze(caller, player.targetUserId);
   assert.ok(read.ok && read.value.status === 'account');
   assert.equal(read.value.accountFreeze?.frozen, true);
   assert.equal(read.value.platformFreeze?.reason, 'stop all');
@@ -719,4 +719,56 @@ test('AD-65 a change’s transaction is cut at its own limit, under the connecti
 
   assert.deepEqual(slow, { kind: 'refused', code: 'transaction_failed' });
   assert.deepEqual(next, { kind: 'committed', value: 'done' });
+});
+
+test('AD-30 AD-74 AD-75 with the two connections of the allowance login, pages opened at once are answered and a freeze waits for no figure', async () => {
+  const player = await newPlayer();
+  const { targetUserId } = player;
+  const pool = openAs(testDb, 'game_admin_allowance', {
+    DB_POOL_MAX: '2',
+    DB_CONNECT_TIMEOUT_MS: '2000',
+  });
+  try {
+    const ops = operations(
+      [...allOn(targetUserId), grant('platform.freeze.set', null)],
+      { usageDb: pool.db },
+    );
+    const caller = callerWith();
+    const loads = await Promise.all(
+      [1, 2, 3, 4, 5].flatMap(() => [
+        ops.readUsage(caller, targetUserId),
+        ops.readFreeze(caller, targetUserId),
+        ops.readPlatformFreeze(caller),
+      ]),
+    );
+    assert.deepEqual(
+      loads.filter((one) => !one.ok),
+      [],
+    );
+
+    // No figure can be read while this is held; no freeze needs the table.
+    const figures = await testDb.owner.transaction(async (tx) => {
+      await tx.execute(sql`lock table usage_meter in access exclusive mode`);
+      const reading = [1, 2, 3].map(() => ops.readUsage(caller, targetUserId));
+      await testDb.waitUntilBlocked();
+      const read = await ops.readFreeze(caller, targetUserId);
+      assert.equal(read.ok, true);
+      const frozen = await ops.setFreeze(caller, {
+        ...player,
+        commandId: randomUUID(),
+        frozen: true,
+        expectedVersion: null,
+        reason: 'local development',
+      });
+      assert.deepEqual(frozen, {
+        ok: true,
+        value: { status: 'applied', version: '1' },
+      });
+      // Wrapped, so that the transaction does not wait for the reads that wait for it.
+      return { reading };
+    });
+    await Promise.all(figures.reading);
+  } finally {
+    await pool.close();
+  }
 });

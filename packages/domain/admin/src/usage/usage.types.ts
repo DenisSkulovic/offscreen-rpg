@@ -5,6 +5,9 @@ import type { AdministrationServices } from '@offscreen/usage/administration';
 export type AccountUsageAnswer = Awaited<
   ReturnType<AdministrationServices['reports']['readAccountUsage']>
 >;
+export type AccountFreezeAnswer = Awaited<
+  ReturnType<AdministrationServices['reports']['findAccountFreeze']>
+>;
 export type AccountSpendingAnswer = Awaited<
   ReturnType<AdministrationServices['reports']['readAccountSpending']>
 >;

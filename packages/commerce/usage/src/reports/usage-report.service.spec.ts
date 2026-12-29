@@ -1,10 +1,14 @@
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import { expect, test } from 'vitest';
-import { makeLimitReads } from '../../test/fixtures/operation-statements.js';
 import {
-  CHANGED_AT,
+  makeLimitReads,
+  READ_LIMITS,
+} from '../../test/fixtures/operation-statements.js';
+import {
   listEffects,
+  CHANGED_AT,
+  FROZEN,
   makeFreezeRead,
   makeLatestFreezesRead,
   EMPTY_TOTALS,
@@ -32,13 +36,6 @@ import {
 import { UsageReportService } from './usage-report.service.js';
 
 const USER = { userId: 'user-1', mode: 'live' } as const;
-const FROZEN = {
-  frozen: true,
-  version: 7,
-  operatorId: 'operator',
-  reason: 'why',
-  changedAt: CHANGED_AT,
-};
 const NOTHING = {
   allowanceMicrousd: null,
   spentMicrousd: 0n,
@@ -138,7 +135,7 @@ test('USG-35 an operation that is not found is absent', async () => {
   expect(read).toBeUndefined();
 });
 
-test('USG-36 USG-212 USG-213 USG-214 USG-219 USG-220 an account is read as of one moment, with its own freeze, what is provisional in the asked mode, and its limits', async () => {
+test('USG-36 USG-212 USG-213 USG-214 USG-219 an account is read as of one moment, with what is provisional in the asked mode and its limits', async () => {
   const { usageReportService, db, start, effects } = setup([
     makeUserRead('found'),
     CLOCK_READ,
@@ -150,7 +147,6 @@ test('USG-36 USG-212 USG-213 USG-214 USG-219 USG-220 an account is read as of on
         { accountId: ACCOUNT, mode: 'scripted', microusd: '40' },
       ],
     ),
-    makeFreezeRead(ACCOUNT, { frozen: true }),
   ]);
 
   const usage = await usageReportService.readAccountUsage(db, {
@@ -158,45 +154,18 @@ test('USG-36 USG-212 USG-213 USG-214 USG-219 USG-220 an account is read as of on
     mode: 'scripted',
   });
 
-  const limit = {
-    accountId: ACCOUNT,
-    scope: { source: null, provider: null, item: null },
-    version: 1,
-    periodStart: null,
-    periodEnd: null,
-    heldMicrousd: 0n,
-    remainingMicrousd: 1000n,
-  };
   expect(usage).toStrictEqual({
     kind: 'account',
     accountId: ACCOUNT,
-    freeze: FROZEN,
     mode: 'scripted',
     provisionalMicrousd: 40n,
-    limits: [
-      {
-        ...limit,
-        window: 'lifetime',
-        durationMinutes: null,
-        limitMicrousd: 5000n,
-        countedMicrousd: 4000n,
-        settledMicrousd: 4000n,
-      },
-      {
-        ...limit,
-        window: 'elapsed',
-        durationMinutes: 60,
-        limitMicrousd: 1000n,
-        countedMicrousd: 0n,
-        settledMicrousd: 0n,
-      },
-    ],
+    limits: READ_LIMITS,
   });
   expect(start()).toBe(SNAPSHOT);
   expect(effects()).toStrictEqual([]);
 });
 
-test('USG-219 USG-220 an account without a freeze change shows none, nor an estimate still to be read of the other mode', async () => {
+test('USG-219 an account shows no estimate still to be read of the other mode', async () => {
   const { usageReportService, db } = setup([
     makeUserRead('found'),
     CLOCK_READ,
@@ -205,17 +174,38 @@ test('USG-219 USG-220 an account without a freeze change shows none, nor an esti
       [ACCOUNT],
       [{ accountId: ACCOUNT, mode: 'scripted', microusd: '6' }],
     ),
-    makeFreezeRead(ACCOUNT),
   ]);
 
   const usage = await usageReportService.readAccountUsage(db, USER);
 
-  expect(usage).toMatchObject({ freeze: undefined, provisionalMicrousd: 0n });
+  expect(usage).toMatchObject({ provisionalMicrousd: 0n });
 });
 
-test('USG-218 USG-224 a user without an account has neither usage nor spending, and nothing more is read', async () => {
+test.each([
+  { latest: 'a change', row: { frozen: true }, expected: FROZEN },
+  { latest: 'none', row: undefined, expected: undefined },
+])(
+  'USG-212 USG-220 the account’s freeze is read with its account and latest change, and no figure: $latest',
+  async ({ row, expected }) => {
+    const { usageReportService, db, effects } = setup([
+      makeUserRead('found'),
+      makeFreezeRead(ACCOUNT, row),
+    ]);
+
+    const freeze = await usageReportService.findAccountFreeze(db, USER);
+
+    expect(freeze).toStrictEqual({
+      kind: 'account',
+      accountId: ACCOUNT,
+      freeze: expected,
+    });
+    expect(effects()).toStrictEqual([]);
+  },
+);
+
+test('USG-218 USG-224 USG-281 a user without an account has no usage, spending or freeze, and nothing more is read', async () => {
   const { usageReportService, db } = setup([
-    { ...makeUserRead('none'), times: 2 },
+    { ...makeUserRead('none'), times: 3 },
   ]);
 
   const usage = await usageReportService.readAccountUsage(db, USER);
@@ -225,6 +215,9 @@ test('USG-218 USG-224 a user without an account has neither usage nor spending, 
     limit: 1,
   });
 
+  const freeze = await usageReportService.findAccountFreeze(db, USER);
+
+  expect(freeze).toStrictEqual({ kind: 'account_missing' });
   expect(usage).toStrictEqual({ kind: 'account_missing' });
   expect(spending).toStrictEqual({ kind: 'account_missing' });
 });
