@@ -51,6 +51,9 @@ const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {
   out_of_date: REFUSED,
   not_offered: REFUSED,
   not_retryable: REFUSED,
+  being_written: REFUSED,
+  decision_open: REFUSED,
+  setup_too_large: REFUSED,
 };
 
 /** Why the last start did not go; an unknown one is shown apart, as unresolved. */

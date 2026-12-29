@@ -114,6 +114,15 @@ export class LibraryService {
     return await this.readAtHandAfter(storyId, passage, [passage]);
   }
 
+  /** The same, inside the caller's transaction, which sees what it holds locked. */
+  async readAtHandWithin(
+    tx: Tx,
+    storyId: string,
+    passage: number,
+  ): Promise<AtHand[]> {
+    return await this.readAtHandIn(tx, storyId, passage, [passage]);
+  }
+
   /**
    * SP-351: the documents at hand after the passage, then those after the one before it, which its
    * writer had at hand; each at the passage's own Library edition.
@@ -127,30 +136,36 @@ export class LibraryService {
     passage: number,
     sources: readonly number[],
   ): Promise<AtHand[]> {
-    return await this.access.inSnapshot(async (tx) => {
-      const row = await this.records.findPassage(tx, storyId, passage);
-      const libraryId = await this.access.readLibraryId(tx, storyId);
-      if (row === undefined || libraryId === undefined) {
-        return [];
+    return await this.access.inSnapshot((tx) =>
+      this.readAtHandIn(tx, storyId, passage, sources),
+    );
+  }
+
+  private async readAtHandIn(
+    tx: Tx,
+    storyId: string,
+    passage: number,
+    sources: readonly number[],
+  ): Promise<AtHand[]> {
+    const row = await this.records.findPassage(tx, storyId, passage);
+    const libraryId = await this.access.readLibraryId(tx, storyId);
+    if (row === undefined || libraryId === undefined) {
+      return [];
+    }
+    const ref = { collectionId: libraryId, edition: row.libraryEdition ?? 0 };
+    const paths = new Set<string>();
+    for (const source of sources) {
+      const { atHand: named = [] } =
+        (await this.records.findPassage(tx, storyId, source)) ?? {};
+      for (const path of pathsSchema.parse(named).sort()) {
+        paths.add(path);
       }
-      const ref = {
-        collectionId: libraryId,
-        edition: row.libraryEdition ?? 0,
-      };
-      const paths = new Set<string>();
-      for (const source of sources) {
-        const { atHand: named = [] } =
-          (await this.records.findPassage(tx, storyId, source)) ?? {};
-        for (const path of pathsSchema.parse(named).sort()) {
-          paths.add(path);
-        }
-      }
-      const atHand: AtHand[] = [];
-      for (const path of paths) {
-        atHand.push(...(await this.readAtHandEntry(tx, ref, path)));
-      }
-      return atHand;
-    });
+    }
+    const atHand: AtHand[] = [];
+    for (const path of paths) {
+      atHand.push(...(await this.readAtHandEntry(tx, ref, path)));
+    }
+    return atHand;
   }
 
   /** None for a person who may not read the story, or a passage that is not there. */

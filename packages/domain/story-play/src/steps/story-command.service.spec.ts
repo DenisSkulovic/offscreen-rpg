@@ -55,11 +55,19 @@ function commandsOver(db: Db, launched: (entry: unknown) => void) {
     spending,
     config,
   );
-  return new StoryCommandService(spending, creation, pins, steps, {
-    launchAttempt: (storyId, attemptId) => {
+  const host = {
+    launchAttempt: (storyId: string, attemptId: string) => {
       launched([storyId, attemptId]);
       return Promise.resolve();
     },
+  };
+  /** No case here is about a story before it begins. */
+  const unasked = () => Promise.reject(new Error('no such command here'));
+  return new StoryCommandService(spending, creation, pins, steps, host, {
+    openAnother: unasked,
+    changePrompt: unasked,
+    keep: unasked,
+    openFirstPassage: unasked,
   });
 }
 
@@ -240,6 +248,12 @@ function commandsAround(
         assert.equal(statements.at(-1)?.text, 'commit');
         return note([storyId, attemptId], undefined);
       },
+    },
+    {
+      openAnother: () => assert.fail('no setup is asked for'),
+      changePrompt: () => assert.fail('no prompt is changed'),
+      keep: () => assert.fail('no setup is kept'),
+      openFirstPassage: () => assert.fail('no story begins'),
     },
   );
   return { commands, done, note };

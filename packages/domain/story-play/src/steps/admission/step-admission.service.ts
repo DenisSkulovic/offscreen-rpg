@@ -12,6 +12,7 @@ import type {
   Mode,
   Result,
   StepKind,
+  StepPolicy,
 } from '../../story/story-play.types.js';
 import type { TurnRecordService } from '@offscreen/agents/persistence';
 import {
@@ -39,8 +40,8 @@ export interface Opening extends StorySetting {
   readonly maximum: string;
 }
 
-/** The step a choice led to; it has a new attempt only when this call opened it. */
-export interface ContinuationStep {
+/** The step a command led to; it has a new attempt only when this call opened it. */
+export interface AdmittedStep {
   readonly stepId: string;
   readonly newAttemptId?: string;
 }
@@ -140,7 +141,33 @@ export class StepAdmissionService {
     return { stepId, attemptId };
   }
 
-  /** The step the story's start made. */
+  /** The story begins: its opening step after its setup, with the current revision (SP-368). */
+  async openAfterSetup(
+    funding: FundedTransaction,
+    actor: Actor,
+    { storyId, maximum }: Pick<Opening, 'storyId' | 'maximum'>,
+  ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
+    const { tx } = funding;
+    const kind = 'opening';
+    await this.access.lockForPlay(tx, actor, storyId);
+    const mode = await this.access.readMode(tx, storyId);
+    this.requireAdmissible({ kind, mode, maximum });
+
+    const configuration = await this.access.readConfiguration(tx, storyId);
+    const stepId = randomUUID();
+    await this.records.saveOpeningStep(tx, { stepId, storyId, configuration });
+
+    const attemptId = await this.admit(funding, actor, {
+      storyId,
+      stepId,
+      number: 1,
+      kind,
+      mode,
+    });
+    return { stepId, attemptId };
+  }
+
+  /** The step the story begins with. */
   async findOpeningStep(tx: Tx, storyId: string) {
     return await this.records.findOpeningStep(tx, storyId);
   }
@@ -158,7 +185,7 @@ export class StepAdmissionService {
     funding: FundedTransaction,
     actor: Actor,
     choice: ChooseInput,
-  ): Promise<ContinuationStep> {
+  ): Promise<AdmittedStep> {
     const { tx } = funding;
     const { storyId, passage } = choice;
     await this.access.lockForPlay(tx, actor, storyId);
@@ -218,6 +245,10 @@ export class StepAdmissionService {
     return { attemptId: newAttemptId, replayed: false };
   }
 
+  readPolicy(kind: StepKind, mode: Mode): StepPolicy {
+    return this.settings.policy[kind][mode];
+  }
+
   readMaximum(kind: StepKind, mode: Mode): string {
     return this.settings.policy[kind][mode].cap;
   }
@@ -244,7 +275,7 @@ export class StepAdmissionService {
     funding: FundedTransaction,
     actor: Actor,
     { storyId, passage, option, maximum }: ChooseInput,
-  ): Promise<ContinuationStep> {
+  ): Promise<AdmittedStep> {
     const { tx } = funding;
     const kind = 'continuation';
     const mode = await this.access.readMode(tx, storyId);

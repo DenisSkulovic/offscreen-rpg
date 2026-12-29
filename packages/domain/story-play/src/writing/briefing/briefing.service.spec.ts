@@ -104,14 +104,13 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
     },
     {
       inTransaction: (work) => db.transaction(work),
-      readConfigurationRevision: () => Promise.resolve(7),
-      readConfiguration: () => {
+      readConfiguration: (_tx, _storyId, revision) => {
         captured.count += 1;
         return Promise.resolve({
           storyId: 'story',
           configurationRevision: 7,
           libraryId: 'library',
-          direction: 'A lighthouse.',
+          direction: `A lighthouse, as of ${String(revision)}.`,
           storytellerPrompt:
             given.ownPrompt === false ? null : 'Narrate in verse.',
           profile: {
@@ -129,24 +128,14 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
   );
 }
 
-it('SP-52 a step stands on the configuration it was admitted on', async () => {
-  assert.equal(await serviceOver().matchesAdmitted(attempt), true);
+it('SP-52 SP-335 a step whose story got newer settings goes on, on those it was opened with', async () => {
+  const { userInput } = await serviceOver({ revision: 6 }).compose(attempt);
+  assert.match(userInput, /A lighthouse, as of 6\./);
 });
-
-it.fails(
-  'SP-335 a step whose story got newer settings goes on, on those it was opened with',
-  async () => {
-    assert.equal(
-      await serviceOver({ revision: 6 }).matchesAdmitted(attempt),
-      true,
-    );
-  },
-);
 
 it('SP-234 the captured configuration is read once, for the briefing alone', async () => {
   const captured = { count: 0 };
   const service = serviceOver({}, captured);
-  await service.matchesAdmitted(attempt);
   await service.readToolScope(attempt);
   assert.equal(captured.count, 0);
   await service.compose(attempt);

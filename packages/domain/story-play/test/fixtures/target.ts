@@ -23,6 +23,9 @@ export const STORY_PLAY_REFUSAL_CODES = [
   'writing_unavailable',
   'writing_paused',
   'not_retryable',
+  'being_written',
+  'decision_open',
+  'setup_too_large',
 ] as const;
 export type RefusalCode = (typeof STORY_PLAY_REFUSAL_CODES)[number];
 
@@ -182,6 +185,38 @@ export interface StoryPlay {
       readonly storyId: string;
       readonly passage: number;
       readonly option: number;
+      readonly maximum: Microusd;
+    },
+  ): Promise<Result<{ readonly stepId: string; readonly replayed: boolean }>>;
+  requestSetup(
+    actor: Actor,
+    input: {
+      readonly storyId: string;
+      readonly stepId: string;
+      readonly maximum: Microusd;
+    },
+  ): Promise<Result<{ readonly stepId: string; readonly replayed: boolean }>>;
+  changePrompt(
+    actor: Actor,
+    input: {
+      readonly storyId: string;
+      readonly revision: number;
+      readonly prompt: string;
+    },
+  ): Promise<Result<{ readonly revision: number }>>;
+  keepSetup(
+    actor: Actor,
+    input: {
+      readonly storyId: string;
+      readonly setup: number;
+      readonly revision: number;
+    },
+  ): Promise<Result<{ readonly setup: number }>>;
+  beginStory(
+    actor: Actor,
+    input: {
+      readonly storyId: string;
+      readonly setup: number;
       readonly maximum: Microusd;
     },
   ): Promise<Result<{ readonly stepId: string; readonly replayed: boolean }>>;
@@ -453,7 +488,16 @@ interface PreviewIntake {
 
 /** The services the root entry's create function returns, in the types the cases are written in. */
 export interface Built {
-  readonly commands: Pick<StoryPlay, 'start' | 'choose' | 'retry'>;
+  readonly commands: Pick<
+    StoryPlay,
+    | 'start'
+    | 'choose'
+    | 'retry'
+    | 'requestSetup'
+    | 'changePrompt'
+    | 'keepSetup'
+    | 'beginStory'
+  >;
   readonly reading: Pick<
     StoryPlay,
     'readStart' | 'readStory' | 'listStories' | 'listPassages' | 'readPassage'
@@ -490,6 +534,12 @@ export function asStoryPlay(built: Built): StoryPlay {
     start: (actor, input) => commands.start(toActor(actor), input),
     choose: (actor, input) => commands.choose(toActor(actor), input),
     retry: (actor, input) => commands.retry(toActor(actor), input),
+    requestSetup: (actor, input) =>
+      commands.requestSetup(toActor(actor), input),
+    changePrompt: (actor, input) =>
+      commands.changePrompt(toActor(actor), input),
+    keepSetup: (actor, input) => commands.keepSetup(toActor(actor), input),
+    beginStory: (actor, input) => commands.beginStory(toActor(actor), input),
     readStart: (actor, key) => reading.readStart(toActor(actor), key),
     readStartOffer: (_actor, mode) =>
       Promise.resolve(reading.readStartOffer(mode)),

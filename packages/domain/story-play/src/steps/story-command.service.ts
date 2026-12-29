@@ -2,8 +2,13 @@ import type { Tx } from '@offscreen/db';
 import { StoryCreationRefused, type StoryServices } from '@offscreen/stories';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import type { ProfilePin, ProfilePinService } from '@offscreen/storyteller';
+import type { StorySetupService } from '../setup/story-setup.service.js';
 import {
+  beginStoryInputSchema,
+  changePromptInputSchema,
   chooseInputSchema,
+  keepSetupInputSchema,
+  requestSetupInputSchema,
   retryInputSchema,
   startInputSchema,
   type StartInput,
@@ -16,6 +21,7 @@ import type { StoryHostClient } from '../story/story-host.client.js';
 import { Refused } from '../story/story-play.errors.js';
 import type { Actor, Refusal, Result } from '../story/story-play.types.js';
 import type {
+  AdmittedStep,
   NextAttempt,
   StepAdmissionService,
 } from './admission/step-admission.service.js';
@@ -29,6 +35,13 @@ export interface StartedStory {
   readonly storyId: string;
   readonly stepId: string | null;
   /** True when this start was made before and the story it made then is the answer. */
+  readonly replayed: boolean;
+}
+
+/** The step that a command before the story begins led to. */
+export interface RequestedStep {
+  readonly stepId: string;
+  /** True when this command was made before and the step it opened then is the answer. */
   readonly replayed: boolean;
 }
 
@@ -50,8 +63,8 @@ interface CreatedStory {
 }
 
 /**
- * A participant's paid commands: each parses, saves in one finance transaction and then sends the
- * Storyteller to write.
+ * A participant's commands: each parses, saves in one finance transaction and, if it opened a
+ * step, sends the Storyteller to write.
  */
 export class StoryCommandService {
   constructor(
@@ -66,6 +79,10 @@ export class StoryCommandService {
       'openFirst' | 'findEarlierStart' | 'continueFrom' | 'retry'
     >,
     private readonly host: Pick<StoryHostClient, 'launchAttempt'>,
+    private readonly setup: Pick<
+      StorySetupService,
+      'openAnother' | 'changePrompt' | 'keep' | 'openFirstPassage'
+    >,
   ) {}
 
   /** The story and its first step are saved together, in one transaction, or not at all (SP-15). */
@@ -104,18 +121,71 @@ export class StoryCommandService {
     }
     const choice = parsed.data;
 
-    const step = await this.spending.inTransaction(
-      async (funding) => await this.steps.continueFrom(funding, actor, choice),
+    return await this.openStep(choice.storyId, (funding) =>
+      this.steps.continueFrom(funding, actor, choice),
     );
-    if ('refused' in step) {
-      return step;
+  }
+
+  /** Another setup before the story begins (SP-364). */
+  async requestSetup(
+    actor: Actor,
+    request: unknown,
+  ): Promise<Result<RequestedStep>> {
+    const parsed = requestSetupInputSchema.safeParse(request);
+    if (!parsed.success) {
+      return { refused: 'invalid_request' };
+    }
+    const command = parsed.data;
+
+    return await this.openStep(command.storyId, (funding) =>
+      this.setup.openAnother(funding, actor, command),
+    );
+  }
+
+  /** Another Story Prompt before the story begins; it starts and costs nothing (SP-365). */
+  async changePrompt(
+    actor: Actor,
+    request: unknown,
+  ): Promise<Result<{ readonly revision: number }>> {
+    const parsed = changePromptInputSchema.safeParse(request);
+    if (!parsed.success) {
+      return { refused: 'invalid_request' };
     }
 
-    const { stepId, newAttemptId } = step;
-    if (newAttemptId !== undefined) {
-      await this.host.launchAttempt(choice.storyId, newAttemptId);
+    return await this.spending.inTransaction(
+      async ({ tx }) => await this.setup.changePrompt(tx, actor, parsed.data),
+    );
+  }
+
+  /** The current setup stands for the changed Story Prompt (SP-367). */
+  async keepSetup(
+    actor: Actor,
+    request: unknown,
+  ): Promise<Result<{ readonly setup: number }>> {
+    const parsed = keepSetupInputSchema.safeParse(request);
+    if (!parsed.success) {
+      return { refused: 'invalid_request' };
     }
-    return { stepId, replayed: newAttemptId === undefined };
+
+    return await this.spending.inTransaction(
+      async ({ tx }) => await this.setup.keep(tx, actor, parsed.data),
+    );
+  }
+
+  /** The first passage: the story begins (SP-368). */
+  async beginStory(
+    actor: Actor,
+    request: unknown,
+  ): Promise<Result<RequestedStep>> {
+    const parsed = beginStoryInputSchema.safeParse(request);
+    if (!parsed.success) {
+      return { refused: 'invalid_request' };
+    }
+    const command = parsed.data;
+
+    return await this.openStep(command.storyId, (funding) =>
+      this.setup.openFirstPassage(funding, actor, command),
+    );
   }
 
   async retry(actor: Actor, request: unknown): Promise<Result<NextAttempt>> {
@@ -136,6 +206,23 @@ export class StoryCommandService {
       await this.host.launchAttempt(failed.storyId, next.attemptId);
     }
     return next;
+  }
+
+  /** Saves the step a command leads to, and launches its attempt only if this call opened it. */
+  private async openStep(
+    storyId: string,
+    open: (funding: FundedTransaction) => Promise<AdmittedStep>,
+  ): Promise<Result<RequestedStep>> {
+    const step = await this.spending.inTransaction(open);
+    if ('refused' in step) {
+      return step;
+    }
+
+    const { stepId, newAttemptId } = step;
+    if (newAttemptId !== undefined) {
+      await this.host.launchAttempt(storyId, newAttemptId);
+    }
+    return { stepId, replayed: newAttemptId === undefined };
   }
 
   /** A profile the participant named must exist before anything is created (SP-12). */
