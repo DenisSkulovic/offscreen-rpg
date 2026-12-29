@@ -117,22 +117,23 @@ Constrained by [the setup is ready](../../../docs/product/experience/story-creat
   Without it, a person would press what the server refuses. (for SPW-P3)
 - **SPW-91** Wherever another setup is possible, the page offers **Write a new setup**, and beside it stands that it uses the allowance and takes the place of a present one.
   Where a failed setup can no longer be retried because the Story Prompt has changed, the page says so. (for SPW-P3, SPW-P5)
-- **SPW-92** While a decision is open, the page says that the Story Prompt has changed since the setup was written, and offers **Keep this setup**, **Write a new setup** and **Undo my change**, which saves the earlier text again. (not built) (for SPW-P3)
-- **SPW-93** A command of this section that has to wait cannot be pressed, stays reachable by keyboard, and names its reason beside it and to a screen reader: an open decision, a setup being written, or a change that is not saved. (not built) (for SPW-P3, SPW-P9)
+- **SPW-92** While a decision is open, the page says that the Story Prompt has changed since the setup was written, and offers **Keep this setup**, **Write a new setup** and **Undo my change**, which saves the earlier text again. (for SPW-P3)
+- **SPW-93** A command of this section that has to wait cannot be pressed, stays reachable by keyboard, and names its reason beside it and to a screen reader: an open decision, a setup being written, a change being sent, a Story Prompt that is not read up to date, or a change that is not saved. (for SPW-P3, SPW-P9)
 - **SPW-94** While another setup is being written, or after it failed, the page says so and that the present one stays, whose documents can still be read. (for SPW-P3, SPW-P4)
 - **SPW-89** Whoever may play sees the Story Prompt in full and can change it, within the bounds of a start and with the same words for a blank or a too long one.
-  It is sent only when they save it, and the page says that saving starts nothing. (not built) (for SPW-P3, SPW-P6)
-- **SPW-98** While the field differs from the saved Story Prompt, every other command of this section waits, and the page offers to save the change or to discard it. (not built)
+  It is sent only when they save it, and the page says that saving starts nothing. (for SPW-P3, SPW-P6)
+- **SPW-98** While the field differs from the saved Story Prompt, every other command of this section waits, and the page offers to save the change or to discard it.
   Without it, the story could begin, for good, from a text that its participant has just replaced. (for SPW-P3, SPW-P6)
 - **SPW-90** A changed text that is not saved stays in its field through every new read, refusal and failure, and leaving the page, reloading included, asks first.
-  It is kept in memory only, never in the browser's storage. (not built) (for SPW-P2, SPW-P10)
+  It is kept in memory only, never in the browser's storage. (for SPW-P2, SPW-P10)
 - **SPW-99** Saving names the revision that the change was begun from.
-  When the Story Prompt was changed elsewhere meanwhile, nothing is overwritten: the page says so and shows the saved text beside the one in the field. (not built) (for SPW-P2, SPW-P3)
-- **SPW-100** After an unknown answer to a saved change or a kept setup, the page reads the story again and the control can be pressed again; no record is made of either, because a repeat changes nothing (SP-369). (not built) (for SPW-P2, SPW-P3)
+  When the Story Prompt was changed elsewhere meanwhile, nothing is overwritten: the page says so and shows the saved text beside the one in the field.
+  Once it is shown, the participant can save their own text over it, which names the revision shown, or discard theirs. (for SPW-P2, SPW-P3)
+- **SPW-100** After an unknown answer to a saved change or a kept setup, the page reads the story again and the control can be pressed again; no record is made of either, because a repeat changes nothing (SP-369). (for SPW-P2, SPW-P3)
 - **SPW-95** Another setup and the first passage go out once, with the maximum that the view gave, and are recorded and followed up as a choice is (SPW-5 to SPW-13, SPW-59).
   The record names the setup step or the setup; a view that names a later step or setup, or a begun story, settles it. (for SPW-P2, SPW-P5)
 - **SPW-96** A refusal of a command of this section says what is so, that nothing was started, and what helps; the story is read again.
-  For a setup too large to be kept, a shorter text or a new setup helps. (not built) (for SPW-P3)
+  For a setup too large to be kept, a shorter text or a new setup helps. (for SPW-P3)
 - **SPW-101** What SPW-25, SPW-26, SPW-48 and SPW-65 say of a passage being written holds for a setup being written.
   Without it, a finished setup could stay unseen. (for SPW-P4)
 - **SPW-102** A screen reader is told once when a setup is ready, when it failed, and when a decision opens or closes; when a pressed control goes away, the focus goes to what took its place. (for SPW-P9)
@@ -336,6 +337,7 @@ Here a page above this set says one thing and the build does another. The target
 
 - **Defect:** when a person was refused a story and may read it again, its journal and its past passages stay "not available" in that tab until the story's own page is opened or the page is loaded anew, although the server already answers them. Only a read of the story itself ends the refusal. Target: a successful read of the journal or of a passage ends it too. Decides: the tech lead, how. Waits: SPW-P10, SPW-82.
 - **Defect:** the keyboard focus is lost with the chosen option when the next passage comes, with the retry and "Send it again" when they are accepted, and with the control for an illustration. "Try again" of a failed read does the same, which is the [design system's](../design-system/REQUIREMENTS.md#defects-to-fix) defect (DS-64). Decides: the tech lead, how. Waits: SPW-P9, SPW-78.
+- **Defect:** the browser's Back button leaves a changed Story Prompt that is not saved without asking, because the application's router does not let a page hold it back. Closing, reloading and every link of the page ask. Decides: the tech lead, how. Waits: SPW-90.
 - **Defect:** the journal keeps its place only on the way back from a past passage, and only while the browser still holds the list, which is five minutes. Its link on the story's own page always leads to the top. The [product](../../../docs/product/experience/journal-and-return.md#the-journal) wants the place kept between the two. Decides: the tech lead, how. Waits: SPW-P7, SPW-66.
 - **Defect:** the journal shows the first 160 characters of a passage without saying that they are a [preview](../../../docs/product/experience/journal-and-return.md#the-journal), and Story Play cuts them without a sign, also inside a word. Decides: the tech lead, how. Waits: SPW-P7, SPW-67.
 - **Defect:** an illustration would still be shown with [art turned off](../../../docs/product/experience/settings.md#personal-settings), because it is not marked as the design system asks. Nobody can turn art off yet. Decides: the tech lead, together with the display settings ([AN-54](../../platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out)). Waits: SPW-P8, SPW-76.

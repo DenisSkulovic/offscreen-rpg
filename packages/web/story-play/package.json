@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@offscreen/design-system": "workspace:*",
+    "@offscreen/stories": "workspace:*",
     "@offscreen/story-play": "workspace:*",
     "@offscreen/web-http": "workspace:*",
     "@tanstack/react-query": "catalog:",

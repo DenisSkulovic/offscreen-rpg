@@ -1,6 +1,6 @@
 'use client';
 
-import { TextLink } from '@offscreen/design-system';
+import { askBeforeLeaving, TextLink } from '@offscreen/design-system';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { archiveAvailableOptions } from '../queries';
@@ -29,6 +29,7 @@ export function ArchiveLink({
         render={
           <Link
             href={`/stories/${storyId}/archive${label ? `?passage=${String(passage)}` : ''}`}
+            onNavigate={askBeforeLeaving}
           />
         }
       >

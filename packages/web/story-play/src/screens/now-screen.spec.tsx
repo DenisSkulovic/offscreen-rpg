@@ -1,5 +1,9 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
-import type { Passage, StoryView } from '@offscreen/story-play/schemas';
+import type {
+  Passage,
+  StoryPrompts,
+  StoryView,
+} from '@offscreen/story-play/schemas';
 import {
   type DehydratedState,
   HydrationBoundary,
@@ -17,6 +21,11 @@ import {
   stubEventSource,
 } from '../../test/fixtures/event-source';
 import { isAfter, pageTitle } from '../../test/fixtures/page';
+import {
+  navigate,
+  onLeaveQuestion,
+  WithRouter,
+} from '../../test/fixtures/router';
 import { renderWithQuery } from '../../test/fixtures/render';
 import {
   accepted,
@@ -771,27 +780,6 @@ describe('Now: illustrations', () => {
   });
 });
 
-it.todo('SPW-92 an open decision offers to keep, to write anew and to undo');
-it.todo(
-  'SPW-93 a command that has to wait cannot be pressed, stays reachable and names its reason',
-);
-it.todo(
-  'SPW-89 who may play changes the Story Prompt within the bounds of a start, and it is sent only when saved',
-);
-it.todo('SPW-98 with a change that is not saved every other command waits');
-it.todo(
-  'SPW-90 a change that is not saved stays through reads and failures, and leaving asks first',
-);
-it.todo(
-  'SPW-99 a Story Prompt that was changed elsewhere is not overwritten, and both texts are shown',
-);
-it.todo(
-  'SPW-100 a save or a kept setup without an answer can be sent again and leaves no record',
-);
-it.todo(
-  'SPW-96 each refusal before the story begins says what is so and what helps',
-);
-
 const maxima = { setup: '7000', opening: '9000' } as const;
 const another = { stepId: uuid(2), maximum: maxima.setup };
 const begin = { setup: 1, maximum: maxima.opening };
@@ -836,9 +824,22 @@ const setupRegion = () => screen.findByRole('region', { name: 'Setup' });
 const firstPassage = () => option('Write the first passage');
 const button = (name: string) => screen.queryByRole('button', { name });
 
-function serveSetup(read: () => StoryView) {
+const PROMPT = 'A lamp by the sea.';
+const FIRST_PROMPTS: StoryPrompts = {
+  current: { revision: 1, prompt: PROMPT },
+};
+
+/** The Story Prompts that the story of the case answers; 404 where the reader may not play. */
+let prompts: () => StoryPrompts | Response;
+
+function serveSetup(read: () => StoryView | Response) {
+  prompts = () => FIRST_PROMPTS;
   server.use(
     http.get(`${API}/passages/0/library`, () => HttpResponse.json({})),
+    http.get(`${API}/prompts`, () => {
+      const answer = prompts();
+      return answer instanceof Response ? answer : HttpResponse.json(answer);
+    }),
   );
   return serve(read);
 }
@@ -1057,7 +1058,7 @@ describe('Now: before the story begins', () => {
     ['being_written', 'A setup is being written, so nothing was started.'],
     [
       'decision_open',
-      'The Story Prompt has changed since the setup was written, so nothing was started. Write a new setup first.',
+      'The Story Prompt has changed since the setup was written, so nothing was started. Keep this setup, write a new one or undo your change.',
     ],
     [
       'maximum_changed',
@@ -1102,6 +1103,603 @@ describe('Now: before the story begins', () => {
         expect(button('Try this step again')).not.toBeInTheDocument();
       });
       expect(announcedFailure()?.firstElementChild).toBe(told);
+    },
+  );
+});
+
+const KEEP = 'setups/1/keep';
+const PROMPT_PATH = 'prompt';
+const MINE = 'A lamp by the sea, and a boat.';
+const THEIRS = 'A tower in the hills.';
+const HELD = 'Save or discard your change first.';
+
+const promptField = () =>
+  screen.findByRole('textbox', { name: 'Story Prompt' });
+const fieldNow = () => screen.getByRole('textbox', { name: 'Story Prompt' });
+
+async function change(text: string) {
+  await userEvent.clear(await promptField());
+  await userEvent.paste(text);
+}
+
+const saved = () => HttpResponse.json({ revision: 2 });
+const kept = () => HttpResponse.json({ setup: 1 });
+
+/** The view while the changed prompt leaves a decision open. */
+const open = () =>
+  unbegun({
+    decisionOpen: true,
+    commands: {
+      requestSetup: another,
+      changePrompt: { revision: 2 },
+      keepSetup: { setup: 1, revision: 2 },
+    },
+  });
+const openPrompts: StoryPrompts = {
+  current: { revision: 2, prompt: MINE },
+  earlier: { revision: 1, prompt: PROMPT },
+};
+const ready = () =>
+  unbegun({
+    commands: {
+      requestSetup: another,
+      changePrompt: { revision: 1 },
+      beginStory: begin,
+    },
+  });
+
+function leave() {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+function reread() {
+  openStream().send({ storyId: STORY });
+}
+
+describe('Now: the Story Prompt before the story begins', () => {
+  it('SPW-89 who may play sees the prompt and it is sent only when saved, with its revision', async () => {
+    serveSetup(ready);
+    const sent = servePost(PROMPT_PATH, saved);
+    renderNow();
+    expect(await promptField()).toHaveValue(PROMPT);
+    expect(button('Save change')).not.toBeInTheDocument();
+    await change(MINE);
+    expect(option('Save change')).toHaveAccessibleDescription(
+      'Saving starts nothing.',
+    );
+    expect(sent).toHaveLength(0);
+    await press('Save change');
+    await waitFor(() => {
+      expect(sent.map(({ body }) => body)).toEqual([
+        { revision: 1, prompt: MINE },
+      ]);
+    });
+  });
+
+  it.each([
+    ['  ', 'Write what your story is about, then begin.'],
+    ['a'.repeat(24_001), 'This is too long to begin.'],
+  ])(
+    'SPW-89 a text that no story can begin from is not sent and the field says why',
+    async (text, words) => {
+      serveSetup(ready);
+      const sent = servePost(PROMPT_PATH, saved);
+      renderNow();
+      await change(text);
+      await press('Save change');
+      expect(fieldNow()).toHaveAccessibleDescription(
+        expect.stringContaining(words),
+      );
+      expect(fieldNow()).toBeInvalid();
+      expect(fieldNow()).toHaveFocus();
+      expect(sent).toHaveLength(0);
+    },
+  );
+
+  it('SPW-89 SPW-97 who may only read is shown no prompt', async () => {
+    serveSetup(() => unbegun({ commands: {} }));
+    prompts = () => problem(404, 'not_found');
+    renderNow();
+    await setupRegion();
+    await within(await setupRegion()).findByRole('link', {
+      name: 'Read the setup',
+    });
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('SPW-98 SPW-93 with a change that is not saved every other command waits, until it is discarded', async () => {
+    serveSetup(() => ({
+      ...failedSetup(retry, 1),
+      setup: ready().setup,
+    }));
+    const begun = servePost(BEGIN, accepted);
+    renderNow();
+    await change(MINE);
+    for (const name of [
+      'Try this step again',
+      'Write the first passage',
+      'Write a new setup',
+    ]) {
+      expect(option(name)).toHaveAttribute('aria-disabled', 'true');
+      expect(option(name)).toHaveAccessibleDescription(
+        expect.stringContaining(HELD),
+      );
+    }
+    await userEvent.click(firstPassage());
+    expect(begun).toHaveLength(0);
+    await userEvent.click(option('Discard my change'));
+    expect(fieldNow()).toHaveValue(PROMPT);
+    expect(fieldNow()).toHaveFocus();
+    expect(firstPassage()).toBeEnabled();
+    expect(button('Save change')).not.toBeInTheDocument();
+  });
+
+  it('SPW-98 an unconfirmed command is not sent again over a change that is not saved', async () => {
+    window.sessionStorage.setItem(
+      RECORD,
+      JSON.stringify({
+        storyId: STORY,
+        command: { kind: 'begin', setup: 1, maximum: '9000' },
+      }),
+    );
+    serveSetup(ready);
+    const sent = servePost(BEGIN, accepted);
+    renderNow();
+    await change(MINE);
+    const again = option('Send it again');
+    expect(again).toHaveAttribute('aria-disabled', 'true');
+    expect(again).toHaveAccessibleDescription(HELD);
+    await userEvent.click(again);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('SPW-92 SPW-102 after a saved change the page offers to keep, write anew or undo, and the first passage waits', async () => {
+    let read = ready();
+    serveSetup(() => read);
+    const sent = servePost(PROMPT_PATH, () => {
+      read = open();
+      prompts = () => openPrompts;
+      return saved();
+    });
+    renderNow();
+    await change(MINE);
+    await press('Save change');
+    await screen.findByRole('button', { name: 'Keep this setup' });
+    expect(option('Write a new setup')).toBeEnabled();
+    expect(option('Undo my change')).toBeEnabled();
+    expect(button('Save change')).not.toBeInTheDocument();
+    expect(firstPassage()).toHaveAccessibleDescription(
+      'The Story Prompt has changed since the setup was written.',
+    );
+    expect(fieldNow()).toHaveValue(MINE);
+    expect(announced()).toHaveTextContent(
+      'The Story Prompt has changed since the setup was written.',
+    );
+    expect(screen.queryByText('Your change is saved.')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveFocus();
+    expect(stored()).toBeNull();
+    expect(leave()).toBe(false);
+    expect(sent).toHaveLength(1);
+  });
+
+  it.each([
+    ['Keep this setup', KEEP, { revision: 2 }, MINE],
+    ['Undo my change', PROMPT_PATH, { revision: 2, prompt: PROMPT }, PROMPT],
+  ])(
+    'SPW-92 SPW-102 %s closes the decision, is told once and keeps the focus on the page',
+    async (name, path, body, text) => {
+      let read = open();
+      serveSetup(() => read);
+      prompts = () => openPrompts;
+      const sent = servePost(path, () => {
+        read = ready();
+        prompts = () => ({
+          current: { revision: path === KEEP ? 2 : 3, prompt: text },
+        });
+        return path === KEEP ? kept() : HttpResponse.json({ revision: 3 });
+      });
+      renderNow();
+      await press(name);
+      await waitFor(() => {
+        expect(button(name)).not.toBeInTheDocument();
+      });
+      expect(sent.map((call) => call.body)).toEqual([body]);
+      expect(fieldNow()).toHaveValue(text);
+      expect(announced()).toHaveTextContent('The setup is ready.');
+      expect(
+        screen.queryByText('Your change is saved.'),
+      ).not.toBeInTheDocument();
+      expect(document.body).not.toHaveFocus();
+      expect(stored()).toBeNull();
+    },
+  );
+
+  it('SPW-102 a save that changes no decision is told', async () => {
+    let read = failedSetup(undefined);
+    read = {
+      ...read,
+      setup: {
+        current: null,
+        decisionOpen: false,
+        commands: { requestSetup: another, changePrompt: { revision: 1 } },
+      },
+    };
+    serveSetup(() => read);
+    servePost(PROMPT_PATH, () => {
+      prompts = () => ({ current: { revision: 2, prompt: MINE } });
+      return saved();
+    });
+    renderNow();
+    await change(MINE);
+    await press('Save change');
+    expect(await screen.findByText('Your change is saved.')).toHaveAttribute(
+      'role',
+      'status',
+    );
+  });
+
+  it('SPW-93 while a setup is being written a change can be typed, and saving it waits with the reason', async () => {
+    serveSetup(() => settingUp(null));
+    const sent = servePost(PROMPT_PATH, saved);
+    renderNow();
+    await change(MINE);
+    const save = option('Save change');
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).toHaveAccessibleDescription(
+      expect.stringContaining('A setup is being written.'),
+    );
+    await userEvent.click(save);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('SPW-90 a change that is not saved stays through reads and failures, and leaving asks first', async () => {
+    let read: StoryView | Response = ready();
+    serveSetup(() => read);
+    servePost(PROMPT_PATH, () => problem(409, 'being_written'));
+    renderWithQuery(
+      <WithRouter>
+        <NowScreen storyId={STORY} ownerTag={OWNER} />
+      </WithRouter>,
+    );
+    await promptField();
+    expect(leave()).toBe(false);
+    await change(MINE);
+    expect(leave()).toBe(true);
+    await press('Save change');
+    await said();
+    expect(fieldNow()).toHaveValue(MINE);
+    await streamOpens();
+    prompts = () => problem(500, 'internal_error');
+    read = problem(500, 'internal_error');
+    reread();
+    await screen.findByText('The story could not be refreshed.');
+    expect(fieldNow()).toHaveValue(MINE);
+    const question = onLeaveQuestion(false);
+    await userEvent.click(screen.getByRole('link', { name: 'Journal' }));
+    expect(question).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('link', { name: 'Read the setup' }));
+    expect(question).toHaveBeenCalledTimes(2);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('SPW-90 what is typed while a save is under way stays, and that save cannot be discarded or sent twice', async () => {
+    serveSetup(ready);
+    const answer = held(() => {
+      prompts = () => ({ current: { revision: 2, prompt: MINE } });
+      return saved();
+    });
+    const sent = servePost(PROMPT_PATH, answer.respond);
+    renderNow();
+    await change(MINE);
+    await press('Save change');
+    await userEvent.type(fieldNow(), '!');
+    expect(option('Discard my change')).toBeDisabled();
+    await userEvent.click(option('Save change'));
+    answer.release();
+    await waitFor(() => {
+      expect(option('Discard my change')).toBeEnabled();
+    });
+    expect(sent).toHaveLength(1);
+    expect(fieldNow()).toHaveValue(`${MINE}!`);
+  });
+
+  it('SPW-63 SPW-93 a prompt that could not be read again is told, and every command waits for it', async () => {
+    let read = ready();
+    serveSetup(() => read);
+    const begun = servePost(BEGIN, accepted);
+    renderNow();
+    await promptField();
+    await streamOpens();
+    read = unbegun({
+      commands: {
+        requestSetup: another,
+        changePrompt: { revision: 2 },
+        beginStory: begin,
+      },
+    });
+    prompts = () => problem(500, 'internal_error');
+    reread();
+    await screen.findByText('The Story Prompt could not be refreshed.');
+    for (const name of ['Write the first passage', 'Write a new setup']) {
+      expect(option(name)).toHaveAccessibleDescription(
+        expect.stringContaining('The Story Prompt is not up to date yet.'),
+      );
+    }
+    await userEvent.click(firstPassage());
+    expect(begun).toHaveLength(0);
+    prompts = () => ({ current: { revision: 2, prompt: THEIRS } });
+    await press('Try again');
+    await waitFor(() => {
+      expect(firstPassage()).toBeEnabled();
+    });
+    expect(fieldNow()).toHaveValue(THEIRS);
+  });
+
+  it('SPW-99 SPW-100 a save without an answer that a later read shows done is forgotten, with its doubt', async () => {
+    let read = ready();
+    serveSetup(() => read);
+    servePost(PROMPT_PATH, () => {
+      prompts = () => problem(500, 'internal_error');
+      return HttpResponse.error();
+    });
+    renderNow();
+    await change(MINE);
+    await streamOpens();
+    await press('Save change');
+    await screen.findByText(/not yet known whether your change was saved/);
+    const at = (revision: number, prompt: string) => {
+      read = unbegun({
+        commands: {
+          requestSetup: another,
+          changePrompt: { revision },
+          beginStory: begin,
+        },
+      });
+      prompts = () => ({ current: { revision, prompt } });
+      reread();
+    };
+    at(2, MINE);
+    await waitFor(() => {
+      expect(button('Discard my change')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(/not yet known/)).not.toBeInTheDocument();
+    at(3, THEIRS);
+    await waitFor(() => {
+      expect(fieldNow()).toHaveValue(THEIRS);
+    });
+    expect(screen.queryByText(/changed elsewhere/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/not yet known/)).not.toBeInTheDocument();
+  });
+
+  it('SPW-100 the doubt about a kept setup goes with its button', async () => {
+    let read: StoryView | Response = open();
+    serveSetup(() => read);
+    prompts = () => openPrompts;
+    servePost(KEEP, () => {
+      read = problem(500, 'internal_error');
+      return HttpResponse.error();
+    });
+    renderNow();
+    await streamOpens();
+    await press('Keep this setup');
+    await screen.findByText(/not yet known whether the setup was kept/);
+    read = ready();
+    prompts = () => FIRST_PROMPTS;
+    reread();
+    await waitFor(() => {
+      expect(button('Keep this setup')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(/not yet known/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Undo my change', PROMPT_PATH, 'Keep this setup'],
+    ['Keep this setup', KEEP, 'Undo my change'],
+  ])(
+    'SPW-93 while %s is being sent the other commands wait',
+    async (name, path, other) => {
+      serveSetup(open);
+      prompts = () => openPrompts;
+      const answer = held(() => problem(409, 'out_of_date'));
+      servePost(path, answer.respond);
+      const setups = servePost(SETUP, accepted);
+      renderNow();
+      await press(name);
+      for (const waiting of [other, 'Write a new setup']) {
+        expect(option(waiting)).toHaveAttribute('aria-disabled', 'true');
+        expect(option(waiting)).toHaveAccessibleDescription(
+          expect.stringContaining('Your change is being sent.'),
+        );
+      }
+      await userEvent.click(option('Write a new setup'));
+      expect(setups).toHaveLength(0);
+      answer.release();
+      await waitFor(() => {
+        expect(option('Write a new setup')).toBeEnabled();
+      });
+    },
+  );
+
+  it('SPW-90 the old text typed back while a save is under way stays when the save lands', async () => {
+    let read = ready();
+    serveSetup(() => read);
+    const answer = held(() => {
+      read = open();
+      prompts = () => openPrompts;
+      return saved();
+    });
+    servePost(PROMPT_PATH, answer.respond);
+    renderNow();
+    await change(MINE);
+    await press('Save change');
+    await change(PROMPT);
+    answer.release();
+    await screen.findByRole('button', { name: 'Keep this setup' });
+    expect(fieldNow()).toHaveValue(PROMPT);
+    expect(option('Save change')).toBeEnabled();
+  });
+
+  it('SPW-89 SPW-97 whoever may only read is not asked for the prompts', async () => {
+    let asked = 0;
+    serveSetup(() => unbegun({ commands: {} }));
+    prompts = () => {
+      asked += 1;
+      return problem(404, 'not_found');
+    };
+    renderNow();
+    await within(await setupRegion()).findByRole('link', {
+      name: 'Read the setup',
+    });
+    await streamOpens();
+    expect(asked).toBe(0);
+  });
+
+  it('SPW-90 a change stays on the page when the story begins elsewhere', async () => {
+    let read = ready();
+    serveSetup(() => read);
+    renderNow();
+    await change(MINE);
+    await streamOpens();
+    read = view(first);
+    reread();
+    expect(
+      await screen.findByText(
+        'The story has begun, so your change cannot be saved.',
+      ),
+    ).toBeInTheDocument();
+    expect(fieldNow()).toHaveValue(MINE);
+    expect(button('Save change')).not.toBeInTheDocument();
+    await userEvent.click(option('Discard my change'));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(leave()).toBe(false);
+  });
+
+  it('SPW-99 a prompt changed elsewhere is shown beside the own text, and nothing is overwritten', async () => {
+    let read = ready();
+    serveSetup(() => read);
+    const sent = servePost(PROMPT_PATH, () => {
+      if (sent.length > 1) {
+        return HttpResponse.json({ revision: 3 });
+      }
+      read = unbegun({
+        commands: {
+          requestSetup: another,
+          changePrompt: { revision: 2 },
+        },
+      });
+      prompts = () => ({ current: { revision: 2, prompt: THEIRS } });
+      return problem(409, 'out_of_date');
+    });
+    renderNow();
+    await change(MINE);
+    await press('Save change');
+    const alert = await said();
+    expect(alert).toHaveTextContent(
+      'The Story Prompt was changed elsewhere, so your text is not saved.',
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('figure', { name: 'Saved now' })).toHaveTextContent(
+      THEIRS,
+    );
+    expect(fieldNow()).toHaveValue(MINE);
+    expect(sent).toHaveLength(1);
+    await press('Save my text instead');
+    await waitFor(() => {
+      expect(sent[1]?.body).toEqual({ revision: 2, prompt: MINE });
+    });
+  });
+
+  it('SPW-100 a save without an answer reads the story again, leaves no record and can be pressed again', async () => {
+    const story = serveSetup(ready);
+    const sent = servePost(PROMPT_PATH, () => HttpResponse.error());
+    renderNow();
+    await change(MINE);
+    await press('Save change');
+    expect(await said()).toHaveTextContent(
+      'It is not yet known whether your change was saved. You can save it again.',
+    );
+    expect(story.reads).toBeGreaterThan(1);
+    expect(stored()).toBeNull();
+    await press('Save change');
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+  });
+
+  it('SPW-100 a save that the next read shows done says nothing of doubt', async () => {
+    let read = ready();
+    serveSetup(() => read);
+    servePost(PROMPT_PATH, () => {
+      read = open();
+      prompts = () => openPrompts;
+      return HttpResponse.error();
+    });
+    renderNow();
+    await change(MINE);
+    await press('Save change');
+    await screen.findByRole('button', { name: 'Keep this setup' });
+    expect(button('Save change')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('SPW-100 a kept setup without an answer can be kept again', async () => {
+    serveSetup(open);
+    prompts = () => openPrompts;
+    const sent = servePost(KEEP, () => HttpResponse.error());
+    renderNow();
+    await press('Keep this setup');
+    expect(await said()).toHaveTextContent(
+      'It is not yet known whether the setup was kept. You can keep it again.',
+    );
+    expect(stored()).toBeNull();
+    await press('Keep this setup');
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+  });
+
+  it.each([
+    [
+      'Keep this setup',
+      KEEP,
+      'setup_too_large',
+      'This setup and your new Story Prompt are too large together, so it was not kept. Nothing was started. Shorten the Story Prompt or write a new setup.',
+    ],
+    [
+      'Keep this setup',
+      KEEP,
+      'out_of_date',
+      'The story or its Story Prompt has changed, so the setup was not kept. Nothing was started.',
+    ],
+    [
+      'Undo my change',
+      PROMPT_PATH,
+      'being_written',
+      'A setup is being written, so your change was not saved. Nothing was started. Save it when the setup is done.',
+    ],
+    [
+      'Undo my change',
+      PROMPT_PATH,
+      'invalid_request',
+      'The request was refused, so your change was not saved. Nothing was started.',
+    ],
+  ])(
+    'SPW-96 %s refused says what is so, keeps the focus and reads the story again',
+    async (name, path, code, words) => {
+      const story = serveSetup(open);
+      prompts = () => openPrompts;
+      const status = code === 'invalid_request' ? 400 : 409;
+      servePost(path, () => problem(status, code));
+      renderNow();
+      await press(name);
+      expect(await said()).toHaveTextContent(words);
+      expect(story.reads).toBeGreaterThan(1);
+      expect(option(name)).toHaveFocus();
+      expect(stored()).toBeNull();
     },
   );
 });
