@@ -414,6 +414,13 @@
       "when": 1798500190833,
       "tag": "0058_story_step_latest",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798549665156,
+      "tag": "0059_story_setup_kept_grant",
+      "breakpoints": true
     }
   ]
 }
