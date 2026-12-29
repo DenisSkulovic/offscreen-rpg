@@ -38,22 +38,22 @@ Consumers: the API's local Admin entry (the operations, `./schemas`), `@offscree
 
 ### Offers
 
-| Name                                                                                              | Kind      | Statements                               |
-| ------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------- |
-| `createAdminServices`: the operations below, over two databases and the grants                    | function  | AD-20                                    |
-| `me`                                                                                              | method    | AD-7                                     |
-| `listAccounts`, `readAccount`                                                                     | methods   | AD-8, AD-42                              |
-| `listUsageAccounts`                                                                               | method    | AD-17, AD-42                             |
-| `readUsage`, `readSpending`                                                                       | methods   | AD-10, AD-11, AD-26, AD-39, AD-40, AD-42 |
-| `readFreeze`, `readPlatformFreeze`                                                                | methods   | AD-43, AD-73                             |
-| `setAllowance`                                                                                    | method    | AD-12 to AD-15, AD-27, AD-44 to AD-47    |
-| `setFreeze`, `setPlatformFreeze`                                                                  | methods   | AD-13 to AD-16, AD-27, AD-45 to AD-47    |
-| `stopAdmission`, `settled`                                                                        | methods   | AD-54                                    |
-| `createAdminLoginServices().localSetup`: `readProfile`                                            | method    | AD-6, AD-55                              |
-| `localSetup`: `checkAllowanceDatabaseRole`, `checkRuntimeDatabaseRole`, `allowanceRoleExists`     | methods   | AD-56 to AD-60                           |
-| `expectedAllowanceRights`, `errorCode`                                                            | functions | AD-31, AD-57                             |
-| `./schemas`: the shapes of requests, answers, grants and refusals, for the server and the browser | schemas   | AD-2, AD-46, AD-67                       |
-| `./db`: the table of the record                                                                   | table     | AD-2                                     |
+| Name                                                                                              | Kind      | Statements                                   |
+| ------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------- |
+| `createAdminServices`: the operations below, over two databases and the grants                    | function  | AD-20                                        |
+| `me`                                                                                              | method    | AD-7                                         |
+| `listAccounts`, `readAccount`                                                                     | methods   | AD-8, AD-42                                  |
+| `listUsageAccounts`                                                                               | method    | AD-17, AD-42                                 |
+| `readUsage`, `readSpending`                                                                       | methods   | AD-10, AD-11, AD-26, AD-39, AD-40, AD-42     |
+| `readFreeze`, `readPlatformFreeze`                                                                | methods   | AD-43, AD-73                                 |
+| `setAllowance`                                                                                    | method    | AD-12 to AD-15, AD-27, AD-44 to AD-47        |
+| `setFreeze`, `setPlatformFreeze`                                                                  | methods   | AD-13 to AD-16, AD-27, AD-45 to AD-47, AD-75 |
+| `stopAdmission`, `settled`                                                                        | methods   | AD-54                                        |
+| `createAdminLoginServices().localSetup`: `readProfile`                                            | method    | AD-6, AD-55                                  |
+| `localSetup`: `checkAllowanceDatabaseRole`, `checkRuntimeDatabaseRole`, `allowanceRoleExists`     | methods   | AD-56 to AD-60                               |
+| `expectedAllowanceRights`, `errorCode`                                                            | functions | AD-31, AD-57                                 |
+| `./schemas`: the shapes of requests, answers, grants and refusals, for the server and the browser | schemas   | AD-2, AD-46, AD-67                           |
+| `./db`: the table of the record                                                                   | table     | AD-2                                         |
 
 ### Errors
 
@@ -143,6 +143,8 @@ Constrained by [setting the limit](../../../docs/product/experience/operator-acc
 - **AD-44** When `setAllowance` names no usage account, the user's account is created if there is none, together with the limit, or neither is.
   Without it, somebody without an account could never be given an allowance, or an account would remain that nobody asked for. (for AD-P7, AD-P8)
 - **AD-16** `setFreeze` freezes or unfreezes the spending of one account, and `setPlatformFreeze` that of everybody. (for AD-P8)
+- **AD-75** A change of a freeze reads no limit and no spending.
+  Without it, a failing figure would keep an operator from stopping an account. (for AD-P8)
 - **AD-13** If the usage account that a change names is not that of the user it names, nothing is saved, and the answer is `allowance_unavailable`, or `not_available` for a freeze. (for AD-P6)
 - **AD-45** If the limit or the freeze no longer has the version that the change names, or already exists where it names none, nothing is saved, and the answer is `allowance_revision_mismatch` or `freeze_revision_mismatch`. (for AD-P6)
 - **AD-46** If a change has no reason, or it or the cursor of `listUsageAccounts` has anything missing, unknown or outside the bounds of `./schemas`, the answer is `invalid_request`, and nothing is recorded, saved or cut to fit.
@@ -221,13 +223,13 @@ What the setup command and the API's start use before there is an operator. Whoe
 Five, because the local setup checks run before any grant or login exists, so they cannot be part of the service that answers requests.
 A statement no row names holds for the package as a whole. AD-18 (features), AD-33 (the Owner of a collection) and AD-71 (how a passage was written), all not built, are in no row: building them needs its own decision on this list.
 
-| Service                  | Responsible for                                                             | Statements                                                                  | May call                                          | Not its job                    |
-| ------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------ |
-| `AccessService`          | Who may do what now, and the audit row written first                        | AD-5, AD-9, AD-19 to AD-26, AD-29, AD-34, AD-36, AD-50, AD-52, AD-63, AD-70 | none                                              | Reading accounts or money      |
-| `AccountReadingService`  | What an operator may see: own actions, accounts, usage, platform freeze     | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67, AD-73   | `AccessService`                                   | Changes                        |
-| `SpendingControlService` | Setting allowances and freezes, and what each outcome means                 | AD-12 to AD-16, AD-27, AD-28, AD-44 to AD-47, AD-65                         | `AccessService`                                   | The ledger, which is Usage's   |
-| `AdminOperationsService` | The API's entry point: four requests at once, clean shutdown, safe failures | AD-30, AD-31, AD-54, AD-69                                                  | `AccountReadingService`, `SpendingControlService` | Any rule about grants or money |
-| `LocalSetupService`      | Checking the private profile file and database logins                       | AD-4, AD-6, AD-55 to AD-60                                                  | none                                              | Requests                       |
+| Service                  | Responsible for                                                               | Statements                                                                  | May call                                          | Not its job                    |
+| ------------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------ |
+| `AccessService`          | Who may do what now, and the audit row written first                          | AD-5, AD-9, AD-19 to AD-26, AD-29, AD-34, AD-36, AD-50, AD-52, AD-63, AD-70 | none                                              | Reading accounts or money      |
+| `AccountReadingService`  | What an operator may see: own actions, accounts, usage, platform freeze       | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67, AD-73   | `AccessService`                                   | Changes                        |
+| `SpendingControlService` | Setting allowances and freezes, and what each outcome means                   | AD-12 to AD-16, AD-27, AD-28, AD-44 to AD-47, AD-65, AD-75                  | `AccessService`                                   | The ledger, which is Usage's   |
+| `AdminOperationsService` | The API's entry point: bounded requests, turns, clean shutdown, safe failures | AD-30, AD-31, AD-54, AD-69, AD-74                                           | `AccountReadingService`, `SpendingControlService` | Any rule about grants or money |
+| `LocalSetupService`      | Checking the private profile file and database logins                         | AD-4, AD-6, AD-55 to AD-60                                                  | none                                              | Requests                       |
 
 `AccessService` has five constructor dependencies: besides the grants, the clock, the failure log and its records, AuthN's user directory, because a request about an unknown account is answered before anything is disclosed. `AccountReadingService` receives the same directory for the summaries it shows.
 
@@ -276,14 +278,17 @@ The columns are in [the table's declaration](src/db/access-audit.table.ts); the 
 
 ## Bounds
 
-- **AD-30** **Limit:** at most `MAX_ACTIVE_REQUESTS` requests run at once in a process; a further one is refused at once as `unavailable` and never waits. (for AD-P9)
+- **AD-30** **Limit:** in a process, at most `MAX_ACTIVE_REQUESTS` requests that read or change a freeze, and as many others, run or wait at once; a further one of either kind is refused at once as `unavailable`.
+  The pages that a few operators open at once are all answered: one page asks for several things. (for AD-P8, AD-P9)
+- **AD-74** Reads of figures (`readUsage`, `readSpending`, `listUsageAccounts`) and changes of an allowance run one at a time, in the order of their arrival; a read or a change of a freeze waits for none of them.
+  Without it, they could hold both connections of the allowance login, and a freeze would be refused while spending goes on. (for AD-P8, AD-P9)
 - **AD-65** **Limit:** the transaction of a change ends within 5 s, after waiting at most as long for Usage's lock as [Usage allows](../../commerce/usage/REQUIREMENTS.md#bounds) (USG-48).
   Without it, a stuck change would hold up everybody's paid work. (for AD-P9)
 - **AD-67** **Limit:** money is a whole number of microdollars in decimal text, never a floating point number; a total that is longer than 100 characters makes the read `unavailable` instead of being cut. (for AD-P5)
 
 | Policy value                         | Value                                                                       | Serves       |
 | ------------------------------------ | --------------------------------------------------------------------------- | ------------ |
-| `MAX_ACTIVE_REQUESTS`                | 4                                                                           | AD-30        |
+| `MAX_ACTIVE_REQUESTS`                | 16 of each kind                                                             | AD-30        |
 | `PAGE_SIZE`                          | 50                                                                          | AD-17, AD-39 |
 | `MAX_GRANTS`                         | 200, and so at most 200 accounts in the list of AD-8                        | AD-20        |
 | `MAX_PROFILE_BYTES`                  | 64 KiB                                                                      | AD-55        |
@@ -309,7 +314,7 @@ The columns are in [the table's declaration](src/db/access-audit.table.ts); the 
 | Authorization             | AD-4 to AD-6, AD-9, AD-19, AD-21, AD-29, AD-34, AD-36                                               |
 | Untrusted input           | AD-19, AD-20, AD-46, AD-55, AD-57                                                                   |
 | Secrets and personal data | AD-8, AD-24, AD-31, AD-32, AD-55                                                                    |
-| Concurrent calls          | AD-30, AD-45                                                                                        |
+| Concurrent calls          | AD-30, AD-45, AD-74                                                                                 |
 | Repetition and retry      | AD-14, AD-47, AD-64                                                                                 |
 | A dependency fails        | AD-15, AD-22, AD-26, AD-69                                                                          |
 | Atomicity                 | AD-29, AD-44; the row of the record is stored before the change and apart from it (AD-22, AD-25)    |
@@ -341,7 +346,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** an operator cannot see how a passage was written, though the product [describes it](../../../docs/product/experience/operator-investigation.md) and gives it to Admin. Decides: the tech lead, when. Waits: AD-P2, AD-71.
 - **Defect:** the name and the sign-up time of a person are shown by the application's clock alone. If that clock is slow, an expired grant still opens them. Decides: the tech lead, how. Waits: AD-P1, AD-63.
 - **Defect:** an operator can neither see nor change an account's features, nor give a shared collection a new Owner, though both are decided. Decides: the tech lead, when; [Entitlements](../../commerce/entitlements/REQUIREMENTS.md) holds no feature yet ([issue 160](https://github.com/DenisSkulovic/offscreen-rpg/issues/160)), and [Document Collections](../../platform/document-collections/REQUIREMENTS.md) does not offer its part. Waits: AD-P8, AD-18, AD-33.
-- **Defect:** a freeze can be refused as `unavailable` while figures are being read: the allowance login has two connections, each read of an account's figures holds one for its whole transaction, and the server goes on reading after the browser gives up. A freeze also counts among the four requests of AD-30. The product wants spending [stopped at once](../../../docs/product/experience/operator-accounts-and-spending.md#purpose). Target: a freeze is never refused because figures are being read. Decides: the tech lead, how. Waits: AD-P8, AD-30.
 - **Defect:** when a change that is not confirmed is sent again and refused, the screen says "Not saved", though the first sending may have saved it. It is a defect of [Admin Web](../../web/admin/REQUIREMENTS.md#defects-to-fix), whose ADW-56 asks for the opposite: AD-15 speaks of one sending.
 
 ### Questions for the owner
