@@ -781,8 +781,10 @@ describe('Now: illustrations', () => {
 });
 
 const maxima = { setup: '7000', opening: '9000' } as const;
-const another = { stepId: uuid(2), maximum: maxima.setup };
-const begin = { setup: 1, maximum: maxima.opening };
+/** The revision of the Story Prompt that the view gives with each paid command. */
+const revision = 3;
+const another = { stepId: uuid(2), revision, maximum: maxima.setup };
+const begin = { setup: 1, revision, maximum: maxima.opening };
 
 /** A story that has not begun: by default its first setup is ready for a participant who may play. */
 const unbegun = ({
@@ -1006,10 +1008,10 @@ describe('Now: before the story begins', () => {
       await waitFor(() => {
         expect(sent).toHaveLength(1);
       });
-      expect(sent[0]?.body).toEqual({ maximum });
+      expect(sent[0]?.body).toEqual({ revision: 3, maximum });
       expect(JSON.parse(sent[0]?.stored ?? '')).toEqual({
         storyId: STORY,
-        command: { ...named, maximum },
+        command: { ...named, revision: 3, maximum },
       });
       expect(option(name)).toHaveFocus();
       read =
@@ -1033,7 +1035,12 @@ describe('Now: before the story begins', () => {
       RECORD,
       JSON.stringify({
         storyId: STORY,
-        command: { kind: 'setup', stepId: uuid(2), maximum: '7000' },
+        command: {
+          kind: 'setup',
+          stepId: uuid(2),
+          revision: 3,
+          maximum: '7000',
+        },
       }),
     );
     let read = unbegun();
@@ -1072,6 +1079,24 @@ describe('Now: before the story begins', () => {
       renderNow();
       await press('Write the first passage');
       expect(await said()).toHaveTextContent(words);
+      expect(story.reads).toBeGreaterThan(1);
+      expect(stored()).toBeNull();
+    },
+  );
+
+  it.each([
+    ['Write a new setup', SETUP],
+    ['Write the first passage', BEGIN],
+  ])(
+    'SPW-96 %s refused as out of date says that the story or its prompt has changed',
+    async (name, path) => {
+      const story = serveSetup(() => unbegun());
+      servePost(path, () => problem(409, 'out_of_date'));
+      renderNow();
+      await press(name);
+      expect(await said()).toHaveTextContent(
+        'The story or its Story Prompt has changed, so nothing was started. Check it and try again.',
+      );
       expect(story.reads).toBeGreaterThan(1);
       expect(stored()).toBeNull();
     },
@@ -1242,7 +1267,7 @@ describe('Now: the Story Prompt before the story begins', () => {
       RECORD,
       JSON.stringify({
         storyId: STORY,
-        command: { kind: 'begin', setup: 1, maximum: '9000' },
+        command: { kind: 'begin', setup: 1, revision: 3, maximum: '9000' },
       }),
     );
     serveSetup(ready);
@@ -1353,6 +1378,49 @@ describe('Now: the Story Prompt before the story begins', () => {
     );
     await userEvent.click(save);
     expect(sent).toHaveLength(0);
+  });
+
+  it('SPW-99 an own save that is read before its answer is not told as a change elsewhere', async () => {
+    const failed = failedSetup();
+    const at = (revision: number): StoryView => ({
+      ...failed,
+      setup: {
+        current: null,
+        decisionOpen: false,
+        commands: { requestSetup: another, changePrompt: { revision } },
+      },
+    });
+    let read = at(1);
+    serveSetup(() => read);
+    const answer = held(saved);
+    const sent = servePost(PROMPT_PATH, answer.respond);
+    renderNow();
+    await streamOpens();
+    await change(MINE);
+    await press('Save change');
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    read = at(2);
+    let promptReads = 0;
+    prompts = () => {
+      promptReads += 1;
+      return { current: { revision: 2, prompt: MINE } };
+    };
+    openStream().send({ storyId: STORY });
+    await waitFor(() => {
+      expect(promptReads).toBeGreaterThan(0);
+    });
+    // Time for what was read to reach the page, while the answer is still held.
+    await expect(
+      screen.findByText(/changed elsewhere/, undefined, { timeout: 300 }),
+    ).rejects.toThrow();
+    answer.release();
+    expect(await screen.findByText('Your change is saved.')).toHaveAttribute(
+      'role',
+      'status',
+    );
+    expect(screen.queryByText(/changed elsewhere/)).not.toBeInTheDocument();
   });
 
   it('SPW-90 a change that is not saved stays through reads and failures, and leaving asks first', async () => {

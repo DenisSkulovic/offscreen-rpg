@@ -52,13 +52,13 @@ const RETRY: Case = [
 const SETUP: Case = [
   'POST',
   `stories/${ID}/steps/${OTHER}/setup`,
-  { maximum: '1' },
+  { revision: 1, maximum: '1' },
   ['story.setup'],
 ];
 const BEGIN: Case = [
   'POST',
   `stories/${ID}/setups/1/first-passage`,
-  { maximum: '1' },
+  { revision: 1, maximum: '1' },
   ['story.begin'],
 ];
 

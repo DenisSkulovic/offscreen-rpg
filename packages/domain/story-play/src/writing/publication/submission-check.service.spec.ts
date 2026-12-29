@@ -390,18 +390,18 @@ describe('the submission of a setup', () => {
     assert.match(problems.join(), new RegExp(part));
   });
 
-  it('SP-380 takes 1 to 128 documents and refuses another number for correction', async () => {
+  it('SP-380 takes 1 to 64 documents and refuses another number for correction', async () => {
     const of = async (count: number) => {
       const many = documents(count);
       const input = { publish: many.publish, atHand: [] };
       return await setupProblems(many, input);
     };
     assert.deepEqual(await of(1), []);
-    assert.deepEqual(await of(128), []);
-    for (const count of [0, 129]) {
+    assert.deepEqual(await of(64), []);
+    for (const count of [0, 65]) {
       const problems = await of(count);
       assert.equal(problems.length, 1);
-      assert.match(problems[0] ?? '', /^publish: .*1.*128/);
+      assert.match(problems[0] ?? '', /^publish: .*1.*64/);
     }
   });
 

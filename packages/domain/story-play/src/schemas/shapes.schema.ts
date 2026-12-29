@@ -65,10 +65,11 @@ export type RetryInput = z.infer<typeof retryInputSchema>;
 const revisionSchema = z.int().min(1).max(MAX_DATABASE_INTEGER);
 const setupNumberSchema = z.int().min(1).max(MAX_DATABASE_INTEGER);
 
-/** Another setup, after the latest setup step (SP-364). */
+/** Another setup, after the latest setup step, for the revision seen (SP-364). */
 export const requestSetupInputSchema = z.strictObject({
   storyId: z.uuid(),
   stepId: z.uuid(),
+  revision: revisionSchema,
   maximum: microusdSchema,
 });
 export type RequestSetupInput = z.infer<typeof requestSetupInputSchema>;
@@ -89,10 +90,11 @@ export const keepSetupInputSchema = z.strictObject({
 });
 export type KeepSetupInput = z.infer<typeof keepSetupInputSchema>;
 
-/** The first passage, after the current setup (SP-368). */
+/** The first passage, after the current setup, for the revision seen (SP-368). */
 export const beginStoryInputSchema = z.strictObject({
   storyId: z.uuid(),
   setup: setupNumberSchema,
+  revision: revisionSchema,
   maximum: microusdSchema,
 });
 export type BeginStoryInput = z.infer<typeof beginStoryInputSchema>;

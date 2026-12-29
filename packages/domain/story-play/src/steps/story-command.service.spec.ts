@@ -17,6 +17,7 @@ import { StepAdmissionRepository } from './admission/step-admission.repository.j
 import { StepAdmissionService } from './admission/step-admission.service.js';
 import { StoryCommandService } from './story-command.service.js';
 import { StoryAccessService } from '../story/story-access.service.js';
+import { Refused } from '../story/story-play.errors.js';
 import {
   configOver,
   spendingOver,
@@ -60,6 +61,7 @@ function commandsOver(db: Db, launched: (entry: unknown) => void) {
       launched([storyId, attemptId]);
       return Promise.resolve();
     },
+    announce: () => assert.fail('nothing is announced'),
   };
   /** No case here is about a story before it begins. */
   const unasked = () => Promise.reject(new Error('no such command here'));
@@ -248,6 +250,7 @@ function commandsAround(
         assert.equal(statements.at(-1)?.text, 'commit');
         return note([storyId, attemptId], undefined);
       },
+      announce: () => assert.fail('nothing is announced'),
     },
     {
       openAnother: () => assert.fail('no setup is asked for'),
@@ -325,4 +328,62 @@ it('SP-39 a malformed choice or retry touches nothing', async () => {
   assert.deepEqual(await commands.choose(actor, {}), refused);
   assert.deepEqual(await commands.retry(actor, {}), refused);
   assert.deepEqual(done, []);
+});
+
+it('SP-180 a changed Story Prompt and a kept setup are announced once saved, a refused command is not', async () => {
+  const done: unknown[] = [];
+  const unasked = () => assert.fail('not asked for');
+  let refused = false;
+  const answer = <T>(value: T) => {
+    done.push('saved');
+    return refused
+      ? Promise.reject(new Refused({ refused: 'out_of_date' }))
+      : Promise.resolve(value);
+  };
+  const { config } = configOver(scriptedDatabase().db);
+  const spending = spendingOver(config);
+  const commands = new StoryCommandService(
+    {
+      inTransaction: async (run) => {
+        const result = await spending.inTransaction(run);
+        done.push('committed');
+        return result;
+      },
+    },
+    creation,
+    pins,
+    {
+      openFirst: unasked,
+      continueFrom: unasked,
+      retry: unasked,
+      findEarlierStart: unasked,
+    },
+    {
+      launchAttempt: unasked,
+      announce: (storyId) => {
+        done.push(['announced', storyId]);
+        return Promise.resolve();
+      },
+    },
+    {
+      openAnother: unasked,
+      changePrompt: () => answer({ revision: 2 }),
+      keep: () => answer({ setup: 1 }),
+      openFirstPassage: unasked,
+    },
+  );
+  const change = { storyId: STORY, revision: 1, prompt: 'A river.' };
+  const keep = { storyId: STORY, setup: 1, revision: 2 };
+  const told = ['saved', 'committed', ['announced', STORY]];
+
+  assert.deepEqual(await commands.changePrompt(actor, change), { revision: 2 });
+  assert.deepEqual(done.splice(0), told);
+  assert.deepEqual(await commands.keepSetup(actor, keep), { setup: 1 });
+  assert.deepEqual(done.splice(0), told);
+
+  refused = true;
+  const outOfDate = { refused: 'out_of_date' };
+  assert.deepEqual(await commands.changePrompt(actor, change), outOfDate);
+  assert.deepEqual(await commands.keepSetup(actor, keep), outOfDate);
+  assert.deepEqual(done, ['saved', 'committed', 'saved', 'committed']);
 });

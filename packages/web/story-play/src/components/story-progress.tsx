@@ -4,7 +4,7 @@ import { Alert, AlertTitle, Button } from '@offscreen/design-system';
 import { useId } from 'react';
 import type { Command } from '../hooks/use-command';
 import type { StreamConnection } from '../hooks/use-story-events';
-import { againAfter, noticeText, OFFLINE_TEXT } from '../story-text';
+import { commandNoticeText, OFFLINE_TEXT } from '../story-text';
 
 interface StoryProgressProps {
   command: Command;
@@ -24,7 +24,7 @@ export function StoryProgress({
     <>
       {notice && (
         <Alert role="alert">
-          <AlertTitle>{noticeText(notice, againAfter(pressed))}</AlertTitle>
+          <AlertTitle>{commandNoticeText(notice, pressed)}</AlertTitle>
         </Alert>
       )}
       {status === 'unreadable' && (

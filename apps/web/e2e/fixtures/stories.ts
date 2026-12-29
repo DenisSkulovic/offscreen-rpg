@@ -33,7 +33,11 @@ const viewSchema = z.object({
     .object({
       commands: z.object({
         beginStory: z
-          .object({ setup: z.number(), maximum: z.string() })
+          .object({
+            setup: z.number(),
+            revision: z.number(),
+            maximum: z.string(),
+          })
           .optional(),
       }),
     })
@@ -138,7 +142,7 @@ async function begin(api: Person['api'], storyId: string): Promise<void> {
   expect(offered, 'the story offers no first passage').toBeDefined();
   const begun = await api.post(
     `/api/stories/${storyId}/setups/${String(offered?.setup)}/first-passage`,
-    { maximum: offered?.maximum },
+    { revision: offered?.revision, maximum: offered?.maximum },
   );
   expect(begun.status(), await begun.text()).toBeLessThan(300);
 }

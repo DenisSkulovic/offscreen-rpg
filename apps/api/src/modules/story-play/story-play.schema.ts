@@ -51,8 +51,14 @@ export type ChoiceBody = z.infer<typeof choiceBody>;
 export type MaximumBody = z.infer<typeof retryBody>;
 
 // The commands before the story begins (API-114).
-/** Another setup and the first passage carry, beside their path, the maximum shown. */
-export const maximumBody = beginStoryInputSchema.pick({ maximum: true });
+/**
+ * Another setup and the first passage carry, beside their path, the maximum shown and the revision
+ * of the Story Prompt shown.
+ */
+export const paidSetupBody = beginStoryInputSchema.pick({
+  revision: true,
+  maximum: true,
+});
 export const promptBody = changePromptInputSchema.omit({ storyId: true });
 export const keepBody = keepSetupInputSchema.omit({
   storyId: true,
@@ -60,3 +66,4 @@ export const keepBody = keepSetupInputSchema.omit({
 });
 export type PromptBody = z.infer<typeof promptBody>;
 export type KeepBody = z.infer<typeof keepBody>;
+export type PaidSetupBody = z.infer<typeof paidSetupBody>;

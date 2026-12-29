@@ -216,6 +216,7 @@ describe('the setup', () => {
     const begun = await h.play.beginStory(owner, {
       storyId,
       setup: 1,
+      revision: 1,
       maximum: h.policy.opening.scripted.cap,
     });
     assert.ok(!isRefusal(begun));
@@ -485,7 +486,7 @@ describe('writing a setup', () => {
 
     assert.deepEqual(end, { state: 'published', setup: 1 });
     const refused = storyteller.requests[1]?.messages.at(-1)?.content ?? '';
-    assert.match(refused, /publish: .*128/);
+    assert.match(refused, /publish: .*64/);
     assert.match(refused, /atHand\.0: there will be no document/);
     assert.deepEqual(await setups(storyId), [{ number: 1, at_hand: [] }]);
   });
@@ -669,21 +670,48 @@ async function setupStepId(storyId: string, number: number): Promise<string> {
   return step.id;
 }
 
-/** The four commands before the story begins, as one participant sends them. */
+/** The revision that a page read now would show. */
+async function shownRevision(storyId: string): Promise<number> {
+  const [story] = await h.rows<{ revision: number }>(
+    'select current_configuration_revision as revision from story where id = $1',
+    [storyId],
+  );
+  assert.ok(story);
+  return story.revision;
+}
+
+/**
+ * The four commands before the story begins, as one participant sends them. A paid one names the
+ * revision that is current when it is sent, unless a page that shows another one sends it.
+ */
 function beforeTheBeginning(owner: Participant, storyId: string) {
   return {
-    another: async (number: number, maximum = scriptedCap()) =>
+    another: async (
+      number: number,
+      maximum = scriptedCap(),
+      revision?: number,
+    ) =>
       await h.play.requestSetup(owner, {
         storyId,
         stepId: await setupStepId(storyId, number),
+        revision: revision ?? (await shownRevision(storyId)),
         maximum,
       }),
     change: (revision: number, prompt: string) =>
       h.play.changePrompt(owner, { storyId, revision, prompt }),
     keep: (setup: number, revision: number) =>
       h.play.keepSetup(owner, { storyId, setup, revision }),
-    begin: (setup: number, maximum = h.policy.opening.scripted.cap) =>
-      h.play.beginStory(owner, { storyId, setup, maximum }),
+    begin: async (
+      setup: number,
+      maximum = h.policy.opening.scripted.cap,
+      revision?: number,
+    ) =>
+      await h.play.beginStory(owner, {
+        storyId,
+        setup,
+        revision: revision ?? (await shownRevision(storyId)),
+        maximum,
+      }),
   };
 }
 
@@ -909,6 +937,27 @@ describe('the commands before the story begins', () => {
     await changesNothing(storyId, () => another(3), outOfDate);
   });
 
+  it('SP-364 SP-369 SP-379 a paid command that names an older Story Prompt is refused and nothing is admitted or charged, unless it was accepted before', async () => {
+    const { storyId, another, change, keep, begin } = await readyStory();
+    granted(await change(1, OTHER));
+    granted(await keep(1, 2));
+
+    await changesNothing(
+      storyId,
+      () => another(1, scriptedCap(), 1),
+      outOfDate,
+    );
+    await changesNothing(storyId, () => begin(1, undefined, 1), outOfDate);
+
+    const setup = granted(await another(1));
+    await h.runAttempt(h.started.at(-1) ?? '', h.storyteller([MODEL_FAILURE]));
+    granted(await change(2, 'A third beginning.'));
+    await changesNothing(storyId, () => another(1, scriptedCap(), 2), {
+      ...setup,
+      replayed: true,
+    });
+  });
+
   it('SP-379 a new command is refused with the first reason in the stated order', async () => {
     const { owner, storyId, another, change, keep, begin } = await readyStory();
     const stranger = beforeTheBeginning(await h.participant(), storyId);
@@ -1022,6 +1071,29 @@ describe('the commands before the story begins', () => {
     });
   });
 
+  it('SP-382 SP-379 a tab that asks for paid work while another saves the Story Prompt is refused', async () => {
+    for (const paid of ['another', 'begin'] as const) {
+      const tabs = await readyStory();
+      const before = await stored(tabs.storyId);
+      const held = await holdStory(h, tabs.storyId);
+      const saved = tabs.change(1, OTHER);
+      await h.waitUntilBlocked(1);
+      const asked =
+        paid === 'another'
+          ? tabs.another(1, scriptedCap(), 1)
+          : tabs.begin(1, undefined, 1);
+      await h.waitUntilBlocked(2);
+      await held.finish();
+
+      assert.deepEqual(await saved, { revision: 2 });
+      assert.deepEqual(await asked, outOfDate);
+      assert.deepEqual(await stored(tabs.storyId), {
+        ...before,
+        revisions: 2,
+      });
+    }
+  });
+
   it('SP-382 of different commands sent at once none acts on a state that another has changed', async () => {
     const racing = await readyStory();
     const [changed, begun] = await atOnce(
@@ -1031,9 +1103,7 @@ describe('the commands before the story begins', () => {
     );
     assert.deepEqual(
       'refused' in begun ? [changed, begun] : [changed, 'begun'],
-      'refused' in begun
-        ? [{ revision: 2 }, decisionOpen]
-        : [outOfDate, 'begun'],
+      'refused' in begun ? [{ revision: 2 }, outOfDate] : [outOfDate, 'begun'],
     );
 
     const keeping = await readyStory();
@@ -1132,8 +1202,13 @@ describe('what is read of a setup', () => {
     reason: 'model_failure',
     ...(attemptId && { retry: { attemptId, maximum: scriptedCap() } }),
   });
-  const requestSetup = async (storyId: string, number: number) => ({
+  const requestSetup = async (
+    storyId: string,
+    number: number,
+    revision = 1,
+  ) => ({
     stepId: await setupStepId(storyId, number),
+    revision,
     maximum: scriptedCap(),
   });
 
@@ -1164,7 +1239,10 @@ describe('what is read of a setup', () => {
       continuation: failed(),
       setup: {
         ...setup,
-        commands: { requestSetup: again, changePrompt: { revision: 2 } },
+        commands: {
+          requestSetup: { ...again, revision: 2 },
+          changePrompt: { revision: 2 },
+        },
       },
     });
   });
@@ -1174,16 +1252,20 @@ describe('what is read of a setup', () => {
       await storyBeingSetUp();
     await finish(documents);
     const again = await requestSetup(storyId, 1);
-    const beginStory = { setup: 1, maximum: h.policy.opening.scripted.cap };
+    const beginStory = (revision: number) => ({
+      setup: 1,
+      revision,
+      maximum: h.policy.opening.scripted.cap,
+    });
     const ready = (revision: number) => ({
       continuation: null,
       setup: {
         current: 1,
         decisionOpen: false,
         commands: {
-          requestSetup: again,
+          requestSetup: { ...again, revision },
           changePrompt: { revision },
-          beginStory,
+          beginStory: beginStory(revision),
         },
       },
     });
@@ -1197,7 +1279,7 @@ describe('what is read of a setup', () => {
         current: 1,
         decisionOpen: true,
         commands: {
-          requestSetup: again,
+          requestSetup: { ...again, revision: 2 },
           changePrompt: { revision: 2 },
           keepSetup: { setup: 1, revision: 2 },
         },
@@ -1236,7 +1318,11 @@ describe('what is read of a setup', () => {
         commands: {
           requestSetup: await requestSetup(storyId, 2),
           changePrompt: { revision: 1 },
-          beginStory: { setup: 1, maximum: h.policy.opening.scripted.cap },
+          beginStory: {
+            setup: 1,
+            revision: 1,
+            maximum: h.policy.opening.scripted.cap,
+          },
         },
       },
     });

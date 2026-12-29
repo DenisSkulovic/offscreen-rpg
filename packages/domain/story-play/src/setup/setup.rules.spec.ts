@@ -31,7 +31,7 @@ it('SP-366 a decision is open while the prompt differs from the one written for 
 
 describe('the commands before the story begins', () => {
   it('SP-364 SP-369 SP-379 another setup: repeated, then out of date, then being written', () => {
-    const latest = { named: 1, successor: undefined };
+    const latest = { named: 1, successor: undefined, revision: 2, current: 2 };
     assert.deepEqual(decideAnotherSetup({ ...open, ...latest }), {
       kind: 'admit',
     });
@@ -41,12 +41,18 @@ describe('the commands before the story begins', () => {
         beingWritten: true,
         named: 1,
         successor: 'step-2',
+        // The prompt has another revision since the command was accepted.
+        revision: 1,
+        current: 2,
       }),
       { kind: 'repeated', stepId: 'step-2' },
     );
     for (const facts of [
       { ...latest, begun: true, beingWritten: true },
-      { ...open, named: undefined, successor: undefined },
+      { ...latest, ...open, named: undefined },
+      // The page showed an older Story Prompt, while a setup is written too.
+      { ...latest, ...open, revision: 1 },
+      { ...latest, ...open, revision: 1, beingWritten: true },
     ]) {
       assert.deepEqual(decideAnotherSetup(facts), outOfDate);
     }
@@ -121,10 +127,13 @@ describe('the commands before the story begins', () => {
       opening: undefined,
       setup: 1,
       latest: 1,
+      revision: 2,
+      current: 2,
       decisionOpen: false,
     };
     assert.deepEqual(decideFirstPassage(next), { kind: 'admit' });
-    assert.deepEqual(decideFirstPassage({ ...next, opening: 'step' }), {
+    const accepted = { ...next, opening: 'step', revision: 1 };
+    assert.deepEqual(decideFirstPassage(accepted), {
       kind: 'repeated',
       stepId: 'step',
     });
@@ -132,6 +141,8 @@ describe('the commands before the story begins', () => {
       { opening: 'step', latest: 2 },
       { latest: 2 },
       { latest: undefined },
+      // The page showed an older Story Prompt.
+      { revision: 1 },
     ]) {
       assert.deepEqual(
         decideFirstPassage({

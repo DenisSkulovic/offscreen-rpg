@@ -131,6 +131,7 @@ describe('starting a story', () => {
       await h.play.beginStory(owner, {
         storyId: started.storyId,
         setup: 1,
+        revision: 1,
         maximum: h.policy.opening.scripted.cap,
       }),
     );

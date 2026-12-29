@@ -8,7 +8,7 @@ export const PASSAGE_UNITS = 100_000;
 const MAX_AT_HAND = 20;
 /** SP-380. */
 const MIN_SETUP_DOCUMENTS = 1;
-const MAX_SETUP_DOCUMENTS = 128;
+const MAX_SETUP_DOCUMENTS = 64;
 const MAX_PATH = 512;
 /** SP-192. */
 const MIN_OPTIONS = 2;

@@ -136,3 +136,20 @@ it('SP-373 a current setup is offered to be kept or to begin with, never both', 
   assert.deepEqual(offered(1, false), [...always, 'beginStory']);
   assert.deepEqual(offered(1, true), [...always, 'keepSetup']);
 });
+
+it('SP-364 SP-368 each paid command is offered with the revision of the Story Prompt', () => {
+  const offered = toSetupCommands({
+    stepId: 'step',
+    revision: 2,
+    current: 1,
+    decisionOpen: false,
+    maxima: { setup: '5', opening: '3' },
+  });
+  assert.deepEqual(
+    [offered.requestSetup, offered.beginStory],
+    [
+      { stepId: 'step', revision: 2, maximum: '5' },
+      { setup: 1, revision: 2, maximum: '3' },
+    ],
+  );
+});
