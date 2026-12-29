@@ -10,15 +10,26 @@ const database = createDatabase(
   }),
   () => undefined,
 );
-export const auth = betterAuth(
-  authOptions(
-    database.db,
-    {
-      origin: 'http://localhost:3000',
-      secret: 'offline-schema-generation-placeholder-only',
-      githubClientId: 'offline',
-      githubClientSecret: 'offline',
-    },
-    { warn: () => undefined, error: () => undefined },
-  ),
+const options = authOptions(
+  database.db,
+  {
+    origin: 'http://localhost:3000',
+    secret: 'offline-schema-generation-placeholder-only',
+    githubClientId: 'offline',
+    githubClientSecret: 'offline',
+  },
+  { warn: () => undefined, error: () => undefined },
 );
+
+// The SDK declares no index on the expiry, by which each sign-in removes what expired (AN-109).
+const byExpiry = { fields: {}, indexes: [{ fields: ['expiresAt'] as const }] };
+export const auth = betterAuth({
+  ...options,
+  plugins: [
+    ...(options.plugins ?? []),
+    {
+      id: 'expiry-indexes',
+      schema: { session: byExpiry, verification: byExpiry },
+    },
+  ],
+});
