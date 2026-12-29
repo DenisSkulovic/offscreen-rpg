@@ -25,7 +25,13 @@ const START: StartInput = {
   prompt: 'Begin.',
 };
 const request = stub<AuthenticatedRequest>({
-  user: { id: 'user-1', name: 'Ada', email: 'ada@example.com', ownerTag: 't' },
+  user: {
+    id: 'user-1',
+    name: 'Ada',
+    email: 'ada@example.com',
+    ownerTag: 't',
+    accountTag: 'a',
+  },
 });
 
 function stories(playing = true) {

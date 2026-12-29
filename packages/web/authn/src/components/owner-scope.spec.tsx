@@ -476,3 +476,67 @@ describe('OwnerScope beside another tab', () => {
     channel.close();
   });
 });
+
+describe('OwnerScope and what its host keeps', () => {
+  const kept = 'What you wrote is kept.';
+
+  function hosted(host: {
+    onSignedOut?: () => void;
+    describeKept?: () => string | null;
+  }) {
+    return render(
+      <OwnerScope ownerTag="a" {...host}>
+        <p>private text</p>
+        <Query
+          id="read"
+          run={() => Promise.reject(asError({ status: 401, code: 'x' }))}
+        />
+        <SignOutButton />
+      </OwnerScope>,
+    );
+  }
+
+  const signOutPress = async (...answers: Parameters<typeof authOperation>) => {
+    const signOut = authOperation(...answers);
+    vi.stubGlobal('location', { reload, assign: vi.fn() });
+    const onSignedOut = vi.fn();
+    render(
+      <OwnerScope ownerTag="a" onSignedOut={onSignedOut}>
+        <SignOutButton />
+      </OwnerScope>,
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => {
+      expect(signOut.sent).toHaveLength(1);
+    });
+    return onSignedOut;
+  };
+
+  it('AW-41 tells its host once a sign-out is confirmed', async () => {
+    const onSignedOut = await signOutPress('sign-out', 'accepted');
+    await waitFor(() => {
+      expect(onSignedOut).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('AW-41 tells its host nothing of a refused sign-out', async () => {
+    const onSignedOut = await signOutPress('sign-out', 'refused');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(onSignedOut).not.toHaveBeenCalled();
+  });
+
+  it('AW-42 the notice of an ended session says what the host kept, and nothing of the page', async () => {
+    hosted({ describeKept: () => kept });
+    expect(await screen.findByRole('alert')).toHaveTextContent(kept);
+    expect(screen.queryByText('private text')).not.toBeInTheDocument();
+  });
+
+  it('AW-42 says nothing more where the host kept nothing', async () => {
+    const describeKept = vi.fn(() => null);
+    hosted({ describeKept });
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOTICE);
+    expect(describeKept).toHaveBeenCalledTimes(1);
+  });
+});

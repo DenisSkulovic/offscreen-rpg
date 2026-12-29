@@ -33,6 +33,7 @@ function catalogue() {
       name: 'Ada',
       email: 'ada@example.com',
       ownerTag: 't',
+      accountTag: 'a',
     },
   });
   const routes = {
@@ -103,6 +104,7 @@ test('API-45 a busy preview reaches the error filter unchanged, which answers it
       name: 'Ada',
       email: 'ada@example.com',
       ownerTag: 't',
+      accountTag: 'a',
     },
   });
   await assert.rejects(

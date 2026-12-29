@@ -3,7 +3,7 @@
 - **ID prefix:** `AW`
 - **Kind:** web package
 - **Owns:** the sign-in page, signing out, the account page with a person's own settings, and the owner scope, which keeps everything private in the browser within the one session its page was opened under and sets the policy of reads and commands.
-- **Does not own:** sessions, the exchange with GitHub and stored settings ([Authn](../../platform/authn/REQUIREMENTS.md)), who is let into a page and the header ([Web](../../../apps/web/REQUIREMENTS.md)), what a setting looks like ([design system](../design-system/REQUIREMENTS.md)), which failure is an owner refusal ([web-http](../http/REQUIREMENTS.md)), text typed before signing in ([stories-web](../stories/REQUIREMENTS.md)).
+- **Does not own:** sessions, the exchange with GitHub and stored settings ([Authn](../../platform/authn/REQUIREMENTS.md)), who is let into a page and the header ([Web](../../../apps/web/REQUIREMENTS.md)), what a setting looks like ([design system](../design-system/REQUIREMENTS.md)), which failure is an owner refusal ([web-http](../http/REQUIREMENTS.md)), text that a feature keeps in the tab for an account ([stories-web](../stories/REQUIREMENTS.md)).
 
 ## Purpose
 
@@ -31,15 +31,15 @@ Consumers: the Web application (the pages and the scope around them), and every 
 
 ### Offers
 
-| Name                                  | Kind      | Statements                                            |
-| ------------------------------------- | --------- | ----------------------------------------------------- |
-| `SignInScreen`                        | screen    | AW-1 to AW-4, AW-14, AW-30, AW-32, AW-33, AW-38       |
-| `AccountScreen`                       | screen    | AW-6 to AW-14, AW-29, AW-32, AW-38                    |
-| `OwnerScope`                          | component | AW-15 to AW-21, AW-26, AW-31, AW-34, AW-35, AW-40     |
-| `PageIdentity`                        | component | AW-16, AW-37                                          |
-| `readSignInAddress`                   | function  | AW-4, AW-5: what the address of the sign-in page says |
-| `returnDestination`                   | function  | AW-5: the accepted destination, or `undefined`        |
-| `scopedQueryClient`, from `./testing` | function  | AW-28                                                 |
+| Name                                  | Kind      | Statements                                                 |
+| ------------------------------------- | --------- | ---------------------------------------------------------- |
+| `SignInScreen`                        | screen    | AW-1 to AW-4, AW-14, AW-30, AW-32, AW-33, AW-38            |
+| `AccountScreen`                       | screen    | AW-6 to AW-14, AW-29, AW-32, AW-38                         |
+| `OwnerScope`                          | component | AW-15 to AW-21, AW-26, AW-31, AW-34, AW-35, AW-40 to AW-42 |
+| `PageIdentity`                        | component | AW-16, AW-37                                               |
+| `readSignInAddress`                   | function  | AW-4, AW-5: what the address of the sign-in page says      |
+| `returnDestination`                   | function  | AW-5: the accepted destination, or `undefined`             |
+| `scopedQueryClient`, from `./testing` | function  | AW-28                                                      |
 
 ### Errors
 
@@ -117,6 +117,13 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
 - **AW-18** The notice of an ended scope is a page of its own, with one `main` and one `h1`, and takes the focus when it is shown.
   Without the focus, a person who does not see the screen would not learn where the page went. (for AW-P6)
 - **AW-26** The notice of an ended scope says that the last change may or may not have taken effect exactly when the outcome of a command is not known: it is still running, got no answer, or was recorded as unknown by a feature; not when the server refused it. (not built) (for AW-P4)
+
+- **AW-41** Once a sign-out is confirmed, and before the page is left, the scope tells its host through `onSignedOut`.
+  A refused or unconfirmed sign-out tells nothing.
+  Without it, what a tab keeps for the account would stay for the next person at the computer. (for AW-P2, AW-P3)
+- **AW-42** As a scope ends without reloading by itself, it asks its host through `describeKept` what the tab kept, and the notice says that sentence.
+  The notice shows nothing else of what was on the page.
+  Without it, a person would think that what they wrote is gone. (for AW-P3)
 
 ### The policy of reads and commands
 

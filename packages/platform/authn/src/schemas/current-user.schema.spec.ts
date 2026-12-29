@@ -8,13 +8,14 @@ const USER = {
   name: 'Ada',
   email: 'ada@example.com',
   ownerTag: `v1.player.${HEX}`,
+  accountTag: `v1.account.${HEX}`,
 };
 
 function accepts(changes: Record<string, unknown>): boolean {
   return currentUserSchema.safeParse({ ...USER, ...changes }).success;
 }
 
-test('AN-22 the projection is an id, a name, an email and a tag', () => {
+test('AN-22 the projection is an id, a name, an email and the two tags', () => {
   expect(currentUserSchema.parse(USER)).toStrictEqual(USER);
 });
 
@@ -32,6 +33,7 @@ test.each([
   { field: 'name' },
   { field: 'email' },
   { field: 'ownerTag' },
+  { field: 'accountTag' },
 ])('AN-71 a projection without the field $field is refused', ({ field }) => {
   expect(accepts({ [field]: undefined })).toBe(false);
 });

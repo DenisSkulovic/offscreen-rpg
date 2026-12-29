@@ -36,6 +36,7 @@ function billing() {
       name: 'Ada',
       email: 'ada@example.com',
       ownerTag: 't',
+      accountTag: 'a',
     },
   });
   return { controller, request, calls, reply };

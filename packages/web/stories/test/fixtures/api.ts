@@ -4,6 +4,9 @@ import { server } from '../server';
 
 export const OWNER_TAG = `v1.player.${'a'.repeat(64)}`;
 export const RECORD_KEY = `offscreen.start.${OWNER_TAG}`;
+export const ACCOUNT_TAG = `v1.account.${'c'.repeat(64)}`;
+export const OTHER_ACCOUNT_TAG = `v1.account.${'d'.repeat(64)}`;
+export const TYPED_KEY = 'offscreen.typed';
 export const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 

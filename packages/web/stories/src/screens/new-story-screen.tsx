@@ -17,9 +17,15 @@ import { hasArrived, startUnderWay } from '../start-request';
 import type { StartDraft } from '../start.types';
 
 const LEAVE_WARNING =
-  'Leaving this page empties the Story Prompt. Leave anyway?';
+  'Your Story Prompt is not saved to your account. Leave anyway?';
 
-export function NewStoryScreen({ ownerTag }: { ownerTag: string }) {
+export function NewStoryScreen({
+  ownerTag,
+  accountTag,
+}: {
+  ownerTag: string;
+  accountTag: string;
+}) {
   const start = useStart(ownerTag);
   const { stored, last, sendAgain } = start;
   const underWay = startUnderWay(last);
@@ -33,20 +39,24 @@ export function NewStoryScreen({ ownerTag }: { ownerTag: string }) {
           onSendAgain={sendAgain}
         />
       )}
-      <StartForm ownerTag={ownerTag} start={start} />
+      <StartForm ownerTag={ownerTag} accountTag={accountTag} start={start} />
     </Page>
   );
 }
 
+interface StartFormProps {
+  ownerTag: string;
+  accountTag: string;
+  start: Start;
+}
+
 function StartForm({
   ownerTag,
+  accountTag,
   start: { stored, last, send },
-}: {
-  ownerTag: string;
-  start: Start;
-}) {
-  const form = useStartDraft(ownerTag, last);
-  const { draft, change, request } = form;
+}: StartFormProps) {
+  const form = useStartDraft(ownerTag, accountTag, last);
+  const { draft, change } = form;
   const [isChecked, setIsChecked] = useState(false);
   const premiseRef = useRef<HTMLTextAreaElement>(null);
   const isUnsaved = draft.premise !== '' && !hasArrived(last?.outcome);
@@ -57,8 +67,8 @@ function StartForm({
     if (premiseProblem(draft.premise) !== null) {
       setIsChecked(true);
       premiseRef.current?.focus();
-    } else if (request) {
-      send(request);
+    } else if (form.request) {
+      send(form.request);
     }
   };
 
@@ -122,6 +132,7 @@ function Pickers({
         ownerTag={ownerTag}
         problem={writerProblem}
         value={draft.chosen}
+        drafts={draft.drafts}
         onChange={onChange}
       />
       <ReferencePicker

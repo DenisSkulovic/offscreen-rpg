@@ -17,6 +17,7 @@ import {
   makeSessionCookie,
   makeUnknownState,
 } from '../../test/fixtures/instance.js';
+import { deriveAccountTagKey } from '../session/account-tag.rules.js';
 import { deriveOwnerTagKey } from '../session/owner-tag.rules.js';
 import { BetterAuthClient } from './better-auth.client.js';
 
@@ -309,12 +310,13 @@ test('AN-82 the name of the session cookie begins with the configured prefix', a
   expect(cookie).toMatch(/^slot-2\.session_token=;/);
 });
 
-test('AN-23 the instance carries the tag key of the configured secret', () => {
+test('AN-23 AN-111 the instance carries both tag keys of the configured secret', () => {
   const { client } = setup();
 
-  const { ownerTagKey } = client.createInstance();
+  const { ownerTagKey, accountTagKey } = client.createInstance();
 
   expect(ownerTagKey).toStrictEqual(deriveOwnerTagKey(CONFIG.secret));
+  expect(accountTagKey).toStrictEqual(deriveAccountTagKey(CONFIG.secret));
 });
 
 test('AN-6 AN-12 GitHub is the only way in, and no email links two identities', () => {

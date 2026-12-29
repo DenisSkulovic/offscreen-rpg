@@ -47,7 +47,7 @@ describe('Control layout', () => {
     expect(element.props).toEqual({});
   });
 
-  it('WEB-14 WEB-16 renders once the API admits the session, checked by this route itself', async () => {
+  it('WEB-14 WEB-16 WEB-83 renders once the API admits the session, checked by this route itself', async () => {
     const requested = adminAnswers(200, {
       environment: 'offscreen-0123456789abcdef',
       actions: ['control.enter'],
@@ -55,7 +55,12 @@ describe('Control layout', () => {
     const layout = await render();
     // The area under this session's scope, in the shell of its environment.
     expect(layout.props).toMatchObject({ ownerTag });
+    window.sessionStorage.setItem(
+      'offscreen.typed',
+      JSON.stringify({ writer: 'somebody else' }),
+    );
     show(layout);
+    expect(window.sessionStorage.getItem('offscreen.typed')).toBeNull();
     expect(screen.getByRole('banner')).toHaveTextContent(
       'offscreen-0123456789abcdef',
     );

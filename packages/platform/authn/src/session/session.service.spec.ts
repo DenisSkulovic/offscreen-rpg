@@ -10,12 +10,14 @@ import {
   makeServices,
   makeSessionCookie,
 } from '../../test/fixtures/instance.js';
+import { deriveAccountTag } from './account-tag.rules.js';
 import { deriveOwnerTag, deriveOwnerTagKey } from './owner-tag.rules.js';
 import { SessionRepository } from './session.repository.js';
 import { SessionService } from './session.service.js';
 import type { SessionSource } from './session.types.js';
 
 const KEY = deriveOwnerTagKey('session-test-placeholder-secret-1234567');
+const ACCOUNT_KEY = Buffer.alloc(32, 7);
 const NOW = new Date('2026-12-01T00:00:00Z');
 const LOST = new Error('connection lost');
 const FOUND = {
@@ -76,6 +78,7 @@ function setup(given: {
       },
     },
     ownerTagKey: KEY,
+    accountTagKey: ACCOUNT_KEY,
   };
   const sessions = new SessionService(
     () => source,
@@ -92,7 +95,7 @@ function fail(error: Error): () => never {
   };
 }
 
-test('AN-17 AN-22 a found session is authenticated, with exactly the id, name, email and tag of its user', async () => {
+test('AN-17 AN-22 a found session is authenticated, with exactly the id, name, email and tags of its user', async () => {
   const { sessions } = setup({
     found: () => ({ ...FOUND, user: { ...FOUND.user, image: 'x' } }),
   });
@@ -109,8 +112,24 @@ test('AN-17 AN-22 a found session is authenticated, with exactly the id, name, e
         userId: 'user-1',
         sessionId: 'session-1',
       }),
+      accountTag: deriveAccountTag(ACCOUNT_KEY, 'user-1'),
     },
   });
+});
+
+test('AN-109 every session of one user carries the same account tag', async () => {
+  const tagOf = async (id: string) => {
+    const { sessions } = setup({
+      found: () => ({ ...FOUND, session: { id, token: 'secret-token' } }),
+    });
+    const resolution = await sessions.resolveSession(HEADERS);
+    return resolution.kind === 'authenticated'
+      ? resolution.user.accountTag
+      : undefined;
+  };
+
+  expect(await tagOf('session-1')).toBeDefined();
+  expect(await tagOf('session-2')).toBe(await tagOf('session-1'));
 });
 
 test('AN-18 no found session is unauthenticated', async () => {

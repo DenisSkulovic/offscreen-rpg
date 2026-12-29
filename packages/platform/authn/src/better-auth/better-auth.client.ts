@@ -6,6 +6,7 @@ import { createAuthMiddleware } from 'better-auth/api';
 
 import type { AuthConfig } from '../config/auth-config.rules.js';
 import * as schema from '../db/auth.table.js';
+import { deriveAccountTagKey } from '../session/account-tag.rules.js';
 import { deriveOwnerTagKey } from '../session/owner-tag.rules.js';
 import type { SessionService } from '../session/session.service.js';
 import type { FailedCallbackClient } from './failed-callback.client.js';
@@ -15,7 +16,7 @@ import { isPossibleState, refuseSignInInput } from './sign-in.rules.js';
 export type Auth = Pick<
   ReturnType<typeof betterAuth<BetterAuthOptions>>,
   'handler' | 'api'
-> & { readonly ownerTagKey: Buffer };
+> & { readonly ownerTagKey: Buffer; readonly accountTagKey: Buffer };
 
 const SESSION_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 /** Sign-in only proves who someone is: GitHub is not asked again, so no token is kept (AN-50). */
@@ -68,6 +69,7 @@ export class BetterAuthClient {
       handler,
       api,
       ownerTagKey: deriveOwnerTagKey(this.config.secret),
+      accountTagKey: deriveAccountTagKey(this.config.secret),
     };
   }
 

@@ -18,7 +18,12 @@ import {
   storyListOptions,
 } from '../queries';
 import { isStartRefusal, refusedOutcome } from '../refusals';
-import { clearStartRecord, recordToSend, storedStart } from '../start-record';
+import {
+  clearStartRecord,
+  recordToSend,
+  resolveAccepted,
+  storedStart,
+} from '../start-record';
 import { hasArrived } from '../start-request';
 import type {
   LastStart,
@@ -191,7 +196,7 @@ async function sendOnce(
       return found;
     }
   }
-  clearStartRecord(ownerTag, clientKey);
+  resolveAccepted(ownerTag, clientKey);
   return { arrived: clientKey };
 }
 

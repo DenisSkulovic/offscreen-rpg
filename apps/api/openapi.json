@@ -310,9 +310,13 @@
                     "ownerTag": {
                       "type": "string",
                       "pattern": "^v1\\.player\\.[0-9a-f]{64}$"
+                    },
+                    "accountTag": {
+                      "type": "string",
+                      "pattern": "^v1\\.account\\.[0-9a-f]{64}$"
                     }
                   },
-                  "required": ["id", "name", "email", "ownerTag"],
+                  "required": ["id", "name", "email", "ownerTag", "accountTag"],
                   "additionalProperties": false
                 }
               }

@@ -1,5 +1,7 @@
 import { startInputSchema } from '@offscreen/story-play/schemas';
 import type { StartRecord, StartRequest, StoredStart } from './start.types';
+import { forgetUsedText } from './typed-text';
+import { START_RECORDS } from './typed-text-store';
 
 /* `sessionStorage` is the store, so a reload sees the same unresolved start. */
 const listeners = new Set<() => void>();
@@ -16,7 +18,7 @@ const emit = () => {
 };
 
 /** The record belongs to the session incarnation that wrote it. */
-const recordKey = (ownerTag: string) => `offscreen.start.${ownerTag}`;
+const recordKey = (ownerTag: string) => `${START_RECORDS}${ownerTag}`;
 
 /** `undefined`: storage could not be read, which says nothing about what it holds. */
 export function readRawStart(ownerTag: string): string | null | undefined {
@@ -53,6 +55,15 @@ export function clearStartRecord(ownerTag: string, clientKey: string) {
     return;
   }
   emit();
+}
+
+/** The story was started: its record goes, and the text that started it (STW-102). */
+export function resolveAccepted(ownerTag: string, clientKey: string) {
+  const stored = storedStart(ownerTag);
+  if (typeof stored !== 'string' && stored.clientKey === clientKey) {
+    forgetUsedText(stored.prompt);
+  }
+  clearStartRecord(ownerTag, clientKey);
 }
 
 /** Written before the request; `false` when the tab cannot keep it. */
