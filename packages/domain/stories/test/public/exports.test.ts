@@ -97,6 +97,9 @@ test('STY-3 ./schemas exposes exactly the browser-safe definitions', () => {
     'STORY_LIMITS',
     'STORY_LIST_LIMITS',
     'UNTITLED_STORY_TITLE',
+    'renameStorySchema',
+    'renamedStorySchema',
+    'storyTitleSchema',
   ]);
 });
 

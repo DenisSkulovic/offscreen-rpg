@@ -38,5 +38,6 @@ export const billingSubscription = pgTable(
       foreignColumns: [billingCustomer.stripeCustomerId],
     }).onDelete('restrict'),
     index('billing_subscription_user_idx').on(t.userId),
+    index('billing_subscription_stripe_customer_id_idx').on(t.stripeCustomerId),
   ],
 );

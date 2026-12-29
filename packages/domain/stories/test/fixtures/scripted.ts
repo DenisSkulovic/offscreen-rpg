@@ -124,7 +124,6 @@ export const save = {
   references: [],
 };
 export const creation = {
-  title: 'A story',
   profile: 'default',
   direction: 'Begin.',
   references: [],
@@ -210,8 +209,8 @@ export const carriedReference: ExpectedStatement = {
 export const beginning: ExpectedStatement[] = [
   unused('create-story'),
   { statement: 'insert into "document_collection"', answer: [{ id: id(6) }] },
-  { statement: 'insert into "collection_edition"', values: ['A story'] },
-  { statement: 'insert into "story"', values: ['A story', 'active'] },
+  { statement: 'insert into "collection_edition"', values: ['Untitled story'] },
+  { statement: 'insert into "story"', values: ['Begin.', 'active'] },
   { statement: 'insert into "story_member"', values: ['alice', true] },
 ];
 /** The current default profile, or none. */

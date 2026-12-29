@@ -101,6 +101,9 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
 - **WEB-12** If the session cannot be resolved (an invalid API origin, a network failure, the deadline, a redirect, any status but `200` or `401`, or a body that fails the current-user schema), the page renders nothing private and shows the error page.
   It does not retry, and does not redirect to sign-in: an outage is not a sign-out. (for WEB-P2)
 - **WEB-14** Every private page reads the session itself and ties its screen to it, so that a screen reached by client-side navigation under a changed session stops showing private content. (for WEB-P2)
+- **WEB-83** Every private page removes what its tab keeps of another account than its session's ([Stories Web](../../packages/web/stories/REQUIREMENTS.md), STW-101).
+  A sign-out, here or in another tab, removes it too, and an ended session's notice says what is kept (STW-102, STW-105).
+  Without it, neither happens: no package may wire the other. (for WEB-P2)
 - **WEB-65** The answer to a document request for a private page states the access in its status, before any part of the page: `307` when signed out, `500` when the session cannot be resolved, `404` for a refused operator.
   Without it, an outage would count as success, and anybody signed in could tell operators' pages from missing ones. (for WEB-P3, WEB-P10)
 
@@ -264,6 +267,7 @@ The host is Next's own files and these folders of its `src/` ([what this section
 | `config/`     | Where the API is                                                            | none                    |
 | `navigation/` | The header of the signed-in participant area, and the way past a header     | none                    |
 | `server/`     | What the server does for a request, or records about it                     | `config/`, `telemetry/` |
+| `session/`    | What a signed-in area wires between the web packages                        | none                    |
 | `story-host/` | What the story and launch pages show, with and without the developer panels | none                    |
 | `telemetry/`  | The route templates, and what the browser reports                           | none                    |
 

@@ -303,6 +303,7 @@ test('API-10 API-18 API-22 through the API mount, sign-in gives /api/me the sess
   const profile: unknown = await signedIn.json();
   assert.ok(typeof profile === 'object' && profile !== null);
   assert.deepEqual(Object.keys(profile).sort(), [
+    'accountTag',
     'email',
     'id',
     'name',

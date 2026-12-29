@@ -14,22 +14,28 @@ import {
 import { closed, renderScoped, write } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { profilesOptions } from '../queries';
-import type { StorytellerChoice } from '../storyteller-choice';
+import type { Drafts, StorytellerChoice } from '../storyteller-choice';
 import { StorytellerPicker } from './storyteller-picker';
 
 type OnChange = (choice: StorytellerChoice) => void;
 
 /** The form's part: it holds the choice. */
 function Holder({ onChange }: { onChange: OnChange }) {
-  const [value, setValue] = useState<StorytellerChoice>();
+  const [held, setHeld] = useState<{
+    chosen?: StorytellerChoice;
+    drafts: Drafts;
+  }>({ drafts: {} });
   return (
     <StorytellerPicker
       ownerTag={OWNER_TAG}
       problem={null}
-      value={value}
-      onChange={({ chosen }: { chosen: StorytellerChoice }) => {
-        onChange(chosen);
-        setValue(chosen);
+      value={held.chosen}
+      drafts={held.drafts}
+      onChange={(patch) => {
+        if ('chosen' in patch) {
+          onChange(patch.chosen);
+        }
+        setHeld((before) => ({ ...before, ...patch }));
       }}
     />
   );

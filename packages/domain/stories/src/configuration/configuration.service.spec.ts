@@ -31,6 +31,7 @@ import {
   unused,
 } from '../../test/fixtures/scripted.js';
 import {
+  story,
   storyConfiguration,
   storyConfigurationReference,
 } from '../db/stories.table.js';
@@ -460,5 +461,45 @@ test('STY-76 a changed Story Prompt that a creation would refuse is refused befo
     const { result, statements } = change([], direction);
     assert.equal((await result).kind, 'invalid-input');
     assert.deepEqual(steps(statements), ['begin', 'commit']);
+  }
+});
+
+test('STY-78 a changed Story Prompt renames the story whose title came from the earlier one, and no other', async () => {
+  for (const [title, renamed] of [
+    ['Begin.', true],
+    ['My own', false],
+  ] as const) {
+    const { result, statements } = change(
+      [
+        {
+          ...root(1),
+          answer: storedRows([
+            storedRow(story, { title, current_configuration_revision: 1 }),
+          ]),
+        },
+        ...promptAt(1, 'Begin.').slice(1),
+        {
+          statement: 'from "story_configuration_reference"',
+          values: [storyId, 1],
+        },
+        { statement: 'insert into "story_configuration"' },
+        { statement: 'update "story"', values: [2, storyId], times: 1 },
+        ...(renamed
+          ? [
+              {
+                statement: 'update "story"',
+                values: ['A bell', storyId],
+                times: 1,
+              },
+            ]
+          : []),
+      ],
+      'A bell',
+    );
+    assert.equal((await result).kind, 'saved');
+    assert.equal(
+      statements.filter(({ text }) => text.startsWith('update "story"')).length,
+      renamed ? 2 : 1,
+    );
   }
 });

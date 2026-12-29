@@ -20,6 +20,7 @@ export class StoryRepository {
     const [row] = await tx
       .select({
         id: story.id,
+        title: story.title,
         libraryId: story.managedCollectionId,
         currentConfigurationRevision: story.currentConfigurationRevision,
       })
@@ -72,6 +73,7 @@ export class StoryRepository {
       .select({
         storyId: storyMember.storyId,
         title: story.title,
+        canAdmin: storyMember.canAdmin,
         canRead: storyMember.canRead,
         canPlay: storyMember.canPlay,
         createdAt: storyMember.createdAt,
@@ -89,6 +91,10 @@ export class StoryRepository {
       )
       .orderBy(desc(storyMember.createdAt), desc(storyMember.storyId))
       .limit(take);
+  }
+
+  async setTitle(tx: Tx, storyId: string, title: string): Promise<void> {
+    await tx.update(story).set({ title }).where(eq(story.id, storyId));
   }
 
   async setCurrentRevision(

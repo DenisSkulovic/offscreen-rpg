@@ -9,10 +9,15 @@ export default async function StartStatusPage({
   params,
 }: PageProps<'/stories/starts/[clientKey]'>) {
   const { clientKey } = await params;
-  const { ownerTag } = await requireUser();
+  const { ownerTag, accountTag } = await requireUser();
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <LaunchHost key={clientKey} clientKey={clientKey} ownerTag={ownerTag} />
+      <LaunchHost
+        key={clientKey}
+        clientKey={clientKey}
+        ownerTag={ownerTag}
+        accountTag={accountTag}
+      />
     </PageIdentity>
   );
 }

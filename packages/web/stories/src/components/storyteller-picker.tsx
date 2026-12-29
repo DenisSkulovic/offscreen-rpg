@@ -12,7 +12,6 @@ import {
   FieldLabel,
   Textarea,
 } from '@offscreen/design-system';
-import { useState } from 'react';
 import {
   describeProblem,
   describeWriter,
@@ -35,7 +34,9 @@ interface StorytellerPickerProps {
   problem: string | null;
   /** The chosen profile itself, so the choice outlives a list that drops it. */
   value: StorytellerChoice | undefined;
-  onChange: (patch: { chosen: StorytellerChoice }) => void;
+  /** Held by the form, so that neither closing the window nor leaving it loses an edit (STW-65). */
+  drafts: Drafts;
+  onChange: (patch: { chosen: StorytellerChoice } | { drafts: Drafts }) => void;
 }
 
 /** Who will write, and the window that chooses another or edits its prompt (STW-43, STW-46). */
@@ -43,9 +44,8 @@ export function StorytellerPicker({
   problem,
   ...props
 }: StorytellerPickerProps) {
+  const { drafts } = props;
   const { data } = useQuery(profilesOptions(props.ownerTag));
-  // Held here, outside the window, so that closing it loses no edit (STW-65).
-  const [drafts, setDrafts] = useState<Drafts>({});
   return (
     <div className="space-y-2">
       <div>
@@ -61,13 +61,7 @@ export function StorytellerPicker({
         </Alert>
       )}
       <PickerWindow trigger="Choose a storyteller" title="Storytellers">
-        <StorytellerChoices
-          {...props}
-          drafts={drafts}
-          onDraft={(id, draft) => {
-            setDrafts((held) => ({ ...held, [id]: draft }));
-          }}
-        />
+        <StorytellerChoices {...props} />
       </PickerWindow>
     </div>
   );
@@ -85,11 +79,7 @@ function StorytellerChoices({
   value,
   onChange,
   drafts,
-  onDraft,
-}: Omit<StorytellerPickerProps, 'problem'> & {
-  drafts: Drafts;
-  onDraft: (profileId: string, draft: StorytellerChoice) => void;
-}) {
+}: Omit<StorytellerPickerProps, 'problem'>) {
   const profiles = useQuery(profilesOptions(ownerTag));
   const shown = listShownProfiles(profiles.data?.items ?? [], drafts, value);
   return (
@@ -103,7 +93,7 @@ function StorytellerChoices({
           readDraft(drafts, value, profile),
           value,
           (draft) => {
-            onDraft(profile.profileId, draft);
+            onChange({ drafts: { ...drafts, [profile.profileId]: draft } });
           },
         ),
       )}

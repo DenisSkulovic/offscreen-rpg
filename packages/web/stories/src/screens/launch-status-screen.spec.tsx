@@ -9,6 +9,7 @@ import {
   RECORD_KEY as KEY,
   accepted,
   startRecord,
+  ACCOUNT_TAG,
 } from '../../test/fixtures/api';
 import {
   FakeEventSource,
@@ -26,7 +27,13 @@ const answer = (body: object) => {
   );
 };
 const show = () =>
-  renderScoped(<LaunchStatusScreen clientKey={id(9)} ownerTag={OWNER_TAG} />);
+  renderScoped(
+    <LaunchStatusScreen
+      clientKey={id(9)}
+      ownerTag={OWNER_TAG}
+      accountTag={ACCOUNT_TAG}
+    />,
+  );
 
 /** The title the route gave the page before the screen was shown. */
 const routeTitle = () => {
@@ -327,6 +334,7 @@ describe('Start status', () => {
       <LaunchStatusScreen
         clientKey={id(9)}
         ownerTag={OWNER_TAG}
+        accountTag={ACCOUNT_TAG}
         renderFrame={(storyId, body) => (
           <div data-testid="frame" data-story={storyId ?? ''}>
             {body}

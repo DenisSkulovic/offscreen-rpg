@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { Control } from '../fixtures/control';
 import { type Go, openPage } from '../fixtures/go';
 import type { Person } from '../fixtures/people';
+import { PREMISE } from '../fixtures/stories';
 import { expect, test } from '../fixtures/test';
 import {
   readBarriers,
@@ -47,9 +48,7 @@ const PAGES: Record<string, (go: Go, page: Page) => Promise<unknown>> = {
   'My stories': async (go, page) => {
     await go.toStory();
     await go.toMyStories();
-    await expect(
-      page.getByRole('heading', { name: 'Untitled story' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: PREMISE })).toBeVisible();
   },
   'New story': (go) => go.toNewStory(),
   'Choosing a storyteller': async (go, page) => {

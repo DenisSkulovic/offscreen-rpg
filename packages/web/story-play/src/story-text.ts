@@ -21,15 +21,28 @@ const FAILURE_TEXT = {
   paused: 'Writing was paused.',
 } as const;
 
+const UNFINISHED_TEXT = {
+  passage: 'Writing did not finish, and the story is unchanged.',
+  setup: 'The setup could not be written.',
+} as const;
+
 /** What the server reports the step is doing; nothing is invented. */
-export function stepText(step: StepState): string {
+export function stepText(
+  step: StepState,
+  written: keyof typeof UNFINISHED_TEXT = 'passage',
+): string {
   switch (step.state) {
     case 'writing':
-      return ACTIVITY_TEXT[step.activity];
+      return written === 'setup' && step.activity === 'submitting'
+        ? 'The Storyteller is finishing the setup.'
+        : ACTIVITY_TEXT[step.activity];
     case 'failed':
-      return `Writing did not finish, and the story is unchanged. ${FAILURE_TEXT[step.reason]} Anything it used counts against your allowance.`;
+      return `${UNFINISHED_TEXT[written]} ${FAILURE_TEXT[step.reason]} Anything it used counts against your allowance.`;
   }
 }
+
+export const DECISION_TEXT =
+  'The Story Prompt has changed since the setup was written.';
 
 const NOTICE_TEXT: Record<NoticeCode, string> = {
   maximumChanged: '',
@@ -38,6 +51,9 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
   writerUnavailable:
     'The Storyteller cannot write right now. Nothing was started; try again soon.',
   movedOn: 'The story moved on, so nothing was started.',
+  beingWritten: 'A setup is being written, so nothing was started.',
+  decisionOpen:
+    'The Story Prompt has changed since the setup was written, so nothing was started. Write a new setup first.',
   refused: 'The request was refused. Nothing was started.',
   storageUnavailable:
     'This browser cannot keep a record of the request, so nothing was sent. Allow site storage and try again.',
@@ -52,9 +68,9 @@ export function noticeText(code: NoticeCode, again = 'Choose again'): string {
   return NOTICE_TEXT[code];
 }
 
-/** What a notice asks for next after this command; a retry is tried, not chosen (SPW-61). */
+/** What a notice asks for next after this command; only a choice is chosen again (SPW-61). */
 export const againAfter = (command: CommandBody | null) =>
-  command?.kind === 'retry' ? 'Try again' : undefined;
+  command && command.kind !== 'choose' ? 'Try again' : undefined;
 
 /** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-75). */
 export function illustrationFailureText(error: unknown): string {
@@ -106,6 +122,9 @@ export function announcement(
   if (request) {
     return request;
   }
+  if (story.view.setup) {
+    return setupText(story.view.setup, story.view.continuation);
+  }
   if (story.view.continuation?.state === 'writing') {
     return `${isOwnChoice(story.view, pressed) ? 'Your choice was received. ' : ''}The next passage is being written.`;
   }
@@ -113,6 +132,30 @@ export function announcement(
     return '';
   }
   return settledText(story.view, { pressed, notice }, isSettled);
+}
+
+/** The page shows an open decision to who may play, and to nobody else. */
+export const isDecisionShown = ({
+  decisionOpen,
+  commands,
+}: NonNullable<StoryView['setup']>) =>
+  decisionOpen && commands.requestSetup !== undefined;
+
+/** What the page says of the setup; why one failed is told by the region of failures. */
+function setupText(
+  setup: NonNullable<StoryView['setup']>,
+  step: StepState | null,
+): string {
+  if (step?.state === 'writing') {
+    return 'The setup is being written.';
+  }
+  if (isDecisionShown(setup)) {
+    return DECISION_TEXT;
+  }
+  if (!step) {
+    return 'The setup is ready.';
+  }
+  return setup.current === null ? '' : 'The present setup stays.';
 }
 
 /** A choice refused on this passage is told by its alert; the passage is old news by then. */

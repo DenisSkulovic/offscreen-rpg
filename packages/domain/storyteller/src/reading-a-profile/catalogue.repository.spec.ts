@@ -44,7 +44,7 @@ test('STL-9 STL-20 only active built-ins and profiles the caller owns are select
   const { db } = scriptedDatabase([
     {
       statement: 'from "storyteller_profile"',
-      values: ['alice', false, 'builtin', 'OWNER', 2],
+      values: [false, false, 1, 'alice', 'OWNER', 2, 1],
     },
   ]);
   await catalogue.listSelectable(db, 'alice', { limit: 1, after: undefined });
