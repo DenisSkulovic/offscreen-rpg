@@ -14,6 +14,7 @@ import type {
   ChangeProblem,
   EditionProblem,
   LibraryChanges,
+  LibraryReplacement,
   ProposedCommit,
 } from './library-change.types.js';
 
@@ -173,11 +174,7 @@ function copies(
 }
 
 /** Everything the changes name wrongly, against the documents the Library holds (LIB-33 to LIB-35, LIB-49). */
-function findChangeProblems(
-  changes: Asked,
-  live: Library,
-  isReplacement: boolean,
-): ChangeProblem[] {
+function findChangeProblems(changes: Asked, live: Library): ChangeProblem[] {
   const invalid = [
     ...invalidPaths(
       'publish',
@@ -194,8 +191,7 @@ function findChangeProblems(
     ...invalid,
     ...conflictingChanges(changes, live),
     ...(invalid.length > 0 ? [] : folderCollisions(changes, live)),
-    // LIB-56: a replacement gives every text itself.
-    ...(isReplacement ? [] : copies(changes, live)),
+    ...copies(changes, live),
   ];
 }
 
@@ -225,7 +221,7 @@ interface EditionAt {
 export function prepareEdition(
   manager: ManagerContext,
   at: EditionAt,
-  changes: LibraryChanges,
+  changes: LibraryChanges | LibraryReplacement,
   live: Library,
 ): ReturnType<typeof prepareManagedEdition> {
   return prepareManagedEdition(manager, {
@@ -241,7 +237,7 @@ export function prepareEdition(
 function findEditionProblems(
   manager: ManagerContext,
   at: EditionAt,
-  changes: LibraryChanges,
+  changes: LibraryChanges | LibraryReplacement,
   live: Library,
 ): EditionProblem[] {
   const prepared = prepareEdition(manager, at, changes, live);
@@ -252,25 +248,22 @@ function findEditionProblems(
 export function judgeChanges(
   manager: ManagerContext,
   at: EditionAt,
-  {
-    changes,
-    expected,
-    isReplacement = false,
-  }: {
-    readonly changes: LibraryChanges;
-    readonly isReplacement?: boolean;
-  } & Pick<ProposedCommit, 'expected'>,
+  { changes, expected }: Pick<ProposedCommit, 'changes' | 'expected'>,
   live: Library,
 ): {
   readonly problems: ChangeProblem[];
   readonly editionProblems: EditionProblem[];
 } {
+  // LIB-52, LIB-56: a replacement is judged as if the Library were empty.
+  const isReplacement = 'replaceWith' in changes;
+  const named: LibraryChanges = isReplacement
+    ? { publish: changes.replaceWith, remove: [] }
+    : changes;
   const problems = findChangeProblems(
-    { ...changes, expected },
-    live,
-    isReplacement,
+    { ...named, expected },
+    isReplacement ? new Map() : live,
   );
-  const complete = changes.publish.every(
+  const complete = named.publish.every(
     ({ text, from }) => text !== undefined || from !== undefined,
   );
   return {

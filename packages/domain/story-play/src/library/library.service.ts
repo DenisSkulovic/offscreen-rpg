@@ -64,7 +64,7 @@ export class LibraryService {
       const library = await this.findPassageLibrary(tx, actor, at);
       if (
         library === undefined ||
-        !(await this.isStillThere(tx, library, at))
+        !(await this.isStillThere(tx, library, at.documentId))
       ) {
         return NOT_FOUND;
       }
@@ -173,7 +173,10 @@ export class LibraryService {
     return {
       ref: { collectionId: libraryId, edition: row.libraryEdition ?? 0 },
       atHand: pathsSchema.parse(row.atHand),
-      setupEdition: await this.findEdition(tx, storyId, 0),
+      setupEdition:
+        passage === 0
+          ? (row.libraryEdition ?? 0)
+          : await this.findEdition(tx, storyId, 0),
     };
   }
 
@@ -186,27 +189,19 @@ export class LibraryService {
     return row === undefined ? undefined : (row.libraryEdition ?? 0);
   }
 
-  /** SP-372: whether the version asked for, the newest if none is named, is still there. */
+  /** SP-372: whether a document is of the current setup or later; a replacement ends all before it. */
   private async isStillThere(
     tx: Tx,
     { ref, setupEdition }: PassageLibrary,
-    {
-      documentId,
-      versionId,
-    }: { readonly documentId: string; readonly versionId?: string },
+    documentId: string,
   ): Promise<boolean> {
     if (setupEdition === undefined) {
       return true;
     }
-    const version =
-      versionId === undefined
-        ? (
-            await this.library.listVersions(tx, ref, documentId, { limit: 1 })
-          )?.versions.at(0)
-        : (await this.library.findEditionVersions(tx, ref, documentId))?.find(
-            (each) => each.versionId === versionId,
-          );
-    return version !== undefined && isShown(version, setupEdition);
+    const newest = await this.library.listVersions(tx, ref, documentId, {
+      limit: 1,
+    });
+    return newest?.versions.some((v) => isShown(v, setupEdition)) ?? false;
   }
 
   private async listPage(
