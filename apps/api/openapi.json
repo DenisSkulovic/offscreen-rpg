@@ -2657,6 +2657,105 @@
         "tags": ["Story catalogue"]
       }
     },
+    "/api/stories/{storyId}/name": {
+      "put": {
+        "description": "Send as `replaces` the name that was shown. The same request sent again succeeds, so a lost answer is safe to repeat.",
+        "operationId": "StoryNameController_rename",
+        "parameters": [
+          {
+            "name": "storyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                },
+                "required": ["name", "replaces"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["name"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/invalid_origin"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/out_of_date-web_owner_changed"
+          },
+          "413": {
+            "$ref": "#/components/responses/body_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/outcome_unknown-unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Renames a story",
+        "tags": ["Stories"]
+      }
+    },
     "/api/stories": {
       "post": {
         "description": "Send `maximum` as read from the start offer. The same `clientKey` with the same request returns the same story, so a lost answer is safe to repeat.",
@@ -2912,6 +3011,10 @@
                           },
                           "title": {
                             "type": "string"
+                          },
+                          "mayRename": {
+                            "type": "boolean",
+                            "enum": [true]
                           },
                           "state": {
                             "type": "string",
@@ -7147,6 +7250,27 @@
                   "properties": {
                     "code": {
                       "enum": ["not_found"]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "out_of_date-web_owner_changed": {
+        "description": "`out_of_date`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": ["out_of_date", "web_owner_changed"]
                     }
                   }
                 }

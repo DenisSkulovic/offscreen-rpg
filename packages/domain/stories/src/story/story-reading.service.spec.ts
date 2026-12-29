@@ -14,6 +14,7 @@ const at = '2026-12-07 10:00:00.123456+00';
 const row = (n: number, title = `Story ${String(n)}`) => ({
   storyId: id(n),
   title,
+  canAdmin: n === 1,
   canRead: true,
   canPlay: n % 2 === 0,
   createdAt: at,
@@ -40,6 +41,7 @@ test('STY-28 STY-48 only the actor readable member rows; fallback title; DTO car
   assert.deepEqual(result.items[0], {
     storyId: id(1),
     title: 'Story 1',
+    canAdmin: true,
     canRead: true,
     canPlay: false,
   });
