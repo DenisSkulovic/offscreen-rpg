@@ -1,7 +1,11 @@
 import { profilePinSchema } from '@offscreen/storyteller';
 import { profileBodySchema } from '@offscreen/storyteller/schemas';
 import { z } from 'zod';
-import { STORY_LIMITS, STORY_LIST_LIMITS } from '../schemas/stories.types.js';
+import {
+  STORY_LIMITS,
+  STORY_LIST_LIMITS,
+  storyTitleSchema,
+} from '../schemas/stories.types.js';
 import { wellFormed, wellFormedScalar } from './well-formed.rules.js';
 
 export const keySchema = z
@@ -9,16 +13,6 @@ export const keySchema = z
   .min(1)
   .max(STORY_LIMITS.keyChars)
   .refine(wellFormed, { error: 'key must be well formed, without NUL' });
-
-const titleSchema = z.string().refine(
-  (title) => {
-    const length = Array.from(title).length;
-    return (
-      length >= 1 && length <= STORY_LIMITS.titleCodePoints && wellFormed(title)
-    );
-  },
-  { error: 'title must be 1..200 characters, well formed, without NUL' },
-);
 
 const directionSchema = z
   .string()
@@ -59,7 +53,6 @@ const profileChoiceSchema = z.union([z.literal('default'), profilePinSchema]);
 
 export const createStorySchema = z.strictObject({
   operationId: keySchema,
-  title: titleSchema,
   profile: profileChoiceSchema,
   direction: directionSchema,
   references: referenceIdsSchema,
@@ -82,6 +75,13 @@ export const changeDirectionSchema = saveConfigurationSchema.pick({
   direction: true,
 });
 export type ChangeDirectionInput = z.infer<typeof changeDirectionSchema>;
+
+export const renameSchema = z.strictObject({
+  storyId: z.uuid(),
+  title: storyTitleSchema,
+  replaces: z.string(),
+});
+export type RenameInput = z.infer<typeof renameSchema>;
 
 export const actorSchema = z.strictObject({
   userId: z

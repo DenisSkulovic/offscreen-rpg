@@ -17,7 +17,7 @@ interface OpenDocumentProps {
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/** The open document region: one exact version, never refreshed because it cannot change. */
+/** The open document region: one exact version, whose text cannot change. */
 export function OpenDocument({ document, headingRef }: OpenDocumentProps) {
   if (document.data) {
     const { path, versionId, text, content } = document.data;

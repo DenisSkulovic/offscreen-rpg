@@ -1,64 +1,113 @@
+'use client';
+
 import { useQuery } from '@tanstack/react-query';
-import type { AccountUsage } from '@offscreen/admin/schemas';
-import { accountOptions, accountUsageOptions } from '../queries';
+import { Fragment } from 'react';
+import type { AccountFreeze as AccountFreezeState } from '@offscreen/admin/schemas';
+import { useAccountGeneration } from '../hooks/use-account-generation';
+import {
+  accountFreezeOptions,
+  accountOptions,
+  accountUsageOptions,
+} from '../queries';
 import { isNotAvailable } from '../refusals';
 import { ControlSection } from './control-section';
 import { FreezeChange } from './freeze-change';
+import { FreezeRead } from './freeze-read';
 import { FreezeSummary } from './freeze-summary';
 
 interface AccountFreezeProps {
   ownerTag: string;
   targetUserId: string;
-  usage: AccountUsage;
   /** The operator holds the grant to freeze and unfreeze this account. */
   changeable: boolean;
+}
+
+/**
+ * The freezes that bear on one account, and the change of its own. They are read without the
+ * figures, so that an account can be stopped while those fail (ADW-35, ADW-63, ADW-85).
+ */
+export function AccountFreeze({
+  ownerTag,
+  targetUserId,
+  changeable,
+}: AccountFreezeProps) {
+  const read = useQuery(accountFreezeOptions(ownerTag, targetUserId));
+  // Read by the figures, under the same grant; this only looks and never asks (ADW-5).
+  const figures = useQuery({
+    ...accountUsageOptions(ownerTag, targetUserId),
+    enabled: false,
+  });
+  // One account's change state: another account, or none where there was one, starts empty.
+  const generation = useAccountGeneration(
+    read.data?.status === 'account' ? read.data.accountId : null,
+  );
+  return (
+    <ControlSection title="Freeze" level={2}>
+      {isNotAvailable(figures.error) ? (
+        <p>The account’s freeze is not available.</p>
+      ) : (
+        <FreezeRead read={read} subject="The account’s freeze">
+          {(data, current) => (
+            <Fragment key={generation}>
+              <Freezes
+                ownerTag={ownerTag}
+                targetUserId={targetUserId}
+                changeable={changeable}
+                data={data}
+                current={current}
+              />
+            </Fragment>
+          )}
+        </FreezeRead>
+      )}
+    </ControlSection>
+  );
+}
+
+interface FreezesProps extends AccountFreezeProps {
+  data: AccountFreezeState;
   /** False while a read is running or has failed: no new change may start then. */
   current: boolean;
 }
 
-/** The freezes that bear on one account, and the change of its own (ADW-35, ADW-63). */
-export function AccountFreeze({
+function Freezes({
   ownerTag,
   targetUserId,
-  usage,
   changeable,
+  data,
   current,
-}: AccountFreezeProps) {
+}: FreezesProps) {
   // Read by the account summary, under its own grant; this only looks and never asks.
   const account = useQuery({
     ...accountOptions(ownerTag, targetUserId),
     enabled: false,
   });
-  const accountName = isNotAvailable(account.error)
-    ? undefined
-    : account.data?.name;
   return (
-    <ControlSection title="Freeze" level={3}>
-      <FreezeSummary
-        subject="The whole platform"
-        state={usage.platformFreeze}
-      />
-      {usage.status === 'account' && (
+    <>
+      <FreezeSummary subject="The whole platform" state={data.platformFreeze} />
+      {data.status === 'account' && (
         <>
-          <FreezeSummary subject="This account" state={usage.accountFreeze} />
+          <FreezeSummary subject="This account" state={data.accountFreeze} />
           {changeable && (
             <FreezeChange
               ownerTag={ownerTag}
               userId={targetUserId}
-              accountId={usage.accountId}
-              accountName={accountName}
-              state={usage.accountFreeze}
+              accountId={data.accountId}
+              accountName={
+                isNotAvailable(account.error) ? undefined : account.data?.name
+              }
+              state={data.accountFreeze}
               unfreezeEffect={
-                usage.platformFreeze?.frozen
+                data.platformFreeze?.frozen
                   ? 'This account is no longer frozen, but the whole platform is: no new provider call is authorized until that is unfrozen too.'
                   : 'New provider calls are allowed again, within the allowance.'
               }
-              readKey={accountUsageOptions(ownerTag, targetUserId).queryKey}
+              readKey={accountFreezeOptions(ownerTag, targetUserId).queryKey}
               current={current}
             />
           )}
         </>
       )}
-    </ControlSection>
+    </>
   );
 }

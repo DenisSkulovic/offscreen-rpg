@@ -9,12 +9,9 @@ import {
   code,
   COMMAND_ID,
   ENVIRONMENT,
-  allOn,
-  enter,
   everyAccount,
   grant,
   ID,
-  NOW,
 } from '../../test/fixtures/operator.js';
 import { accountRow } from '../../test/fixtures/usage-ledger.js';
 import { AccountReadingService } from '../reading/account-reading.service.js';
@@ -63,6 +60,7 @@ const everyOperation = (
   () => operations.setAllowance(caller, allowance),
   () => operations.listUsageAccounts(caller, {}),
   () => operations.readPlatformFreeze(caller),
+  () => operations.readFreeze(caller, 'player'),
   () => operations.setFreeze(caller, freeze),
   () => operations.setPlatformFreeze(caller, platform),
 ];
@@ -84,18 +82,12 @@ test('AD-7 AD-8 AD-12 AD-16 AD-17 AD-43 every operation reaches its service and 
     ['environment', 'actions'],
     ['accounts', 'observedAt'],
     ['userId', 'name', 'createdAt', 'observedAt'],
-    [
-      'status',
-      'accountId',
-      'accountFreeze',
-      'platformFreeze',
-      'observedAt',
-      'modes',
-    ],
+    ['status', 'accountId', 'observedAt', 'modes'],
     ['status', 'observedAt', 'scopes', 'next'],
     ['status', 'version'],
     ['accounts', 'next', 'observedAt'],
     ['freeze', 'observedAt'],
+    ['status', 'accountId', 'accountFreeze', 'platformFreeze', 'observedAt'],
     ['status', 'version'],
     ['status', 'version'],
   ]);
@@ -137,6 +129,7 @@ test('AD-31 each operation that fails unexpectedly answers unavailable and is re
       'set-allowance',
       'list-usage-accounts',
       'read-freeze',
+      'read-account-freeze',
       'set-freeze',
       'set-platform-freeze',
     ].map((name) => `${name} unknown`),
@@ -194,8 +187,8 @@ test('AD-21 AD-22 a change is audited and rechecked before Usage is reached', as
     { ok: false, code: 'unavailable' },
   );
   assert.deepEqual(stack.events, ['authn', 'audit', 'session']);
-  // The account lookup's transaction, and nothing after it.
-  assert.deepEqual(stack.usage.control(), ['begin', 'rollback']);
+  // The account lookup, and nothing after it: no transaction is opened.
+  assert.deepEqual(stack.usage.control(), []);
   const row = stack.audit[0]?.[0];
   assert.ok(row);
   assert.equal(row.outcome, 'mutation-authorized');
@@ -212,9 +205,33 @@ test('AD-69 a reporter that throws changes no answer', async () => {
   assert.deepEqual(stack.usage.statements, []);
 });
 
-test('AD-30 four requests run at once, the fifth is refused, and a finished one frees its place', async () => {
+/** As many requests of one kind as may run or wait at once. */
+const full = <T>(request: () => T) => Array.from({ length: 16 }, request);
+
+test('AD-30 sixteen requests run at once, the next is refused, and a finished one frees its place', async () => {
+  const { operations, caller, gates, flush, drain } = held();
+  const running = full(() => operations.me(caller));
+  assert.equal(gates.length, 16);
+  assert.equal(code(await operations.me(caller)), 'unavailable');
+  assert.equal(gates.length, 16, 'the refused request was not started');
+  gates[0]?.();
+  const [first] = running;
+  assert.ok(first);
+  assert.equal(code(await first), 'ok');
+  const next = operations.me(caller);
+  await flush();
+  assert.equal(gates.length, 17);
+  await drain([...running, next]);
+  assert.ok((await Promise.all([...running, next])).every((one) => one.ok));
+});
+
+/** Operations whose session rechecks stay open, so that the requests admitted do too. */
+function held() {
   const gates: (() => void)[] = [];
-  const stack = setup({ grants: [enter, ...allOn('player')], now: () => NOW });
+  const stack = setup({
+    grants,
+    ledger: { accounts: [accountRow('player')] },
+  });
   const caller = {
     actorId: 'staff',
     recheckSession: () =>
@@ -224,20 +241,94 @@ test('AD-30 four requests run at once, the fifth is refused, and a finished one 
         }),
       ),
   };
-  const running = [1, 2, 3, 4].map(() => stack.operations.me(caller));
-  assert.equal(gates.length, 4);
-  assert.equal(code(await stack.operations.me(caller)), 'unavailable');
-  assert.equal(gates.length, 4, 'the refused request was not started');
-  gates[0]?.();
-  const [first] = running;
-  assert.ok(first);
-  assert.equal(code(await first), 'ok');
-  const next = stack.operations.me(caller);
-  assert.equal(gates.length, 5);
-  for (const open of gates) {
-    open();
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  /** Opens every gate, also the later ones, until all the requests have answered. */
+  const drain = async (requests: Promise<unknown>[]) => {
+    let opened = 0;
+    // The later gates appear only as the requests before them end.
+    const opening = setInterval(() => {
+      for (; opened < gates.length; opened += 1) {
+        gates[opened]?.();
+      }
+    });
+    await Promise.all(requests);
+    clearInterval(opening);
+  };
+  return { ...stack, caller, gates, flush, drain };
+}
+
+const figures = (
+  operations: AdminOperationsService,
+  caller: Parameters<AdminOperationsService['readUsage']>[0],
+) => [
+  operations.readUsage(caller, 'player'),
+  operations.readSpending(caller, 'player', spending),
+  operations.listUsageAccounts(caller, {}),
+  operations.setAllowance(caller, allowance),
+];
+
+test('AD-74 reads of figures and allowance changes take turns, in the order of their arrival', async () => {
+  const { operations, caller, gates, flush, drain, usage } = held();
+  const running = figures(operations, caller);
+  await flush();
+  assert.equal(gates.length, 1, 'only the first is at work');
+  assert.equal(usage.inserts('usage_limit').length, 0);
+  for (const turn of [0, 1, 2]) {
+    assert.equal(gates.length, turn + 1, 'the next starts as one ends');
+    gates[turn]?.();
+    await running[turn];
+    await flush();
   }
-  assert.ok((await Promise.all([...running, next])).every((one) => one.ok));
+  await drain(running);
+  assert.equal(usage.inserts('usage_limit').length, 1);
+});
+
+test('AD-30 AD-74 a freeze waits for no figure read, and is not refused for any number of them', async () => {
+  const { operations, caller, gates, flush, drain } = held();
+  const running = full(() => operations.readUsage(caller, 'player'));
+  assert.equal(
+    code(await operations.readUsage(caller, 'player')),
+    'unavailable',
+  );
+  const freezes = [
+    operations.readFreeze(caller, 'player'),
+    operations.readPlatformFreeze(caller),
+    operations.setFreeze(caller, freeze),
+    operations.setPlatformFreeze(caller, platform),
+  ];
+  await flush();
+  assert.equal(gates.length, 5, 'one figure read and all four of the freeze');
+  await drain([...running, ...freezes]);
+});
+
+test('AD-30 a freeze request is counted apart, so that it too has its limit', async () => {
+  const { operations, caller, gates, flush, drain } = held();
+  const running = full(() => operations.readFreeze(caller, 'player'));
+  assert.equal(
+    code(await operations.readPlatformFreeze(caller)),
+    'unavailable',
+  );
+  const other = operations.me(caller);
+  await flush();
+  assert.equal(gates.length, 17);
+  await drain([...running, other]);
+});
+
+test('AD-30 AD-74 both pages of four operators, opened at once, are all answered', async () => {
+  const { operations, caller, drain } = held();
+  const loads = [1, 2, 3, 4].flatMap(() => [
+    operations.readAccount(caller, 'player'),
+    operations.readUsage(caller, 'player'),
+    operations.readFreeze(caller, 'player'),
+    operations.listAccounts(caller),
+    operations.listUsageAccounts(caller, {}),
+    operations.readPlatformFreeze(caller),
+  ]);
+  await drain(loads);
+  assert.deepEqual(
+    (await Promise.all(loads)).map(code),
+    loads.map(() => 'ok'),
+  );
 });
 
 test('AD-54 shutdown refuses new requests and waits for the admitted ones', async () => {
@@ -246,9 +337,7 @@ test('AD-54 shutdown refuses new requests and waits for the admitted ones', asyn
   };
   const blocked = new Promise<void>((resolve) => (finish = resolve));
   const { operations, caller, events } = setup({ authnBlocks: blocked });
-  const running = [1, 2, 3, 4].map(() =>
-    operations.readAccount(caller, 'player'),
-  );
+  const running = full(() => operations.readAccount(caller, 'player'));
   assert.equal(code(await operations.me(caller)), 'unavailable');
 
   operations.stopAdmission();

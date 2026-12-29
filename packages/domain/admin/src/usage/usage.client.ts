@@ -57,6 +57,10 @@ export class UsageClient {
     });
   }
 
+  readAccountFreeze(userId: string) {
+    return this.usage.reports.findAccountFreeze(this.usageDb, { userId });
+  }
+
   readPlatformFreeze() {
     return this.usage.reports.findPlatformFreeze(this.usageDb);
   }

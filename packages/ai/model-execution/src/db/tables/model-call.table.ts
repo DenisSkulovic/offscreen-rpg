@@ -47,16 +47,19 @@ export const modelCall = pgTable(
       columns: [t.operationId],
       foreignColumns: [usageOperation.id],
     }).onDelete('restrict'),
+    // No index: a scope of texts is never deleted, an erasure marks it.
     foreignKey({
       name: 'model_call_scope_id_fkey',
       columns: [t.scopeId],
       foreignColumns: [textScope.id],
     }).onDelete('restrict'),
+    // No index: Usage deletes no attempt, and no call is looked up by one.
     foreignKey({
       name: 'model_call_usage_attempt_id_fkey',
       columns: [t.usageAttemptId],
       foreignColumns: [usageAttempt.id],
     }).onDelete('restrict'),
+    // No index on either text key: stored texts are never deleted, an erasure empties them.
     foreignKey({
       name: 'model_call_scope_id_input_text_id_fkey',
       columns: [t.scopeId, t.inputTextId],

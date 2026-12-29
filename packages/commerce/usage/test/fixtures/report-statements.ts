@@ -54,6 +54,15 @@ export function makeStoredAccount(changes: Row = {}): Row {
   });
 }
 
+/** The freeze change `makeFreezeRead` answers when it is frozen. */
+export const FROZEN = {
+  frozen: true,
+  version: 7,
+  operatorId: 'operator',
+  reason: 'why',
+  changedAt: CHANGED_AT,
+};
+
 /** The account of `user-1`. */
 export function makeUserRead(found: 'found' | 'none'): ExpectedStatement {
   return makeRead(

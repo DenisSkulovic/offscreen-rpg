@@ -46,14 +46,21 @@ export interface LimitUsage {
   readonly remainingMicrousd: bigint;
 }
 
+/** An account's own latest freeze change, if any; the platform's is `findPlatformFreeze`'s. */
+export type AccountFreeze =
+  | { readonly kind: 'account_missing' }
+  | {
+      readonly kind: 'account';
+      readonly accountId: string;
+      readonly freeze: FreezeState | undefined;
+    };
+
 /** What `readAccountUsage` answers (USG-36). */
 export type AccountUsage =
   | { readonly kind: 'account_missing' }
   | {
       readonly kind: 'account';
       readonly accountId: string;
-      /** The account's own latest freeze change, if any; the platform's is `findPlatformFreeze`'s. */
-      readonly freeze: FreezeState | undefined;
       readonly mode: Mode;
       /** What of the account's settled money is an estimate that may still be corrected. */
       readonly provisionalMicrousd: bigint;

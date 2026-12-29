@@ -23,12 +23,16 @@ export const GRANTS = readFileSync(
 );
 
 /** A pool of `role`, whose password is the disposable one. */
-export function openAs(database: TestDatabase, role: string): Database {
+export function openAs(
+  database: TestDatabase,
+  role: string,
+  settings: Record<string, string> = {},
+): Database {
   const url = new URL(database.urls.admin);
   url.username = role;
   url.password = PASSWORD;
   return createDatabase(
-    readDatabaseConfig({ DATABASE_URL: url.href }),
+    readDatabaseConfig({ DATABASE_URL: url.href, ...settings }),
     () => undefined,
   );
 }

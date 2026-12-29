@@ -42,11 +42,13 @@ export const agentToolCall = pgTable(
       name: 'agent_tool_call_pkey',
       columns: [t.turnId, t.effectKey],
     }),
+    // The primary key, which begins with the turn, finds the calls of a turn.
     foreignKey({
       name: 'agent_tool_call_scope_id_turn_id_fkey',
       columns: [t.scopeId, t.turnId],
       foreignColumns: [agentTurn.scopeId, agentTurn.id],
     }).onDelete('restrict'),
+    // No index: stored texts are never deleted, an erasure empties them.
     foreignKey({
       name: 'agent_tool_call_scope_id_result_text_id_fkey',
       columns: [t.scopeId, t.resultTextId],

@@ -140,7 +140,7 @@ test('STY-29 STY-52 STY-53 STY-73 0053 drops the words of a recorded start, whic
     );
     // The record exactly as it was written before: the canonical text and the digest of that text.
     const intent =
-      '{"action":"create-story","actor":"alice","input":{"direction":"Begin at dawn.","profile":"default","references":[],"title":"A story"},"v":2}';
+      '{"action":"create-story","actor":"alice","input":{"direction":"Begin at dawn.","profile":"default","references":[],"title":"Untitled story"},"v":2}';
     await admin.query(
       `insert into story_receipt (actor_user_id, key, action, intent, digest, story_id, result_configuration_revision)
        values ('alice', 'k', 'create-story', $1, $2, $3, 1)`,
@@ -171,7 +171,6 @@ test('STY-29 STY-52 STY-53 STY-73 0053 drops the words of a recorded start, whic
         { userId: 'alice' },
         {
           operationId: 'k',
-          title: 'A story',
           profile: 'default',
           direction,
           references: [],

@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { UserDirectoryService } from '@offscreen/authn';
 import type { Mode } from '@offscreen/usage/administration';
 import {
+  accountFreezeSchema,
   accountUsageSchema,
   adminAccountSchema,
   adminAccountsSchema,
   platformFreezeSchema,
   spendingPageSchema,
   usageAccountsQuerySchema,
+  type AccountFreeze,
   type AccountUsage,
   type AdminAccount,
   type AdminAccounts,
@@ -31,6 +33,7 @@ import {
 import { inStep } from '../failures/failures.mapper.js';
 import type { UsageClient } from '../usage/usage.client.js';
 import {
+  toAccountFreeze,
   toAccountPage,
   toBothModes,
   toFreeze,
@@ -148,6 +151,21 @@ export class AccountReadingService {
     });
   }
 
+  /** One account's freeze by itself, so that no failing figure keeps it from being changed. */
+  readFreeze(
+    caller: AdminCaller,
+    targetUserId: string,
+  ): Promise<AdminResult<AccountFreeze>> {
+    return this.discloseAccount(caller, targetUserId, {
+      schema: accountFreezeSchema,
+      read: async (observedAt) => {
+        const own = await this.usage.readAccountFreeze(targetUserId);
+        const platform = await this.usage.readPlatformFreeze();
+        return toAccountFreeze(own, platform, observedAt);
+      },
+    });
+  }
+
   /** A later page of one mode's spending, resumed after the previous page's `next`. */
   readSpending(
     caller: AdminCaller,
@@ -261,8 +279,7 @@ export class AccountReadingService {
   private async readBothModes(userId: string, observedAt: string) {
     const scripted = await this.readMode(userId, 'scripted');
     const live = await this.readMode(userId, 'live');
-    const platform = await this.usage.readPlatformFreeze();
-    return toBothModes(scripted, live, platform, observedAt);
+    return toBothModes(scripted, live, observedAt);
   }
 
   private async readMode(userId: string, mode: Mode) {

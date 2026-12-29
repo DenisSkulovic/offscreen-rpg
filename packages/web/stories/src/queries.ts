@@ -9,6 +9,7 @@ import {
   collectionPageSchema,
   type DocumentSummaryDto,
 } from '@offscreen/document-collections/schemas';
+import { renamedStorySchema } from '@offscreen/stories/schemas';
 import {
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
@@ -292,5 +293,24 @@ export const postRetry = (
     method: 'POST',
     body: { maximum },
     expectedStatus: 202,
+    ...(signal && { signal }),
+  });
+
+/** The new name of a story, with the one it replaces (API-119). */
+export const putStoryName = (
+  ownerTag: string,
+  storyId: string,
+  body: { name: string; replaces: string },
+  /** Aborted when the session scope ends. */
+  signal?: AbortSignal,
+) =>
+  requestJson({
+    ...request(
+      ownerTag,
+      `${STORIES_PATH}/${encodeURIComponent(storyId)}/name`,
+      renamedStorySchema,
+    ),
+    method: 'PUT',
+    body,
     ...(signal && { signal }),
   });

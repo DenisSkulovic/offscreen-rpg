@@ -14,6 +14,7 @@ import type { StoryRepository } from './story.repository.js';
 interface MemberStory {
   storyId: string;
   title: string;
+  canAdmin: boolean;
   canRead: boolean;
   canPlay: boolean;
 }
@@ -103,12 +104,15 @@ export class StoryReadingService {
     size: number,
   ): ListMemberStoriesResult {
     const pageRows = rows.slice(0, size);
-    const items = pageRows.map(({ storyId, title, canRead, canPlay }) => ({
-      storyId,
-      title: shownTitle(title),
-      canRead,
-      canPlay,
-    }));
+    const items = pageRows.map(
+      ({ storyId, title, canAdmin, canRead, canPlay }) => ({
+        storyId,
+        title: shownTitle(title),
+        canAdmin,
+        canRead,
+        canPlay,
+      }),
+    );
     const last = pageRows[pageRows.length - 1];
     return rows.length > size && last !== undefined
       ? { kind: 'ok', items, nextCursor: encodeStoryCursor(userId, last) }

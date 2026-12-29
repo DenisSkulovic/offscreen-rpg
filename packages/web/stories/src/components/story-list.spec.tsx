@@ -7,6 +7,7 @@ describe('StoryList', () => {
   it('STW-6 STW-53 titles each story in its own direction, names the profile that writes it and opens it', () => {
     render(
       <StoryList
+        onRename={() => undefined}
         title="Yours"
         stories={[{ ...story(1, 'Tides'), profileName: 'Noir' }]}
       />,
@@ -26,6 +27,7 @@ describe('StoryList', () => {
   it('STW-9 says that a story is still being started', () => {
     render(
       <StoryList
+        onRename={() => undefined}
         title="Yours"
         stories={[story(1, 'Tides', 'being_started')]}
       />,
@@ -36,6 +38,7 @@ describe('StoryList', () => {
   it('STW-9 says that an opening failed, and that opening the story leads to the retry', () => {
     render(
       <StoryList
+        onRename={() => undefined}
         title="Yours"
         stories={[story(1, 'Tides', 'opening_failed')]}
       />,
@@ -47,7 +50,9 @@ describe('StoryList', () => {
   });
 
   it('STW-9 shows no titled list without stories', () => {
-    const { container } = render(<StoryList title="Yours" stories={[]} />);
+    const { container } = render(
+      <StoryList onRename={() => undefined} title="Yours" stories={[]} />,
+    );
     expect(container).toBeEmptyDOMElement();
   });
 

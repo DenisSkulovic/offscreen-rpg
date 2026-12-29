@@ -14,6 +14,7 @@ import type {
   AdminResult,
 } from '@offscreen/admin';
 import {
+  accountFreezeSchema,
   accountUsageSchema,
   adminAccountSchema,
   adminAccountsSchema,
@@ -138,6 +139,22 @@ export class AdminController {
   ) {
     return this.valueOrRefusal(
       await this.admin.readSpending(this.caller(request), userId, query),
+    );
+  }
+
+  @Get('accounts/:userId/usage/freeze')
+  @DescribeRoute({
+    summary: "Reads an account's freeze and the platform's",
+    answer: accountFreezeSchema,
+    refuses: ['forbidden', 'not_available'],
+  })
+  async freeze(
+    @Req() request: AuthenticatedRequest,
+    @Param('userId', { schema: userIdSchema, pipes: [VALIDATE] })
+    userId: string,
+  ) {
+    return this.valueOrRefusal(
+      await this.admin.readFreeze(this.caller(request), userId),
     );
   }
 

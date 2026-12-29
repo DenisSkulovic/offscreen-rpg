@@ -51,6 +51,26 @@ export const platformFreezeSchema = z.strictObject({
 });
 export type PlatformFreeze = z.infer<typeof platformFreezeSchema>;
 
+const accountFreezeShape = {
+  platformFreeze: freezeStateSchema.nullable(),
+  observedAt: instantSchema,
+};
+
+/** One account's freeze and the platform's, with no figure. */
+export const accountFreezeSchema = z.discriminatedUnion('status', [
+  z.strictObject({
+    status: z.literal('missingAccount'),
+    ...accountFreezeShape,
+  }),
+  z.strictObject({
+    status: z.literal('account'),
+    accountId: lowercaseUuidSchema,
+    accountFreeze: freezeStateSchema.nullable(),
+    ...accountFreezeShape,
+  }),
+]);
+export type AccountFreeze = z.infer<typeof accountFreezeSchema>;
+
 /* ---------- GET /api/admin/usage-accounts ---------- */
 
 const modeTotalsSchema = z.strictObject({

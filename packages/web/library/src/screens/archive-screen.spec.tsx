@@ -14,6 +14,7 @@ import {
   recordRequests,
   refusal,
   serveArchive,
+  serveSetup,
   STORY,
   V1,
   V2,
@@ -21,6 +22,7 @@ import {
 import {
   addressQuery,
   renderWithClient,
+  returnToWindow,
   visit,
   WithRouter,
 } from '../../test/fixtures/render';
@@ -362,7 +364,93 @@ describe('archive screen', () => {
   });
 });
 
-it.todo(
-  'LW-41 the archive of a story with a setup opens at passage 0 and calls it the setup',
-);
-it.todo('LW-42 the setup is read again on return until the story begins');
+describe('the setup of a story', () => {
+  const choice = () => screen.getByRole('combobox', { name: 'Passage' });
+
+  it('LW-41 the archive of a story with no passage yet opens at its setup, by that name', async () => {
+    serveSetup();
+    show();
+    expect(await screen.findByText('tides.md')).toBeVisible();
+    expect(addressQuery().get('passage')).toBe('0');
+    expect(choice()).toHaveTextContent('Setup');
+    expect(
+      screen.queryByText('This story has no passages yet.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('LW-30 LW-41 a story with neither passage nor setup says that it has none yet', async () => {
+    server.use(
+      http.get('*/api/stories/:story/passages', () =>
+        HttpResponse.json({ items: [] }),
+      ),
+    );
+    show();
+    expect(
+      await screen.findByText('This story has no passages yet.'),
+    ).toBeVisible();
+    expect(addressQuery().get('passage')).toBeNull();
+  });
+
+  it('LW-41 offers the setup beside the passages afterwards', async () => {
+    serveSetup([2, 1]);
+    visit('?passage=2');
+    const { user } = show();
+    await screen.findByText('a.txt');
+    await user.click(choice());
+    await user.click(await screen.findByRole('option', { name: 'Setup' }));
+    expect(await screen.findByText('tides.md')).toBeVisible();
+    expect(addressQuery().get('passage')).toBe('0');
+  });
+
+  it('LW-41 the history calls passage 0 the setup', async () => {
+    serveSetup([1]);
+    server.use(
+      http.get('*/passages/:number/library/:document/history', () =>
+        HttpResponse.json([{ versionId: V2, passage: 0 }]),
+      ),
+    );
+    visit(`?passage=1&document=${KEPT}&version=${V2}`);
+    show();
+    expect(
+      await screen.findByRole('link', { name: 'Version from the setup' }),
+    ).toBeVisible();
+  });
+
+  it('LW-41 the setup stands last, also where the archive is opened at it', async () => {
+    serveSetup([2, 1]);
+    visit('?passage=0');
+    const { user } = show();
+    await screen.findByText('tides.md');
+    await user.click(choice());
+    await screen.findByRole('option', { name: 'Passage 1' });
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Passage 2', 'Passage 1', 'Setup']);
+  });
+
+  it('LW-42 the setup is read again when the reader comes back to the window', async () => {
+    const setup = serveSetup();
+    visit('?passage=0');
+    show();
+    await screen.findByText('tides.md');
+    setup.path = 'world/storms.md';
+    returnToWindow();
+    expect(await screen.findByText('storms.md')).toBeVisible();
+  });
+
+  it('LW-42 the setup is read again each time it is shown', async () => {
+    const setup = serveSetup([1]);
+    visit('?passage=0');
+    show();
+    await screen.findByText('tides.md');
+    act(() => {
+      visit('?passage=1');
+    });
+    await screen.findByText('a.txt');
+    setup.path = 'world/storms.md';
+    act(() => {
+      visit('?passage=0');
+    });
+    expect(await screen.findByText('storms.md')).toBeVisible();
+  });
+});

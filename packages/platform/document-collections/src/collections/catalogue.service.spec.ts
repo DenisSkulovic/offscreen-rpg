@@ -49,9 +49,9 @@ test('DC-48 the catalogue asks for active ordinary collections, by title then id
 
   const text = queries()[0]?.text;
   expect(text).toContain('"retired_at" is null');
-  expect(text).toContain('max("edition")');
+  expect(text).toContain('order by "collection_edition"."edition" desc limit');
   expect(text).toContain(
-    'order by "collection_edition"."title" asc, "document_collection"."id" asc',
+    'order by "head"."title" asc, "collection_grant"."collection_id" asc',
   );
 });
 

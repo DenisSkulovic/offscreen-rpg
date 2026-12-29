@@ -10,6 +10,7 @@ export const accountsScreen = (page: Page) => ({
 export function accountScreen(page: Page) {
   const limit = page.getByRole('form', { name: 'Set limit' });
   const freeze = page.getByRole('dialog', { name: 'Freeze spending' });
+  const unfreeze = page.getByRole('dialog', { name: 'Unfreeze spending' });
   return {
     name: (name: string) => page.getByText(`Name: ${name}`),
     limit: {
@@ -22,6 +23,16 @@ export function accountScreen(page: Page) {
       reason: freeze.getByLabel('Reason'),
       confirm: freeze.getByRole('button', { name: 'Freeze this account' }),
     },
+    unfreeze: {
+      open: page.getByRole('button', { name: 'Unfreeze spending' }),
+      reason: unfreeze.getByLabel('Reason'),
+      confirm: unfreeze.getByRole('button', { name: 'Unfreeze this account' }),
+    },
+    frozen: page.getByText('This account is frozen.'),
+    notFrozen: page.getByText('This account is not frozen.'),
     saved: page.getByText(/^Saved to/),
+    alreadySaved: page.getByText(/^Already saved to/),
+    notConfirmed: page.getByText(/may or may not have been saved/),
+    retry: page.getByRole('button', { name: 'Retry the same change' }),
   };
 }

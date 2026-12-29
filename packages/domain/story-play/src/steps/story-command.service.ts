@@ -1,6 +1,5 @@
 import type { Tx } from '@offscreen/db';
 import { StoryCreationRefused, type StoryServices } from '@offscreen/stories';
-import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import type { ProfilePin, ProfilePinService } from '@offscreen/storyteller';
 import type { StorySetupService } from '../setup/story-setup.service.js';
 import {
@@ -262,7 +261,6 @@ export class StoryCommandService {
     try {
       const creation = await this.creation.createInTransaction(tx, actor, {
         operationId: story.clientKey,
-        title: UNTITLED_STORY_TITLE,
         profile: story.profile,
         direction: story.prompt,
         references: story.references ?? [],
