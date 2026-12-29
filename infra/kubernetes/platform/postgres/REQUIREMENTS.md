@@ -81,6 +81,9 @@ The values and their defaults are in [`environments/defaults.yaml`](../../enviro
 - **PG-15** The server accepts no unencrypted connection over the network. (for PG-P3)
 - **PG-18** The server's log holds no row, no parameter and no value of a refused statement.
   Without it, a private text that the database refuses is written into the log. (for PG-P3)
+- **PG-23** The server counts what each statement costs, utility statements left out.
+  In the application database only a superuser reads that, as in development ([DEV-69, DEV-70](../../../development/REQUIREMENTS.md#required-behavior)).
+  Without it, nobody could say which statements a released database spends its time on, or a password could be read there. (for PG-P3, PG-P4)
 
 ### Backup and restore
 
@@ -135,18 +138,18 @@ None: a confirmed change is kept or its loss is bounded (PG-13).
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | PG-4, PG-5, PG-7, PG-16, PG-17                                                                                                     |
-| Untrusted input           | None: only our own programs connect (PG-7), and they check what people send.                                                       |
-| Secrets and personal data | PG-4, PG-6, PG-15, PG-18; encryption of disk and backups is an [open question](#for-the-tech-lead-to-find-out).                    |
-| Concurrent calls          | None: transactions are [db's](../../../../packages/foundation/db/REQUIREMENTS.md), and one operator changes the cluster.           |
-| Repetition and retry      | PG-22; a missed or failed backup is followed by that of the next day.                                                              |
-| A dependency fails        | PG-3, PG-21; who learns that backups fail is an [open question](#for-the-tech-lead-to-find-out).                                   |
-| Atomicity                 | None: the unit makes no change of its own to the data; a restore brings all databases back to one moment (PG-10).                  |
-| Retention and erasure     | PG-9, PG-19, PG-20; what a teardown owes is an [open question](#for-the-tech-lead-to-find-out).                                    |
-| Telemetry                 | PG-18; the counts of the server are for the [release observability](../observability/REQUIREMENTS.md) (OBR-2), which is not built. |
-| Paid or external calls    | None: the unit orders nothing; the storage of the backups is the choice of the environment's operator.                             |
+| Concern                   | Answer                                                                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Authorization             | PG-4, PG-5, PG-7, PG-16, PG-17                                                                                                            |
+| Untrusted input           | None: only our own programs connect (PG-7), and they check what people send.                                                              |
+| Secrets and personal data | PG-4, PG-6, PG-15, PG-18; encryption of disk and backups is an [open question](#for-the-tech-lead-to-find-out).                           |
+| Concurrent calls          | None: transactions are [db's](../../../../packages/foundation/db/REQUIREMENTS.md), and one operator changes the cluster.                  |
+| Repetition and retry      | PG-22; a missed or failed backup is followed by that of the next day.                                                                     |
+| A dependency fails        | PG-3, PG-21; who learns that backups fail is an [open question](#for-the-tech-lead-to-find-out).                                          |
+| Atomicity                 | None: the unit makes no change of its own to the data; a restore brings all databases back to one moment (PG-10).                         |
+| Retention and erasure     | PG-9, PG-19, PG-20; what a teardown owes is an [open question](#for-the-tech-lead-to-find-out).                                           |
+| Telemetry                 | PG-18, PG-23; the counts of the server are for the [release observability](../observability/REQUIREMENTS.md) (OBR-2), which is not built. |
+| Paid or external calls    | None: the unit orders nothing; the storage of the backups is the choice of the environment's operator.                                    |
 
 ## Not required
 

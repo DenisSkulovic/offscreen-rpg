@@ -23,6 +23,7 @@ It is not required for documentation, types, pure functions or anything a focuse
 | Which background workflow ran, which activity was retried, what is it waiting for?              | Temporal history: its UI is on the host port `pnpm dev:service temporal ps` shows for 8233                                                                                |
 | How did the agent work across steps: tools, tokens, cost?                                       | Traces (Tempo)                                                                                                                                                            |
 | What exactly did the model receive and answer?                                                  | The recorded model calls, through development inspection ([write stories locally](../../docs/guides/story-play.md#inspection-panels-optional))                            |
+| Which database statements cost the most?                                                        | `pnpm -s dev:data statements` ([see the database](../../docs/guides/database.md#which-statements-cost-the-most))                                                          |
 | What is true now?                                                                               | The database, read with `pnpm -s dev:data query` ([see the database](../../docs/guides/database.md)). Telemetry can be lost and never decides state, money or publication |
 
 ## How

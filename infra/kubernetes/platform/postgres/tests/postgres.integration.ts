@@ -93,10 +93,13 @@ const databasePermissions = () =>
 const closed = { name: 'public', type: 'revoke' };
 
 test('PG-17 the runtime role gets the rights it has in a development database', () => {
+  // A development database gets them at its first start and with the login that looks at it.
   const development = runtimeRights(
-    readFileSync(join(root, '../development/postgres-init.sh'), 'utf8')
-      .replaceAll(/^\s*(--|#).*$/gm, '')
-      .split(';'),
+    ['postgres-init.sh', 'data-viewer.sql'].flatMap((file) =>
+      readFileSync(join(root, '../development', file), 'utf8')
+        .replaceAll(/^\s*(--|#).*$/gm, '')
+        .split(';'),
+    ),
   );
   // On the database itself the operator keeps the rights; the first SQL sets those inside it.
   const onDatabase = [
@@ -331,6 +334,37 @@ test(
   { timeout: 60_000 },
   () => assertNothingRefusedIsLogged(developmentSettings()),
 );
+
+/** The statements of an SQL text that make or close the record of statement costs. */
+const recordStatements = (sql: string) =>
+  sql
+    .replaceAll(/^\s*--.*$/gm, '')
+    .split(';')
+    .map((statement) => statement.replaceAll(/\s+/g, ' ').trim())
+    .filter((statement) =>
+      /(pg_stat_statements|SCHEMA statements)/.test(statement),
+    )
+    .filter((statement) => !statement.includes('game_viewer'));
+
+test('PG-23 the release records statement costs as development does, closed to the applications', () => {
+  const cluster = clusterOf();
+  // A setting of the module makes the operator load it and keep the extension.
+  assert.equal(
+    cluster.postgresql.parameters['pg_stat_statements.track_utility'],
+    'off',
+  );
+  const development = recordStatements(
+    readFileSync(join(root, '../development/data-viewer.sql'), 'utf8'),
+  );
+  assert.ok(development.length > 0, 'the statements are read');
+  // Made before the operator's own CREATE EXTENSION, which leaves an installed one where it is.
+  assert.deepEqual(
+    recordStatements(
+      cluster.bootstrap.initdb.postInitApplicationSQL.join(';\n'),
+    ),
+    development,
+  );
+});
 
 test('PG-11 the release test runs a query as the runtime role', () => {
   const hooks = postgres().filter(

@@ -49,6 +49,16 @@ pnpm -s dev:data query 'select kind, count(*) from story_step group by kind'
 
 `\dt` lists the tables. `\d <table>` shows the columns, the constraints, and the tables it points to and is pointed to by. Anything else is one SQL statement; put a `limit` on a list.
 
+## Which statements cost the most
+
+The database counts what each statement costs, with PostgreSQL's [`pg_stat_statements`](https://www.postgresql.org/docs/18/pgstatstatements.html). Play a story or run the journey you care about, then:
+
+```sh
+pnpm -s dev:data statements
+```
+
+It lists the 20 statements that took the most time in all since counting began, each with its calls, mean time, rows and login. A value sent as a parameter shows as `$1`; utility statements are not counted. A database from before needs `pnpm dev:up` once, which restarts PostgreSQL and keeps its data; until then the command answers `pg_stat_statements must be loaded via "shared_preload_libraries"`.
+
 ## Result
 
 - The map command prints `dev data: <n> tables drawn` and an address, and the address shows one card for each area.
