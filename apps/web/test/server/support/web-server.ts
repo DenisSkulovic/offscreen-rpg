@@ -2,8 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { freePort } from '@offscreen/config/free-port';
-import { processEnv } from '../../../e2e/support/processes';
+import { freePort, processEnv } from '../../../e2e/support/processes';
 
 export const WEB = path.resolve(__dirname, '../../..');
 export const STANDALONE = path.join(WEB, '.next/standalone/apps/web');

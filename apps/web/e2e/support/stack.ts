@@ -9,13 +9,12 @@ import {
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { freePort } from '@offscreen/config/free-port';
 import { onExit } from 'signal-exit';
 import { createStackDatabase, type StackDatabase } from './database';
 import { provisionScriptedLimits, type FundingState } from './funding';
 import { startGateway } from './gateway';
 import type { Preconditions } from './preconditions';
-import { httpOk, ManagedProcess, run } from './processes';
+import { freePort, httpOk, ManagedProcess, run } from './processes';
 import {
   baseEnv,
   BUILD_ID,
