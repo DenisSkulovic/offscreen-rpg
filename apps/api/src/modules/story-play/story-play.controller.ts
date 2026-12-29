@@ -172,6 +172,7 @@ export class StoryPlayController {
     answer: nextAttemptSchema,
     refuses: [
       'not_found',
+      'out_of_date',
       'not_retryable',
       'mode_unavailable',
       'maximum_changed',
