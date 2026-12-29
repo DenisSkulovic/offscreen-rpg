@@ -9,6 +9,7 @@ import type { INestApplication } from '@nestjs/common';
 import { NestApplicationContext } from '@nestjs/core';
 import { createAdminServices } from '@offscreen/admin';
 import type { RedisClient } from '@offscreen/cache';
+import { StarterReleaseError } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createLogger } from '@offscreen/observability';
@@ -158,7 +159,10 @@ async function start(scenario: Scenario = {}) {
       events.push(given === redis ? 'story' : 'story without redis');
       seen.db = db;
       pools.push(await limits());
-      return fault === 'story' ? broken() : { close: close('story') };
+      if (fault === 'story') {
+        throw new StarterReleaseError('release-mismatch', 'SECRET-CANARY');
+      }
+      return { close: close('story') };
     },
   });
   // The package's real operations: Nest looks into what it is given as a provider.
@@ -538,7 +542,7 @@ test('API-95 a failed start whose story settings lack Redis names it', async () 
 test.each<[Fault, string, string | undefined]>([
   ['redis', 'redis client', undefined],
   ['tls', 'host TLS files', undefined],
-  ['story', 'story connections', undefined],
+  ['story', 'story content and connections', 'release-mismatch'],
   ['admin', 'staff access', undefined],
   ['application', 'application', undefined],
   ['listen', 'port', 'EADDRINUSE'],

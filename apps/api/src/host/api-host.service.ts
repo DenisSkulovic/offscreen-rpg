@@ -1,8 +1,10 @@
 // The default import is the object mocked timers replace; a named import would keep the real timer.
+import { constants } from 'node:os';
 import timers from 'node:timers/promises';
 import type { INestApplication } from '@nestjs/common';
 import type { RedisClient } from '@offscreen/cache';
 import { createAuthnServices, readAuthConfig } from '@offscreen/authn';
+import { StarterReleaseError } from '@offscreen/content-packages';
 import {
   createDatabase,
   readDatabaseConfig,
@@ -110,11 +112,22 @@ export class ApiHostService {
     if (!(error instanceof CannotOpenError)) {
       return {};
     }
-    const { failed, code } = error;
-    return { failed, ...(code !== undefined && { code }) };
+    const code = this.findKnownCode(error.cause);
+    return { failed: error.failed, ...(code !== undefined && { code }) };
   }
 
-  /** One step of the start; its failure names `part`, unless the step already named a closer one. */
+  /** The system's code, such as `EADDRINUSE`, or that of a refused starter release. */
+  private findKnownCode(cause: unknown): string | undefined {
+    if (cause instanceof StarterReleaseError) {
+      return cause.code;
+    }
+    const code = cause instanceof Error && 'code' in cause ? cause.code : '';
+    return typeof code === 'string' && Object.hasOwn(constants.errno, code)
+      ? code
+      : undefined;
+  }
+
+  /** One step of the start; its failure names `part`. */
   private async attempt<T>(
     part: StartupPart,
     step: () => T | Promise<T>,
@@ -122,9 +135,7 @@ export class ApiHostService {
     try {
       return await step();
     } catch (error) {
-      throw error instanceof CannotOpenError
-        ? error
-        : new CannotOpenError(part, error);
+      throw new CannotOpenError(part, error);
     }
   }
 
@@ -163,7 +174,7 @@ export class ApiHostService {
       this.openDatabase(env),
     );
     opened.database = database;
-    const story = await this.attempt('story connections', () =>
+    const story = await this.attempt('story content and connections', () =>
       this.storyRuntime.open(env, redis, database.db),
     );
     opened.story = story;
