@@ -328,7 +328,8 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 
 - **AN-51** `clear-expired` deletes every session that had expired when it began and that no other run holds ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)). (for AN-P9)
 - **AN-52** `clear-expired` deletes every OAuth state that had expired when it began and that no other run holds. (for AN-P9)
-- **AN-110** No request clears away what has expired: a sign-in deletes neither an expired session nor an expired OAuth state of another sign-in.
+- **AN-110** No request does the clearing: a sign-in deletes neither an expired session nor an expired OAuth state of another sign-in.
+  A request may still delete the one expired session that it presents itself.
   Without it, one person's sign-in would do the work of everybody's. (for AN-P9)
 - **AN-84** If `clear-expired` cannot delete, it writes one line with the failure's code only, the code of AN-108, and ends with exit code 1.
   What expired stays until a later run, and is accepted from nobody. (for AN-P6, AN-P9)
