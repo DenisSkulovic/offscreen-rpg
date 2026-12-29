@@ -1,6 +1,6 @@
 # Delivery | running a work session and judging it
 
-**Owns:** how a work session of several issues is prepared, kept busy and ended, when an agent asks the owner to plan more work, and the measures by which delivery is judged. **Does not own:** which issues matter and how many may be under way ([GitHub issues](../rules/github-issues.md#a-healthy-mix)), dispatch and integration ([coordination](coordination.md)), models and agent limits ([model policy](../../.claude/MODEL-POLICY.md)), or what quality is ([review policy](../rules/review-policy.md), [verification](../rules/verification.md)).
+**Owns:** how a work session of several issues is prepared, kept busy and ended, when an agent asks the owner to plan more work, the measures by which delivery is judged, and how a session is reviewed. **Does not own:** which issues matter and how many may be under way ([GitHub issues](../rules/github-issues.md#a-healthy-mix)), dispatch and integration ([coordination](coordination.md)), models and agent limits ([model policy](../../.claude/MODEL-POLICY.md)), or what quality is ([review policy](../rules/review-policy.md), [verification](../rules/verification.md)).
 
 ## What is spent, and for what
 
@@ -10,7 +10,7 @@ A session turns four scarce things into finished, important work:
 | ------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | **Elapsed time**          | Independent issues are built side by side; a wait is filled with other chosen work | One issue at a time while others could start; watching a check              |
 | **The owner's attention** | Small green pull requests, questions brought together                              | Pull requests that wait in a pile, questions one by one                     |
-| **Claude allowance**      | Used up by the end of each week, on P0 and P1                                      | Left over although P1 work was ready; burned on helpers without a real task |
+| **Claude allowance**      | Much value for each percent, and little left over when the week ends               | Left over because no work was chosen; burned on helpers without a real task |
 | **The machine**           | One heavy command at a time, always for the issue nearest to its end               | Several at once, or a check run twice                                       |
 
 **Quality is not one of them.** Tests first, the review and green checks are the same in a hurry. When time is short, do fewer issues.
@@ -18,9 +18,10 @@ A session turns four scarce things into finished, important work:
 ## Before the session
 
 1. Run `pnpm repo:delivery` and read the board.
-2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it.
-3. Say what is missing: decisions, parts of an epic not agreed, or [too little work](#when-important-work-runs-low).
-4. **Wait for the owner's go.** It chooses the listed issues, and the later parts of a listed epic, for the whole session. No further question is needed between them.
+2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, its [value](../rules/github-issues.md#value) or the one you suggest, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it.
+3. Say how much of the allowance the session should use: what is left, divided by the hours the owner plans to work until the reset, times the hours of the session. Ask for the hours.
+4. Say what is missing: decisions, parts of an epic not agreed, or [too little work](#when-important-work-runs-low).
+5. **Wait for the owner's go.** It chooses the listed issues, and the later parts of a listed epic, for the whole session, and it settles the values in the table, which you then enter on the board. No further question is needed between them.
 
 ## During the session
 
@@ -38,38 +39,61 @@ A session turns four scarce things into finished, important work:
 
 **An empty list is a warning, not a success.** Only the owner decides what is worth building, and planning takes them time.
 
-- **Tell the owner early:** when fewer than six P0 and P1 issues can start, or fewer than twelve can start or stand behind another. Say it at the start of a session, and again in its report.
+- **Tell the owner early:** when fewer P0 and P1 issues can start, or stand behind one that can, than the last session of that length finished. Say it at the start of a session, and again in its report.
+- **Plan while others build.** The coordinator prepares the next goal during a session: its parts, their order and the questions only the owner can answer. Two goals that do not touch each other keep everybody busy where one chain of issues cannot.
 - **Bring something to decide on:** two or three candidates for the next goal or its parts, each with what a person gains, and the decisions that hold back existing issues.
 - **Never go down to P2 or P3 to stay busy.** When P0 and P1 are used up, the session ends.
 
 ## The measures
 
-`pnpm repo:delivery --since 5h` prints them, and `--until` ends the period earlier, so a session can be judged long afterwards. Priorities, the supply of work and the allowance are always today's, so the session's report records them. The command reads GitHub and changes nothing.
+`pnpm repo:delivery --since 5h` prints them, and `--until` ends the period earlier, so a session can be judged long afterwards. Priorities, values, the supply of work and the allowance are always today's, so the session's report records them. The command reads GitHub and changes nothing.
 
-| Measure                                                                       | Tells                                                                                                                          | Look into it when                                               |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Agreed issues finished, with `--agreed 462,463`                               | **The result.** Everything else explains it. One closed because it proved unnecessary is settled too                           | It falls between similar sessions                               |
-| Finished issues that are P0 or P1                                             | Direction, for a period without an agreed list                                                                                 | Under half over a week                                          |
-| Pull requests for P0 and P1                                                   | Direction: did the work serve what the owner chose? It counts the issue that a pull request names, so the name must be true    | Under half over a week                                          |
-| Opened to merged, median, and pull requests waiting                           | How long work lies unmerged, the time as a draft included                                                                      | Over a working day, or six are waiting                          |
-| First push green in CI                                                        | Whether work is pushed finished. One replaced by a newer push is not green; a rerun shows only its last result                 | Under 90%, those replaced left out                              |
-| `main` was red                                                                | How long, and how often, a check on `main` stood failed until it passed. A failure run again until green counts from its alarm | Any: [an emergency](../rules/git-lifecycle.md#when-main-is-red) |
-| P0 and P1 that can start now, behind another issue, and for the owner to plan | How long the work lasts                                                                                                        | [Important work runs low](#when-important-work-runs-low)        |
-| Weekly allowance used                                                         | Pace: compare it with the share of the week that has passed                                                                    | More than ten points apart                                      |
+| Measure                                                                       | Tells                                                                                                                                   | Look into it when                                               |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Agreed issues finished, with `--agreed 462,463`                               | **The result.** Everything else explains it. One closed because it proved unnecessary is settled too                                    | It falls between similar sessions                               |
+| Value finished; with `--used 5`, for each percent of the allowance            | **Was it worth it?** The [value](../rules/github-issues.md#value) of the finished epics, and of the finished issues that belong to none | It falls from week to week                                      |
+| Finished issues that are P0 or P1                                             | Direction, for a period without an agreed list                                                                                          | Under half over a week                                          |
+| Pull requests for P0 and P1                                                   | Direction: did the work serve what the owner chose? It counts the issue that a pull request names, so the name must be true             | Under half over a week                                          |
+| Opened to merged, median, and pull requests waiting                           | How long work lies unmerged, the time as a draft included                                                                               | Over a working day, or six are waiting                          |
+| First push green in CI                                                        | Whether work is pushed finished. One replaced by a newer push is not green; a rerun shows only its last result                          | Under 90%, those replaced left out                              |
+| `main` was red                                                                | How long, and how often, a check on `main` stood failed until it passed. A failure run again until green counts from its alarm          | Any: [an emergency](../rules/git-lifecycle.md#when-main-is-red) |
+| P0 and P1 that can start now, behind another issue, and for the owner to plan | How long the work lasts                                                                                                                 | [Important work runs low](#when-important-work-runs-low)        |
+| Weekly allowance used                                                         | Pace, and what would be left over at the reset if the week went on as it began                                                          | More than 10% would be left over, or it would not last          |
 
 - **They are signals, not goals.** DORA names [setting metrics as a goal](https://dora.dev/guides/dora-metrics/) as the first pitfall: a counted number gets fed. So the number of pull requests, lines, agents and tokens is no measure here, and nobody splits an issue or picks an easy one to raise a figure.
 - **Read speed and quality together.** More issues finished with more repairs or a red `main` is not better. DORA's five metrics are paired in the same way.
 - **Compare only with our own earlier periods,** of similar work. An issue is not a unit of size.
-- **Behind the pace of the allowance:** start more chosen work, or tell the owner that it is missing. **Ahead of it:** fewer issues side by side, not lighter checks.
+- **The week judges value, not the session.** An epic counts when it is finished, so a session spent on a large one looks poor until its end. Several small issues add up to as much as a large one, so the command shows of which values the sum is made: many ones and no three is a poor week.
+- **The percent is that of the whole account,** other work with Claude included. Say so when there was any.
+- **Behind the pace of the allowance:** first more chosen work; when it is missing, planning with the owner; then, with the owner's yes, a stronger model for a hard design or a risky review. Never more agents without a task. **Ahead of it:** fewer issues side by side, not lighter checks.
+- **A percent does not always buy the same.** When the plan or its limits change, say so, and convert before you compare.
 
-## The session's report
+## The review of a session
+
+A session that nobody judges teaches nothing. It is judged after the owner has merged what waits, with `--until` set after the last merge: work counts when it is on `main`. The review takes about half an hour of the owner's time and has four steps:
+
+1. **The coordinator reports,** as below. It judges its own work, so it checks each figure against the records first and says plainly what went wrong.
+2. **Somebody else judges,** when the owner wants it: another model or a fresh agent. It has seen nothing, so it gets the report with the facts apart from the opinions, what is not proven, where the coordinator is unsure, and links to check it. Its claims are checked like any other.
+3. **Both questions about the allowance are answered:**
+
+   |                  | Little left over                                         | Much left over                               |
+   | ---------------- | -------------------------------------------------------- | -------------------------------------------- |
+   | **Much value**   | As it should be                                          | Choose more work: the owner's planning lacks |
+   | **Little value** | Wrong work, or too much rework: find out which, and stop | Both: talk about the goals first             |
+
+4. **One change is chosen for the next session,** and that session's review says whether it helped. A rule changes only when the same thing happened twice, or when `main` broke.
+
+The report and the chosen change become a comment on [the issue that holds them all](https://github.com/DenisSkulovic/offscreen-rpg/issues/541), so that sessions can be compared.
+
+### The report
 
 End with the [checkpoint report](checkpoint-report.md), and before it at most ten lines:
 
 1. What a person can do now that they could not before.
 2. Issues finished, of those agreed; what was not finished, and why.
-3. The measures, and the one that was out of range, with its cause.
-4. Elapsed time, the allowance before and after, the agents started by model, and the rework: which first pushes failed and why, what the reviews found, and which pull requests repaired work of the same session. No title tells that, so name them.
-5. What held the session back most, and one change for the next session. A rule changes only when the same thing happened twice.
-6. What nobody has tried yet: the new things that no person has used, and those that never ran for real.
-7. What waits for the owner: pull requests in the order to merge, decisions, and work to plan.
+3. The value finished, for each percent used, beside the earlier sessions.
+4. The other measures, and the one that was out of range, with its cause.
+5. Elapsed time, the allowance before and after, the agents started by model, and the rework: which first pushes failed and why, what the reviews found, and which pull requests repaired work of the same session. No title tells that, so name them.
+6. What held the session back most, and the change you propose.
+7. What nobody has tried yet: the new things that no person has used, and those that never ran for real.
+8. What waits for the owner: pull requests in the order to merge, decisions, and work to plan.

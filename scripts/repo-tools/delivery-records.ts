@@ -117,12 +117,14 @@ const boardSchema = z
       z.object({
         priority: z.object({ name: z.string() }).nullable(),
         status: z.object({ name: z.string() }).nullable(),
+        value: z.object({ name: z.enum(['1', '2', '3']) }).nullable(),
       }),
     ),
   })
   .transform(({ nodes }) => ({
     priority: nodes[0]?.priority?.name,
     status: nodes[0]?.status?.name,
+    value: nodes[0]?.value?.name,
   }));
 const issueSchema = z
   .object({
@@ -142,6 +144,9 @@ const issueSchema = z
     ({ projectItems, parent, labels, subIssues, blockedBy, ...issue }) => ({
       ...issue,
       status: projectItems.status,
+      value:
+        projectItems.value === undefined ? null : Number(projectItems.value),
+      isPart: parent !== null,
       // A part of an epic has the priority of its epic.
       priority: projectItems.priority ?? parent?.projectItems.priority,
       labels: labels.nodes.map(({ name }) => name),
@@ -163,6 +168,7 @@ const issuePagesSchema = z.array(
 const BOARD = `projectItems(first: 1) { nodes {
   priority: fieldValueByName(name: "Priority") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
   status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+  value: fieldValueByName(name: "Value") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
 } }`;
 const ISSUES = `query($endCursor: String) { repository(owner: "${OWNER}", name: "${REPOSITORY}") {
   issues(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes {

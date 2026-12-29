@@ -1,6 +1,7 @@
 // Prints the measures of delivery (.agents/references/delivery.md, "The measures").
-// Usage: pnpm repo:delivery [--since <5h | 7d | time>] [--until <2h | 1d | time>] [--agreed <462,463>]
-// Without --since: the last 7 days. --agreed names the issues that the owner chose for the session.
+// Usage: pnpm repo:delivery [--since <5h | 7d | time>] [--until <2h | 1d | time>] [--agreed <462,463>] [--used <5>]
+// Without --since: the last 7 days. --agreed names the issues that the owner chose for the session,
+// --used the percent of the weekly allowance that it took.
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 import {
@@ -50,6 +51,46 @@ const isEpic = ({ labels }: Issue): boolean => labels.includes('epic');
 // red-main.ts opens such an issue when a run on `main` is red.
 const ALARM = ': main is green again';
 const isAlarm = ({ title }: Issue): boolean => title.endsWith(ALARM);
+
+/** The value of what was finished: epics, and issues that belong to none. */
+function printValue(
+  issues: Issue[],
+  used: number | null,
+  { since, until }: Period,
+): void {
+  const finished = issues.filter(
+    (issue) =>
+      issue.closedAt !== null &&
+      issue.closedAt >= since &&
+      issue.closedAt <= until &&
+      issue.stateReason === 'COMPLETED' &&
+      !issue.isPart &&
+      !isAlarm(issue),
+  );
+  const values = finished
+    .flatMap(({ value }) => value ?? [])
+    .toSorted((a, b) => b - a);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const made = values.length === 0 ? '' : ` (${values.join(' + ')})`;
+  const ratio =
+    used === null ? '' : `, ${(total / used).toFixed(1)} for each percent used`;
+  print(
+    'Value finished',
+    `${String(total)}${made}${ratio}, ${String(finished.length - values.length)} without a value`,
+  );
+}
+
+function readUsed(): number | null {
+  if (values.used === undefined) {
+    return null;
+  }
+  const used = Number(values.used);
+  if (!(used > 0) || values.since === undefined) {
+    process.stderr.write('--used needs a percentage above 0, and --since.\n');
+    process.exit(2);
+  }
+  return used;
+}
 
 function printFinished(issues: Issue[], { since, until }: Period): void {
   const isWithin = (time: Date | null): boolean =>
@@ -232,7 +273,7 @@ function printSupply(open: PullRequest[], issues: Issue[]): void {
 
 function printAllowance(): void {
   const allowance = readAllowance();
-  if (!allowance) {
+  if (!allowance || allowance.resetsAt <= now) {
     print('Weekly allowance used', 'unknown, see /usage');
     return;
   }
@@ -242,16 +283,26 @@ function printAllowance(): void {
     'Weekly allowance used',
     `${String(used)}% when ${String(passed)}% of the week had passed (read ${hours(now - readAt)} ago)`,
   );
+  // As if the rest of the week went like its beginning; the first day is too short to tell.
+  const atReset = Math.round((100 * used) / Math.max(passed, 1));
+  const left =
+    atReset > 100 ? 'nothing, it ends before' : `${String(100 - atReset)}%`;
+  print('Left over at the reset', passed < 15 ? 'too early to tell' : left);
 }
 
 const { values } = parseArgs({
   options: {
-    since: { type: 'string', default: '7d' },
+    since: { type: 'string' },
     until: { type: 'string', default: '0h' },
     agreed: { type: 'string' },
+    used: { type: 'string' },
   },
 });
-const period = { since: timeOf(values.since), until: timeOf(values.until) };
+const used = readUsed();
+const period = {
+  since: timeOf(values.since ?? '7d'),
+  until: timeOf(values.until),
+};
 const [issues, merged, runs, mainRuns, open] = await Promise.all([
   readIssues(),
   readMerged(period),
@@ -265,6 +316,7 @@ process.stdout.write(
 if (values.agreed !== undefined) {
   printAgreed(issues, values.agreed, period);
 }
+printValue(issues, used, period);
 printFinished(issues, period);
 printRedMain(mainRuns, issues, period);
 printMerged(merged, issues);
