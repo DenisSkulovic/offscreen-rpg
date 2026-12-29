@@ -17,7 +17,7 @@ import {
   toCode,
 } from './requirement-table.ts';
 
-/** The tasks of .githooks/pre-push, in the words of the table. */
+/** The tasks of the shared cache, in the words of the table. */
 const WORDS = new Map([
   ['build', 'build'],
   ['typecheck', 'types'],

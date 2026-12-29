@@ -57,8 +57,7 @@ jobs:
       - name: Build the design system workshop
         if: ${{ !cancelled() }}
         run: pnpm --filter @offscreen/design-system storybook:build
-      # Every workspace in one run, as a cross-check of the per-unit cached checks the admission runs.
-      # The rules follow runtime edges into each dependency's emitted dist.
+      # Every workspace in one run. The rules follow runtime edges into each dependency's emitted dist.
       - name: Dependency rules
         if: ${{ !cancelled() }}
         run: pnpm -s lint:deps

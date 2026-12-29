@@ -1,28 +1,24 @@
 #!/bin/sh
-# Installed by pnpm repo:hooks:install. The local admission checks of the engineering environment
-# (docs/system/engineering-environment.md, "main stays green"): the locked join's push to main runs
-# them and they admit the commit; every other push runs them too. Never bypass with --no-verify.
-# Runs origin/main's copy of the gate, so a branch cannot weaken the gate that checks it.
-# A selected tooling issue declares its reviewed revision: CHECK_STRUCTURE_FLAGS="--allow-control-change <sha>".
+# Installed by pnpm repo:hooks:install. The quick checks of a push, listed in
+# docs/system/engineering-environment.md, "What runs locally". CI runs everything else on the pull
+# request, and it is CI that decides. Never bypass with --no-verify.
 set -eu
 # A push that only deletes refs carries no commits to check. The checks run on the checkout, so
 # every pushed commit must be the checked-out one, with nothing uncommitted.
 cd "$(git rev-parse --show-toplevel)"
-# Git sets GIT_DIR and its siblings for a hook. Some checks are tests that run git in temporary
-# repositories of their own; with these set, those commands would act on this repository instead.
+# Git sets GIT_DIR and its siblings for a hook; with these set, a git command that a check runs in
+# another folder would act on this repository instead.
 # shellcheck disable=SC2046
 unset $(git rev-parse --local-env-vars)
 head=$(git rev-parse HEAD)
 deletes_only=1
-to_main=0
-while read -r _ local_sha remote_ref _; do
+while read -r _ local_sha _; do
   case $local_sha in *[!0]*) ;; *) continue ;; esac
   deletes_only=0
   if [ "$local_sha" != "$head" ]; then
     echo "pre-push: $local_sha is not the checked-out commit $head; check it out and push it from there." >&2
     exit 1
   fi
-  [ "$remote_ref" = refs/heads/main ] && to_main=1
 done
 [ "$deletes_only" = 1 ] && exit 0
 if [ -n "$(git status --porcelain)" ]; then
@@ -39,12 +35,6 @@ step() {
   "$@"
   echo "pre-push: $name took $(($(date +%s) - start)) s"
 }
-structure_gate() {
-  # The local copy only before the gate exists on main.
-  gate=$(git show origin/main:scripts/repo-tools/check-structure.mjs 2>/dev/null || cat scripts/repo-tools/check-structure.mjs)
-  # shellcheck disable=SC2086
-  printf '%s\n' "$gate" | node --input-type=module - --target origin/main ${CHECK_STRUCTURE_FLAGS:-}
-}
 # Pre-commit formatted what was staged; this covers every file the pushed commits change, and every
 # file when the formatter's configuration or locked version changed.
 formatting() {
@@ -56,49 +46,17 @@ formatting() {
   fi
 }
 # Every unit's tasks: the shared task cache replays each task whose inputs did not change, so only
-# what the change reaches runs. Two compiler or lint tasks at once and four of the others: more has
+# what the change reaches runs. Two compiler or lint tasks at once and four builds: more has
 # frozen a workstation with 14 GB of memory.
 turbo() {
   TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --output-logs=errors-only
 }
-# Coverage against the numbers of the commit main is at, recorded on this workstation when that
-# commit was pushed to main; a push to main records its own under its commit, so a refused push
-# records nothing main uses.
-coverage() {
-  numbers=$(git rev-parse --git-common-dir)/offscreen-coverage
-  mkdir -p "$numbers"
-  target=$numbers/$(git rev-parse origin/main).json
-  if [ "$to_main" = 1 ]; then
-    node scripts/repo-tools/check-coverage.ts --target-file "$target" --write "$numbers/$head.json"
-  else
-    node scripts/repo-tools/check-coverage.ts --target-file "$target"
-  fi
-}
-
 # First, before any pnpm script: pnpm installs before running a script when the manifests and the
 # lockfile disagree, which would rewrite the lockfile to match.
 step 'lockfile' pnpm -s install --frozen-lockfile --lockfile-only --prefer-offline
-# Two that only read, beside each other: together they are most of the time of a push that reruns
-# nothing. The first one's report waits in a file of this checkout's Git folder, written anew each time.
-report=$(git rev-parse --git-path pre-push-structure.log)
-step 'structure gate' structure_gate >"$report" 2>&1 &
-gate_job=$!
-step 'documentation' pnpm -s docs:check &
-documents_job=$!
-failed=0
-wait "$documents_job" || failed=1
-wait "$gate_job" || failed=1
-cat "$report"
-[ "$failed" = 0 ] || exit 1
 step 'formatting' formatting
 step 'build' turbo build --concurrency=4
 step 'types and lint' turbo typecheck typecheck:root lint lint:root --concurrency=2
-# After them, not beside them: a loaded machine slows a case past its limit.
-step 'unit tests' turbo test:unit --concurrency=4
-step 'unit tests of the root' pnpm -s test:unit:root
-# After the tests, which rewrite their own build/ folders.
-step 'dependency rules' turbo lint:deps --concurrency=4
-step 'coverage' coverage
 if [ -n "$(git status --porcelain)" ]; then
   echo 'pre-push: a check changed the checkout:' >&2
   git status --short >&2

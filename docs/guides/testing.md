@@ -27,9 +27,9 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 
 3. Hand off by pushing your branch and opening a pull request to `main`. The hooks run the checks your change needs; `pnpm install` installs them:
    - **pre-commit:** formatting and lint of the staged files;
-   - **pre-push:** the local admission checks: the structure gate, the documentation checks, the lockfile, formatting, every unit's build, typecheck, lint and unit tests, the dependency rules and coverage.
+   - **pre-push:** the lockfile, formatting, and every unit's build, typecheck and lint.
 
-   Every task is cached by its input hash in a cache all your worktrees share, so a unit whose inputs did not change replays its earlier result in a second or so. Never bypass the hooks. On the pull request CI then runs the quick checks again, with the integration and end-to-end tests that your change can reach ([which change starts which](../system/engineering-environment.md#what-ci-runs)), and the owner merges it by hand when it is green ([procedure](../../.agents/rules/git-lifecycle.md#pull-request-to-main)).
+   Every task is cached by its input hash in a cache all your worktrees share, so a unit whose inputs did not change replays its earlier result in a second or so. Never bypass the hooks. On the pull request CI then runs everything: these checks again, the structure gate, the documentation checks, all unit tests with their coverage, the dependency rules, and the integration and end-to-end tests that your change can reach ([which change starts which](../system/engineering-environment.md#what-ci-runs)), and the owner merges it by hand when it is green ([procedure](../../.agents/rules/git-lifecycle.md#pull-request-to-main)).
 
    The whole-repository commands are for diagnosing what CI reports, not for each handoff: `pnpm check` (build, typecheck, lint and unit tests of every unit), `pnpm format:check`, `pnpm lint:deps` and `pnpm docs:check`. None needs PostgreSQL, Docker or a model provider.
 
