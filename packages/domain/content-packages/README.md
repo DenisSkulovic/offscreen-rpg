@@ -1,6 +1,6 @@
 # Content packages
 
-`@offscreen/content-packages` turns the reviewed starter release (the ready-made Story Prompts) into validated, deterministic, stable values. It stores nothing and decides nothing about stories. **Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)**, which also lists its [services](REQUIREMENTS.md#services) and [files](REQUIREMENTS.md#files); the authoring formats are in the [authoring guide](../../../docs/guides/content-package-authoring.md).
+`@offscreen/content-packages` turns the reviewed starter release (the ready-made Story Prompts) into validated, deterministic, stable values. It stores nothing and decides nothing about stories. **Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)**, which also lists its [services](REQUIREMENTS.md#services) and [folders](REQUIREMENTS.md#folders); the authoring formats are in the [authoring guide](../../../docs/guides/content-package-authoring.md).
 
 Runtime dependencies: `zod` and `@offscreen/stories`, through its browser-safe `./schemas` entry only.
 

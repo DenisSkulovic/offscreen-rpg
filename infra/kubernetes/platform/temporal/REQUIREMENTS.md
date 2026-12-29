@@ -73,7 +73,7 @@ None: the errors of the server reach the API and the Worker through Temporal's o
 
 None: the unit is the values of an upstream chart, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
 

@@ -6,7 +6,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Role
 
-Which services and files the app has: [requirements](REQUIREMENTS.md#files).
+Which services and folders the app has: [requirements](REQUIREMENTS.md#folders).
 
 The one role is `story-play`. Admissions made by this process are funded by the database-backed payer, participant and sponsored-account rules, never by an environment setting.
 

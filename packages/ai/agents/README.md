@@ -18,7 +18,7 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 
 ## Source map
 
-The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#files).
+The services and the folders are specified in [REQUIREMENTS.md](REQUIREMENTS.md#folders).
 
 **Effect keys.** A turn names the effect of call `n` as `<turnId>:e<n>` and step `n` as `<turnId>:s<n>` (AGT-44). Story Play persists both and parses the ordinal back from the key.
 

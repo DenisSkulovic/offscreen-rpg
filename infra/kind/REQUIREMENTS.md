@@ -88,7 +88,7 @@ Constrained by [local environments](../../docs/system/engineering-environment.md
 
 None: the unit is a Kind configuration and two short scripts around Kind and `kubectl`, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
 

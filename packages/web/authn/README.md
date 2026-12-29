@@ -13,7 +13,7 @@ Browser sign-in and account screens, and the session owner scope that fences pri
 
 ## Where to start
 
-The [file list](REQUIREMENTS.md#files) names every source file and its job.
+The [folder list](REQUIREMENTS.md#folders) names every folder and its job.
 
 ## Development
 

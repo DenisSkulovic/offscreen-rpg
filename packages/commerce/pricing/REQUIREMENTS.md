@@ -64,16 +64,11 @@ Consumers: Billing.
 
 None: Pricing is one pure calculation without I/O.
 
-## Files
+## Folders
 
 | Folder | Holds         | May import from |
 | ------ | ------------- | --------------- |
 | `./`   | The one offer | none            |
-
-| File             | Its job                                                                                       | Must not hold                       |
-| ---------------- | --------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `index.ts`       | The `.` entry: the names of PRC-4 and no other (PRC-8)                                        | Decisions (`offer.rules.ts`)        |
-| `offer.rules.ts` | The one offer and its binding to the configured Stripe Price (PRC-1 to PRC-3, PRC-5 to PRC-7) | Stripe calls (`@offscreen/billing`) |
 
 ## Owned data
 

@@ -91,22 +91,14 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
 
 None: a web package is made of components and plain modules, and has no service class.
 
-## Files
+## Folders
 
-Document Viewer is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
 | Folder        | Holds                                                  | May import from |
 | ------------- | ------------------------------------------------------ | --------------- |
 | `components/` | The viewer and the parts that render a document's text | `./`            |
 | `./`          | The public entry and the plain modules                 | `components/`   |
-
-| File                             | Its job                                                                                                                                                                | Must not hold                                                                                           |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `index.ts`                       | The root entry: exports exactly `DocumentViewer` and its props type (DV-15).                                                                                           | Anything but exports                                                                                    |
-| `components/document-viewer.tsx` | The labelled viewer: which state it shows, the fragment markers and the plain-text body with its line numbers (DV-1, DV-8, DV-10 to DV-12, DV-14, DV-19, DV-20).       | How Markdown is rendered or what may be a link (`components/markdown-mode.tsx`)                         |
-| `components/markdown-mode.tsx`   | Renders a Markdown body without raw HTML, images or unsafe links, with headings and fragment identifiers that fit the host page (DV-1 to DV-7, DV-16, DV-22 to DV-24). | The viewer's states or fragment markers (`components/document-viewer.tsx`)                              |
-| `markdown-tree.ts`               | What is changed in a parsed Markdown body before it is drawn: raw HTML becomes text, and each block and code line gets its direction (DV-18, DV-19, DV-24).            | React, styling or what may be a link (`components/markdown-mode.tsx`)                                   |
-| `components/preformatted.tsx`    | The one block for code and plain text, whose long lines wrap (DV-17).                                                                                                  | Line numbers or what the block shows (`components/document-viewer.tsx`, `components/markdown-mode.tsx`) |
 
 ## Owned data
 

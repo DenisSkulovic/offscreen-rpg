@@ -6,7 +6,7 @@ A thin layer over the AWS SDK's S3 client for every process that stores large im
 
 ## Source map
 
-The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it:
+The folders under `src/`, and what each is for, are listed in [Folders](REQUIREMENTS.md#folders). Beside it:
 
 | Path                                  | Holds                                                                                                            |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |

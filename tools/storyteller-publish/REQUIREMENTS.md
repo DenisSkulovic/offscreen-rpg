@@ -98,28 +98,15 @@ Two services ([what this section is](../../.agents/rules/service-structure.md#th
 | `ReleaseTreeService` | Reads the content folder and proves that every profile and skill matches its manifest                               | PUB-2 to PUB-4, PUB-12 to PUB-14 | `SkillService` (of Agents) | A database                                       |
 | `PublicationService` | Publishes, archives or restores a built-in, and reads a release back when the outcome of its publication is unknown | PUB-5 to PUB-7                   | `ReleaseTreeService`       | What a release contains (Storyteller's services) |
 
-## Files
+## Folders
 
-Paths are relative to `src/` ([what this section is](../../.agents/rules/service-structure.md#the-file-list)).
+Paths are relative to `src/` ([what this section is](../../.agents/rules/service-structure.md#the-folder-list)).
 
 | Folder          | Holds                                              | May import from |
 | --------------- | -------------------------------------------------- | --------------- |
 | `./`            | The command's entry, its arguments and its wiring  | every folder    |
 | `release-tree/` | Reading and judging the content folder             | none            |
 | `publication/`  | Changing the database, and how an outcome is named | `release-tree/` |
-
-| File                                   | Its job                                                                                                                                          | Must not hold                                                |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| `cli.ts`                               | The process entry: hands the arguments to one service method, prints its lines and sets the exit status                                          | A check of an argument (`command-line.rules.ts`)             |
-| `command-line.rules.ts`                | The four commands, their arguments and bounds, and the usage text (PUB-9, PUB-15)                                                                | Running one (`cli.ts`)                                       |
-| `publish.module.ts`                    | Creates the two services; the database is opened only when a method needs it                                                                     | The order of a publication (`publication/`)                  |
-| `release-tree/release-tree.service.ts` | `ReleaseTreeService`: lists the profile folders, prepares the skills, and reads and validates each profile                                       | Opening a file (`release-tree/source-file.client.ts`)        |
-| `release-tree/release-tree.rules.ts`   | Whether a manifest, a body and a skill match what is declared (PUB-2, PUB-4)                                                                     | Reading them (`release-tree/source-file.client.ts`)          |
-| `release-tree/release-tree.types.ts`   | A validated profile                                                                                                                              | A database outcome (`publication/outcome.mapper.ts`)         |
-| `release-tree/release-tree.errors.ts`  | `ReleaseValidationError` with its code                                                                                                           | A publication's failure (`publication/outcome.mapper.ts`)    |
-| `release-tree/source-file.client.ts`   | Lists contained folders and reads contained, bounded, regular files (PUB-3, PUB-14)                                                              | What the bytes mean (`release-tree/release-tree.rules.ts`)   |
-| `publication/publication.service.ts`   | `PublicationService`: opens the database once, publishes each profile, reads back an unknown outcome, sets an archive state, closes the database | The words of a line (`publication/outcome.mapper.ts`)        |
-| `publication/outcome.mapper.ts`        | Each outcome as its one printed line and whether it settled                                                                                      | Deciding to read back (`publication/publication.service.ts`) |
 
 ## Owned data
 

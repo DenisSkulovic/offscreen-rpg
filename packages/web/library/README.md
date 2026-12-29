@@ -13,7 +13,7 @@ The story archive screen: a story's Library documents as of a chosen passage, wi
 
 ## Where to start
 
-Every file and its job: [Files](REQUIREMENTS.md#files).
+Every folder and its job: [Folders](REQUIREMENTS.md#folders).
 
 Documents render through [`@offscreen/document-viewer`](../document-viewer/README.md).
 

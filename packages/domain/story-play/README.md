@@ -3,7 +3,7 @@
 **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md) states what this package must do and guarantee.
 This README is the source map, realization notes and known gaps.
 
-**Source.** The services and the files are specified in [REQUIREMENTS.md](REQUIREMENTS.md#services) and [its file list](REQUIREMENTS.md#files); `src/story-play.module.ts` and, for the Worker, `src/story-play-worker.module.ts` connect them.
+**Source.** The services and the folders are specified in [REQUIREMENTS.md](REQUIREMENTS.md#services) and [its folder list](REQUIREMENTS.md#folders); `src/story-play.module.ts` and, for the Worker, `src/story-play-worker.module.ts` connect them.
 
 Playing a story: accept what the participant asked for, run the Storyteller's step, keep its workspace private, publish the result and show it back. The API host and the Worker host call this package; neither holds story logic of its own.
 

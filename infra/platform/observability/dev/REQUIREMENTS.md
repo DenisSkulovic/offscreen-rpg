@@ -147,7 +147,7 @@ Constrained by [release observability](../../../kubernetes/platform/observabilit
 
 None: the group is Compose and configuration, and its commands are part of the [launcher](../../../development/README.md).
 
-## Files
+## Folders
 
 None: the unit has no `src/`; the [README](../README.md#source-map) of the folder above says what each file is for.
 

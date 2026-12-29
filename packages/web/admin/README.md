@@ -4,7 +4,7 @@ Screens of Offscreen Control, the local development administration area at `/con
 
 **Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** This page maps the source and its known gaps.
 
-The files and what each is for are listed in [Files](REQUIREMENTS.md#files). Routes: `apps/web/app/(control)/control/`, with a `loading.tsx` while admission is checked.
+The folders and what each is for are listed in [Folders](REQUIREMENTS.md#folders). Routes: `apps/web/app/(control)/control/`, with a `loading.tsx` while admission is checked.
 
 ## Development
 

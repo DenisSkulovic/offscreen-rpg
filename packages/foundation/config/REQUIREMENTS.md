@@ -190,24 +190,9 @@ The package's entries are the contract workspaces extend and run.
 
 None: the package is configuration, commands and test stubs; it has no operation of a server.
 
-## Files
+## Folders
 
-The unit has no `src/`, so its files are listed here by their path in the package.
-
-- `typescript/base.json`: the compiler baseline (CFG-1); not a module setting.
-- `typescript/node.json`, `typescript/web.json`, `typescript/scripts.json`: one preset each (CFG-2 to CFG-4, CFG-24); no loosened baseline setting.
-- `bin/tsc-build.ts`: the build command (CFG-6 to CFG-9); no compiler setting.
-- `bin/lint-deps.ts`: the dependency rules command (CFG-10, CFG-11, CFG-25, CFG-26, CFG-49, CFG-51); no rule of its own.
-- `bin/unit-test-vitest.ts`: the Vitest command (CFG-15, CFG-23, CFG-34 to CFG-36, CFG-46, CFG-47); no time of its own.
-- `unit-test/limit.ts`: the one limit and the report of cases over it (CFG-13, CFG-29); no runner.
-- `unit-test/vitest-reporter.ts`: measures cases (CFG-28) and gives every project the guard, what its files share and their order (CFG-12, CFG-16, CFG-45, CFG-46, CFG-48, CFG-50); not the limit.
-- `unit-test/vitest-file-order.ts`: puts files of one environment together (CFG-48); no order inside a group.
-- `unit-test/vitest-file-end.ts`: clears what a file leaves in its process (CFG-45); no hook for cases.
-- `unit-test/guard.ts`: refuses real effects in a unit test (CFG-16, CFG-37 to CFG-39); no stub.
-- `unit-test/case-end.ts`: `atCaseEnd` (CFG-21, CFG-22); no check of its own.
-- `vitest/server.ts`: the server configuration (CFG-18 to CFG-20, CFG-23, CFG-44, CFG-46); no workspace's need.
-- `vitest/free-port.ts`: `freePort` (CFG-52); no program is started here.
-- `vitest/setup.ts`: hands Vitest's hooks to `atCaseEnd` (CFG-21, CFG-22) and gives the real timers back (CFG-44); nothing else.
+None: the unit has no `src/`; its [README](README.md#files) says what each file is for.
 
 ## Owned data
 

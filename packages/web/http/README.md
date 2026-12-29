@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Shared native Fetch transport and event stream for web features. Its source files are listed in [Files](REQUIREMENTS.md#files). It is a lower-level dependency, not a feature package.
+Shared native Fetch transport and event stream for web features. Its source folders are listed in [Folders](REQUIREMENTS.md#folders). It is a lower-level dependency, not a feature package.
 
 ## Browser
 

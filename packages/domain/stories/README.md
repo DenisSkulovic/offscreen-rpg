@@ -63,7 +63,7 @@ with frozen collection references, and idempotency receipts.
 
 ## Where to look
 
-The requirement set names every service and file: [Services](REQUIREMENTS.md#services) and [Files](REQUIREMENTS.md#files).
+The requirement set names every service and folder: [Services](REQUIREMENTS.md#services) and [Folders](REQUIREMENTS.md#folders).
 
 ## Known gaps
 

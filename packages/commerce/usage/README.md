@@ -23,7 +23,7 @@ Other consumers:
 
 ## Source map
 
-Every folder and file, with its job and what it must not hold, is in [Files](REQUIREMENTS.md#files); the services are in [Services](REQUIREMENTS.md#services).
+Every folder, with its job and what it may import, is in [Folders](REQUIREMENTS.md#folders); the services are in [Services](REQUIREMENTS.md#services).
 
 Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `settleAttempt`.
 

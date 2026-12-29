@@ -252,7 +252,7 @@ The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-9
 | `SessionService`       | Who is asking: verifies the session, confirms its end before sign-out, removes the sessions and OAuth state that expired | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-51, AN-52, AN-73, AN-84, AN-94, AN-108 | none     | Setting up sign-in, which is the client's |
 | `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email                                 | AN-31 to AN-34, AN-77                                                            | none     | Deciding who may ask, which is Admin's    |
 
-## Files
+## Folders
 
 | Folder         | Holds                                              | May import from              |
 | -------------- | -------------------------------------------------- | ---------------------------- |
@@ -263,25 +263,6 @@ The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-9
 | `users/`       | What Admin may know about users                    | `db/`                        |
 | `better-auth/` | Setting up the Better Auth instance                | `config/`, `db/`, `session/` |
 | `./`           | The package entry and the wiring                   | every folder                 |
-
-| File                                    | Its job                                                                                                      | Must not hold                                                                 |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `index.ts`                              | The `.` entry: the names of AN-58 and their types                                                            | Wiring (`authn.module.ts`)                                                    |
-| `authn.module.ts`                       | Creates the services, the user directory alone, and the bare options (AN-78, AN-85, AN-86)                   | An option of the instance (`better-auth/better-auth.client.ts`)               |
-| `schemas/current-user.schema.ts`        | Declares the projection and the tag format (AN-22, AN-71)                                                    | Deriving a tag (`session/owner-tag.rules.ts`)                                 |
-| `config/auth-config.schema.ts`          | Declares the settings and what each may hold (AN-2, AN-3, AN-5, AN-62, AN-63, AN-88)                         | The error and the returned shape (`config/auth-config.rules.ts`)              |
-| `config/auth-config.rules.ts`           | `readAuthConfig`: the configuration, or an error that names settings and no value (AN-1, AN-4, AN-61, AN-64) | Reading the process environment (its caller passes it)                        |
-| `db/auth.table.ts`                      | Declares the four identity tables and their relations, the `./db` entry (AN-35 to AN-39). Generated          | Queries (the repositories)                                                    |
-| `session/session.service.ts`            | `SessionService`: the verified read, the confirmed end before a sign-out and the removal of what expired     | Which request calls it (`better-auth/better-auth.client.ts`)                  |
-| `session/session.repository.ts`         | Deletes the sessions and the OAuth state that expired before an instant                                      | Revoking a session, which the SDK does (`session/session.service.ts` asks it) |
-| `session/session.types.ts`              | The outcomes of a read, and what the service uses of the instance                                            | The projection (`schemas/current-user.schema.ts`)                             |
-| `session/owner-tag.rules.ts`            | Derives the key and the tag of a session, and checks a caller's tag (AN-23 to AN-25, AN-73 to AN-76)         | The HTTP answer to each refusal (the API)                                     |
-| `users/user-directory.service.ts`       | `UserDirectoryService`: the three identity reads (AN-31 to AN-33, AN-77)                                     | The queries (`users/user.repository.ts`)                                      |
-| `users/user.repository.ts`              | Reads id, name and sign-up time by id, and an id by email                                                    | The shape Admin receives (`users/user-summary.mapper.ts`)                     |
-| `users/user-summary.mapper.ts`          | A user's row as the summary Admin receives                                                                   | Selecting columns (`users/user.repository.ts`)                                |
-| `better-auth/better-auth.client.ts`     | `BetterAuthClient`: the options and hooks of the instance (AN-6, AN-42, AN-50, AN-90, AN-91, AN-93)          | What refuses a sign-in input (`better-auth/sign-in.rules.ts`)                 |
-| `better-auth/sign-in.rules.ts`          | Refuses chosen OAuth inputs and unfit redirect URLs; which state can be ours (AN-8, AN-9, AN-66, AN-107)     | Ending a session at sign-out (`session/session.service.ts`)                   |
-| `better-auth/failed-callback.client.ts` | `FailedCallbackClient`: what a failed callback answers, rejects and tells the host (AN-16, AN-104, AN-105)   | Setting up the instance (`better-auth/better-auth.client.ts`)                 |
 
 ## Owned data
 

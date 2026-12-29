@@ -6,7 +6,7 @@ The home of caching on a server. Today it holds the cache in process memory, on 
 
 ## Source map
 
-The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it:
+The folders under `src/`, and what each is for, are listed in [Folders](REQUIREMENTS.md#folders). Beside it:
 
 | Path                                    | Holds                                                                                          |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------- |

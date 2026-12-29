@@ -12,7 +12,7 @@ Read-only rendering of one Markdown document, whole or as a range, with sanitize
 
 ## Where to start
 
-Every file and its job: [REQUIREMENTS.md, Files](REQUIREMENTS.md#files).
+Every folder and its job: [REQUIREMENTS.md, Folders](REQUIREMENTS.md#folders).
 
 ## Development
 

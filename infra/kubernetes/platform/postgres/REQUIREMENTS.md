@@ -99,7 +99,7 @@ Constrained by [durability and recovery](../../../../docs/system/durability-and-
 
 None: the unit is a Helm chart and the values of an operator, and holds no server-side logic.
 
-## Files
+## Folders
 
 None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
 

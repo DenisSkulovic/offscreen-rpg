@@ -222,9 +222,9 @@ Stories is these seven services, and an eighth when drafts are built ([what this
 
 Every other statement holds for the package as a whole.
 
-## Files
+## Folders
 
-Stories is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
 | Folder              | Holds                                                                                          | May import from                         |
 | ------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------- |
@@ -236,40 +236,6 @@ Stories is exactly these files ([what this section is](../../../.agents/rules/se
 | `receipts/`         | What a request left on record, and recognising it again                                        | `db/`, `story/`, `members/`             |
 | `configuration/`    | A story's settings: its revisions and what a turn captures of one                              | `db/`, `story/`, `receipts/`            |
 | `creating-a-story/` | Bringing a new story into being                                                                | `story/`, `receipts/`, `configuration/` |
-
-| File                                            | Its job                                                                                                                   | Must not hold                                                                           |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `index.ts`                                      | The package's public surface                                                                                              | Wiring, which is `stories.module.ts`                                                    |
-| `stories.module.ts`                             | The one factory, which connects the services                                                                              | Operations, which are the services                                                      |
-| `db/stories.table.ts`                           | The five tables, their constraints and persisted constants                                                                | Queries, which are the repositories                                                     |
-| `schemas/stories.types.ts`                      | Story limits and the fallback title, with no import                                                                       | Server request shapes, which are `story/operation.schema.ts`                            |
-| `story/story.repository.ts`                     | The story root rows with their current revision, the owner row written with a new root, and the member's story list query | Changes to members, which are `members/member.repository.ts`                            |
-| `story/story-reading.service.ts`                | `StoryReadingService`: title, Library id, current configuration revision, root lock and story list                        | Deciding who may read, which is `members/membership.service.ts`                         |
-| `story/list-cursor.rules.ts`                    | The opaque list position bound to its actor                                                                               | The page query, which is `story/story.repository.ts`                                    |
-| `story/story-scope.rules.ts`                    | The name of the scope a story manages its Library in                                                                      | Creating the Library, which is `creating-a-story/story-creation.service.ts`             |
-| `story/story-title.rules.ts`                    | What title a blank one reads as                                                                                           | Title limits, which are `story/operation.schema.ts`                                     |
-| `story/well-formed.rules.ts`                    | Whether text is well-formed Unicode, and without NUL                                                                      | Length bounds, which are `story/operation.schema.ts`                                    |
-| `story/story.types.ts`                          | The result values of creation, save and a changed Story Prompt, and the refusals they share                               | Errors that are thrown, which are `story/story.errors.ts`                               |
-| `story/story.errors.ts`                         | `StoryCreationRefused`                                                                                                    | A save's refusal, which is `configuration/configuration.errors.ts`                      |
-| `story/operation.schema.ts`                     | The accepted shapes of a creation, a save, a changed Story Prompt, a list request, a client key and an actor              | Member change shapes, which are `members/participant.schema.ts`                         |
-| `story/invalid-input.mapper.ts`                 | A schema error as the issues a refusal lists                                                                              | Validation, which is `story/operation.schema.ts`                                        |
-| `members/membership.service.ts`                 | `MembershipService`: capability checks, capability changes and removal, never the last administrator                      | Writing the first member, which is `story/story.repository.ts`                          |
-| `members/member.repository.ts`                  | Reads, locks and changes of member rows                                                                                   | The list of a member's stories, which is `story/story.repository.ts`                    |
-| `members/member.rules.ts`                       | Whether a member row grants a capability                                                                                  | Locking the row, which is `members/membership.service.ts`                               |
-| `members/participant.errors.ts`                 | `AuthorityDenied`                                                                                                         | Result values, which are `members/membership.service.ts`                                |
-| `members/participant.schema.ts`                 | The accepted shapes of a capability check and a member change                                                             | Creation and save shapes, which are `story/operation.schema.ts`                         |
-| `receipts/request-receipt.service.ts`           | `RequestReceiptService`: replay or conflict of a creation or a save after current authority, and writing its receipt      | Fingerprinting a new request, which the operation's own service does                    |
-| `receipts/receipt.repository.ts`                | Reads and writes of receipt rows                                                                                          | Comparing fingerprints, which is `receipts/request-receipt.service.ts`                  |
-| `receipts/identity.rules.ts`                    | Derived identifiers and the fingerprint of a request                                                                      | Reading or writing receipts, which is `receipts/receipt.repository.ts`                  |
-| `configuration/configuration.service.ts`        | `ConfigurationService`: a save as one transaction, a changed Story Prompt, the next revision and a story's first          | Resolving profiles or sources, which is `configuration/configuration-choice.service.ts` |
-| `configuration/configuration.repository.ts`     | Revision and reference rows                                                                                               | The story's current revision, which is `story/story.repository.ts`                      |
-| `configuration/configuration-choice.service.ts` | `ConfigurationChoiceService`: the profile pin and reference editions a choice means, admitted for the actor               | Writing revisions, which is `configuration/configuration.service.ts`                    |
-| `configuration/admission-capture.service.ts`    | `AdmissionCaptureService`: the exact configuration of one revision                                                        | Changing a revision, which is `configuration/configuration.service.ts`                  |
-| `configuration/reference.rules.ts`              | Which references are carried, which are new, and their order                                                              | Alias spelling, which is `configuration/alias.rules.ts`                                 |
-| `configuration/alias.rules.ts`                  | A path-safe alias from a title, unique within a revision                                                                  | Which references get one, which is `configuration/reference.rules.ts`                   |
-| `configuration/direction.mapper.ts`             | The direction to and from its stored text                                                                                 | Its length bound, which is `story/operation.schema.ts`                                  |
-| `configuration/configuration.errors.ts`         | The refusal that rolls a written save back                                                                                | The creation refusal, which is `story/story.errors.ts`                                  |
-| `creating-a-story/story-creation.service.ts`    | `StoryCreationService`: the order of one creation, its savepoint and its own transaction                                  | Receipt comparison, which is `receipts/request-receipt.service.ts`                      |
 
 ## Owned data
 

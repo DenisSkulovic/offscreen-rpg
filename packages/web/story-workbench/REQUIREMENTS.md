@@ -148,9 +148,9 @@ Constrained by [accessibility](../../../.agents/rules/web-interface.md#accessibi
 
 None: a web package is made of screens, components, hooks and plain modules, and has no service class.
 
-## Files
+## Folders
 
-Story Workbench is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
 | Folder        | Holds                                                                                  | May import from           |
 | ------------- | -------------------------------------------------------------------------------------- | ------------------------- |
@@ -159,32 +159,6 @@ Story Workbench is exactly these files ([what this section is](../../../.agents/
 | `hooks/`      | The stateful behaviors: the reads, the stream and the selection                        | `./`                      |
 | `server/`     | The server-only capability check a route asks first                                    | none                      |
 | `./`          | The public entry, the requests and the plain modules                                   | `screens/`, `components/` |
-
-| File                                | Its job                                                                                                                                                                        | Must not hold                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `index.ts`                          | The root entry: exports exactly `EmbeddedWorkbench` and `WorkbenchScreen` (SWB-24).                                                                                            | Anything but exports                                                            |
-| `attempts.ts`                       | A story's attempts in order, which one is shown for a pick (SWB-6), and whether one is settled.                                                                                | How an attempt is shown (`components/steps-panel.tsx`)                          |
-| `frames.ts`                         | What a stream message is, whether it confirms this owner and story (SWB-7), and how preview pieces join, break or are replaced (SWB-30, SWB-36, SWB-37).                       | The connection, its timer or what a loss drops (`hooks/use-dev-events.ts`)      |
-| `panels.ts`                         | The side panels' names and titles, what a saved choice means (SWB-22), and what shows and what a toggle does on a narrow screen (SWB-18).                                      | Reading or writing storage (`hooks/use-panel-choice.ts`)                        |
-| `poll-interval.ts`                  | How long until the next read without a live stream (SWB-9).                                                                                                                    | Whether to poll at all (`hooks/use-inspection-evidence.ts`)                     |
-| `queries.ts`                        | The inspection read options and cache keys (SWB-5, SWB-23, SWB-43).                                                                                                            | What a failure means (`refusals.ts`)                                            |
-| `refusals.ts`                       | Which failure conceals everything read (SWB-2).                                                                                                                                | What disappears when it does (`components/workbench-shell.tsx`)                 |
-| `hooks/use-attempt-pick.ts`         | The picked attempt, kept in the address as history entries (SWB-6, SWB-21).                                                                                                    | Which attempt a pick selects (`attempts.ts`)                                    |
-| `hooks/use-concealment.ts`          | Whether this owner and story are concealed, and where focus goes as the panels leave (SWB-2, SWB-42).                                                                          | Which failure conceals (`refusals.ts`)                                          |
-| `hooks/use-dev-events.ts`           | The one stream of a story: accepting, silence, loss and recovery, the reads it drops or repeats, and the live preview (SWB-7 to SWB-10, SWB-28, SWB-38).                       | What a frame means (`frames.ts`)                                                |
-| `hooks/use-inspection-evidence.ts`  | The one read of the evidence for the open panels, its stream and polling, the shown attempt, and reporting a refused read (SWB-2, SWB-6, SWB-9, SWB-10, SWB-23).               | How evidence looks (`components/files-panel.tsx`, `components/steps-panel.tsx`) |
-| `hooks/use-is-narrow.ts`            | Whether the window is too narrow for columns (SWB-18).                                                                                                                         | Which panel then shows (`panels.ts`)                                            |
-| `hooks/use-panel-choice.ts`         | Which panels are open now, and the one thing kept in browser storage (SWB-22).                                                                                                 | What the stored text means (`panels.ts`)                                        |
-| `components/embedded-workbench.tsx` | The workbench around a player screen, its panels closed until opened (SWB-4).                                                                                                  | The panels and their state (`components/workbench-shell.tsx`)                   |
-| `components/evidence-text.tsx`      | One recorded text, literal and in its own direction, or the name of why it is not there (SWB-12, SWB-14).                                                                      | Which text it is (`components/files-panel.tsx`, `components/steps-panel.tsx`)   |
-| `components/files-panel.tsx`        | What the documents panel shows: published documents, Library changes with their states, and workspace files (SWB-12, SWB-15, SWB-16, SWB-32, SWB-39, SWB-40).                  | The changes read (`hooks/use-inspection-evidence.ts`)                           |
-| `components/inspection-session.tsx` | Puts the two panels into their elements, each with its heading and the states of the steps read (SWB-16, SWB-39), and the picked attempt into them (SWB-6).                    | Any read (`hooks/use-inspection-evidence.ts`)                                   |
-| `components/steps-panel.tsx`        | What the agent panel shows: the choice of the attempt, the attempt, its admitted configuration and the live preview (SWB-6, SWB-11 to SWB-13, SWB-26, SWB-32, SWB-36, SWB-38). | Which attempt a pick selects (`attempts.ts`)                                    |
-| `components/workbench-layout.tsx`   | The arrangement of the toggles, the side panels' empty elements with their splitters, and the center that keeps its place (SWB-4, SWB-17, SWB-18).                             | Which panels are open (`components/workbench-shell.tsx`)                        |
-| `components/workbench-shell.tsx`    | What surrounds a player screen: the open panels, the session that fills them, what concealment does, and the notice for a broken session (SWB-2, SWB-4, SWB-5, SWB-31).        | The evidence read (`hooks/use-inspection-evidence.ts`)                          |
-| `screens/workbench-screen.tsx`      | The full workbench: its frame, heading and way back to the story (SWB-19, SWB-20).                                                                                             | The panels and their state (`components/workbench-shell.tsx`)                   |
-| `server/capabilities.ts`            | `loadCanInspect`: the server-only capability check and what each answer means (SWB-1).                                                                                         | What a route does with the answer (the host, `apps/web`)                        |
-| `server/index.ts`                   | The `server` entry: exports exactly `loadCanInspect` (SWB-24).                                                                                                                 | Anything but exports                                                            |
 
 ## Owned data
 

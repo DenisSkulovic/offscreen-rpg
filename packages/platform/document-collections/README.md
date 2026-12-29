@@ -6,7 +6,7 @@ Versioned document collections on ordinary PostgreSQL: ordinary collections of p
 
 ## Layout
 
-The services and every file are named in the requirement set: [Services](REQUIREMENTS.md#services) and [Files](REQUIREMENTS.md#files).
+The services and the folders are named in the requirement set: [Services](REQUIREMENTS.md#services) and [Folders](REQUIREMENTS.md#folders).
 
 ## Storage and search
 

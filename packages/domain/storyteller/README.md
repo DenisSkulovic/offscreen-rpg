@@ -2,7 +2,7 @@
 
 Storyteller profiles: reusable creative instructions a story is written with, and which writing skills they pin. The package owns their tables, rules and transactions.
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)**, which also lists its [services](REQUIREMENTS.md#services) and [files](REQUIREMENTS.md#files). Participant-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md).
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)**, which also lists its [services](REQUIREMENTS.md#services) and [folders](REQUIREMENTS.md#folders). Participant-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md).
 
 ## How it is built
 
