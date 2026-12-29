@@ -51,7 +51,7 @@ Record the actual selected model and speed, or say they are unverified. Record C
 | utility-worker           | **Auto**                           | Cheap context-isolation worker for bounded deterministic chores. Stop on ambiguity.                 |
 | developer                | **Composer 2.5 Standard**          | Default code patch, including a small contract, SQL or worker slice with an exact design and tests. |
 | economical-researcher    | **Composer 2.5 Standard**          | Narrow lookup when an unresolved question really requires the live workspace.                       |
-| evidence-runner          | **Composer 2.5 Standard**          | Run the exact authorized command and return a factual verification record. Do not fix by default.   |
+| evidence-runner          | **Composer 2.5 Standard**          | Run the exact authorized command and return a factual verification record. Do not edit or fix.      |
 | documentation-integrator | **Composer 2.5 Standard**          | Update approved specifications, links and issue status with named owners.                           |
 | failure-localizer        | **Composer 2.5 Standard**          | One failing stack or result, one root cause and a proposed correction. No code.                     |
 | design-reviewer          | **Composer 2.5 Standard**          | Read-only critique of a design before planning. Does not replace a required independent review.     |

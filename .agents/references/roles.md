@@ -56,7 +56,8 @@ Combine a role with a specialization rather than inventing a new role: a "test s
 
 - `developer` and `careful-engineer` are the developer, the second for a high-risk subtask.
 - `design-reviewer` is the design reviewer, `test-strategist` the test strategist, and `boundary-reviewer` the code reviewer of one correctness-sensitive boundary.
-- `failure-localizer` is the source investigator of one named failure, and `economical-researcher` that of one narrow question; it may also make one small fix that is already decided.
+- `failure-localizer` is the source investigator of one named failure.
+- `economical-researcher` is the source investigator of one narrow question, or the developer or documentation maintainer of one small fix that is already decided.
 - `documentation-integrator` is the documentation maintainer for one correction.
 - `evidence-runner` runs one named command and reports its result; `utility-worker` does one mechanical chore. Neither judges, decides or fixes.
 
