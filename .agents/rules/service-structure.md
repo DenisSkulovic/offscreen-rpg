@@ -2,7 +2,7 @@
 
 **Owns:** the one structure of all server-side logic: a package's lists of services and files, the kinds of file, how a service is written, wired and named, and what to do with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), the code inside a file ([TypeScript](typescript.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), test kinds and stubs ([testing](testing.md)).
 
-**This is not negotiable.** It is a binding owner decision for new and changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
+**This is not negotiable.** It is a binding owner decision for every package and for `apps/worker` logic: new code, changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
 
 **Why.** An engineer who opens a package must see from its file names what it does, open one service, and read an operation as a sequence of steps.
 
@@ -56,7 +56,7 @@ Its rules:
 
 ## The kinds of file
 
-Every source file is one kind, and its suffix is a promise: the file does that and nothing else. A **class** here has an injected constructor.
+Every source file is one kind, and its suffix is a promise: the file does that and nothing else. `Class` alone or `Class implementing …` in the column Shape means a class with an injected constructor.
 
 | File                            | Its one job                                                               | Shape                                      | Must not                                                            |
 | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------- |
@@ -80,7 +80,7 @@ Every source file is one kind, and its suffix is a promise: the file does that a
 | `*.module.ts`                   | Creates the package's services and connects them                          | One `create…` function                     | Hold logic                                                          |
 | `index.ts`, `public/*.index.ts` | The package's public surface                                              | Named exports                              | Hold logic                                                          |
 
-- **Of single kinds:** a service works in its transaction. An activity passes on the cancellation signal and execution identity, and `apps/worker` sends the heartbeats. A server, such as the Worker's health checks, asks what it was given for each answer; in `apps/api` Nest answers. A middleware that needs nothing is a plain function. A table file is named as its table is.
+- **Notes on some kinds:** a service works in the transaction it opens or is given. An activity passes on the cancellation signal and execution identity, and `apps/worker` sends the heartbeats. A server, such as the Worker's health checks, asks what it was given for each answer; in `apps/api` Nest answers. A middleware that needs nothing is a plain function. A table file is named as its table is.
 - **No other kind exists.** When something fits none of them, first ask which two kinds it mixes and split it. A truly new kind goes to the owner; do not invent a suffix or leave the file without one.
 - **`pnpm check:trace` refuses** a file without a kind, a function beside the class of a class file, a class file without a class, a function in a schema or types file, and an import a repository, rules or mapper file must not have ([what it reads](../../docs/system/engineering-environment.md)). A helper that needs no field is a private method, a rule or a mapper function; a function that returns a schema is a rule.
 - **A kind appears only when there is something in it.** A two-line decision stays in a private method, and one service normally has one repository, one rules file and one schema file. No empty mapper, no repository with nothing to read.
@@ -89,14 +89,14 @@ Every source file is one kind, and its suffix is a promise: the file does that a
 
 The tree under `src/` shows a reader the package's few subjects, not every part in one flat row.
 
-- **A folder is a subject and a noun, not an operation:** `profiles/`, never `creating-a-profile/`. Services about one subject share its folder, with their repositories, rules and schemas beside them. A folder without a service holds one shared mechanism (`money/`, `meters/`) or the entries (`public/`), never leftovers.
-- **No `services/`, `repositories/`, `helpers/`, `shared/`, `common/`, `core/` or layer folder.** The few fixed folders are listed in [architecture boundaries](architecture-boundaries.md#packages--standard-internal-shape).
+- **A folder is a subject and a noun, not an operation:** `profiles/`, never `creating-a-profile/`. Services about one subject share its folder, with their repositories, rules, schemas, types, errors and mappers beside them. A folder without a service holds one shared mechanism (`money/`, `meters/`) or the entries (`public/`), never leftovers.
+- **No `services/`, `repositories/`, `helpers/` or `shared/` folder.** The few fixed folders are listed in [architecture boundaries](architecture-boundaries.md#packages--standard-internal-shape).
 - **A folder whose only file re-exports is not allowed:** that entry is `public/<entry>.index.ts`. An entry with code of its own beside or in it, such as `testing/`, `schemas/` or `db/tables/`, keeps its folder. The one exception is `server/` in a web package, which keeps server code out of the browser.
 - **Folders never import each other in a circle.** Where joining two subjects would make one, they stay apart, each named after its own subject.
 - **The service that leads the whole package sits directly in `src/`,** beside the module file; the service that leads a group sits in the group's folder.
-- **Used by one parent only, a service or a group: inside the parent's folder,** as `writing/turn/model-step/` is used by the turn and nothing else.
+- **A subject that one service or one group alone uses: inside that parent's folder,** as `writing/turn/model-step/` is used by the turn and nothing else.
 - **Used by several: in their closest common folder.** What two services of one group share sits in that group (`steps/admission/`); what several groups share sits directly in `src/` (`spending/`).
-- **Subjects that belong to a larger one are grouped,** even when neither uses the other: `watching/` holds `progress/` and `inspection/`. A group is a subject a newcomer recognizes; when no subject covers two folders, they are not a group. Its folder may hold only subfolders.
+- **Subjects that belong to a larger one are grouped,** even when neither uses the other: `watching/` holds `progress/` and `inspection/`. A group's folder holds the service that leads it, or only subfolders. A group is a subject a newcomer recognizes, never `shared/`, `common/`, `core/` or a layer; when no subject covers two folders, they are not a group.
 - **Do not nest for its own sake.** A package with a handful of folders needs no groups, and a folder that would hold one subfolder and nothing else is left out.
 - **Each nested folder has its own row** in the folder table. An inner folder may be imported from outside its parent only when its row and the importer's row say so; when that becomes usual, the service has several users and moves up.
 - **The tree is approved with the service list.** Moving a service to another folder changes both sections before the code moves.
