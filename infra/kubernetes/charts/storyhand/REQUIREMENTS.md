@@ -9,7 +9,7 @@
 
 The chart runs the Storyhand applications in a released environment from their immutable images ([infra/images](../../../images/REQUIREMENTS.md)), with the explicit migration step that a release uses.
 Nothing is released today, and the chart is checked by rendering only ([README](../../README.md)).
-Consumers: the [release definition](../../REQUIREMENTS.md), which installs it twice, and through it the [API](../../../../apps/api/REQUIREMENTS.md), [Web](../../../../apps/web/REQUIREMENTS.md), the [Worker](../../../../apps/worker/REQUIREMENTS.md) [Billing's repair](../../../../packages/commerce/billing/REQUIREMENTS.md) and [the clearing of expired sign-ins](../../../../packages/platform/authn/REQUIREMENTS.md).
+Consumers: the [release definition](../../REQUIREMENTS.md), which installs it twice, and through it the [API](../../../../apps/api/REQUIREMENTS.md), [Web](../../../../apps/web/REQUIREMENTS.md), the [Worker](../../../../apps/worker/REQUIREMENTS.md), [Billing's repair](../../../../packages/commerce/billing/REQUIREMENTS.md) and [the clearing of expired sign-ins](../../../../packages/platform/authn/REQUIREMENTS.md).
 
 ## Promises
 
