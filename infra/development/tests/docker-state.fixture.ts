@@ -301,7 +301,8 @@ if [ -f "$dir/docker-state/stopped" ] && [ "$1 $2" != "context inspect" ]; then
   exit 1
 fi
 case " $* " in
-  *" compose "*) case " $* " in *" port "*) emit port ;; esac ;;
+  # psql without a statement reads one from its input; leaving it unread would break the writer's pipe.
+  *" compose "*) case " $* " in *" port "*) emit port ;; *" -c "*) ;; *" -T postgres psql "*) cat >/dev/null ;; esac ;;
   " context inspect "*) printf '%s|false\\n' "$(emit engine)" ; [ -f "$dir/docker-state/engine" ] ;;
   *" volume ls "*) emit volumes ;;
   *" network ls "*) emit networks ;;
