@@ -13,6 +13,7 @@ import {
   type Participant,
 } from '../fixtures/harness.js';
 import { isRefusal, type Inspection, type Result } from '../fixtures/target.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 
 const PROMPT = 'A harbor town where the bells ring backwards.';
 
@@ -36,7 +37,7 @@ async function inspectedOpening(
   inspect = true,
 ) {
   const started = granted(
-    await h.play.start(owner, {
+    await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,

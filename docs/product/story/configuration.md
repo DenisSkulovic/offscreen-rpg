@@ -21,10 +21,10 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 
 A story begins in two stages, and each runs only when the participant asks for it.
 
-- **The setup comes first.** The Storyteller writes the documents that the story rests on, and stops. `(not built)`
+- **The setup comes first.** The Storyteller writes the documents that the story rests on, and stops.
 - **Then the story waits.** Nothing runs or is charged until the participant asks. They can read the setup, change the Story Prompt, ask for another setup, or ask for the first passage. `(not built)`
-- **Another setup replaces the one before only when it succeeds.** Until then, and when it fails, the story keeps the one it has. `(not built)`
-- **When the Story Prompt changes after a setup exists,** nothing starts and nothing is lost. The participant decides between keeping the setup, asking for a new one and undoing the change. The first passage waits for that decision. `(not built)`
+- **Another setup replaces the one before only when it succeeds.** Until then, and when it fails, the story keeps the one it has.
+- **When the Story Prompt changes after a setup exists,** nothing starts and nothing is lost. The participant decides between keeping the setup, asking for a new one and undoing the change. The first passage waits for that decision.
 - **The story begins when the participant asks for the first passage.** From then on the Story Prompt and the setup it rests on are fixed. A first passage that fails changes neither. `(not built)`
 
 ### The story's direction
@@ -44,7 +44,7 @@ A story begins in two stages, and each runs only when the participant asks for i
 ## Invariants
 
 - **Intent is not canon.** No part of a story's direction or configuration is established in the story until a passage establishes it.
-- **Nothing is written unasked.** A setup and a first passage are each written only at the participant's request, and once for each request. `(not built)`
+- **Nothing is written unasked.** A setup and a first passage are each written only at the participant's request, and once for each request.
 - **Configuration never grants authority.** Nothing written in a Story Prompt or in guidance can override what a rules family settles, change what the story has established, or widen what a participant may spend.
 
 ## Bounds

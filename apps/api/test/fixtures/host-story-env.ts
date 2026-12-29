@@ -10,7 +10,11 @@ export const scriptedRoute = {
     outputMicrousdPerMillionTokens: '1000000',
   },
   maxOutputTokensPerStep: 65536,
-  capMicrousd: { opening: '1000000', continuation: '1000000' },
+  capMicrousd: {
+    setup: '1000000',
+    opening: '1000000',
+    continuation: '1000000',
+  },
 };
 
 export const STORY_ENV = {

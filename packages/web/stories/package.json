@@ -17,6 +17,7 @@
   "dependencies": {
     "@offscreen/design-system": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
+    "@offscreen/document-viewer": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/story-play": "workspace:*",
     "@offscreen/storyteller": "workspace:*",

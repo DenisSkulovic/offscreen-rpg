@@ -1,5 +1,13 @@
+import {
+  collectionDocumentPageSchema,
+  collectionDocumentSchema,
+  documentRangeQuerySchema,
+  documentsQuerySchema,
+} from '@offscreen/document-collections/schemas';
+import type { StorySummary } from '@offscreen/story-play/schemas';
 import { http, HttpResponse } from 'msw';
 import { vi } from 'vitest';
+import type { z } from 'zod';
 import { server } from '../server';
 
 export const OWNER_TAG = `v1.player.${'a'.repeat(64)}`;
@@ -13,7 +21,7 @@ export const id = (n: number) =>
 export const story = (
   n: number,
   title = `Story ${String(n)}`,
-  state: 'being_started' | 'opening_failed' | 'playable' = 'playable',
+  state: StorySummary['state'] = 'playable',
 ) => ({
   storyId: id(n),
   title,
@@ -124,4 +132,78 @@ export const catalogueRead = <T>(data: T | undefined, isError = false) => ({
   isError,
   isFetching: false,
   refetch: vi.fn(() => Promise.resolve()),
+});
+
+export const documentSummary = (
+  n: number,
+  title = `Page ${String(n)}`,
+  mediaType = 'text/markdown',
+) => ({
+  documentId: id(n),
+  versionId: id(n + 500),
+  path: `lore/${String(n)}.md`,
+  title,
+  mediaType,
+  labels: [],
+  utf8Bytes: 10,
+});
+
+/** An answer of a preview route, refused as the API refuses a query it does not take. */
+const previewRead = (
+  path: string,
+  query: z.ZodType,
+  answer: z.ZodType<Record<string, unknown>>,
+  respond: (request: Request) => object | Promise<object>,
+) =>
+  http.get(path, async ({ request }) => {
+    const given = Object.fromEntries(new URL(request.url).searchParams);
+    if (!query.safeParse(given).success) {
+      return refusal(400, 'invalid_request');
+    }
+    const body = await respond(request);
+    return body instanceof Response
+      ? body
+      : HttpResponse.json(answer.parse(body));
+  });
+
+/** The documents of one edition; each call of `pages` answers one page, the first without a cursor. */
+export const documentListAnswer = (
+  respond: (cursor: string | null) => object | Response,
+) =>
+  previewRead(
+    '*/api/collections/:collectionId/editions/:edition/documents',
+    documentsQuerySchema,
+    collectionDocumentPageSchema,
+    (request) => respond(new URL(request.url).searchParams.get('cursor')),
+  );
+
+export const documentPage = (items: object[], nextCursor?: string) => ({
+  collectionId: id(11),
+  edition: 1,
+  items,
+  ...(nextCursor !== undefined && { nextCursor }),
+});
+
+/** A range of one document: `start` is where the reader asked to go on. */
+export const documentAnswer = (
+  respond: (start: number) => object | Promise<object>,
+) =>
+  previewRead(
+    '*/api/collections/:collectionId/editions/:edition/documents/:documentId',
+    documentRangeQuerySchema,
+    collectionDocumentSchema,
+    (request) =>
+      respond(Number(new URL(request.url).searchParams.get('start') ?? 0)),
+  );
+
+export const documentRange = (text: string, start = 0, nextStart?: number) => ({
+  collectionId: id(11),
+  edition: 1,
+  documentId: id(1),
+  versionId: id(501),
+  path: 'lore/1.md',
+  text,
+  start,
+  end: start + text.length,
+  ...(nextStart !== undefined && { nextStart }),
 });

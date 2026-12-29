@@ -64,6 +64,17 @@ it('SP-54 a passage of this story is read by its number, from the offset asked f
   });
 });
 
+it('SP-54 a setup, which has no passage, is offered no passage_read', async () => {
+  const tool = new PassageReadTool({
+    readPublished: () => Promise.resolve(undefined),
+  });
+  const bound = await tool.bind({
+    ...scope,
+    attempt: { ...scope.attempt, kind: 'setup' },
+  });
+  assert.deepEqual(bound, []);
+});
+
 it('SP-285 a passage that is not there is refused with what to do', async () => {
   const { outcome } = await read({ number: 9 });
   assert.ok(outcome.kind === 'recoverable');

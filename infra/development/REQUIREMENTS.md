@@ -53,6 +53,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:data query`, `map`, `connect`, `statements`                                                                                  | command   | DEV-22 to DEV-25, DEV-38, DEV-68 to DEV-70                                            |
 | `pnpm dev:play prepare`, `provision-scripted`, `provision-live`                                                                        | command   | DEV-11, DEV-18, DEV-21                                                                |
 | `pnpm dev:admin setup`, `disable`                                                                                                      | command   | DEV-20, DEV-42                                                                        |
+| `pnpm dev:load`                                                                                                                        | command   | DEV-71, DEV-72                                                                        |
 | `script`, in `./scripted-model`                                                                                                        | function  | DEV-16, DEV-17, DEV-47, DEV-48, DEV-67                                                |
 | `generation`, in `./scripted-model`                                                                                                    | function  | The record of a scripted reply that [WRK-83](../../apps/worker/REQUIREMENTS.md) reads |
 | `./usage-operator`: the functions behind the two `provision` commands, and one for the end-to-end tests                                | functions | DEV-18, DEV-21                                                                        |
@@ -151,6 +152,14 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Without it, a password or the text of a story could be read there. (for DEV-P5, DEV-P7)
 - **DEV-70** Of the logins, only `game_viewer` and the bootstrap one can read these counts: the login of the applications cannot. (for DEV-P5)
 
+### Measuring at the design load
+
+- **DEV-71** `pnpm dev:load` lists the slow statements of the server packages' integration tests on a database at the [design load](../../docs/system/performance-and-capacity.md#design-load), and the time it took.
+  Each runs with bound values, as the application sends it.
+  The database is one container, limited in memory and processors, which the command removes when it ends, also after Ctrl-C. (inspection) (for DEV-P7)
+- **DEV-72** It fills and measures only the server that it has started itself, and refuses any other.
+  Without it, invented rows could be written into a database that somebody uses. (for DEV-P2, DEV-P3)
+
 ### Object storage and cache
 
 - **DEV-11** `pnpm dev:play prepare` writes the settings of story writing, publishes the built-in Storytellers and creates the bucket of this checkout when it is absent; it never empties or deletes one.
@@ -217,14 +226,15 @@ These commands use the login that may change the structure, which on a developer
 
 ### The scripted writer
 
-- **DEV-16** The scripted writer reads only the structure of a request: opening or continuation, whether tool results are present, and the tools offered.
+- **DEV-16** The scripted writer reads only the structure of a request: setup, opening or continuation, whether tool results are present, and the tools offered.
   The prompts and every other text change nothing.
   It refuses a request that offers tools but not `submit`. (for DEV-P8)
 - **DEV-47** Its texts vary by a count of its calls and never at random.
   Where a call log is configured, the count is the log's; otherwise it starts at the second in which the process started.
   Without it, a restarted Worker would write the text of the earlier one again. (for DEV-P8)
-- **DEV-17** At an opening it writes two short documents, then submits a titled passage of several lorem ipsum paragraphs in Markdown, two to five options and both documents, one of them for the Storyteller to have at hand in every step.
-  At a continuation it revises one of them, then submits another passage with options and that document. (for DEV-P8)
+- **DEV-17** A setup gets two short documents, one of them at hand, and no passage.
+  An opening gets such documents and a titled passage of lorem ipsum paragraphs in Markdown with two to five options.
+  A continuation revises one document and gets another passage with options. (for DEV-P8)
 - **DEV-67** A request without tools, as a picture's description is asked for ([SP-350](../../packages/domain/story-play/REQUIREMENTS.md#illustrations)), is answered with a line of lorem ipsum.
   Without it, no picture of a scripted story could be tried. (for DEV-P8)
 - **DEV-48** Its reply states token counts and a cost; with `OFFSCREEN_E2E_MODEL_NO_COST` set, it states the counts and no cost, as a supplier may.

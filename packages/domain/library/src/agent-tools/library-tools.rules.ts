@@ -14,7 +14,7 @@ const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
   ],
   [
     'invalid_query',
-    'Search for at least one ordinary word, and fewer of them if the query is long.',
+    'Search for at least one ordinary word, at most 32 different ones and 1,000 characters.',
   ],
   ['invalid_cursor', 'Start again without a cursor.'],
 ]);

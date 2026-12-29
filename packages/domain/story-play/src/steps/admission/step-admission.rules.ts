@@ -92,22 +92,17 @@ export function toUsageAllocation(
 
 /** Per mode and step kind: the route's cap and the package's work limits. */
 export function derivePolicy(routes: WriterRoutes): ExecutionPolicy {
-  const read = (mode: Mode, kind: 'opening' | 'continuation'): StepPolicy => ({
-    cap: routes[mode]?.capMicrousd[kind] ?? '0',
-    ...STEP_LIMITS,
-  });
-  const opening = {
-    live: read('live', 'opening'),
-    scripted: read('scripted', 'opening'),
+  const read = (kind: StepKind): ExecutionPolicy[StepKind] => {
+    const of = (mode: Mode): StepPolicy => ({
+      cap: routes[mode]?.capMicrousd[kind] ?? '0',
+      ...STEP_LIMITS,
+    });
+    return { live: of('live'), scripted: of('scripted') };
   };
   return {
-    // A setup has an opening's, until it has a cap of its own (SP-374).
-    setup: opening,
-    opening,
-    continuation: {
-      live: read('live', 'continuation'),
-      scripted: read('scripted', 'continuation'),
-    },
+    setup: read('setup'),
+    opening: read('opening'),
+    continuation: read('continuation'),
   };
 }
 

@@ -25,7 +25,7 @@ const MAXIMUM = '140000';
 /** The writer routes of the scripted mode, with a description cap or without one. */
 const routesWith = (illustration?: string) => ({
   scripted: route({
-    capMicrousd: { opening: '1', continuation: '1', illustration },
+    capMicrousd: { setup: '1', opening: '1', continuation: '1', illustration },
   }),
 });
 

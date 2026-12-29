@@ -33,9 +33,19 @@ it('SP-122 the modes a deployment offers are those it has a route for', () => {
   assert.equal(derivePolicy({}).opening.live.cap, '0');
 });
 
-it('SP-31 a setup has the cap and work limits of an opening', () => {
-  const { setup, opening } = derivePolicy(routes);
-  assert.deepEqual(setup, opening);
+it('SP-374 a setup, an opening and a continuation each have the cap of their route and work limits', () => {
+  const { scripted } = routes;
+  assert.ok(scripted);
+  const capMicrousd = { setup: '3', opening: '2', continuation: '1' };
+  const policy = derivePolicy({ scripted: { ...scripted, capMicrousd } });
+  const kinds = ['setup', 'opening', 'continuation'] as const;
+  assert.deepEqual(
+    kinds.map((kind) => policy[kind].scripted.cap),
+    ['3', '2', '1'],
+  );
+  for (const kind of kinds) {
+    assert.ok(policy[kind].scripted.toolCalls > 0);
+  }
 });
 
 it('SP-122, SP-36: a mode not configured is not offered and a maximum below the cap is refused', () => {

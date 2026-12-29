@@ -1,21 +1,30 @@
 'use client';
 
-import { Button, TextLink } from '@offscreen/design-system';
+import { askBeforeLeaving, Button, TextLink } from '@offscreen/design-system';
 import type { StoryView } from '@offscreen/story-play/schemas';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { type RefObject, useRef } from 'react';
 import type { Command } from '../hooks/use-command';
 import { useFocusHandover } from '../hooks/use-focus-handover';
 import type { NewPassage } from '../hooks/use-new-passage';
 import type { StreamConnection } from '../hooks/use-story-events';
+import type { StoryPromptState } from '../hooks/use-story-prompt';
 import { ArchiveLink } from './archive-link';
 import { ChoiceList } from './choice-list';
 import { ContinuationPanel } from './continuation-panel';
 import { Illustration } from './illustration';
 import { Passage } from './passage';
-import { SetupPanel } from './setup-panel';
 import { StoryNav } from './story-nav';
 import { StoryProgress } from './story-progress';
+
+/* Only a story that has not begun needs these, so no other loads them. */
+const SetupPanel = dynamic(
+  async () => (await import('./setup-panel')).SetupPanel,
+);
+const StoryPrompt = dynamic(
+  async () => (await import('./story-prompt')).StoryPrompt,
+);
 
 interface CurrentStoryProps {
   ownerTag: string;
@@ -24,6 +33,7 @@ interface CurrentStoryProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
   connection: StreamConnection;
   reading: NewPassage;
+  prompt: StoryPromptState;
 }
 
 /**
@@ -38,13 +48,21 @@ export function CurrentStory({
   headingRef,
   connection,
   reading,
+  prompt,
 }: CurrentStoryProps) {
   const { storyId, passage } = view;
   const refused = refusedOption(view, command);
   return (
     <>
       <StoryNav>
-        <TextLink render={<Link href={`/stories/${storyId}/history`} />}>
+        <TextLink
+          render={
+            <Link
+              href={`/stories/${storyId}/history`}
+              onNavigate={askBeforeLeaving}
+            />
+          }
+        >
           Journal
         </TextLink>
         <ArchiveLink
@@ -58,8 +76,14 @@ export function CurrentStory({
       <StoryProgress
         command={refused === null ? command : { ...command, notice: null }}
         connection={connection}
+        heldText={prompt.heldText}
       />
-      <StepArea ownerTag={ownerTag} view={view} command={command} />
+      <StepArea
+        ownerTag={ownerTag}
+        view={view}
+        command={command}
+        prompt={prompt}
+      />
       {passage && (
         <Illustration
           key={passage.number}
@@ -85,7 +109,8 @@ function StepArea({
   ownerTag,
   view,
   command,
-}: Pick<CurrentStoryProps, 'ownerTag' | 'view' | 'command'>) {
+  prompt,
+}: Pick<CurrentStoryProps, 'ownerTag' | 'view' | 'command' | 'prompt'>) {
   const areaRef = useRef<HTMLDivElement>(null);
   const { continuation, setup } = view;
   return (
@@ -96,6 +121,7 @@ function StepArea({
           view={view}
           setup={setup}
           command={command}
+          prompt={prompt}
           areaRef={areaRef}
         />
       ) : (
@@ -106,6 +132,9 @@ function StepArea({
             areaRef={areaRef}
           />
         )
+      )}
+      {!setup && prompt.draft !== null && (
+        <StoryPrompt prompt={prompt} stage="begun" areaRef={areaRef} />
       )}
     </div>
   );

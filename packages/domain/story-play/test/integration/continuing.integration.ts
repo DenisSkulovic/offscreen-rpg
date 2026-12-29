@@ -13,6 +13,7 @@ import {
 } from '../fixtures/harness.js';
 import { snapshot } from '../fixtures/stored-data.js';
 import { isRefusal, type Option, type Result } from '../fixtures/target.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 
 const ALLOWANCE = '50000000';
 
@@ -62,7 +63,7 @@ async function storyAtPassageOne(
   prompt = 'A lamp on a cliff.',
 ): Promise<string> {
   const started = admitted(
-    await h.play.start(owner, {
+    await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,

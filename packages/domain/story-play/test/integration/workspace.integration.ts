@@ -25,6 +25,7 @@ import {
 import { partsOf } from '../fixtures/parts.js';
 import { holdStory } from '../fixtures/story-lock.js';
 import { WorkspaceRepository } from '../../src/writing/turn/workspace/workspace.repository.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 
 const PROMPT = 'A lighthouse keeper finds a door in the cliff.';
 
@@ -56,7 +57,7 @@ function requestText(storyteller: ScriptedStoryteller, index: number): string {
 async function begin(h: Harness, owner: Participant) {
   const count = h.started.length;
   const started = admitted(
-    await h.play.start(owner, {
+    await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,

@@ -16,7 +16,7 @@
   "maxPhysicalDispatches": 8,
   "maxOutputTokensPerStep": 65536,
   "capMicrousd": {
-    "initialization": "1000000",
+    "setup": "1000000",
     "opening": "1000000",
     "continuation": "1000000",
     "illustration": "100000"

@@ -26,6 +26,7 @@ import {
   type Result,
   type StoryView,
 } from '../fixtures/target.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 
 const PROMPT = 'A lighthouse keeper finds a door in the cliff.';
 
@@ -57,7 +58,7 @@ function requestText(request: {
 async function begin(h: Harness, owner: Participant, mode: Mode = 'scripted') {
   const count = h.started.length;
   const started = admitted(
-    await h.play.start(owner, {
+    await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode,
       maximum: h.policy.opening[mode].cap,
@@ -362,7 +363,7 @@ describe('the Storyteller step', () => {
     await reference.publish('world/old.md', 'REF-OLD-MARKER');
     const count = h.started.length;
     admitted(
-      await h.play.start(owner, {
+      await startWithOpening(h, owner, {
         clientKey: randomUUID(),
         mode: 'scripted',
         maximum: h.policy.opening.scripted.cap,

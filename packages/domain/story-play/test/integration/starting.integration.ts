@@ -6,10 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   provision,
+  settingUp,
   submitting,
   type Harness,
   type Participant,
 } from '../fixtures/harness.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 import { snapshot } from '../fixtures/stored-data.js';
 import {
   isRefusal,
@@ -52,7 +54,7 @@ function promptStart(
   return {
     clientKey,
     mode,
-    maximum: h.policy.opening[mode].cap,
+    maximum: h.policy.setup[mode].cap,
     prompt,
   };
 }
@@ -89,9 +91,8 @@ describe('starting a story', () => {
     const owner = await h.participant();
     const prompt = '  A lamp \u0000 burns \u{1F600} on the pier.\n\n  ';
     admitted(await h.play.start(owner, promptStart(h, prompt)));
-    const storyteller = h.storyteller(submitting({}));
-    const end = await h.runAttempt(lastAttempt(h), storyteller);
-    assert.equal(end.state, 'published');
+    const storyteller = h.storyteller(settingUp({ 'notes.md': 'Fog.' }));
+    await h.runAttempt(lastAttempt(h), storyteller);
     const first = storyteller.requests[0];
     assert.ok(first);
     assert.ok(requestText(first).includes(prompt));
@@ -113,7 +114,7 @@ describe('starting a story', () => {
     );
   });
 
-  it('SP-11 SP-52 SP-53 a storyteller prompt replaces the profile’s instructions in the opening and in the continuation', async () => {
+  it('SP-11 SP-52 SP-53 a storyteller prompt replaces the profile’s instructions in the setup, the opening and the continuation', async () => {
     const owner = await h.participant();
     const profile = await h.profile(owner);
     const storytellerPrompt = 'Speak like a pirate.\n  Always.';
@@ -122,6 +123,15 @@ describe('starting a story', () => {
         ...promptStart(h, 'A lamp on a cliff.'),
         profile: { id: profile.id, revision: profile.revision },
         storytellerPrompt,
+      }),
+    );
+    const setup = h.storyteller(settingUp({ 'notes.md': 'Fog.' }));
+    await h.runAttempt(lastAttempt(h), setup);
+    admitted(
+      await h.play.beginStory(owner, {
+        storyId: started.storyId,
+        setup: 1,
+        maximum: h.policy.opening.scripted.cap,
       }),
     );
     const opening = h.storyteller(submitting({}));
@@ -142,7 +152,7 @@ describe('starting a story', () => {
       (await h.runAttempt(lastAttempt(h), continuation)).state,
       'published',
     );
-    for (const storyteller of [opening, continuation]) {
+    for (const storyteller of [setup, opening, continuation]) {
       const first = storyteller.requests[0];
       assert.ok(first);
       assert.ok(first.system.includes(storytellerPrompt));
@@ -173,17 +183,33 @@ describe('starting a story', () => {
     const first = admitted(await h.play.start(owner, input));
     await owner.setAllowance('0');
     const attempts = h.started.length;
-    const cap = h.policy.opening.live.cap;
-    h.setCap('opening', 'live', (BigInt(cap) * 2n).toString());
+    const cap = h.policy.setup.live.cap;
+    h.setCap('setup', 'live', (BigInt(cap) * 2n).toString());
     try {
       const again = admitted(await h.play.start(owner, input));
       assert.equal(again.storyId, first.storyId);
       assert.equal(again.stepId, first.stepId);
       assert.equal(again.replayed, true);
     } finally {
-      h.setCap('opening', 'live', cap);
+      h.setCap('setup', 'live', cap);
     }
     assert.equal(h.started.length, attempts);
+  });
+
+  it('SP-16 SP-358 the start of a story begun without a setup, sent again, gives its opening step', async () => {
+    const owner = await h.participant();
+    const input = promptStart(h, 'A road with no end.');
+    const first = admitted(await startWithOpening(h, owner, input));
+    const attempts = h.started.length;
+    const again = admitted(await h.play.start(owner, input));
+    assert.deepEqual(again, { ...first, replayed: true });
+    assert.equal(h.started.length, attempts);
+    assert.deepEqual(
+      await h.rows('select id, kind from story_step where story_id = $1', [
+        first.storyId,
+      ]),
+      [{ id: first.stepId, kind: 'opening' }],
+    );
   });
 
   it('SP-16 the same key with another prompt or another mode is start_conflict and changes nothing', async () => {

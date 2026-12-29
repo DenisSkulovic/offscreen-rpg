@@ -1,9 +1,10 @@
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import {
-  infiniteQueryOptions,
-  queryOptions,
-  type QueryState,
-} from '@tanstack/react-query';
-import { collectionPageSchema } from '@offscreen/document-collections/schemas';
+  collectionDocumentPageSchema,
+  collectionDocumentSchema,
+  collectionPageSchema,
+  type DocumentSummaryDto,
+} from '@offscreen/document-collections/schemas';
 import { renamedStorySchema } from '@offscreen/stories/schemas';
 import {
   catalogueProfilesSchema,
@@ -12,13 +13,10 @@ import {
   startStateSchema,
   storyPageSchema,
   type StartInput,
-  type StartState,
 } from '@offscreen/story-play/schemas';
-import {
-  type JsonParser,
-  requestJson,
-  retryTransientOnce,
-} from '@offscreen/web-http';
+import { type JsonParser, requestJson } from '@offscreen/web-http';
+import type { EditionRef } from './start.types';
+import { listPollDelay, startPollDelay } from './start-poll';
 import {
   acknowledgementSchema,
   devCapabilitiesSchema,
@@ -51,6 +49,8 @@ export const storyListOptions = (ownerTag: string) =>
       requestJson({ ...storyPageRequest(ownerTag, pageParam), signal }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next,
+    // Its stories move while it is looked at, and nothing tells of it (STW-140).
+    refetchInterval: listPollDelay,
   });
 
 /** The developer controls (DWB). A 404 or any failed read leaves them absent. */
@@ -118,6 +118,66 @@ export const referenceCatalogueOptions = (
     getNextPageParam: (last) => last.nextCursor,
   });
 
+const editionPath = ({ collectionId, edition }: EditionRef) =>
+  `/api/collections/${encodeURIComponent(collectionId)}/editions/${String(edition)}/documents`;
+
+/* Read once while shown and kept no longer (STW-132), so the next look finds what is gone. */
+const LOOKED_INTO = { staleTime: 'static', gcTime: 0 } as const;
+
+/** The documents of one edition, a page at a time. */
+export const collectionDocumentsOptions = (ownerTag: string, ref: EditionRef) =>
+  infiniteQueryOptions({
+    queryKey: ['stories', ownerTag, 'collection', ref],
+    queryFn: ({ pageParam, signal }) =>
+      requestJson({
+        ...request(
+          ownerTag,
+          pageParam
+            ? `${editionPath(ref)}?${new URLSearchParams({ cursor: pageParam })}`
+            : editionPath(ref),
+          collectionDocumentPageSchema,
+        ),
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor,
+    ...LOOKED_INTO,
+  });
+
+/** The text of one version, a range at a time, continued where the last one ended. */
+export const collectionDocumentOptions = (
+  ownerTag: string,
+  ref: EditionRef,
+  { documentId, versionId }: DocumentSummaryDto,
+) =>
+  infiniteQueryOptions({
+    queryKey: [
+      'stories',
+      ownerTag,
+      'collection-document',
+      ref,
+      documentId,
+      versionId,
+    ],
+    queryFn: ({ pageParam, signal }) => {
+      const query = new URLSearchParams({
+        versionId,
+        ...(pageParam !== undefined && { start: String(pageParam) }),
+      });
+      return requestJson({
+        ...request(
+          ownerTag,
+          `${editionPath(ref)}/${encodeURIComponent(documentId)}?${query}`,
+          collectionDocumentSchema,
+        ),
+        signal,
+      });
+    },
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) => last.nextStart,
+    ...LOOKED_INTO,
+  });
+
 /** What a start would draw at most (SP-200); read before the click. */
 export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
   queryOptions({
@@ -132,38 +192,6 @@ export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
         signal,
       }),
   });
-
-const START_POLL_MS = 500;
-const START_POLL_MAX_MS = 15_000;
-
-/** Whether a failed read of a start is followed by another (STW-82). */
-export const isPassingFailure = (error: Error | null) =>
-  retryTransientOnce(0, error);
-
-/** How many times each start had been read when it was last not being started. */
-const readsBeforeStart = new WeakMap<object, number>();
-
-/** The delay before the next read of a start; it grows from the start, or from its latest retry. */
-function startPollDelay(query: {
-  state: QueryState<StartState>;
-}): number | false {
-  const { data, status, error, dataUpdateCount, errorUpdateCount } =
-    query.state;
-  const answered = dataUpdateCount + errorUpdateCount;
-  if (status === 'error') {
-    if (!isPassingFailure(error)) {
-      return false;
-    }
-  } else if (data?.state !== 'being_started') {
-    // A read under way with nothing answered yet says nothing, so the intervals go on growing.
-    if (data) {
-      readsBeforeStart.set(query, answered);
-    }
-    return false;
-  }
-  const reads = answered - (readsBeforeStart.get(query) ?? 0);
-  return Math.min(START_POLL_MAX_MS, START_POLL_MS * 2 ** reads);
-}
 
 /**
  * The state of one start by its client key, read again at backing-off intervals while the server

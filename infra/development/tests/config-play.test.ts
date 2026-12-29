@@ -48,7 +48,7 @@ const LIVE_ROUTE = {
   maxPhysicalDispatches: 1,
   maxOutputTokensPerStep: 8192,
   capMicrousd: {
-    initialization: '300000',
+    setup: '300000',
     opening: '250000',
     continuation: '200000',
   },

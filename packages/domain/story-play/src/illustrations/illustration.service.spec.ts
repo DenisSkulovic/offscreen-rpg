@@ -86,6 +86,7 @@ const actor = { userId: USER };
 const ROUTES = {
   scripted: route({
     capMicrousd: {
+      setup: '1',
       opening: '1',
       continuation: '1',
       illustration: '100000',

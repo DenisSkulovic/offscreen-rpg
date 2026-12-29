@@ -3,6 +3,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { type RefObject, useRef } from 'react';
 import {
+  Button,
   Checkbox,
   Field,
   FieldLabel,
@@ -14,7 +15,7 @@ import {
 } from '@offscreen/design-system';
 import { STORY_LIMITS } from '@offscreen/stories/schemas';
 import { referenceCatalogueOptions, type ReferenceScope } from '../queries';
-import type { ChosenReference } from '../start.types';
+import type { ChosenReference, ListedCollection } from '../start.types';
 
 interface ReferenceCatalogueProps {
   ownerTag: string;
@@ -22,6 +23,7 @@ interface ReferenceCatalogueProps {
   /** What is attached, from either catalogue. */
   value: readonly ChosenReference[];
   onChange: (patch: { references: readonly ChosenReference[] }) => void;
+  onLookInside: (collection: ListedCollection, entry: HTMLElement) => void;
 }
 
 /** The participant's own collections, or those shared with them; each is attached at once (STW-44). */
@@ -45,6 +47,7 @@ function CatalogueBody({
   scope,
   value,
   onChange,
+  onLookInside,
   listRef,
 }: ReferenceCatalogueProps & {
   listRef: RefObject<HTMLFieldSetElement | null>;
@@ -68,12 +71,13 @@ function CatalogueBody({
           />
         )}
         {items.size === 0 && !pages.hasNextPage && <p>There are none.</p>}
-        {[...items.values()].map(({ collectionId, title }) => (
-          <ReferenceOption
-            key={collectionId}
-            reference={{ collectionId, title }}
+        {[...items.values()].map((listed) => (
+          <ReferenceRow
+            key={listed.collectionId}
+            listed={listed}
             value={value}
             onChange={onChange}
+            onLookInside={onLookInside}
           />
         ))}
         <NextPage
@@ -100,6 +104,35 @@ function CatalogueBody({
   );
 }
 
+/** One entry of a catalogue: whether it is attached, and the way into it. */
+function ReferenceRow({
+  listed,
+  onLookInside,
+  ...props
+}: Pick<ReferenceCatalogueProps, 'value' | 'onChange' | 'onLookInside'> & {
+  listed: ListedCollection;
+}) {
+  const { collectionId, title } = listed;
+  return (
+    <div className="flex items-center gap-2">
+      <ReferenceOption reference={{ collectionId, title }} {...props} />
+      <Button
+        variant="ghost"
+        className="shrink-0"
+        aria-label={`Look inside ${title}`}
+        onClick={(event) => {
+          onLookInside(
+            { collectionId, edition: listed.edition, title },
+            event.currentTarget,
+          );
+        }}
+      >
+        Look inside
+      </Button>
+    </div>
+  );
+}
+
 /** One collection, attached or not; none beyond the Stories bound, which the server refuses. */
 function ReferenceOption({
   reference,
@@ -113,6 +146,7 @@ function ReferenceOption({
   return (
     <Field
       orientation="horizontal"
+      className="min-w-0 flex-1"
       disabled={!isAttached && value.length >= STORY_LIMITS.maxReferences}
     >
       <Checkbox

@@ -9,7 +9,7 @@ A signed-in participant with an allowance and no stories.
 ## Steps
 
 1. The participant writes `BAH` as the entire Story Prompt and submits it.
-2. When the setup is ready, the participant asks for the first passage without changing anything. `(not built)`
+2. When the setup is ready, the participant asks for the first passage without changing anything.
 3. The participant opens the first passage when it is ready.
 
 ## Expected outcome

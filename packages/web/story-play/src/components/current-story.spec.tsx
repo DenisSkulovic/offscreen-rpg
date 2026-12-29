@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { commandState } from '../../test/fixtures/command';
 import { isAfter } from '../../test/fixtures/page';
+import { promptState } from '../../test/fixtures/prompt';
 import { renderWithQuery } from '../../test/fixtures/render';
 import { OWNER, passage, STORY, view } from '../../test/fixtures/story';
 import { CurrentStory } from './current-story';
@@ -22,6 +23,7 @@ function show(
       headingRef={{ current: null }}
       connection="unavailable"
       reading={{ offered, settled: offered, dismiss }}
+      prompt={promptState()}
     />,
   );
   return dismiss;
@@ -67,6 +69,7 @@ describe('CurrentStory', () => {
         headingRef={headingRef}
         connection="unavailable"
         reading={{ offered, settled: true, dismiss: vi.fn() }}
+        prompt={promptState()}
       />
     );
     const { rerender } = renderWithQuery(story(true));

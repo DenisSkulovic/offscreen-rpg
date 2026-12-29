@@ -86,20 +86,20 @@ A refusal is a value, `{ refused: code }`; the last three rows are thrown.
 
 The package reads no environment variable; a host gives these to `composeStoryPlayConfig`.
 
-| Setting                                                                                                                                                                                    | Required                                         | Checked by                                                 | Statements                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------- |
-| The database, and what the host does: start work, look it up, send notices, take previews and reports                                                                                      | yes; look-ups, previews and reports are optional | the type                                                   | SP-50, SP-111, SP-180, SP-181, SP-224 |
-| Deployment: `development` or `release`                                                                                                                                                     | yes                                              | `offscreenDeploymentSchema`                                | SP-122, SP-142                        |
-| Writer routes: for each mode the [settings of its model](../../ai/models/REQUIREMENTS.md#settings-of-a-model), the cap of an opening and of a continuation and, if given, of a description | at least one mode                                | `writerRoutesSchema`, with `modelSettingsSchema` of Models | SP-31, SP-202, SP-241, SP-341, SP-349 |
-| Whether built-in storytellers stay in memory                                                                                                                                               | yes                                              | the type                                                   | SP-239                                |
-| Developers who may inspect                                                                                                                                                                 | no                                               | `inspectionConfigSchema`                                   | SP-140, SP-142                        |
-| Where illustrations are kept and how their work starts                                                                                                                                     | no: there are none without it                    | the type                                                   | SP-211                                |
-| The logger of the process                                                                                                                                                                  | yes                                              | the type                                                   | SP-344                                |
-| Suppliers whose costs are corrected later                                                                                                                                                  | no: none is corrected without it                 | the type                                                   | SP-316                                |
+| Setting                                                                                                                                                                                                | Required                                         | Checked by                                                 | Statements                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------- |
+| The database, and what the host does: start work, look it up, send notices, take previews and reports                                                                                                  | yes; look-ups, previews and reports are optional | the type                                                   | SP-50, SP-111, SP-180, SP-181, SP-224 |
+| Deployment: `development` or `release`                                                                                                                                                                 | yes                                              | `offscreenDeploymentSchema`                                | SP-122, SP-142                        |
+| Writer routes: for each mode the [settings of its model](../../ai/models/REQUIREMENTS.md#settings-of-a-model), the cap of a setup, of an opening and of a continuation and, if given, of a description | at least one mode                                | `writerRoutesSchema`, with `modelSettingsSchema` of Models | SP-31, SP-202, SP-241, SP-341, SP-349 |
+| Whether built-in storytellers stay in memory                                                                                                                                                           | yes                                              | the type                                                   | SP-239                                |
+| Developers who may inspect                                                                                                                                                                             | no                                               | `inspectionConfigSchema`                                   | SP-140, SP-142                        |
+| Where illustrations are kept and how their work starts                                                                                                                                                 | no: there are none without it                    | the type                                                   | SP-211                                |
+| The logger of the process                                                                                                                                                                              | yes                                              | the type                                                   | SP-344                                |
+| Suppliers whose costs are corrected later                                                                                                                                                              | no: none is corrected without it                 | the type                                                   | SP-316                                |
 
 ## Required behavior
 
-A **step** is the work toward one passage: the opening step of a start, or one continuation.
+A **step** is the work toward one setup or one passage: a setup step, the opening step, or one continuation.
 An **attempt** is one try of a step, paid for by one Usage operation.
 A step's **base** is the passage it goes on from, with the Library as it stood there.
 An attempt runs as one **execution**: one run of its Workflow in Temporal, on whichever Workers.
@@ -117,12 +117,12 @@ Documents **at hand** are those that the next step is given in full.
   Without it, a story would be written without the instructions its participant believes it has. (for SP-P6)
 - **SP-12** Where no profile is named, the story uses the current revision of the built-in `novelist` ([default](../../../docs/product/storyteller/profiles-and-settings.md#profiles)).
   If the actor may not select the revision they name, or `novelist` is unavailable, the start is refused with `profile_unavailable`, and nothing is created. (for SP-P4, SP-P6)
-- **SP-15** A start creates the story through Stories, with the actor as its only participant, and admits its opening step in one transaction, or does neither.
+- **SP-15** A start creates the story through Stories, with the actor as its only participant, and admits its first setup step in one transaction, or does neither.
   Without it, a story could exist that nobody is writing, or that nobody can open. (for SP-P1, SP-P9)
 - **SP-16** A start is known by its actor and client key, compared as [Stories compares creations](../stories/REQUIREMENTS.md#required-behavior).
   The same start sent again gives the same story and step, with no new effect, however the first answer was lost.
   The same key with another request is refused with `start_conflict`, and nothing changes. (for SP-P1)
-- **SP-18** After a lost answer, the actor can read by the client key what became of the start: not found, being started, failed with its retry, or playable with the story to open.
+- **SP-18** After a lost answer, the actor can read by the client key what became of the start: not found; until the story begins, how its setup stands (SP-378); afterwards being started, failed with its retry, or playable with the story to open.
   Not found means only not saved yet: the same start sent again settles it. (for SP-P1, SP-P5)
 - **SP-222** The catalogue of storytellers offers each profile with its instructions, so that a participant can read and edit them before starting. (for SP-P6)
 - **SP-269** What a step keeps of its settings holds neither the Story Prompt, nor the storyteller prompt, nor the profile's instructions; all three are read from Stories.
@@ -135,9 +135,9 @@ A story begins in [two stages](../../../docs/product/story/configuration.md#setu
 A setup step is the work toward one setup; it has attempts, a workspace and a cap like every step.
 The **current setup** is the latest that succeeded.
 The story **begins** with its opening step.
-Until the setup is built, a start writes documents and passage 1 together. SP-15, SP-18, SP-40, SP-53, SP-55, SP-61, SP-89, SP-96, SP-97, SP-278, SP-292, SP-307 and SP-341 say so, and change with it.
 
-- **SP-358** A start admits the story's first setup step in place of an opening step, by the rules of SP-15, SP-16 and SP-30 to SP-36. (not built) (for SP-P1, SP-P3)
+- **SP-358** A start admits the story's first setup step, and no opening step, by the rules of SP-15, SP-16 and SP-30 to SP-36.
+  A story that already has an opening step goes on as before, without a setup. (for SP-P1, SP-P3)
 - **SP-359** A setup step ends with the documents to publish and those to keep at hand, and with no passage, no options and nothing to remove.
   Nothing starts after it by itself. (for SP-P3, SP-P7)
 - **SP-380** **Limit:** a setup publishes at least one document and at most 128; another number is refused so that it can be corrected (SP-62).
@@ -176,7 +176,7 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
   Without it, the page could neither show what is changed nor undo it. (for SP-P5, SP-P6)
 - **SP-378** Until the story begins, the outcome of a start and the list of stories say that its setup is being written, while a setup is; else that it is ready, when there is a current one; else that it failed. (for SP-P5)
 - **SP-374** The writer routes give a cap, and the execution policy work limits, for a setup, an opening and a continuation each; a route without one of the three caps is refused.
-  A setup has the values that an opening had, and an opening those of a continuation, because its documents are written already. (not built) (for SP-P3)
+  A setup has the values that an opening had, and an opening those of a continuation, because its documents are written already. (for SP-P3)
 - **SP-375** The inspection of a setup step shows what it published, also when another setup has replaced it. (for SP-P11)
 
 ### Continuing a story
@@ -208,7 +208,7 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
   How fast commands may come is limited by the API ([API-27](../../../apps/api/REQUIREMENTS.md)). (inspection) (for SP-P3)
 - **SP-202** A step's cap is set aside for one route alone, the one Models names for the model of the step's mode ([MOD-182](../../ai/models/REQUIREMENTS.md#settings-of-a-model)), and each model call reserves under it.
   Without it, one step's money could be booked under two suppliers. (for SP-P3)
-- **SP-341** `writerRoutesSchema` refuses routes with no mode, a route without the cap of an opening or of a continuation, and a cap that is not a whole number of at most 19 digits; a description's cap may be absent.
+- **SP-341** `writerRoutesSchema` refuses routes with no mode, a route without the cap of a setup, of an opening or of a continuation, and a cap that is not a whole number of at most 19 digits; a description's cap may be absent.
   Without it, a host would write nothing, or spend without limit. (for SP-P3, SP-P12)
 - **SP-241** The output limit handed over with the quote of a model call is that of the mode's model, the one the quote is priced at ([MEX-194](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
   Without it, the writer could be allowed a far longer answer than the money held for it covers. (for SP-P3)
@@ -223,7 +223,8 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
 ### Retrying a step
 
 - **SP-40** After an attempt has failed, a participant who may play can retry the step; the command names the failed attempt.
-  The retry is a new attempt of the same step, from the same base, option and settings, admitted and paid for like any other. (for SP-P9)
+  The retry is a new attempt of the same step, from the same base, option and settings, admitted and paid for like any other.
+  A first passage that is tried again keeps its setup. (for SP-P9)
 - **SP-41** The same retry of the same failed attempt, sent again, gives the same new attempt, with no new effect. (for SP-P1)
 - **SP-43** Each step has one private workspace: its first attempt creates it, and a retry goes on in it as the failed attempt left it, without preparing again ([the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace)). (for SP-P8)
 - **SP-44** Nothing retries a step by itself, and a failed attempt never becomes another option, another base or other options.
@@ -248,12 +249,13 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
   Without it, an attempt goes on under rules that nobody checked for it. (for SP-P7)
 - **SP-234** A step's captured settings are read once for its briefing and at most once for each check of a submission, and publishing does not read them.
   Without it, many stories written at once would each load the same long texts again and again. (for SP-P9)
-- **SP-53** The Storyteller is given a bounded orientation: the Story Prompt and the instructions (the storyteller prompt, else the profile's) word for word, the latest passage, and the chosen option or the task of the opening.
+- **SP-53** The Storyteller is given a bounded orientation: the Story Prompt and the instructions (the storyteller prompt, else the profile's) word for word, the latest passage, and the chosen option or the task of the setup or of the opening.
+  A setup has no passage.
   It is never given the whole Library ([working from the sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources)). (for SP-P6)
-- **SP-278** The orientation also holds the full text of every document at hand, as the Library has it at the step's base. (for SP-P6)
-- **SP-54** The Storyteller can only read the story's Library and references with the four tools of the Library ([LIB-17](../library/REQUIREMENTS.md#the-storytellers-tools)); read published passages; read, write, edit, move and delete files of the step's workspace; load a skill, if its profile has any; and submit.
+- **SP-278** The orientation also holds the full text of every document at hand, as the Library has it at the step's base; a setup has none, and an opening those of the current setup (SP-371). (for SP-P6)
+- **SP-54** The Storyteller can only read the story's Library and references with the four tools of the Library ([LIB-17](../library/REQUIREMENTS.md#the-storytellers-tools)); read published passages (not in a setup); read, write, edit, move and delete files of the step's workspace; load a skill, if its profile has any; and submit.
   No tool gives access, spends or publishes ([skills grant nothing](../../../docs/product/storyteller/library-and-workbench.md#invariants)). (for SP-P7)
-- **SP-55** The Library tools of a step are bound to the story's own Library at the step's base, and to each captured reference at its captured edition, so a read gives what was committed as of the base: nothing published later, nothing of another story, and nothing of another step's workspace ([stories stay apart](../../../docs/system/identity-and-access.md#invariants), [LIB-19](../library/REQUIREMENTS.md#the-storytellers-tools)). (for SP-P4, SP-P6)
+- **SP-55** The Library tools of a step are bound to the story's own Library at the step's base (SP-360, SP-371), and to each captured reference at its captured edition, so a read gives what was committed as of the base: nothing published later, nothing of another story, and nothing of another step's workspace ([stories stay apart](../../../docs/system/identity-and-access.md#invariants), [LIB-19](../library/REQUIREMENTS.md#the-storytellers-tools)). (for SP-P4, SP-P6)
 - **SP-60** An attempt sends nothing beyond its work limits ([Agents](../../ai/agents/REQUIREMENTS.md#bounds)) or after its deadline; reaching one fails the attempt. (for SP-P3, SP-P9)
 
 ### Tool calls
@@ -291,7 +293,7 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
 
 ### Submitting a passage
 
-- **SP-61** A step ends when the Storyteller submits one proposal: the passage in Markdown, a title if it has one, the options, the documents to publish, the documents to remove, and the documents to keep at hand. (for SP-P7)
+- **SP-61** A step toward a passage ends when the Storyteller submits one proposal (a setup step: SP-359): the passage in Markdown, a title if it has one, the options, the documents to publish, the documents to remove, and the documents to keep at hand. (for SP-P7)
 - **SP-342** A document to publish is a Library path with a workspace file, with the path that the document had before, or with both: a move, which without a file keeps the text ([LIB-47](../library/REQUIREMENTS.md#checking-and-saving-changes)).
   Without it, a renamed document would lose its history. (for SP-P6)
 - **SP-290** Each option has a label that names what is attempted and, if given, what the participant's side knows of its cost and its risk ([options](../../../docs/product/story/options-and-choices.md#options)). (for SP-P5)
@@ -393,7 +395,7 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
 
 - **SP-90** A participant who may read can read the story view: the current passage in full, and the state of its continuation, which is none, being written with what the Storyteller does now, or failed with the reason (SP-46) and its retry.
   Work under way or failed never takes the place of the latest passage in any read. (for SP-P5)
-- **SP-89** Before passage 1 is published, the story view has no passage and gives the state of the opening step in the same words.
+- **SP-89** Before passage 1 is published, the story view has no passage and gives in the same words the state of the opening step or, until the story begins, of the latest setup step (SP-373).
   A view that cannot be read whole fails, and says nothing half known. (for SP-P5)
 - **SP-91** Where a control would start a step, the story view carries that step's maximum (SP-32). (no reason found)
 - **SP-92** What the Storyteller does now (searching, reading, drafting, revising, submitting) is taken from the committed records of the attempt; nothing is reported that did not happen ([while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works)). (for SP-P5)
@@ -401,11 +403,11 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   An entry has the passage's number, title, a preview, its options and when it was published. (for SP-P2)
 - **SP-95** A participant can read one passage by its number exactly as it was published: text, title, options, the option chosen from it, and what it was published with (SP-84).
   No later change of the story alters it, and its options start nothing. (for SP-P2)
-- **SP-96** A participant can read the story's Library as of any passage: the list of its documents, one version of a document, and its versions up to that passage.
+- **SP-96** A participant can read the story's Library as of any passage, or of passage 0 (SP-371): the list of its documents, one version of a document, and its versions up to that passage.
   Every document it held by then is shown ([what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see)), as the Library reads the edition published with that passage ([LIB-4, LIB-9, LIB-10](../library/REQUIREMENTS.md#required-behavior)). (for SP-P5)
 - **SP-306** A cursor of the Library list that the Library answers as invalid at the passage's edition ([LIB-6](../library/REQUIREMENTS.md#listing-documents)) is refused with `invalid_request`. (for SP-P4, SP-P5)
-- **SP-307** Each version of a document is given with the passage it came with; one that is older than passage 1, from the Library's beginning, is given with passage 0. (for SP-P2)
-- **SP-97** A signed-in actor can read the list of their stories in pages, newest membership first: each with its title, its state (being started, opening failed with its retry, or playable) and the name of its profile ([my stories](../../../docs/product/experience/stories-home.md#my-stories)).
+- **SP-307** Each version of a document is given with the passage it came with; one that is older than passage 1, from the current setup or from the Library's beginning, is given with passage 0. (for SP-P2)
+- **SP-97** A signed-in actor can read the list of their stories in pages, newest membership first: each with its title, its state (that of its setup (SP-378), being started, opening failed with its retry, or playable) and the name of its profile ([my stories](../../../docs/product/experience/stories-home.md#my-stories)).
   A cursor that is malformed or somebody else's is refused with `invalid_request`. (for SP-P4, SP-P5)
 - **SP-233** A full page of the story list takes no more database reads than a page of one story, and reads no storyteller prompt.
   Without it, the home page of many people at once would keep the database busy. (for SP-P9)

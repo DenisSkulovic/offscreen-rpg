@@ -1,9 +1,12 @@
-import { HydrationBoundary } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
+import { HydrationBoundary, QueryClientProvider } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  ACCOUNT_TAG,
   id,
   OWNER_TAG,
   RECORD_KEY,
@@ -16,10 +19,17 @@ import { server } from '../../test/server';
 import { storyListOptions } from '../queries';
 import { MyStoriesScreen } from './my-stories-screen';
 
-const show = () => renderScoped(<MyStoriesScreen ownerTag={OWNER_TAG} />);
+const show = () =>
+  renderScoped(
+    <MyStoriesScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />,
+  );
 const loadMore = () => screen.getByRole('button', { name: 'Load more' });
 
 describe('My stories', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('STW-9 lists stories still being started apart from playable ones', async () => {
     server.use(
       http.get('*/api/stories', () =>
@@ -59,7 +69,9 @@ describe('My stories', () => {
     expect(
       screen.queryByRole('button', { name: 'Rename Bells' }),
     ).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Save name' }),
+    );
     expect(
       await screen.findByRole('link', { name: 'Open Low water' }),
     ).toBeInTheDocument();
@@ -78,7 +90,7 @@ describe('My stories', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Rename Tides' }),
     );
-    const field = screen.getByRole('textbox', { name: 'Name' });
+    const field = await screen.findByRole('textbox', { name: 'Name' });
     await userEvent.type(field, ' at night');
     state = 'playable';
     await act(() => client.refetchQueries());
@@ -95,7 +107,7 @@ describe('My stories', () => {
   it('STW-28 renders the stories the server read, without reading again', () => {
     const { client } = renderScoped(
       <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>
-        <MyStoriesScreen ownerTag={OWNER_TAG} />
+        <MyStoriesScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />
       </HydrationBoundary>,
     );
     expect(screen.getByRole('link', { name: 'Open Story 1' })).toBeVisible();
@@ -171,23 +183,73 @@ describe('My stories', () => {
     expect(await screen.findByText('No stories yet')).toBeInTheDocument();
   });
 
-  // Not built: the list knows only what the server returned.
-  it.fails(
-    'STW-84 tells of a start whose outcome is not known, and does not claim to be empty',
-    () => {
+  it.each([
+    ['no story', []],
+    ['a story', [story(1, 'Tides')]],
+  ])(
+    'STW-84 STW-8 tells of a start whose outcome is not known, beside %s read',
+    (_name, items) => {
       window.sessionStorage.setItem(
         RECORD_KEY,
         JSON.stringify(startRecord(id(7))),
       );
       renderScoped(
-        <HydrationBoundary state={readOnServer(OWNER_TAG, [])}>
-          <MyStoriesScreen ownerTag={OWNER_TAG} />
+        <HydrationBoundary state={readOnServer(OWNER_TAG, items)}>
+          <MyStoriesScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />
         </HydrationBoundary>,
       );
       expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Check status' })).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Check status' }),
+      ).toHaveAttribute('href', `/stories/starts/${id(7)}`);
     },
   );
+
+  it('STW-84 tells of it also while the list cannot be read', async () => {
+    window.sessionStorage.setItem(
+      RECORD_KEY,
+      JSON.stringify(startRecord(id(7))),
+    );
+    server.use(
+      http.get('*/api/stories', () => new HttpResponse(null, { status: 404 })),
+    );
+    show();
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Check status' })).toBeVisible();
+  });
+
+  it('STW-140 STW-141 moves a story that became ready or failed, and says so', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.use(
+      http.get('*/api/stories', () =>
+        HttpResponse.json({
+          items: [story(1, 'Tides'), story(2, 'Bells', 'opening_failed')],
+        }),
+      ),
+    );
+    renderScoped(
+      <HydrationBoundary
+        state={readOnServer(OWNER_TAG, [
+          story(1, 'Tides', 'being_set_up'),
+          story(2, 'Bells', 'being_started'),
+        ])}
+      >
+        <MyStoriesScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />
+      </HydrationBoundary>,
+    );
+    expect(screen.queryByText(/Tides:/)).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(
+      (
+        await screen.findByText(
+          'Tides: Ready to play. Bells: The first passage could not be written.',
+        )
+      ).closest('[aria-live="polite"]'),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Stories being started' }),
+    ).not.toBeInTheDocument();
+  });
 
   it('STW-8 shows a failed read as unavailable, not empty', async () => {
     server.use(
@@ -247,6 +309,44 @@ describe('My stories', () => {
   );
 });
 
-it.todo(
-  'STW-96 the five states before and after a story begins are told apart, and each leads to its page',
-);
+it('STW-96 STW-120 the states before and after a story begins are told apart, and each leads to its page', async () => {
+  const states = [
+    ['being_set_up', 'The setup is being written.'],
+    ['setup_failed', 'The setup could not be written.'],
+    ['set_up', 'The setup is ready.'],
+    ['being_started', 'The first passage is being written.'],
+    ['playable', 'Ready to play.'],
+  ] as const;
+  server.use(
+    http.get('*/api/stories', () =>
+      HttpResponse.json({
+        items: states.map(([state], n) => story(n + 1, state, state)),
+      }),
+    ),
+  );
+  show();
+  for (const [n, [state, words]] of states.entries()) {
+    const link = await screen.findByRole('link', { name: `Open ${state}` });
+    expect(link).toHaveAccessibleDescription(words);
+    expect(link).toHaveAttribute('href', `/stories/${id(n + 1)}`);
+    expect(screen.getByText(words)).toBeVisible();
+  }
+});
+
+it('STW-8 STW-84 does not show the empty state before the record of the tab was read', () => {
+  const client = scopedQueryClient();
+  client.setQueryData(storyListOptions(OWNER_TAG).queryKey, {
+    pages: [{ items: [] }],
+    pageParams: [undefined],
+  });
+  const page = document.createElement('div');
+  page.innerHTML = renderToString(
+    <QueryClientProvider client={client}>
+      <MyStoriesScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />
+    </QueryClientProvider>,
+  );
+  // Its room is kept, so that nothing moves when it shows.
+  expect(
+    within(page).getByText('No stories yet').closest('.invisible'),
+  ).not.toBeNull();
+});

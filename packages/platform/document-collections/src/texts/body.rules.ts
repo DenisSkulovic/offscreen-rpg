@@ -60,9 +60,8 @@ export function prepareBody(text: string): BodyCheck {
  * Splits a body into half-open code-point ranges of at most CHUNK_MAX_CP, in order and
  * covering the whole text. Each chunk ends after the last paragraph break (`\n\n`) in its
  * window, else after the last line break, else after the last whitespace; with none of
- * these it splits at the limit. No token counting. A phrase crossing a chunk boundary is
- * not matched by ranked search (documented limit; `grep` still finds it). Pure and
- * deterministic.
+ * these it splits at the limit. No token counting. Ranked search counts the words of a text
+ * over all its chunks. Pure and deterministic.
  */
 export function chunkBounds(text: string): ChunkBound[] {
   const codePoints: number[] = [];

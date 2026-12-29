@@ -7,9 +7,9 @@ import { accepted, id, OWNER_TAG } from '../../test/fixtures/api';
 import { renderScopedHook } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { startStateOptions } from '../queries';
-import { useRetryOpening } from './use-retry-opening';
+import { useRetryStart } from './use-retry-start';
 
-describe('the retry of the opening', () => {
+describe('the retry of a failed setup or opening', () => {
   const offered = { attemptId: id(4), maximum: '1000' };
   /** Counts the retries that arrive, each accepted. */
   function countRetries() {
@@ -26,7 +26,7 @@ describe('the retry of the opening', () => {
   it('STW-24 STW-30 two presses in one turn send one retry', async () => {
     const count = countRetries();
     const { client, result } = renderScopedHook(() =>
-      useRetryOpening(OWNER_TAG, id(9), id(3)),
+      useRetryStart(OWNER_TAG, id(9), id(3)),
     );
     act(() => {
       result.current.retry(offered);
@@ -42,7 +42,7 @@ describe('the retry of the opening', () => {
   it('STW-88 an accepted retry is not said to have failed', async () => {
     const count = countRetries();
     const { client, result } = renderScopedHook(() =>
-      useRetryOpening(OWNER_TAG, id(9), id(3)),
+      useRetryStart(OWNER_TAG, id(9), id(3)),
     );
     act(() => {
       result.current.retry(offered);
@@ -61,7 +61,7 @@ describe('the retry of the opening', () => {
   it('STW-24 another retry may be sent once one is answered', async () => {
     const count = countRetries();
     const { client, result } = renderScopedHook(() =>
-      useRetryOpening(OWNER_TAG, id(9), id(3)),
+      useRetryStart(OWNER_TAG, id(9), id(3)),
     );
     for (const sent of [1, 2]) {
       act(() => {
@@ -86,7 +86,7 @@ describe('the retry of the opening', () => {
       ),
     );
     const { client, result } = renderScopedHook(() =>
-      useRetryOpening(OWNER_TAG, id(9), id(3)),
+      useRetryStart(OWNER_TAG, id(9), id(3)),
     );
     const key = startStateOptions(OWNER_TAG, id(9)).queryKey;
     client.setQueryData(key, { state: 'not_found' });
@@ -109,7 +109,7 @@ describe('the retry of the opening', () => {
       }),
     );
     const { client, result } = renderScopedHook(() =>
-      useRetryOpening(OWNER_TAG, id(9), id(3)),
+      useRetryStart(OWNER_TAG, id(9), id(3)),
     );
     onlineManager.setOnline(false);
     try {
@@ -140,7 +140,7 @@ describe('the retry of the opening', () => {
     );
     const scope = new AbortController();
     const { result } = renderScopedHook(
-      () => useRetryOpening(OWNER_TAG, id(9), id(3)),
+      () => useRetryStart(OWNER_TAG, id(9), id(3)),
       scope.signal,
     );
     act(() => {

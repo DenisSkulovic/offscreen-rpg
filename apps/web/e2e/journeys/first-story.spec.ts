@@ -11,11 +11,12 @@ test('a one-word prompt begins a story that is read, continued and found again',
   test.setTimeout(30_000);
   const form = await go.toNewStory({ premise: 'BAH' });
   await form.begin.click();
-  await expect(page).toHaveTitle('Your story is ready · Storyhand');
-  await startedStoryScreen(page).open.click();
+  await expect(page).toHaveTitle('Your story is set up · Storyhand');
+  await startedStoryScreen(page).openSetUp.click();
   await expect(page).toHaveTitle('Story · Storyhand');
 
   const now = storyScreen(page);
+  await now.writeFirst.click();
   await expect(now.options.first()).toBeVisible();
   const opening = await passageText(now.passage).allInnerTexts();
   await now.options.first().click();
