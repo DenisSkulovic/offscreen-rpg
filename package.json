@@ -17,6 +17,7 @@
     "dev:play": "bash scripts/dev.sh play",
     "dev:admin": "bash scripts/dev.sh admin",
     "dev:data": "bash scripts/dev.sh data",
+    "dev:load": "sh infra/development/load/measure.sh",
     "dev:up": "bash scripts/dev.sh up",
     "dev:status": "bash scripts/dev.sh status",
     "dev:stop": "bash scripts/dev.sh stop-all",
