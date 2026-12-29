@@ -117,7 +117,7 @@ const boardSchema = z
       z.object({
         priority: z.object({ name: z.string() }).nullable(),
         status: z.object({ name: z.string() }).nullable(),
-        value: z.object({ name: z.string() }).nullable(),
+        value: z.object({ name: z.enum(['1', '2', '3']) }).nullable(),
       }),
     ),
   })

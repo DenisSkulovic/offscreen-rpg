@@ -1,6 +1,6 @@
 # GitHub issues | how work is tracked
 
-**Owns:** what gets an issue, how one is written, labelled, ranked, chosen, what the owner's goals are for, how large and small work are balanced, where the direction stands, worked on, handed over and closed, how the list is kept true, and whose words in it count. **Does not own:** the kinds of work, their states and the Definitions of Ready and Done ([process model](../../WORKFLOW.md#work-items)), what one pull request holds ([pull requests](pull-requests.md)), branches and merging ([Git lifecycle](git-lifecycle.md)), or how work is broken down ([planning](../references/planning.md)).
+**Owns:** what gets an issue, how one is written, labelled, ranked, valued, chosen, what the owner's goals are for, how large and small work are balanced, where the direction stands, worked on, handed over and closed, how the list is kept true, and whose words in it count. **Does not own:** the kinds of work, their states and the Definitions of Ready and Done ([process model](../../WORKFLOW.md#work-items)), what one pull request holds ([pull requests](pull-requests.md)), branches and merging ([Git lifecycle](git-lifecycle.md)), or how work is broken down ([planning](../references/planning.md)).
 
 **(B) The [issues of this repository](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work.** No file, folder, chat or agent memory plans, queues or logs work beside them. What must stay true after the work is done goes into the specifications, never only into an issue.
 
@@ -13,7 +13,7 @@
 | A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else treated as a finding of a review                                                                                                                             |
 | A known limit or defect of one unit that nobody plans to work on | A [`Defect:` entry](requirement-sets.md#open-questions) in the requirement set of the unit. When the owner chooses to repair some, one issue names their entries, usually those of one unit or screen, and the pull request deletes them |
 | An idea or a wish of the owner                                   | An issue in the column Backlog                                                                                                                                                                                                           |
-| The review of a work session                                     | A comment on [the one issue that holds them all](https://github.com/DenisSkulovic/offscreen-rpg/issues/541). That issue stays open in Backlog, without a priority or a value                                                             |
+| The review of a work session                                     | A comment on [the one issue that holds them all](https://github.com/DenisSkulovic/offscreen-rpg/issues/541). That issue stays open in Backlog without a priority or a value, and no list asks for them                                   |
 | A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it                                                                                                                               |
 | A finding of a review                                            | Corrected in the pull request, or recorded as a `Defect:` entry of its unit, or dropped. An issue only when it would be [P0 or P1](#priority). One about rules or tools that has no unit is corrected or dropped                         |
 | A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                                                                                                                                               |
@@ -112,15 +112,15 @@ A spike has the type of the work that it prepares, and its title is the question
 
 ## Value
 
-**(B) Only the owner sets a value, in the field Value of the board, before the work starts:** on each epic, and on each issue that belongs to none. The parts of an epic have no value of their own, so splitting work adds nothing. An agent suggests one beside the priority.
+**(B) Only the owner sets a value, in the field Value of the board, before the work starts:** on each epic, and on each issue that belongs to none. The parts of an epic have no value of their own, so splitting work adds nothing. An agent suggests one beside the priority, and the owner's go for a [work session](../references/delivery.md#before-the-session) settles those that are missing.
 
-| Value | Means                                       |
-| ----- | ------------------------------------------- |
-| **3** | Changes what the product is or how it feels |
-| **2** | A clear gain that people notice             |
-| **1** | Useful, and small                           |
+| Value | Means                                        |
+| ----- | -------------------------------------------- |
+| **3** | Changes what the product is, or how it feels |
+| **2** | A clear gain that people notice              |
+| **1** | Useful, and small                            |
 
-Priority says what comes first, value what it is worth once it is there. [The review of a session](../references/delivery.md#the-review-of-a-session) sets the value of what was finished against the allowance it took. After the work has started a value is not changed, so that it cannot flatter the result.
+Priority says what comes first, value what it is worth once it is there. [The review of a session](../references/delivery.md#the-review-of-a-session) sets the value of what was finished against the allowance it took. Work on a piece of architecture is rated by how much the owner wants it, since nobody else may notice it. Once the work has started, a value is neither added nor changed, so that it cannot flatter the result.
 
 ## A healthy mix
 

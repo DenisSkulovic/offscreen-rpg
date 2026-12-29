@@ -134,12 +134,12 @@ Constrained by the [Agent Skills specification](https://agentskills.io/specifica
   For each kind of artifact, that rule names the file that owns its format and the check that refuses a departure, or says that review judges it. (for AH-P8)
 - **AH-37** The [pull request rule](rules/pull-requests.md) owns what one pull request to `main` holds: its one kind, its size limits, how larger work is split, and its description.
   `AGENTS.md` links it, and `.github/pull_request_template.md` has the headings the rule names, in the rule's order. (for AH-P8)
-- **AH-44** The [GitHub issues rule](rules/github-issues.md) owns how work is tracked: what gets an issue, how one is written, labelled, ordered, chosen, handed over and closed, and whose words in it count.
+- **AH-44** The [GitHub issues rule](rules/github-issues.md) owns how work is tracked: what gets an issue, how one is written, labelled, ordered, valued, chosen, handed over and closed, and whose words in it count.
   `AGENTS.md` links it, and `.github/ISSUE_TEMPLATE/work-item.md` has the headings the rule names, in the rule's order. (for AH-P8)
 - **AH-45** Where an issue stands, put off or chosen or in progress, is kept only in the columns of the board, whose names and meanings are in the GitHub issues rule.
   No page names a label for it.
   Without it, a label and a column contradict each other. (for AH-P8)
-- **AH-46** The [delivery reference](references/delivery.md) owns how a work session of several issues is run and by which measures delivery is judged.
+- **AH-46** The [delivery reference](references/delivery.md) owns how a work session of several issues is run and reviewed, and by which measures delivery is judged.
   `AGENTS.md` links it, and `pnpm repo:delivery` prints every measure it names. (inspection) (for AH-P8)
 
 ### Changing the harness

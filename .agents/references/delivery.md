@@ -18,10 +18,10 @@ A session turns four scarce things into finished, important work:
 ## Before the session
 
 1. Run `pnpm repo:delivery` and read the board.
-2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it.
-3. Say how much of the allowance the session should use: what is left, divided by the working hours until the reset, times the hours of the session.
+2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, its [value](../rules/github-issues.md#value) or the one you suggest, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it.
+3. Say how much of the allowance the session should use: what is left, divided by the hours the owner plans to work until the reset, times the hours of the session. Ask for the hours.
 4. Say what is missing: decisions, parts of an epic not agreed, or [too little work](#when-important-work-runs-low).
-5. **Wait for the owner's go.** It chooses the listed issues, and the later parts of a listed epic, for the whole session. No further question is needed between them.
+5. **Wait for the owner's go.** It chooses the listed issues, and the later parts of a listed epic, for the whole session, and it settles the values in the table, which you then enter on the board. No further question is needed between them.
 
 ## During the session
 
@@ -48,28 +48,29 @@ A session turns four scarce things into finished, important work:
 
 `pnpm repo:delivery --since 5h` prints them, and `--until` ends the period earlier, so a session can be judged long afterwards. Priorities, values, the supply of work and the allowance are always today's, so the session's report records them. The command reads GitHub and changes nothing.
 
-| Measure                                                                       | Tells                                                                                                                          | Look into it when                                               |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Agreed issues finished, with `--agreed 462,463`                               | **The result.** Everything else explains it. One closed because it proved unnecessary is settled too                           | It falls between similar sessions                               |
-| Value finished, and with `--used 5` for each percent of the allowance         | **Was it worth it?** The [value](../rules/github-issues.md#value) of each finished goal, added up                              | It falls from week to week                                      |
-| Finished issues that are P0 or P1                                             | Direction, for a period without an agreed list                                                                                 | Under half over a week                                          |
-| Pull requests for P0 and P1                                                   | Direction: did the work serve what the owner chose? It counts the issue that a pull request names, so the name must be true    | Under half over a week                                          |
-| Opened to merged, median, and pull requests waiting                           | How long work lies unmerged, the time as a draft included                                                                      | Over a working day, or six are waiting                          |
-| First push green in CI                                                        | Whether work is pushed finished. One replaced by a newer push is not green; a rerun shows only its last result                 | Under 90%, those replaced left out                              |
-| `main` was red                                                                | How long, and how often, a check on `main` stood failed until it passed. A failure run again until green counts from its alarm | Any: [an emergency](../rules/git-lifecycle.md#when-main-is-red) |
-| P0 and P1 that can start now, behind another issue, and for the owner to plan | How long the work lasts                                                                                                        | [Important work runs low](#when-important-work-runs-low)        |
-| Weekly allowance used                                                         | Pace, and what would be left over at the reset if the week went on as it began                                                 | More than 10% would be left over, or it would not last          |
+| Measure                                                                       | Tells                                                                                                                                   | Look into it when                                               |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Agreed issues finished, with `--agreed 462,463`                               | **The result.** Everything else explains it. One closed because it proved unnecessary is settled too                                    | It falls between similar sessions                               |
+| Value finished; with `--used 5`, for each percent of the allowance            | **Was it worth it?** The [value](../rules/github-issues.md#value) of the finished epics, and of the finished issues that belong to none | It falls from week to week                                      |
+| Finished issues that are P0 or P1                                             | Direction, for a period without an agreed list                                                                                          | Under half over a week                                          |
+| Pull requests for P0 and P1                                                   | Direction: did the work serve what the owner chose? It counts the issue that a pull request names, so the name must be true             | Under half over a week                                          |
+| Opened to merged, median, and pull requests waiting                           | How long work lies unmerged, the time as a draft included                                                                               | Over a working day, or six are waiting                          |
+| First push green in CI                                                        | Whether work is pushed finished. One replaced by a newer push is not green; a rerun shows only its last result                          | Under 90%, those replaced left out                              |
+| `main` was red                                                                | How long, and how often, a check on `main` stood failed until it passed. A failure run again until green counts from its alarm          | Any: [an emergency](../rules/git-lifecycle.md#when-main-is-red) |
+| P0 and P1 that can start now, behind another issue, and for the owner to plan | How long the work lasts                                                                                                                 | [Important work runs low](#when-important-work-runs-low)        |
+| Weekly allowance used                                                         | Pace, and what would be left over at the reset if the week went on as it began                                                          | More than 10% would be left over, or it would not last          |
 
 - **They are signals, not goals.** DORA names [setting metrics as a goal](https://dora.dev/guides/dora-metrics/) as the first pitfall: a counted number gets fed. So the number of pull requests, lines, agents and tokens is no measure here, and nobody splits an issue or picks an easy one to raise a figure.
 - **Read speed and quality together.** More issues finished with more repairs or a red `main` is not better. DORA's five metrics are paired in the same way.
 - **Compare only with our own earlier periods,** of similar work. An issue is not a unit of size.
-- **The week judges value, not the session.** A goal counts when it is finished, so a session spent on a large one looks poor until its end. Never pick small issues to look better.
-- **Behind the pace of the allowance:** first more chosen work; when it is missing, planning with the owner; then a stronger model for a hard design or a risky review, where the [model policy](../../.claude/MODEL-POLICY.md) allows it. Never more agents without a task. **Ahead of it:** fewer issues side by side, not lighter checks.
+- **The week judges value, not the session.** An epic counts when it is finished, so a session spent on a large one looks poor until its end. Several small issues add up to as much as a large one, so the command shows of which values the sum is made: many ones and no three is a poor week.
+- **The percent is that of the whole account,** other work with Claude included. Say so when there was any.
+- **Behind the pace of the allowance:** first more chosen work; when it is missing, planning with the owner; then, with the owner's yes, a stronger model for a hard design or a risky review. Never more agents without a task. **Ahead of it:** fewer issues side by side, not lighter checks.
 - **A percent does not always buy the same.** When the plan or its limits change, say so, and convert before you compare.
 
 ## The review of a session
 
-A session that nobody judges teaches nothing. The review takes about half an hour of the owner's time and has four steps:
+A session that nobody judges teaches nothing. It is judged after the owner has merged what waits, with `--until` set after the last merge: work counts when it is on `main`. The review takes about half an hour of the owner's time and has four steps:
 
 1. **The coordinator reports,** as below. It judges its own work, so it checks each figure against the records first and says plainly what went wrong.
 2. **Somebody else judges,** when the owner wants it: another model or a fresh agent. It has seen nothing, so it gets the report with the facts apart from the opinions, what is not proven, where the coordinator is unsure, and links to check it. Its claims are checked like any other.
