@@ -30,6 +30,7 @@ What the SDK does by itself, and where this package steps in. Better Auth, its D
 
 - **Start of a sign-in.** The SDK refuses an untrusted redirect URL itself. Our request hook also refuses a URL that Node would not send as a header: the SDK's Node adapter catches that later and answers a plain 500 with the error's text, which the API's error handling never sees.
 - **Sign-out.** The SDK checks the origin, then our hook has `SessionService` delete the session and confirm it, and only then does the SDK clear the cookie. By itself the SDK ignores a failed deletion. Calls inside the hook keep their own response headers, so one that fails clears nothing.
+- **What expired.** The SDK's own removal of expired states is off, and no hook removes anything at a sign-in. `pnpm --filter @offscreen/authn clear-expired` (with `DATABASE_URL`) clears both tables in batches; a release runs it every hour ([WL-38](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#expired-sign-ins)).
 - **Failures.** `onAPIError.throw` with a disabled logger: the SDK's refusals stay responses, and anything else rejects to the host.
 - **Telemetry.** The SDK obeys `BETTER_AUTH_TELEMETRY` over its own options, so `readAuthConfig` refuses a value that turns it on.
 - **Provider deadline.** No option of the SDK bounds the token exchange, so [`@better-auth/core` is patched](../../../patches/README.md).

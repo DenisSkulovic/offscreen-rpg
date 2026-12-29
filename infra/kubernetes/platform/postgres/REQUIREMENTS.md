@@ -10,7 +10,7 @@
 This unit runs the database of a released environment inside the cluster, through the CloudNativePG operator.
 Where a hosted PostgreSQL is attached instead (KUB-4), this unit is not used.
 Nothing is released today, and this unit is checked by rendering only: neither a backup nor a restore has ever been made with it.
-Consumers: the API, the Worker, the migration Job and the billing repair ([application chart](../../charts/storyhand/REQUIREMENTS.md)), and [Temporal](../temporal/REQUIREMENTS.md).
+Consumers: the API, the Worker, the migration Job, the billing repair and the clearing of expired sign-ins ([application chart](../../charts/storyhand/REQUIREMENTS.md)), and [Temporal](../temporal/REQUIREMENTS.md).
 
 ## Promises
 
@@ -77,7 +77,7 @@ The values and their defaults are in [`environments/defaults.yaml`](../../enviro
 - **PG-17** In the application database the runtime role has exactly the rights it has in a development database.
   It reads and writes rows, takes the next value of a sequence, and creates nothing, temporary tables included. (for PG-P3, PG-P4)
 - **PG-6** Each consumer gets its connection from a Secret with the keys `host`, `port`, `dbname`, `user`, `password` and `uri`, and the `uri` asks for encryption; a hosted PostgreSQL is attached with the same keys. (inspection) (for PG-P4)
-- **PG-7** The database takes connections only from the API, the Worker, the migration Job, the billing repair, Temporal, the operator, its own instances, its release test and the Collector of OBR-2. (not built: the Collector) (for PG-P3)
+- **PG-7** The database takes connections only from the API, the Worker, the migration Job, the billing repair, the clearing of expired sign-ins, Temporal, the operator, its own instances, its release test and the Collector of OBR-2. (not built: the Collector) (for PG-P3)
 - **PG-15** The server accepts no unencrypted connection over the network. (for PG-P3)
 - **PG-18** The server's log holds no row, no parameter and no value of a refused statement.
   Without it, a private text that the database refuses is written into the log. (for PG-P3)

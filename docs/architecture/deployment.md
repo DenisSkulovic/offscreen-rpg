@@ -62,6 +62,7 @@ flowchart LR
             Worker[Worker Deployment]
             Migrate[Migration Job]
             Repair[Billing repair CronJob]
+            Clear[Expired sign-ins CronJob]
         end
         subgraph Data[postgres]
             PG[(CloudNativePG<br/>PostgreSQL)]
@@ -69,7 +70,7 @@ flowchart LR
     end
     Gateway --> Web & API
     Web --> API
-    API & Worker & Migrate & Repair --> PG
+    API & Worker & Migrate & Repair & Clear --> PG
 ```
 
 | Building block | Runs as | Infrastructure source |
@@ -78,6 +79,7 @@ flowchart LR
 | Web, API, Worker | Deployments from images referenced by digest, routed by one HTTPRoute; the Worker only where Temporal and object storage are attached | [`infra/images/`](../../infra/images), [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | Database migrations | A Job of the API image, its own release, applied before the applications, with its own database role | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | Billing repair | A CronJob of the API image that runs Billing's `reconcile` command every few minutes; only where billing is on. In development the command is run by hand | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
+| Expired sign-ins | A CronJob of the API image that runs authn's `clear-expired` command every hour. In development the command is [run by hand](../guides/database.md#clear-expired-sign-ins) | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | PostgreSQL | A CloudNativePG cluster with separate migration and runtime roles, and backups to object storage where the environment names a destination | [`infra/kubernetes/platform/postgres/`](../../infra/kubernetes/platform/postgres/README.md) |
 | Edge | Traefik implementing the Gateway API, HTTPS with a cert-manager certificate | [`infra/kubernetes/platform/gateway/`](../../infra/kubernetes/platform/gateway/README.md) |
 | Local cluster | One Kind node and a local image registry on the workstation | [`infra/kind/`](../../infra/kind/README.md) |
