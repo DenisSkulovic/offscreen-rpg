@@ -59,7 +59,7 @@ It is an owner-requested investigation. It is not a CI gate, a quota, a standing
    - Report the actual sample coverage and what was omitted. Never invent a quality percentage or a savings figure.
    - Summarize the main findings in the owning design proposal or the relevant issue, not in a new registry. For significant readability decisions, show the owner representative code with before-and-after alternatives.
 6. **Act proportionately.**
-   - Route confirmed problems to their existing owner as an issue, and avoid duplicates.
+   - Route confirmed problems to their existing owner, [as an issue or under its open questions](../rules/github-issues.md#what-gets-an-issue), and avoid duplicates.
    - Do not pause unrelated delivery for a volume warning.
    - Never do any of the following:
      - mass-delete;

@@ -117,7 +117,7 @@ Artifacts fall into three classes with different lifetimes. Confusing them is th
 | Artifact        | Where it is                                                                                                                                                           |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Work item       | One issue, in the form of the [template](.github/ISSUE_TEMPLATE/work-item.md)                                                                                         |
-| Epic plan       | The text of an issue with the label `epic`: its parts in order, as sub-issues or a checklist                                                                          |
+| Epic plan       | The text of an issue with the label `epic`: its parts in order, each a sub-issue before it is built                                                                   |
 | Design proposal | The text of an issue: problem, target requirements, alternatives, selected design. Rewritten in place. A prototype stays on a branch `spike/<slug>`, linked by commit |
 | Review record   | A review of the pull request, or for a design or plan a comment on its issue, bound to the revision reviewed                                                          |
 

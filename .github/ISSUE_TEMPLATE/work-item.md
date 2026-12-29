@@ -11,6 +11,8 @@ about: One outcome to reach. The title says what will be true when it is done.
 
 ## Why
 
+<!-- What goes wrong or is missing today, and for whom. Last sentence: "Suggested: P2, because ...". Only the owner sets the priority. -->
+
 ## Requirements
 
 <!-- The statements it is built to. A requirements change names what changes; maintenance names what stays. -->
@@ -21,7 +23,7 @@ about: One outcome to reach. The title says what will be true when it is done.
 
 ## What to do
 
-<!-- The approach and its order. An epic lists its issues here as sub-issues or as a checklist, one pull request each. -->
+<!-- The approach and its order. An epic lists its parts here in order, one pull request each. They become sub-issues before it is built. -->
 
 ## Decisions first
 

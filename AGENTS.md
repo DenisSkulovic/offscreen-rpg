@@ -51,7 +51,7 @@ Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation
 
 ## Rules stand above existing code
 
-**The rules win over every pattern you observe in the code.** Code drifts, so how often something occurs gives it no standing. When code does not comply, never copy it: write yours to the rule, reshape the operation you change, and raise each other violation as an issue, with its path and the rule it breaks ([how](.agents/rules/service-structure.md#code-that-does-not-comply)). Seeing a violation and saying nothing is a finding.
+**The rules win over every pattern you observe in the code.** Code drifts, so how often something occurs gives it no standing. When code does not comply, never copy it: write yours to the rule, reshape the operation you change, and report each other violation, with its path and the rule it breaks ([how](.agents/rules/service-structure.md#code-that-does-not-comply)). Seeing a violation and saying nothing is a finding.
 
 ## Runtime evidence, not guesses
 
