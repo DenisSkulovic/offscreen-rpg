@@ -30,14 +30,14 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 
 ## Where a test file sits
 
-**A unit test sits beside the one file it tests and has its name:** `limits/limit.rules.ts` and `limits/limit.rules.spec.ts`. Never a folder of unit tests named by theme.
+**A unit test sits beside the one file it tests and has its name:** `limits/limit.rules.ts` and `limits/limit.rules.spec.ts`. A folder of unit tests named by theme hides which file has none.
 
-**Packages:**
+**By kind of file,** in every server workspace:
 
 - **`*.service.ts`, `*.rules.ts`, `*.mapper.ts`, `*.schema.ts`, `*.state.ts`, `*.tool.ts`:** its own `*.spec.ts` beside it, always.
 - **`*.repository.ts`, `*.client.ts`, `*.server.ts`:** integration tests against the real dependency, because a stub cannot show that a query or a provider call is right. A spec beside it is allowed for what it calculates itself.
 - **`*.workflow.ts`, `*.activities.ts`:** integration tests against a Temporal test server: order, retries and cancellation are Temporal's work and ours together.
-- **`*.entry.ts`:** none of its own, but the integration test that starts it.
+- **`*.entry.ts`:** none of its own; the integration test that starts it covers it.
 - **`*.types.ts`, `*.table.ts`, `*.errors.ts`, `*.module.ts`, `index.ts`, `public/*.index.ts`:** none of their own; they declare or connect. The built package's exports are tested in `test/public/`.
 - **`src/testing/`, a package's fakes:** one spec beside the fake's module, running the contract cases that the real thing also passes.
 - **Scenarios across files, on a real dependency:** `test/integration/`, named for the behavior.
@@ -47,7 +47,7 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 - **`*.controller.ts`, `*.guard.ts`, `*.filter.ts`, `*.middleware.ts`:** its own `*.spec.ts` beside it, always. Created with a stubbed package service, it proves what is called, and which status and body each answer becomes.
 - **Routing, validation pipes, guards and filters working together:** `test/integration/`, requests to the assembled application.
 - **Every other file with logic** (`host/`, `config/`, `http/`, `observation/`): its own `*.spec.ts` beside it.
-- **`*.module.ts`, `*.providers.ts`, `*.types.ts`, `index.ts`, and what starts the process** (`main.ts`, `*-main.ts`, `app.ts`, `start-*.ts`): none of their own, but an integration test that starts the application.
+- **`*.module.ts`, `*.providers.ts`, `*.types.ts`, `index.ts`, and what starts the process** (`main.ts`, `*-main.ts`, `app.ts`, `start-*.ts`): none of their own; an integration test that starts the application covers them.
 
 **The frontend** (`packages/web/*` and `apps/web`) keeps React's file names, described in [web package shape](stack-web.md#web-package-shape). Every file in its `src/` has its own spec beside it, except the last item's:
 
