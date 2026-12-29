@@ -260,6 +260,23 @@ test('DEV-18 the operator has no activation step and asks for nothing to be type
   }
 });
 
+test('DEV-18 AN-36 each provisioning command builds the packages its script loads', () => {
+  const actions = readFileSync(
+    new URL('../../scripts/dev-actions.sh', import.meta.url),
+    'utf8',
+  );
+  const builds = [
+    ...actions.matchAll(
+      /provision-(?:scripted|live)\)\n(?:(?!;;)[\s\S])*?turbo run build (.*)\n/g,
+    ),
+  ].map((match) => match[1]);
+  assert.equal(builds.length, 2);
+  for (const build of builds) {
+    assert.match(build ?? '', /@offscreen\/usage/);
+    assert.match(build ?? '', /@offscreen\/authn/);
+  }
+});
+
 test('no command settles a held generation by hand: the Worker corrects costs from the records', () => {
   const actions = readFileSync(
     new URL('../../scripts/dev-actions.sh', import.meta.url),
