@@ -16,6 +16,7 @@ import {
   type JsonParser,
 } from '@offscreen/web-http';
 import type { OpenedVersion } from './address';
+import { isUnavailable } from './refusals';
 
 /** One story's archive as one signed-in participant reads it. */
 export interface StoryArchive {
@@ -49,7 +50,7 @@ export function browserArchive(
 
 const archiveKey = (
   { ownerTag, storyId }: StoryArchive,
-  kind: 'latest' | 'passages' | 'documents' | 'document' | 'history',
+  kind: 'latest' | 'setup' | 'passages' | 'documents' | 'document' | 'history',
   ...ids: (string | number | undefined)[]
 ) => ['library', ownerTag, kind, storyId, ...ids] as const;
 
@@ -66,18 +67,52 @@ const withQuery = (path: string, name: string, value: string | undefined) =>
 /*
  * What a concrete passage shows never changes, so it is read once; `Infinity` would still read
  * a list again after a further page failed. The passages grow, so they keep the ordinary freshness.
+ * Passage 0, the setup, which another one may replace until the story begins, is stale at once, so
+ * that it is read again each time it is shown (LW-42).
  */
-const FIXED = { staleTime: 'static' } as const;
+const freshness = (passage: number) =>
+  ({ staleTime: passage === 0 ? 0 : 'static' }) as const;
+
+async function readHasSetup(archive: StoryArchive, signal: AbortSignal) {
+  try {
+    await archive.readJson(
+      documentsPath(archive, 0),
+      libraryPageSchema,
+      signal,
+    );
+    return true;
+  } catch (error) {
+    if (isUnavailable(error)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/** Whether the story has a setup, which passage 0 shows (LW-41). */
+export const setupOptions = (archive: StoryArchive) =>
+  queryOptions({
+    queryKey: archiveKey(archive, 'setup'),
+    queryFn: ({ signal }) => readHasSetup(archive, signal),
+  });
 
 /**
- * Resolves "latest" to a concrete passage (the list is newest first). Nothing is kept once the
- * screen no longer asks, so the next visit resolves it again (LW-2).
+ * Resolves "latest" to a concrete passage: the newest (the list is newest first), else 0 where
+ * there is only a setup (LW-41), else `null`. Nothing is kept once the screen no longer asks, so
+ * the next visit resolves it again (LW-2).
  */
 export const latestPassageOptions = (archive: StoryArchive) =>
   queryOptions({
     queryKey: archiveKey(archive, 'latest'),
-    queryFn: ({ signal }) =>
-      archive.readJson(passagesPath(archive), passagePageSchema, signal),
+    queryFn: async ({ signal }): Promise<number | null> => {
+      const { items } = await archive.readJson(
+        passagesPath(archive),
+        passagePageSchema,
+        signal,
+      );
+      const newest = items[0]?.number;
+      return newest ?? ((await readHasSetup(archive, signal)) ? 0 : null);
+    },
     gcTime: 0,
   });
 
@@ -105,7 +140,7 @@ export const documentsOptions = (archive: StoryArchive, passage: number) =>
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next,
-    ...FIXED,
+    ...freshness(passage),
   });
 
 /** Reads nothing while no document is open. */
@@ -134,7 +169,7 @@ export const documentOptions = (
             signal,
           )
       : skipToken,
-    ...FIXED,
+    ...freshness(passage),
   });
 
 /** Reads nothing while no document is open. The history as of another passage stays until this one is read. */
@@ -156,5 +191,5 @@ export const historyOptions = (
             ),
     placeholderData: (previous: LibraryHistory | undefined, query) =>
       query?.queryKey.at(-1) === documentId ? previous : undefined,
-    ...FIXED,
+    ...freshness(passage),
   });

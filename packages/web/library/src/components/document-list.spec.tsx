@@ -12,6 +12,7 @@ import {
   recordRequests,
   refusal,
   serveArchive,
+  serveSetup,
   STORY,
 } from '../../test/fixtures/archive';
 import { renderWithClient, returnToWindow } from '../../test/fixtures/render';
@@ -42,6 +43,7 @@ beforeEach(serveArchive);
 
 describe('documents region', () => {
   it('LW-4 LW-7 lists the documents of passage 0', async () => {
+    serveSetup([], 'notes/a.txt');
     const sent = recordRequests();
     show(0);
     expect(await screen.findByText('a.txt')).toBeVisible();

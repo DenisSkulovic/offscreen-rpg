@@ -12,6 +12,22 @@ const retried: CommandRecord = {
   storyId: STORY,
   command: { kind: 'retry', attemptId: 'a', maximum: '1' },
 };
+const anotherSetup: CommandRecord = {
+  storyId: STORY,
+  command: { kind: 'setup', stepId: 'step-1', maximum: '1' },
+};
+const beganFrom: CommandRecord = {
+  storyId: STORY,
+  command: { kind: 'begin', setup: 1, maximum: '1' },
+};
+const unbegun = (current: number, stepId?: string) =>
+  view(null, {
+    setup: {
+      current,
+      decisionOpen: false,
+      commands: stepId ? { requestSetup: { stepId, maximum: '1' } } : {},
+    },
+  });
 const writing = { state: 'writing', activity: 'drafting' } as const;
 const failed = (attemptId: string) =>
   ({
@@ -61,11 +77,23 @@ const cases: [string, CommandRecord, StoryView, boolean][] = [
     view(null, { continuation: failed('b') }),
     true,
   ],
+  [
+    'the named setup step still latest',
+    anotherSetup,
+    unbegun(1, 'step-1'),
+    false,
+  ],
+  ['a later setup step', anotherSetup, unbegun(1, 'step-2'), true],
+  ['no command to tell the step by', anotherSetup, unbegun(1), false],
+  ['that the story began', anotherSetup, view(null), true],
+  ['the named setup still current', beganFrom, unbegun(1, 'step-1'), false],
+  ['a later setup', beganFrom, unbegun(2), true],
+  ['that the story began', beganFrom, view(null), true],
 ];
 
 describe('command resolution', () => {
   it.each(cases)(
-    'SPW-58 a view showing %s resolves the command as such',
+    'SPW-58 SPW-95 a view showing %s resolves the command as such',
     (_name, record, shown, resolved) => {
       expect(resolvedBy({ kind: 'story', view: shown }, record)).toBe(resolved);
     },
