@@ -8,6 +8,8 @@ export const OPERATION_NAMES = [
   'story.start',
   'story.choose',
   'story.retry',
+  'story.setup',
+  'story.begin',
   'story.illustrate',
 ] as const;
 export type OperationName = (typeof OPERATION_NAMES)[number];

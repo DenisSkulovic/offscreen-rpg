@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as root from '@offscreen/authn';
 import * as db from '@offscreen/authn/db';
 import * as schemas from '@offscreen/authn/schemas';
@@ -57,4 +58,18 @@ test('AN-78 the services are exactly the instance, the sessions and the users', 
     'sessions',
     'users',
   ]);
+});
+
+test('AN-111 the removal command is the one bin, and no entry offers the removal', () => {
+  const manifest: unknown = JSON.parse(
+    readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+  );
+
+  expect(manifest).toMatchObject({
+    scripts: { 'clear-expired': 'node dist/src/clear-expired.entry.js' },
+  });
+  expect(manifest).toHaveProperty('bin', {
+    'storyhand-authn-clear-expired': './dist/src/clear-expired.entry.js',
+  });
+  expect(Object.keys(root)).not.toContain('ExpiryService');
 });

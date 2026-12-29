@@ -1,5 +1,3 @@
-import type { ScriptedAnswer } from '@offscreen/db/testing';
-import { scriptedDatabase } from '@offscreen/db/testing';
 import { APIError } from 'better-auth/api';
 import { expect, test } from 'vitest';
 
@@ -11,12 +9,10 @@ import {
   makeSessionCookie,
 } from '../../test/fixtures/instance.js';
 import { deriveOwnerTag, deriveOwnerTagKey } from './owner-tag.rules.js';
-import { SessionRepository } from './session.repository.js';
 import { SessionService } from './session.service.js';
 import type { SessionSource } from './session.types.js';
 
 const KEY = deriveOwnerTagKey('session-test-placeholder-secret-1234567');
-const NOW = new Date('2026-12-01T00:00:00Z');
 const LOST = new Error('connection lost');
 const FOUND = {
   user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' },
@@ -48,20 +44,14 @@ function said(code: string, severity = 'ERROR'): Error {
 
 type Api = SessionSource['api'];
 
-/** The service over what the SDK finds and confirms, and over the answer to the removal. */
+/** The service over what the SDK finds and confirms. */
 function setup(given: {
   found?: () => Awaited<ReturnType<Api['getSession']>>;
   revoked?: () => boolean;
-  removal?: ScriptedAnswer;
 }) {
   const reads: unknown[] = [];
   const revocations: unknown[] = [];
   const warnings: unknown[] = [];
-  const { db, queries } = scriptedDatabase(
-    given.removal === undefined
-      ? []
-      : [{ statement: 'delete from', answer: given.removal }],
-  );
   const source: SessionSource = {
     api: {
       getSession: async (input) => {
@@ -77,13 +67,10 @@ function setup(given: {
     },
     ownerTagKey: KEY,
   };
-  const sessions = new SessionService(
-    () => source,
-    new SessionRepository(db),
-    () => NOW,
-    { warn: (...call: unknown[]) => warnings.push(call) },
-  );
-  return { sessions, reads, revocations, warnings, queries };
+  const sessions = new SessionService(() => source, {
+    warn: (...call: unknown[]) => warnings.push(call),
+  });
+  return { sessions, reads, revocations, warnings };
 }
 
 function fail(error: Error): () => never {
@@ -313,32 +300,6 @@ test('AN-28 the instance refuses a sign-out with 503 when its store cannot answe
   await expect(auth.api.signOut({ headers })).rejects.toMatchObject(
     SIGN_OUT_UNAVAILABLE,
   );
-});
-
-test('AN-51 AN-52 the sessions and the OAuth state that expired before now are deleted', async () => {
-  const { sessions, queries, warnings } = setup({ removal: [] });
-
-  await sessions.removeExpired();
-
-  expect(queries()).toMatchObject([
-    {
-      text: 'delete from "session" where "session"."expires_at" < $1',
-      values: ['2026-12-01T00:00:00.000Z'],
-    },
-    {
-      text: 'delete from "verification" where "verification"."expires_at" < $1',
-      values: ['2026-12-01T00:00:00.000Z'],
-    },
-  ]);
-  expect(warnings).toStrictEqual([]);
-});
-
-test('AN-84 a failed removal of what expired is one warning and no error', async () => {
-  const { sessions, warnings } = setup({ removal: LOST });
-
-  await sessions.removeExpired();
-
-  expect(warnings).toStrictEqual([[{}, 'expired sign-in records not removed']]);
 });
 
 // (not built) Display settings: the projection carries them, and Authn stores and changes them.
