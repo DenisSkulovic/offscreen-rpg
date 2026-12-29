@@ -1,6 +1,7 @@
 -- The read-only login of `pnpm dev:data` (DEV-23, DEV-38). The launcher runs this as the bootstrap role, then sets the
 -- password, in one transaction; the lock keeps two commands at once from colliding. Running it again renews
 -- the rights.
+SET client_min_messages = warning;
 SELECT pg_advisory_xact_lock(hashtext('offscreen game_viewer'));
 DO $$
 BEGIN
@@ -11,6 +12,14 @@ END $$;
 ALTER ROLE game_viewer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 6;
 ALTER ROLE game_viewer SET default_transaction_read_only = on;
 ALTER ROLE game_viewer SET statement_timeout = '30s';
+
+-- What each statement cost (DEV-68 to DEV-70), in a schema that only the viewer is let into: the extension
+-- opens its views to everyone, and the applications' login is one of everyone.
+CREATE SCHEMA IF NOT EXISTS statements;
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements SCHEMA statements;
+REVOKE ALL ON ALL TABLES IN SCHEMA statements FROM PUBLIC;
+-- Without it the viewer would see the text of its own statements only.
+GRANT pg_read_all_stats TO game_viewer;
 
 DO $$
 DECLARE
