@@ -142,9 +142,9 @@ Work management organizes effort; it is not the engineering method. We use the o
 | **Issue**           | One independently mergeable, verifiable outcome. **The basic unit of work**                                                           | Always                                                             |
 | **Subtask**         | One bounded piece of an issue, assigned to one developer or agent (`T01`, `T02`…)                                                     | When an issue is split for parallel or delegated work              |
 
-**Issue types** say what kind of outcome is expected, not how it is done.
+**Kinds of work** say what outcome is expected, not how it is done. On GitHub a feature has the [type](.agents/rules/github-issues.md#types-and-labels) `Feature`, a fix `Bug`, and an improvement, documentation or operation `Task`; a spike has the type of the work that it prepares.
 
-| Type          | Outcome                                                                                                                                      |
+| Kind          | Outcome                                                                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Feature       | New or changed required behavior, built to an updated baseline                                                                               |
 | Fix           | Corrective maintenance: restore conformance to an unchanged requirement                                                                      |
