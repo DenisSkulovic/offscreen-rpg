@@ -17,6 +17,7 @@ import {
   readRuns,
   type Run,
 } from './delivery-records.ts';
+import { isAlarm, measureRedMain } from './delivery-red-main.ts';
 
 const HOUR = 3_600_000;
 const WEEK = 7 * 24 * HOUR;
@@ -48,9 +49,6 @@ const print = (name: string, value: string): void => {
 const isImportant = ({ priority }: Issue): boolean =>
   priority === 'P0' || priority === 'P1';
 const isEpic = ({ labels }: Issue): boolean => labels.includes('epic');
-// red-main.ts opens such an issue when a run on `main` is red.
-const ALARM = ': main is green again';
-const isAlarm = ({ title }: Issue): boolean => title.endsWith(ALARM);
 
 /** The value of what was finished: epics, and issues that belong to none. */
 function printValue(
@@ -123,58 +121,9 @@ function printAgreed(issues: Issue[], agreed: string, { until }: Period): void {
   );
 }
 
-/**
- * From each failure to the next run that passed, over all workflows. A run says only how its last
- * attempt ended, so the alarm of red-main.ts tells of a failure that was run again until it passed.
- */
-function printRedMain(
-  runs: MainRun[],
-  issues: Issue[],
-  { since, until }: Period,
-): void {
-  const events = [
-    ...runs
-      .filter(({ conclusion }) => !['', 'cancelled'].includes(conclusion))
-      .map((run) => ({
-        workflow: run.workflowName,
-        at: run.updatedAt.getTime(),
-        isRed: run.conclusion !== 'success',
-      })),
-    ...issues.filter(isAlarm).map(({ title, createdAt }) => ({
-      workflow: title.slice(0, -ALARM.length),
-      at: createdAt.getTime(),
-      isRed: true,
-    })),
-  ].toSorted((a, b) => a.at - b.at);
-  const red = new Set<string>();
-  const end = Math.min(until.getTime(), now);
-  let from = 0;
-  let times = 0;
-  let total = 0;
-  const count = (to: number): void => {
-    const length = Math.min(to, end) - Math.max(from, since.getTime());
-    times += length > 0 ? 1 : 0;
-    total += Math.max(0, length);
-  };
-  for (const { workflow, at, isRed } of events) {
-    const wasRed = red.size > 0;
-    if (isRed) {
-      red.add(workflow);
-      from = wasRed ? from : at;
-    } else {
-      red.delete(workflow);
-      if (wasRed && red.size === 0) {
-        count(at);
-      }
-    }
-  }
-  if (red.size > 0) {
-    count(end);
-  }
-  print(
-    'main was red',
-    `${String(Math.round(total / 60_000))} min, ${String(times)} times`,
-  );
+function printRedMain(runs: MainRun[], issues: Issue[], period: Period): void {
+  const { minutes, times } = measureRedMain(runs, issues, period);
+  print('main was red', `${String(minutes)} min, ${String(times)} times`);
 }
 
 function printMerged(merged: PullRequest[], issues: Issue[]): void {
