@@ -200,8 +200,6 @@ const modeUsage = (limits: readonly object[]) => ({
 const usage = {
   status: 'account',
   accountId: ID,
-  accountFreeze: null,
-  platformFreeze: null,
   observedAt: AT,
   modes: {
     scripted: modeUsage([]),
@@ -317,7 +315,6 @@ test('AD-40 a missing account is not an account with no limits', () => {
   assert.ok(
     accepts(accountUsageSchema, {
       status: 'missingAccount',
-      platformFreeze: null,
       observedAt: AT,
     }),
   );

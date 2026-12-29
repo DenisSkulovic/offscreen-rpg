@@ -162,6 +162,23 @@ test('AD-13 an account that is not the target user’s is refused and nothing is
   }
 });
 
+test('AD-75 an account is frozen while its limits and spending cannot be read', async () => {
+  const stack = setup({
+    ledger: {
+      accounts: [accountRow('player')],
+      failing: [
+        {
+          statement: /usage_(limit|meter|attempt)/,
+          error: Object.assign(new Error('down'), { code: '57014' }),
+        },
+      ],
+    },
+  });
+  const result = await stack.controls.setFreeze(stack.caller, account);
+  assert.equal(code(result), 'ok');
+  assert.equal(stack.usage.inserts('usage_freeze_change').length, 1);
+});
+
 test('AD-5 AD-9 AD-36 each change needs its own grant', async () => {
   const all = ['setAllowance', 'setFreeze', 'setPlatformFreeze'] as const;
   for (const [grants, expected] of [
@@ -439,13 +456,7 @@ test('AD-15 a failure after Usage saved the change is outcome_unknown, never "no
     command,
   );
   assert.deepEqual(result, { ok: false, code: 'outcome_unknown' });
-  assert.deepEqual(stack.usage.control(), [
-    // The account lookup, then the change.
-    'begin',
-    'commit',
-    'begin',
-    'commit',
-  ]);
+  assert.deepEqual(stack.usage.control(), ['begin', 'commit']);
   assert.deepEqual(stack.failures, ['allowance-write unknown']);
 });
 

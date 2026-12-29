@@ -36,7 +36,7 @@ const isShape = (schema: unknown): boolean =>
   JSON.stringify(schema) !== '{"type":"object"}';
 
 test('API-80 the document holds every route of every controller and the authentication operations', () => {
-  assert.equal(operations().length, 51);
+  assert.equal(operations().length, 52);
   const names = new Set(operations().map(({ name }) => name));
   for (const name of [
     'get /healthz/ready',
@@ -47,6 +47,7 @@ test('API-80 the document holds every route of every controller and the authenti
     'get /api/stories/{storyId}/prompts',
     'post /api/billing/webhook',
     'put /api/admin/freeze/{commandId}',
+    'get /api/admin/accounts/{userId}/usage/freeze',
     'get /api/dev/stories/{storyId}/events',
     'post /api/auth/sign-in/social',
     'get /api/auth/callback/github',

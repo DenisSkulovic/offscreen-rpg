@@ -16,6 +16,7 @@ export type {
 } from '../transaction/refusal.rules.js';
 export type {
   AccountSpending,
+  AccountFreeze,
   AccountUsage,
   LimitUsage,
   ListedAccount,

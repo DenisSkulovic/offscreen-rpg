@@ -1,5 +1,5 @@
 import { HydrationBoundary } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -37,6 +37,59 @@ describe('My stories', () => {
     expect(starting).not.toHaveTextContent('Tides');
     expect(playable).toHaveTextContent('Tides');
     expect(playable).not.toHaveTextContent('Bells');
+  });
+
+  it('STW-110 offers to rename a story only to who may, and reads the list again after it', async () => {
+    let name = 'Tides';
+    server.use(
+      http.get('*/api/stories', () =>
+        HttpResponse.json({
+          items: [{ ...story(1, name), mayRename: true }, story(2, 'Bells')],
+        }),
+      ),
+      http.put('*/api/stories/:storyId/name', () => {
+        name = 'Low water';
+        return HttpResponse.json({ name });
+      }),
+    );
+    show();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Rename Tides' }),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Rename Bells' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    expect(
+      await screen.findByRole('link', { name: 'Open Low water' }),
+    ).toBeInTheDocument();
+  });
+
+  it('STW-111 keeps the open window and its text when the story moves to the other list', async () => {
+    let state: 'being_started' | 'playable' = 'being_started';
+    server.use(
+      http.get('*/api/stories', () =>
+        HttpResponse.json({
+          items: [{ ...story(1, 'Tides', state), mayRename: true }],
+        }),
+      ),
+    );
+    const { client } = show();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Rename Tides' }),
+    );
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await userEvent.type(field, ' at night');
+    state = 'playable';
+    await act(() => client.refetchQueries());
+    await waitFor(() => {
+      expect(
+        screen.getByRole('region', { name: 'Your stories', hidden: true }),
+      ).toHaveTextContent('Tides');
+    });
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
+      'Tides at night',
+    );
   });
 
   it('STW-28 renders the stories the server read, without reading again', () => {

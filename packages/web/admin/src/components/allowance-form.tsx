@@ -18,6 +18,7 @@ import {
 import { useChangeSave } from '../hooks/use-change-save';
 import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from '../modes';
 import {
+  accountMoneyKey,
   accountUsageOptions,
   sendAllowance,
   type AllowanceCommand,
@@ -52,7 +53,11 @@ export function AllowanceForm({
     useChangeSave<AllowanceCommand>({
       request: (command, signal) =>
         sendAllowance(ownerTag, targetUserId, command, signal),
-      readKey: accountUsageOptions(ownerTag, targetUserId).queryKey,
+      // A first limit also makes the account, which the freeze then speaks of.
+      readKey:
+        usage.status === 'missingAccount'
+          ? accountMoneyKey(ownerTag, targetUserId)
+          : accountUsageOptions(ownerTag, targetUserId).queryKey,
       current,
       notSavedReason,
     });
