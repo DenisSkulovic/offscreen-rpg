@@ -20,7 +20,7 @@ const admitted = async (h: DurableHarness) =>
 let temporal: TemporalHost;
 let h: DurableHarness;
 beforeAll(async () => {
-  temporal = await startTemporal({ losesWorkers: true });
+  temporal = await startTemporal({ shortWaits: true });
   h = await provisionDurable(temporal);
 });
 afterAll(async () => {

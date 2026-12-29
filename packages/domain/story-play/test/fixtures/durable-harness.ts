@@ -123,9 +123,12 @@ function losingStorage() {
   };
 }
 
-/** Starts a Temporal test server and bundles the Workflows; `losesWorkers` shortens how long a lost Worker goes unnoticed. */
+/**
+ * Starts a Temporal test server and bundles the Workflows. `shortWaits` shortens how long a lost
+ * Worker goes unnoticed, and the pause before an Activity is tried again.
+ */
 export async function startTemporal({
-  losesWorkers = false,
+  shortWaits = false,
 } = {}): Promise<TemporalHost> {
   // As `apps/worker/src/roles/story-play.module.ts` builds it, under a key of the run.
   const payloads = losingStorage();
@@ -153,7 +156,7 @@ export async function startTemporal({
       ...(dataConverter.failureConverterPath !== undefined && {
         failureConverterPath: dataConverter.failureConverterPath,
       }),
-      workflowInterceptorModules: losesWorkers ? [SHORT_HEARTBEAT] : [],
+      workflowInterceptorModules: shortWaits ? [SHORT_HEARTBEAT] : [],
     });
     const { loseLaterPayloads } = payloads;
     return {

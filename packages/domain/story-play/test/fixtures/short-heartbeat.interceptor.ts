@@ -1,4 +1,4 @@
-// Bundled into the Workflow sandbox by `startTemporal({ losesWorkers: true })`: imports types only.
+// Bundled into the Workflow sandbox by `startTemporal({ shortWaits: true })`: imports types only.
 import type { WorkflowInterceptorsFactory } from '@temporalio/workflow';
 
 /**

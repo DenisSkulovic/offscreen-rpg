@@ -20,7 +20,8 @@ import {
 
 let temporal: TemporalHost;
 beforeAll(async () => {
-  temporal = await startTemporal();
+  // The pause before a second submission is proven where it is set, in the image jobs (IMJ).
+  temporal = await startTemporal({ shortWaits: true });
 });
 afterAll(async () => {
   await temporal.close();
