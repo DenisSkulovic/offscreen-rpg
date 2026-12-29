@@ -203,6 +203,9 @@ None: whatever the screen could not read or show, it says so.
 ### Defects to fix
 
 - **Defect:** when "Try again" succeeds, the button goes away with the keyboard focus, and nothing puts the focus anywhere. That holds for every region of the archive, and for every other screen that uses the [design system's](../design-system/REQUIREMENTS.md) first read (DS-54). Recommended: solve it there once. Decides: the tech lead, how. Waits: LW-P7, LW-36.
+- **Defect:** opening an old version of a document takes the whole archive back to the passage of that version, so the later versions leave the list, and choosing another passage closes the document. Decides: the tech lead, how. Waits: LW-4 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).
+- **Defect:** each press brings only 20 more passages and none can be asked for by its number, so in a story of 400 passages the tenth needs 19 presses and is then one of hundreds of bare numbers. Decides: the tech lead, how. Waits: LW-3, LW-16 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).
+- **Defect:** the part that formats documents is loaded before one is opened, which makes the archive the heaviest page. Decides: the tech lead, how. Waits: LW-P1 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).
 
 ### Questions for the owner
 

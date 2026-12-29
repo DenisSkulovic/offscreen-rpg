@@ -305,6 +305,7 @@ The target is settled; only the way there is open, and the tech lead decides it.
 - **REC-16:** a process without a program file is counted as ended although it runs.
 - **REC-66:** to learn the name of a program, the recorder reads the whole program file of every process every five seconds, where it needs only the name that the link holds.
 - **REC-55:** the export removes what is forbidden instead of keeping what is known, so a new field of a record goes out unseen. It also calls the recorder's own sources, such as `runtime.docker`, unknown.
+- **Defect:** the home-made recorder is not installed on the computer it was made for, so nothing records a freeze. It would also slow that computer down, because it reads the whole file of every running program, and it cannot see the containers of Docker Desktop. Target, decided by the owner: Netdata replaces it and keeps the history of memory, programs and containers; the recorder goes once Netdata has recorded a day, and installing it needs the owner's yes. Decides: the tech lead, when. Waits: REC-P1, REC-P4, REC-P5, REC-P6, REC-66 ([#325](https://github.com/DenisSkulovic/offscreen-rpg/issues/325)).
 
 ### Questions for the owner
 

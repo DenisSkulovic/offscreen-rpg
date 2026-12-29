@@ -221,7 +221,7 @@ Here a page above this set says one thing and the build does another. The target
 
 ### Questions for the owner
 
-No question was found: what is open here is settled by the pages above, or is technical.
+- **Needs clarification:** what does the notice say about your last change after a page has been reloaded? The repair of the notice waits for this wording. Decides: the owner. Waits: AW-26 ([#290](https://github.com/DenisSkulovic/offscreen-rpg/issues/290)).
 
 ### For the tech lead to find out
 

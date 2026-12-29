@@ -212,6 +212,7 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 - **WL-28, WL-29:** the API gets no story setting but the directory, and no step publishes the Storytellers; no image carries either content ([IMG-12](../../../images/REQUIREMENTS.md)).
 - **WL-8:** the cluster deletes the migration Job, failed or not, 7 days after it ended. In an environment where no migration ever succeeded, the next image's apply deletes the failed one at once; later, Helm removes only the Job of the last migration that succeeded. This was read in Helm's source.
 - The chart tells every Worker that its environment is called `staging`, also one where people tell stories. Nothing behaves differently today, because both names count as a release. Target: the environment's own name, as its telemetry carries it.
+- **Defect:** a migration that failed without changing anything, such as one that could not connect, cannot be started again with the same image, so the operator has to make a new build. Decides: the tech lead, how. Waits: WL-P5, WL-8 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).
 
 ### Questions for the owner
 

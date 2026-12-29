@@ -232,6 +232,7 @@ The owner decides about rules, adapters and native agents.
 - **Defect:** [code quality](rules/code-quality.md#structure-gate) lists the files that the structure gate protects, and the list already lacks `check-coverage.ts`. Waits: AH-30.
 - **Defect:** [commit messages](rules/git-commits.md#enforcement-and-its-limits) says that installing the hooks keeps an existing hooks path unless `--force` is given; the command replaces it and has no such option. That page names one of the three hooks, and [Git lifecycle](rules/git-lifecycle.md#parallel-work-and-recovery) two. Waits: AH-32.
 - **Defect:** the three tiers of [code quality](rules/code-quality.md#convention-tiers), two of the [verdicts](rules/review-policy.md#verdicts) and keeping issues in the repository depart from the usual forms, and no reason stands beside them. Waits: AH-27.
+- **Defect:** a review does not show what it checked. For finished code nothing asks for outside standards, "no findings" needs no proof, and nobody knows how many serious defects our reviews miss. Target, decided by the owner: sources for each subject, each point met, not met or not checked; the strongest case against the code first; depth that follows the risk; and a test of the reviewers on old code with known defects, before and after the change. Decides: the tech lead, when ([#322](https://github.com/DenisSkulovic/offscreen-rpg/issues/322)).
 
 ### Questions for the owner
 

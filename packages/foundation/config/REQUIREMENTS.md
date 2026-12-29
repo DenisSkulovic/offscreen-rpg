@@ -240,6 +240,7 @@ None: no work is started whose loss goes unreported.
 ### Defects to fix
 
 - **Defect:** no check of the dependency rules reads the commands of this package, nor any file that belongs to no workspace, such as `scripts/` and `infra/`, although [every check covers every file](../../../docs/system/engineering-environment.md#engineering-system). Decides: the tech lead, how. Waits: CFG-P5, CFG-49, CFG-51.
+- **Defect:** each web package and the web app keep their own copy of the test settings, and the copies differ: only some run React in strict mode, and none restores replaced globals after a case by configuration, so some files never do. One case can change the next, and mistakes that strict mode would show pass. Decides: the tech lead, how. Waits: CFG-P1, CFG-44 ([#319](https://github.com/DenisSkulovic/offscreen-rpg/issues/319)).
 
 ### Questions for the owner
 

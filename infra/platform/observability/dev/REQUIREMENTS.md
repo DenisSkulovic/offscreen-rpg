@@ -215,6 +215,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** Tempo's network has a way to the internet, though the [system](../../../../docs/system/security-boundaries.md#development-and-release-separation) allows the trace store none. Only its own settings hold it back (OBG-43). Recommended: an internal network, as Phoenix has. Decides: the tech lead. Waits: OBG-P4, OBG-50.
 - **Defect:** an answer over 2 MB is refused with the words of a failed query, which send the reader to look at the group. One with characters of several bytes can even be cut and printed as if it were whole, because the launcher counts characters where it cut bytes. Decides: the tech lead, how. Waits: OBG-P2, OBG-46.
 - **Defect:** where the group was never set up, `pnpm dev` says nothing about export. The [runtime evidence rule](../../../../.agents/rules/runtime-evidence.md#how) already warns its readers of this. Decides: the tech lead. Waits: OBG-P7, OBG-47.
+- **Defect:** the Collector of the development group drops every log message that it does not list, without a word, and no check compares the list with the code. A reworded or new message, such as those of image jobs once they use the logger, disappears there. Decides: the tech lead, how. Waits: OBG-5 ([#314](https://github.com/DenisSkulovic/offscreen-rpg/issues/314)).
 
 ### Questions for the owner
 
@@ -223,3 +224,4 @@ None was found.
 ### For the tech lead to find out
 
 - **Needs clarification:** what do the Worker's panels show with a running Worker, and how much memory does the group take then? One session with a working Worker answers both. Decides: the tech lead. Waits: OBG-28, OBG-32.
+- **Needs clarification:** what has nobody seen in the group? The panels of the database pools were never seen in Grafana, those of the `admin` pool not with a real Admin process, and how fast the stored spans of requests and operations grow was not measured. Decides: the tech lead. Waits: OBG-15 ([#162](https://github.com/DenisSkulovic/offscreen-rpg/issues/162)).

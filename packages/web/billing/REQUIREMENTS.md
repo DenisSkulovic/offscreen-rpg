@@ -191,6 +191,10 @@ None: whatever is not done is said on the page.
 
 ## Open questions
 
+### Defects to fix
+
+- **Defect:** the membership page does not say what the membership costs. Target, decided by the owner: it shows the price, read from Stripe so that it is always the right one, and a member sees the amount of the next payment; when it cannot be read, the page says so. [Billing](../../commerce/billing/REQUIREMENTS.md) has to give the price in its view first. Decides: the tech lead, when. Waits: BLW-10, BLW-12 ([#379](https://github.com/DenisSkulovic/offscreen-rpg/issues/379)).
+
 ### Questions for the owner
 
 None was found.
