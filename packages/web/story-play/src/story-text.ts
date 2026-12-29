@@ -1,4 +1,3 @@
-import { STORY_LIMITS } from '@offscreen/stories/schemas';
 import type { StepState, StoryView } from '@offscreen/story-play/schemas';
 import type { CommandStatus } from './command-record';
 import type { CommandBody, StorySnapshot } from './queries';
@@ -44,19 +43,6 @@ export function stepText(
 
 export const DECISION_TEXT =
   'The Story Prompt has changed since the setup was written.';
-
-/** Why no story can begin from this text, in the words of a start; a blank one once it is sent. */
-export function promptProblemText(
-  text: string,
-  isSent: boolean,
-): string | null {
-  if (text.length > STORY_LIMITS.directionUnits) {
-    return 'This is too long to begin.';
-  }
-  return isSent && text.trim() === ''
-    ? 'Write what your story is about, then begin.'
-    : null;
-}
 
 /** Why a command before the story begins waits (SPW-93, SPW-98). */
 export const UNSAVED_TEXT = 'Save or discard your change first.';

@@ -2,6 +2,7 @@
 
 import { askBeforeLeaving, Button, TextLink } from '@offscreen/design-system';
 import type { StoryView } from '@offscreen/story-play/schemas';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { type RefObject, useRef } from 'react';
 import type { Command } from '../hooks/use-command';
@@ -14,10 +15,16 @@ import { ChoiceList } from './choice-list';
 import { ContinuationPanel } from './continuation-panel';
 import { Illustration } from './illustration';
 import { Passage } from './passage';
-import { SetupPanel } from './setup-panel';
 import { StoryNav } from './story-nav';
-import { StoryPrompt } from './story-prompt';
 import { StoryProgress } from './story-progress';
+
+/* Only a story that has not begun needs these, so no other loads them. */
+const SetupPanel = dynamic(
+  async () => (await import('./setup-panel')).SetupPanel,
+);
+const StoryPrompt = dynamic(
+  async () => (await import('./story-prompt')).StoryPrompt,
+);
 
 interface CurrentStoryProps {
   ownerTag: string;

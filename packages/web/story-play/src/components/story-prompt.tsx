@@ -14,7 +14,7 @@ import {
 import { STORY_LIMITS } from '@offscreen/stories/schemas';
 import { type RefObject, useId, useRef, useState } from 'react';
 import type { StoryPromptState } from '../hooks/use-story-prompt';
-import { BEING_WRITTEN_TEXT, promptProblemText } from '../story-text';
+import { BEING_WRITTEN_TEXT } from '../story-text';
 import { ChangeButton } from './change-button';
 
 interface StoryPromptProps {
@@ -207,4 +207,14 @@ function DraftActions({
       )}
     </div>
   );
+}
+
+/** Why no story can begin from this text, in the words of a start; a blank one once it is sent. */
+function promptProblemText(text: string, isSent: boolean): string | null {
+  if (text.length > STORY_LIMITS.directionUnits) {
+    return 'This is too long to begin.';
+  }
+  return isSent && text.trim() === ''
+    ? 'Write what your story is about, then begin.'
+    : null;
 }
