@@ -41,17 +41,18 @@ The text follows the [template](../../.github/ISSUE_TEMPLATE/work-item.md). A he
 - **Links that last.** A link to code or a page as it was uses the full commit; one to a requirement uses `main`.
 - **No duplicate of the specification.** An issue names a statement; it does not restate it.
 
-## Labels
+## Types and labels
 
-Every open issue has exactly one label of its kind and one of its area. The others are added where they apply. A new label needs the owner's yes.
+Every open issue has one type, which is its kind, and exactly one label of its area. No label names a kind. The other labels are added where they apply. A new label needs the owner's yes.
 
-| Label            | Kind or meaning                                                        |
+| Type      | Kind                                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------------------- |
+| `Feature` | New or changed required behavior                                                                      |
+| `Bug`     | A fix; the requirement stays and the code departs from it                                             |
+| `Task`    | Behavior stays: the code gets simpler, faster or newer, only a text changes, or something is run once |
+
+| Label            | Meaning                                                                |
 | ---------------- | ---------------------------------------------------------------------- |
-| `feature`        | Kind: new or changed required behavior                                 |
-| `bug`            | Kind: a fix; the requirement stays and the code departs from it        |
-| `improvement`    | Kind: simpler, faster or newer; behavior stays                         |
-| `documentation`  | Kind: a specification or rule changes, no code                         |
-| `operation`      | Kind: something is run or checked; no lasting change to the code       |
 | `epic`           | Needs several pull requests                                            |
 | `needs decision` | Waits for the owner. The text states the question and a recommendation |
 | `story`          | Area: writing and playing a story                                      |
@@ -59,7 +60,7 @@ Every open issue has exactly one label of its kind and one of its area. The othe
 | `platform`       | Area: accounts, money, agents, telemetry and running the system        |
 | `tooling`        | Area: code structure, tests, checks and rules                          |
 
-A spike has the kind of the work that it prepares, and its title is the question.
+A spike has the type of the work that it prepares, and its title is the question.
 
 ## The board
 
@@ -226,7 +227,7 @@ The repository is public, so everybody reads the issues, and anybody can write o
 | See what is chosen, in order | `gh project item-list 1 --owner DenisSkulovic --query "status:Next"`                                           |
 | See what waits for the owner | `gh issue list --label "needs decision"`                                                                       |
 | Read one                     | `gh issue view <number> --comments`                                                                            |
-| Create one                   | `gh issue create --title "<outcome>" --label <kind> --label <area> --project Storyhand --body-file <file>`     |
+| Create one                   | `gh issue create --title "<outcome>" --type <type> --label <area> --project Storyhand --body-file <file>`      |
 | Create a part of an epic     | the same with `--parent <number>`                                                                              |
 | Rewrite the text             | `gh issue view <number> --json body -q .body > <file>`, edit, then `gh issue edit <number> --body-file <file>` |
 | Record a dependency          | `gh issue edit <number> --add-blocked-by <number>`                                                             |
