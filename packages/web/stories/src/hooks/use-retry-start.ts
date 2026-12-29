@@ -4,18 +4,18 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { type OfferedRetry, postRetry, startStateOptions } from '../queries';
 
-export interface RetryOpening {
+export interface RetryStart {
   status: 'idle' | 'pending' | 'failed';
   error: Error | null;
   retry: (offered: OfferedRetry) => void;
 }
 
-/** The retry of a failed opening: one request in flight, after which the start is read again (STW-24, STW-78). */
-export function useRetryOpening(
+/** The retry of a start's failed setup or opening: one request in flight, after which the start is read again (STW-24, STW-78). */
+export function useRetryStart(
   ownerTag: string,
   clientKey: string,
   storyId: string,
-): RetryOpening {
+): RetryStart {
   const client = useQueryClient();
   const sentRef = useRef(false);
   const { mutate, status, error } = useMutation({

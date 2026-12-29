@@ -29,7 +29,7 @@ export class StepAdmissionRepository {
     await tx.insert(storySetting).values({ storyId, ...setting });
   }
 
-  /** The opening step of a story: the first one, which its start makes. */
+  /** The opening step of a story: the one that the story begins with. */
   async saveOpeningStep(
     tx: Tx,
     step: {

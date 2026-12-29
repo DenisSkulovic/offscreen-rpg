@@ -457,13 +457,15 @@ function stepPolicy(cap: Microusd) {
 
 /** The default execution policy; each step policy is its own mutable object (`setCap`). */
 function defaultPolicy(over: Partial<ExecutionPolicy> = {}): ExecutionPolicy {
-  const opening = over.opening ?? {
-    live: stepPolicy('4000000'),
-    scripted: stepPolicy('1000000'),
-  };
   return {
-    setup: over.setup ?? opening,
-    opening,
+    setup: over.setup ?? {
+      live: stepPolicy('3000000'),
+      scripted: stepPolicy('900000'),
+    },
+    opening: over.opening ?? {
+      live: stepPolicy('4000000'),
+      scripted: stepPolicy('1000000'),
+    },
     continuation: over.continuation ?? {
       live: stepPolicy('2000000'),
       scripted: stepPolicy('500000'),

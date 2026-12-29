@@ -198,6 +198,9 @@ describe('the setup', () => {
       (await h.play.readStart(owner, input.clientKey)).state,
       'being_set_up',
     );
+    const lastOperation = async () =>
+      await h.operationOf(h.started.at(-1) ?? '');
+    assert.equal((await lastOperation())?.cap, h.policy.setup.scripted.cap);
 
     await h.runAttempt(
       openingAttempt(),
@@ -216,6 +219,7 @@ describe('the setup', () => {
       maximum: h.policy.opening.scripted.cap,
     });
     assert.ok(!isRefusal(begun));
+    assert.equal((await lastOperation())?.cap, h.policy.opening.scripted.cap);
     assert.deepEqual(await h.play.start(owner, input), {
       storyId,
       stepId: started.stepId,

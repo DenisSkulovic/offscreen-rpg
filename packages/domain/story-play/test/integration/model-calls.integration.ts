@@ -73,7 +73,8 @@ describe('the guarded model call', () => {
     assert.deepEqual(storyteller.sends, [1, 1]);
     const found = await operation(h, attemptId);
     assert.equal(found.state, 'delivered');
-    assert.equal(found.cap, h.policy.opening.scripted.cap);
+    // The start admitted it, at the setup's cap.
+    assert.equal(found.cap, h.policy.setup.scripted.cap);
     assert.ok(
       BigInt(found.charged) > 0n && BigInt(found.charged) <= BigInt(found.cap),
     );

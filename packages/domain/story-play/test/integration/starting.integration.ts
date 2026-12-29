@@ -11,6 +11,7 @@ import {
   type Harness,
   type Participant,
 } from '../fixtures/harness.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 import { snapshot } from '../fixtures/stored-data.js';
 import {
   isRefusal,
@@ -193,6 +194,22 @@ describe('starting a story', () => {
       h.setCap('setup', 'live', cap);
     }
     assert.equal(h.started.length, attempts);
+  });
+
+  it('SP-16 SP-358 the start of a story begun without a setup, sent again, gives its opening step', async () => {
+    const owner = await h.participant();
+    const input = promptStart(h, 'A road with no end.');
+    const first = admitted(await startWithOpening(h, owner, input));
+    const attempts = h.started.length;
+    const again = admitted(await h.play.start(owner, input));
+    assert.deepEqual(again, { ...first, replayed: true });
+    assert.equal(h.started.length, attempts);
+    assert.deepEqual(
+      await h.rows('select id, kind from story_step where story_id = $1', [
+        first.storyId,
+      ]),
+      [{ id: first.stepId, kind: 'opening' }],
+    );
   });
 
   it('SP-16 the same key with another prompt or another mode is start_conflict and changes nothing', async () => {

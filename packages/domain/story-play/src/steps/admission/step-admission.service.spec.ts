@@ -104,11 +104,14 @@ async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
 }
 
 it('SP-31 SP-32 the operation of each kind of step is capped by the policy, whatever larger maximum is echoed', async () => {
-  const steps = (['setup', 'continuation'] as const).flatMap((kind) =>
-    (['scripted', 'live'] as const).map((mode) => ({ kind, mode })),
+  const steps = (['setup', 'opening', 'continuation'] as const).flatMap(
+    (kind) => (['scripted', 'live'] as const).map((mode) => ({ kind, mode })),
   );
-  const { scripted } = routes;
-  assert.ok(scripted);
+  assert.ok(routes.scripted);
+  const scripted = {
+    ...routes.scripted,
+    capMicrousd: { setup: '900', opening: '700', continuation: '500' },
+  };
   const live = {
     ...scripted,
     providerId: 'openrouter',
@@ -131,6 +134,7 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
       records: {
         saveSetting: () => Promise.resolve(),
         saveSetupStep: () => Promise.resolve(),
+        saveOpeningStep: () => Promise.resolve(),
         findChoice: () => Promise.resolve(undefined),
         findLatestPassage: () =>
           Promise.resolve({ number: 3, options: [{}, {}] }),
@@ -143,6 +147,11 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
           storyId: STORY,
           mode,
           inspect: false,
+          maximum,
+        });
+      } else if (kind === 'opening') {
+        await steps.openAfterSetup(funding, actor, {
+          storyId: STORY,
           maximum,
         });
       } else {

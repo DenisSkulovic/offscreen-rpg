@@ -51,7 +51,8 @@ describe('SP-202 route allocation', () => {
         source: 'llm',
         provider: 'scripted',
         item: 'e2e/scripted',
-        cap_microusd: h.policy.opening.scripted.cap,
+        // The start admitted it, at the setup's cap.
+        cap_microusd: h.policy.setup.scripted.cap,
       },
     ]);
   });

@@ -34,12 +34,15 @@ import {
 import { modeSchema } from '../../schemas/shapes.schema.js';
 import type { StartOffer } from '../../schemas/responses.schema.js';
 
-/** The story a start makes, as the participant asked for it. */
-export interface Opening extends StorySetting {
+/** The story that a command opens a step for. */
+export interface StepRequest {
   readonly storyId: string;
   /** The most the participant agreed to spend on the step. */
   readonly maximum: string;
 }
+
+/** The first setup of the story that a start makes, as the participant asked for it. */
+export interface FirstSetup extends StorySetting, StepRequest {}
 
 /** The step a command led to; it has a new attempt only when this call opened it. */
 export interface AdmittedStep {
@@ -95,7 +98,7 @@ export class StepAdmissionService {
   async openFirst(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, mode, inspect, maximum }: Opening,
+    { storyId, mode, inspect, maximum }: FirstSetup,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
     const { tx } = funding;
     const kind = 'setup';
@@ -122,7 +125,7 @@ export class StepAdmissionService {
   async openSetup(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, maximum }: Pick<Opening, 'storyId' | 'maximum'>,
+    { storyId, maximum }: StepRequest,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
     const { tx } = funding;
     const kind = 'setup';
@@ -150,7 +153,7 @@ export class StepAdmissionService {
   async openAfterSetup(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, maximum }: Pick<Opening, 'storyId' | 'maximum'>,
+    { storyId, maximum }: StepRequest,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
     const { tx } = funding;
     const kind = 'opening';

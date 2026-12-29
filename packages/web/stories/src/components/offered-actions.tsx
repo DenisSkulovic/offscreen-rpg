@@ -10,7 +10,7 @@ import {
 } from '@offscreen/design-system';
 import type { StartState, StepState } from '@offscreen/story-play/schemas';
 import { NEW_STORY_HREF, storyHref } from '../address';
-import { useRetryOpening } from '../hooks/use-retry-opening';
+import { useRetryStart } from '../hooks/use-retry-start';
 import { useStoredStart } from '../hooks/use-stored-start';
 import type { OfferedRetry } from '../queries';
 import { retryProblem } from '../refusals';
@@ -117,11 +117,7 @@ function RetryButton({
   offered: OfferedRetry | undefined;
   step: 'setup' | 'opening';
 }) {
-  const { status, error, retry } = useRetryOpening(
-    ownerTag,
-    clientKey,
-    storyId,
-  );
+  const { status, error, retry } = useRetryStart(ownerTag, clientKey, storyId);
   if (!offered) {
     return null;
   }
@@ -129,7 +125,7 @@ function RetryButton({
     <ActionButton
       status={status}
       pendingLabel="Sending your retry."
-      failure={retryProblem(error)}
+      failure={retryProblem(error, step)}
       onClick={() => {
         retry(offered);
       }}
