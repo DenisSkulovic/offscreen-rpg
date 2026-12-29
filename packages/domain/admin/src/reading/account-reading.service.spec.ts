@@ -366,14 +366,12 @@ const figures = {
   meters: meters(1),
 };
 
-test('AD-10 AD-11 the usage read gives each mode its own limits and provisional money, and both freezes', async () => {
+test('AD-10 AD-11 the usage read gives each mode its own limits and provisional money', async () => {
   const stack = setup({ ledger: figures });
   const result = await stack.reading.readUsage(stack.caller, 'player');
   assert.ok(result.ok && result.value.status === 'account');
   const { value } = result;
   assert.equal(value.accountId, ID);
-  assert.equal(value.accountFreeze?.version, '4');
-  assert.equal(value.platformFreeze?.version, '2');
   assert.equal(value.observedAt, '2026-12-08T10:00:00.000Z');
   assert.deepEqual(value.modes.scripted.limits, []);
   assert.deepEqual(
@@ -394,9 +392,46 @@ test('AD-10 AD-11 the usage read gives each mode its own limits and provisional 
   assert.equal(stack.audit[0]?.[0]?.action, 'account.usage.read');
 });
 
-test('AD-40 a user with no Usage account is missingAccount, with the platform’s freeze', async () => {
+test('AD-73 the freeze read gives the account and both freezes, under the usage grant and record, and reads no figure', async () => {
+  const stack = setup({ ledger: figures });
+  const result = await stack.reading.readFreeze(stack.caller, 'player');
+  assert.ok(result.ok && result.value.status === 'account');
+  const { value } = result;
+  assert.equal(value.accountId, ID);
+  assert.equal(value.accountFreeze?.version, '4');
+  assert.equal(value.platformFreeze?.version, '2');
+  assert.equal(value.observedAt, '2026-12-08T10:00:00.000Z');
+  assert.deepEqual(
+    stack.events.filter((event) => event !== 'authn'),
+    ['grant-check', 'grant-check', 'audit', 'session'],
+  );
+  assert.equal(stack.audit[0]?.[0]?.action, 'account.usage.read');
+  assert.equal(stack.audit[0][0].subjectUserId, 'player');
+  assert.ok(
+    !stack.usage.statements.some((s) =>
+      /usage_(limit|meter|operation|allocation|attempt)/.test(s.text),
+    ),
+  );
+});
+
+test('AD-73 AD-9 AD-29 the freeze read releases nothing without the grant', async () => {
+  const none = setup({ grants: [enter], ledger: figures });
+  assert.equal(
+    code(await none.reading.readFreeze(none.caller, 'player')),
+    'not_available',
+  );
+  const expired = setup({ ledger: { ...figures, grantCurrent: [false] } });
+  assert.equal(
+    code(await expired.reading.readFreeze(expired.caller, 'player')),
+    'not_available',
+  );
+});
+
+test('AD-40 AD-73 a user with no Usage account is missingAccount, with the platform’s freeze from the freeze read', async () => {
   const stack = setup({ ledger: { platformFreeze: 2 } });
-  const result = await stack.reading.readUsage(stack.caller, 'player');
+  const usage = await stack.reading.readUsage(stack.caller, 'player');
+  assert.ok(usage.ok && usage.value.status === 'missingAccount');
+  const result = await stack.reading.readFreeze(stack.caller, 'player');
   assert.ok(result.ok && result.value.status === 'missingAccount');
   assert.equal(result.value.platformFreeze?.version, '2');
   const page = await stack.reading.readSpending(stack.caller, 'player', {

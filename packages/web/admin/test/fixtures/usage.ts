@@ -57,26 +57,44 @@ export interface UsageShape {
   scripted?: string | null;
   live?: string | null;
   accountId?: string;
-  accountFreeze?: ReturnType<typeof change> | null;
-  platformFreeze?: ReturnType<typeof change> | null;
 }
 
 export const usage = ({
   scripted = '3',
   live = '7',
   accountId = ACCOUNT_ID,
-  accountFreeze = null,
-  platformFreeze = null,
 }: UsageShape = {}) => ({
   status: 'account' as const,
   accountId,
-  accountFreeze,
-  platformFreeze,
   observedAt: OBSERVED,
   modes: { scripted: modeUsage(scripted), live: modeUsage(live) },
 });
 
 export const missingAccount = () => ({
+  status: 'missingAccount' as const,
+  observedAt: OBSERVED,
+});
+
+export interface FreezeShape {
+  accountId?: string;
+  accountFreeze?: ReturnType<typeof change> | null;
+  platformFreeze?: ReturnType<typeof change> | null;
+}
+
+/** The answer of the read of one account's freeze. */
+export const freezeRead = ({
+  accountId = ACCOUNT_ID,
+  accountFreeze = null,
+  platformFreeze = null,
+}: FreezeShape = {}) => ({
+  status: 'account' as const,
+  accountId,
+  accountFreeze,
+  platformFreeze,
+  observedAt: OBSERVED,
+});
+
+export const missingFreeze = () => ({
   status: 'missingAccount' as const,
   platformFreeze: null,
   observedAt: OBSERVED,

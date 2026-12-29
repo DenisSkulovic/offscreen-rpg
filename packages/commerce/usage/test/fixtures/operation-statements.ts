@@ -171,3 +171,33 @@ export function makeClosing(
     ...METER_WRITES,
   ];
 }
+
+const READ_LIMIT = {
+  accountId: ACCOUNT,
+  scope: { source: null, provider: null, item: null },
+  version: 1,
+  periodStart: null,
+  periodEnd: null,
+  heldMicrousd: 0n,
+  remainingMicrousd: 1000n,
+};
+
+/** The limits an account read reports from `makeLimitReads`. */
+export const READ_LIMITS = [
+  {
+    ...READ_LIMIT,
+    window: 'lifetime',
+    durationMinutes: null,
+    limitMicrousd: 5000n,
+    countedMicrousd: 4000n,
+    settledMicrousd: 4000n,
+  },
+  {
+    ...READ_LIMIT,
+    window: 'elapsed',
+    durationMinutes: 60,
+    limitMicrousd: 1000n,
+    countedMicrousd: 0n,
+    settledMicrousd: 0n,
+  },
+];

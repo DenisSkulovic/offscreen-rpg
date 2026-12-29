@@ -137,7 +137,7 @@ export class SpendingControlService {
     }
     const account = await inStep(
       'account-lookup',
-      this.usage.readAccountUsage(targetUserId, 'live'),
+      this.usage.readAccountFreeze(targetUserId),
     );
     return account.kind === 'account' && account.accountId === accountId;
   }

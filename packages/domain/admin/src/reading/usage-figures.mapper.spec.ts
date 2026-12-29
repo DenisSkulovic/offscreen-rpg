@@ -3,6 +3,7 @@ import { test } from 'vitest';
 import { ID } from '../../test/fixtures/operator.js';
 import {
   toAccountPage,
+  toAccountFreeze,
   toBothModes,
   toFreeze,
   toModeFigures,
@@ -167,20 +168,31 @@ test('AD-10 AD-40 both modes stay apart, and either one missing is missingAccoun
   const scripted = toModeFigures({ ...usage, limits: [] }, page(1));
   const live = toModeFigures(usage, page(2));
   assert.ok(scripted && live);
-  const both = toBothModes(scripted, live, state, AT);
+  const both = toBothModes(scripted, live, AT);
   assert.deepEqual(both, {
+    status: 'account',
+    accountId: ID,
+    observedAt: AT,
+    modes: { scripted: scripted.mode, live: live.mode },
+  });
+  const missing = { status: 'missingAccount', observedAt: AT };
+  assert.deepEqual(toBothModes(undefined, live, AT), missing);
+  assert.deepEqual(toBothModes(scripted, undefined, AT), missing);
+});
+
+test('AD-73 an account’s freeze answer holds both freezes in the wire’s shape, or says the account is missing', () => {
+  const own = { kind: 'account' as const, accountId: ID, freeze: state };
+  assert.deepEqual(toAccountFreeze(own, state, AT), {
     status: 'account',
     accountId: ID,
     accountFreeze: wired,
     platformFreeze: wired,
     observedAt: AT,
-    modes: { scripted: scripted.mode, live: live.mode },
   });
-  const missing = {
+  const missing = { kind: 'account_missing' as const };
+  assert.deepEqual(toAccountFreeze(missing, undefined, AT), {
     status: 'missingAccount',
-    platformFreeze: wired,
+    platformFreeze: null,
     observedAt: AT,
-  };
-  assert.deepEqual(toBothModes(undefined, live, state, AT), missing);
-  assert.deepEqual(toBothModes(scripted, undefined, state, AT), missing);
+  });
 });
