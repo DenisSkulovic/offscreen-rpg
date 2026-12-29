@@ -45,7 +45,7 @@ test('the text names the run, the commit and each failed job, and which the pull
       '[Code checks](https://github.com/o/r/actions/runs/1) is red on `main` at abc123.',
       '',
       '- **Unit tests**',
-      '- **Integration tests (Web server)**: the pull request had not run it, so one of its inputs is probably not declared.',
+      '- **Integration tests (Web server)**: the pull request had not run it. Either one of its inputs is not declared, or a test failed by chance: read its log.',
     ].join('\n'),
   );
 });
