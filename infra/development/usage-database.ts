@@ -1,5 +1,5 @@
-// The migrator's database and Usage's administration services, for the provisioning scripts. Both
-// come from the built packages, as the applications use them.
+// The migrator's database, Usage's administration services and the sign-in package's users, for the
+// provisioning scripts. All come from the built packages, as the applications use them.
 import process from 'node:process';
 import type {
   OperatorDatabase,
@@ -10,12 +10,15 @@ import type {
 export async function openUsage(): Promise<{
   usage: UsageAdministration;
   db: OperatorDatabase;
+  users: { findUserIdByEmail: (email: string) => Promise<string | undefined> };
   close: () => Promise<void>;
 }> {
   const { createDatabase, readDatabaseConfig } =
     await import('../../packages/foundation/db/dist/src/index.js');
   const { createAdministrationServices } =
     await import('../../packages/commerce/usage/dist/src/public/administration.index.js');
+  const { createUserDirectory } =
+    await import('../../packages/platform/authn/dist/src/index.js');
   const database = createDatabase(
     readDatabaseConfig({ ...process.env, DB_POOL_MAX: '1' }),
     () => undefined,
@@ -23,6 +26,7 @@ export async function openUsage(): Promise<{
   return {
     usage: createAdministrationServices(),
     db: database.db,
+    users: createUserDirectory(database.db),
     close: () => database.close(),
   };
 }

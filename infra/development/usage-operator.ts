@@ -193,6 +193,18 @@ export function parseUsd(text: string): bigint {
   return BigInt(whole) * USD + BigInt(decimals.padEnd(6, '0'));
 }
 
+/** The id of the signed-up user of an e-mail address, as the sign-in package tells it (AN-36). */
+export async function signedUpUserId(
+  users: { findUserIdByEmail: (email: string) => Promise<string | undefined> },
+  email: string,
+): Promise<string> {
+  const userId = await users.findUserIdByEmail(email);
+  if (userId === undefined) {
+    throw new Error('no signed-up user has that email; sign up first');
+  }
+  return userId;
+}
+
 /**
  * The version of the account's live allowance, or null without one. A retired allowance keeps its
  * version, which Usage's account read does not list.
