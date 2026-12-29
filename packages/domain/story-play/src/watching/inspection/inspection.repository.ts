@@ -5,6 +5,7 @@ import { modelCall } from '@offscreen/model-execution/db';
 import {
   storyAttempt,
   storyPassage,
+  storySetup,
   storyStep,
 } from '../../db/tables/progression.table.js';
 import { agentToolCall } from '@offscreen/agents/db';
@@ -80,7 +81,8 @@ export class InspectionRepository {
         asc(storyWorkspaceRevision.revision),
       );
     const passages = await this.listPublications(storyId);
-    return { steps, attempts, calls, tools, revisions, passages };
+    const setups = await this.listSetups(storyId);
+    return { steps, attempts, calls, tools, revisions, passages, setups };
   }
 
   /** The model calls of the attempts, through each attempt's operation. */
@@ -98,6 +100,16 @@ export class InspectionRepository {
       )
       .where(inArray(storyAttempt.id, attemptIds))
       .orderBy(asc(modelCall.ordinal));
+  }
+
+  private async listSetups(storyId: string) {
+    return await this.db
+      .select({
+        number: storySetup.number,
+        edition: storySetup.libraryEdition,
+      })
+      .from(storySetup)
+      .where(eq(storySetup.storyId, storyId));
   }
 
   private async listPublications(storyId: string) {

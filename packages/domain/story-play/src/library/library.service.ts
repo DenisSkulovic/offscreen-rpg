@@ -11,7 +11,7 @@ import {
   type Refusal,
 } from '../story/story-play.types.js';
 import type { LibraryRepository } from './library.repository.js';
-import { placeVersions } from './library.rules.js';
+import { isShown, placeVersions } from './library.rules.js';
 import type {
   LibraryDocument,
   LibraryEntry,
@@ -27,7 +27,11 @@ export class LibraryService {
   constructor(
     private readonly library: Pick<
       LibraryReadingService,
-      'listPage' | 'findEditionVersions' | 'readVersion' | 'readText'
+      | 'listPage'
+      | 'listVersions'
+      | 'findEditionVersions'
+      | 'readVersion'
+      | 'readText'
     >,
     private readonly records: Pick<LibraryRepository, keyof LibraryRepository>,
     private readonly access: Pick<
@@ -58,7 +62,10 @@ export class LibraryService {
   ): Promise<LibraryDocument | Refusal> {
     return await this.access.inTransaction(async (tx) => {
       const library = await this.findPassageLibrary(tx, actor, at);
-      if (library === undefined) {
+      if (
+        library === undefined ||
+        !(await this.isStillThere(tx, library, at.documentId))
+      ) {
         return NOT_FOUND;
       }
       const read = await this.library.readVersion(
@@ -80,17 +87,26 @@ export class LibraryService {
       if (library === undefined) {
         return NOT_FOUND;
       }
-      const versions = await this.library.findEditionVersions(
-        tx,
-        library.ref,
-        at.documentId,
-      );
+      const { ref, setupEdition } = library;
+      const versions = (
+        await this.library.findEditionVersions(tx, ref, at.documentId)
+      )?.filter((version) => isShown(version, setupEdition));
       if (versions === undefined || versions.length === 0) {
         return NOT_FOUND;
       }
       const passages = await this.records.listPassageEditions(tx, at.storyId);
-      return placeVersions(versions, passages);
+      return placeVersions(versions, passages, setupEdition);
     });
+  }
+
+  /** The Library edition as of a passage; none where it, or at 0 a current setup, is not there. */
+  async readEdition(
+    storyId: string,
+    passage: number,
+  ): Promise<number | undefined> {
+    return await this.access.inTransaction((tx) =>
+      this.findEdition(tx, storyId, passage),
+    );
   }
 
   /** SP-53: every document at hand for the passage, with its text at that passage's Library edition. */
@@ -157,7 +173,35 @@ export class LibraryService {
     return {
       ref: { collectionId: libraryId, edition: row.libraryEdition ?? 0 },
       atHand: pathsSchema.parse(row.atHand),
+      setupEdition:
+        passage === 0
+          ? (row.libraryEdition ?? 0)
+          : await this.findEdition(tx, storyId, 0),
     };
+  }
+
+  private async findEdition(
+    tx: Tx,
+    storyId: string,
+    passage: number,
+  ): Promise<number | undefined> {
+    const row = await this.records.findPassage(tx, storyId, passage);
+    return row === undefined ? undefined : (row.libraryEdition ?? 0);
+  }
+
+  /** SP-372: whether a document is of the current setup or later; a replacement ends all before it. */
+  private async isStillThere(
+    tx: Tx,
+    { ref, setupEdition }: PassageLibrary,
+    documentId: string,
+  ): Promise<boolean> {
+    if (setupEdition === undefined) {
+      return true;
+    }
+    const newest = await this.library.listVersions(tx, ref, documentId, {
+      limit: 1,
+    });
+    return newest?.versions.some((v) => isShown(v, setupEdition)) ?? false;
   }
 
   private async listPage(

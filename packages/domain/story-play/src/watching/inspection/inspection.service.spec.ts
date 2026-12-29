@@ -353,6 +353,7 @@ const rest: Extra = [
     statement: 'from "story_passage" where "story_passage"."story_id" = $1',
     values: [STORY],
   },
+  { statement: 'from "story_setup"', values: [STORY] },
 ];
 
 const settledAt = (costUsd: string) => ({ state: 'settled', costUsd }) as const;
@@ -479,6 +480,7 @@ it('SP-140 SP-145 a published attempt shows its call, tool call and files, and a
       values: [STORY],
       answer: [{ number: 1, library_edition: 5 }],
     },
+    { statement: 'from "story_setup"', values: [STORY], answer: [] },
     { statement: 'FROM stored_text', values: [STORY], answer: [] },
   ]);
   assert.ok(!('refused' in steps));

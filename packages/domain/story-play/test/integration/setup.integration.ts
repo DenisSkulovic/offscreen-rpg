@@ -294,18 +294,11 @@ describe('the setup', () => {
     await setupStep(saved.storyId, 2);
     assert.deepEqual(await saved.retry(), { ...first, replayed: true });
   });
-  it.todo('SP-371 passage 0 stands for the current setup');
-  it.todo(
-    'SP-372 only the newest version by the current setup is given, with passage 0',
-  );
   it.todo(
     'SP-373 the story view tells the state of the setup, an open decision and each possible command',
   );
   it.todo(
     'SP-374 a setup, an opening and a continuation each have their cap and work limits',
-  );
-  it.todo(
-    'SP-375 the inspection of a setup shows what it published, also when it was replaced',
   );
   it.todo(
     'SP-378 a start and the list tell a setup being written, ready and failed apart',
@@ -484,5 +477,164 @@ describe('writing a setup', () => {
     assert.match(refused, /publish: .*128/);
     assert.match(refused, /atHand\.0: there will be no document/);
     assert.deepEqual(await setups(storyId), [{ number: 1, at_hand: [] }]);
+  });
+});
+
+/** The story as its first passage will find it: the step just admitted is the opening. */
+async function turnIntoOpening(attemptId: string): Promise<void> {
+  await h.exec(
+    `update story_step set kind = 'opening', setup_number = null
+     where id = (select step_id from story_attempt where id = $1)`,
+    [attemptId],
+  );
+}
+
+/** A story whose setup 1 holds these documents. */
+async function firstSetup(documents: Readonly<Record<string, string>>) {
+  const { owner, storyId, attemptId } = await setupToWrite();
+  await h.runAttempt(attemptId, h.storyteller(settingUp(documents)));
+  return { owner, storyId };
+}
+
+/** The setup that takes the place of the current one, keeping its first document at hand. */
+async function replaceSetup(
+  owner: Participant,
+  storyId: string,
+  documents: Readonly<Record<string, string>>,
+): Promise<void> {
+  await h.runAttempt(
+    await anotherSetup(owner, storyId),
+    h.storyteller(settingUp(documents, Object.keys(documents).slice(0, 1))),
+  );
+}
+
+/** The documents of the story's Library as of a passage. */
+async function entries(owner: Participant, storyId: string, passage: number) {
+  const listed = await h.play.readLibrary(owner, { storyId, passage });
+  assert.ok(!isRefusal(listed), JSON.stringify(listed));
+  return listed.items;
+}
+
+function entryAt<T extends { readonly path: string }>(
+  items: readonly T[],
+  path: string,
+): T {
+  const found = items.find((item) => item.path === path);
+  assert.ok(found, path);
+  return found;
+}
+
+/** Writes the first passage after the setup, with whatever the Storyteller does before it. */
+async function writeOpening(owner: Participant, storyId: string) {
+  const attemptId = await anotherSetup(owner, storyId);
+  await turnIntoOpening(attemptId);
+  const storyteller = h.storyteller([
+    tools(call('library_list', {})),
+    tools(call('library_history', { path: 'keeper.md' })),
+    tools(
+      call('submit', {
+        passage: { text: 'The lamp is lit.' },
+        title: 'The lamp',
+        options: [{ label: 'Climb' }, { label: 'Wait' }],
+        publish: [],
+        remove: [],
+        atHand: [],
+      }),
+    ),
+  ]);
+  const end = await h.runAttempt(attemptId, storyteller);
+  assert.deepEqual(end, { state: 'published', passage: 1 });
+  return storyteller.requests;
+}
+
+describe('passage 0', () => {
+  const earlier = { 'keeper.md': 'Ada.', 'lamp.md': 'A lamp.' };
+  const later = { 'keeper.md': 'Bram.' };
+  const nothing = { refused: 'not_found' };
+
+  it('SP-371 SP-372 the opening after a setup is given its Library and documents at hand, and passage 0 reads them', async () => {
+    const { owner, storyId } = await firstSetup(earlier);
+    await replaceSetup(owner, storyId, later);
+
+    const listed = await entries(owner, storyId, 0);
+    assert.deepEqual(
+      listed.map(({ path, atHand }) => [path, atHand]),
+      [['keeper.md', true]],
+    );
+    const requests = await writeOpening(owner, storyId);
+
+    const told = requests[0]?.messages[0]?.content ?? '';
+    assert.match(told, /chosen with the setup/);
+    assert.match(told, /Bram\./);
+    const found = requests[1]?.messages.at(-1)?.content ?? '';
+    assert.match(found, /keeper\.md/);
+    assert.doesNotMatch(found, /lamp\.md/);
+    // SP-372: the first setup had a document at this path too.
+    const history = requests[2]?.messages.at(-1)?.content ?? '';
+    assert.equal(history.match(/"version"/g)?.length, 1, history);
+  });
+
+  it('SP-372 of the setups only the newest version is read, also when an earlier one is named', async () => {
+    const { owner, storyId } = await firstSetup(earlier);
+    const before = await entries(owner, storyId, 0);
+    await replaceSetup(owner, storyId, later);
+    const was = entryAt(before, 'keeper.md');
+    const gone = entryAt(before, 'lamp.md');
+    await writeOpening(owner, storyId);
+
+    for (const passage of [0, 1]) {
+      const keeper = entryAt(
+        await entries(owner, storyId, passage),
+        'keeper.md',
+      );
+      const { documentId } = keeper;
+      assert.deepEqual(
+        await h.play.readLibraryHistory(owner, {
+          storyId,
+          passage,
+          documentId,
+        }),
+        [{ versionId: keeper.versionId, passage: 0 }],
+      );
+      const at = { storyId, passage, documentId: gone.documentId };
+      for (const answer of [
+        await h.play.readLibraryDocument(owner, {
+          ...at,
+          documentId: was.documentId,
+          versionId: was.versionId,
+        }),
+        await h.play.readLibraryDocument(owner, at),
+        await h.play.readLibraryDocument(owner, {
+          ...at,
+          versionId: gone.versionId,
+        }),
+        await h.play.readLibraryHistory(owner, at),
+      ]) {
+        assert.deepEqual(answer, nothing);
+      }
+    }
+  });
+
+  it('SP-375 the inspection of each setup shows what it published, also after it was replaced', async () => {
+    const { owner, storyId } = await firstSetup(earlier);
+    await replaceSetup(owner, storyId, later);
+    await h.exec(
+      'update story_setting set inspect = true where story_id = $1',
+      [storyId],
+    );
+    const inspection = h.inspection(owner);
+    assert.ok(inspection);
+
+    const steps = await inspection.listSteps(owner, storyId);
+
+    assert.ok(!isRefusal(steps));
+    const shown = steps.map(({ attempts }) =>
+      (attempts[0]?.published ?? []).map(({ path }) => path),
+    );
+    assert.deepEqual(shown, [Object.keys(earlier), Object.keys(later)]);
+    const [first, second] = steps.map(
+      ({ attempts }) => attempts[0]?.published[0]?.version ?? 0,
+    );
+    assert.ok(first !== undefined && second !== undefined && first < second);
   });
 });

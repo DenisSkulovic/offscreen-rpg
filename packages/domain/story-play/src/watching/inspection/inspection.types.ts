@@ -22,6 +22,10 @@ export interface Records {
     readonly number: number;
     readonly edition: number | null;
   }[];
+  readonly setups: readonly {
+    readonly number: number;
+    readonly edition: number;
+  }[];
   readonly mode: string;
   readonly expenses: ReadonlyMap<string, bigint | string | number>;
 }

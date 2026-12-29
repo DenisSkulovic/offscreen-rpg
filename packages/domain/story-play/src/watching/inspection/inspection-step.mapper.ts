@@ -79,19 +79,28 @@ function toConfiguration(
   };
 }
 
+/** The Library edition of what the step published: its passage, or its setup (SP-375). */
+function findPublishedEdition(
+  step: Records['steps'][number],
+  { passages, setups }: Records,
+): number | undefined {
+  if (step.kind === 'setup') {
+    return setups.find((setup) => setup.number === step.setupNumber)?.edition;
+  }
+  const passage = passages.find((p) => p.number === step.publishedPassage);
+  return passage?.edition ?? undefined;
+}
+
 function toAttempts(
   step: Records['steps'][number],
   records: Records,
   texts: Texts,
 ): InspectionStep['attempts'] {
-  const edition = new Map(records.passages.map((p) => [p.number, p.edition]));
+  const edition = findPublishedEdition(step, records);
   return records.attempts
     .filter((attempt) => attempt.stepId === step.id)
     .map((attempt) => {
-      const version =
-        attempt.state === 'published' && step.publishedPassage !== null
-          ? edition.get(step.publishedPassage)
-          : undefined;
+      const version = attempt.state === 'published' ? edition : undefined;
       const proposal = proposalPaths.safeParse(attempt.proposal);
       return {
         attemptId: attempt.id,
@@ -117,7 +126,7 @@ function toAttempts(
           .filter((t) => t.turnId === attempt.id)
           .map((t) => ({ name: t.tool, state: toolState(t.state) })),
         published:
-          proposal.success && version !== undefined && version !== null
+          proposal.success && version !== undefined
             ? proposal.data.publish.map((p) => ({ path: p.path, version }))
             : [],
         expense: String(records.expenses.get(attempt.id)),

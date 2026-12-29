@@ -36,41 +36,37 @@ function toPublishChange(
   };
 }
 
+const toRemoval = ({ documentId, versionId }: LiveDocument) => ({
+  kind: 'remove',
+  documentId,
+  expectedVersionId: versionId,
+});
+
 /** The edition changes these changes make against the live documents. */
 export function toEditionChanges(
-  { publish, remove }: LibraryChanges,
-  live: ReadonlyMap<string, LiveDocument>,
-): unknown[] {
-  const movedAway = new Set(publish.map((p) => p.from));
-  const changes = publish.map((entry) => {
-    const stays = movedAway.has(entry.path) ? undefined : live.get(entry.path);
-    const kept = entry.from === undefined ? stays : live.get(entry.from);
-    return toPublishChange(entry, kept);
-  });
-  for (const path of remove) {
-    const existing = live.get(path);
-    if (existing !== undefined) {
-      changes.push({
-        kind: 'remove',
-        documentId: existing.documentId,
-        expectedVersionId: existing.versionId,
-      });
-    }
-  }
-  return changes;
-}
-
-/** LIB-52: a replacement as the changes that it makes of the documents live now. */
-export function toNamedChanges(
   changes: LibraryChanges | LibraryReplacement,
   live: ReadonlyMap<string, LiveDocument>,
-): LibraryChanges {
-  if (!('replaceWith' in changes)) {
-    return changes;
+): unknown[] {
+  if ('replaceWith' in changes) {
+    // LIB-57: nothing of what is there now is revised.
+    return [
+      ...changes.replaceWith.map((entry) => toPublishChange(entry, undefined)),
+      ...[...live.values()].map(toRemoval),
+    ];
   }
-  const kept = new Set(changes.replaceWith.map(({ path }) => path));
-  return {
-    publish: changes.replaceWith,
-    remove: [...live.keys()].filter((path) => !kept.has(path)),
-  };
+  const { publish, remove } = changes;
+  const movedAway = new Set(publish.map((p) => p.from));
+  return [
+    ...publish.map((entry) => {
+      const stays = movedAway.has(entry.path)
+        ? undefined
+        : live.get(entry.path);
+      const kept = entry.from === undefined ? stays : live.get(entry.from);
+      return toPublishChange(entry, kept);
+    }),
+    ...remove.flatMap((path) => {
+      const existing = live.get(path);
+      return existing === undefined ? [] : [toRemoval(existing)];
+    }),
+  ];
 }

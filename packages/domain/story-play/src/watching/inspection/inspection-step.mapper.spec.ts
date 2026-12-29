@@ -78,6 +78,7 @@ const records = (given: Partial<Records>): Records => ({
   tools: [],
   revisions: [],
   passages: [],
+  setups: [],
   expenses: new Map(),
   ...given,
 });
@@ -209,5 +210,31 @@ it('SP-140 a step shows the profile it captured and whether it wrote with its ow
       },
       { revision: 7, profile: null, ownStorytellerPrompt: false },
     ],
+  );
+});
+
+it('SP-375 a setup step shows what it published, at the edition of its own setup', () => {
+  const proposal = { publish: [{ file: 'a.md', path: 'a.md' }] };
+  const published = { proposal, state: 'published' } as const;
+  const steps = toInspectionSteps(
+    records({
+      steps: [
+        step('one', { kind: 'setup', setupNumber: 1 }),
+        step('two', { kind: 'setup', setupNumber: 2 }),
+      ],
+      attempts: [
+        attempt('x', 'one', published),
+        attempt('y', 'two', published),
+      ],
+      setups: [
+        { number: 1, edition: 1 },
+        { number: 2, edition: 2 },
+      ],
+    }),
+    texts,
+  );
+  assert.deepEqual(
+    steps.map(({ attempts }) => attempts[0]?.published),
+    [[{ path: 'a.md', version: 1 }], [{ path: 'a.md', version: 2 }]],
   );
 });
