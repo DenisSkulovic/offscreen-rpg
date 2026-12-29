@@ -2,7 +2,7 @@ import type {
   PreAdmissionRefusal,
   StartInput,
 } from '@offscreen/story-play/schemas';
-import type { StorytellerChoice } from './storyteller-choice';
+import type { Drafts, StorytellerChoice } from './storyteller-choice';
 
 /**
  * What the tab keeps of a start it sent: the client key, the maximum sent and the participant's
@@ -26,6 +26,8 @@ export interface StartDraft {
   premise: string;
   chosen: StorytellerChoice | undefined;
   references: readonly ChosenReference[];
+  /** Storyteller prompts as edited, taken or not (STW-65). */
+  drafts: Drafts;
   scripted: boolean;
   inspect: boolean;
 }

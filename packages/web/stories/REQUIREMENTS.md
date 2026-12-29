@@ -2,7 +2,7 @@
 
 - **ID prefix:** `STW`
 - **Kind:** web package
-- **Owns:** the stories home, the list of a participant's stories, beginning a story, and the progress of a story being started, including the browser's record that keeps a start from being sent twice.
+- **Owns:** the stories home, the list of a participant's stories, beginning a story, and the progress of a story being started, including the browser's record that keeps a start from being sent twice, and the text of New Story that a tab keeps for the account that wrote it.
 - **Does not own:** what a story's settings are and their limits ([Stories](../../domain/stories/REQUIREMENTS.md)), whether a start is accepted and what its state is ([Story Play](../../domain/story-play/REQUIREMENTS.md)), reading a started story ([story-play-web](../story-play/REQUIREMENTS.md)), the session a page belongs to and the policy of reads and commands ([authn-web](../authn/REQUIREMENTS.md)), the transport ([web-http](../http/REQUIREMENTS.md)).
 
 ## Purpose
@@ -20,7 +20,7 @@ Consumers: `@offscreen/web` (the home, stories, new-story and start pages, and i
   For: [my stories](../../../docs/product/experience/stories-home.md#my-stories), [no invented rows](../../../docs/product/experience/stories-home.md#invariants).
 - **STW-P4** **One text is enough.** A story begins with a Story Prompt and nothing else, with no cost to confirm and no amount to see. Ready-made prompts, the choice of a Storyteller and collections are offers. A person can look at them first, and looking changes nothing.
   For: [beginning](../../../docs/product/experience/story-creation.md#beginning), [no amounts and no separate confirmation](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [editing for one story](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction).
-- **STW-P5** **What was written and chosen is what is sent.** Texts go out to the last character. One that is too long is not cut: the screen says so. Nothing replaces a person's own words without saying it first, and leaving an unfinished Story Prompt asks first, except with the browser's Back button. Drafts, a prompt written before signing in, and finding the texts again when a start is refused after its form is gone are not built yet.
+- **STW-P5** **What was written and chosen is what is sent.** Texts go out to the last character. One that is too long is not cut: the screen says so. Nothing replaces a person's own words without saying it first, and leaving an unfinished Story Prompt asks first, except with the browser's Back button. What was written stays in the tab for its account, through a reload, a new sign-in and a refused start. Drafts and a prompt written before signing in are not built yet.
   For: [the prompts are kept](../../../docs/product/experience/story-creation.md#invariants), [drafts](../../../docs/product/experience/story-creation.md#drafts), [typed intent survives sign-in](../../../docs/product/experience/first-contact.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-30).
 - **STW-P6** **One start, one story.** However often a person clicks, reloads or loses the connection, one start makes one story. While nobody knows whether it arrived, the same browser tab starts no other.
   For: [one start, one story](../../../docs/product/experience/story-creation.md#invariants), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-16).
@@ -28,7 +28,7 @@ Consumers: `@offscreen/web` (the home, stories, new-story and start pages, and i
   For: [starting](../../../docs/product/experience/story-creation.md#starting), [a participant is told that writing is paused or the allowance is used up](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-18, SP-39).
 - **STW-P8** **Looking costs nothing.** Opening these pages, listing stories and going through the offers never starts or continues a story and never spends anything.
   For: [opening is navigation](../../../docs/product/experience/stories-home.md#invariants).
-- **STW-P9** **Nobody continues another's text.** What was written, chosen or sent under one sign-in is neither shown nor sent under another.
+- **STW-P9** **Nobody continues another's text.** What one account wrote, chose or sent is neither shown nor sent to another.
   For: [authentication](../../../docs/system/identity-and-access.md#authentication), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story).
 - **STW-P10** **Everybody can use it.** These pages work by keyboard, with a screen reader, in a narrow window and with enlarged text, and show words in any script correctly.
   For: [accessibility of creation](../../../docs/product/experience/story-creation.md#accessibility), [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
@@ -50,6 +50,9 @@ The package exports TypeScript source through its export map; consumers import o
 | `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91                |
 | `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94 |
 | `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                      |
+| `TypedTextGuard`, for every page of a signed-in account         | component | STW-101                                                                    |
+| `forgetTypedText`, for the host's sign-out                      | function  | STW-102                                                                    |
+| `describeKeptText`, for the notice of an ended session          | function  | STW-105                                                                    |
 | `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                                     |
 
 ### Errors
@@ -106,8 +109,8 @@ Constrained by [beginning](../../../docs/product/experience/story-creation.md#be
 - **STW-11** The Story Prompt field keeps the text exactly as typed, and says when it is over the bound that [Stories](../../domain/stories/REQUIREMENTS.md) gives, in UTF-16 code units.
   When Begin is pressed with a blank or too long text, nothing is sent and the field takes the focus; it says what is wrong until the text is right. (for STW-P5, STW-P10)
 - **STW-41** Where the start is refused while its form is shown, the Story Prompt and the selection stay in it exactly as typed, because the server keeps nothing of a refused start ([SP-30](../../domain/story-play/REQUIREMENTS.md#admitting-a-step)). (for STW-P5)
-- **STW-71** If a start is refused when its form is no longer there, after a reload or after the participant left, its Story Prompt, edited storyteller prompt and selection can still be found on New Story. (not built)
-  Its record goes with the refusal, and nothing else holds them. (for STW-P5)
+- **STW-71** If a start is refused when its form is no longer there, after a reload or after the participant left, its Story Prompt, edited storyteller prompt and selection are on New Story.
+  Its record goes with the refusal; the tab's kept text (STW-99) does not. (for STW-P5)
 
 ### Looking and choosing
 
@@ -126,7 +129,7 @@ Presets, Storytellers and collections are each chosen in a window over the form.
   Without it, another Storyteller would write than the one chosen, where the server now refuses the start. (for STW-P5)
 - **STW-46** The viewed Storyteller's instructions stand in a text area named Storyteller prompt, where they can be edited freely and set back to the Storyteller's own; Select takes the text as it stands.
   The window states the text's size against its bound, and Select is disabled while the text is blank or beyond it. (for STW-P4, STW-P5)
-- **STW-65** An edit to a Storyteller's prompt is kept while New Story's form is, and the window shows it again.
+- **STW-65** An edit to a Storyteller's prompt is kept with the form's text (STW-99), and the window shows it again.
   After Restore original, Select or not, that is the Storyteller's own text.
   That Storyteller stays listed and viewable though a later read drops it.
   Without the last, Select could take another one unnoticed. (for STW-P5)
@@ -174,7 +177,27 @@ Constrained by [drafts](../../../docs/product/experience/story-creation.md#draft
 - **STW-36** With no story and a draft, Home's dominant action is Resume the draft; My stories lists drafts apart from stories. (not built) (for STW-P1, STW-P3)
 - **STW-52** Until drafts exist (STW-35), closing or reloading New Story with a Story Prompt in the field asks for confirmation, unless the story was started from it; so does following a link away, the header's included.
   The browser's Back within the application is not asked. (for STW-P5)
-- **STW-37** A Story Prompt typed before signing in is kept in that tab, and only there, until sign-in completes, then restored into the field exactly as typed and removed from the tab. (not built) (for STW-P5)
+- **STW-37** A Story Prompt typed before signing in is kept in that tab, and only there, as the tab's kept text (STW-99) without an account tag.
+  It is restored for the account that signs in next in that tab, exactly as typed. (not built) (for STW-P5)
+
+### What the tab keeps
+
+Constrained by [what a browser keeps](../../../docs/system/privacy-and-data-lifecycle.md#what-a-browser-keeps).
+
+- **STW-99** New Story's prompts, chosen Storyteller and attached collections are kept in one entry of the tab's storage, with their writer's account tag ([Authn](../../platform/authn/REQUIREMENTS.md), AN-112).
+  It is written a moment after the last change, at once when the page is hidden or the form is left.
+  A form with nothing in it keeps none. (for STW-P5)
+- **STW-100** New Story of the same account, under whichever session, shows the kept text in its fields exactly as typed. (for STW-P5)
+- **STW-101** A page of another account never shows or sends the kept text or a record of a start, and removes both. (for STW-P9)
+- **STW-102** The kept text is removed once a start with its Story Prompt is accepted, though a prompt changed since is kept.
+  A sign-out on purpose removes it, with the tab's records of starts (STW-19).
+  Without the last, the next person at the computer could find a text in the tab. (for STW-P5, STW-P9)
+- **STW-103** When the tab cannot keep the text, typing goes on, and leaving still asks (STW-52).
+  An entry that cannot be read leaves New Story empty.
+  Where only its storyteller prompts or collections cannot be read, as after a release, the Story Prompt is still shown and kept. (for STW-P5)
+- **STW-104** The kept text is sent only by a start that the participant makes, and is written to no log or report. (inspection)
+  Without it, a private text would leave the tab unasked. (for STW-P9)
+- **STW-105** When asked at the end of a session, the package says that what was written is kept in the tab for its account, and only when the tab holds it; it never gives the text itself. (for STW-P5, STW-P9)
 
 ### Starting once
 
@@ -186,8 +209,11 @@ Constrained by [starting](../../../docs/product/experience/story-creation.md#sta
 - **STW-18** The record is checked against a schema when read.
   If it cannot be read, it is kept and nothing can be started from this tab.
   The participant is told, with the way out: to allow site storage, or to open the page in a new tab. (for STW-P6)
-- **STW-19** The record belongs to the session that wrote it, and holds only the client key and the request itself: the mode, the maximum, and what the participant wrote and chose.
+- **STW-19** The record belongs to the account that wrote it, and holds only the client key and the request: the mode, the maximum, and what the participant wrote and chose.
   It is removed once the start resolves: it is refused before admission (STW-21), its response arrives, or the server's read by client key finds it. (for STW-P6, STW-P9)
+- **STW-106** After a new sign-in of the same account, the tab's unresolved start is found again: it is checked, sent again under its client key or resolved, and no other start is sent until then.
+  Another account is never shown it and never sends it.
+  Without it, a story that had begun could be started a second time. (for STW-P6, STW-P9)
 - **STW-21** A refusal that [Story Play's codes](../../domain/story-play/REQUIREMENTS.md#admitting-a-step) (SP-39) mark as made before admission shows its reason and says that nothing was started; any other failure keeps the record.
   So does `not_found` to a start sent again, which may have been admitted before the participant lost access: it is read like a lost answer (STW-20). (for STW-P6, STW-P7)
 - **STW-20** After a lost or unacknowledged answer, the screen reads that same start by its client key ([SP-18](../../domain/story-play/REQUIREMENTS.md#starting-a-story)).
@@ -251,7 +277,7 @@ Constrained by [starting](../../../docs/product/experience/story-creation.md#sta
 
 ### Public surface
 
-- **STW-39** `@offscreen/stories-web` exports at runtime exactly `HomeScreen`, `LaunchStatusScreen`, `MyStoriesScreen`, `NewStoryScreen` and `StoriesSkeleton`, and `@offscreen/stories-web/server` exactly `loadStories`.
+- **STW-39** `@offscreen/stories-web` exports at runtime exactly `HomeScreen`, `LaunchStatusScreen`, `MyStoriesScreen`, `NewStoryScreen`, `StoriesSkeleton`, `TypedTextGuard`, `describeKeptText` and `forgetTypedText`, and `@offscreen/stories-web/server` exactly `loadStories`.
   Without it, a page could build logic of its own on a part of the inside. (for STW-P12)
 
 ## Services
@@ -272,15 +298,16 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 ## Owned data
 
-| Data                                                                                        | Kept until                               | Erased by                                 | Statements               |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------- | ------------------------ |
-| The record of an unresolved start, with its Story Prompt, in the storage of the browser tab | The start resolves, or the tab is closed | This package, or the browser with the tab | STW-16 to STW-19, STW-25 |
+| Data                                                                                        | Kept until                                                                 | Erased by                                 | Statements               |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- | ------------------------ |
+| The record of an unresolved start, with its Story Prompt, in the storage of the browser tab | It resolves, another account signs in there, sign-out, or the tab closes   | This package, or the browser with the tab | STW-16 to STW-19, STW-25 |
+| New Story's text, with the account tag of its writer, in the storage of the browser tab     | It is used, another account signs in there, sign-out, or the tab is closed | This package, or the browser with the tab | STW-99 to STW-103        |
 
 ## Invariants
 
 - **STW-32** Opening, listing or browsing stories never starts or continues a story or spends anything. (inspection) (for STW-P8)
 - **STW-33** No row shows a story, draft or start that the server did not return. (inspection) (for STW-P3)
-- **STW-51** A New Story form shown for another session starts empty: nothing that the previous one typed or chose is shown or sent. (for STW-P9)
+- **STW-51** A New Story form shown for another account, or after a sign-out on purpose, starts empty: nothing that was typed or chosen before is shown or sent. (for STW-P9)
 
 ## Bounds
 
@@ -306,12 +333,12 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Authorization             | STW-19, STW-51: the API decides who may see or start a story ([SP-33](../../domain/story-play/REQUIREMENTS.md)).            |
 | Untrusted input           | STW-11, STW-18, STW-46                                                                                                      |
-| Secrets and personal data | STW-19, STW-37, STW-51                                                                                                      |
+| Secrets and personal data | STW-19, STW-37, STW-51, STW-99 to STW-106                                                                                   |
 | Concurrent calls          | STW-16, STW-24, STW-49; two tabs that each start a story make two, as two starts do.                                        |
 | Repetition and retry      | STW-16, STW-24, STW-25                                                                                                      |
 | A dependency fails        | STW-1, STW-7, STW-20, STW-34, STW-60, STW-78, STW-89 to STW-91                                                              |
 | Atomicity                 | STW-17: the record is written before the start is sent.                                                                     |
-| Retention and erasure     | STW-19 and an [open question](#for-the-tech-lead-to-find-out)                                                               |
+| Retention and erasure     | STW-19, STW-102 and an [open question](#for-the-tech-lead-to-find-out)                                                      |
 | Telemetry                 | None: the package records nothing; errors in the browser are reported by [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51). |
 | Paid or external calls    | STW-16, STW-24, STW-32; only the product's own API is called.                                                               |
 
@@ -326,7 +353,6 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 
 ### Defects to fix
 
-- **Defect:** what the participant wrote and chose is lost when a start is refused after its form is gone: when it was sent again after a reload, or when the participant left New Story before the first answer. They then read the reason, and the form is empty. The [prompts are never lost on their way](../../../docs/product/experience/story-creation.md#invariants), and Story Play relies on the browser to keep them (SP-30). Decides: the tech lead, how. Waits: STW-P5, STW-71.
 - **Defect:** while a start is unresolved, Home shows only the way to check it, and neither Continue nor My stories, although the person has [stories to go back to](../../../docs/product/experience/stories-home.md#home). The header still leads to the list. Decides: the tech lead, when. Waits: STW-P1, STW-54.
 - **Defect:** Home says Continue for an only story that is still being started or whose opening failed. The product calls the first [neither a draft nor a playable story](../../../docs/product/experience/stories-home.md#my-stories) and wants an [honest next action](../../../docs/product/experience/stories-home.md#home). Recommended: "See how it is going", and "Try the opening again" after a failure. Decides: the tech lead, when. Waits: STW-P1, STW-86.
 - **Defect:** My stories says nothing of a start whose outcome is not known, and can say "No stories yet" over it. The product counts such a start among those [being started](../../../docs/product/experience/stories-home.md#my-stories), and shows the empty state only when there is [verifiably none](../../../docs/product/experience/stories-home.md#states). Recommended: the notice of Home, above the list. Decides: the tech lead, when. Waits: STW-P2, STW-84.
@@ -344,5 +370,4 @@ No new question was found. When a start is shown as [taking longer than expected
 - **Not built yet:** drafts wait for a place to store them ([Stories](../../domain/stories/REQUIREMENTS.md), STY-33); endings, and what a story is about and where it stands, wait for Story Play, which does not report them; a prompt before signing in waits for a page that offers the field. Decides: the tech lead, when. Waits: STW-10, STW-35 to STW-38.
 - **Not built yet:** looking inside a collection before attaching it. The API already serves both reads, the documents of an edition and the text of one, and nothing else calls them. Decides: the tech lead, when. Waits: STW-50, STW-68.
 - **Needs clarification:** how does a person see that a start is [queued](../../../docs/product/experience/story-creation.md#starting)? Story Play reports a start that no Worker has taken up yet as being written (SP-18), and the screen repeats it. Decides: the tech lead, with Story Play. Waits: STW-22.
-- **Needs clarification:** what becomes of the record when the session ends before the start is resolved? It stays in the tab until that is closed, and no later session reads it, not even one of the same person. For removing it speaks the rule that leaving a session [clears its drafts](../../../.agents/rules/web-data.md#one-persons-data). Against it speaks that the record can hold the only copy of a Story Prompt when the session runs out during a start, though nobody can reach that copy today. Recommended: remove it once drafts are kept on the server. Decides: the tech lead. Waits: STW-P5, STW-19.
-- **Needs clarification:** does leaving New Story also ask first when only a storyteller prompt was edited? Today it does not, and the edit is lost. The product speaks of [drafts](../../../docs/product/experience/story-creation.md#drafts) of a Story Prompt alone. Recommended: ask in both cases. Decides: the tech lead. Waits: STW-P5, STW-52.
+- **Needs clarification:** does leaving New Story also ask first when only a storyteller prompt was edited? Today it does not. The edit is kept in the tab (STW-99), so only closing the tab loses it. The product speaks of [drafts](../../../docs/product/experience/story-creation.md#drafts) of a Story Prompt alone. Recommended: ask in both cases. Decides: the tech lead. Waits: STW-P5, STW-52.

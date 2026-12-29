@@ -7,13 +7,18 @@ import {
 } from '@tanstack/react-query';
 import { problemSchema } from '@offscreen/web-http';
 import { requestJson } from '@offscreen/web-http/server';
-import { archiveHref, readArchiveAddress } from '../address';
+import {
+  archiveHref,
+  type ArchiveSelection,
+  readArchiveAddress,
+} from '../address';
 import {
   documentOptions,
   documentsOptions,
   historyOptions,
   latestPassageOptions,
   passagesOptions,
+  setupOptions,
   type StoryArchive,
 } from '../queries';
 
@@ -64,34 +69,42 @@ export async function loadArchive(
   );
 
   if (address.kind === 'latest') {
-    const latest = await client
+    const passage = await client
       .query(latestPassageOptions(archive))
       .catch(() => undefined);
-    const newest = latest?.items[0];
-    if (newest) {
+    if (typeof passage === 'number') {
       return {
         kind: 'redirect',
-        href: archiveHref(input.storyId, { passage: newest.number }),
+        href: archiveHref(input.storyId, { passage }),
       };
     }
   }
   if (address.kind === 'passage') {
-    const { passage, open } = address;
-    const ignoreFailure = () => undefined;
-    await Promise.all([
-      client.infiniteQuery(passagesOptions(archive)).catch(ignoreFailure),
-      client
-        .infiniteQuery(documentsOptions(archive, passage))
-        .catch(ignoreFailure),
-      open &&
-        client
-          .query(documentOptions(archive, passage, open))
-          .catch(ignoreFailure),
-      open &&
-        client
-          .query(historyOptions(archive, passage, open.documentId))
-          .catch(ignoreFailure),
-    ]);
+    await readSelection(client, archive, address);
   }
   return { kind: 'render', state: dehydrate(client) };
+}
+
+/** What the address of a passage names, and whether there is a setup to offer beside it. */
+async function readSelection(
+  client: QueryClient,
+  archive: StoryArchive,
+  { passage, open }: ArchiveSelection,
+) {
+  const ignoreFailure = () => undefined;
+  await Promise.all([
+    client.infiniteQuery(passagesOptions(archive)).catch(ignoreFailure),
+    passage !== 0 && client.query(setupOptions(archive)).catch(ignoreFailure),
+    client
+      .infiniteQuery(documentsOptions(archive, passage))
+      .catch(ignoreFailure),
+    open &&
+      client
+        .query(documentOptions(archive, passage, open))
+        .catch(ignoreFailure),
+    open &&
+      client
+        .query(historyOptions(archive, passage, open.documentId))
+        .catch(ignoreFailure),
+  ]);
 }

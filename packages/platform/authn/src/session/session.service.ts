@@ -3,6 +3,7 @@ import { APIError } from 'better-auth/api';
 
 import type { CurrentUser } from '../schemas/current-user.schema.js';
 import { currentUserSchema } from '../schemas/current-user.schema.js';
+import { deriveAccountTag } from './account-tag.rules.js';
 import { toFailureCode } from './failure-code.rules.js';
 import {
   checkOwnerTag,
@@ -102,6 +103,7 @@ export class SessionService {
         userId: user.id,
         sessionId: session.id,
       }),
+      accountTag: deriveAccountTag(this.auth().accountTagKey, user.id),
     });
   }
 

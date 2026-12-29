@@ -18,6 +18,7 @@ export interface FoundSession {
 /** What the session service uses of the Better Auth instance. */
 export interface SessionSource {
   readonly ownerTagKey: Buffer;
+  readonly accountTagKey: Buffer;
   readonly api: {
     readonly getSession: (input: {
       readonly headers: Headers;

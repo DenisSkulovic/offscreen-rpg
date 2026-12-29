@@ -382,6 +382,8 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
   Without it, nobody could say whose Customer it is or which request was sent. (for BIL-P1, BIL-P3)
 - **BIL-30** Every row of a Customer, a subscription, an invoice or an event has `livemode` false, enforced by the schema. (for BIL-P8)
 - **BIL-31** No row holds card or payment-method details, an email, a name, an address or an event payload. (inspection) (for BIL-P7)
+- **BIL-195** An index serves each of these lookups: the operations of an account, in flight or ended, the operation that made a Checkout Session, and the subscriptions of a Customer.
+  Without it, a request would take longer with every account that has paid ([bounded work](../../../docs/system/performance-and-capacity.md#required-behavior)). (for BIL-P9)
 
 ## Invariants
 

@@ -16,6 +16,14 @@ A participant's account details, Story Prompts, guidance, stories and Library ar
 - Private responses are never stored in a public or shared cache. A story's picture is the one that the reader's own browser may keep for that person. It asks before a page shows the picture again, and the right to read is checked then. A copy in a browser cannot be called back, by erasure neither.
 - Developer inspection is a separate projection with its own authorization ([identity and access](identity-and-access.md#operator-and-developer-access)); no ordinary route returns its content.
 
+### What a browser keeps
+
+- Text that a person typed and has not yet used may be kept in the storage of the one browser tab it was typed in, for the account that wrote it, and nowhere else in a browser.
+- It is removed when it is used, when another account signs in at that tab, when the person signs out, or with the tab. A session that ends leaves it.
+- A tab that shows a public page while the person signs out in another one is not told, and keeps the text until a signed-in page of another account opens in it or it closes.
+- Only the account that wrote it is shown it. A page whose session ended shows none of it, it is sent only by a command that the person makes, and no log or report holds it.
+- A page tells the writer's account by a one-way mark that says nothing about the person and proves nothing to any server ([Authn](../../packages/platform/authn/REQUIREMENTS.md), AN-112 to AN-115).
+
 ### Erasure
 
 - Deleting an account follows the product's periods ([when an account is deleted](../product/policies/privacy-and-data.md#when-an-account-is-deleted)): the account is closed at once, an erasure of its private content starts when the 30 days end, and the records that stay are deleted when their own period ends. A restored account is not erased. Database backups may hold a copy until their own [bound](#bounds); restoring one must not bring erased content back. `(not built)`

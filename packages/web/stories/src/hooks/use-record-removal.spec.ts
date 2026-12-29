@@ -2,10 +2,10 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   id,
-  OWNER_TAG,
   RECORD_KEY,
   startRecord,
   storedRecord,
+  ACCOUNT_TAG,
 } from '../../test/fixtures/api';
 import { useRecordRemoval } from './use-record-removal';
 
@@ -17,7 +17,7 @@ describe('useRecordRemoval', () => {
     );
     const hook = renderHook(
       ({ found }) => {
-        useRecordRemoval(OWNER_TAG, id(9), found);
+        useRecordRemoval(ACCOUNT_TAG, id(9), found);
       },
       { initialProps: { found: false } },
     );

@@ -18,6 +18,7 @@ import { retryProblem } from '../refusals';
 interface OfferedActionsProps {
   state: StartState;
   ownerTag: string;
+  accountTag: string;
   clientKey: string;
 }
 
@@ -25,11 +26,12 @@ interface OfferedActionsProps {
 export function OfferedActions({
   state,
   ownerTag,
+  accountTag,
   clientKey,
 }: OfferedActionsProps) {
   switch (state.state) {
     case 'not_found':
-      return <NotFoundYet ownerTag={ownerTag} clientKey={clientKey} />;
+      return <NotFoundYet accountTag={accountTag} clientKey={clientKey} />;
     case 'failed':
       return (
         <RetryButton
@@ -54,10 +56,10 @@ export function OfferedActions({
 }
 
 function NotFoundYet({
-  ownerTag,
+  accountTag,
   clientKey,
-}: Omit<OfferedActionsProps, 'state'>) {
-  const stored = useStoredStart(ownerTag);
+}: Pick<OfferedActionsProps, 'accountTag' | 'clientKey'>) {
+  const stored = useStoredStart(accountTag);
   // Only this tab's own record of the start can be sent again (STW-16).
   const hasRecord =
     typeof stored === 'object' && stored.clientKey === clientKey;
@@ -88,7 +90,7 @@ function RetryButton({
   clientKey,
   storyId,
   offered,
-}: Omit<OfferedActionsProps, 'state'> & {
+}: Pick<OfferedActionsProps, 'ownerTag' | 'clientKey'> & {
   storyId: string;
   offered: OfferedRetry | undefined;
 }) {

@@ -2,6 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Loading, FirstRead, Skeleton } from '@offscreen/design-system';
 import type { LibraryHistory } from '@offscreen/story-play/schemas';
 import { archiveHref, type OpenedVersion } from '../address';
+import { passageName } from '../passage-name';
 import { SelectionLink } from './selection-link';
 
 interface VersionHistoryProps {
@@ -12,7 +13,7 @@ interface VersionHistoryProps {
   history: UseQueryResult<LibraryHistory>;
 }
 
-/** The history region: the open document's versions up to the shown passage, never refreshed because they cannot change. */
+/** The history region: the open document's versions up to the shown passage. */
 export function VersionHistory(props: VersionHistoryProps) {
   return (
     <section aria-labelledby="archive-history-title" className="space-y-2">
@@ -51,7 +52,10 @@ function VersionHistoryBody({
                 })}
                 current={versionId === open.versionId}
               >
-                Version from passage {String(passage)}
+                Version from{' '}
+                {passage === 0
+                  ? 'the setup'
+                  : passageName(passage).toLowerCase()}
               </SelectionLink>
             </li>
           ))}

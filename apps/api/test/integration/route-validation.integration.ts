@@ -161,7 +161,8 @@ const route = <V extends Record<string, string>>(
   body,
 });
 
-// `%00` is a control character, which no user id holds; `x` is no UUID; `0` is no number.
+// `%00` is a control character, which no user id holds; `x` is no UUID; `0` is no passage number,
+// but of a Library, whose 0 is the setup (API-118).
 const user = { userId: 'user-1' };
 const command = { commandId: ID };
 const story = { storyId: ID };
@@ -172,7 +173,8 @@ const badUser = { userId: '%00' };
 const badCommand = { commandId: 'x' };
 const badStory = { storyId: 'x' };
 const badPassage = { storyId: 'x', number: '0' };
-const badLocator = { ...badPassage, documentId: 'x' };
+const badLibraryPassage = { ...badPassage, number: '-1' };
+const badLocator = { ...badLibraryPassage, documentId: 'x' };
 const badEdition = { collectionId: 'x', edition: '0' };
 const query = (text: string) => ({ query: text });
 const freeze = { frozen: true, expectedVersion: null, reason: 'r' };
@@ -326,7 +328,7 @@ const ROUTES = [
     'GET',
     (v) => `${library(v)}?${v.query}`,
     { ...passage, ...query('') },
-    { ...badPassage, ...query('other=1') },
+    { ...badLibraryPassage, ...query('other=1') },
   ),
   route(
     'GET',

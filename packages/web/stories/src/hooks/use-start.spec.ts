@@ -11,6 +11,7 @@ import {
   refusal,
   storedRecord,
   story,
+  ACCOUNT_TAG,
 } from '../../test/fixtures/api';
 import { renderScopedHook } from '../../test/fixtures/render';
 import { server } from '../../test/server';
@@ -54,7 +55,11 @@ const found = () => HttpResponse.json(playable);
 const nothing = () => HttpResponse.json({ state: 'not_found' });
 
 function rendered(scope?: AbortSignal, strict = false) {
-  return renderScopedHook(() => useStart(OWNER_TAG), scope, strict);
+  return renderScopedHook(
+    () => useStart(OWNER_TAG, ACCOUNT_TAG),
+    scope,
+    strict,
+  );
 }
 type Hook = ReturnType<typeof rendered>;
 const lastOf = (hook: Hook) => hook.result.current.last;

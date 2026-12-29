@@ -58,5 +58,8 @@ export const billingOperation = pgTable(
       .on(t.userId, t.kind)
       .where(sql`state in ('pending', 'open')`),
     index('billing_operation_state_idx').on(t.state, t.createdAt),
+    // The unique index above holds only what is in flight (BIL-195).
+    index('billing_operation_user_id_idx').on(t.userId),
+    index('billing_operation_stripe_object_id_idx').on(t.stripeObjectId),
   ],
 );

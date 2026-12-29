@@ -25,6 +25,8 @@ interface TestUser {
 export interface Sessions {
   /** Saves a new user and puts its session cookie into the context. */
   signIn(context: BrowserContext, name: string): Promise<TestUser>;
+  /** Opens a further session for a saved user, as signing in again does. */
+  signInAs(context: BrowserContext, userId: string): Promise<void>;
   /** Signs in the one operator, whom the setup saved. */
   signInOperator(context: BrowserContext): Promise<void>;
   saveUser(user: { id?: string; name: string }): Promise<string>;
@@ -88,6 +90,7 @@ export async function createSessions(
       await openSession(context, userId);
       return { userId, name };
     },
+    signInAs: openSession,
     signInOperator: (context) => openSession(context, OPERATOR_ID),
     saveUser,
     close: () => database.close(),

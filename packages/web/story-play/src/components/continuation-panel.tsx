@@ -1,40 +1,53 @@
 'use client';
 
-import { Button } from '@offscreen/design-system';
 import type { StepState } from '@offscreen/story-play/schemas';
+import type { RefObject } from 'react';
 import type { Command } from '../hooks/use-command';
 import { stepText } from '../story-text';
+import { CommandButton } from './command-button';
 
-interface ContinuationPanelProps {
+interface StepStatusProps {
   step: StepState;
   command: Command;
+  /** Takes the focus from the retry when it goes. */
+  areaRef: RefObject<HTMLElement | null>;
+  written?: 'passage' | 'setup';
 }
 
-/** The step from the current passage, or the opening, as the story view reports it. */
-export function ContinuationPanel({ step, command }: ContinuationPanelProps) {
+/** A step as the story view reports it: what is being written, or why it failed and its retry. */
+export function StepStatus({
+  step,
+  command,
+  areaRef,
+  written = 'passage',
+}: StepStatusProps) {
   const retry = step.state === 'failed' ? step.retry : undefined;
   return (
-    <section aria-label="The next passage" className="space-y-2">
-      <p>{stepText(step)}</p>
+    <>
+      <p>{stepText(step, written)}</p>
       {retry && (
-        <Button
+        <CommandButton
           variant="outline"
-          size="choice"
-          pending={
-            command.status === 'sending' && command.pressed?.kind === 'retry'
-          }
-          disabled={command.status !== 'idle'}
-          onClick={() => {
-            command.send({
-              kind: 'retry',
-              attemptId: retry.attemptId,
-              maximum: retry.maximum,
-            });
+          command={command}
+          body={{
+            kind: 'retry',
+            attemptId: retry.attemptId,
+            maximum: retry.maximum,
           }}
+          areaRef={areaRef}
         >
           Try this step again
-        </Button>
+        </CommandButton>
       )}
+    </>
+  );
+}
+
+/** The step from the current passage, or the opening. */
+export function ContinuationPanel(props: Omit<StepStatusProps, 'written'>) {
+  return (
+    <section aria-label="The next passage" className="space-y-2">
+      <StepStatus {...props} />
     </section>
   );
 }

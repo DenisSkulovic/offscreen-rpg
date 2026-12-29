@@ -7,12 +7,12 @@ import { requireUser } from './session';
 
 /** The operator a Control page is for. `undefined`: it cannot be told just now. */
 export async function requireOperator() {
-  const { id, ownerTag } = await requireUser();
+  const { id, ownerTag, accountTag } = await requireUser();
   const entry = await loadAdminEntry({ ...(await apiRequest()), ownerTag });
   if (entry.status === 'denied') {
     notFound();
   }
   return entry.status === 'unavailable'
     ? undefined
-    : { id, ownerTag, me: entry.me };
+    : { id, ownerTag, accountTag, me: entry.me };
 }

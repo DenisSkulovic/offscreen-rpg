@@ -11,6 +11,12 @@ import { z } from 'zod';
 
 /** A passage's number, at most the largest that the database holds (API-14). */
 export const numberParam = z.coerce.number().int().min(1).max(2_147_483_647);
+/** The passage of a Library's route: 0 stands for the setup (API-118). */
+export const libraryNumberParam = z.coerce
+  .number()
+  .int()
+  .min(0)
+  .max(2_147_483_647);
 /** A list's next page (API-90). */
 export const pageQuery = z.strictObject({
   cursor: z.string().min(1).max(512).optional(),
