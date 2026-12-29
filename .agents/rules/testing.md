@@ -88,7 +88,7 @@ Two specs differ in what they prove, never in how they are built. A server-side 
 
 - **`test` from `vitest`,** and no `it`, no `describe`, no hooks: one file has one subject and its name says which.
 - **The title is the statement IDs, separated by spaces, then the behavior** in the present tense: who or what does what, when. No colon after the IDs, no method name, no issue name.
-- **A case cites the statement it proves.** When a consumer relies on the behavior and no statement covers it, the statement is missing. Only an [implementation test](verification.md#tests-are-specification), of a hard algorithm inside one file, cites none.
+- **A case cites the statement it proves.** When a person, an operator or another unit relies on the behavior and no statement covers it, the statement is missing. Only an [implementation test](verification.md#tests-are-specification), of a hard algorithm inside one file, cites none.
 - **Three blocks with an empty line between them:** arrange, act, assert. No comment names them. The act is one statement. A case with nothing to arrange has two blocks.
 - **No `if`, `switch`, `try` or loop in a case.** Variants of one behavior are one `test.each` over objects, whose title names the field that differs. A row carries data, never a flag that changes what is asserted. `test` is never called in a loop.
 - **A value that decides the outcome is written in the case.** One that does not is the builder's default.
