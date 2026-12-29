@@ -11,7 +11,15 @@ import { z } from 'zod';
 /** What the writer reads of a completion request. */
 const Request = z.object({
   messages: z
-    .array(z.object({ role: z.string(), content: z.unknown() }))
+    .array(
+      z.object({
+        role: z.string(),
+        content: z.unknown(),
+        tool_calls: z
+          .array(z.object({ function: z.object({ arguments: z.string() }) }))
+          .optional(),
+      }),
+    )
     .default([]),
   tools: z
     .array(z.object({ function: z.object({ name: z.string() }) }))
@@ -25,6 +33,23 @@ let calls = Math.floor(Date.now() / 1000);
 /** The two documents a setup or an opening writes; a continuation revises the first, which stays at hand. */
 const AT_HAND = 'lorem-notes.md';
 const DOCUMENTS = [AT_HAND, 'ipsum-places.md'];
+
+/** A setup names its second document by the call, so another setup writes another one. */
+const setupDocuments = (call: number) => [
+  AT_HAND,
+  `ipsum-places-${String(call)}.md`,
+];
+
+const Written = z.object({ path: z.string() });
+
+/** The files that the writer's own earlier reply wrote. */
+const writtenPaths = (messages: Messages) =>
+  messages
+    .flatMap((message) => message.tool_calls ?? [])
+    .map(
+      ({ function: { arguments: input } }) =>
+        Written.parse(JSON.parse(input)).path,
+    );
 
 const SENTENCES = [
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
@@ -59,8 +84,8 @@ const write = (path: string, call: number) => ({
 });
 
 /** A setup submits its documents alone. */
-const setup = () => ({
-  publish: DOCUMENTS.map((file) => ({ file, path: file })),
+const setup = (files: readonly string[]) => ({
+  publish: files.map((file) => ({ file, path: file })),
   atHand: [AT_HAND],
 });
 
@@ -104,10 +129,12 @@ function toolCalls(messages: Messages, call: number) {
   const step = stepOf(messages);
   const opening = step === 'opening';
   if (!messages.some((message) => message.role === 'tool')) {
-    const paths = step === 'continuation' ? [AT_HAND] : DOCUMENTS;
+    const first = step === 'setup' ? setupDocuments(call) : DOCUMENTS;
+    const paths = step === 'continuation' ? [AT_HAND] : first;
     return paths.map((path) => write(path, call));
   }
-  const input = step === 'setup' ? setup() : proposal(call, opening);
+  const input =
+    step === 'setup' ? setup(writtenPaths(messages)) : proposal(call, opening);
   return [{ name: 'submit', input }];
 }
 

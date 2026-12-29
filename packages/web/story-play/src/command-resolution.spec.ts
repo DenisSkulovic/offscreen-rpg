@@ -14,18 +14,20 @@ const retried: CommandRecord = {
 };
 const anotherSetup: CommandRecord = {
   storyId: STORY,
-  command: { kind: 'setup', stepId: 'step-1', maximum: '1' },
+  command: { kind: 'setup', stepId: 'step-1', revision: 1, maximum: '1' },
 };
 const beganFrom: CommandRecord = {
   storyId: STORY,
-  command: { kind: 'begin', setup: 1, maximum: '1' },
+  command: { kind: 'begin', setup: 1, revision: 1, maximum: '1' },
 };
 const unbegun = (current: number, stepId?: string) =>
   view(null, {
     setup: {
       current,
       decisionOpen: false,
-      commands: stepId ? { requestSetup: { stepId, maximum: '1' } } : {},
+      commands: stepId
+        ? { requestSetup: { stepId, revision: 1, maximum: '1' } }
+        : {},
     },
   });
 const writing = { state: 'writing', activity: 'drafting' } as const;

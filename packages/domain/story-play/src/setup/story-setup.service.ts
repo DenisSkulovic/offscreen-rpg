@@ -58,7 +58,7 @@ export class StorySetupService {
   async openAnother(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, stepId, maximum }: RequestSetupInput,
+    { storyId, stepId, revision, maximum }: RequestSetupInput,
   ): Promise<AdmittedStep> {
     const { tx } = funding;
     await this.access.lockForPlay(tx, actor, storyId);
@@ -69,6 +69,8 @@ export class StorySetupService {
         named === undefined
           ? undefined
           : await this.records.findStepId(tx, storyId, named + 1),
+      revision,
+      current: await this.readRevision(tx, storyId),
       begun: await this.hasBegun(tx, storyId),
       beingWritten: await this.records.isBeingWritten(tx, storyId),
     });
@@ -140,7 +142,7 @@ export class StorySetupService {
   async openFirstPassage(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, setup, maximum }: BeginStoryInput,
+    { storyId, setup, revision, maximum }: BeginStoryInput,
   ): Promise<AdmittedStep> {
     const { tx } = funding;
     await this.access.lockForPlay(tx, actor, storyId);
@@ -150,6 +152,8 @@ export class StorySetupService {
       opening: opening?.id,
       setup,
       latest: latest?.number,
+      revision,
+      current: await this.readRevision(tx, storyId),
       beingWritten: await this.records.isBeingWritten(tx, storyId),
       decisionOpen: await this.readDecisionOpen(tx, storyId, latest),
     });
@@ -164,6 +168,12 @@ export class StorySetupService {
       maximum,
     });
     return { stepId: opened.stepId, newAttemptId: opened.attemptId };
+  }
+
+  /** The current revision of the Story Prompt, which stands while the story is locked. */
+  private async readRevision(tx: Tx, storyId: string): Promise<number> {
+    const current = await this.access.readConfiguration(tx, storyId);
+    return current.configurationRevision;
   }
 
   private async hasBegun(tx: Tx, storyId: string): Promise<boolean> {

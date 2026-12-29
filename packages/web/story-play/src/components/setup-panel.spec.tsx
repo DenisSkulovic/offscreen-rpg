@@ -9,7 +9,9 @@ const areaRef = { current: null };
 
 const show = (commands: Parameters<typeof panel>[0]) => render(panel(commands));
 const panel = (
-  commands: { requestSetup?: { stepId: string; maximum: string } },
+  commands: {
+    requestSetup?: { stepId: string; revision: number; maximum: string };
+  },
   decisionOpen = false,
 ) => {
   const setup = { current: null, decisionOpen, commands };
@@ -40,7 +42,9 @@ describe('SetupPanel', () => {
   });
 
   it('SPW-91 a first setup that failed takes the place of none', () => {
-    show({ requestSetup: { stepId: uuid(2), maximum: '7000' } });
+    show({
+      requestSetup: { stepId: uuid(2), revision: 1, maximum: '7000' },
+    });
     expect(
       screen.getByRole('button', { name: 'Write a new setup' }),
     ).toHaveAccessibleDescription('It uses your allowance.');

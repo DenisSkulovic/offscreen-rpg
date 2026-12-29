@@ -1,5 +1,5 @@
-// Specification: what a command before the story begins reads, writes and admits (SP-367, SP-369,
-// SP-381, SP-382). What the database and the locks decide is proved in setup.integration.
+// Specification: what a command before the story begins reads, writes and admits (SP-364, SP-367
+// to SP-369, SP-379, SP-381, SP-382). What the database and the locks decide is proved in setup.integration.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
@@ -119,9 +119,27 @@ it('SP-369 another setup asked for again is answered with the step that followed
     service.openAnother(funding, actor, {
       storyId: STORY,
       stepId: STORY,
+      revision: 1,
       maximum: '1',
     }),
   );
 
   assert.deepEqual(answer, { stepId: STEP });
+});
+
+it('SP-364 SP-368 SP-379 a paid command that names an older Story Prompt is refused under the lock, and admits nothing', async () => {
+  const { service, spending, done } = setupOver('');
+  const stale = { storyId: STORY, revision: 1, maximum: '1' };
+
+  for (const answer of [
+    await spending.inTransaction((funding) =>
+      service.openAnother(funding, actor, { ...stale, stepId: STORY }),
+    ),
+    await spending.inTransaction((funding) =>
+      service.openFirstPassage(funding, actor, { ...stale, setup: 1 }),
+    ),
+  ]) {
+    assert.deepEqual(answer, { refused: 'out_of_date' });
+  }
+  assert.deepEqual(done, ['locked', 'locked']);
 });

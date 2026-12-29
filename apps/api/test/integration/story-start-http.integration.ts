@@ -242,7 +242,7 @@ test('API-114 API-116 each route before the story begins is reached over HTTP an
       for (const [path, body, status, answer] of [
         [
           `steps/${ID}/setup`,
-          { maximum: '5' },
+          { revision: 1, maximum: '5' },
           202,
           { stepId: ID, replayed: false },
         ],
@@ -250,7 +250,7 @@ test('API-114 API-116 each route before the story begins is reached over HTTP an
         ['setups/1/keep', { revision: 2 }, 200, { setup: 1 }],
         [
           'setups/1/first-passage',
-          { maximum: '5' },
+          { revision: 1, maximum: '5' },
           202,
           { stepId: ID, replayed: false },
         ],

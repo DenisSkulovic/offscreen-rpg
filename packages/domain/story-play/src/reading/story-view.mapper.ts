@@ -72,7 +72,7 @@ export function toSetupCommands({
   readonly maxima: { readonly setup: string; readonly opening: string };
 }): SetupView['commands'] {
   const always = {
-    requestSetup: { stepId, maximum: maxima.setup },
+    requestSetup: { stepId, revision, maximum: maxima.setup },
     changePrompt: { revision },
   };
   if (current === null) {
@@ -82,7 +82,7 @@ export function toSetupCommands({
     ? { ...always, keepSetup: { setup: current, revision } }
     : {
         ...always,
-        beginStory: { setup: current, maximum: maxima.opening },
+        beginStory: { setup: current, revision, maximum: maxima.opening },
       };
 }
 

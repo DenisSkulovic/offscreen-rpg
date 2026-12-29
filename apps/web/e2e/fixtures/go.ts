@@ -7,6 +7,7 @@ import { newStoryScreen } from '../screens/new-story.screen';
 import { startedStoryScreen } from '../screens/started-story.screen';
 import { storyScreen } from '../screens/story.screen';
 import {
+  arrangeSetUpStory,
   arrangeStory,
   PREMISE,
   type ArrangedStory,
@@ -85,6 +86,15 @@ export class Go {
     const screen = storyScreen(this.page);
     await expect(screen.passage).toBeVisible();
     return { ...screen, story };
+  }
+
+  /** A story that is set up and waits for its first passage. */
+  async toSetUpStory() {
+    const storyId = await arrangeSetUpStory(this.reader);
+    await openPage(this.page, `/stories/${storyId}`);
+    const screen = storyScreen(this.page);
+    await expect(screen.prompt).toBeVisible();
+    return { ...screen, storyId };
   }
 
   async toJournal(options: ToStory = {}) {

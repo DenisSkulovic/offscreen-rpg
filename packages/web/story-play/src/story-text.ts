@@ -107,9 +107,21 @@ export function noticeText(code: NoticeCode, again = 'Choose again'): string {
   return NOTICE_TEXT[code];
 }
 
-/** What a notice asks for next after this command; only a choice is chosen again (SPW-61). */
-export const againAfter = (command: CommandBody | null) =>
-  command && command.kind !== 'choose' ? 'Try again' : undefined;
+/** What became of a paid command that was refused; only a choice is chosen again (SPW-61). */
+export function commandNoticeText(
+  code: NoticeCode,
+  command: CommandBody | null,
+): string {
+  // A step before the story begins is also refused for another Story Prompt (SPW-96).
+  if (
+    code === 'movedOn' &&
+    (command?.kind === 'setup' || command?.kind === 'begin')
+  ) {
+    return 'The story or its Story Prompt has changed, so nothing was started. Check it and try again.';
+  }
+  const isChoice = !command || command.kind === 'choose';
+  return noticeText(code, isChoice ? undefined : 'Try again');
+}
 
 /** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-75). */
 export function illustrationFailureText(error: unknown): string {

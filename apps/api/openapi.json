@@ -4117,12 +4117,16 @@
                                   "type": "string",
                                   "format": "uuid"
                                 },
+                                "revision": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
                                 "maximum": {
                                   "type": "string",
                                   "pattern": "^(0|[1-9]\\d{0,17})$"
                                 }
                               },
-                              "required": ["stepId", "maximum"],
+                              "required": ["stepId", "revision", "maximum"],
                               "additionalProperties": false
                             },
                             "changePrompt": {
@@ -4158,12 +4162,16 @@
                                   "type": "integer",
                                   "minimum": 1
                                 },
+                                "revision": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
                                 "maximum": {
                                   "type": "string",
                                   "pattern": "^(0|[1-9]\\d{0,17})$"
                                 }
                               },
-                              "required": ["setup", "maximum"],
+                              "required": ["setup", "revision", "maximum"],
                               "additionalProperties": false
                             }
                           },
@@ -4541,7 +4549,7 @@
     },
     "/api/stories/{storyId}/steps/{stepId}/setup": {
       "post": {
-        "description": "Name the latest setup step and send `maximum` as the story view showed it. Repeating it returns the same step.",
+        "description": "Name the latest setup step and send `revision` and `maximum` as the story view showed them. Repeating it returns the same step.",
         "operationId": "StorySetupController_anotherSetup",
         "parameters": [
           {
@@ -4570,12 +4578,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
                   "maximum": {
                     "type": "string",
                     "pattern": "^(0|[1-9]\\d{0,17})$"
                   }
                 },
-                "required": ["maximum"],
+                "required": ["revision", "maximum"],
                 "additionalProperties": false
               }
             }
@@ -4862,7 +4875,7 @@
     },
     "/api/stories/{storyId}/setups/{setup}/first-passage": {
       "post": {
-        "description": "Name the current setup and send `maximum` as the story view showed it. Repeating it returns the same step.",
+        "description": "Name the current setup and send `revision` and `maximum` as the story view showed them. Repeating it returns the same step.",
         "operationId": "StorySetupController_beginStory",
         "parameters": [
           {
@@ -4892,12 +4905,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
                   "maximum": {
                     "type": "string",
                     "pattern": "^(0|[1-9]\\d{0,17})$"
                   }
                 },
-                "required": ["maximum"],
+                "required": ["revision", "maximum"],
                 "additionalProperties": false
               }
             }

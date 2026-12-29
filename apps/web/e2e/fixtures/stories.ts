@@ -33,7 +33,11 @@ const viewSchema = z.object({
     .object({
       commands: z.object({
         beginStory: z
-          .object({ setup: z.number(), maximum: z.string() })
+          .object({
+            setup: z.number(),
+            revision: z.number(),
+            maximum: z.string(),
+          })
           .optional(),
       }),
     })
@@ -76,6 +80,12 @@ export async function arrangeStory(
     published.push(await choose(api, storyId, published.length));
   }
   return { storyId, startKey, passages: published };
+}
+
+/** A story that is set up and waits for its first passage. */
+export async function arrangeSetUpStory({ api }: Person): Promise<string> {
+  const { storyId } = await start(api, PREMISE);
+  return storyId;
 }
 
 /** Chooses the first option of the current passage, elsewhere than on the page under test. */
@@ -132,7 +142,7 @@ async function begin(api: Person['api'], storyId: string): Promise<void> {
   expect(offered, 'the story offers no first passage').toBeDefined();
   const begun = await api.post(
     `/api/stories/${storyId}/setups/${String(offered?.setup)}/first-passage`,
-    { maximum: offered?.maximum },
+    { revision: offered?.revision, maximum: offered?.maximum },
   );
   expect(begun.status(), await begun.text()).toBeLessThan(300);
 }

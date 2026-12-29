@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { storyPromptsOptions } from '../prompt-queries';
 import { SENDING_TEXT, STALE_TEXT, UNSAVED_TEXT } from '../story-text';
-import { usePromptChange } from './use-prompt-change';
+import { type PromptChange, usePromptChange } from './use-prompt-change';
 
 const LEAVE_WARNING =
   'Leaving this page drops your change to the Story Prompt. Leave anyway?';
@@ -45,7 +45,7 @@ export function useStoryPrompt({
   const typed = useTypedText(ownerTag, saved, change.pending?.kind === 'save');
   const { draft } = typed;
   useLeaveWarning(draft && view ? LEAVE_WARNING : null);
-  const isChangedElsewhere = isNewer(saved, draft);
+  const isChangedElsewhere = isNewer(saved, draft, change.pending);
   const blockedText = whyBlocked(change.pending !== null, view, saved);
 
   return {
@@ -120,11 +120,19 @@ function commandsOn({
   };
 }
 
-/** The saved text is one that the change was not begun from (SPW-99). */
+/**
+ * The saved text is one that the change was not begun from (SPW-99). The text that is being sent
+ * may be read before its save is answered; that is this page's own change.
+ */
 const isNewer = (
   saved: StoryPrompts['current'] | undefined,
   draft: Draft | null,
-) => draft !== null && saved !== undefined && saved.revision > draft.revision;
+  pending: PromptChange | null,
+) =>
+  draft !== null &&
+  saved !== undefined &&
+  saved.revision > draft.revision &&
+  !(pending?.kind === 'save' && pending.prompt === saved.prompt);
 
 /** Whoever may play is offered a change, except while a setup is being written (SP-373). */
 const isPromptAsked = (view: StoryView | undefined) =>

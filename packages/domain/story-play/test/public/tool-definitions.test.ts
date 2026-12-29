@@ -42,7 +42,7 @@ describe('the tool definitions the model receives', () => {
       'path',
     ]);
     assert.deepEqual(undescribed(submit.parameters, 'submit'), []);
-    assert.match(publish?.description ?? '', /1 to 128/);
+    assert.match(publish?.description ?? '', /1 to 64/);
     assert.match(atHand?.description ?? '', /at most 20/);
   });
 });

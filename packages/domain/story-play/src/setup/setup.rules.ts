@@ -43,6 +43,12 @@ export const isDecisionOpen = ({
   current.prompt !== written.prompt &&
   current.prompt !== kept?.prompt;
 
+/** The revision of the Story Prompt that a paid command names, and the current one. */
+interface Revisions {
+  readonly revision: number;
+  readonly current: number;
+}
+
 /**
  * `named` is the number of the setup step the command names, none if the story has no such step;
  * `successor` is the step that followed it.
@@ -50,18 +56,20 @@ export const isDecisionOpen = ({
 export function decideAnotherSetup({
   named,
   successor,
+  revision,
+  current,
   begun,
   beingWritten,
-}: Story & {
-  readonly named: number | undefined;
-  readonly successor: string | undefined;
-}): Repeated | Refused | { readonly kind: 'admit' } {
+}: Story &
+  Revisions & {
+    readonly named: number | undefined;
+    readonly successor: string | undefined;
+  }): Repeated | Refused | { readonly kind: 'admit' } {
   if (successor !== undefined) {
     return { kind: 'repeated', stepId: successor };
   }
-  return (
-    findRefusal(begun || named === undefined, beingWritten) ?? { kind: 'admit' }
-  );
+  const stale = begun || named === undefined || revision !== current;
+  return findRefusal(stale, beingWritten) ?? { kind: 'admit' };
 }
 
 /** `same` when the current Story Prompt has this text already; `named` and `current` are revisions. */
@@ -124,9 +132,11 @@ export function decideFirstPassage({
   opening,
   setup,
   latest,
+  revision,
+  current,
   beingWritten,
   decisionOpen,
-}: {
+}: Revisions & {
   readonly opening: string | undefined;
   readonly setup: number;
   readonly latest: number | undefined;
@@ -136,7 +146,8 @@ export function decideFirstPassage({
   if (opening !== undefined && setup === latest) {
     return { kind: 'repeated', stepId: opening };
   }
-  const stale = opening !== undefined || setup !== latest;
+  const stale =
+    opening !== undefined || setup !== latest || revision !== current;
   const refusal = findRefusal(stale, beingWritten);
   if (refusal !== undefined) {
     return refusal;
