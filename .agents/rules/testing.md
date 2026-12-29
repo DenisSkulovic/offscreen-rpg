@@ -4,24 +4,24 @@
 
 ## The three kinds
 
-| Kind            | Proves                                              | Touches                                                                                                                           | Command            | File                                              |
-| --------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------- |
-| **Unit**        | our logic                                           | nothing outside the process: every dependency is stubbed                                                                          | `test:unit`        | `*.spec.*` beside the code; `*.test.*` in `test/` |
-| **Integration** | that our code and one real dependency work together | that real dependency (PostgreSQL, Redis, Temporal, object storage, a process, a socket, files, a browser rendering one component) | `test:integration` | `*.integration.*`                                 |
-| **End-to-end**  | that a person's journey works                       | the whole running application, through its own interface                                                                          | `test:e2e`         | `*.e2e.*`, or `*.spec.*` under `e2e/`             |
+- **Unit** (`test:unit`) proves our logic. It touches nothing outside the process: every dependency is stubbed. Files: `*.spec.*` beside the code; `*.test.*` in `test/`.
+- **Integration** (`test:integration`) proves that our code and one real dependency work together: PostgreSQL, Redis, Temporal, object storage, a process, a socket, files, or a browser rendering one component. Files: `*.integration.*`.
+- **End-to-end** (`test:e2e`) proves that a person's journey works, through the whole running application's own interface. Files: `*.e2e.*`, or `*.spec.*` under `e2e/`.
+
+What holds for all of them:
 
 - **No other kind, name or command runs tests.** A command, a CI job and a file each hold exactly one kind. Words such as native, durable, local, fast or host describe a dependency or a speed, not a kind.
 - **A check of the repository's own files is not a test.** One that reads documents, manifests or names and exercises no code is a static check: `*.check.*`, run by `pnpm docs:check`.
-- **Run them** with `pnpm test:unit` or `pnpm test:integration`, for every unit or, with `--filter=<package>`, for one ([guide](../../docs/guides/testing.md)). [test-kinds.check.ts](../../scripts/repo-tools/test-kinds.check.ts) lists every permitted test script and CI command and refuses any other.
+- **Run them** with `pnpm test:unit` or `pnpm test:integration`, for every unit or, with `--filter=<package>`, for one ([guide](../../docs/guides/testing.md)). [test-kinds.check.ts](../../scripts/repo-tools/test-kinds.check.ts) refuses any test script or CI command it does not list.
 - **What a case proves decides its kind,** never its folder, its speed or what it happens to use today.
 - **Test files share a process, so a file leaves nothing behind in it.** The workspace's own modules and replaced modules start anew for each file, and a server workspace also gets its timers, stubbed globals and stubbed environment back after each case. Anything else that a file changes for the whole process, it puts back itself; one that cannot, because it starts the real telemetry, stands in the workspace's `unit-own-process` project ([CFG-45, CFG-46](../../packages/foundation/config/REQUIREMENTS.md#unit-test-limit)). CI runs the files in a random order.
-- **A unit test case ends within 500 ms.** It only computes, so most take a few. A slow one is a defect in the test or the design. Nothing raises or skips the limit, and a unit test that opens a connection, starts a process or makes a temporary folder is refused, even when the code catches the error ([config](../../packages/foundation/config/REQUIREMENTS.md#required-behavior)).
+- **A unit test case ends within 500 ms.** A slow one is a defect in the test or the design. Nothing raises or skips the limit, and a unit test that opens a connection, starts a process or makes a temporary folder is refused, even when the code catches the error ([config](../../packages/foundation/config/REQUIREMENTS.md#required-behavior)).
 
 ## Which kind a case must be
 
 Ask what would have to be wrong for the case to fail.
 
-1. **A decision, calculation, validation, mapping, wording, or the order of steps:** unit test. That the code sits next to a query is no reason for a database; it is a reason to separate them (below).
+1. **A decision, calculation, validation, mapping, wording, or the order of steps:** unit test. Code that sits next to a query is no reason for a database, but a reason to [separate them](#separate-deciding-from-fetching).
 2. **SQL or the server's own behavior:** integration test, written to the [integration rule](integration-testing.md). Constraints, triggers, grants, migrations, locks, races, isolation, atomic rollback, search, ordering, paging, erasure leaving nothing behind, and whether a query loads and writes the right rows.
 3. **Both:** two cases. The decision's variants are unit tests; one or two integration cases prove that the command loads the right facts, including each authorization filter, and writes the result.
 4. **A journey across screens and services:** end-to-end, written to the [end-to-end rule](end-to-end-testing.md). Never use one to prove a rule a unit test can prove.
@@ -30,44 +30,42 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 
 ## Where a test file sits
 
-**A unit test sits beside the one file it tests and has its name:** `limits/limit.rules.ts` and `limits/limit.rules.spec.ts`. Whoever opens a file finds its tests next to it, and sees at once when there are none. A folder of unit tests named by theme hides both.
+**A unit test sits beside the one file it tests and has its name:** `limits/limit.rules.ts` and `limits/limit.rules.spec.ts`. Never a folder of unit tests named by theme.
 
-| Code                                                                                      | Its test                                                                                                                                                              |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `*.service.ts`, `*.rules.ts`, `*.mapper.ts`, `*.schema.ts`, `*.state.ts`, `*.tool.ts`     | Its own `*.spec.ts` beside it, always                                                                                                                                 |
-| `*.repository.ts`, `*.client.ts`, `*.server.ts`                                           | Integration tests against the real dependency: a stub cannot show that a query or a provider call is right. A spec beside it is allowed for what it calculates itself |
-| `*.workflow.ts`, `*.activities.ts`                                                        | Integration tests against a Temporal test server: order, retries and cancellation are Temporal's work and ours together                                               |
-| `*.entry.ts`                                                                              | None of its own: the integration test that starts it                                                                                                                  |
-| `*.types.ts`, `*.table.ts`, `*.errors.ts`, `*.module.ts`, `index.ts`, `public/*.index.ts` | None of their own: they declare or connect. The built package's exports are tested in `test/public/`                                                                  |
-| `src/testing/` (a package's fakes)                                                        | One spec beside the fake's module, running the contract cases that the real thing also passes                                                                         |
-| Scenarios across files, on a real dependency                                              | `test/integration/`, named for the behavior                                                                                                                           |
+**Packages:**
 
-`apps/api` adds Nest's kinds:
+- **`*.service.ts`, `*.rules.ts`, `*.mapper.ts`, `*.schema.ts`, `*.state.ts`, `*.tool.ts`:** its own `*.spec.ts` beside it, always.
+- **`*.repository.ts`, `*.client.ts`, `*.server.ts`:** integration tests against the real dependency, because a stub cannot show that a query or a provider call is right. A spec beside it is allowed for what it calculates itself.
+- **`*.workflow.ts`, `*.activities.ts`:** integration tests against a Temporal test server: order, retries and cancellation are Temporal's work and ours together.
+- **`*.entry.ts`:** none of its own, but the integration test that starts it.
+- **`*.types.ts`, `*.table.ts`, `*.errors.ts`, `*.module.ts`, `index.ts`, `public/*.index.ts`:** none of their own; they declare or connect. The built package's exports are tested in `test/public/`.
+- **`src/testing/`, a package's fakes:** one spec beside the fake's module, running the contract cases that the real thing also passes.
+- **Scenarios across files, on a real dependency:** `test/integration/`, named for the behavior.
 
-| Code                                                                                                                                   | Its test                                                                                                                                               |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `*.controller.ts`, `*.guard.ts`, `*.filter.ts`, `*.middleware.ts`                                                                      | Its own `*.spec.ts` beside it, always: created with a stubbed package service, it proves what is called, and which status and body each answer becomes |
-| Routing, validation pipes, guards and filters working together                                                                         | `test/integration/`: requests to the assembled application                                                                                             |
-| Every other file with logic (`host/`, `config/`, `http/`, `observation/`)                                                              | Its own `*.spec.ts` beside it                                                                                                                          |
-| `*.module.ts`, `*.providers.ts`, `*.types.ts`, `index.ts`, and what starts the process: `main.ts`, `*-main.ts`, `app.ts`, `start-*.ts` | None of their own: an integration test that starts the application                                                                                     |
+**`apps/api`** adds Nest's kinds:
 
-**The frontend** (`packages/web/*` and `apps/web`) keeps React's file names, described in [web package shape](stack-web.md#web-package-shape). Every file in its `src/` has its own spec beside it, except the last row's:
+- **`*.controller.ts`, `*.guard.ts`, `*.filter.ts`, `*.middleware.ts`:** its own `*.spec.ts` beside it, always. Created with a stubbed package service, it proves what is called, and which status and body each answer becomes.
+- **Routing, validation pipes, guards and filters working together:** `test/integration/`, requests to the assembled application.
+- **Every other file with logic** (`host/`, `config/`, `http/`, `observation/`): its own `*.spec.ts` beside it.
+- **`*.module.ts`, `*.providers.ts`, `*.types.ts`, `index.ts`, and what starts the process** (`main.ts`, `*-main.ts`, `app.ts`, `start-*.ts`): none of their own, but an integration test that starts the application.
 
-| Code                                                                                                        | Its test                                                                                                                                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `screens/*-screen.tsx`                                                                                      | `*-screen.spec.tsx`: what a person sees and can do, with the screen's real components and hooks and only the network answered by MSW. One journey for each thing a person can do proves that the parts work together; it checks the outcome and that the right request left, not the variants its parts' specs prove |
-| `components/*.tsx`                                                                                          | Its own `*.spec.tsx`: rendered with its props (and MSW when it reads its own data), each state it shows, what it asks for and reports back, and its accessible name and keyboard use. A component only one file uses, with nothing to prove alone, stays a private function in that file                             |
-| `hooks/use-*.ts`                                                                                            | Its own `*.spec.ts`, with `renderHook`: each transition, a race between two answers, and cleaning up when it unmounts                                                                                                                                                                                                |
-| `queries.ts`, `wire.ts`, `*-client.ts` and every other plain module                                         | Its own `*.spec.ts`: the request sent, the answer accepted and refused, the deadline, the value calculated. The network is MSW; only the spec of `web-http`'s client replaces `fetch`, because what it hands to `fetch` is what it proves                                                                            |
-| `server/*.ts`                                                                                               | Its own `*.spec.ts`, starting with `// @vitest-environment node`: a browser environment drops the cookie it must forward                                                                                                                                                                                             |
-| A primitive of `packages/web/design-system`                                                                 | Its story, `stories/<name>.stories.tsx`, which runs in a real browser. A spec beside it as well only for behavior we added to it                                                                                                                                                                                     |
-| Focus, layout, contrast and native input that only a real browser shows                                     | A story, or `*.integration.tsx` in `test/browser/`                                                                                                                                                                                                                                                                   |
-| Next's own files: `apps/web/app/**`, and `proxy.ts`, `instrumentation*.ts` and `next.config.ts` in its root | End-to-end tests: Vitest cannot render an async server component. A spec beside it is allowed for what the file itself decides, such as a redirect. More logic than that moves to `src/`                                                                                                                             |
-| `index.ts` in any folder, `*.types.ts`, `*.d.ts`                                                            | None of their own: they only export or declare. The package's exports are tested in `test/public/`                                                                                                                                                                                                                   |
+**The frontend** (`packages/web/*` and `apps/web`) keeps React's file names, described in [web package shape](stack-web.md#web-package-shape). Every file in its `src/` has its own spec beside it, except the last item's:
+
+- **`screens/*-screen.tsx`:** what a person sees and can do, with the screen's real components and hooks and only the network answered by MSW. One journey for each thing a person can do checks the outcome and that the right request left, not the variants its parts' specs prove.
+- **`components/*.tsx`:** rendered with its props (and MSW when it reads its own data): each state it shows, what it asks for and reports back, its accessible name and keyboard use. A component only one file uses, with nothing to prove alone, stays a private function in that file.
+- **`hooks/use-*.ts`:** with `renderHook`: each transition, a race between two answers, and cleaning up when it unmounts.
+- **`queries.ts`, `wire.ts`, `*-client.ts` and every other plain module:** the request sent, the answer accepted and refused, the deadline, the value calculated. The network is MSW; only the spec of `web-http`'s client replaces `fetch`, because what it hands to `fetch` is what it proves.
+- **`server/*.ts`:** its spec starts with `// @vitest-environment node`, because a browser environment drops the cookie it must forward.
+- **A primitive of `packages/web/design-system`:** its story, `stories/<name>.stories.tsx`, which runs in a real browser. A spec beside it as well only for behavior we added to it.
+- **Focus, layout, contrast and native input that only a real browser shows:** a story, or `*.integration.tsx` in `test/browser/`.
+- **Next's own files** (`apps/web/app/**`, and `proxy.ts`, `instrumentation*.ts` and `next.config.ts` in its root): end-to-end tests, because Vitest cannot render an async server component. A spec beside it is allowed for what the file itself decides, such as a redirect. More logic than that moves to `src/`.
+- **`index.ts` in any folder, `*.types.ts`, `*.d.ts`:** none of their own. The package's exports are tested in `test/public/`.
+
+**Everywhere:**
 
 - **One spec, one file.** A spec imports the file it is named after and tests that file's work. A case about another file belongs in that file's spec, also when both are reached through one call.
 - **Only through what the file already exports.** Never export a function, or open a private method, for a test. A private step is proven by the public method that uses it.
-- **One method may need ten cases and a small file one.** Do not write a case per function, and do not write one that only repeats the code: if a file has nothing to get wrong, ask whether it should be a file.
+- **No case per function, and none that only repeats the code.** If a file has nothing to get wrong, ask whether it should be a file.
 - **A service's spec replaces its collaborators only at the package's edge** (the database, another package). Its own rules and schemas run for real, so moving a decision between them breaks no test. It does not repeat the variants their specs prove.
 - **Shared builders and data** stay in `test/fixtures/`. They hold no cases.
 - **A package changes over whole.** Once one spec sits in its `src/`, `pnpm check:trace` refuses a listed kind of file without its spec, a spec without its file or that does not import it, and any other `*.spec.*` or `*.test.*` file outside `test/public/` and `e2e/`. Its `test:unit` script must run the specs. Packages not changed over keep `*.test.*` files and are named by the check; new unit tests there follow the package's present layout until its turn.
@@ -134,35 +132,20 @@ test('DC-40 a page with a row beyond its limit continues after its last row', ()
 - **An instant is a constant** and reaches the code through its clock. **An identifier is a fixed string.** No real clock, no chance, no waiting.
 - **`vi.spyOn` only on a global of the platform,** never on the subject or on a module of this repository. No `vi.mock`.
 - **A call is asserted only when the call is the effect:** a message, a paid call, a write. Then the whole list of calls is compared.
-- **No type assertion makes a stand-in fit.** The constructor's `Pick` is satisfied by an object of that shape.
+- **No type assertion makes a stand-in fit.** An object of the shape the constructor's `Pick` asks for satisfies it.
 
 ### Strength
 
-Coverage shows which lines ran, not whether anything was checked. In the review of money, permission, paging and limit rules, change one condition or bound in the code and see a case fail. Where an inverse or a second way to the answer exists (encode and decode, totals that must balance), one property test stands beside the examples, with a fixed seed.
+Coverage shows which lines ran, not what was checked. In the review of money, permission, paging and limit rules, change one condition or bound in the code and see a case fail. Where an inverse or a second way to the answer exists (encode and decode, totals that must balance), one property test stands beside the examples, with a fixed seed.
 
 ## Separate deciding from fetching
 
-A command loads facts, decides, then writes. The decision is a pure function in a [`*.rules.ts`](service-structure.md#the-kinds-of-file) file, from facts to a result: no transaction, client, clock or random source inside it.
-
-```ts
-// Unit-tested with plain values; no stub needed.
-export function decideChoice(facts: {
-  made: Choice | undefined;
-  current: Passage | undefined;
-  asked: { passage: number; option: number };
-}): ChoiceDecision;
-
-// Integration: one accepted and one refused case prove the rows it loads and writes.
-async choose(tx: Tx, input: ChooseInput) {
-  const decision = decideChoice(await this.choices.loadFacts(tx, input));
-  // write what was decided, through the repository
-}
-```
+A command loads facts, decides, then writes. The decision is a pure function in a [`*.rules.ts`](service-structure.md#the-kinds-of-file) file, from facts to a result: no transaction, client, clock or random source inside it. The variants are unit tests with plain values; one accepted and one refused integration case prove the rows that the command loads and writes.
 
 - Load under the same transaction and locks as before: separating a decision never moves a read outside the lock that protects it.
 - When one decision needs facts that are costly or allowed only after an earlier one, make it two decisions, not one function with queries between.
 - Time and identifiers come in as values or through an injected clock. Production logic does not call `Date.now()` or read `process.env`.
-- A service's steps are tested by passing fakes through its constructor. A repository gets no `interface` just for that, and its queries are proven on a real database.
+- A service's steps are tested by passing fakes through its constructor. A repository gets no `interface` just for that.
 
 ## Stubs
 
