@@ -16,7 +16,7 @@ import {
 } from '@offscreen/story-play/schemas';
 import { type JsonParser, requestJson } from '@offscreen/web-http';
 import type { EditionRef } from './start.types';
-import { startPollDelay } from './start-poll';
+import { listPollDelay, startPollDelay } from './start-poll';
 import {
   acknowledgementSchema,
   devCapabilitiesSchema,
@@ -49,6 +49,8 @@ export const storyListOptions = (ownerTag: string) =>
       requestJson({ ...storyPageRequest(ownerTag, pageParam), signal }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next,
+    // Its stories move while it is looked at, and nothing tells of it (STW-140).
+    refetchInterval: listPollDelay,
   });
 
 /** The developer controls (DWB). A 404 or any failed read leaves them absent. */

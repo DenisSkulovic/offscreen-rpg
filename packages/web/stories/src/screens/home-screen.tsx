@@ -5,19 +5,14 @@ import {
   useInfiniteQuery,
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
-import Link from 'next/link';
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-  TextLink,
-} from '@offscreen/design-system';
+import { Alert, AlertDescription, AlertTitle } from '@offscreen/design-system';
 import type { StoryPage } from '@offscreen/story-play/schemas';
-import { launchStatusHref } from '../address';
 import { HomeEntry } from '../components/home-entry';
 import { StoriesFailure } from '../components/stories-failure';
 import { StoriesPage } from '../components/stories-page';
 import { StoriesUnread } from '../components/stories-unread';
+import { StoryNews } from '../components/story-news';
+import { UnconfirmedStart } from '../components/unconfirmed-start';
 import { useRefusalLeftBehind } from '../hooks/use-start';
 import { useStoredStart } from '../hooks/use-stored-start';
 import { storyListOptions } from '../queries';
@@ -42,14 +37,7 @@ export function HomeScreen({
           <AlertDescription>{startProblem(refused.outcome)}</AlertDescription>
         </Alert>
       )}
-      {hasUnresolvedStart && (
-        <p>
-          A story you started in this tab is not confirmed yet.{' '}
-          <TextLink render={<Link href={launchStatusHref(stored.clientKey)} />}>
-            Check status
-          </TextLink>
-        </p>
-      )}
+      {hasUnresolvedStart && <UnconfirmedStart clientKey={stored.clientKey} />}
       <HomeStories list={list} hasUnresolvedStart={hasUnresolvedStart} />
     </StoriesPage>
   );
@@ -70,9 +58,11 @@ function HomeStories({
   return (
     <>
       {list.isRefetchError && <StoriesFailure list={list} />}
-      {!hasUnresolvedStart && (
+      {/* Over an unresolved start there is no Begin, but still the way into what there is. */}
+      {(!hasUnresolvedStart || stories.length > 0 || list.hasNextPage) && (
         <HomeEntry stories={stories} hasMore={list.hasNextPage} />
       )}
+      {stories.length > 0 && <StoryNews stories={stories} />}
     </>
   );
 }
