@@ -17,6 +17,7 @@ import { Client, Connection } from '@temporalio/client';
 import { isRelease } from '../config/env.rules.js';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { HostedRole } from '../host/queue/task-queue.types.js';
+import { CannotReachError } from '../host/startup.errors.js';
 import type { RoleLog, RoleReports } from '../host/worker-host.types.js';
 import { HistoryRetentionClient } from './history-retention.client.js';
 import { checkHistoryRetention } from './history-retention.rules.js';
@@ -84,9 +85,9 @@ async function openResources(
     keyRing: config.PAYLOAD_CODEC_KEYS,
     claimCheck: { storage: objects, namespace: config.TEMPORAL_NAMESPACE },
   });
-  const connection = await Connection.connect({
-    address: config.TEMPORAL_ADDRESS,
-  });
+  const connection = await CannotReachError.attempt('temporal', () =>
+    Connection.connect({ address: config.TEMPORAL_ADDRESS }),
+  );
   const client = new Client({
     connection,
     namespace: config.TEMPORAL_NAMESPACE,
