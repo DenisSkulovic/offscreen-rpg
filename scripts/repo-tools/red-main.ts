@@ -58,7 +58,7 @@ export function describeRun(
   const jobs = failed.map((job) =>
     ran === undefined || ran.includes(job)
       ? `- **${job}**`
-      : `- **${job}**: the pull request had not run it, so one of its inputs is probably not declared.`,
+      : `- **${job}**: the pull request had not run it. Either one of its inputs is not declared, or a test failed by chance: read its log.`,
   );
   return [
     `[${run.name}](${run.html_url}) is red on \`main\` at ${run.head_sha}.`,
