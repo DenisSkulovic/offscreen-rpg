@@ -14,7 +14,8 @@ import { AllowanceDraft, type AllowanceDraftProps } from './allowance-draft';
 const draft = (props: Partial<AllowanceDraftProps> = {}) => (
   <AllowanceDraft
     target={{ mode: 'live', accountId: ACCOUNT_ID, expectedVersion: '7' }}
-    current={{ limitMicrousd: '50000000', countedMicrousd: '2500000' }}
+    limitMicrousd="50000000"
+    countedMicrousd="2500000"
     availability="ready"
     isLocked={false}
     onSubmit={vi.fn()}
@@ -88,16 +89,15 @@ describe('AllowanceDraft', () => {
     });
   });
 
-  it.fails(
-    'ADW-80 does not blame the decimal places of an amount that is too large',
-    async () => {
-      const { user, onSubmit } = show();
-      await fillDraft(user, '9'.repeat(30));
-      await user.click(submitButton());
-      expect(onSubmit).not.toHaveBeenCalled();
-      expect(screen.getByRole('alert')).not.toHaveTextContent(WHY_AMOUNT);
-    },
-  );
+  it('ADW-80 does not blame the decimal places of an amount that is too large', async () => {
+    const { user, onSubmit } = show();
+    await fillDraft(user, '9'.repeat(30));
+    await user.click(submitButton());
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This amount is too large.',
+    );
+  });
 
   it('ADW-27 confirms and submits with the keyboard', async () => {
     const { user, onSubmit } = show();
@@ -154,7 +154,10 @@ describe('AllowanceDraft', () => {
   });
 
   it('ADW-84 says in words that there is no limit to change from', async () => {
-    const { user } = show({ current: undefined });
+    const { user } = show({
+      limitMicrousd: undefined,
+      countedMicrousd: undefined,
+    });
     await fillDraft(user, '500');
     expect(
       screen.getByText(

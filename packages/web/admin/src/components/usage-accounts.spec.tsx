@@ -92,24 +92,19 @@ describe('UsageAccounts', () => {
     expect(next).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it.fails(
-    'ADW-82 says politely that the next page is being read',
-    async () => {
-      const user = show(() =>
-        HttpResponse.json({
-          accounts: [usageRow('first')],
-          next: 'first',
-          observedAt: OBSERVED,
-        }),
-      );
-      await screen.findByRole('link', { name: 'first' });
-      server.use(
-        http.get('*/api/admin/usage-accounts', () => delay('infinite')),
-      );
-      await user.click(screen.getByRole('button', { name: 'Next page' }));
-      expect(screen.getByRole('status')).toHaveTextContent(/loading|reading/i);
-    },
-  );
+  it('ADW-82 says politely that the next page is being read', async () => {
+    const user = show(() =>
+      HttpResponse.json({
+        accounts: [usageRow('first')],
+        next: 'first',
+        observedAt: OBSERVED,
+      }),
+    );
+    await screen.findByRole('link', { name: 'first' });
+    server.use(http.get('*/api/admin/usage-accounts', () => delay('infinite')));
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/loading|reading/i);
+  });
 
   it('ADW-5 the page before is gone once the next is refused', async () => {
     const user = show((after) =>

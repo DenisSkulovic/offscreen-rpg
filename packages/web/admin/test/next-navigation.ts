@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { navigate } from './fixtures/router';
 
 /*
  * Next's App Router keeps `useSearchParams` in step with native `history.pushState` and
@@ -34,4 +35,9 @@ function subscribe(listener: () => void) {
 export function useSearchParams(): URLSearchParams {
   const search = useSyncExternalStore(subscribe, () => window.location.search);
   return useMemo(() => new URLSearchParams(search), [search]);
+}
+
+/** Only `push`, which is all Control asks of the router. */
+export function useRouter() {
+  return useMemo(() => ({ push: navigate }), []);
 }

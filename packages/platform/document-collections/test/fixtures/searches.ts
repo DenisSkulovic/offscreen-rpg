@@ -69,8 +69,17 @@ export function indexedSearch(
     indexedEdition(scope, true),
     searchDeadline,
     {
-      statement: "websearch_to_tsquery('simple'",
-      values: ['dragon', scope.collectionId, 4, 3, limit + 1],
+      statement: "to_tsquery('simple'",
+      values: [
+        "'dragon':*",
+        ["'dragon':*"],
+        scope.collectionId,
+        4,
+        3,
+        limit + 1,
+        scope.collectionId,
+        scope.collectionId,
+      ],
       answer: hits,
     },
   ];

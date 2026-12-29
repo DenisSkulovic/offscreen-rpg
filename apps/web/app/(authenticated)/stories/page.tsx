@@ -9,7 +9,7 @@ import { requireUser } from '@/src/server/session';
 export const metadata: Metadata = { title: 'My stories' };
 
 export default async function MyStoriesPage() {
-  const { ownerTag } = await requireUser();
+  const { ownerTag, accountTag } = await requireUser();
   const state = await loadStories({
     ...(await apiRequest()),
     ownerTag,
@@ -17,7 +17,7 @@ export default async function MyStoriesPage() {
   return (
     <PageIdentity ownerTag={ownerTag}>
       <HydrationBoundary state={state}>
-        <MyStoriesScreen ownerTag={ownerTag} />
+        <MyStoriesScreen ownerTag={ownerTag} accountTag={accountTag} />
       </HydrationBoundary>
     </PageIdentity>
   );

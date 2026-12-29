@@ -14,7 +14,7 @@ Consumers: `@offscreen/web` (the home, stories, new-story and start pages, and i
 
 - **STW-P1** **The next step is offered, never taken.** Home offers the one step that makes sense: into the only story, to the list, or to a new story. No page takes a person into a story, or away from where they have gone since.
   For: [home](../../../docs/product/experience/stories-home.md#home), [opening is navigation](../../../docs/product/experience/stories-home.md#invariants).
-- **STW-P2** **Never a false "there is nothing".** Still loading, failed, incomplete and empty are told apart, for a person's stories and for everything that can be chosen for a new one. What was read before stays when a later read fails. My stories does not yet count a start of which nobody knows whether it arrived.
+- **STW-P2** **Never a false "there is nothing".** Still loading, failed, incomplete and empty are told apart, for a person's stories and for everything that can be chosen for a new one. What was read before stays when a later read fails.
   For: [states of the stories home](../../../docs/product/experience/stories-home.md#states), [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior).
 - **STW-P3** **A person finds their stories.** The list shows the stories there are, each with its title and its Storyteller, and those still being started apart. Endings, drafts, and what a story is about and where it stands are not shown yet.
   For: [my stories](../../../docs/product/experience/stories-home.md#my-stories), [no invented rows](../../../docs/product/experience/stories-home.md#invariants).
@@ -43,17 +43,17 @@ The package exports TypeScript source through its export map; consumers import o
 
 ### Offers
 
-| Name                                                            | Kind      | Statements                                                                      |
-| --------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------- |
-| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120                 |
-| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120                |
-| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132 |
-| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94      |
-| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                           |
-| `TypedTextGuard`, for every page of a signed-in account         | component | STW-101                                                                         |
-| `forgetTypedText`, for the host's sign-out                      | function  | STW-102                                                                         |
-| `describeKeptText`, for the notice of an ended session          | function  | STW-105                                                                         |
-| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                                          |
+| Name                                                            | Kind      | Statements                                                                         |
+| --------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
+| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120, STW-140, STW-141  |
+| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120, STW-140, STW-141 |
+| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132    |
+| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94         |
+| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                              |
+| `TypedTextGuard`, for every page of a signed-in account         | component | STW-101                                                                            |
+| `forgetTypedText`, for the host's sign-out                      | function  | STW-102                                                                            |
+| `describeKeptText`, for the notice of an ended session          | function  | STW-105                                                                            |
+| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                                             |
 
 ### Errors
 
@@ -78,7 +78,7 @@ Constrained by [home](../../../docs/product/experience/stories-home.md#home) and
 - **STW-86** When the only story has no first passage yet, Home says that it is being written or that its opening failed, and leads to it, without calling that Continue or Open. (for STW-P1, STW-P7)
 - **STW-3** While a start is unresolved, Home offers to check that start instead of offering Begin.
   Without it, Home would offer a step that New Story then refuses, and the person would not learn of the open start. (for STW-P1, STW-P7)
-- **STW-54** While a start is unresolved, Home still offers the way into the stories that there are. (not built) (for STW-P1)
+- **STW-54** While a start is unresolved, Home still offers the way into the stories that there are. (for STW-P1)
 - **STW-4** Home never enters a story by itself and never claims which story was played last unless the read records it. (inspection) (for STW-P1)
 
 ### My stories
@@ -96,8 +96,8 @@ Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-
   If a further page fails, the rows already shown stay, the failure says that the list is not complete, and the same button tries again. (for STW-P2, STW-P3)
 - **STW-55** The button for a further page keeps the keyboard focus while the page is read and announces the wait; when the last page takes the button away, the focus goes to the list. (for STW-P10)
 - **STW-8** The list claims to be empty only after a complete, successful read.
-  A start whose outcome is not known is no part of that read, and is not told yet (STW-84). (for STW-P2)
-- **STW-84** While this tab holds a start whose outcome is not known, My stories tells of it, offers to check it, and does not claim to be empty. (not built) (for STW-P2, STW-P7)
+  A start whose outcome is not known is no part of that read: the list is not said to be empty while the tab holds one (STW-84), or before its record is read. (for STW-P2)
+- **STW-84** While this tab holds a start whose outcome is not known, My stories tells of it, offers to check it, and does not claim to be empty. (for STW-P2, STW-P7)
 - **STW-9** Stories still being started are listed apart from playable ones.
   A story whose opening failed says so, and that opening it leads to the retry. (for STW-P3)
 - **STW-38** An ended story is listed as ended, apart from stories that can be continued, and opens for reading. (not built) (for STW-P3)
@@ -108,6 +108,14 @@ Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-
 - **STW-120** My stories and Home say the state of a story in words, those of [its page](../story-play/REQUIREMENTS.md#before-the-story-begins) where it has them, never by colour alone.
   To a screen reader they describe the action that leads to the story.
   Without it, a person would not hear what waits behind an action. (for STW-P3, STW-P10)
+
+### A story that is moving
+
+- **STW-140** While a setup or first passage is being written, Home and My stories reread every loaded page at bounded, backing-off intervals.
+  They stop when none is written, one is refused or a further page fails, pause in hidden tabs, and survive passing failures.
+  Without it, a finished story would seem unfinished until a reload. (for STW-P7)
+- **STW-141** When a later read finds a story in another state, Home and My stories announce it politely, with its title.
+  Without it, a person using a screen reader would not learn of a change that no action of theirs made. (for STW-P7, STW-P10)
 
 ### Beginning a story
 
@@ -280,7 +288,7 @@ Constrained by [starting](../../../docs/product/experience/story-creation.md#sta
 ### First render
 
 - **STW-28** The first page of the stories is read on the server and rendered with Home and My stories; the browser does not read it again while it is fresh.
-  A read that failed there is left out, never answered as an empty list, and the browser reads it. (for STW-P2, STW-P12)
+  A read that failed there is left out, never answered as an empty list, and the browser reads it, as it does under STW-140. (for STW-P2, STW-P12)
 
 ### Accessibility
 
@@ -330,9 +338,10 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 The limits of a Story Prompt and of the number of references are those of [Stories](../../domain/stories/REQUIREMENTS.md), and that of a storyteller prompt is [Storyteller's](../../domain/storyteller/REQUIREMENTS.md).
 
-| Policy value                         | Value                                                                                   | Serves |
-| ------------------------------------ | --------------------------------------------------------------------------------------- | ------ |
-| `START_POLL_MS`, `START_POLL_MAX_MS` | After the n-th answer 0.5 s × 2ⁿ, at most 15 s, in [`start-poll.ts`](src/start-poll.ts) | STW-26 |
+| Policy value                         | Value                                                                                                    | Serves  |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------- |
+| `START_POLL_MS`, `START_POLL_MAX_MS` | After the n-th answer 0.5 s × 2ⁿ, at most 15 s, in [`start-poll.ts`](src/start-poll.ts)                  | STW-26  |
+| `LIST_POLL_MS`, `LIST_POLL_MAX_MS`   | After the n-th answer 2 s × 2ⁿ⁻¹, at least 2 s and at most 30 s, in [`start-poll.ts`](src/start-poll.ts) | STW-140 |
 
 These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20):
 
@@ -370,9 +379,6 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 
 ### Defects to fix
 
-- **Defect:** while a start is unresolved, Home shows only the way to check it, and neither Continue nor My stories, although the person has [stories to go back to](../../../docs/product/experience/stories-home.md#home). The header still leads to the list. Decides: the tech lead, when. Waits: STW-P1, STW-54.
-- **Defect:** My stories says nothing of a start whose outcome is not known, and can say "No stories yet" over it. The product counts such a start among those [being started](../../../docs/product/experience/stories-home.md#my-stories), and shows the empty state only when there is [verifiably none](../../../docs/product/experience/stories-home.md#states). Recommended: the notice of Home, above the list. Decides: the tech lead, when. Waits: STW-P2, STW-84.
-- **Defect:** Home and My stories do not follow a story while they stay in front. A setup that has become ready is still said to be written, until the person comes back to the window or to the page. Target: the words change by themselves, as on [the story's page](../story-play/REQUIREMENTS.md#before-the-story-begins). Decides: the tech lead, how. Waits: STW-96, STW-97.
 - **Defect:** in a window of 320 by 256 pixels the middle row of the picker on New Story may be only about 70 pixels high, and a failure message may run over the footer. This was calculated, not seen. Decides: the tech lead, how. Waits: STW-P4 ([#368](https://github.com/DenisSkulovic/offscreen-rpg/issues/368)).
 - **Defect:** a text that is too long is refused without saying by how much or in what unit. The Story Prompt is counted in characters and the storyteller prompt in bytes, so Cyrillic counts double in the second. Decides: the tech lead, how. Waits: STW-P5, STW-11, STW-46 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
 

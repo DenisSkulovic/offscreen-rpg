@@ -8,8 +8,7 @@ export const isNotAvailable = (error: unknown): boolean =>
 type Refusal = Readonly<{ status: number; why: string }>;
 
 /* Codes that do not say whether the change was saved, or that end the session elsewhere. */
-type Inconclusive =
-  'unauthenticated' | 'forbidden' | 'web_owner_changed' | 'outcome_unknown';
+type Inconclusive = 'unauthenticated' | 'web_owner_changed' | 'outcome_unknown';
 type Definite<OtherChange extends string> = Record<
   Exclude<AdminRefusalCode, Inconclusive | OtherChange>,
   Refusal
@@ -17,7 +16,13 @@ type Definite<OtherChange extends string> = Record<
 /** As it is looked up: with whatever code a failure carries. */
 type Refusals = Partial<Record<string, Refusal>>;
 
+const MAY_NOT_ENTER: Refusal = {
+  status: 403,
+  why: 'you may no longer enter Control.',
+};
+
 const NOT_SAVED: Refusals = {
+  forbidden: MAY_NOT_ENTER,
   allowance_revision_mismatch: {
     status: 409,
     why: 'the limit changed after you read it. Check the figures before you submit again.',
@@ -45,6 +50,7 @@ const NOT_SAVED: Refusals = {
 } satisfies Definite<`freeze_${string}`>;
 
 const FREEZE_NOT_SAVED: Refusals = {
+  forbidden: MAY_NOT_ENTER,
   freeze_revision_mismatch: {
     status: 409,
     why: 'the freeze changed after you read it. Check the state before you submit again.',
@@ -79,6 +85,12 @@ function reasonIn(refusals: Refusals, error: unknown): string | undefined {
   const refusal = refusals[error.code];
   return refusal?.status === error.status ? refusal.why : undefined;
 }
+
+const OF_ONE_SENDING = new Set(['unavailable', 'not_available', 'forbidden']);
+
+/** A refusal of a second sending that says nothing about the first, which may have saved (ADW-56). */
+export const speaksOfOneSending = (error: unknown): boolean =>
+  error instanceof ApiError && OF_ONE_SENDING.has(error.code);
 
 export const notSavedReason = (error: unknown) => reasonIn(NOT_SAVED, error);
 export const freezeNotSavedReason = (error: unknown) =>

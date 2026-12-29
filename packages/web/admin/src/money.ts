@@ -6,7 +6,7 @@ const WHOLE_USD = new Intl.NumberFormat('en-US');
 
 /** "12.5" to "12500000". Null unless it is plain, non-negative, with at most 6 decimals. */
 export function usdToMicrousd(usd: string): string | null {
-  const match = /^([0-9]{1,13})(?:\.([0-9]{1,6}))?$/.exec(usd.trim());
+  const match = /^([0-9]+)(?:\.([0-9]{1,6}))?$/.exec(usd.trim());
   if (!match) {
     return null;
   }

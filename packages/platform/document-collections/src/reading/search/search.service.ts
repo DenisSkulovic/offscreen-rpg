@@ -14,6 +14,7 @@ import {
   workingChunkRows,
 } from './ranking-bounds.rules.js';
 import type { RankingPrefix } from './ranking-bounds.rules.js';
+import { buildMetadataStatement } from './metadata-statement.mapper.js';
 import {
   contentHits,
   metadataHits,
@@ -23,7 +24,6 @@ import { planSearch, searchPage } from './search-plan.rules.js';
 import type { SearchPlan } from './search-plan.rules.js';
 import {
   buildContentStatement,
-  buildMetadataStatement,
   buildOnDemandSelection,
   buildWorkingStatement,
 } from './search-statement.mapper.js';

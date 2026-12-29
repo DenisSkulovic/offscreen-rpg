@@ -17,3 +17,14 @@ export function useStoredStart(accountTag: string): StoredStart {
   );
   return parseStoredStart(raw);
 }
+
+const subscribeToNothing = () => () => undefined;
+
+/** Whether the tab's storage has been read: not on the server, nor while its page is taken over. */
+export function useTabStorageRead(): boolean {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+}

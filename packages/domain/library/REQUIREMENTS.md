@@ -160,9 +160,9 @@ The **scope** of a tool is the Libraries it is bound to: one of its own, and ref
 - **LIB-22** `library_history` gives the versions of the document at an exact path, newest first, at most 50 a page, each with its first edition, path and title.
   While more remain, `next` is the last shown edition, the cursor of the next call; what is no edition number is refused `invalid_cursor`. (for LIB-P3, LIB-P4)
 - **LIB-23** A path, a version or an edition that is not there is refused `not-found`, never answered as empty. (for LIB-P2, LIB-P3)
-- **LIB-24** `library_search` compares words; each result names the document, its version, the place and an excerpt, at most 20 in all.
+- **LIB-24** `library_search` finds documents by words, as a [content search](../../platform/document-collections/REQUIREMENTS.md#search) does (DC-50, DC-172 to DC-176); each result names the document, its version, the place and an excerpt, at most 20 in all.
   Finding nothing is told as finding nothing, never as proof that something is not so, and a search that stopped early says that it is incomplete. (for LIB-P3, LIB-P4)
-- **LIB-25** The definitions of the four tools are enough to use them: every field of every tool is described. (for LIB-P4)
+- **LIB-25** The definitions of the four tools are enough to use them: every field of every tool is described, and `library_search` says how it compares words and how to search better. (for LIB-P4)
 - **LIB-26** Each refusal of a Library tool says in words what to do, beside its code.
   Without it, the Storyteller spends paid calls on guessing. (for LIB-P4)
 

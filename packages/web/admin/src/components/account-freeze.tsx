@@ -43,23 +43,24 @@ export function AccountFreeze({
   );
   return (
     <ControlSection title="Freeze" level={2}>
-      {isNotAvailable(figures.error) ? (
-        <p>The account’s freeze is not available.</p>
-      ) : (
-        <FreezeRead read={read} subject="The account’s freeze">
-          {(data, current) => (
-            <Fragment key={generation}>
-              <Freezes
-                ownerTag={ownerTag}
-                targetUserId={targetUserId}
-                changeable={changeable}
-                data={data}
-                current={current}
-              />
-            </Fragment>
-          )}
-        </FreezeRead>
-      )}
+      <FreezeRead
+        read={read}
+        subject="The account’s freeze"
+        refused={isNotAvailable(figures.error)}
+      >
+        {(data, current, gone) => (
+          <Fragment key={generation}>
+            <Freezes
+              ownerTag={ownerTag}
+              targetUserId={targetUserId}
+              changeable={changeable}
+              data={data}
+              current={current}
+              gone={gone}
+            />
+          </Fragment>
+        )}
+      </FreezeRead>
     </ControlSection>
   );
 }
@@ -68,6 +69,7 @@ interface FreezesProps extends AccountFreezeProps {
   data: AccountFreezeState;
   /** False while a read is running or has failed: no new change may start then. */
   current: boolean;
+  gone: boolean;
 }
 
 function Freezes({
@@ -76,6 +78,7 @@ function Freezes({
   changeable,
   data,
   current,
+  gone,
 }: FreezesProps) {
   // Read by the account summary, under its own grant; this only looks and never asks.
   const account = useQuery({
@@ -84,10 +87,17 @@ function Freezes({
   });
   return (
     <>
-      <FreezeSummary subject="The whole platform" state={data.platformFreeze} />
+      {!gone && (
+        <FreezeSummary
+          subject="The whole platform"
+          state={data.platformFreeze}
+        />
+      )}
       {data.status === 'account' && (
         <>
-          <FreezeSummary subject="This account" state={data.accountFreeze} />
+          {!gone && (
+            <FreezeSummary subject="This account" state={data.accountFreeze} />
+          )}
           {changeable && (
             <FreezeChange
               ownerTag={ownerTag}
@@ -104,6 +114,7 @@ function Freezes({
               }
               readKey={accountFreezeOptions(ownerTag, targetUserId).queryKey}
               current={current}
+              gone={gone}
             />
           )}
         </>
