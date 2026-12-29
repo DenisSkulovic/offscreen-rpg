@@ -44,6 +44,7 @@ export {
   type PlatformFreeze,
   type SetFreeze,
   type SetPlatformFreeze,
+  type AccountPosition,
   type UsageAccounts,
   type UsageAccountsQuery,
 } from './freeze.schema.js';

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   capSchema,
   instantSchema,
+  jsonTextSchema,
   lowercaseUuidSchema,
   positiveRevisionSchema,
   reasonSchema,
@@ -80,8 +81,21 @@ const modeTotalsSchema = z.strictObject({
   provisionalMicrousd: totalSchema,
 });
 
+/** A place in the list, which is in the order of what each account spent today. */
+const accountPositionSchema = z.strictObject({
+  spentTodayMicrousd: totalSchema,
+  userId: userIdSchema,
+});
+export type AccountPosition = z.infer<typeof accountPositionSchema>;
+
+/** What the list is read after: the previous page's `next`, or nothing for the first page. */
+export const usageAccountsPageSchema = z.strictObject({
+  cursor: accountPositionSchema.optional(),
+});
+
+/** The same as it arrives, with `cursor` as JSON text. */
 export const usageAccountsQuerySchema = z.strictObject({
-  cursor: userIdSchema.optional(),
+  cursor: jsonTextSchema.pipe(accountPositionSchema).optional(),
 });
 export type UsageAccountsQuery = z.infer<typeof usageAccountsQuerySchema>;
 
@@ -92,6 +106,8 @@ export const usageAccountsSchema = z.strictObject({
         userId: userIdSchema,
         createdAt: instantSchema,
         frozen: z.boolean(),
+        /** Settled and held in live play, of the current UTC day. */
+        spentTodayMicrousd: totalSchema,
         modes: z.strictObject({
           scripted: modeTotalsSchema,
           live: modeTotalsSchema,
@@ -99,8 +115,8 @@ export const usageAccountsSchema = z.strictObject({
       }),
     )
     .max(50),
-  /** The user to resume after; null on the last page. */
-  next: userIdSchema.nullable(),
+  /** The place to resume after; null on the last page. */
+  next: accountPositionSchema.nullable(),
   observedAt: instantSchema,
 });
 export type UsageAccounts = z.infer<typeof usageAccountsSchema>;

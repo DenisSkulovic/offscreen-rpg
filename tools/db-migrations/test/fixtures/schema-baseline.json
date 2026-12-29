@@ -1,6 +1,6 @@
 {
-  "id": "03efe119-dfd0-4398-acdf-b02cc1bbf10a",
-  "prevId": "bfd86ef7-aa7e-4cda-ba6a-816b5eb74f68",
+  "id": "88c4f297-ab66-45e8-a0dc-ff61ac7df958",
+  "prevId": "03efe119-dfd0-4398-acdf-b02cc1bbf10a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6047,6 +6047,21 @@
             },
             {
               "expression": "opened_day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_operation_opened_at_idx": {
+          "name": "usage_operation_opened_at_idx",
+          "columns": [
+            {
+              "expression": "opened_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

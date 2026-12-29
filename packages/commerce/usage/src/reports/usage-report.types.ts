@@ -18,11 +18,19 @@ export interface ModeTotals {
   readonly provisionalMicrousd: bigint;
 }
 
+/** A place in the list of accounts: what one spent today and whose it is (USG-71). */
+export interface AccountPosition {
+  readonly spentTodayMicrousd: bigint;
+  readonly userId: string;
+}
+
 /** A paying account in the operator's list (USG-225). */
 export interface ListedAccount {
   readonly userId: string;
   readonly createdAt: string;
   readonly frozen: boolean;
+  /** Settled and held in `live` mode, of the current UTC day (USG-282). */
+  readonly spentTodayMicrousd: bigint;
   readonly modes: Readonly<Record<Mode, ModeTotals>>;
 }
 

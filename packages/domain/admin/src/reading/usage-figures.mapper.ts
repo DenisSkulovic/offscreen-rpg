@@ -4,7 +4,11 @@ import type {
   ListedAccount,
   ScopeSpending,
 } from '@offscreen/usage/administration';
-import { usageAccountsSchema, type UsageAccounts } from '../schemas/index.js';
+import {
+  usageAccountsSchema,
+  type AccountPosition,
+  type UsageAccounts,
+} from '../schemas/index.js';
 import type {
   AccountFreezeAnswer,
   AccountSpendingAnswer,
@@ -58,6 +62,16 @@ const toTotals = (totals: {
   provisionalMicrousd: totals.provisionalMicrousd.toString(),
 });
 
+/** The wire's place in the account list as Usage takes it; null for the first page. */
+export function toAccountAfter(cursor: AccountPosition | undefined) {
+  return cursor === undefined
+    ? null
+    : {
+        spentTodayMicrousd: BigInt(cursor.spentTodayMicrousd),
+        userId: cursor.userId,
+      };
+}
+
 /** Usage was asked for one row more than the page, so `next` is set only when more exist. */
 export function toAccountPage(
   rows: readonly ListedAccount[],
@@ -65,17 +79,25 @@ export function toAccountPage(
   observedAt: string,
 ): UsageAccounts {
   const shown = rows.slice(0, pageSize);
+  const last = shown.at(-1);
   return usageAccountsSchema.parse({
     accounts: shown.map((account) => ({
       userId: account.userId,
       createdAt: new Date(account.createdAt).toISOString(),
       frozen: account.frozen,
+      spentTodayMicrousd: account.spentTodayMicrousd.toString(),
       modes: {
         scripted: toTotals(account.modes.scripted),
         live: toTotals(account.modes.live),
       },
     })),
-    next: rows.length > pageSize ? (shown.at(-1)?.userId ?? null) : null,
+    next:
+      rows.length > pageSize && last
+        ? {
+            spentTodayMicrousd: last.spentTodayMicrousd.toString(),
+            userId: last.userId,
+          }
+        : null,
     observedAt,
   });
 }

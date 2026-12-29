@@ -1618,7 +1618,8 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 2048
             }
           }
         ],
@@ -1646,6 +1647,11 @@
                           },
                           "frozen": {
                             "type": "boolean"
+                          },
+                          "spentTodayMicrousd": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "pattern": "^(0|[1-9][0-9]*)$"
                           },
                           "modes": {
                             "type": "object",
@@ -1707,13 +1713,31 @@
                             "additionalProperties": false
                           }
                         },
-                        "required": ["userId", "createdAt", "frozen", "modes"],
+                        "required": [
+                          "userId",
+                          "createdAt",
+                          "frozen",
+                          "spentTodayMicrousd",
+                          "modes"
+                        ],
                         "additionalProperties": false
                       }
                     },
                     "next": {
                       "nullable": true,
-                      "type": "string"
+                      "type": "object",
+                      "properties": {
+                        "spentTodayMicrousd": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "pattern": "^(0|[1-9][0-9]*)$"
+                        },
+                        "userId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["spentTodayMicrousd", "userId"],
+                      "additionalProperties": false
                     },
                     "observedAt": {
                       "type": "string",

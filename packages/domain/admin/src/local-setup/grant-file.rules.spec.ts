@@ -28,14 +28,22 @@ test('AD-56 the allowance login may set limits and read figures, and change noth
   ]) {
     assert.ok(expected.includes(`column public.${read} SELECT`), read);
   }
-  // Of operations and their attempts it reads only what tells which spending may still change.
+  // Of operations, their routes and their attempts it reads only what tells which spending may
+  // still change and what each account spent today.
   assert.deepEqual(
-    expected.filter((line) => /usage_(attempt|operation|total)\b/.test(line)),
+    expected.filter((line) =>
+      /usage_(allocation|attempt|operation|total)\b/.test(line),
+    ),
     [
       'column public.usage_operation.id SELECT',
       'column public.usage_operation.mode SELECT',
       'column public.usage_operation.account_id SELECT',
+      'column public.usage_operation.opened_at SELECT',
+      'column public.usage_operation.closed_at SELECT',
+      'column public.usage_allocation.operation_id SELECT',
+      'column public.usage_allocation.settled_microusd SELECT',
       'column public.usage_attempt.operation_id SELECT',
+      'column public.usage_attempt.state SELECT',
       'column public.usage_attempt.cost_microusd SELECT',
       'column public.usage_attempt.reconcile_after SELECT',
     ],

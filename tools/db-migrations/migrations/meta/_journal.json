@@ -435,6 +435,13 @@
       "when": 1798568248769,
       "tag": "0061_lookup_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798574648437,
+      "tag": "0062_spent_today_index",
+      "breakpoints": true
     }
   ]
 }

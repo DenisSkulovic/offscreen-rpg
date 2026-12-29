@@ -43,7 +43,7 @@ Consumers: the API's local Admin entry (the operations, `./schemas`), `@offscree
 | `createAdminServices`: the operations below, over two databases and the grants                    | function  | AD-20                                        |
 | `me`                                                                                              | method    | AD-7                                         |
 | `listAccounts`, `readAccount`                                                                     | methods   | AD-8, AD-42                                  |
-| `listUsageAccounts`                                                                               | method    | AD-17, AD-42                                 |
+| `listUsageAccounts`                                                                               | method    | AD-17, AD-42, AD-76                          |
 | `readUsage`, `readSpending`                                                                       | methods   | AD-10, AD-11, AD-26, AD-39, AD-40, AD-42     |
 | `readFreeze`, `readPlatformFreeze`                                                                | methods   | AD-43, AD-73                                 |
 | `setAllowance`                                                                                    | method    | AD-12 to AD-15, AD-27, AD-44 to AD-47        |
@@ -115,6 +115,7 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
   Of a person, `listAccounts` and `readAccount` tell the user id, the display name and the time of sign-up, and nothing more. (for AD-P1, AD-P2)
 - **AD-17** For a caller who may read the usage of every account, `listUsageAccounts` returns at most `PAGE_SIZE` accounts that can spend, and whether there are more.
   Each has its user id, creation time, frozen or not, and per mode the allowance, the settled money and the part that may still change; no name or address. (for AD-P2, AD-P5)
+- **AD-76** That list is in [Usage's order](../../commerce/usage/REQUIREMENTS.md#reads) of what each account spent today, the most first, with that amount, and says where the next page goes on. (for AD-P1)
 
 ### Reading spending
 
@@ -223,13 +224,13 @@ What the setup command and the API's start use before there is an operator. Whoe
 Five, because the local setup checks run before any grant or login exists, so they cannot be part of the service that answers requests.
 A statement no row names holds for the package as a whole. AD-18 (features), AD-33 (the Owner of a collection) and AD-71 (how a passage was written), all not built, are in no row: building them needs its own decision on this list.
 
-| Service                  | Responsible for                                                               | Statements                                                                  | May call                                          | Not its job                    |
-| ------------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------ |
-| `AccessService`          | Who may do what now, and the audit row written first                          | AD-5, AD-9, AD-19 to AD-26, AD-29, AD-34, AD-36, AD-50, AD-52, AD-63, AD-70 | none                                              | Reading accounts or money      |
-| `AccountReadingService`  | What an operator may see: own actions, accounts, usage, platform freeze       | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67, AD-73   | `AccessService`                                   | Changes                        |
-| `SpendingControlService` | Setting allowances and freezes, and what each outcome means                   | AD-12 to AD-16, AD-27, AD-28, AD-44 to AD-47, AD-65, AD-75                  | `AccessService`                                   | The ledger, which is Usage's   |
-| `AdminOperationsService` | The API's entry point: bounded requests, turns, clean shutdown, safe failures | AD-30, AD-31, AD-54, AD-69, AD-74                                           | `AccountReadingService`, `SpendingControlService` | Any rule about grants or money |
-| `LocalSetupService`      | Checking the private profile file and database logins                         | AD-4, AD-6, AD-55 to AD-60                                                  | none                                              | Requests                       |
+| Service                  | Responsible for                                                               | Statements                                                                       | May call                                          | Not its job                    |
+| ------------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------ |
+| `AccessService`          | Who may do what now, and the audit row written first                          | AD-5, AD-9, AD-19 to AD-26, AD-29, AD-34, AD-36, AD-50, AD-52, AD-63, AD-70      | none                                              | Reading accounts or money      |
+| `AccountReadingService`  | What an operator may see: own actions, accounts, usage, platform freeze       | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67, AD-73, AD-76 | `AccessService`                                   | Changes                        |
+| `SpendingControlService` | Setting allowances and freezes, and what each outcome means                   | AD-12 to AD-16, AD-27, AD-28, AD-44 to AD-47, AD-65, AD-75                       | `AccessService`                                   | The ledger, which is Usage's   |
+| `AdminOperationsService` | The API's entry point: bounded requests, turns, clean shutdown, safe failures | AD-30, AD-31, AD-54, AD-69, AD-74                                                | `AccountReadingService`, `SpendingControlService` | Any rule about grants or money |
+| `LocalSetupService`      | Checking the private profile file and database logins                         | AD-4, AD-6, AD-55 to AD-60                                                       | none                                              | Requests                       |
 
 `AccessService` has five constructor dependencies: besides the grants, the clock, the failure log and its records, AuthN's user directory, because a request about an unknown account is answered before anything is disclosed. `AccountReadingService` receives the same directory for the summaries it shows.
 

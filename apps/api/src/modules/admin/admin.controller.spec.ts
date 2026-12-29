@@ -17,7 +17,9 @@ const SPENDING = {
   mode: 'live',
   cursor: { source: 'src', provider: null, item: null },
 } as const;
-const ACCOUNTS = { cursor: 'user-0' };
+const ACCOUNTS = {
+  cursor: { spentTodayMicrousd: '0', userId: 'user-0' },
+};
 const ALLOWANCE = {
   mode: 'live',
   accountId: null,

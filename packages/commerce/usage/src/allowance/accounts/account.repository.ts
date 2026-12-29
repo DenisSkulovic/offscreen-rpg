@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { asc, desc, eq, gt, isNull } from 'drizzle-orm';
+import { desc, eq, isNull } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import { usageAccount, usageFreezeChange } from '../../db/tables/index.js';
@@ -44,20 +44,6 @@ export class AccountRepository {
       .insert(usageAccount)
       .values({ id: randomUUID(), userId })
       .onConflictDoNothing({ target: usageAccount.userId });
-  }
-
-  /** Accounts in user-identifier order, strictly after `after`. */
-  async listAccounts(
-    db: Executor,
-    after: string | null,
-    size: number,
-  ): Promise<readonly AccountRow[]> {
-    return await db
-      .select()
-      .from(usageAccount)
-      .where(after === null ? undefined : gt(usageAccount.userId, after))
-      .orderBy(asc(usageAccount.userId))
-      .limit(size);
   }
 
   /** The latest freeze change of the account, or of the platform for null; undefined when none was recorded. */

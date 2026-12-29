@@ -9,6 +9,9 @@ import { sql } from 'drizzle-orm';
 type Scope = Parameters<
   AdministrationServices['reports']['readAccountSpending']
 >[1]['after'];
+type AccountPosition = Parameters<
+  AdministrationServices['reports']['listUsageAccounts']
+>[1]['after'];
 type FreezeInput = Parameters<
   AdministrationServices['accounts']['setFreeze']
 >[2];
@@ -65,7 +68,7 @@ export class UsageClient {
     return this.usage.reports.findPlatformFreeze(this.usageDb);
   }
 
-  listAccounts(after: string | null, limit: number) {
+  listAccounts(after: AccountPosition | null, limit: number) {
     return this.usage.reports.listUsageAccounts(this.usageDb, {
       after,
       limit,

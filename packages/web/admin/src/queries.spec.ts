@@ -139,10 +139,15 @@ describe('reads', () => {
     const asked = onReads();
     const client = new QueryClient();
     await client.query(usageAccountsOptions(OWNER_TAG, null));
-    await client.query(usageAccountsOptions(OWNER_TAG, 'a b&c'));
+    await client.query(
+      usageAccountsOptions(OWNER_TAG, {
+        spentTodayMicrousd: '7',
+        userId: 'a b&c',
+      }),
+    );
     expect(asked).toEqual([
       '/api/admin/usage-accounts',
-      '/api/admin/usage-accounts?cursor=a+b%26c',
+      '/api/admin/usage-accounts?cursor=%7B%22spentTodayMicrousd%22%3A%227%22%2C%22userId%22%3A%22a+b%26c%22%7D',
     ]);
   });
 

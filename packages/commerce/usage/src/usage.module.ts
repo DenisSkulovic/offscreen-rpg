@@ -12,6 +12,7 @@ import { MeterRepository } from './allowance/meters/meter.repository.js';
 import { AllocationRepository } from './spending/operations/allocation.repository.js';
 import { OperationRepository } from './spending/operations/operation.repository.js';
 import { OperationService } from './spending/operations/operation.service.js';
+import { AccountListRepository } from './reports/account-list.repository.js';
 import { UsageReportRepository } from './reports/usage-report.repository.js';
 import { UsageReportService } from './reports/usage-report.service.js';
 import { SettlementRepository } from './spending/settlement/settlement.repository.js';
@@ -99,6 +100,7 @@ function createCommonServices(): CommonServices {
     limits,
     reports: new UsageReportService(
       new UsageReportRepository(),
+      new AccountListRepository(),
       accountRepository,
       limits,
       clock,

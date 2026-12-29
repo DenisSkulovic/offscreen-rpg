@@ -4,6 +4,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   modeSchema,
+  type AccountPosition,
   type UsageAccounts as UsageAccountsPage,
 } from '@offscreen/admin/schemas';
 import {
@@ -30,11 +31,14 @@ interface UsageAccountsProps {
 
 /** Usage's own account records, one page at a time: no name or email is read. */
 export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
-  const [after, setAfter] = useState<string | null>(null);
+  const [after, setAfter] = useState<AccountPosition | null>(null);
   const list = useQuery(usageAccountsOptions(ownerTag, after));
   const next = list.data?.next ?? null;
   return (
     <ControlSection title="Usage accounts" level={2}>
+      <p className="text-sm text-muted-foreground">
+        Sorted by what was spent or reserved today (UTC), highest first.
+      </p>
       <AccountRows list={list} userId={userId} />
       {/* A page that is retried says it is loading itself. */}
       <p role="status" className="text-sm text-muted-foreground">
@@ -138,6 +142,9 @@ function AccountRow({
       </p>
       <p className="text-sm text-muted-foreground">
         Created <LocalTime iso={account.createdAt} />
+      </p>
+      <p className="text-sm tabular-nums">
+        {`Live, spent or reserved today (UTC): ${formatUsd(account.spentTodayMicrousd)}`}
       </p>
       {modeSchema.options.map((mode) => {
         const { allowanceMicrousd, spentMicrousd, provisionalMicrousd } =

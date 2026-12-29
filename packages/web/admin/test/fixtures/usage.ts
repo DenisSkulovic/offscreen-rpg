@@ -117,6 +117,7 @@ export const usageRow = (userId: string, frozen = false) => ({
   userId,
   createdAt: '2026-01-01T00:00:00.000Z',
   frozen,
+  spentTodayMicrousd: '0',
   modes: {
     scripted: {
       allowanceMicrousd: null,

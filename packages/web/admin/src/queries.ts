@@ -14,6 +14,7 @@ import {
   platformFreezeSchema,
   spendingPageSchema,
   usageAccountsSchema,
+  type AccountPosition,
   type Mode,
   type ModeUsage,
   type SetAllowance,
@@ -123,15 +124,18 @@ export function accountUsageOptions(ownerTag: string, userId: string) {
   });
 }
 
-/** One page of Usage's account records, after the user the previous page named as `next`. */
-export function usageAccountsOptions(ownerTag: string, after: string | null) {
+/** One page of Usage's account records, after the place the previous page named as `next`. */
+export function usageAccountsOptions(
+  ownerTag: string,
+  after: AccountPosition | null,
+) {
   return queryOptions({
     queryKey: ['admin', ownerTag, 'usage-accounts', after],
     queryFn: ({ signal }) => {
       const query =
         after === null
           ? ''
-          : `?${new URLSearchParams({ cursor: after }).toString()}`;
+          : `?${new URLSearchParams({ cursor: JSON.stringify(after) }).toString()}`;
       const path = `/api/admin/usage-accounts${query}`;
       return get(path, usageAccountsSchema, ownerTag, signal);
     },

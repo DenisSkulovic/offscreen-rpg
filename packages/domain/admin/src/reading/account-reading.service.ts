@@ -8,7 +8,6 @@ import {
   adminAccountsSchema,
   platformFreezeSchema,
   spendingPageSchema,
-  usageAccountsQuerySchema,
   type AccountFreeze,
   type AccountUsage,
   type AdminAccount,
@@ -21,6 +20,7 @@ import {
   type UsageAccountsQuery,
   type UsageScope,
 } from '../schemas/index.js';
+import { usageAccountsPageSchema } from '../schemas/freeze.schema.js';
 import { ENTER_CONTROL, mapSummaryGrants } from '../access/access.rules.js';
 import type { AccessService } from '../access/access.service.js';
 import { refused, succeeded } from '../access/admin-result.mapper.js';
@@ -34,6 +34,7 @@ import { inStep } from '../failures/failures.mapper.js';
 import type { UsageClient } from '../usage/usage.client.js';
 import {
   toAccountFreeze,
+  toAccountAfter,
   toAccountPage,
   toBothModes,
   toFreeze,
@@ -192,7 +193,7 @@ export class AccountReadingService {
     if (!allowed.ok) {
       return allowed;
     }
-    const parsed = usageAccountsQuerySchema.safeParse(query);
+    const parsed = usageAccountsPageSchema.safeParse(query);
     if (!parsed.success) {
       return refused('invalid_request');
     }
@@ -200,7 +201,11 @@ export class AccountReadingService {
     const read = await this.access.readWhileGranted(
       caller,
       allowed.permission,
-      () => this.usage.listAccounts(parsed.data.cursor ?? null, PAGE_SIZE + 1),
+      () =>
+        this.usage.listAccounts(
+          toAccountAfter(parsed.data.cursor),
+          PAGE_SIZE + 1,
+        ),
     );
     if (!read.ok) {
       return read;
