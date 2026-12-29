@@ -856,13 +856,13 @@ case "$action" in
       provision-scripted)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play provision-scripted"
         [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
-        pnpm exec turbo run build --filter='@offscreen/usage'
+        pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/authn'
         load_role migrate
         exec node "$ROOT/infra/development/provision-scripted.ts" ;;
       provision-live)
         [ "$#" -ge 1 ] && [ "$#" -le 2 ] || refuse "usage: dev.sh play provision-live <email> [usd]"
         [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
-        pnpm exec turbo run build --filter='@offscreen/usage'
+        pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/authn'
         load_role migrate
         exec node "$ROOT/infra/development/provision-live.ts" "$@" ;;
       worker)

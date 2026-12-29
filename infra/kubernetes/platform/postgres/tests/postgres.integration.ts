@@ -124,7 +124,13 @@ test('PG-16 only its owner, and the runtime role where granted, may connect to a
 });
 
 /** The programs of the applications that the policy admits. */
-const APPLICATION_USERS = ['api', 'worker', 'migration', 'billing-repair'];
+const APPLICATION_USERS = [
+  'api',
+  'worker',
+  'migration',
+  'billing-repair',
+  'expired-sign-ins',
+];
 /** Every Pod of a namespace, or those of it that `podSelector` names. */
 const namespace = (name: string, podSelector?: object) => ({
   namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': name } },
