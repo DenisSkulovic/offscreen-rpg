@@ -27,22 +27,10 @@ export class BriefingService {
     >,
     private readonly access: Pick<
       StoryAccessService,
-      'inTransaction' | 'readConfiguration' | 'readConfigurationRevision'
+      'inTransaction' | 'readConfiguration'
     >,
     private readonly policy: ExecutionPolicy,
   ) {}
-
-  /** Whether the story's configuration is still the one this step was admitted on. */
-  async matchesAdmitted({
-    storyId,
-    stepId,
-  }: Pick<RunningAttempt, 'storyId' | 'stepId'>): Promise<boolean> {
-    const step = await this.records.findStep(stepId);
-    const current = await this.access.inTransaction((tx) =>
-      this.access.readConfigurationRevision(tx, storyId),
-    );
-    return step !== undefined && step.revision === current;
-  }
 
   /**
    * The Library as of the step's base passage, empty for a setup (SP-360), the captured reference

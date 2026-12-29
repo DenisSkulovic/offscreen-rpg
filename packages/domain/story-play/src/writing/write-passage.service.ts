@@ -60,7 +60,7 @@ export class WritePassageService {
     >,
     private readonly briefing: Pick<
       BriefingService,
-      'matchesAdmitted' | 'readToolScope' | 'compose'
+      'readToolScope' | 'compose'
     >,
     private readonly toolCalls: Pick<
       ToolCallService,
@@ -85,9 +85,6 @@ export class WritePassageService {
     const { attempt } = begun;
     const trace = new AttemptTraceState(attempt);
     const span = trace.plan();
-    if (!(await this.briefing.matchesAdmitted(attempt))) {
-      return await this.endUnprepared(attempt, span, 'model_failure');
-    }
     const cancellation = new AttemptCancellation(signal);
     // A cancelled attempt reads nothing and sends nothing; erased content cannot be read (SP-64, SP-131).
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
