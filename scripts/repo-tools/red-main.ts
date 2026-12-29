@@ -67,6 +67,15 @@ export function describeRun(
   ].join('\n');
 }
 
+/** The issue that is opened for a red run; its title finds it again while it is open. */
+export function describeIssue(run: Run, body: string) {
+  return {
+    title: `${run.name}: main is green again`,
+    labels: ['bug', 'platform'],
+    body,
+  };
+}
+
 const gh = (...args: string[]): string =>
   execFileSync('gh', args, {
     encoding: 'utf8',
@@ -108,27 +117,24 @@ function tell(eventPath: string): void {
   if (!isRed(run, failed)) {
     return;
   }
-  const body = describeRun(run, failed, readPullRequestJobs(run.head_sha));
-  const title = `${run.name}: main is green again`;
+  const issue = describeIssue(
+    run,
+    describeRun(run, failed, readPullRequestJobs(run.head_sha)),
+  );
   const open = read(
     issuesSchema,
-    'issues?state=open&labels=bug,platform&per_page=100',
-  ).find((issue) => issue.title === title);
+    `issues?state=open&labels=${issue.labels.join(',')}&per_page=100`,
+  ).find(({ title }) => title === issue.title);
   if (open) {
-    gh('issue', 'comment', String(open.number), '--body', body);
+    gh('issue', 'comment', String(open.number), '--body', issue.body);
     return;
   }
   gh(
-    'issue',
-    'create',
-    '--title',
-    title,
-    '--label',
-    'bug',
-    '--label',
-    'platform',
-    '--body',
-    body,
+    'api',
+    `repos/${String(process.env.GITHUB_REPOSITORY)}/issues`,
+    ...['-f', `title=${issue.title}`],
+    ...issue.labels.flatMap((label) => ['-f', `labels[]=${label}`]),
+    ...['-f', `body=${issue.body}`],
   );
 }
 
