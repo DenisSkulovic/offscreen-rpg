@@ -140,7 +140,7 @@ A browser reconnects a dropped `EventSource` itself. It gives up for good when t
 
 ## Services
 
-None: a web package has no server-side services; its parts are the [files](#folders).
+None: a web package has no server-side services; its parts are the [folders](#folders).
 
 ## Folders
 

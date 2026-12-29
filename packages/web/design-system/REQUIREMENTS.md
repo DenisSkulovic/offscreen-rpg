@@ -277,7 +277,7 @@ An example, in Storybook's word a story, shows one part in one state, on its own
 
 ## Services
 
-None: a web package has no server-side services; its parts are the [files](#folders).
+None: a web package has no server-side services; its parts are the [folders](#folders).
 
 ## Folders
 

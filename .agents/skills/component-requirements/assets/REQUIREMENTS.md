@@ -62,7 +62,7 @@ Consumers: <the units that use it>.
 
 ## Folders
 
-<!-- Written before the code. Paths are relative to src/. Every source file has one row; test files have none. -->
+<!-- Written before the code. Paths are relative to src/. Every source file lies in a listed folder; files are not listed. -->
 
 | Folder      | Holds                  | May import from |
 | ----------- | ---------------------- | --------------- |

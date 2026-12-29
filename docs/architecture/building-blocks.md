@@ -1,6 +1,6 @@
 # Building blocks
 
-**Type:** building blocks view (C4 levels 2 and 3). **Concern:** what are the parts of Storyhand, and what does each own? Inside a unit, the services and files of its requirement set and the code take over.
+**Type:** building blocks view (C4 levels 2 and 3). **Concern:** what are the parts of Storyhand, and what does each own? Inside a unit, the services and folders of its requirement set and the code take over.
 
 ## Applications and services
 

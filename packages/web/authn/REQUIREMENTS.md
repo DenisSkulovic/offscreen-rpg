@@ -132,7 +132,7 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
 
 ## Services
 
-None: a web package has no server-side services; its parts are the [files](#folders).
+None: a web package has no server-side services; its parts are the [folders](#folders).
 
 ## Folders
 
