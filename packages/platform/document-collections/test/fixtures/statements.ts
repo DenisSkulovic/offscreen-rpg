@@ -4,6 +4,7 @@ import type {
   ScriptedDatabase,
   Statement,
 } from '@offscreen/db/testing';
+import { listQueryTerms } from '../../src/reading/search/query.rules.js';
 
 /** The package's own statements, scripted by name with the parameters each must carry. */
 
@@ -160,7 +161,7 @@ export function ranking(
 ): ExpectedStatement {
   return {
     statement: 'jsonb_to_recordset',
-    values: [term],
+    values: [listQueryTerms(term).join(' | ')],
     answer,
   };
 }

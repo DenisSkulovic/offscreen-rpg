@@ -81,9 +81,9 @@ function setup(given: readonly ExpectedStatement[] = []) {
 
 test.each([
   {
-    fault: 'a query without a positive term',
-    input: makeContentInput({ query: 'or' }),
-    expected: { kind: 'invalid_query', reason: 'no_positive_terms' },
+    fault: 'a query without a word',
+    input: makeContentInput({ query: '!!!' }),
+    expected: { kind: 'invalid_query', reason: 'no_words' },
   },
   {
     fault: 'an unreadable cursor',
@@ -323,10 +323,10 @@ test('DC-89 a search whose time is up before decoding decodes nothing', async ()
 
 test.each([
   {
-    given: 'a query without a positive term',
+    given: 'a query without a word',
     text: 'x',
-    query: '-x',
-    expected: { kind: 'invalid_query', reason: 'no_positive_terms' },
+    query: '-',
+    expected: { kind: 'invalid_query', reason: 'no_words' },
   },
   {
     given: 'a text with NUL',

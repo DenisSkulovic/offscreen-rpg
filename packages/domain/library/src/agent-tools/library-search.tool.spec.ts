@@ -16,9 +16,17 @@ it('LIB-24 LIB-25 LIB-28 searches for this turn’s scope, finding nothing is an
   );
   assert.equal(binding.name, 'library_search');
   assert.equal(binding.kind, 'read');
-  // LIB-25: the model is told what an incomplete answer means.
+  // LIB-25: the model is told how words are compared and what an incomplete answer means.
   const { description } = binding.definition;
   assert.ok(typeof description === 'string');
+  for (const told of [
+    /any of the words; those with more of them come first/,
+    /a word of 3 letters or more also finds longer words that begin with it/,
+    /leave off its ending/,
+    /no operators/,
+  ]) {
+    assert.match(description, told);
+  }
   assert.match(
     description,
     /incomplete: some matches are missing; search for more specific words/,

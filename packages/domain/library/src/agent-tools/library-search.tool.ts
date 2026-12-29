@@ -35,8 +35,16 @@ export class LibrarySearchTool implements LibraryTool {
       bindLocalTool(
         {
           name: 'library_search',
-          description:
-            'Lexical search of the Library documents. Each match names the document path, its version and the line. No matches is an empty list, which does not prove the fact is absent. With incomplete: some matches are missing; search for more specific words.',
+          description: [
+            'Search of the Library documents by words.',
+            'A match holds any of the words; those with more of them come first, wherever in the document they stand.',
+            'A word is compared as written, apart from capital letters, and a word of 3 letters or more also finds longer words that begin with it.',
+            'Give a few telling words, at most 32: names and things, not "the" or "of". For a word whose forms differ at the end, leave off its ending.',
+            'Quotes, minus and OR are no operators.',
+            'Each match names the document path, its version and the line.',
+            'No matches is an empty list, which does not prove the fact is absent.',
+            'With incomplete: some matches are missing; search for more specific words.',
+          ].join(' '),
           kind: 'read',
           inputSchema: z.strictObject({
             query: z

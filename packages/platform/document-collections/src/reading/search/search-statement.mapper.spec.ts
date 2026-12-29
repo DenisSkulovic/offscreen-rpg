@@ -3,7 +3,6 @@ import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   buildContentStatement,
-  buildMetadataStatement,
   buildOnDemandSelection,
   buildWorkingStatement,
 } from './search-statement.mapper.js';
@@ -23,24 +22,21 @@ function render(statement: SQL): { text: string; params: unknown[] } {
   return { text: sql.replaceAll(/\s+/g, ' ').trim(), params };
 }
 
-test('DC-50 a content search ranks the best chunk of each live document', () => {
+test('DC-174 DC-175 a content search builds its queries from the words alone, with a prefix from 3 characters', () => {
   const page = makePage({ fetch: 11 });
 
-  const { text, params } = render(buildContentStatement(ref, 'dragon', page));
-
-  expect(text).toMatch(/websearch_to_tsquery\('simple', \$1\) AS terms/);
-  expect(text).toMatch(
-    /best_chunk AS \( SELECT DISTINCT ON \(collection_document_version\.document_id\) .* AND collection_search_chunk\.tsv @@ search_query\.terms ORDER BY collection_document_version\.document_id, score DESC, collection_search_chunk\.chunk_ordinal \), page AS/,
+  const { text, params } = render(
+    buildContentStatement(ref, "an !Dragon:* & 'cave", page),
   );
-  expect(params).toStrictEqual([
-    'dragon',
-    COLLECTION,
-    4,
-    3,
-    11,
-    COLLECTION,
-    COLLECTION,
-  ]);
+
+  expect(text).not.toContain('websearch_to_tsquery');
+  expect(params).toStrictEqual(
+    expect.arrayContaining([
+      ["'an'", "'dragon':*", "'cave':*"],
+      "'an' | 'dragon':* | 'cave':*",
+      11,
+    ]),
+  );
 });
 
 test('DC-50 a content search reads body text for the hits of its page alone, and not of an erased body', () => {
@@ -50,7 +46,7 @@ test('DC-50 a content search reads body text for the hits of its page alone, and
     'collection_search_text',
   );
   expect(text).toMatch(
-    /FROM page INNER JOIN collection_search_text .* AND stored_text\.erased_at IS NULL ORDER BY page\.score DESC, page\.path COLLATE "C", page\.document_id$/,
+    /FROM page INNER JOIN collection_search_chunk .* INNER JOIN collection_search_text .* AND stored_text\.erased_at IS NULL ORDER BY page\.score DESC, page\.path COLLATE "C", page\.document_id$/,
   );
 });
 
@@ -74,41 +70,6 @@ test('DC-50 a content page resumes after the score, path and id of a hit', () =>
   expect(params).toStrictEqual(expect.arrayContaining(['0.5', '0.5', 'a', ID]));
 });
 
-test('DC-51 a metadata search takes the query literally in path, title and labels, and orders by path and id', () => {
-  const { text, params } = render(
-    buildMetadataStatement(ref, '50%_x', makePage()),
-  );
-
-  expect(text).toMatch(/version\.path LIKE \$\d+ ESCAPE '\\'/);
-  expect(text).toMatch(/version\.title LIKE \$\d+ ESCAPE '\\'/);
-  expect(text).toMatch(
-    /unnest\(collection_document_version\.labels\) AS label WHERE label LIKE \$\d+ ESCAPE '\\'/,
-  );
-  expect(text).toMatch(
-    /ORDER BY collection_document_version\.path COLLATE "C", collection_document_version\.document_id LIMIT \$\d+$/,
-  );
-  expect(params).toStrictEqual([
-    COLLECTION,
-    4,
-    3,
-    '%50\\%\\_x%',
-    '%50\\%\\_x%',
-    '%50\\%\\_x%',
-    6,
-  ]);
-});
-
-test('DC-51 a metadata page resumes after a path and id', () => {
-  const page = makePage({
-    after: { path: 'a', documentId: ID },
-  });
-
-  const { text, params } = render(buildMetadataStatement(ref, 'x', page));
-
-  expect(text).toMatch(/\) > \(\$\d+ COLLATE "C", \$\d+::uuid\)/);
-  expect(params).toStrictEqual(expect.arrayContaining(['a', ID]));
-});
-
 test('DC-52 DC-89 a selection on demand reads stored sizes in path order and nothing of the search index', () => {
   const { text, params } = render(buildOnDemandSelection(ref, 501));
 
@@ -125,9 +86,11 @@ test('DC-59 working texts are ranked by the expression of the indexed search, th
 
   const { text, params } = render(buildWorkingStatement(rows, 'dragon'));
 
-  expect(text).toContain("to_tsvector('simple', working.chunk) AS words");
-  expect(text).toContain(
-    'ts_rank(ranked_chunk.words, search_query.terms)::text AS score',
-  );
-  expect(params).toStrictEqual(['dragon', JSON.stringify(rows)]);
+  expect(text).toContain("to_tsvector('simple', working.chunk) AS tsv");
+  expect(text).toContain(')::float4 AS score FROM word_hit GROUP BY id');
+  expect(params).toStrictEqual([
+    "'dragon':*",
+    ["'dragon':*"],
+    JSON.stringify(rows),
+  ]);
 });

@@ -21,23 +21,84 @@ import { must } from '../fixtures/must.js';
 const store = useDatabase();
 
 describe('content search', () => {
-  test('DC-50 a query finds all its words, any of them, a phrase, or none of an excluded word', async () => {
+  test('DC-50 the documents with more of the words come first, and one with none is not found', async () => {
     const { ref } = await editionOf({
-      '1.md': 'alpha beta gamma',
-      '2.md': 'alpha delta',
+      '1.md': 'gamma only',
+      '2.md': 'alpha alpha alpha delta',
       '3.md': 'beta epsilon alpha',
-      '4.md': 'gamma only',
-      '5.md': 'a red apple pie',
-      '6.md': 'apple red pie',
+      '4.md': 'alpha beta gamma',
+      '5.md': 'nothing of it',
     });
-    for (const [query, paths] of [
-      ['alpha beta', ['1.md', '3.md']],
-      ['alpha OR gamma', ['1.md', '2.md', '3.md', '4.md']],
-      ['"red apple"', ['5.md']],
-      ['alpha -beta', ['2.md']],
-    ] as const) {
-      assert.deepEqual((await found(ref, query)).sort(), paths, query);
+    assert.deepEqual(await found(ref, 'alpha beta gamma'), [
+      '4.md',
+      '3.md',
+      '2.md',
+      '1.md',
+    ]);
+  });
+
+  test('DC-50 DC-114 words at opposite ends of a long document find it, before one that holds one of them', async () => {
+    const filler = 'Dust settles.\n'.repeat(800);
+    const { ref } = await editionOf({
+      'one.md': 'Mira Mira Mira',
+      'far.md': `Mira walks in.\n${filler}She takes the sword.\n`,
+    });
+    const { items } = await search(ref, 'Mira sword');
+    assert.deepEqual(pathsOf(items), ['far.md', 'one.md']);
+    assert.partialDeepStrictEqual(items[0], {
+      line: 1,
+      excerpt: 'Mira walks in.',
+    });
+  });
+
+  test.each([
+    ['sword', 'Two swords hang there.'],
+    ['МЕЧ', 'Он взял мечи.'],
+    ['книг', 'Старые книги.'],
+  ])(
+    'DC-174 DC-114 the word %s finds a longer form of it',
+    async (query, body) => {
+      const { ref } = await editionOf({ 'a.md': `Title\n${body}` });
+      const { items } = await search(ref, query);
+      assert.partialDeepStrictEqual(items, [{ line: 2, excerpt: body }]);
+    },
+  );
+
+  test('DC-172 DC-174 DC-175 a word of fewer than 3 characters finds only itself, and no character is an operator', async () => {
+    const { ref } = await editionOf({
+      'long.md': 'anvil ore',
+      'short.md': 'an ox',
+      'both.md': 'alpha beta',
+      'one.md': 'alpha',
+      'number.md': 'at 3.14 sharp',
+    });
+    assert.deepEqual(await found(ref, 'an'), ['short.md']);
+    assert.deepEqual(await found(ref, '3.14'), ['number.md']);
+    // Once a phrase, an exclusion, an alternative and the signs of PostgreSQL's own queries.
+    for (const query of [
+      'alpha -beta',
+      '"beta alpha"',
+      "alpha & !beta | (beta):* <-> \\ '",
+    ]) {
+      assert.deepEqual(await found(ref, query), ['both.md', 'one.md'], query);
     }
+  });
+
+  test('DC-53 DC-88 a query of more than 32 different words is refused, and not cut', async () => {
+    const { ref } = await editionOf({ 'a.md': 'word1' });
+    const words = (n: number) =>
+      Array.from({ length: n }, (_, i) => `word${String(i)}`).join(' ');
+    assert.deepEqual(await found(ref, `${words(32)} word0`), ['a.md']);
+    const refused = await services.search.searchDocuments(store.db, ref, {
+      query: words(33),
+      mode: 'content',
+      limit: 10,
+      authorize: allow,
+    });
+    assert.deepEqual(refused, {
+      kind: 'invalid_query',
+      reason: 'too_many_words',
+    });
   });
 
   test('DC-39 DC-50 a better match in another collection is not returned and does not change the ranking', async () => {
@@ -105,25 +166,35 @@ describe('content search', () => {
       .repeat(CHUNK_MAX_CP / 7)
       .slice(0, CHUNK_MAX_CP - first.length - last.length - 3)} ${last} `;
 
-  test('DC-50 DC-91 words rank only within one chunk of a long body, while grep finds a phrase across two', async () => {
+  test('DC-50 DC-91 words are counted over all the pieces of a long body, while grep finds a phrase across two', async () => {
     const { ref } = await editionOf({
       'long.md': passage('dragon', 'frosted') + passage('harbors', 'castle'),
       'short.md': 'frosted harbors in one passage',
+      'half.md': 'a dragon',
     });
-    for (const [query, paths] of [
-      ['dragon frosted', ['long.md']],
-      ['harbors castle', ['long.md']],
-      ['dragon castle', []],
-      ['dragon -castle', ['long.md']],
-      ['"frosted harbors"', ['short.md']],
-    ] as const) {
-      assert.deepEqual(await found(ref, query), paths, query);
-    }
+    assert.deepEqual(await found(ref, 'dragon castle'), ['long.md', 'half.md']);
     const grep = await runGrep(store.db, ref, { pattern: 'frosted harbors' });
     assert.deepEqual(
       grep.results.map((r) => r.path),
       ['long.md', 'short.md'],
     );
+  });
+
+  test('DC-50 pages of documents that hold different numbers of the words lose and repeat none', async () => {
+    const { ref } = await editionOf({
+      'a.md': 'one',
+      'b.md': 'one two three',
+      'c.md': 'one two',
+      'd.md': 'one two three',
+      'e.md': 'one',
+    });
+    assert.deepEqual(await allPages(ref, 'one two three', { limit: 2 }), [
+      'b.md',
+      'd.md',
+      'c.md',
+      'a.md',
+      'e.md',
+    ]);
   });
 
   test('DC-50 the line of a hit is counted from the start of the document, not of its chunk', async () => {
@@ -203,11 +274,11 @@ describe('content search', () => {
     const { ref } = await editionOf(bodies);
     const texts = Object.entries(bodies).map(([id, text]) => ({ id, text }));
     const working = await store.db.transaction((tx) =>
-      services.search.rankWorkingBodies(tx, texts, 'lanterns'),
+      services.search.rankWorkingBodies(tx, texts, 'lant beta delta'),
     );
     assert.ok(working.kind === 'ok');
     assert.equal(working.ranked.length, 3);
-    const stored = await search(ref, 'lanterns');
+    const stored = await search(ref, 'lant beta delta');
     assert.deepEqual(
       new Map(working.ranked.map((r) => [r.id, r.score])),
       new Map(stored.items.map((i) => [i.path, i.score])),
