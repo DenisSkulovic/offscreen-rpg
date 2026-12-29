@@ -6,8 +6,10 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@offscreen/design-system';
+import { useId } from 'react';
 import type { StorySummary } from '@offscreen/story-play/schemas';
 import { MY_STORIES_HREF, NEW_STORY_HREF, storyHref } from '../address';
+import { HOME_ACTION, STATE_TEXT } from '../story-state';
 
 interface HomeEntryProps {
   stories: readonly StorySummary[];
@@ -15,9 +17,10 @@ interface HomeEntryProps {
   hasMore: boolean;
 }
 
-/** The one dominant action the read supports: Continue, My stories or Begin (STW-2). */
+/** The one dominant action the read supports: into the only story, My stories or Begin (STW-2). */
 export function HomeEntry({ stories, hasMore }: HomeEntryProps) {
   const [only] = stories;
+  const stateId = useId();
   if (hasMore || stories.length > 1) {
     return (
       <ButtonLink size="touch" render={<Link href={MY_STORIES_HREF} />}>
@@ -31,11 +34,15 @@ export function HomeEntry({ stories, hasMore }: HomeEntryProps) {
         <h2 dir="auto" className="text-lg font-semibold wrap-anywhere">
           {only.title}
         </h2>
+        {only.state !== 'playable' && (
+          <p id={stateId}>{STATE_TEXT[only.state]}</p>
+        )}
         <ButtonLink
           size="touch"
+          aria-describedby={only.state === 'playable' ? undefined : stateId}
           render={<Link href={storyHref(only.storyId)} />}
         >
-          Continue
+          {HOME_ACTION[only.state]}
         </ButtonLink>
       </section>
     );
