@@ -71,7 +71,8 @@ export function describeRun(
 export function describeIssue(run: Run, body: string) {
   return {
     title: `${run.name}: main is green again`,
-    labels: ['bug', 'platform'],
+    type: 'Bug',
+    labels: ['platform'],
     body,
   };
 }
@@ -133,6 +134,7 @@ function tell(eventPath: string): void {
     'api',
     `repos/${String(process.env.GITHUB_REPOSITORY)}/issues`,
     ...['-f', `title=${issue.title}`],
+    ...['-f', `type=${issue.type}`],
     ...issue.labels.flatMap((label) => ['-f', `labels[]=${label}`]),
     ...['-f', `body=${issue.body}`],
   );
