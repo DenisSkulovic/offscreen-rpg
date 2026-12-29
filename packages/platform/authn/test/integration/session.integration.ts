@@ -76,6 +76,48 @@ test('AN-18 an unknown, an expired and a revoked session are unauthenticated', a
   assert.deepEqual(await read(revoked.jar), unauthenticated);
 });
 
+test.each([
+  {
+    way: 'resolveSession',
+    refuses: async (jar: Jar) => {
+      assert.deepEqual(await read(jar), { kind: 'unauthenticated' });
+    },
+  },
+  {
+    way: 'the handler reading the session',
+    refuses: async (jar: Jar) => {
+      const response = await github.call('/get-session', {
+        headers: { cookie: jar.header() },
+      });
+      assert.equal(await response.json(), null);
+    },
+  },
+  {
+    way: 'the handler listing the sessions',
+    refuses: async (jar: Jar) => {
+      const response = await github.call('/list-sessions', {
+        headers: { cookie: jar.header() },
+      });
+      assert.equal(response.status, 401);
+    },
+  },
+])(
+  'AN-18 an expired session whose row is still stored is refused by $way',
+  async ({ refuses }) => {
+    const { jar } = await github.signIn({
+      id: 304,
+      email: 'a304@example.test',
+    });
+    const token = tokenOf(jar);
+    await sql(
+      `UPDATE session SET expires_at = now() - interval '1 second' WHERE token = '${token}'`,
+    );
+    assert.equal(await sessions(token), 1);
+
+    await refuses(jar);
+  },
+);
+
 test('AN-21 AN-47 reads verify the store on every instance and never extend the session', async () => {
   const { jar } = await github.signIn({ id: 305, email: 'a305@example.test' });
   const token = tokenOf(jar);

@@ -4,7 +4,10 @@ import {
   choiceBody,
   clientKeyParam,
   illustrationBody,
+  keepBody,
+  maximumBody,
   offerQuery,
+  promptBody,
   numberParam,
   pageQuery,
   retryBody,
@@ -63,6 +66,22 @@ test('API-14 a passage number that the database cannot hold is not well formed',
   }
 });
 
-test.todo(
-  'API-115 a changed Story Prompt is taken under the conditions of a story start',
-);
+test('API-14 API-115 a changed Story Prompt is as long as a start takes, and no longer', () => {
+  const body = (prompt: string) => ({ revision: 1, prompt });
+  assert.equal(promptBody.safeParse(body('x'.repeat(24_000))).success, true);
+  assert.equal(promptBody.safeParse(body('x'.repeat(24_001))).success, false);
+  assert.equal(
+    promptBody.safeParse({ ...body('x'), storyId: 'forged' }).success,
+    false,
+  );
+});
+
+test('API-14 API-114 a command before the story begins holds what its path does not', () => {
+  assert.equal(maximumBody.safeParse({ maximum: '5' }).success, true);
+  assert.equal(keepBody.safeParse({ revision: 1 }).success, true);
+  for (const body of [maximumBody, keepBody, promptBody]) {
+    for (const malformed of [undefined, {}, { revision: 0, maximum: 5 }]) {
+      assert.equal(body.safeParse(malformed).success, false);
+    }
+  }
+});

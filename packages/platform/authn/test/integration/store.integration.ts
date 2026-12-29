@@ -208,43 +208,23 @@ async function rowsWhere(table: string, where: string): Promise<number> {
   );
   return Number(row?.n);
 }
-/** Background pruning may finish after the response; wait a bounded time for it. */
-async function eventually(check: () => Promise<boolean>): Promise<boolean> {
-  for (let i = 0; i < 50 && !(await check()); i += 1) {
-    await new Promise((done) => setTimeout(done, 20));
-  }
-  return await check();
-}
-
-test('AN-51 a sign-in deletes expired sessions', async () => {
+test('AN-110 a sign-in deletes neither an expired session nor an expired OAuth state of another', async () => {
   await github.signIn({ id: 407, email: 'a407@example.test' });
   const id = await userIdFor(407);
-  const insertExpired = (token: string) =>
-    sql(
-      `
+  await sql(
+    `
   INSERT INTO
     session (id, token, expires_at, user_id, updated_at)
   VALUES
     (
-      '${token}',
-      '${token}',
+      'expired-407',
+      'expired-407',
       now() - interval '1 minute',
       '${id}',
       now()
     )
 `,
-    );
-  await insertExpired('expired-407');
-  await github.signIn({ id: 408, email: 'a408@example.test' });
-  assert.ok(
-    await eventually(
-      async () => (await rowsWhere('session', `token = 'expired-407'`)) === 0,
-    ),
   );
-  assert.equal(await rowsWhere('session', 'expires_at < now()'), 0);
-});
-
-test('AN-52 a sign-in deletes expired OAuth state', async () => {
   await sql(
     `
   INSERT INTO
@@ -259,11 +239,14 @@ test('AN-52 a sign-in deletes expired OAuth state', async () => {
     )
 `,
   );
-  // A fresh instance has not pruned yet.
-  await client(instance()).signIn({ id: 410, email: 'a410@example.test' });
-  assert.ok(
-    await eventually(
-      async () => (await rowsWhere('verification', `id = 'stale-state'`)) === 0,
-    ),
-  );
+
+  // A fresh instance has not looked anything up yet.
+  const { response } = await client(instance()).signIn({
+    id: 408,
+    email: 'a408@example.test',
+  });
+
+  assert.equal(response.status, 302);
+  assert.equal(await rowsWhere('session', `id = 'expired-407'`), 1);
+  assert.equal(await rowsWhere('verification', `id = 'stale-state'`), 1);
 });

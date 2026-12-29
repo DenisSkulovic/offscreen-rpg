@@ -146,6 +146,14 @@ export const chosenOptionSchema = z.strictObject({
   replayed: z.boolean(),
 });
 
+/** What a changed Story Prompt answers: its revision (SP-365). */
+export const changedPromptSchema = z.strictObject({
+  revision: z.int().min(1),
+});
+
+/** What keeping a setup answers: its number (SP-367). */
+export const keptSetupSchema = z.strictObject({ setup: z.int().min(1) });
+
 /** What a retry answers: its attempt, or the one the same retry made before (SP-41). */
 export const nextAttemptSchema = z.strictObject({
   attemptId: z.string(),

@@ -52,6 +52,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/stories/:storyId/passages/:number/library/:documentId',
     '/api/stories/:storyId/passages/:number/library/:documentId/history',
     '/api/stories/:storyId/events',
+    '/api/stories/:storyId/prompts',
   ]),
   POST: new Set([
     '/api/auth/sign-in/social',
@@ -64,6 +65,10 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/stories/:storyId/passages/:number/choice',
     '/api/stories/:storyId/passages/:number/illustration',
     '/api/stories/:storyId/attempts/:attemptId/retry',
+    '/api/stories/:storyId/steps/:stepId/setup',
+    '/api/stories/:storyId/prompt',
+    '/api/stories/:storyId/setups/:setup/keep',
+    '/api/stories/:storyId/setups/:setup/first-passage',
   ]),
   PUT: new Set([
     '/api/admin/accounts/:userId/usage/allowance/:commandId',

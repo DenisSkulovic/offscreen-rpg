@@ -49,6 +49,7 @@ GET /api/stories/:storyId/passages/:number/library
 GET /api/stories/:storyId/passages/:number/library/:documentId
 GET /api/stories/:storyId/passages/:number/library/:documentId/history
 GET /api/stories/:storyId/events
+GET /api/stories/:storyId/prompts
 POST /api/auth/sign-in/social
 POST /api/auth/sign-out
 POST /api/billing/checkout
@@ -59,6 +60,10 @@ POST /api/stories
 POST /api/stories/:storyId/passages/:number/choice
 POST /api/stories/:storyId/passages/:number/illustration
 POST /api/stories/:storyId/attempts/:attemptId/retry
+POST /api/stories/:storyId/steps/:stepId/setup
+POST /api/stories/:storyId/prompt
+POST /api/stories/:storyId/setups/:setup/keep
+POST /api/stories/:storyId/setups/:setup/first-passage
 PUT /api/admin/accounts/:userId/usage/allowance/:commandId
 PUT /api/admin/accounts/:userId/usage/freeze/:commandId
 PUT /api/admin/freeze/:commandId
