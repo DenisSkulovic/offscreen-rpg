@@ -1,5 +1,6 @@
 // The local operator's Usage actions against an in-memory stand-in for Usage's administration.
 import assert from 'node:assert/strict';
+import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'vitest';
@@ -151,6 +152,35 @@ test('the end-to-end harness funds a fresh user with an account and a scripted a
   });
 });
 
+test('DEV-18 AN-36 provision-live asks the sign-in package for the user of an email', async () => {
+  const asked: string[] = [];
+  const users = {
+    findUserIdByEmail: async (email: string) => {
+      asked.push(email);
+      return await Promise.resolve(
+        email === 'ada@example.test' ? 'u1' : undefined,
+      );
+    },
+  };
+
+  // Read as unknown, so that a module without the function fails this case alone.
+  const imported: unknown = await import('./usage-operator.ts');
+  const { signedUpUserId } = z
+    .object({
+      signedUpUserId: z.custom<
+        (from: typeof users, email: string) => Promise<string>
+      >((value) => typeof value === 'function'),
+    })
+    .parse(imported);
+
+  assert.equal(await signedUpUserId(users, 'ada@example.test'), 'u1');
+  await assert.rejects(
+    signedUpUserId(users, 'nobody@example.test'),
+    /no signed-up user has that email/,
+  );
+  assert.deepEqual(asked, ['ada@example.test', 'nobody@example.test']);
+});
+
 test('DEV-18 provision-live creates an absent account and sets no live limit', async () => {
   const fake = new FakeUsage();
   const result = await provisionLive(fake.usage, fake.db, 'u1');
@@ -227,6 +257,23 @@ test('DEV-18 provision-live sets an allowance again after it was retired', async
 test('DEV-18 the operator has no activation step and asks for nothing to be typed', () => {
   for (const name of ['activateLive', 'activationDigest', 'confirmTyped']) {
     assert.ok(!(name in operator), name);
+  }
+});
+
+test('DEV-18 AN-36 each provisioning command builds the packages its script loads', () => {
+  const actions = readFileSync(
+    new URL('../../scripts/dev-actions.sh', import.meta.url),
+    'utf8',
+  );
+  const builds = [
+    ...actions.matchAll(
+      /provision-(?:scripted|live)\)\n(?:(?!;;)[\s\S])*?turbo run build (.*)\n/g,
+    ),
+  ].map((match) => match[1]);
+  assert.equal(builds.length, 2);
+  for (const build of builds) {
+    assert.match(build ?? '', /@offscreen\/usage/);
+    assert.match(build ?? '', /@offscreen\/authn/);
   }
 });
 

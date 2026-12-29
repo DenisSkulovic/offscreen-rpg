@@ -139,6 +139,19 @@ test('IMG-5 the API image keeps the command that the billing repair runs', () =>
   assert.match(chartJob, /workingDir: \/app/);
 });
 
+test('IMG-5 the API image keeps the command that clears expired sign-ins', () => {
+  // The CronJob runs the `clear-expired` command of authn's manifest from /app (WL-38).
+  const { scripts } = z
+    .object({ scripts: z.object({ 'clear-expired': z.string() }) })
+    .parse(JSON.parse(read('packages/platform/authn/package.json')));
+  const command = scripts['clear-expired'].replace('node ', '');
+  const chartJob = read(
+    'infra/kubernetes/charts/storyhand/templates/expired-sign-ins.yaml',
+  );
+  assert.ok(chartJob.includes(`packages/platform/authn/${command}`));
+  assert.match(chartJob, /workingDir: \/app/);
+});
+
 test('IMG-6 the Web image is the standalone output with no baked API origin', () => {
   assert.match(DOCKERFILES.web, /\.next\/standalone/);
   assert.match(DOCKERFILES.web, /\.next\/static/);

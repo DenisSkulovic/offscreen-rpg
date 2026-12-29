@@ -5,7 +5,7 @@ import process from 'node:process';
 import { assertLivePlayProvisioning } from './config/play.ts';
 import { messageOf } from './errors.ts';
 import { openUsage } from './usage-database.ts';
-import { parseUsd, provisionLive } from './usage-operator.ts';
+import { parseUsd, provisionLive, signedUpUserId } from './usage-operator.ts';
 
 async function main([email, usd]: readonly string[]): Promise<void> {
   if (!email) {
@@ -13,20 +13,12 @@ async function main([email, usd]: readonly string[]): Promise<void> {
   }
   const amount = usd === undefined ? undefined : parseUsd(usd);
   assertLivePlayProvisioning(process.cwd());
-  const { usage, db, close } = await openUsage();
+  const { usage, db, users, close } = await openUsage();
   try {
-    const { rows } = await db.$client.query(
-      'SELECT id FROM "user" WHERE email = $1',
-      [email],
-    );
-    const [user] = rows;
-    if (user === undefined || rows.length > 1) {
-      throw new Error('no signed-up user has that email; sign up first');
-    }
     const { accountId, created, limitsSet } = await provisionLive(
       usage,
       db,
-      String(user.id),
+      await signedUpUserId(users, email),
       amount,
     );
     console.log(

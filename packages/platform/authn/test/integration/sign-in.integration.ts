@@ -1,6 +1,6 @@
 // Sign-in through the instance's own handler, over real PostgreSQL and a GitHub stand-in.
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import type { Client, Instance } from './fixture.js';
 import {
   Jar,
@@ -136,6 +136,25 @@ test('AN-13 an expired state is refused', async () => {
   );
   assertErrorRedirect(await github.callback(jar, callbackPath));
   assert.equal(await users('a119@example.test'), 0);
+});
+
+test('AN-13 a begun sign-in whose time is over is refused while its row is still stored', async () => {
+  const jar = new Jar();
+  const { callbackPath } = await github.authorize(
+    { id: 121, email: 'a121@example.test' },
+    jar,
+  );
+  const state = new URL(callbackPath, ORIGIN).searchParams.get('state') ?? '';
+  const stored = `SELECT count(*)::int AS n FROM verification WHERE identifier LIKE '%${state}'`;
+  // Past the ten minutes that the SDK gives a sign-in, as the application's clock tells it.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 11 * 60 * 1000 });
+  try {
+    assert.equal(await count(stored), 1);
+    assertErrorRedirect(await github.callback(jar, callbackPath));
+    assert.equal(await users('a121@example.test'), 0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('AN-99 a callback in another browser than the one of the start gives no session and no user', async () => {

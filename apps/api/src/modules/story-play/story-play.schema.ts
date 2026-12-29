@@ -1,5 +1,8 @@
 import {
+  beginStoryInputSchema,
+  changePromptInputSchema,
   chooseInputSchema,
+  keepSetupInputSchema,
   requestIllustrationInputSchema,
   retryInputSchema,
   startInputSchema,
@@ -40,3 +43,14 @@ export const illustrationBody = requestIllustrationInputSchema.omit({
 export type ChoiceBody = z.infer<typeof choiceBody>;
 /** A retry and an illustration request carry the same: the maximum shown. */
 export type MaximumBody = z.infer<typeof retryBody>;
+
+// The commands before the story begins (API-114).
+/** Another setup and the first passage carry, beside their path, the maximum shown. */
+export const maximumBody = beginStoryInputSchema.pick({ maximum: true });
+export const promptBody = changePromptInputSchema.omit({ storyId: true });
+export const keepBody = keepSetupInputSchema.omit({
+  storyId: true,
+  setup: true,
+});
+export type PromptBody = z.infer<typeof promptBody>;
+export type KeepBody = z.infer<typeof keepBody>;
