@@ -32,6 +32,9 @@ const ANNOUNCEMENT: Record<StartState['state'], string> = {
   being_started: 'Your story is being written.',
   failed: 'The opening of your story failed.',
   playable: 'Your story is ready.',
+  being_set_up: 'Your story is being set up.',
+  set_up: 'Your story is set up.',
+  setup_failed: 'The setup of your story failed.',
 };
 
 /** What the server reports of the step: the activity of a start being written, or why one failed. */

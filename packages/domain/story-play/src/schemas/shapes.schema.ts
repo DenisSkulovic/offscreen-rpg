@@ -153,7 +153,10 @@ export const stepStateSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('failed'),
     reason: z.enum(FAILURE_REASONS),
-    retry: z.strictObject({ attemptId: z.uuid(), maximum: microusdSchema }),
+    /** Absent for a setup that may not be tried again (SP-373). */
+    retry: z
+      .strictObject({ attemptId: z.uuid(), maximum: microusdSchema })
+      .optional(),
   }),
 ]);
 export type StepState = z.infer<typeof stepStateSchema>;

@@ -220,7 +220,7 @@ describe('the setup', () => {
 
     assert.ok(!isRefusal(view));
     assert.equal(view.continuation?.state, 'failed');
-    assert.equal(view.continuation.retry.attemptId, attemptId);
+    assert.equal(view.continuation.retry?.attemptId, attemptId);
   });
 
   it('SP-140 the inspection lists setup steps in the order of their numbers', async () => {

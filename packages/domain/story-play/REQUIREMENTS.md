@@ -170,10 +170,10 @@ Until the setup is built, a start writes documents and passage 1 together. SP-15
 - **SP-372** Of the versions that a document had by the current setup, the participant and the Storyteller are given only the newest, with passage 0; what was left of an earlier setup is not there, also when it is named.
   Without it, the history would tell of documents that never belonged to the story. (for SP-P5)
 - **SP-373** Until the story begins, the story view gives the state of the latest setup step in the words of SP-90, any current setup, whether a decision is open, and, to whoever may play, the possible commands of this section, each with its maximum if it starts a step.
-  A retry that SP-370 refuses is not among them. (not built) (for SP-P4, SP-P5)
-- **SP-383** Until the story begins, a participant who may play can read its current Story Prompt with its revision and, while a decision is open, the one that the setup was kept for, else written for. (not built)
+  A retry that SP-370 refuses is not among them. (for SP-P4, SP-P5)
+- **SP-383** Until the story begins, a participant who may play can read its current Story Prompt with its revision and, while a decision is open, the one that the setup was kept for, else written for.
   Without it, the page could neither show what is changed nor undo it. (for SP-P5, SP-P6)
-- **SP-378** Until the story begins, the outcome of a start and the list of stories say that its setup is being written, while a setup is; else that it is ready, when there is a current one; else that it failed. (not built) (for SP-P5)
+- **SP-378** Until the story begins, the outcome of a start and the list of stories say that its setup is being written, while a setup is; else that it is ready, when there is a current one; else that it failed. (for SP-P5)
 - **SP-374** The writer routes give a cap, and the execution policy work limits, for a setup, an opening and a continuation each; a route without one of the three caps is refused.
   A setup has the values that an opening had, and an opening those of a continuation, because its documents are written already. (not built) (for SP-P3)
 - **SP-375** The inspection of a setup step shows what it published, also when another setup has replaced it. (for SP-P11)

@@ -38,6 +38,7 @@ export {
   startOfferSchema,
   startStateSchema,
   storyPageSchema,
+  storyPromptsSchema,
   storySummarySchema,
   storyViewSchema,
 } from './responses.schema.js';
@@ -49,6 +50,7 @@ export type {
   StartOffer,
   StartState,
   StoryPage,
+  StoryPrompts,
   StoryView,
   StorySummary,
 } from './responses.schema.js';

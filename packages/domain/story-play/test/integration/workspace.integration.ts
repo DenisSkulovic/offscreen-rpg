@@ -213,7 +213,7 @@ describe('the workspace', () => {
     const failed = admitted(
       await h.play.readStory(owner, storyId),
     ).continuation;
-    if (failed?.state !== 'failed') {
+    if (failed?.state !== 'failed' || !failed.retry) {
       assert.fail('the first attempt is not reported as failed');
     }
     const retried = admitted(

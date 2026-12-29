@@ -12,10 +12,11 @@ interface ContinuationPanelProps {
 
 /** The step from the current passage, or the opening, as the story view reports it. */
 export function ContinuationPanel({ step, command }: ContinuationPanelProps) {
+  const retry = step.state === 'failed' ? step.retry : undefined;
   return (
     <section aria-label="The next passage" className="space-y-2">
       <p>{stepText(step)}</p>
-      {step.state === 'failed' && (
+      {retry && (
         <Button
           variant="outline"
           size="choice"
@@ -26,8 +27,8 @@ export function ContinuationPanel({ step, command }: ContinuationPanelProps) {
           onClick={() => {
             command.send({
               kind: 'retry',
-              attemptId: step.retry.attemptId,
-              maximum: step.retry.maximum,
+              attemptId: retry.attemptId,
+              maximum: retry.maximum,
             });
           }}
         >

@@ -315,7 +315,7 @@ describe('publication', () => {
   it('SP-85 a fenced step reads as cancelled, and a participant who may play retries it as a new attempt', async () => {
     const { owner, storyId, attemptId } = await fencedAttempt();
     const { continuation } = admitted(await h.play.readStory(owner, storyId));
-    assert.ok(continuation?.state === 'failed');
+    assert.ok(continuation?.state === 'failed' && continuation.retry);
     assert.equal(continuation.reason, 'cancelled');
     const retried = admitted(
       await h.play.retry(owner, { storyId, ...continuation.retry }),

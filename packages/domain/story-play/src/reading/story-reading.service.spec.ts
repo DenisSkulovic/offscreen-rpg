@@ -73,7 +73,7 @@ interface Given {
   readonly pending?: AttemptRow;
   readonly text?: TextRead;
   readonly published?: boolean;
-  /** How many stories the actor's page holds, or none of them with an opening step. */
+  /** How many stories the actor's page holds, or none of them with a first step. */
   readonly stories?: number;
   readonly unopened?: boolean;
 }
@@ -90,13 +90,17 @@ function readingOver(given: Given = {}, reads: string[] = []) {
   const rows = given.passages ?? [];
   const records: ConstructorParameters<typeof StoryReadingService>[1] = {
     findLatestPassage: () => Promise.resolve(rows[0]),
-    listOpenings: (_tx: Tx, ids: readonly string[]) => {
-      reads.push('openings');
+    listBeginnings: (_tx: Tx, ids: readonly string[]) => {
+      reads.push('beginnings');
       return Promise.resolve(
         given.unopened
           ? []
           : ids.toReversed().map((storyId) => ({
               storyId,
+              kind: 'opening' as const,
+              setupNumber: null,
+              configurationRevision: 1,
+              currentSetup: null,
               capture: { profile: { profileId: STORY, revisionId: STEP } },
               publishedPassage: given.published ? 1 : null,
               mode: 'scripted' as const,
@@ -129,6 +133,7 @@ function readingOver(given: Given = {}, reads: string[] = []) {
       mayPlay: () => Promise.resolve(given.playable ?? true),
       readMode: () => Promise.resolve('scripted' as const),
       readTitle: () => Promise.resolve('Lamp'),
+      readSetupPrompts: () => assert.fail('no setup is read'),
       readCreation: (_tx: unknown, _actor: unknown, key: string) =>
         Promise.resolve(
           key === 'made'
@@ -164,8 +169,8 @@ function readingOver(given: Given = {}, reads: string[] = []) {
     },
     { offerFor: () => Promise.resolve({ state: 'pending' }) },
     {
-      findOpeningStep: () =>
-        Promise.resolve(step('opening', given.published ? 1 : null)),
+      findCurrentSetup: () => assert.fail('no setup is read'),
+      findSetupRetryRefusal: () => assert.fail('no setup is read'),
       readMaximum: () => '500',
       readStartOffer: (mode) => ({ maximum: String(mode) }),
     },
@@ -258,7 +263,7 @@ it('SP-97 the list shows the opening state, the profile name and the retry of a 
   });
 });
 
-it('SP-233 a page of stories asks for its openings and its profile names once each', async () => {
+it('SP-233 a page of stories asks for its beginnings and its profile names once each', async () => {
   for (const stories of [1, 20]) {
     const reads: string[] = [];
     const page = await readingOver({ stories }, reads).listStories(actor);
@@ -267,14 +272,14 @@ it('SP-233 a page of stories asks for its openings and its profile names once ea
       page.items.map((item) => item.storyId),
       storyIds(stories),
     );
-    assert.deepEqual(reads, ['openings', 'names']);
+    assert.deepEqual(reads, ['beginnings', 'names']);
   }
 });
 
-it('SP-97 a listed story without its opening step or its setting is an error', async () => {
+it('SP-97 a listed story without its first step or its setting is an error', async () => {
   await assert.rejects(
     readingOver({ unopened: true }).listStories(actor),
-    /story has no opening step or no setting/,
+    /story has no first step or no setting/,
   );
 });
 

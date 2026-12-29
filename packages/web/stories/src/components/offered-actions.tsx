@@ -8,7 +8,7 @@ import {
   AlertTitle,
   TextLink,
 } from '@offscreen/design-system';
-import type { StartState } from '@offscreen/story-play/schemas';
+import type { StartState, StepState } from '@offscreen/story-play/schemas';
 import { NEW_STORY_HREF, storyHref } from '../address';
 import { useRetryOpening } from '../hooks/use-retry-opening';
 import { useStoredStart } from '../hooks/use-stored-start';
@@ -31,14 +31,14 @@ export function OfferedActions({
     case 'not_found':
       return <NotFoundYet ownerTag={ownerTag} clientKey={clientKey} />;
     case 'failed':
-      return state.step?.state === 'failed' ? (
+      return (
         <RetryButton
           ownerTag={ownerTag}
           clientKey={clientKey}
           storyId={state.storyId}
-          offered={state.step.retry}
+          offered={toOfferedRetry(state.step)}
         />
-      ) : null;
+      );
     case 'playable':
       return (
         <TextLink render={<Link href={storyHref(state.storyId)} />}>
@@ -46,6 +46,9 @@ export function OfferedActions({
         </TextLink>
       );
     case 'being_started':
+    case 'being_set_up':
+    case 'set_up':
+    case 'setup_failed':
       return null;
   }
 }
@@ -77,6 +80,9 @@ function NotFoundYet({
   );
 }
 
+const toOfferedRetry = (step: StepState | undefined) =>
+  step?.state === 'failed' ? step.retry : undefined;
+
 function RetryButton({
   ownerTag,
   clientKey,
@@ -84,13 +90,16 @@ function RetryButton({
   offered,
 }: Omit<OfferedActionsProps, 'state'> & {
   storyId: string;
-  offered: OfferedRetry;
+  offered: OfferedRetry | undefined;
 }) {
   const { status, error, retry } = useRetryOpening(
     ownerTag,
     clientKey,
     storyId,
   );
+  if (!offered) {
+    return null;
+  }
   return (
     <ActionButton
       status={status}

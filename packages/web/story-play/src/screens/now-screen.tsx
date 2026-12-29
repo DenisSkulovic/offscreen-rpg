@@ -85,7 +85,7 @@ function Announcements({
   isSettled,
 }: AnnouncementsProps) {
   const failed = failureOf(story);
-  const attempt = failed?.retry.attemptId ?? '';
+  const attempt = failed?.attempt ?? '';
   const [openedOn, setOpenedOn] = useState<string>();
   if (story?.kind === 'story' && openedOn === undefined) {
     setOpenedOn(attempt);
@@ -102,7 +102,7 @@ function Announcements({
       <p role="status" className="sr-only">
         {failed && isNewFailure && (
           // A new element for each attempt, so two failures in the same words are both told.
-          <span key={attempt}>{stepText(failed)}</span>
+          <span key={attempt}>{stepText(failed.step)}</span>
         )}
       </p>
     </>
@@ -111,7 +111,9 @@ function Announcements({
 
 function failureOf(story: StorySnapshot | undefined) {
   const step = story?.kind === 'story' ? story.view.continuation : null;
-  return step?.state === 'failed' ? step : undefined;
+  return step?.state === 'failed'
+    ? { step, attempt: step.retry?.attemptId ?? '' }
+    : undefined;
 }
 
 interface ReadStateProps {

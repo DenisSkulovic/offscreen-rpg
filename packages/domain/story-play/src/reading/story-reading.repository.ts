@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, max, ne } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import {
   storyAttempt,
@@ -9,18 +9,32 @@ import {
   storyStep,
 } from '../db/tables/progression.table.js';
 import { agentToolCall } from '@offscreen/agents/db';
-import type { OpeningRow, PassageRow } from './story-view.mapper.js';
+import { stepKindSchema } from '../story/stored.schema.js';
+import type { BeginningRow, PassageRow } from './story-view.mapper.js';
 
 /** The selects of the story view, lists, passages and a start's state. */
 export class StoryReadingRepository {
-  /** The opening step of each story, with its latest attempt while no passage is published from it. */
-  async listOpenings(
+  /** Each story's opening step, else its latest setup step (SP-97, SP-378). */
+  async listBeginnings(
     tx: Tx,
     storyIds: readonly string[],
-  ): Promise<OpeningRow[]> {
-    return await tx
+  ): Promise<BeginningRow[]> {
+    const current = tx
+      .select({
+        storyId: storySetup.storyId,
+        number: max(storySetup.number).as('current_number'),
+      })
+      .from(storySetup)
+      .where(inArray(storySetup.storyId, [...storyIds]))
+      .groupBy(storySetup.storyId)
+      .as('current_setup');
+    const rows = await tx
       .selectDistinctOn([storyStep.storyId], {
         storyId: storyStep.storyId,
+        kind: storyStep.kind,
+        setupNumber: storyStep.setupNumber,
+        configurationRevision: storyStep.configurationRevision,
+        currentSetup: current.number,
         capture: storyStep.capture,
         publishedPassage: storyStep.publishedPassage,
         mode: storySetting.mode,
@@ -32,6 +46,7 @@ export class StoryReadingRepository {
       })
       .from(storyStep)
       .innerJoin(storySetting, eq(storySetting.storyId, storyStep.storyId))
+      .leftJoin(current, eq(current.storyId, storyStep.storyId))
       .leftJoin(
         storyAttempt,
         and(
@@ -40,13 +55,19 @@ export class StoryReadingRepository {
         ),
       )
       .where(
-        and(
-          inArray(storyStep.storyId, [...storyIds]),
-          eq(storyStep.base, 0),
-          eq(storyStep.kind, 'opening'),
-        ),
+        and(inArray(storyStep.storyId, [...storyIds]), eq(storyStep.base, 0)),
       )
-      .orderBy(storyStep.storyId, desc(storyAttempt.number));
+      // Descending puts the opening, which has no setup number, above the setups.
+      .orderBy(
+        storyStep.storyId,
+        desc(storyStep.setupNumber),
+        desc(storyAttempt.number),
+      );
+    return rows.map((row) => ({
+      ...row,
+      kind: stepKindSchema.parse(row.kind),
+      mode: row.mode === 'live' ? 'live' : 'scripted',
+    }));
   }
 
   /**

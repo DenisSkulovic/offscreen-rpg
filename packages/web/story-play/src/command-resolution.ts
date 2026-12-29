@@ -23,7 +23,7 @@ function isResolved(view: StoryView, record: CommandRecord): boolean {
   const { continuation } = view;
   return (
     continuation?.state !== 'failed' ||
-    continuation.retry.attemptId !== command.attemptId
+    continuation.retry?.attemptId !== command.attemptId
   );
 }
 

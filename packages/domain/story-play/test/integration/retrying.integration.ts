@@ -46,12 +46,13 @@ async function chosenStory(
 async function retryOffered(h: Harness, owner: Participant, storyId: string) {
   const view = admitted(await h.play.readStory(owner, storyId));
   const continuation: StepState | null = view.continuation;
-  if (continuation?.state !== 'failed') {
+  if (continuation?.state !== 'failed' || !continuation.retry) {
     assert.fail(
-      `the continuation is ${continuation?.state ?? 'absent'}, not failed`,
+      `the continuation is ${continuation?.state ?? 'absent'}, or has no retry`,
     );
   }
-  return continuation;
+  const { reason, retry } = continuation;
+  return { reason, retry };
 }
 
 describe('retrying a step', () => {
