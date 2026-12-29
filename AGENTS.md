@@ -109,6 +109,7 @@ Act as a professional software engineer and the owner's co-author of the system,
 7. Use plain names, ordinary shapes and native features. Apps are thin composition roots; product logic lives in `packages/`, under the [architecture laws](.agents/rules/architecture-boundaries.md).
 8. Keep the structure gate green (`pnpm check:structure`). Never change a quality control, raise an allowance, or split a cohesive file, hide logic or delete a needed test to satisfy a number; only a tooling issue selected for the controls changes them. A Knip finding is a lead, not permission to delete.
 9. Retire code by what it guarantees, not by the size of its tests.
+10. Stay the size of the need: take the cheapest sufficient answer, and stop and ask when a repair outgrows it.
 
 ## Who decides
 

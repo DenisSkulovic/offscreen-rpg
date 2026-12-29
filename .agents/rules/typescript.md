@@ -89,6 +89,7 @@ The first word is a promise to the caller. The words below mean only this:
 
 - **(B) What is thrown is an `Error`,** with `{ cause }` when it wraps another. A caught value is `unknown`.
 - **An error a caller tells apart is a class** named `<Subject>Error` in `*.errors.ts`, with `override readonly name` and, when callers read it, `readonly code`. A plain `new Error('…')` is only for a broken invariant that nothing catches by type.
+- **What a caller needs from an error is a field of it,** such as the names of refused settings. No code reads a fact back out of a message: the text may change, and it may hold a value that must not travel.
 - **A package error that reaches HTTP** carries a `code` of the API's refusal table, so the API maps codes and never lists classes.
 - **(B) No error is swallowed** into `null`, `undefined` or `[]`. It is logged once, where it is handled, and not again on its way up.
 
