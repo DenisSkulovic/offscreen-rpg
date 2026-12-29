@@ -29,6 +29,7 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Leave the checkout and come back to the same one | [Membership](../../../docs/product/experience/membership.md) | `a checkout left unpaid is the one Subscribe opens again` |
 | Cancel the membership and see when it ends | [Membership](../../../docs/product/experience/membership.md) | `a cancelled membership says when it ends` |
 | Learn that a payment failed | [Membership](../../../docs/product/experience/membership.md) | `a failed payment asks the member for attention` |
+| Find an unfinished Story Prompt again after the session ended and signing in | [Story creation](../../../docs/product/experience/story-creation.md) | `a prompt being written is there again when its writer signs in after the session ended` |
 | Sign out | [Getting around](../../../docs/product/experience/getting-around.md) | `signing out ends the session` |
 | Be led to sign in when the session ended | [First contact](../../../docs/product/experience/first-contact.md) | `an ended session leads to sign-in` |
 | Share a browser with someone else without mixing the two | [Privacy and data](../../../docs/product/policies/privacy-and-data.md) | `a tab of the account before cannot start a story, and shows none of its draft`, `a soft navigation under another session reloads the whole document`, `signing out in a tab of the account before leaves the newer session, and asks for a reload`, `signing out in one tab hides what another tab shows, without it being touched` |
@@ -53,5 +54,4 @@ These run against an Admin opened by the tests. That a developer's own setup ope
 - Attaching a library collection to a new story, and reading it in the Archive.
 - An operator freezing the whole platform: it would stop the cases that run beside it. The page and the refusal are each proven in their own unit.
 - That coming back from managing a membership asks for its state: here Stripe's notice may bring it first. Its unit tests prove it.
-- Coming back to an unfinished Story Prompt.
 - Signing in through GitHub: a test cannot call the provider.

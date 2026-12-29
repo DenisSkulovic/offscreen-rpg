@@ -11,6 +11,7 @@ import {
   type SaveConfigurationInput,
 } from '../story/operation.schema.js';
 import type { StoryRepository } from '../story/story.repository.js';
+import { followingTitle } from '../story/story-title.rules.js';
 import {
   NOT_AVAILABLE,
   OPERATION_CONFLICT,
@@ -60,7 +61,7 @@ export class ConfigurationService {
     >,
     private readonly stories: Pick<
       StoryRepository,
-      'find' | 'setCurrentRevision'
+      'find' | 'setCurrentRevision' | 'setTitle'
     >,
   ) {}
 
@@ -173,7 +174,24 @@ export class ConfigurationService {
         current,
       ),
     });
+    await this.followPrompt(tx, storyId, story.title, [
+      decodeDirection(previous.direction),
+      direction,
+    ]);
     return { kind: 'saved', storyId, configurationRevision: next };
+  }
+
+  /** STY-78 */
+  private async followPrompt(
+    tx: Tx,
+    storyId: string,
+    title: string,
+    [previous, next]: readonly [string, string],
+  ): Promise<void> {
+    const following = followingTitle(title, previous, next);
+    if (following !== title) {
+      await this.stories.setTitle(tx, storyId, following);
+    }
   }
 
   private async findCurrent(tx: Tx, storyId: string, revision: number) {

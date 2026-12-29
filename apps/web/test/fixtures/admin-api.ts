@@ -1,7 +1,14 @@
 import { vi } from 'vitest';
 
 export const ownerTag = `v1.player.${'a'.repeat(64)}`;
-const user = { id: 'u1', name: 'N', email: 'n@example.com', ownerTag };
+export const accountTag = `v1.account.${'b'.repeat(64)}`;
+const user = {
+  id: 'u1',
+  name: 'N',
+  email: 'n@example.com',
+  ownerTag,
+  accountTag,
+};
 
 /**
  * `/api/me` always succeeds; the arguments answer `/api/admin/me`. Returns the paths asked for,

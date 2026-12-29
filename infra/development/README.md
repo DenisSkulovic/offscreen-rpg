@@ -38,7 +38,7 @@ The other files of this folder; the Compose files stand in the repository root, 
 | [`host-identity.ts`](host-identity.ts), [`host-readiness.ts`](host-readiness.ts) | The API's certificate, and the question over it whether the API is ready |
 | [`check-db-before-start.ts`](check-db-before-start.ts) | The check of the database before each restart of the API |
 | [`docker-engine.ts`](docker-engine.ts), [`docker-identity.ts`](docker-identity.ts), [`compose-members.ts`](compose-members.ts) | Whether the engine, a mounted file and a group's containers are this checkout's |
-| [`data-viewer.sql`](data-viewer.sql), [`data-map.ts`](data-map.ts) | The read-only login, and the maps of the tables |
+| [`data-viewer.sql`](data-viewer.sql), [`statements.sql`](statements.sql), [`data-map.ts`](data-map.ts) | The read-only login, the list of the most expensive statements, and the maps of the tables |
 | [`object-storage-bucket.ts`](object-storage-bucket.ts) | Whether the bucket exists |
 | [`admin-setup.ts`](admin-setup.ts), [`admin-setup-database.ts`](admin-setup-database.ts), [`admin-allowance-grants.sql`](admin-allowance-grants.sql) | Local Admin: the command, its database work, and the rights of its login |
 | [`provision-scripted.ts`](provision-scripted.ts), [`provision-live.ts`](provision-live.ts) | The two commands that set limits and allowances |
@@ -75,7 +75,7 @@ Shell variables win over the env file, so a launcher must neutralize ambient `CO
 
 ## Looking at the data
 
-`pnpm dev:data query <statement> | map [port] | connect` (how to use it: [guide](../../docs/guides/database.md)) works through the login `game_viewer`, whose rights are [`data-viewer.sql`](data-viewer.sql). A table that will hold credentials is added to the list there. The password is in `.offscreen-dev-runtime/data/viewer-password`. `map` reads the schema with the pinned image of [tbls](https://github.com/k1LoW/tbls), splits it into areas and draws them with the pinned [Liam ERD](https://github.com/liam-hq/liam) ([`data-map.ts`](data-map.ts)). Liam is fetched when the map is drawn and is not a dependency of the workspace: it would bring about 140 packages to every install.
+`pnpm dev:data query <statement> | map [port] | connect | statements` (how to use it: [guide](../../docs/guides/database.md)) works through the login `game_viewer`, whose rights are [`data-viewer.sql`](data-viewer.sql). A table that will hold credentials is added to the list there. That file also makes the record of statement costs, the extension `pg_stat_statements` in the schema `statements`, which `compose.yaml` loads; `statements` renews the login and then runs [`statements.sql`](statements.sql). The password is in `.offscreen-dev-runtime/data/viewer-password`. `map` reads the schema with the pinned image of [tbls](https://github.com/k1LoW/tbls), splits it into areas and draws them with the pinned [Liam ERD](https://github.com/liam-hq/liam) ([`data-map.ts`](data-map.ts)). Liam is fetched when the map is drawn and is not a dependency of the workspace: it would bring about 140 packages to every install.
 
 ## Local Admin access
 

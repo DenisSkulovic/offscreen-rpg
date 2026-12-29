@@ -71,6 +71,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/stories/:storyId/setups/:setup/first-passage',
   ]),
   PUT: new Set([
+    '/api/stories/:storyId/name',
     '/api/admin/accounts/:userId/usage/allowance/:commandId',
     '/api/admin/accounts/:userId/usage/freeze/:commandId',
     '/api/admin/freeze/:commandId',

@@ -1,9 +1,9 @@
-import { OwnerScope } from '@offscreen/authn-web';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ParticipantHeader } from '@/src/navigation/participant-header';
 import { SkipLink } from '@/src/navigation/skip-link';
 import { requireUser } from '@/src/server/session';
+import { AccountScope } from '@/src/session/account-scope';
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -12,12 +12,12 @@ export default async function AuthenticatedLayout({
 }: {
   children: ReactNode;
 }) {
-  const { ownerTag } = await requireUser();
+  const { ownerTag, accountTag } = await requireUser();
   return (
-    <OwnerScope ownerTag={ownerTag}>
+    <AccountScope ownerTag={ownerTag} accountTag={accountTag}>
       <SkipLink />
       <ParticipantHeader />
       <div id="content">{children}</div>
-    </OwnerScope>
+    </AccountScope>
   );
 }

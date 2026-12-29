@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   foreignKey,
+  index,
   integer,
   pgTable,
   text,
@@ -42,6 +43,12 @@ export const storyIllustration = pgTable(
       columns: [t.jobId],
       foreignColumns: [modelImageJob.id],
     }).onDelete('restrict'),
+    // Every picture of a passage, the failed ones too, and every picture of a story (SP-165).
+    index('story_illustration_story_id_passage_number_created_at_idx').on(
+      t.storyId,
+      t.passageNumber,
+      t.createdAt,
+    ),
     uniqueIndex('story_illustration_job_id_idx').on(t.jobId),
     uniqueIndex('story_illustration_live_passage_idx')
       .on(t.storyId, t.passageNumber)

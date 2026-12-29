@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { isValidElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  accountTag,
   ownerTag,
   session,
   signedIn,
@@ -26,11 +27,20 @@ describe('layout of the signed-in area', () => {
     vi.unstubAllGlobals();
   });
 
-  it('WEB-60 WEB-14 puts the header before the page, under the scope of this session', async () => {
+  it('WEB-60 WEB-14 WEB-83 puts the header before the page, under the scope of this session', async () => {
     session(signedIn);
     const layout = await AuthenticatedLayout({ children: <main>Page</main> });
-    expect(isValidElement(layout) && layout.props).toMatchObject({ ownerTag });
+    expect(isValidElement(layout) && layout.props).toMatchObject({
+      ownerTag,
+      accountTag,
+    });
+    window.sessionStorage.setItem(
+      'offscreen.typed',
+      JSON.stringify({ writer: 'somebody else' }),
+    );
     render(layout);
+    // WEB-83: what another account typed here has left the tab.
+    expect(window.sessionStorage.getItem('offscreen.typed')).toBeNull();
     const header = screen.getByRole('banner');
     expect(
       header.compareDocumentPosition(screen.getByRole('main')) &

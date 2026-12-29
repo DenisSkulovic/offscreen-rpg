@@ -34,7 +34,11 @@ vi.mock('@offscreen/stories-web', () => ({
 }));
 
 const now = { storyId: 'story-1', ownerTag: 'owner' };
-const launch = { clientKey: 'start-1', ownerTag: 'owner' };
+const launch = {
+  clientKey: 'start-1',
+  ownerTag: 'owner',
+  accountTag: 'account',
+};
 
 describe('ordinary story host', () => {
   it('WEB-21 ordinary shows only the player screens', () => {

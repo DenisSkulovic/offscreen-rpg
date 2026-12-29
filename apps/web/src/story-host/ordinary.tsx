@@ -9,6 +9,7 @@ import { NowScreen, type NowScreenProps } from '@offscreen/story-play-web';
 export interface LaunchHostProps {
   clientKey: string;
   ownerTag: string;
+  accountTag: string;
 }
 
 export function StoryHost(props: NowScreenProps) {

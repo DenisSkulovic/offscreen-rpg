@@ -8,14 +8,14 @@ import { NotAvailable } from './not-available';
 /** An archive opened without a passage, when the server could not find the latest one (LW-2). */
 export function LatestPassage({ archive }: { archive: StoryArchive }) {
   const latest = useQuery(latestPassageOptions(archive));
-  const passage = latest.data?.items[0]?.number;
+  const passage = latest.data ?? undefined;
   usePassageInAddress(archive.storyId, passage);
 
   // Failures first: an empty answer is not worth keeping when a later read fails.
   if (isUnavailable(latest.error)) {
     return <NotAvailable />;
   }
-  if (latest.isSuccess && passage === undefined) {
+  if (latest.data === null) {
     return <p>This story has no passages yet.</p>;
   }
   return (

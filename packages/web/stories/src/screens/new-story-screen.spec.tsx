@@ -5,11 +5,13 @@ import { type ComponentProps, createElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startInputSchema } from '@offscreen/story-play/schemas';
 import {
+  ACCOUNT_TAG,
   accepted,
   catalogue,
   collectionsAnswer,
   id,
   offers,
+  OTHER_ACCOUNT_TAG,
   OWNER_TAG,
   profilesAnswer,
   RECORD_KEY,
@@ -17,6 +19,7 @@ import {
   startRecord,
   storedRecord as stored,
   templates,
+  TYPED_KEY,
 } from '../../test/fixtures/api';
 import {
   asksBeforeLeaving,
@@ -63,7 +66,10 @@ beforeEach(() => {
   );
 });
 
-const show = () => renderScoped(<NewStoryScreen ownerTag={OWNER_TAG} />);
+const show = () =>
+  renderScoped(
+    <NewStoryScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />,
+  );
 const button = (name: string) => screen.getByRole('button', { name });
 const begin = () => button('Begin');
 const prompt = () =>
@@ -234,12 +240,17 @@ describe('Beginning a story', () => {
     await sent();
   });
 
-  it('STW-51 a form shown for another session starts empty', async () => {
+  it('STW-51 STW-101 a form of another account starts empty', async () => {
     const user = userEvent.setup();
     const first = show();
     await write(user, prompt(), 'Only A wrote this.');
     first.unmount();
-    renderScoped(<NewStoryScreen ownerTag={'b'.repeat(32)} />);
+    renderScoped(
+      <NewStoryScreen
+        ownerTag={'b'.repeat(32)}
+        accountTag={OTHER_ACCOUNT_TAG}
+      />,
+    );
     expect(prompt()).toHaveValue('');
   });
 
@@ -275,7 +286,7 @@ describe('Beginning a story', () => {
     vi.stubGlobal('confirm', confirm);
     await user.click(screen.getByRole('link', { name: 'Check status' }));
     expect(confirm.mock.calls).toEqual([
-      ['Leaving this page empties the Story Prompt. Leave anyway?'],
+      ['Your Story Prompt is not saved to your account. Leave anyway?'],
     ]);
     expect(stay).toHaveBeenCalledTimes(1);
   });
@@ -397,43 +408,50 @@ describe('What the form adds to the start', () => {
 });
 
 describe('A start sent again after a reload', () => {
-  // Not built: the refusal removes the record, and nothing else holds the text.
-  it.fails(
-    'STW-71 leaves its Story Prompt on New Story when it is refused',
-    async () => {
-      window.sessionStorage.setItem(
-        RECORD_KEY,
-        JSON.stringify(startRecord(id(9), 'A tide that never turns.')),
-      );
-      onStart(() => refusal(503, 'writing_paused'));
-      show();
-      await userEvent.click(button('Send the same start again'));
-      await screen.findByText(/Writing is paused/);
-      expect(
-        screen.getByDisplayValue('A tide that never turns.'),
-      ).toBeVisible();
-    },
-  );
+  /** After a reload the tab holds both: the record of the start, and what was typed. */
+  const keptTyped = (typed: object) => {
+    window.sessionStorage.setItem(
+      TYPED_KEY,
+      JSON.stringify({
+        writer: ACCOUNT_TAG,
+        premise: 'A tide that never turns.',
+        drafts: {},
+        references: [],
+        ...typed,
+      }),
+    );
+  };
 
-  // Not built, for the same reason.
-  it.fails(
-    'STW-71 leaves its edited storyteller prompt on New Story when it is refused',
-    async () => {
-      window.sessionStorage.setItem(
-        RECORD_KEY,
-        JSON.stringify({
-          ...startRecord(id(9)),
-          profile: { id: id(1), revision: 1 },
-          storytellerPrompt: 'Only rain.',
-        }),
-      );
-      onStart(() => refusal(503, 'writing_paused'));
-      show();
-      await userEvent.click(button('Send the same start again'));
-      await screen.findByText(/Writing is paused/);
-      expect(screen.getByText(/prompt edited/)).toBeVisible();
-    },
-  );
+  it('STW-71 leaves its Story Prompt on New Story when it is refused', async () => {
+    window.sessionStorage.setItem(
+      RECORD_KEY,
+      JSON.stringify(startRecord(id(9), 'A tide that never turns.')),
+    );
+    keptTyped({});
+    onStart(() => refusal(503, 'writing_paused'));
+    show();
+    await userEvent.click(button('Send the same start again'));
+    await screen.findByText(/Writing is paused/);
+    expect(prompt()).toHaveValue('A tide that never turns.');
+  });
+
+  it('STW-71 leaves its edited storyteller prompt on New Story when it is refused', async () => {
+    window.sessionStorage.setItem(
+      RECORD_KEY,
+      JSON.stringify({
+        ...startRecord(id(9)),
+        profile: { id: id(1), revision: 1 },
+        storytellerPrompt: 'Only rain.',
+      }),
+    );
+    const [profile] = catalogue().items;
+    keptTyped({ chosen: { profile, prompt: 'Only rain.' } });
+    onStart(() => refusal(503, 'writing_paused'));
+    show();
+    await userEvent.click(button('Send the same start again'));
+    await screen.findByText(/Writing is paused/);
+    expect(screen.getByText(/prompt edited/)).toBeVisible();
+  });
 });
 
 describe('A start whose answer comes after the participant left New Story', () => {
@@ -468,12 +486,28 @@ describe('A start whose answer comes after the participant left New Story', () =
       HttpResponse.json({ state: 'not_found' }),
     );
   const status = (clientKey: string) => (
-    <LaunchStatusScreen clientKey={clientKey} ownerTag={OWNER_TAG} />
+    <LaunchStatusScreen
+      clientKey={clientKey}
+      ownerTag={OWNER_TAG}
+      accountTag={ACCOUNT_TAG}
+    />
   );
 
   it.each([
-    ['Home', () => <HomeScreen ownerTag={OWNER_TAG} />],
-    ['New Story', () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />],
+    [
+      'Home',
+      () => <HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />,
+    ],
+    [
+      'New Story',
+      () => (
+        <NewStoryScreen
+          key="again"
+          ownerTag={OWNER_TAG}
+          accountTag={ACCOUNT_TAG}
+        />
+      ),
+    ],
   ])('STW-77 is refused with its reason on %s', async (_name, next) => {
     const release = await leftFor(next, paused);
     release();
@@ -487,7 +521,7 @@ describe('A start whose answer comes after the participant left New Story', () =
 
   it('STW-77 on Home the refusal says which start it speaks of', async () => {
     const release = await leftFor(
-      () => <HomeScreen ownerTag={OWNER_TAG} />,
+      () => <HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />,
       paused,
     );
     release();
@@ -499,7 +533,13 @@ describe('A start whose answer comes after the participant left New Story', () =
   it('STW-74 on New Story it speaks only for the mode it was sent in', async () => {
     server.use(offers('1500000', '700000'));
     const release = await leftFor(
-      () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />,
+      () => (
+        <NewStoryScreen
+          key="again"
+          ownerTag={OWNER_TAG}
+          accountTag={ACCOUNT_TAG}
+        />
+      ),
       paused,
     );
     release();
@@ -508,10 +548,15 @@ describe('A start whose answer comes after the participant left New Story', () =
     expect(screen.queryByText(/Writing is paused/)).not.toBeInTheDocument();
   });
 
-  // Not built: the form that comes back starts empty.
-  it.fails('STW-71 leaves its Story Prompt on New Story', async () => {
+  it('STW-71 a start refused after its form is gone leaves its text on New Story', async () => {
     const release = await leftFor(
-      () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />,
+      () => (
+        <NewStoryScreen
+          key="again"
+          ownerTag={OWNER_TAG}
+          accountTag={ACCOUNT_TAG}
+        />
+      ),
       paused,
     );
     release();
@@ -542,7 +587,7 @@ describe('A start whose answer comes after the participant left New Story', () =
     });
     await user.click(begin());
     expect(await screen.findByText(/Writing is paused/)).toBeVisible();
-    rerender(<HomeScreen ownerTag={OWNER_TAG} />);
+    rerender(<HomeScreen ownerTag={OWNER_TAG} accountTag={ACCOUNT_TAG} />);
     expect(await screen.findByRole('link', { name: 'Begin' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -568,5 +613,126 @@ describe('A start whose answer comes after the participant left New Story', () =
     server.use(http.get('*/api/stories/starts/:clientKey', arrived));
     release();
     expect(await screen.findByText('Your story is ready.')).toBeVisible();
+  });
+});
+
+describe('What the tab keeps of New Story', () => {
+  const exactText = '  Fish\n\n\u{1F41F} e\u0301 ';
+  const leave = async (text: string) => {
+    const user = userEvent.setup();
+    const first = show();
+    await write(user, prompt(), text);
+    first.unmount();
+    return user;
+  };
+  /** A later session of the same account. */
+  const comeBack = () =>
+    renderScoped(
+      <NewStoryScreen ownerTag={'b'.repeat(32)} accountTag={ACCOUNT_TAG} />,
+    );
+  const kept = () => window.sessionStorage.getItem(TYPED_KEY);
+
+  it('STW-99 STW-100 the same account finds the text again, exactly as typed, under a new session', async () => {
+    await leave(exactText);
+    comeBack();
+    expect(prompt()).toHaveValue(exactText);
+  });
+
+  it('STW-99 a field emptied keeps nothing', async () => {
+    const user = userEvent.setup();
+    const first = show();
+    await write(user, prompt(), 'Fish');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(kept()).toContain('Fish');
+    await user.clear(prompt());
+    first.unmount();
+    expect(kept()).toBeNull();
+  });
+
+  it('STW-102 nothing is left once the start is accepted', async () => {
+    onStart();
+    const user = await typed('Fish');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(kept()).toContain('Fish');
+    await user.click(begin());
+    await waitFor(() => {
+      expect(push).toHaveBeenCalled();
+    });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(kept()).toBeNull();
+  });
+
+  it('STW-65 STW-99 an edited storyteller prompt is there again after New Story was left', async () => {
+    const user = userEvent.setup();
+    const first = show();
+    await user.click(button('Choose a storyteller'));
+    const edit = async () =>
+      screen.findByRole('textbox', { name: 'Storyteller prompt' });
+    const field = await edit();
+    await user.clear(field);
+    await write(user, field, 'My own voice.');
+    first.unmount();
+    comeBack();
+    await user.click(button('Choose a storyteller'));
+    expect(await edit()).toHaveValue('My own voice.');
+  });
+
+  it('STW-103 STW-52 typing goes on when the tab cannot keep the text, and leaving asks', async () => {
+    const full = vi
+      .spyOn(window.sessionStorage, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('full');
+      });
+    const user = userEvent.setup();
+    show();
+    await write(user, prompt(), 'Fish');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(prompt()).toHaveValue('Fish');
+    expect(asksBeforeLeaving()).toBe(true);
+    full.mockRestore();
+  });
+
+  const unresolved = () => {
+    window.sessionStorage.setItem(
+      RECORD_KEY,
+      JSON.stringify(startRecord(id(9), 'A tide that never turns.')),
+    );
+  };
+
+  it('STW-106 STW-19 a new sign-in of the same account finds its unresolved start, sends it again under its key and starts no other', async () => {
+    onStart();
+    unresolved();
+    const sentUnder: (string | null)[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST') {
+        sentUnder.push(request.headers.get('x-offscreen-owner'));
+      }
+    });
+    const user = userEvent.setup();
+    comeBack();
+    expect(begin()).toBeDisabled();
+    await user.click(button('Send the same start again'));
+    await sent();
+    expect(startInputSchema.parse(posts[0]).clientKey).toBe(id(9));
+    expect(sentUnder).toEqual(['b'.repeat(32)]);
+  });
+
+  it('STW-106 STW-101 another account is not shown an unresolved start and cannot send it', () => {
+    unresolved();
+    renderScoped(
+      <NewStoryScreen
+        ownerTag={'b'.repeat(32)}
+        accountTag={OTHER_ACCOUNT_TAG}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Send the same start again' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('STW-103 an entry that cannot be read leaves the form empty', () => {
+    window.sessionStorage.setItem(TYPED_KEY, 'not json');
+    show();
+    expect(prompt()).toHaveValue('');
   });
 });

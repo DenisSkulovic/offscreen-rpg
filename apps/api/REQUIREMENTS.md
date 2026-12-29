@@ -41,18 +41,18 @@ Consumers: the browser through the [web packages](../../docs/architecture/buildi
 
 ### Offers
 
-| Name                                                                                        | Kind                  | Statements                                                         |
-| ------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------ |
-| [`openapi.json`](openapi.json): every route, with its input, answers and refusals           | generated description | API-80, API-81                                                     |
-| Its area Sign-in: signing in and out, and `GET /api/me`                                     | routes                | API-17, API-22, API-68, API-88                                     |
-| Its areas Stories, Story library, Story catalogue and Collections                           | routes                | API-1, API-4, API-31 to API-33, API-79, API-87, API-111 to API-113 |
-| `GET /api/stories/:storyId/events`                                                          | event stream          | API-24, API-25, API-38, API-39, API-66, API-99                     |
-| Its area Billing: the membership routes and Stripe's webhook                                | routes                | API-70, API-71, API-75 to API-77, API-92                           |
-| Its areas Local inspection and Local staff                                                  | routes, local only    | API-2, API-3, API-26, API-40, API-67, API-74, API-103              |
-| `/healthz/live`, `/healthz/ready`                                                           | probes                | API-54, API-55                                                     |
-| `/api/docs`, `/api/docs/json`                                                               | page, local only      | API-82                                                             |
-| `X-Request-Id` on every answer                                                              | header                | API-47                                                             |
-| `@offscreen/api/app`: `createApp`, `SERVER_TIMEOUTS`; `@offscreen/api/config`: four readers | exports               | API-72                                                             |
+| Name                                                                                        | Kind                  | Statements                                                                  |
+| ------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------- |
+| [`openapi.json`](openapi.json): every route, with its input, answers and refusals           | generated description | API-80, API-81                                                              |
+| Its area Sign-in: signing in and out, and `GET /api/me`                                     | routes                | API-17, API-22, API-68, API-88                                              |
+| Its areas Stories, Story library, Story catalogue and Collections                           | routes                | API-1, API-4, API-31 to API-33, API-79, API-87, API-111 to API-113, API-118 |
+| `GET /api/stories/:storyId/events`                                                          | event stream          | API-24, API-25, API-38, API-39, API-66, API-99                              |
+| Its area Billing: the membership routes and Stripe's webhook                                | routes                | API-70, API-71, API-75 to API-77, API-92                                    |
+| Its areas Local inspection and Local staff                                                  | routes, local only    | API-2, API-3, API-26, API-40, API-67, API-74, API-103                       |
+| `/healthz/live`, `/healthz/ready`                                                           | probes                | API-54, API-55                                                              |
+| `/api/docs`, `/api/docs/json`                                                               | page, local only      | API-82                                                                      |
+| `X-Request-Id` on every answer                                                              | header                | API-47                                                                      |
+| `@offscreen/api/app`: `createApp`, `SERVER_TIMEOUTS`; `@offscreen/api/config`: four readers | exports               | API-72                                                                      |
 
 ### Errors
 
@@ -164,6 +164,8 @@ Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust
 - **API-14** Every path parameter, query field and body is checked against the owning package's schema before the handler runs, and an identifier is a UUID in its canonical lowercase form.
   A failure answers `400` `invalid_request`.
   Without it, a wrong request would look like a failure of ours. (for API-P4)
+- **API-118** The routes of a story's Library take passage 0, which stands for the setup ([SP-371](../../packages/domain/story-play/REQUIREMENTS.md#the-setup)); every other passage number is 1 or more.
+  Without it, nobody could read a setup before the first passage. (for API-P2, API-P4)
 - **API-90** Every list takes its next page as `cursor`, and a route that takes a query refuses a field it does not read.
   Without the last, a misspelled `cursor` would silently answer the first page again. (for API-P11)
 
@@ -228,6 +230,8 @@ Constrained by [command identity](../../docs/system/data-integrity.md#required-b
   Without it, every read of a story would carry them, also to somebody who may not play. (for API-P2, API-P7)
 - **API-115** A changed Story Prompt is taken under the same conditions as a story start: the size of its body (API-12) and a session cookie before the body is read (API-13).
   Without it, a prompt that could begin a story could not be changed. (for API-P6, API-P7)
+- **API-118** `PUT /api/stories/:storyId/name` takes the new `name` and, as `replaces`, the name the page showed, hands both to [Stories](../../packages/domain/stories/REQUIREMENTS.md#a-storys-name) (STY-79), and answers `200` with the stored name.
+  A story that is missing or not the caller's to rename answers `404` `not_found`; a name changed in the meantime answers `409` `out_of_date`. (for API-P7)
 - **API-32** `202` means that the command is stored for good and its consequence may still be open; an identical repeat answers the same step or illustration, also with `202`.
   `200` to a command means that the package that owns the matter has stored the result.
   Each command declares which of the two it answers. (for API-P5)

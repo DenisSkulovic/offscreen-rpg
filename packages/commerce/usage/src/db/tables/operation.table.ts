@@ -141,6 +141,8 @@ export const usageAttempt = pgTable(
       .on(t.reconcileAfter)
       .where(sql`reconcile_after is not null`),
     unique('usage_attempt_effect_unique').on(t.provider, t.effectId),
+    // No index of the four columns: an allocation is never deleted, and the unique key that begins
+    // with the operation finds its attempts.
     foreignKey({
       name: 'usage_attempt_allocation_fk',
       columns: [t.operationId, t.source, t.provider, t.item],

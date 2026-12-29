@@ -22,6 +22,12 @@ services:
       # No line about a refused statement: it would hold the values of the statement (DEV-66).
       - -c
       - log_min_messages=log
+      # What each statement costs (DEV-69). Utility statements stay out: PostgreSQL keeps them as typed, a
+      # password included.
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track_utility=off
     ports:
       - '127.0.0.1:${POSTGRES_PORT:?required}:5432'
     volumes:

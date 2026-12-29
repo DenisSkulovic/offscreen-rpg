@@ -10,7 +10,11 @@ import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
 import { requireStoryPlay, served } from './refusal.mapper.js';
-import { pageQuery, numberParam, type PageQuery } from './story-play.schema.js';
+import {
+  libraryNumberParam,
+  pageQuery,
+  type PageQuery,
+} from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 import { ApiTags } from '@nestjs/swagger';
 import {
@@ -24,7 +28,11 @@ const documentQuery = z.strictObject({
 type DocumentQuery = z.infer<typeof documentQuery>;
 
 const documentAt = z
-  .object({ storyId: uuidParam, number: numberParam, documentId: uuidParam })
+  .object({
+    storyId: uuidParam,
+    number: libraryNumberParam,
+    documentId: uuidParam,
+  })
   .transform(({ number, ...rest }) => ({ ...rest, passage: number }));
 type DocumentAt = z.output<typeof documentAt>;
 const LOCATOR = { schema: documentAt, pipes: [VALIDATE] };
@@ -51,7 +59,7 @@ export class StoryLibraryController {
   async library(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Param('number', { schema: numberParam, pipes: [VALIDATE] })
+    @Param('number', { schema: libraryNumberParam, pipes: [VALIDATE] })
     passage: number,
     @Query({ schema: pageQuery, pipes: [VALIDATE] }) query: PageQuery,
   ): Promise<AnswerOf<typeof libraryPageSchema>> {

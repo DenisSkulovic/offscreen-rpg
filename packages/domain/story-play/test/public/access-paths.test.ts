@@ -38,6 +38,11 @@ it.each([
     storyIllustration,
     'story_id, passage_number',
   ],
+  [
+    'every illustration of a passage, newest first',
+    storyIllustration,
+    'story_id, passage_number, created_at',
+  ],
 ])('SP-165 %s are served by an index', (_name, table, columns) => {
   assert.ok(pathsOf(table).includes(columns), pathsOf(table).join(' | '));
 });

@@ -12,6 +12,7 @@ import {
   deriveOwnerTag,
   deriveOwnerTagKey,
 } from '@offscreen/authn';
+import { currentUserSchema } from '@offscreen/authn/schemas';
 import type { Request } from 'express';
 import { stub } from '../../../test/fixtures/stub.js';
 import { OperationTraceClient } from '../../observation/operation-trace.client.js';
@@ -27,6 +28,7 @@ function guardFor(getSession: Source['api']['getSession']) {
   const source = stub<Source>({
     api: stub<Source['api']>({ getSession }),
     ownerTagKey: KEY,
+    accountTagKey: KEY,
   });
   const sessions = new SessionService(() => source, {
     warn: () => undefined,
@@ -108,7 +110,11 @@ test('API-20 a Better Auth session is the authenticated user and only the cookie
     'x-offscreen-actor-id': 'forged',
   });
   assert.equal(await guard.canActivate(context), true);
-  assert.deepEqual(Reflect.get(request, 'user'), {
+  const { accountTag, ...user } = currentUserSchema.parse(
+    Reflect.get(request, 'user'),
+  );
+  assert.match(accountTag, /^v1\.account\.[0-9a-f]{64}$/);
+  assert.deepEqual(user, {
     id: 'github-user',
     name: 'GitHub Player',
     email: 'player@example.com',

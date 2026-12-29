@@ -393,9 +393,17 @@ describe('OwnerScope', () => {
 });
 
 /** Another tab of this browser: a scope in a document tree of its own. */
-function tab(tag: string, text: string, children?: React.ReactNode) {
+function tab(
+  tag: string,
+  text: string,
+  children?: React.ReactNode,
+  host?: {
+    onSignedOut?: () => void;
+    describeKept?: () => string | null;
+  },
+) {
   return render(
-    <OwnerScope ownerTag={tag}>
+    <OwnerScope ownerTag={tag} {...host}>
       <p>{text}</p>
       {children}
     </OwnerScope>,
@@ -474,5 +482,101 @@ describe('OwnerScope beside another tab', () => {
       expect(new Set(heard)).toEqual(new Set(['a', null]));
     });
     channel.close();
+  });
+});
+
+describe('OwnerScope and what its host keeps', () => {
+  const kept = 'What you wrote is kept.';
+
+  function hosted(host: {
+    onSignedOut?: () => void;
+    describeKept?: () => string | null;
+  }) {
+    return render(
+      <OwnerScope ownerTag="a" {...host}>
+        <p>private text</p>
+        <Query
+          id="read"
+          run={() => Promise.reject(asError({ status: 401, code: 'x' }))}
+        />
+        <SignOutButton />
+      </OwnerScope>,
+    );
+  }
+
+  const signOutPress = async (...answers: Parameters<typeof authOperation>) => {
+    const signOut = authOperation(...answers);
+    vi.stubGlobal('location', { reload, assign: vi.fn() });
+    const onSignedOut = vi.fn();
+    render(
+      <OwnerScope ownerTag="a" onSignedOut={onSignedOut}>
+        <SignOutButton />
+      </OwnerScope>,
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => {
+      expect(signOut.sent).toHaveLength(1);
+    });
+    return onSignedOut;
+  };
+
+  it('AW-41 tells its host once a sign-out is confirmed', async () => {
+    const onSignedOut = await signOutPress('sign-out', 'accepted');
+    await waitFor(() => {
+      expect(onSignedOut).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('AW-41 tells its host nothing of a refused sign-out', async () => {
+    const onSignedOut = await signOutPress('sign-out', 'refused');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(onSignedOut).not.toHaveBeenCalled();
+  });
+
+  it('AW-42 the notice of an ended session says what the host kept, and nothing of the page', async () => {
+    hosted({ describeKept: () => kept });
+    expect(await screen.findByRole('alert')).toHaveTextContent(kept);
+    expect(screen.queryByText('private text')).not.toBeInTheDocument();
+  });
+
+  it('AW-42 says nothing more where the host kept nothing', async () => {
+    const describeKept = vi.fn(() => null);
+    hosted({ describeKept });
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOTICE);
+    expect(describeKept).toHaveBeenCalledTimes(1);
+  });
+
+  const signOutElsewhere = () => {
+    const channel = new BroadcastChannel('offscreen.session');
+    channel.postMessage(null);
+    channel.close();
+  };
+
+  it('AW-41 AW-42 a sign-out confirmed in another tab tells the host first, and the notice says nothing was kept', async () => {
+    let isKept = true;
+    const onSignedOut = vi.fn(() => {
+      isKept = false;
+    });
+    tab('a', 'private', undefined, {
+      onSignedOut,
+      describeKept: () => (isKept ? kept : null),
+    });
+    signOutElsewhere();
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOTICE);
+    expect(screen.getByRole('alert')).not.toHaveTextContent(kept);
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('AW-41 AW-42 tells the host also in a scope that has already ended, whose notice stops saying it', async () => {
+    const onSignedOut = vi.fn();
+    hosted({ onSignedOut, describeKept: () => kept });
+    expect(await screen.findByRole('alert')).toHaveTextContent(kept);
+    signOutElsewhere();
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).not.toHaveTextContent(kept);
+    });
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
   });
 });

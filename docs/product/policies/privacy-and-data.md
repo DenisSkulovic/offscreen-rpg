@@ -13,6 +13,10 @@ People write private stories here, sometimes about things they would tell no one
 - A participant's account details, Story Prompts, guidance, stories and everything in their Library are personal data that Storyhand holds ([stakeholders](../foundations/stakeholders.md)).
 - A visitor using the public demonstration leaves no story and no personal data behind ([first contact](../experience/first-contact.md)).
 
+### What stays in the browser
+
+- What a participant has typed to begin a story and not yet sent stays in that browser tab, so that a reload or a new sign-in does not lose it. Only the same account finds it again. It is gone once the story begins, when the participant signs out, when somebody else signs in there, or when the tab is closed.
+
 ### Who sees a story
 
 - A story is private to its participants. No one else can read it, its history, its Library or its media.

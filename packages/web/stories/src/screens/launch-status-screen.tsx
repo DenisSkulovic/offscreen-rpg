@@ -23,6 +23,7 @@ import { isPassingFailure, startStateOptions } from '../queries';
 interface LaunchStatusScreenProps {
   clientKey: string;
   ownerTag: string;
+  accountTag: string;
   /**
    * Lets the host put something around this screen. `storyId` is undefined until the
    * status names the story. Pass it from a client component only.
@@ -33,13 +34,14 @@ interface LaunchStatusScreenProps {
 export function LaunchStatusScreen({
   clientKey,
   ownerTag,
+  accountTag,
   renderFrame,
 }: LaunchStatusScreenProps) {
   const read = useQuery(startStateOptions(ownerTag, clientKey));
   const state = read.data;
   const storyId =
     state && state.state !== 'not_found' ? state.storyId : undefined;
-  useRecordRemoval(ownerTag, clientKey, storyId !== undefined);
+  useRecordRemoval(accountTag, clientKey, storyId !== undefined);
 
   const refusal = useRefusalLeftBehind(ownerTag)?.outcome;
 
@@ -48,7 +50,12 @@ export function LaunchStatusScreen({
       {refusal?.clientKey === clientKey ? (
         <StartProblems outcome={refusal} unreadable={false} />
       ) : (
-        <StartProgress read={read} ownerTag={ownerTag} clientKey={clientKey} />
+        <StartProgress
+          read={read}
+          ownerTag={ownerTag}
+          accountTag={accountTag}
+          clientKey={clientKey}
+        />
       )}
     </StoriesPage>
   );
@@ -58,10 +65,12 @@ export function LaunchStatusScreen({
 function StartProgress({
   read,
   ownerTag,
+  accountTag,
   clientKey,
 }: {
   read: UseQueryResult<StartState>;
   ownerTag: string;
+  accountTag: string;
   clientKey: string;
 }) {
   const state = read.data;
@@ -81,6 +90,7 @@ function StartProgress({
         <OfferedActions
           state={state}
           ownerTag={ownerTag}
+          accountTag={accountTag}
           clientKey={clientKey}
         />
       )}
