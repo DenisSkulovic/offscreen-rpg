@@ -43,7 +43,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
 4. **Classify** every harvested fact using the table in [classification](#classification). Most facts in an existing README are not requirements.
    Then write the [promises](../../rules/requirement-sets.md#promises), from the sources of step 2 and the needs of the consumers and never by summarizing the candidates: go through every product rule, system requirement and consumer that concerns the unit and ask what it relies on here. Put each candidate to the removal test. What no promise needs is a repetition, a missing promise or an open question.
 
-5. **Propose the services.** For a unit with server-side logic, write its [service list](../../rules/service-structure.md#the-service-list) from the statements, not from the classes that exist, and get the owner's approval. Assign every statement of required behavior to one service.
+5. **Propose the services.** For a unit with server-side logic, write its [service list](../../rules/service-structure.md#the-service-list) from the statements, not from the classes that exist. Assign every statement of required behavior to one service.
 
    Then, for every package and app, write its [folder list](../../rules/service-structure.md#the-folder-list) from the services: the folders and what each may import. Design it; do not transcribe the folders that exist.
 

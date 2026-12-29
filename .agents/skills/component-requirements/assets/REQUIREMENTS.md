@@ -54,7 +54,7 @@ Consumers: <the units that use it>.
 
 ## Services
 
-<!-- Approved by the owner before the code. More than eight services: say here why this is one package. -->
+<!-- Written before the code. More than eight services: say here why this is one package. -->
 
 | Service         | Responsible for      | Statements | May call | Not its job                           |
 | --------------- | -------------------- | ---------- | -------- | ------------------------------------- |
