@@ -246,6 +246,9 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-172** A word, in a query or a text, is a run of letters and digits without regard to letter case, and runs joined by `.`, `/` or `@` with no space are one word. (for DC-P8)
 - **DC-174** A word of a query of 3 characters or more finds every word that begins with it, and a shorter one only itself.
   Without the limit, one letter would find nearly every text at the cost of reading all of them. (for DC-P8, DC-P10)
+- **DC-177** A one-letter ending after an apostrophe, as the `s` of `Mira's`, is not a word of a query.
+  Without it, a name with an ending would also find every text that holds such an ending. (for DC-P8)
+- **DC-178** A word of digits only is also found where a hyphen stands directly before it, as `03` in `2024-03-05`. (for DC-P8)
 - **DC-175** No character of a query is read as an operator. (for DC-P8, DC-P10)
 - **DC-173** No word is reduced to a stem, so a form that differs before the end of the query's word, as `мечей` from `меча`, is not found. (inspection)
   Without saying so, a word that was not found could be taken for one that is not there. (for DC-P8)
@@ -491,7 +494,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 Who may ask for an erasure, and how the request is checked, is open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#not-required). Until that is decided, nobody may invoke one.
 
-- **Needs clarification:** which scope and design of this package are justified? It is large, only tests make, fill or share an ordinary collection, The owner decided on two packages (#243), that nothing of ordinary collections is removed for being unused before a product page exists (#242), and that numbered editions and all-or-nothing saving with a conflict check are worth keeping. Decides: the owner, on a capability map from the tech lead. Waits: DC-P1 ([#193](https://github.com/DenisSkulovic/offscreen-rpg/issues/193)).
+- **Needs clarification:** which scope and design of this package are justified? It is large, only tests make, fill or share an ordinary collection. The owner decided on two packages (#243), that nothing of ordinary collections is removed for being unused before a product page exists (#242), and that numbered editions and all-or-nothing saving with a conflict check are worth keeping. Decides: the owner, on a capability map from the tech lead. Waits: DC-P1 ([#193](https://github.com/DenisSkulovic/offscreen-rpg/issues/193)).
 - **Needs clarification:** which retrieval interfaces are justified? The owner decided to replace grep by an exact-word search without patterns, offered to the Storyteller as a tool, that says when it stopped early and can later serve passages (#268), before the split (#243), and to remove `mountEdition`, `rankWorkingBodies` as an offered method and `readVersionMetadata`; none of this is built. Open is the search by path, title or label (`mode: 'metadata'`), which has no caller; recommended: remove it. Decides: the owner. Waits: DC-44, DC-54, DC-59, DC-60, DC-62, DC-137 ([#194](https://github.com/DenisSkulovic/offscreen-rpg/issues/194)).
 - **Needs clarification:** which editing and lifecycle features of collections does the product need? Ordinary writes have no product route, the Library uses no labels and only one media type, and nothing reads the date of `collection_document`, a table that serves only a foreign key. The product page of #242 decides what people may do, and nothing goes before that only because it is unused. Decides: the owner. Waits: DC-1, DC-13, DC-23, DC-48, DC-63, DC-104, DC-128 ([#196](https://github.com/DenisSkulovic/offscreen-rpg/issues/196)).
 

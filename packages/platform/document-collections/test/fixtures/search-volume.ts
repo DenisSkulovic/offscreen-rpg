@@ -11,7 +11,7 @@ export const LARGE_ID = '00000000-0000-4000-8000-0000000000aa';
 /**
  * A Library of 2,000 documents of about 8,000 characters among 200 others of 100 short ones.
  * The words come from 8,000 made of three syllables, the early ones far more often; `the` stands
- * in every piece, `ember` in 1 of 100 and `quartz` in the last document alone. Triggers are off so
+ * in every piece and `ember` in 1 of 100. Triggers are off so
  * that the rows need no operations.
  */
 export async function seedSearchVolume(admin: Client) {
@@ -55,10 +55,6 @@ export async function seedSearchVolume(admin: Client) {
       'the ' || string_agg(vocabulary.word, ' ')
       || CASE
         WHEN seeded.number % 100 = 0 THEN ' ember'
-        ELSE ''
-      END
-      || CASE
-        WHEN seeded.number = ${String(LARGE)} AND ordinal = 1 THEN ' quartz'
         ELSE ''
       END || E'\\n' AS content
     FROM

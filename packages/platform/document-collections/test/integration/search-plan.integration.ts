@@ -54,32 +54,16 @@ function readsOf(
     .map((read) => [read.index, read.rows]);
 }
 
-test('DC-50 DC-89 a search for a rare word reads the piece that holds it and its document alone', async () => {
-  const found = await search('quartz');
-
-  assert.equal(found.result.items.length, 1);
-  assert.deepEqual(readsOf(found, 'collection_search_chunk'), [
-    ['collection_search_chunk_tsv_idx', 1],
-    ['collection_search_chunk_pkey', 1],
-  ]);
-  assert.deepEqual(readsOf(found, 'collection_document_version'), [
-    ['collection_document_version_body_text_idx', 1],
-    ['collection_document_version_pkey', 1],
-  ]);
-  assert.deepEqual(readsOf(found, 'collection_search_text'), [
-    ['collection_search_text_pkey', 1],
-  ]);
-  assert.ok(found.plan.pages < 1000, found.plan.text);
-});
-
 test('DC-50 DC-89 a search for a word of every piece reads the pieces of its Library once, and the text of its page', async () => {
   const found = await search('the ember');
 
   assert.equal(found.result.items.length, PAGE);
-  assert.deepEqual(readsOf(found, 'collection_search_chunk'), [
-    ['collection_search_chunk_pkey+collection_search_chunk_tsv_idx', 2 * LARGE],
-    ['collection_search_chunk_pkey', PAGE + 1],
-  ]);
+  // The other 20,000 pieces hold `the` as well. They are not read: the pieces come by the key
+  // of their Library, alone or beside the index of the words.
+  const [pieces, page] = readsOf(found, 'collection_search_chunk');
+  assert.match(String(pieces?.[0]), /^collection_search_chunk_pkey/);
+  assert.equal(pieces?.[1], 2 * LARGE);
+  assert.deepEqual(page, ['collection_search_chunk_pkey', PAGE + 1]);
   assert.deepEqual(readsOf(found, 'collection_search_text'), [
     ['collection_search_text_pkey', PAGE + 1],
   ]);

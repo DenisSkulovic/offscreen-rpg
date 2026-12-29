@@ -84,6 +84,36 @@ describe('content search', () => {
     }
   });
 
+  test('DC-177 a possessive in a query does not find every other one', async () => {
+    const { ref } = await editionOf({
+      'a.md': 'Mira waits.',
+      'b.md': "it's only rain",
+    });
+    assert.deepEqual(await found(ref, "Mira's"), ['a.md']);
+  });
+
+  test('DC-178 DC-50 a number that follows a hyphen is found, and counts as one word', async () => {
+    const { ref } = await editionOf({
+      'date.md': 'Title\nseen 2024-03-05',
+      'chapter.md': 'chapter-2',
+      'plain.md': 'room 05 and 2',
+      'both.md': '03 -05',
+    });
+    assert.deepEqual((await found(ref, '2')).sort(), [
+      'chapter.md',
+      'plain.md',
+    ]);
+    const { items } = await search(ref, '03');
+    assert.deepEqual(pathsOf(items).sort(), ['both.md', 'date.md']);
+    assert.partialDeepStrictEqual(
+      items.find(({ path }) => path === 'date.md'),
+      { line: 2 },
+    );
+    const [first] = (await search(ref, '2024 03 05')).items;
+    assert.equal(first?.path, 'date.md');
+    assert.equal(Math.floor(first.score ?? 0), 3);
+  });
+
   test('DC-53 DC-88 a query of more than 32 different words is refused, and not cut', async () => {
     const { ref } = await editionOf({ 'a.md': 'word1' });
     const words = (n: number) =>

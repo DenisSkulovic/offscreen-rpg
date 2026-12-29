@@ -29,7 +29,7 @@ it('LIB-24 LIB-25 LIB-28 searches for this turn’s scope, finding nothing is an
   }
   assert.match(
     description,
-    /incomplete: some matches are missing; search for more specific words/,
+    /incomplete: matches may be missing, even all of them; search again with fewer, rarer words/,
   );
   // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
   const input = { query: '\u0001'.repeat(1000), library: '\u0001'.repeat(200) };

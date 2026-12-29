@@ -14,9 +14,14 @@ const PREFIX_FROM = 3;
 const WORD =
   /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[./@][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
 
+/** DC-177: the `s` of `Mira's` or the `t` of `don't`, which would match every such ending. */
+const APOSTROPHE_TAIL =
+  /(?<=[\p{L}\p{M}\p{N}])['’]\p{L}(?![\p{L}\p{M}\p{N}])/gu;
+const DIGITS = /^\p{N}+$/u;
+
 /** The different words of a query, in their order, without regard to letter case (DC-172). */
 export function listQueryWords(query: string): string[] {
-  return [...new Set(words(query))];
+  return [...new Set(words(query.replaceAll(APOSTROPHE_TAIL, ' ')))];
 }
 
 /**
@@ -24,9 +29,7 @@ export function listQueryWords(query: string): string[] {
  * so no character of a query can be read as an operator.
  */
 export function listQueryTerms(query: string): string[] {
-  return listQueryWords(query).map((word) =>
-    isPrefix(word) ? `'${word}':*` : `'${word}'`,
-  );
+  return listQueryWords(query).map(toTerm);
 }
 
 /** Validates a content/metadata query before any SQL. */
@@ -84,6 +87,17 @@ function countHeld(asked: readonly string[], line: readonly string[]): number {
       isPrefix(word) ? found.startsWith(word) : found === word,
     ),
   ).length;
+}
+
+/**
+ * One word as one term. PostgreSQL keeps a number after a hyphen with the hyphen, as `-03` of
+ * `2024-03-05`, so a word of digits asks for that too (DC-178). A line's words need no such care:
+ * `WORD` leaves the hyphen out.
+ */
+function toTerm(word: string): string {
+  const mark = isPrefix(word) ? ':*' : '';
+  const term = `'${word}'${mark}`;
+  return DIGITS.test(word) ? `${term} | '-${word}'${mark}` : term;
 }
 
 function isPrefix(word: string): boolean {

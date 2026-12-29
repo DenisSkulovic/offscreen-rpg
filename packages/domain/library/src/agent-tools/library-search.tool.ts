@@ -43,7 +43,7 @@ export class LibrarySearchTool implements LibraryTool {
             'Quotes, minus and OR are no operators.',
             'Each match names the document path, its version and the line.',
             'No matches is an empty list, which does not prove the fact is absent.',
-            'With incomplete: some matches are missing; search for more specific words.',
+            'With incomplete: matches may be missing, even all of them; search again with fewer, rarer words.',
           ].join(' '),
           kind: 'read',
           inputSchema: z.strictObject({

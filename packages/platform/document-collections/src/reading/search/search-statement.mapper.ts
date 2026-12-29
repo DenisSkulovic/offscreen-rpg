@@ -212,21 +212,31 @@ function selectMatchedChunks(ref: EditionRef): SQL {
  */
 function rankMatchedChunks(): SQL {
   return sql`
-    word_hit AS (
+    -- Materialized, so that the sort for the count carries these four values and no vector.
+    word_found AS MATERIALIZED (
       SELECT
         matched_chunk.id,
         matched_chunk.ord,
         query_word.ordinal,
-        ts_rank(matched_chunk.tsv, search_query.terms, 32) AS rank,
-        count(*) OVER (
-          PARTITION BY
-            matched_chunk.id,
-            matched_chunk.ord
-        ) AS chunk_words
+        ts_rank(matched_chunk.tsv, search_query.terms, 32) AS rank
       FROM
         matched_chunk
         INNER JOIN query_word ON matched_chunk.tsv @@ query_word.term
         CROSS JOIN search_query
+    ),
+    word_hit AS (
+      SELECT
+        id,
+        ord,
+        ordinal,
+        rank,
+        count(*) OVER (
+          PARTITION BY
+            id,
+            ord
+        ) AS chunk_words
+      FROM
+        word_found
     ),
     ranked AS (
       SELECT
