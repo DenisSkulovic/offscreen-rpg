@@ -12,7 +12,7 @@ import {
 import { StoriesFailure } from '../components/stories-failure';
 import { StoriesPage } from '../components/stories-page';
 import { StoriesUnread } from '../components/stories-unread';
-import { StoryList } from '../components/story-list';
+import { StoryLists } from '../components/story-lists';
 import { storyListOptions } from '../queries';
 
 export function MyStoriesScreen({ ownerTag }: { ownerTag: string }) {
@@ -51,14 +51,7 @@ function Stories({ ownerTag }: { ownerTag: string }) {
         tabIndex={-1}
         className="space-y-6"
       >
-        <StoryList
-          title="Your stories"
-          stories={stories.filter(({ state }) => state !== 'being_started')}
-        />
-        <StoryList
-          title="Stories being started"
-          stories={stories.filter(({ state }) => state === 'being_started')}
-        />
+        <StoryLists ownerTag={ownerTag} stories={stories} />
       </div>
       <NextPage
         read={list}
