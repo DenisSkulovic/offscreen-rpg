@@ -532,7 +532,7 @@ async function writeOpening(owner: Participant, storyId: string) {
     tools(call('library_list', {})),
     tools(
       call('submit', {
-        passage: 'The lamp is lit.',
+        passage: { text: 'The lamp is lit.' },
         title: 'The lamp',
         options: [{ label: 'Climb' }, { label: 'Wait' }],
         publish: [],
