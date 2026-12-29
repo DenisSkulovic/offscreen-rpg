@@ -21,14 +21,14 @@ import { passagePollDelay } from './poll-delay';
 import { isStoryRefusal } from './refusals';
 import { acknowledgementSchema } from './wire';
 
-const storyPath = (storyId: string) =>
+export const storyPath = (storyId: string) =>
   `/api/stories/${encodeURIComponent(storyId)}`;
 
 const passagePath = (storyId: string, passage: number) =>
   `${storyPath(storyId)}/passages/${String(passage)}`;
 
 /** One read, for whoever sends it: the browser, or the server with the participant's cookie. */
-const readRequest = <T>(
+export const readRequest = <T>(
   ownerTag: string,
   path: string,
   schema: JsonParser<T>,
@@ -49,7 +49,7 @@ export type PassageRead = { kind: 'passage'; passage: Passage } | Refused;
 export type PassagePage =
   ({ kind: 'page' } & z.infer<typeof passagePageSchema>) | Refused;
 
-/** What the passages read of a story, the pages and the single ones, have in common. */
+/** What a story's passage reads, the pages and the single ones, have in common. */
 export const passagesKey = (ownerTag: string, storyId: string) =>
   ['story-play', ownerTag, 'passages', storyId] as const;
 
@@ -74,6 +74,10 @@ function markRefusal(
   client.setQueryData(queryKey, refused);
 }
 
+/** Below the story view's key: whatever has the view read again has the prompts read again. */
+export const storyPromptsKey = (ownerTag: string, storyId: string) =>
+  [...storyViewOptions(ownerTag, storyId).queryKey, 'prompts'] as const;
+
 /** A refused story leaves nothing of itself. Removing its passages also cancels their reads. */
 function refuseStory(
   client: QueryClient,
@@ -83,12 +87,11 @@ function refuseStory(
   markRefusal(client, ownerTag, storyId, true);
   client.setQueryData(storyViewOptions(ownerTag, storyId).queryKey, REFUSED);
   client.removeQueries({ queryKey: passagesKey(ownerTag, storyId) });
+  client.removeQueries({ queryKey: storyPromptsKey(ownerTag, storyId) });
 }
 
-/**
- * Answers a read, or that it was refused. Ordering is Query's own: a newer read cancels the older
- * one, and a cancelled read has no side effect, even if the transport answered anyway.
- */
+// Ordering is Query's own: a newer read cancels the older one, and a cancelled read has no side
+// effect, even if the transport answered anyway.
 async function readOrRefused<T>(
   signal: AbortSignal,
   read: () => Promise<T>,
@@ -228,7 +231,7 @@ export type CommandBody =
   | { kind: 'setup'; stepId: string; maximum: string }
   | { kind: 'begin'; setup: number; maximum: string };
 
-/** A command is sent once; its 202 body is only an acknowledgement. */
+// A command is sent once; its 202 body is only an acknowledgement.
 const sendRequest = (ownerTag: string, path: string, body: object) => ({
   ...readRequest(ownerTag, path, acknowledgementSchema),
   method: 'POST' as const,
