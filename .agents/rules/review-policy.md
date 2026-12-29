@@ -12,7 +12,7 @@ Terms follow IEEE 1028: a **technical review** judges whether an artifact is fit
 | Plan review   | An issue or epic plan with delegated subtasks       | Level 3 epics and significant multi-subtask delegation, before selection | [Below](#plan-review)                                  |
 | Code review   | The built result: diff plus the mechanism around it | Rigor levels 1 to 3, before merge                                        | [What every review checks](#what-every-review-checks)  |
 
-[Rigor level](../../WORKFLOW.md#rigor-levels) 0 work gets no independent review: its author reads the whole diff once more. A reviewer or the owner who finds that a change is not small sends it back for one. Level 1 work gets one code review, and its author checks the corrections instead of a second pass; a correction that changes the mechanism, or touches a [sensitive area](pull-requests.md#sensitive-areas), is confirmed by a reviewer. Level 3 work gets three: the design, the plan and the built result. Any further pass needs a stated reason.
+[Rigor level](../../WORKFLOW.md#rigor-levels) 0 work gets no independent review: its author reads the whole diff once more. A reviewer or the owner who finds that a change is not small sends it back for one. Level 1 work gets one code review, and its author checks the corrections instead of a second pass. Level 3 work gets three: the design, the plan and the built result. Any further pass needs a stated reason.
 
 ## Finding severity and blocking
 
