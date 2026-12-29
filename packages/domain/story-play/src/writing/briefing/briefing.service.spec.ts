@@ -207,6 +207,14 @@ it('SP-360 the Storyteller of a setup is given its own Library as empty, and its
   ]);
 });
 
+it('SP-362 what a setup keeps at hand must fit what the first passage may spend', async () => {
+  const scope = await serviceOver().readToolScope({
+    ...attempt,
+    kind: 'setup',
+  });
+  assert.deepEqual(scope.nextPolicy, limits(2));
+});
+
 it('SP-360 SP-359 a setup is told its task, that its Library is empty and nothing of a passage', async () => {
   const { userInput, limits } = await serviceOver().compose({
     ...attempt,

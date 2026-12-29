@@ -11,6 +11,7 @@ import {
   type Harness,
 } from '../fixtures/harness.js';
 import { isRefusal } from '../fixtures/target.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 
 describe('attempt telemetry', () => {
   let h: Harness;
@@ -23,7 +24,7 @@ describe('attempt telemetry', () => {
 
   it('SP-226 SP-227 the report totals the calls, tokens and cost Usage holds for the attempt', async () => {
     const owner = await h.participant();
-    const started = await h.play.start(owner, {
+    const started = await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,

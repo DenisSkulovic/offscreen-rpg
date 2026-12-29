@@ -49,6 +49,12 @@ describe('the start state read', () => {
     ).toBe(false);
   });
 
+  it('STW-98 STW-26 reads a setup that is being written again, and stops once it waits', () => {
+    const writing: StartState = { state: 'being_set_up', storyId: id(3) };
+    expect(intervalAfter(1, writing)).toBe(1_000);
+    expect(intervalAfter(1, { state: 'set_up', storyId: id(3) })).toBe(false);
+  });
+
   it.each([
     ['being written', { state: 'being_started', storyId: id(3) }],
     ['failed before its retry', { state: 'failed', storyId: id(3) }],

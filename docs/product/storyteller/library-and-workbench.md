@@ -30,7 +30,7 @@ The manuscript tells the story; the Library holds the world from which the story
 ### Publication
 
 - The Storyteller publishes a passage together with its changes to the Library, as one. Either both become part of the story or neither does, and both are available to every later passage.
-- The setup of a story is published by itself, as one, before any passage exists ([setup and first passage](../story/configuration.md#setup-and-first-passage)). `(not built)`
+- The setup of a story is published by itself, as one, before any passage exists ([setup and first passage](../story/configuration.md#setup-and-first-passage)).
 - Publication happens once. If it is uncertain whether something was published, that is settled from the story's record before anything else is published.
 
 ### Writing skills and research assistants

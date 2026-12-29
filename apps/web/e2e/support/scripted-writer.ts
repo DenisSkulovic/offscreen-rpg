@@ -5,15 +5,15 @@ import { script as write } from '@offscreen/infra-development/scripted-model';
 
 export { generation } from '@offscreen/infra-development/scripted-model';
 
-const MARK = /\[fail once: (opening|continuation) [\w-]+\]/;
+const MARK = /\[fail once: (setup|opening|continuation) [\w-]+\]/;
 const failed = new Set<string>();
 
 export function script(wire: Uint8Array): Response {
   const request = new TextDecoder().decode(wire);
   const [mark, step] = MARK.exec(request) ?? [];
-  const current = request.includes('<opening-task>')
-    ? 'opening'
-    : 'continuation';
+  const current =
+    ['setup', 'opening'].find((task) => request.includes(`<${task}-task>`)) ??
+    'continuation';
   if (mark === undefined || step !== current || failed.has(mark)) {
     return write(wire);
   }

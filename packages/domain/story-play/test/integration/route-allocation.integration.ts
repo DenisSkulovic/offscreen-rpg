@@ -6,10 +6,11 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { provision, type Harness } from '../fixtures/harness.js';
 import { isRefusal } from '../fixtures/target.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 
 async function admit(harness: Harness) {
   const owner = await harness.participant();
-  const started = await harness.play.start(owner, {
+  const started = await startWithOpening(harness, owner, {
     clientKey: randomUUID(),
     mode: 'scripted',
     maximum: harness.policy.opening.scripted.cap,
@@ -50,7 +51,8 @@ describe('SP-202 route allocation', () => {
         source: 'llm',
         provider: 'scripted',
         item: 'e2e/scripted',
-        cap_microusd: h.policy.opening.scripted.cap,
+        // The start admitted it, at the setup's cap.
+        cap_microusd: h.policy.setup.scripted.cap,
       },
     ]);
   });

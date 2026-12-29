@@ -32,7 +32,7 @@ export const routes = writerRoutesSchema.parse({
       outputMicrousdPerMillionTokens: '600000',
     },
     maxOutputTokensPerStep: 1000,
-    capMicrousd: { opening: '1000', continuation: '500' },
+    capMicrousd: { setup: '1000', opening: '1000', continuation: '500' },
   },
 });
 

@@ -17,6 +17,7 @@ import { isRefusal, type Result } from '../fixtures/target.js';
 import { sql } from 'drizzle-orm';
 import { tablesContaining } from '../fixtures/stored-data.js';
 import { holdStory } from '../fixtures/story-lock.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 
 let h: Harness;
 beforeAll(async () => {
@@ -43,7 +44,7 @@ function lastAttempt(): string {
 
 async function beginStory(owner: Participant) {
   const started = granted(
-    await h.play.start(owner, {
+    await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
@@ -436,7 +437,7 @@ describe('the words of a living story', () => {
     const reference = await h.referenceLibrary(owner, 'Old maps');
     await reference.publish('world/old.md', 'Old lore.');
     const { storyId } = granted(
-      await h.play.start(owner, {
+      await startWithOpening(h, owner, {
         clientKey: randomUUID(),
         mode: 'scripted',
         maximum: h.policy.opening.scripted.cap,

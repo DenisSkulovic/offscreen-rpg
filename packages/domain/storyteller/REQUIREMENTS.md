@@ -42,22 +42,22 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 
 ### Offers
 
-| Name                                                                           | Kind     | Statements                                                       |
-| ------------------------------------------------------------------------------ | -------- | ---------------------------------------------------------------- |
-| `createStorytellerServices`, `StorytellerServices`                             | function | STL-1, STL-48                                                    |
-| `composeOrientation`, `StepContext`, `ProfileForOrientation`                   | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62, STL-94 to STL-96 |
-| `reading`: `list`, `listSelectable`                                            | methods  | STL-9, STL-17, STL-18, STL-39, STL-64                            |
-| `reading`: `getProfile`, `getRevision`, `listHistory`                          | methods  | STL-13, STL-35, STL-53, STL-64                                   |
-| `creation`: `create`, `clone`                                                  | methods  | STL-10, STL-16, STL-37                                           |
-| `changes`: `save`, `restore`                                                   | methods  | STL-11, STL-12, STL-34, STL-75                                   |
-| `changes`: `setMember`, `removeMember`, `setArchived`, `setVisibility`         | methods  | STL-14, STL-15, STL-17                                           |
-| `pins`: `requireSelectable`, `findDefault`                                     | methods  | STL-19, STL-20, STL-67                                           |
-| `pins`: `readRevision`, `readNames`, `findPin`                                 | methods  | STL-5, STL-21                                                    |
-| `builtins`: `publish`, `setArchived`                                           | methods  | STL-22 to STL-26, STL-28, STL-69, STL-71, STL-90                 |
-| `builtins`: `readRelease`, `resolveRelease`; `builtinReleaseDigest`            | methods  | STL-23, STL-27                                                   |
-| `builtinManifestSchema`                                                        | schema   | STL-25                                                           |
-| `profileBodySchema`, `profilePinSchema`, `PROFILE_LIMITS`, also in `./schemas` | schemas  | STL-1, STL-84, STL-85                                            |
-| `./db`: the six tables                                                         | tables   | STL-1, STL-79                                                    |
+| Name                                                                           | Kind     | Statements                                                               |
+| ------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------------------ |
+| `createStorytellerServices`, `StorytellerServices`                             | function | STL-1, STL-48                                                            |
+| `composeOrientation`, `StepContext`, `ProfileForOrientation`                   | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62, STL-94 to STL-96, STL-99 |
+| `reading`: `list`, `listSelectable`                                            | methods  | STL-9, STL-17, STL-18, STL-39, STL-64                                    |
+| `reading`: `getProfile`, `getRevision`, `listHistory`                          | methods  | STL-13, STL-35, STL-53, STL-64                                           |
+| `creation`: `create`, `clone`                                                  | methods  | STL-10, STL-16, STL-37                                                   |
+| `changes`: `save`, `restore`                                                   | methods  | STL-11, STL-12, STL-34, STL-75                                           |
+| `changes`: `setMember`, `removeMember`, `setArchived`, `setVisibility`         | methods  | STL-14, STL-15, STL-17                                                   |
+| `pins`: `requireSelectable`, `findDefault`                                     | methods  | STL-19, STL-20, STL-67                                                   |
+| `pins`: `readRevision`, `readNames`, `findPin`                                 | methods  | STL-5, STL-21                                                            |
+| `builtins`: `publish`, `setArchived`                                           | methods  | STL-22 to STL-26, STL-28, STL-69, STL-71, STL-90                         |
+| `builtins`: `readRelease`, `resolveRelease`; `builtinReleaseDigest`            | methods  | STL-23, STL-27                                                           |
+| `builtinManifestSchema`                                                        | schema   | STL-25                                                                   |
+| `profileBodySchema`, `profilePinSchema`, `PROFILE_LIMITS`, also in `./schemas` | schemas  | STL-1, STL-84, STL-85                                                    |
+| `./db`: the six tables                                                         | tables   | STL-1, STL-79                                                            |
 
 ### Errors
 
@@ -99,7 +99,7 @@ The package reads no environment.
 ### What the Storyteller is told
 
 Constrained by [a profile and a story's direction](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction). Story Play decides what of a story goes in ([SP-53](../story-play/REQUIREMENTS.md)).
-A step is the Storyteller's work toward one passage or, once it is built, toward a setup, the direction is the Story Prompt, and the limits say how much the step may do.
+A step is the Storyteller's work toward one passage or toward a setup, the direction is the Story Prompt, and the limits say how much the step may do.
 
 - **STL-6** The `instructions` of a step are the fixed text and then the Storyteller's instructions; its first message is the direction, for a continuation the last passage and the chosen option, the task, the documents at hand with path and text, the names of the reference Libraries and the limits.
   Each is given word for word, and nothing else is. (for STL-P1)
@@ -123,6 +123,8 @@ A step is the Storyteller's work toward one passage or, once it is built, toward
   Without it, a reader would find the Storyteller's own labels in the story. (for STL-P2)
 - **STL-62** The fixed text says that the Storyteller decides which documents to keep and how to organize them, with facts, attributed accounts and possibilities apart.
   They are written in the workspace and published only with a submission, only new or changed ones, revised with their full new text; those for the next passage are named as a whole list. (for STL-P2)
+- **STL-99** For a setup, the fixed text names no tool that reads a passage and says nothing of a passage's text; it says that the documents submitted are all that the Library will hold, and that those at hand are for the first passage.
+  Without it, a setup would be told to submit a passage and be refused. (for STL-P2)
 
 ### Creating and copying
 
@@ -260,7 +262,7 @@ Storyteller is these five services ([what this section is](../../../.agents/rule
 | `ProfilePinService`        | What a story uses: selection, the captured revision and the default        | STL-5, STL-19 to STL-21, STL-48, STL-49, STL-51, STL-67 | none                       | Writing the story's configuration |
 | `BuiltinPublishingService` | Publishing, recording and making available the built-in profiles           | STL-22 to STL-28, STL-43, STL-69, STL-71, STL-90        | `SkillService` (of Agents) | Reading the built-in files        |
 
-Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-85, STL-88, STL-89, STL-92 to STL-96.
+Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99.
 
 ## Folders
 

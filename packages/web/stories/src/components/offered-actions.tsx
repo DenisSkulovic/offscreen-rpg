@@ -10,7 +10,7 @@ import {
 } from '@offscreen/design-system';
 import type { StartState, StepState } from '@offscreen/story-play/schemas';
 import { NEW_STORY_HREF, storyHref } from '../address';
-import { useRetryOpening } from '../hooks/use-retry-opening';
+import { useRetryStart } from '../hooks/use-retry-start';
 import { useStoredStart } from '../hooks/use-stored-start';
 import type { OfferedRetry } from '../queries';
 import { retryProblem } from '../refusals';
@@ -33,26 +33,47 @@ export function OfferedActions({
     case 'not_found':
       return <NotFoundYet accountTag={accountTag} clientKey={clientKey} />;
     case 'failed':
+    case 'setup_failed':
       return (
-        <RetryButton
-          ownerTag={ownerTag}
-          clientKey={clientKey}
-          storyId={state.storyId}
-          offered={toOfferedRetry(state.step)}
-        />
+        <FailedStep state={state} ownerTag={ownerTag} clientKey={clientKey} />
       );
     case 'playable':
-      return (
-        <TextLink render={<Link href={storyHref(state.storyId)} />}>
-          Open
-        </TextLink>
-      );
+      return <StoryLink storyId={state.storyId} label="Open" />;
+    case 'set_up':
+      return <StoryLink storyId={state.storyId} label="Open the story" />;
     case 'being_started':
     case 'being_set_up':
-    case 'set_up':
-    case 'setup_failed':
       return null;
   }
+}
+
+function FailedStep({
+  state,
+  ownerTag,
+  clientKey,
+}: Pick<OfferedActionsProps, 'ownerTag' | 'clientKey'> & {
+  state: Exclude<StartState, { state: 'not_found' }>;
+}) {
+  const offered = toOfferedRetry(state.step);
+  // Without a retry, a setup is written anew on the story's page (STW-98).
+  if (!offered && state.state === 'setup_failed') {
+    return <StoryLink storyId={state.storyId} label="Open the story" />;
+  }
+  return (
+    <RetryButton
+      ownerTag={ownerTag}
+      clientKey={clientKey}
+      storyId={state.storyId}
+      offered={offered}
+      step={state.state === 'failed' ? 'opening' : 'setup'}
+    />
+  );
+}
+
+function StoryLink({ storyId, label }: { storyId: string; label: string }) {
+  return (
+    <TextLink render={<Link href={storyHref(storyId)} />}>{label}</TextLink>
+  );
 }
 
 function NotFoundYet({
@@ -90,15 +111,13 @@ function RetryButton({
   clientKey,
   storyId,
   offered,
+  step,
 }: Pick<OfferedActionsProps, 'ownerTag' | 'clientKey'> & {
   storyId: string;
   offered: OfferedRetry | undefined;
+  step: 'setup' | 'opening';
 }) {
-  const { status, error, retry } = useRetryOpening(
-    ownerTag,
-    clientKey,
-    storyId,
-  );
+  const { status, error, retry } = useRetryStart(ownerTag, clientKey, storyId);
   if (!offered) {
     return null;
   }
@@ -106,12 +125,12 @@ function RetryButton({
     <ActionButton
       status={status}
       pendingLabel="Sending your retry."
-      failure={retryProblem(error)}
+      failure={retryProblem(error, step)}
       onClick={() => {
         retry(offered);
       }}
     >
-      Retry the opening
+      Retry the {step}
     </ActionButton>
   );
 }

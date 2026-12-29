@@ -34,12 +34,15 @@ import {
 import { modeSchema } from '../../schemas/shapes.schema.js';
 import type { StartOffer } from '../../schemas/responses.schema.js';
 
-/** The story a start opens, as the participant asked for it. */
-export interface Opening extends StorySetting {
+/** The story that a command opens a step for. */
+export interface StepRequest {
   readonly storyId: string;
   /** The most the participant agreed to spend on the step. */
   readonly maximum: string;
 }
+
+/** The first setup of the story that a start makes, as the participant asked for it. */
+export interface FirstSetup extends StorySetting, StepRequest {}
 
 /** The step a command led to; it has a new attempt only when this call opened it. */
 export interface AdmittedStep {
@@ -88,21 +91,25 @@ export class StepAdmissionService {
     private readonly settings: AdmissionSettings,
   ) {}
 
-  /** A refusal is thrown, so the story just created is rolled back with everything else. */
+  /**
+   * A start's step is the story's first setup (SP-358). A refusal is thrown, so the story just
+   * created is rolled back with everything else.
+   */
   async openFirst(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, mode, inspect, maximum }: Opening,
+    { storyId, mode, inspect, maximum }: FirstSetup,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
     const { tx } = funding;
-    const kind = 'opening';
+    const kind = 'setup';
     this.requireAdmissible({ kind, mode, maximum, inspect });
 
     await this.access.lockStory(tx, storyId);
     const configuration = await this.access.readConfiguration(tx, storyId, 1);
     await this.records.saveSetting(tx, storyId, { mode, inspect });
     const stepId = randomUUID();
-    await this.records.saveOpeningStep(tx, { stepId, storyId, configuration });
+    const step = { stepId, storyId, number: 1, configuration };
+    await this.records.saveSetupStep(tx, step);
 
     const attemptId = await this.admit(funding, actor, {
       storyId,
@@ -118,7 +125,7 @@ export class StepAdmissionService {
   async openSetup(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, maximum }: Pick<Opening, 'storyId' | 'maximum'>,
+    { storyId, maximum }: StepRequest,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
     const { tx } = funding;
     const kind = 'setup';
@@ -146,7 +153,7 @@ export class StepAdmissionService {
   async openAfterSetup(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, maximum }: Pick<Opening, 'storyId' | 'maximum'>,
+    { storyId, maximum }: StepRequest,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
     const { tx } = funding;
     const kind = 'opening';
@@ -182,7 +189,7 @@ export class StepAdmissionService {
   async findEarlierStart(tx: Tx, actor: Actor, storyId: string) {
     await this.access.lockForPlay(tx, actor, storyId);
     const setting = await this.access.findSetting(tx, storyId);
-    const step = await this.records.findOpeningStep(tx, storyId);
+    const step = await this.records.findStartedStep(tx, storyId);
     return { setting, stepId: step?.id ?? null };
   }
 
@@ -277,7 +284,7 @@ export class StepAdmissionService {
     if (refusal !== undefined) {
       return refusal;
     }
-    return { maximum: this.readMaximum('opening', mode) };
+    return { maximum: this.readMaximum('setup', mode) };
   }
 
   private async openContinuation(

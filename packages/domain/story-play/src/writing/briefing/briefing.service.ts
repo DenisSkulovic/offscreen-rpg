@@ -50,8 +50,9 @@ export class BriefingService {
       own: { collectionId: capture.libraryId, edition: edition ?? 0 },
       references: capture.references,
       skillVersionIds: capture.profile.skillVersionIds,
-      // What a passage offers next must fit what the next step may spend.
-      nextPolicy: this.policy.continuation[mode],
+      // What a step leaves at hand must fit what the next one, the opening after a setup, may spend.
+      nextPolicy:
+        this.policy[kind === 'setup' ? 'opening' : 'continuation'][mode],
       mode,
     };
   }

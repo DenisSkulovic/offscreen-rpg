@@ -20,6 +20,7 @@ import { partsOf } from '../fixtures/parts.js';
 import { holdStory } from '../fixtures/story-lock.js';
 import { isRefusal, type Result } from '../fixtures/target.js';
 import { tablesContaining } from '../fixtures/stored-data.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 
 let h: Harness;
 beforeAll(async () => {
@@ -168,7 +169,7 @@ async function inspectedStory(
   scratch: string,
 ) {
   const started = granted(
-    await h.play.start(owner, {
+    await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
@@ -233,7 +234,7 @@ describe('erasing a story', () => {
     const reference = await h.referenceLibrary(owner, words.reference);
     await reference.publish('world/old.md', 'Old lore.');
     const { storyId } = granted(
-      await h.play.start(owner, {
+      await startWithOpening(h, owner, {
         clientKey: randomUUID(),
         mode: 'scripted',
         maximum: h.policy.opening.scripted.cap,

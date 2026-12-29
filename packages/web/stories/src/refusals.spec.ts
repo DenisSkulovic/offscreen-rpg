@@ -118,7 +118,7 @@ describe('what a retry that failed says', () => {
     ['maximum_changed', /nothing was started\. Retry the opening again/],
     ['not_retryable', /The retry was refused\. Nothing was started/],
   ])('STW-78 %s started nothing', (code, words) => {
-    expect(retryProblem(new ApiError(409, code))).toMatch(words);
+    expect(retryProblem(new ApiError(409, code), 'opening')).toMatch(words);
   });
 
   it.each([
@@ -128,9 +128,23 @@ describe('what a retry that failed says', () => {
   ])(
     'STW-80 %s is named, with nothing started and when to retry',
     (code, status, words) => {
-      const text = retryProblem(new ApiError(status, code));
+      const text = retryProblem(new ApiError(status, code), 'opening');
       expect(text).toMatch(words);
       expect(text).toMatch(/Nothing was started/);
+    },
+  );
+
+  it.each([
+    ['maximum_changed', 409],
+    ['allowance_used_up', 402],
+    ['writing_paused', 503],
+    ['writing_unavailable', 503],
+  ])(
+    'STW-98 STW-80 %s of a refused setup retry speaks of the setup',
+    (code, status) => {
+      const text = retryProblem(new ApiError(status, code), 'setup');
+      expect(text).toMatch(/Retry the setup/);
+      expect(text).not.toMatch(/opening/);
     },
   );
 
@@ -140,7 +154,7 @@ describe('what a retry that failed says', () => {
     ['a server failure', new ApiError(500, 'internal')],
     ['an outcome the server does not know', new ApiError(503, 'unknown')],
   ])('STW-78 after %s it is not known', (_name, error) => {
-    const text = retryProblem(error);
+    const text = retryProblem(error, 'opening');
     expect(text).toMatch(/not yet known whether your retry was received/);
     expect(text).not.toMatch(/refused|nothing was started/i);
   });

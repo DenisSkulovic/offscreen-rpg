@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { onTestFinished, test, vi } from 'vitest';
 import { composeOrientation } from '../../packages/domain/storyteller/dist/src/index.js';
 import { script } from './scripted-model.ts';
-import { attempt } from './tests/scripted-replies.ts';
+import { attempt, framesOf, request } from './tests/scripted-replies.ts';
 
 type Task = Parameters<typeof composeOrientation>[1]['task'];
 
@@ -45,3 +45,14 @@ test.each<[string, Task, number]>([
     assert.match(readFileSync(log, 'utf8'), /^\d+\n\d+\n$/);
   },
 );
+
+test('DEV-17 the writer answers the Storyteller’s setup with documents and no passage', async () => {
+  const userInput = firstMessage({ kind: 'setup' });
+  const frames = await framesOf(script(request(userInput, { results: 2 })));
+  const [submitted] = frames.flatMap(({ choices }) =>
+    choices.flatMap(({ delta }) => delta.tool_calls),
+  );
+  const sent: unknown = JSON.parse(submitted?.function.arguments ?? 'null');
+  assert.ok(typeof sent === 'object' && sent !== null);
+  assert.deepEqual(Object.keys(sent).sort(), ['atHand', 'publish']);
+});
