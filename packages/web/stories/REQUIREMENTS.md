@@ -2,7 +2,7 @@
 
 - **ID prefix:** `STW`
 - **Kind:** web package
-- **Owns:** the stories home, the list of a participant's stories, beginning a story, and the progress of a story being started, including the browser's record that keeps a start from being sent twice, and the text of New Story that a tab keeps for the account that wrote it.
+- **Owns:** the stories home, the list of a participant's stories, beginning a story, changing a story's name, and the progress of a story being started, including the browser's record that keeps a start from being sent twice, and the text of New Story that a tab keeps for the account that wrote it.
 - **Does not own:** what a story's settings are and their limits ([Stories](../../domain/stories/REQUIREMENTS.md)), whether a start is accepted and what its state is ([Story Play](../../domain/story-play/REQUIREMENTS.md)), reading a started story ([story-play-web](../story-play/REQUIREMENTS.md)), the session a page belongs to and the policy of reads and commands ([authn-web](../authn/REQUIREMENTS.md)), the transport ([web-http](../http/REQUIREMENTS.md)).
 
 ## Purpose
@@ -86,6 +86,12 @@ Constrained by [home](../../../docs/product/experience/stories-home.md#home) and
 Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-stories).
 
 - **STW-6** My stories lists each story by title, with the name of the Storyteller profile that writes it, and an explicit Open. (for STW-P3)
+- **STW-110** Where the server says that the person may rename a story, My stories offers it: a window with the name, which Save stores.
+  A blank or too long name is not sent, and the window says why.
+  The window and what was typed stay while the list is read again. (for STW-P3)
+- **STW-111** A name is sent once, with the one the window showed when it opened, and the stories are read again however it ends.
+  Unless it was saved, the window keeps what was typed and says what became of it.
+  After a change elsewhere it says the name now, which the next Save replaces. (for STW-P2, STW-P3)
 - **STW-7** My stories, and each list of collections, grows by a page when the participant asks, with the server's cursor.
   If a further page fails, the rows already shown stay, the failure says that the list is not complete, and the same button tries again. (for STW-P2, STW-P3)
 - **STW-55** The button for a further page keeps the keyboard focus while the page is read and announces the wait; when the last page takes the button away, the focus goes to the list. (for STW-P10)
@@ -288,13 +294,13 @@ None: a web package is made of screens, components, hooks and plain modules, and
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                                    | May import from               |
-| ------------- | -------------------------------------------------------- | ----------------------------- |
-| `screens/`    | What a stories page mounts                               | `components/`, `hooks/`, `./` |
-| `components/` | The parts of a stories screen                            | `hooks/`, `./`                |
-| `hooks/`      | The start, its record, its retry and what the form holds | `./`                          |
-| `server/`     | The server-only read a route does first                  | `./`                          |
-| `./`          | The public entry, the requests and the plain modules     | `components/`, `screens/`     |
+| Folder        | Holds                                                   | May import from               |
+| ------------- | ------------------------------------------------------- | ----------------------------- |
+| `screens/`    | What a stories page mounts                              | `components/`, `hooks/`, `./` |
+| `components/` | The parts of a stories screen                           | `hooks/`, `./`                |
+| `hooks/`      | The start, its record and retry, the form, and a rename | `./`                          |
+| `server/`     | The server-only read a route does first                 | `./`                          |
+| `./`          | The public entry, the requests and the plain modules    | `components/`, `screens/`     |
 
 ## Owned data
 
@@ -356,7 +362,6 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 - **Defect:** while a start is unresolved, Home shows only the way to check it, and neither Continue nor My stories, although the person has [stories to go back to](../../../docs/product/experience/stories-home.md#home). The header still leads to the list. Decides: the tech lead, when. Waits: STW-P1, STW-54.
 - **Defect:** Home says Continue for an only story that is still being started or whose opening failed. The product calls the first [neither a draft nor a playable story](../../../docs/product/experience/stories-home.md#my-stories) and wants an [honest next action](../../../docs/product/experience/stories-home.md#home). Recommended: "See how it is going", and "Try the opening again" after a failure. Decides: the tech lead, when. Waits: STW-P1, STW-86.
 - **Defect:** My stories says nothing of a start whose outcome is not known, and can say "No stories yet" over it. The product counts such a start among those [being started](../../../docs/product/experience/stories-home.md#my-stories), and shows the empty state only when there is [verifiably none](../../../docs/product/experience/stories-home.md#states). Recommended: the notice of Home, above the list. Decides: the tech lead, when. Waits: STW-P2, STW-84.
-- **Defect:** every story is listed as "Untitled story", so a person with several cannot tell them apart. It is a defect of [Stories](../../domain/stories/REQUIREMENTS.md#defects-to-fix), which asks the owner where the name comes from. Waits: STW-P3, STW-6.
 - **Defect:** in a window of 320 by 256 pixels the middle row of the picker on New Story may be only about 70 pixels high, and a failure message may run over the footer. This was calculated, not seen. Decides: the tech lead, how. Waits: STW-P4 ([#368](https://github.com/DenisSkulovic/offscreen-rpg/issues/368)).
 - **Defect:** a text that is too long is refused without saying by how much or in what unit. The Story Prompt is counted in characters and the storyteller prompt in bytes, so Cyrillic counts double in the second. Decides: the tech lead, how. Waits: STW-P5, STW-11, STW-46 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
 

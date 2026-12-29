@@ -90,3 +90,21 @@ export function retryProblem(error: unknown): string {
     RETRY_REFUSALS[error.code] ?? 'The retry was refused. Nothing was started.'
   );
 }
+
+/**
+ * What became of a change of a story's name that was not answered as saved (STW-111); `now` is the
+ * name the story has, as the list reads it since.
+ */
+export function renameFailureText(error: Error, now: string): string {
+  if (isNameConflict(error)) {
+    return `The name was changed elsewhere. It is now “${now}”. Save again to replace it.`;
+  }
+  const code = error instanceof ApiError ? error.code : undefined;
+  return code === 'not_found' || code === 'invalid_request'
+    ? 'The name was not saved.'
+    : 'It is not known whether the name was saved.';
+}
+
+/** Whether the name was changed elsewhere since it was read. */
+export const isNameConflict = (error: Error | null): boolean =>
+  error instanceof ApiError && error.code === 'out_of_date';
