@@ -2,6 +2,10 @@ import type { StorySummary } from '@offscreen/story-play/schemas';
 
 type State = StorySummary['state'];
 
+/** Whether the Storyteller is writing it now, so that its state changes by itself. */
+export const isBeingWritten = (state: State) =>
+  state === 'being_set_up' || state === 'being_started';
+
 /** How a story stands, in the words of its page where the page has them (STW-120). */
 export const STATE_TEXT: Record<State, string> = {
   being_set_up: 'The setup is being written.',

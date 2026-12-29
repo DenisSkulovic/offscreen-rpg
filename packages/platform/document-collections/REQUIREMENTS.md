@@ -242,12 +242,22 @@ None: the package reads no setting; its database arrives with each call.
 
 ### Search
 
-- **DC-50** A content search ranks the documents live at an exact edition by their lexical relevance to the query, by score, then path, then document id, a page at a time ([working from the sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources)). (for DC-P8)
-- **DC-114** Each hit of a content search carries its score, the 1-based line of its best match where one is found, and an excerpt of at most 200 UTF-16 code units from the piece of text that matched best: that line, as far as it lies in the piece, or, where none is found, the first line with words. (for DC-P8)
+- **DC-50** A content search returns the documents live at an exact edition that hold at least one word of the query: those that hold more of its different words first, wherever in the document they stand, then by the lexical relevance of their best piece, then path, then document id, a page at a time ([working from the sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources)). (for DC-P8)
+- **DC-172** A word, in a query or a text, is a run of letters and digits without regard to letter case, and runs joined by `.`, `/` or `@` with no space are one word. (for DC-P8)
+- **DC-174** A word of a query of 3 characters or more finds every word that begins with it, and a shorter one only itself.
+  Without the limit, one letter would find nearly every text at the cost of reading all of them. (for DC-P8, DC-P10)
+- **DC-177** A one-letter ending after an apostrophe, as the `s` of `Mira's`, is not a word of a query.
+  Without it, a name with an ending would also find every text that holds such an ending. (for DC-P8)
+- **DC-178** A word of digits only is also found where a hyphen stands directly before it, as `03` in `2024-03-05`. (for DC-P8)
+- **DC-175** No character of a query is read as an operator. (for DC-P8, DC-P10)
+- **DC-173** No word is reduced to a stem, so a form that differs before the end of the query's word, as `мечей` from `меча`, is not found. (inspection)
+  Without saying so, a word that was not found could be taken for one that is not there. (for DC-P8)
+- **DC-176** In a language written without spaces between words, as Chinese, Japanese or Thai, a whole run of letters is one word, of which only the start is found. (inspection) (for DC-P8)
+- **DC-114** Each hit of a content search carries its score and an excerpt of at most 200 UTF-16 code units: the first line of its best piece that holds the most words of the query, with its 1-based number, or else the first line with words, without one. (for DC-P8)
 - **DC-51** A metadata search returns the documents live at an exact edition whose path, title or a label contains the query in the same letter case, in path then document-id order. (for DC-P8)
 - **DC-52** A search answers for every retained edition with the same kind of result, whether or not its text is indexed.
   Without it, an old state would seem not to hold the words. (for DC-P8)
-- **DC-53** If a query is empty, too long, contains NUL or has no positive term, the search returns `invalid_query`. (for DC-P10, DC-P12)
+- **DC-53** If a query is empty, too long, contains NUL or holds no word, or a content query holds more different words than DC-88 allows, the search returns `invalid_query`. (for DC-P10, DC-P12)
 - **DC-115** A search continuation is bound to the edition, mode and query; an unreadable or foreign one returns `invalid_cursor`.
   Without it, a page could leave out hits and nobody would know. (for DC-P8)
 - **DC-59** `rankWorkingBodies` scores a consumer's own texts as a content search does, and returns each score, best line and excerpt, so that both merge into one order. (no reason found)
@@ -416,7 +426,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 - **DC-151** **Limit:** a page of the catalogue, of documents, of history, of changes or of search hits holds at most `MAX_PAGE` items. (for DC-P10)
 - **DC-155** A page limit is rounded down and is at least 1; a page without one holds 50 collections of the catalogue, and `MAX_PAGE` items of anything else. (no reason found)
 - **DC-156** **Limit:** one read of metadata names at most 5,000 documents. (for DC-P10)
-- **DC-88** **Limit:** a search query and a grep pattern have at most 1,000 UTF-16 units and a title filter 200. (for DC-P10)
+- **DC-88** **Limit:** a search query and a grep pattern have at most 1,000 UTF-16 units, a title filter 200, and a content query at most 32 different words. (for DC-P10)
 - **DC-89** **Limit:** one ranked search ends within its time budget and ranks at most `MAX_WORKING_BODIES` and `MAX_WORKING_TOTAL_BYTES` of unindexed or working text. (for DC-P10)
 - **DC-90** **Limit:** one grep examines at most `MAX_SCAN_BYTES` of bodies and ends by the caller's deadline. (for DC-P10)
 - **DC-93** **Limit:** a copy holds at most `MAX_COPY_DOCUMENTS` documents; copying a larger edition returns `too_large`. (not built) (for DC-P10)
@@ -439,8 +449,8 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 ## Best effort
 
-- **DC-91** The order of a content search is the same each time, but no degree of relevance is promised: a phrase that crosses two ranked pieces of a text may not rank, while grep still finds it. (inspection)
-  Without it, a phrase that was not found could be taken for one that is not there. (for DC-P8)
+- **DC-91** The order of a content search is the same each time, but no degree of relevance is promised: every word counts alike, however common, and neither the order of words nor their nearness is weighed. (inspection)
+  Without it, the first hits could be taken for the only ones that matter. (for DC-P8)
 
 ## Concerns
 
@@ -484,7 +494,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 Who may ask for an erasure, and how the request is checked, is open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#not-required). Until that is decided, nobody may invoke one.
 
-- **Needs clarification:** which scope and design of this package are justified? It is large, only tests make, fill or share an ordinary collection, and the Storyteller's search misses documents (#241). The owner decided on two packages (#243), that nothing of ordinary collections is removed for being unused before a product page exists (#242), and that numbered editions and all-or-nothing saving with a conflict check are worth keeping. Decides: the owner, on a capability map from the tech lead. Waits: DC-P1 ([#193](https://github.com/DenisSkulovic/offscreen-rpg/issues/193)).
+- **Needs clarification:** which scope and design of this package are justified? It is large, only tests make, fill or share an ordinary collection. The owner decided on two packages (#243), that nothing of ordinary collections is removed for being unused before a product page exists (#242), and that numbered editions and all-or-nothing saving with a conflict check are worth keeping. Decides: the owner, on a capability map from the tech lead. Waits: DC-P1 ([#193](https://github.com/DenisSkulovic/offscreen-rpg/issues/193)).
 - **Needs clarification:** which retrieval interfaces are justified? The owner decided to replace grep by an exact-word search without patterns, offered to the Storyteller as a tool, that says when it stopped early and can later serve passages (#268), before the split (#243), and to remove `mountEdition`, `rankWorkingBodies` as an offered method and `readVersionMetadata`; none of this is built. Open is the search by path, title or label (`mode: 'metadata'`), which has no caller; recommended: remove it. Decides: the owner. Waits: DC-44, DC-54, DC-59, DC-60, DC-62, DC-137 ([#194](https://github.com/DenisSkulovic/offscreen-rpg/issues/194)).
 - **Needs clarification:** which editing and lifecycle features of collections does the product need? Ordinary writes have no product route, the Library uses no labels and only one media type, and nothing reads the date of `collection_document`, a table that serves only a foreign key. The product page of #242 decides what people may do, and nothing goes before that only because it is unused. Decides: the owner. Waits: DC-1, DC-13, DC-23, DC-48, DC-63, DC-104, DC-128 ([#196](https://github.com/DenisSkulovic/offscreen-rpg/issues/196)).
 
@@ -494,4 +504,4 @@ Who may ask for an erasure, and how the request is checked, is open [for the who
 - **Needs clarification:** how many documents may a collection hold before an edit meets the [transaction limit](../../foundation/db/REQUIREMENTS.md) of 60 s (DB-76)? A batch of 256 documents and 8 MiB took 3.0 s in an empty collection and 6.2 s in one that held 1,024, measured once on PostgreSQL 18 on a shared developer machine. By extrapolation the limit is met near 30,000 documents, and a statement limit may be met earlier. Past that point every such edit fails and changes nothing. Adopting an old edition with up to 64 MiB not yet indexed is estimated at 24 s here, and on a slower machine it could always be too long. Decides: the tech lead, with the limit of the defect on unbounded work. Waits: DC-P10.
 - **Needs clarification:** what goes wrong without these three? One stored text for two identical documents saves space. A page limit is rounded instead of refused, with 50 or 100 as the usual page. Indexing at adoption makes later searches faster, and without it they still find the same. Nobody was found who relies on any of them. Decides: the tech lead. Waits: DC-121, DC-142, DC-155.
 - **Needs clarification:** how fast are a search, an edit and an adoption, and how long does an adoption hold up everybody else who uses that collection? Nothing was measured, and taking in a large collection indexes up to 64 MiB of it while the others wait. Decides: the tech lead, with a measurement at the [design load](../../../docs/system/performance-and-capacity.md#design-load). Waits: an objective under Bounds.
-- **Needs clarification:** are search and indexing proportionate to the workload, once it is known what a search must find (#241)? The trigram index serves only grep, the text of each current document is kept twice beside two indexes, and nothing was measured. Rows marked `on-demand` are acted on by nothing, yet they stop a later adoption from indexing that edition even when it would fit. Decides: the tech lead. Waits: DC-P10, DC-50, DC-59, DC-89, DC-91, DC-114, DC-121 ([#195](https://github.com/DenisSkulovic/offscreen-rpg/issues/195)).
+- **Needs clarification:** are search and indexing proportionate to the workload, for what a search finds (DC-50, DC-172)? The trigram index serves only grep, the text of each current document is kept twice beside two indexes, and nothing was measured. Rows marked `on-demand` are acted on by nothing, yet they stop a later adoption from indexing that edition even when it would fit. Decides: the tech lead. Waits: DC-P10, DC-50, DC-59, DC-89, DC-91, DC-114, DC-121 ([#195](https://github.com/DenisSkulovic/offscreen-rpg/issues/195)).

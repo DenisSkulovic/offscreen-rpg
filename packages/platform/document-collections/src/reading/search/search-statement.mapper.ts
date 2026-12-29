@@ -1,8 +1,8 @@
-import { and, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import { likeContains } from '../../operations/like-pattern.rules.js';
 import { liveAt } from '../../versions/edition-scope.mapper.js';
 import type { EditionRef } from '../../versions/edition.types.js';
+import { listQueryTerms } from './query.rules.js';
 import type { CursorKey, WorkingChunkRow } from './search.types.js';
 
 /** What a keyset page of hits takes: the position and how many rows to fetch. */
@@ -23,11 +23,7 @@ export function buildContentStatement(
 ): SQL {
   return sql`
     WITH
-      search_query AS (
-        SELECT
-          websearch_to_tsquery('simple', ${query}) AS terms
-      ),
-      best_chunk AS (${selectBestChunks(ref)}),
+      ${rankLiveDocuments(ref, query)},
       page AS (
         SELECT
           *
@@ -49,11 +45,14 @@ export function buildContentStatement(
       page.score::text AS score,
       substr(
         collection_search_text.text,
-        page.start_cp + 1,
-        page.end_cp - page.start_cp
+        collection_search_chunk.start_cp + 1,
+        collection_search_chunk.end_cp - collection_search_chunk.start_cp
       ) AS chunk_text,
       regexp_count (
-        left(collection_search_text.text, page.start_cp),
+        left(
+          collection_search_text.text,
+          collection_search_chunk.start_cp
+        ),
         chr(10)
       ) AS lines_before,
       encode(
@@ -62,6 +61,9 @@ export function buildContentStatement(
       ) = stored_text.digest AS verified
     FROM
       page
+      INNER JOIN collection_search_chunk ON collection_search_chunk.collection_id = ${ref.collectionId}::uuid
+      AND collection_search_chunk.text_id = page.body_text_id
+      AND collection_search_chunk.chunk_ordinal = page.ord
       INNER JOIN collection_search_text ON collection_search_text.collection_id = ${ref.collectionId}::uuid
       AND collection_search_text.text_id = page.body_text_id
       INNER JOIN stored_text ON stored_text.scope_id = ${ref.collectionId}::uuid
@@ -100,29 +102,6 @@ export function buildOnDemandSelection(ref: EditionRef, fetch: number): SQL {
   `;
 }
 
-/** The live versions whose path, title or a label contains the query, in the same letter case. */
-export function buildMetadataStatement(
-  ref: EditionRef,
-  query: string,
-  { after, fetch }: HitPage,
-): SQL {
-  return sql`
-    SELECT
-      collection_document_version.document_id,
-      collection_document_version.version_id,
-      collection_document_version.path
-    FROM
-      collection_document_version
-    WHERE
-      ${allOf([liveAt(ref), namesQuery(query), followsPath(after)])}
-    ORDER BY
-      collection_document_version.path COLLATE "C",
-      collection_document_version.document_id
-    LIMIT
-      ${fetch}
-  `;
-}
-
 /** The ranking of an indexed search over chunks that are not in the index. */
 export function buildWorkingStatement(
   rows: readonly WorkingChunkRow[],
@@ -130,45 +109,90 @@ export function buildWorkingStatement(
 ): SQL {
   return sql`
     WITH
-      search_query AS (
-        SELECT
-          websearch_to_tsquery('simple', ${query}) AS terms
-      ),
-      ranked_chunk AS (
+      ${selectQueryWords(query)},
+      working_chunk AS (
         SELECT
           working.id,
           working.ord,
-          to_tsvector('simple', working.chunk) AS words
+          to_tsvector('simple', working.chunk) AS tsv
         FROM
           jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS working (id text, ord int, chunk text)
-      )
-    SELECT DISTINCT
-      ON (ranked_chunk.id) ranked_chunk.id,
-      ts_rank(ranked_chunk.words, search_query.terms)::text AS score,
-      ranked_chunk.ord AS best_chunk
+      ),
+      matched_chunk AS (
+        SELECT
+          working_chunk.id,
+          working_chunk.ord,
+          working_chunk.tsv
+        FROM
+          working_chunk
+          CROSS JOIN search_query
+        WHERE
+          working_chunk.tsv @@ search_query.terms
+      ),
+      ${rankMatchedChunks()}
+    SELECT
+      ranked.id,
+      ranked.score::text AS score,
+      ranked.ord AS best_chunk
     FROM
-      ranked_chunk
-      CROSS JOIN search_query
-    WHERE
-      ranked_chunk.words @@ search_query.terms
+      ranked
     ORDER BY
-      ranked_chunk.id,
-      ts_rank(ranked_chunk.words, search_query.terms) DESC,
-      ranked_chunk.ord
+      ranked.id
   `;
 }
 
-/** The chunk that ranks best of each live document, from the statement's `search_query`. */
+/** The CTEs `search_query`, any of the words, and `query_word`, each of them by itself. */
+function selectQueryWords(query: string): SQL {
+  const terms = listQueryTerms(query);
+  return sql`
+    search_query AS (
+      SELECT
+        to_tsquery('simple', ${terms.join(' | ')}) AS terms
+    ),
+    query_word AS (
+      SELECT
+        to_tsquery('simple', word.term) AS term,
+        word.ordinal
+      FROM
+        unnest(${sql.param(terms)}::text[]) WITH ORDINALITY AS word (term, ordinal)
+    )
+  `;
+}
+
+/** The CTEs that end in `best_chunk`, the ranked documents of the edition. */
+function rankLiveDocuments(ref: EditionRef, query: string): SQL {
+  return sql`
+    ${selectQueryWords(query)},
+    matched_chunk AS (${selectMatchedChunks(ref)}),
+    ${rankMatchedChunks()},
+    best_chunk AS (${selectBestChunks(ref)})
+  `;
+}
+
+/** Each ranked document beside its version at the edition. */
 function selectBestChunks(ref: EditionRef): SQL {
   return sql`
-    SELECT DISTINCT
-      ON (collection_document_version.document_id) collection_document_version.document_id,
+    SELECT
+      collection_document_version.document_id,
       collection_document_version.version_id,
       collection_document_version.path,
       collection_document_version.body_text_id,
-      collection_search_chunk.start_cp,
-      collection_search_chunk.end_cp,
-      ts_rank(collection_search_chunk.tsv, search_query.terms) AS score
+      ranked.ord,
+      ranked.score
+    FROM
+      ranked
+      INNER JOIN collection_document_version ON collection_document_version.document_id = ranked.id
+      AND ${liveAt(ref)}
+  `;
+}
+
+/** The chunks of the live documents that hold any of the words. */
+function selectMatchedChunks(ref: EditionRef): SQL {
+  return sql`
+    SELECT
+      collection_document_version.document_id AS id,
+      collection_search_chunk.chunk_ordinal AS ord,
+      collection_search_chunk.tsv
     FROM
       collection_document_version
       INNER JOIN collection_search_chunk ON collection_search_chunk.collection_id = collection_document_version.collection_id
@@ -177,15 +201,72 @@ function selectBestChunks(ref: EditionRef): SQL {
     WHERE
       ${liveAt(ref)}
       AND collection_search_chunk.tsv @@ search_query.terms
-    ORDER BY
-      collection_document_version.document_id,
-      score DESC,
-      collection_search_chunk.chunk_ordinal
   `;
 }
 
-function allOf(conditions: readonly (SQL | undefined)[]): SQL {
-  return and(...conditions) ?? sql`true`;
+/**
+ * The CTEs that end in `ranked`: each document of `matched_chunk` with its best chunk and its
+ * score. The whole part of the score is how many words the document holds in any of its chunks,
+ * the rest, below one, the rank of its best chunk (DC-50). One pass over the words found, and no
+ * join of one CTE to another, whose sizes PostgreSQL cannot tell.
+ */
+function rankMatchedChunks(): SQL {
+  return sql`
+    -- Materialized, so that the sort for the count carries these four values and no vector.
+    word_found AS MATERIALIZED (
+      SELECT
+        matched_chunk.id,
+        matched_chunk.ord,
+        query_word.ordinal,
+        ts_rank(matched_chunk.tsv, search_query.terms, 32) AS rank
+      FROM
+        matched_chunk
+        INNER JOIN query_word ON matched_chunk.tsv @@ query_word.term
+        CROSS JOIN search_query
+    ),
+    word_hit AS (
+      SELECT
+        id,
+        ord,
+        ordinal,
+        rank,
+        count(*) OVER (
+          PARTITION BY
+            id,
+            ord
+        ) AS chunk_words
+      FROM
+        word_found
+    ),
+    ranked AS (
+      SELECT
+        id,
+        (
+          array_agg(
+            ord
+            ORDER BY
+              chunk_words DESC,
+              rank DESC,
+              ord
+          )
+        ) [1] AS ord,
+        (
+          count(DISTINCT ordinal) + (
+            array_agg(
+              rank
+              ORDER BY
+                chunk_words DESC,
+                rank DESC,
+                ord
+            )
+          ) [1]
+        )::float4 AS score
+      FROM
+        word_hit
+      GROUP BY
+        id
+    )
+  `;
 }
 
 /** A ranked hit after the last one of the page before; the first page has none. */
@@ -193,15 +274,4 @@ function followsRankedHit(after: CursorKey | undefined): SQL {
   return after?.score === undefined
     ? sql`true`
     : sql`(best_chunk.score < ${after.score}::float4 OR (best_chunk.score = ${after.score}::float4 AND (best_chunk.path COLLATE "C", best_chunk.document_id) > (${after.path} COLLATE "C", ${after.documentId}::uuid)))`;
-}
-
-function followsPath(after: CursorKey | undefined): SQL | undefined {
-  return after === undefined
-    ? undefined
-    : sql`(collection_document_version.path COLLATE "C", collection_document_version.document_id) > (${after.path} COLLATE "C", ${after.documentId}::uuid)`;
-}
-
-function namesQuery(query: string): SQL {
-  const pattern = likeContains(query);
-  return sql`(collection_document_version.path LIKE ${pattern} ESCAPE '\\' OR collection_document_version.title LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM unnest(collection_document_version.labels) AS label WHERE label LIKE ${pattern} ESCAPE '\\'))`;
 }

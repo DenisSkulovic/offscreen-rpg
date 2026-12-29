@@ -1,4 +1,3 @@
-import { extractLines } from '../../lines/lines.rules.js';
 import type {
   InvalidQuery,
   RankedWorkingBody,
@@ -8,29 +7,29 @@ import type {
 export const MAX_QUERY_LENGTH = 1000;
 const EXCERPT_UNITS = 200;
 
+const MAX_QUERY_WORDS = 32;
+/** A shorter word is compared whole: as a prefix it would match nearly every text (DC-172). */
+const PREFIX_FROM = 3;
+/** DC-172: a run of letters and digits, joined runs included, as PostgreSQL keeps them together. */
+const WORD =
+  /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[./@][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
+
+/** DC-177: the `s` of `Mira's` or the `t` of `don't`, which would match every such ending. */
+const APOSTROPHE_TAIL =
+  /(?<=[\p{L}\p{M}\p{N}])['’]\p{L}(?![\p{L}\p{M}\p{N}])/gu;
+const DIGITS = /^\p{N}+$/u;
+
+/** The different words of a query, in their order, without regard to letter case (DC-172). */
+export function listQueryWords(query: string): string[] {
+  return [...new Set(words(query.replaceAll(APOSTROPHE_TAIL, ' ')))];
+}
+
 /**
- * Positive terms of a `websearch_to_tsquery` string, in order, for line localization
- * only (PostgreSQL alone interprets the query). A term preceded by `-` at a token start
- * is negated and ignored, `or` is an operator, text inside double quotes counts as
- * positive words (a quoted phrase negated by a leading `-` is ignored whole). An
- * unbalanced quote runs to the end.
+ * Each word of a query as a `tsquery` term. A word holds letters, digits and the joiners alone,
+ * so no character of a query can be read as an operator.
  */
-export function positiveTerms(query: string): string[] {
-  const terms: string[] = [];
-  let index = 0;
-  while (index < query.length) {
-    if (/\s/u.test(query.charAt(index))) {
-      index += 1;
-      continue;
-    }
-    const negated = query[index] === '-';
-    const token = readToken(query, negated ? index + 1 : index);
-    if (!negated) {
-      terms.push(...token.terms);
-    }
-    index = token.end;
-  }
-  return terms;
+export function listQueryTerms(query: string): string[] {
+  return listQueryWords(query).map(toTerm);
 }
 
 /** Validates a content/metadata query before any SQL. */
@@ -47,60 +46,64 @@ export function validateQuery(
   if (query.includes('\0') || !query.isWellFormed()) {
     return { kind: 'invalid_query', reason: 'nul' };
   }
-  if (mode === 'content' && positiveTerms(query).length === 0) {
-    return { kind: 'invalid_query', reason: 'no_positive_terms' };
-  }
-  return undefined;
+  return mode === 'content' ? refuseWords(listQueryWords(query)) : undefined;
 }
 
 /**
- * Where the first positive term is inside the best chunk: its document-relative line, and that
- * line as the excerpt. Without one there is no line, and the excerpt is the chunk's first line
- * with words.
+ * The first line of the best chunk that holds the most words of the query: its document-relative
+ * number, and that line as the excerpt. Where no line holds one there is no number, and the
+ * excerpt is the chunk's first line with words.
  */
 export function localizeMatch(
   query: string,
   chunkText: string | null,
   linesBefore: number,
 ): Pick<RankedWorkingBody, 'line' | 'excerpt'> {
-  const chunk = chunkText ?? '';
-  const [term] = positiveTerms(query);
-  const found =
-    term === undefined
-      ? undefined
-      : extractLines(chunk, new RegExp(escapeRegExp(term), 'i'), {
-          maxCountPerFile: 1,
-        }).matches[0];
-  const shown =
-    found?.text ?? chunk.split('\n').find((line) => line.trim() !== '') ?? '';
+  const lines = (chunkText ?? '').split('\n');
+  const asked = listQueryWords(query);
+  const held = lines.map((line) => countHeld(asked, words(line)));
+  const most = Math.max(0, ...held);
+  const found = most === 0 ? -1 : held.indexOf(most);
+  const shown = lines[found] ?? lines.find((line) => line.trim() !== '') ?? '';
   return {
-    line: found === undefined ? null : linesBefore + found.line,
+    line: found === -1 ? null : linesBefore + found + 1,
     excerpt: shown.slice(0, EXCERPT_UNITS),
   };
 }
 
-/** The end of the token or quoted phrase at `index`, and the words it contributes. */
-function readToken(
-  query: string,
-  index: number,
-): { readonly end: number; readonly terms: readonly string[] } {
-  if (query[index] === '"') {
-    const close = query.indexOf('"', index + 1);
-    const end = close === -1 ? query.length : close;
-    return { end: end + 1, terms: words(query.slice(index + 1, end)) };
+function refuseWords(asked: readonly string[]): InvalidQuery | undefined {
+  if (asked.length === 0) {
+    return { kind: 'invalid_query', reason: 'no_words' };
   }
-  let end = index;
-  while (end < query.length && !/\s/u.test(query.charAt(end))) {
-    end += 1;
-  }
-  const token = query.slice(index, end);
-  return { end, terms: token.toLowerCase() === 'or' ? [] : words(token) };
+  return asked.length > MAX_QUERY_WORDS
+    ? { kind: 'invalid_query', reason: 'too_many_words' }
+    : undefined;
+}
+
+/** How many of the words asked for a line holds, whole or as the beginning of a longer one. */
+function countHeld(asked: readonly string[], line: readonly string[]): number {
+  return asked.filter((word) =>
+    line.some((found) =>
+      isPrefix(word) ? found.startsWith(word) : found === word,
+    ),
+  ).length;
+}
+
+/**
+ * One word as one term. PostgreSQL keeps a number after a hyphen with the hyphen, as `-03` of
+ * `2024-03-05`, so a word of digits asks for that too (DC-178). A line's words need no such care:
+ * `WORD` leaves the hyphen out.
+ */
+function toTerm(word: string): string {
+  const mark = isPrefix(word) ? ':*' : '';
+  const term = `'${word}'${mark}`;
+  return DIGITS.test(word) ? `${term} | '-${word}'${mark}` : term;
+}
+
+function isPrefix(word: string): boolean {
+  return Array.from(word).length >= PREFIX_FROM;
 }
 
 function words(text: string): string[] {
-  return text.match(/[\p{L}\p{N}_]+/gu) ?? [];
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.toLowerCase().match(WORD) ?? [];
 }

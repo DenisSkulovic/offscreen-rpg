@@ -1,31 +1,61 @@
 import { expect, test } from 'vitest';
-import { localizeMatch, positiveTerms, validateQuery } from './query.rules.js';
+import {
+  listQueryTerms,
+  listQueryWords,
+  localizeMatch,
+  validateQuery,
+} from './query.rules.js';
 
 test.each([
-  { query: 'dragon castle', terms: ['dragon', 'castle'] },
-  { query: 'dragon -castle', terms: ['dragon'] },
-  { query: '-castle dragon', terms: ['dragon'] },
-  { query: 'dragon or castle', terms: ['dragon', 'castle'] },
-  { query: '"red dragon" hoard', terms: ['red', 'dragon', 'hoard'] },
-  { query: '-"red dragon" hoard', terms: ['hoard'] },
-  { query: '"open ended', terms: ['open', 'ended'] },
-  { query: 'well-known', terms: ['well', 'known'] },
-  { query: 'OR', terms: [] },
-])('DC-50 the query $query asks for $terms', ({ query, terms }) => {
-  expect(positiveTerms(query)).toStrictEqual(terms);
+  { query: 'Dragon castle', words: ['dragon', 'castle'] },
+  { query: 'dragon DRAGON dragon', words: ['dragon'] },
+  {
+    query: '"red dragon" -castle or',
+    words: ['red', 'dragon', 'castle', 'or'],
+  },
+  { query: "a&!b|(c):*<->d'ee", words: ['a', 'b', 'c', 'd', 'ee'] },
+  { query: 'well-known x_y', words: ['well', 'known', 'x', 'y'] },
+  { query: 'МЕЧ и щит', words: ['меч', 'и', 'щит'] },
+  { query: 'किताब', words: ['किताब'] },
+  {
+    query: 'pi 3.14. and/or a@b.io',
+    words: ['pi', '3.14', 'and/or', 'a@b.io'],
+  },
+  { query: '!!! ???', words: [] },
+])('DC-172 the query $query holds the words $words', ({ query, words }) => {
+  expect(listQueryWords(query)).toStrictEqual(words);
+});
+
+test.each([
+  { query: "Mira's sword", words: ['mira', 'sword'] },
+  { query: 'Mira’s don’t', words: ['mira', 'don'] },
+  { query: "l'épée o'clock x y", words: ['l', 'épée', 'o', 'clock', 'x', 'y'] },
+  { query: "'s", words: ['s'] },
+])(
+  'DC-177 the query $query leaves out a one-letter ending after an apostrophe',
+  ({ query, words }) => {
+    expect(listQueryWords(query)).toStrictEqual(words);
+  },
+);
+
+test('DC-178 a word of digits also asks for itself after a hyphen, as one word', () => {
+  expect(listQueryTerms('03 2024 v2 3.14')).toStrictEqual([
+    "'03' | '-03'",
+    "'2024':* | '-2024':*",
+    "'v2'",
+    "'3.14':*",
+  ]);
 });
 
 test.each([
   { name: 'without text', query: '', reason: 'empty' },
   { name: 'of spaces', query: '   ', reason: 'empty' },
-  { name: 'that only excludes', query: '-a -b', reason: 'no_positive_terms' },
+  { name: 'of signs', query: '!!! ???', reason: 'no_words' },
   {
-    name: 'that excludes a phrase',
-    query: '-"red dragon"',
-    reason: 'no_positive_terms',
+    name: 'of 33 different words',
+    query: Array.from({ length: 33 }, (_, i) => `w${String(i)}`).join(' '),
+    reason: 'too_many_words',
   },
-  { name: 'of signs', query: '!!! ???', reason: 'no_positive_terms' },
-  { name: 'of an operator', query: 'or', reason: 'no_positive_terms' },
   { name: 'over 1,000 units', query: 'x'.repeat(1001), reason: 'too_long' },
   {
     name: 'over 1,000 units by an emoji',
@@ -51,7 +81,13 @@ test.each([
     query: `${'x'.repeat(998)}😀`,
     mode: 'content',
   },
-  { name: 'that only excludes', query: '-castle', mode: 'metadata' },
+  { name: 'of 33 times one word', query: 'w '.repeat(33), mode: 'content' },
+  {
+    name: 'of 33 different words',
+    query: Array.from({ length: 33 }, (_, i) => `w${String(i)}`).join(' '),
+    mode: 'metadata',
+  },
+  { name: 'of signs', query: '-', mode: 'metadata' },
 ] as const)(
   'DC-53 DC-88 a $mode query $name is accepted',
   ({ query, mode }) => {
@@ -61,7 +97,7 @@ test.each([
 
 test.each([
   {
-    name: 'a term in another case',
+    name: 'a word in another case',
     query: 'Dragon',
     chunk: 'one\ntwo dragon\nthree',
     before: 10,
@@ -69,31 +105,47 @@ test.each([
     excerpt: 'two dragon',
   },
   {
-    name: 'a term taken literally',
-    query: 'x_y',
-    chunk: 'xzy\nx_y',
+    name: 'a longer form of a word',
+    query: 'меч',
+    chunk: 'щит\nМечом и щитом',
     before: 0,
     line: 2,
-    excerpt: 'x_y',
+    excerpt: 'Мечом и щитом',
   },
   {
-    name: 'only an excluded term',
-    query: 'dragon -castle',
+    name: 'a short word inside a longer one first',
+    query: 'an',
+    chunk: 'anvil\nan ox',
+    before: 0,
+    line: 2,
+    excerpt: 'an ox',
+  },
+  {
+    name: 'the most of the words on a later line',
+    query: 'dragon castle',
+    chunk: 'dragon\ncastle of the dragon',
+    before: 0,
+    line: 2,
+    excerpt: 'castle of the dragon',
+  },
+  {
+    name: 'none of the words',
+    query: 'dragon',
     chunk: '\n \ncastle only',
     before: 0,
     line: null,
     excerpt: 'castle only',
   },
   {
-    name: 'nothing asked for',
-    query: '-dragon',
-    chunk: 'dragon',
+    name: 'a number after a hyphen',
+    query: '03',
+    chunk: 'chapter\non 2024-03-05',
     before: 0,
-    line: null,
-    excerpt: 'dragon',
+    line: 2,
+    excerpt: 'on 2024-03-05',
   },
   {
-    name: 'a term in a long line',
+    name: 'a word in a long line',
     query: 'dragon',
     chunk: `dragon${'x'.repeat(300)}`,
     before: 0,
@@ -109,7 +161,7 @@ test.each([
     excerpt: '',
   },
 ])(
-  'DC-50 DC-114 a chunk with $name gives line $line and its excerpt',
+  'DC-114 DC-174 a chunk with $name gives line $line and its excerpt',
   ({ query, chunk, before, line, excerpt }) => {
     expect(localizeMatch(query, chunk, before)).toStrictEqual({
       line,
