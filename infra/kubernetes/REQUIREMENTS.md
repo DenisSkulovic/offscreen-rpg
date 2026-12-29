@@ -216,10 +216,12 @@ None: an apply ends with every release ready, or names the one that is not.
 - **KUB-8:** switching `gatewayApi.provided` to true in a running environment removes the CRDs that the definition installed, and with them every route on that cluster. This was read, not tried. Decides: the tech lead, how they are kept.
 - Backups are off in every environment, although the system asks for a [continuous backup](../../docs/system/durability-and-recovery.md#required-behavior), and nothing refuses or warns. Target: an environment with its database in the cluster names a destination (PG-8), or says in its file that its data may be lost.
 - No runbook says how to replace a Secret. A running program keeps the value it started with, and an apply sees no difference, so the runbook restarts the programs that use it.
+- **Defect:** an apply takes the database and the certificate for ready as soon as their description exists. The migration can start before a slowly starting database answers and fail, and a release can end well without a certificate. Decides: the tech lead, how. Waits: KUB-P3, KUB-15 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).
+- **Defect:** a release does not record the revision of its definition. Going back puts the old images under the definition that is checked out then, so a changed setting that caused the trouble stays. Decides: the tech lead, how. Waits: KUB-P3 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).
 
 ### Questions for the owner
 
-No question about a person, money or the product was found.
+- **Needs clarification:** how do we keep the program that faces the internet from reading the others' secrets? Traefik, with the usual rights of its chart, may read every Secret of the cluster, though it needs only the certificate, and the chart offers no setting that limits this together with the Gateway API. No released environment exists. Choices: Traefik with rights of our own, limited to the namespaces it serves, or another gateway without such rights. To be settled before the first hosted run. Decides: the owner, on a design that compares both. Waits: KUB-P5 ([#327](https://github.com/DenisSkulovic/offscreen-rpg/issues/327)).
 
 ### For the tech lead to find out
 

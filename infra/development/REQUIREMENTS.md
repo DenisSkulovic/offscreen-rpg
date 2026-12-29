@@ -320,6 +320,9 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** only the setup of Phoenix compares its port with the one on which the Worker tells its health; that of the Grafana group, Redis, Temporal and object storage takes the same one without a word ([`optional-ports.ts`](config/optional-ports.ts)). Decides: the tech lead. Waits: DEV-P1, DEV-58.
 - **Defect:** `pnpm dev:data map` fetches its drawing program outside the lockfile. Its own version is exact, those of its many parts are not, against [third-party code](../../docs/system/security-boundaries.md#third-party-code). Decides: the tech lead, how. Waits: DEV-24.
 - **Defect:** `provision-live` reads the table of users itself: [authn](../../packages/platform/authn/REQUIREMENTS.md#open-questions), AN-36.
+- **Defect:** the launcher `scripts/dev-actions.sh` is some 900 lines of shell, a part of them JavaScript inside a text, which is hard to check and to change. Decides: the tech lead, as a change of its own after the older identity checks are gone ([#331](https://github.com/DenisSkulovic/offscreen-rpg/issues/331)).
+- **Defect:** the services for the integration and end-to-end tests (`scripts/test-services.sh`) run without a memory limit, and two of them keep their data in memory, so a test run can use up the computer's memory. Decides: the tech lead, at which amounts, from a measured full run. Waits: DEV-P4, DEV-4 ([#332](https://github.com/DenisSkulovic/offscreen-rpg/issues/332)).
+- **Defect:** `usage-database.ts` and `usage-operator.integration.ts` import the part of Usage that is reserved for Admin. No check reads this folder, so it passes unnoticed. Decides: the tech lead, another way in or a rule that allows it with a reason ([#318](https://github.com/DenisSkulovic/offscreen-rpg/issues/318)).
 
 ### Questions for the owner
 

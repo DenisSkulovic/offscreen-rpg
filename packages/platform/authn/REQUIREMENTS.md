@@ -383,7 +383,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** the local command `pnpm dev:play provision-live` reads the table of users itself instead of asking `findUserIdByEmail`. Decides: the tech lead. Waits: AN-36.
 - **Defect:** each sign-in looks through all stored sessions and all stored states to delete those that have expired, without an index and without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Decides: the tech lead, how. Waits: AN-P9, AN-51, AN-52.
 
-- **Defect:** a sign-in that fails because of GitHub or of our credentials there, such as a refused code or a profile that GitHub does not give, comes back to the sign-in page and leaves no line for an operator. Which failures are recorded is [issue 321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321). Decides: the tech lead, how. Waits: AN-P10.
+- **Defect:** a sign-in that fails because of GitHub or of our credentials there, such as a refused code or a profile that GitHub does not give, comes back to the sign-in page and leaves no line for an operator. Decides: the tech lead, which failures are recorded and how; the owner, whether a record may hold personal data ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)). Waits: AN-P10.
 
 - **Defect:** when the store fails after a sign-out has found its session, the log says nothing: the SDK reads and deletes the session itself and drops part of the reasons. Recommended: log the reason where the SDK still gives one. Decides: the tech lead, when. Waits: AN-108.
 

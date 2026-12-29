@@ -112,6 +112,10 @@ None: no work is started that could be lost.
 
 ## Open questions
 
+### Defects to fix
+
+- **Defect:** the package has a misleading name and a weak boundary. It holds no price, only Billing uses it, and all it does is about Stripe, while what a plan includes is needed without a payment too. Target, decided by the owner: a package of its own, called Plans, that says what each plan includes and knows nothing of Stripe; the setting for the price moves to [Billing](../billing/REQUIREMENTS.md). Decides: the tech lead, when. Waits: PRC-1, PRC-2, PRC-3, PRC-6, PRC-7 ([#294](https://github.com/DenisSkulovic/offscreen-rpg/issues/294)).
+
 ### For the tech lead to find out
 
 - **Needs clarification:** who makes sure that the price set at Stripe is a monthly one? Nothing compares it with the offer, so a yearly price would be sold as the [monthly membership](../../../docs/product/policies/membership-and-payments.md#the-offer). Only the [setup guide](../billing/README.md#sandbox-guide-stripe-cli) asks for a monthly one. Recommended: Billing, which is the one that calls Stripe, checks it. Decides: the tech lead. Waits: PRC-P1, PRC-1.
