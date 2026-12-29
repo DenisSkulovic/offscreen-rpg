@@ -67,7 +67,7 @@ Consumers: the coding agents of Claude Code, Cursor, Codex, GitHub Copilot and C
 
 Constrained by the [AGENTS.md open format](https://agents.md/).
 
-- **AH-1** Under headings of their own, `AGENTS.md` states test-driven development as the only way to build, reliance on runtime evidence when behavior is explained or claimed, the one structure of server-side logic with the services and files that each requirement set lists, and the construction rules, each linking its rule. (for AH-P1)
+- **AH-1** Under headings of their own, `AGENTS.md` states test-driven development as the only way to build, reliance on runtime evidence when behavior is explained or claimed, the one structure of server-side logic with the services and folders that each requirement set lists, and the construction rules, each linking its rule. (for AH-P1)
 - **AH-38** `AGENTS.md` states that the rules stand above patterns in existing code, and that a divergence is raised, never copied.
   Without it, an agent would take the nearest file as its model and spread an old fault. (for AH-P8)
 - **AH-42** `AGENTS.md` states the requirements law, the goal and who decides what. (inspection) (for AH-P1)
