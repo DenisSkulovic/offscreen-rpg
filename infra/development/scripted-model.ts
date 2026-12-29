@@ -22,7 +22,7 @@ type Messages = z.infer<typeof Request>['messages'];
 // Without a call log the count starts at this process's start time, so a restarted Worker writes anew.
 let calls = Math.floor(Date.now() / 1000);
 
-/** The two documents an opening writes; a continuation revises the first, which stays at hand. */
+/** The two documents a setup or an opening writes; a continuation revises the first, which stays at hand. */
 const AT_HAND = 'lorem-notes.md';
 const DOCUMENTS = [AT_HAND, 'ipsum-places.md'];
 
@@ -58,6 +58,12 @@ const write = (path: string, call: number) => ({
   },
 });
 
+/** A setup submits its documents alone. */
+const setup = () => ({
+  publish: DOCUMENTS.map((file) => ({ file, path: file })),
+  atHand: [AT_HAND],
+});
+
 const proposal = (call: number, opening: boolean) => ({
   title: opening ? 'Lorem ipsum' : `Dolor sit amet ${String(call)}`,
   passage: {
@@ -77,23 +83,32 @@ const proposal = (call: number, opening: boolean) => ({
 });
 
 /**
- * Whether the request is an opening: the task block after the premise, the only part of the first
+ * Which step the request is for: the task block after the premise, the only part of the first
  * message that is read.
  */
-function isOpening(messages: Messages): boolean {
+export function stepOf(
+  messages: Messages,
+): 'setup' | 'opening' | 'continuation' {
   const content = messages.find((message) => message.role === 'user')?.content;
   const text =
     typeof content === 'string' ? content : JSON.stringify(content ?? '');
-  return text.slice(text.lastIndexOf('</premise>')).includes('<opening-task>');
+  const task = text.slice(text.lastIndexOf('</premise>'));
+  if (task.includes('<setup-task>')) {
+    return 'setup';
+  }
+  return task.includes('<opening-task>') ? 'opening' : 'continuation';
 }
 
 /** What this reply calls: the workspace writes first, then `submit` once their results are back. */
 function toolCalls(messages: Messages, call: number) {
-  const opening = isOpening(messages);
+  const step = stepOf(messages);
+  const opening = step === 'opening';
   if (!messages.some((message) => message.role === 'tool')) {
-    return (opening ? DOCUMENTS : [AT_HAND]).map((path) => write(path, call));
+    const paths = step === 'continuation' ? [AT_HAND] : DOCUMENTS;
+    return paths.map((path) => write(path, call));
   }
-  return [{ name: 'submit', input: proposal(call, opening) }];
+  const input = step === 'setup' ? setup() : proposal(call, opening);
+  return [{ name: 'submit', input }];
 }
 
 /** Records the call and returns its number: its place in the call log when there is one. */

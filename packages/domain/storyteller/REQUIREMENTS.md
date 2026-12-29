@@ -99,7 +99,7 @@ The package reads no environment.
 ### What the Storyteller is told
 
 Constrained by [a profile and a story's direction](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction). Story Play decides what of a story goes in ([SP-53](../story-play/REQUIREMENTS.md)).
-A step is the Storyteller's work toward one passage or, once it is built, toward a setup, the direction is the Story Prompt, and the limits say how much the step may do.
+A step is the Storyteller's work toward one passage or toward a setup, the direction is the Story Prompt, and the limits say how much the step may do.
 
 - **STL-6** The `instructions` of a step are the fixed text and then the Storyteller's instructions; its first message is the direction, for a continuation the last passage and the chosen option, the task, the documents at hand with path and text, the names of the reference Libraries and the limits.
   Each is given word for word, and nothing else is. (for STL-P1)
@@ -123,6 +123,8 @@ A step is the Storyteller's work toward one passage or, once it is built, toward
   Without it, a reader would find the Storyteller's own labels in the story. (for STL-P2)
 - **STL-62** The fixed text says that the Storyteller decides which documents to keep and how to organize them, with facts, attributed accounts and possibilities apart.
   They are written in the workspace and published only with a submission, only new or changed ones, revised with their full new text; those for the next passage are named as a whole list. (for STL-P2)
+- **STL-99** For a setup, the fixed text names no tool that reads a passage and says nothing of a passage's text; it says that the documents submitted are all that the Library will hold, and that those at hand are for the first passage.
+  Without it, a setup would be told to submit a passage and be refused. (for STL-P2)
 
 ### Creating and copying
 

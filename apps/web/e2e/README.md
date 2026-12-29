@@ -11,7 +11,8 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Begin a story from one word, read it, continue it and find it again | [One-word story](../../../docs/product/scenarios/one-word-story.md) | `a one-word prompt begins a story that is read, continued and found again` |
 | Begin from a ready-made prompt | [Story creation](../../../docs/product/experience/story-creation.md) | `a story begins from a ready-made prompt` |
 | Choose who writes the story | [Story creation](../../../docs/product/experience/story-creation.md) | `a story begins with the chosen storyteller` |
-| Try again when the opening failed | [Story creation](../../../docs/product/experience/story-creation.md) | `an opening that failed is written when tried again` |
+| Try again when the setup failed | [Story creation](../../../docs/product/experience/story-creation.md) | `a setup that failed is written when tried again` |
+| Try again when the first passage failed | [Story creation](../../../docs/product/experience/story-creation.md) | `a first passage that failed is written when tried again, after the one setup` |
 | Lose the connection while starting, and still have one story | [Story creation](../../../docs/product/experience/story-creation.md) | `a start whose answer is lost begins one story` |
 | Leave an unfinished Story Prompt, and be asked first | [Story creation](../../../docs/product/experience/story-creation.md) | `a link away from an unfinished prompt asks first` |
 | Continue the story by an option | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a chosen option is answered with the next passage` |

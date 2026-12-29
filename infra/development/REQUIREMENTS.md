@@ -217,14 +217,15 @@ These commands use the login that may change the structure, which on a developer
 
 ### The scripted writer
 
-- **DEV-16** The scripted writer reads only the structure of a request: opening or continuation, whether tool results are present, and the tools offered.
+- **DEV-16** The scripted writer reads only the structure of a request: setup, opening or continuation, whether tool results are present, and the tools offered.
   The prompts and every other text change nothing.
   It refuses a request that offers tools but not `submit`. (for DEV-P8)
 - **DEV-47** Its texts vary by a count of its calls and never at random.
   Where a call log is configured, the count is the log's; otherwise it starts at the second in which the process started.
   Without it, a restarted Worker would write the text of the earlier one again. (for DEV-P8)
-- **DEV-17** At an opening it writes two short documents, then submits a titled passage of several lorem ipsum paragraphs in Markdown, two to five options and both documents, one of them for the Storyteller to have at hand in every step.
-  At a continuation it revises one of them, then submits another passage with options and that document. (for DEV-P8)
+- **DEV-17** A setup gets two short documents, one of them at hand, and no passage.
+  An opening gets such documents and a titled passage of lorem ipsum paragraphs in Markdown with two to five options.
+  A continuation revises one document and gets another passage with options. (for DEV-P8)
 - **DEV-67** A request without tools, as a picture's description is asked for ([SP-350](../../packages/domain/story-play/REQUIREMENTS.md#illustrations)), is answered with a line of lorem ipsum.
   Without it, no picture of a scripted story could be tried. (for DEV-P8)
 - **DEV-48** Its reply states token counts and a cost; with `OFFSCREEN_E2E_MODEL_NO_COST` set, it states the counts and no cost, as a supplier may.

@@ -2,13 +2,18 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
+import { storyAttemptWorkflowId } from '../../../src/worker/index.js';
 import { granted } from '../../fixtures/admit.js';
 import {
   provisionDurable,
   startTemporal,
   type TemporalHost,
 } from '../../fixtures/durable-harness.js';
-import { submitting, type DurableHarness } from '../../fixtures/harness.js';
+import {
+  settingUp,
+  submitting,
+  type DurableHarness,
+} from '../../fixtures/harness.js';
 
 let temporal: TemporalHost;
 let h: DurableHarness;
@@ -22,14 +27,31 @@ afterAll(async () => {
 });
 
 describe('the durable journey', () => {
-  it('SP-50 SP-120 SP-121 prompt start, passage 1, choose, passage 2, choose, passage 3, scripted, through the real workflows', async () => {
+  it('SP-50 SP-120 SP-121 prompt start, setup, passage 1, choose, passage 2, choose, passage 3, scripted, through the real workflows', async () => {
     const owner = await h.participant();
     const { storyId } = granted(
       await h.play.start(owner, {
         clientKey: randomUUID(),
         mode: 'scripted',
-        maximum: h.policy.opening.scripted.cap,
+        maximum: h.policy.setup.scripted.cap,
         prompt: 'A lamp that burns without oil.',
+      }),
+    );
+    const setupId = h.started.at(-1);
+    assert.ok(setupId !== undefined);
+    await h.execute(
+      setupId,
+      h.storyteller(settingUp({ 'notes.md': 'The oil is gone.' })),
+    );
+    // A setup publishes no passage to wait for: its execution ends.
+    await temporal.env.client.workflow
+      .getHandle(storyAttemptWorkflowId(setupId))
+      .result();
+    granted(
+      await h.play.beginStory(owner, {
+        storyId,
+        setup: 1,
+        maximum: h.policy.opening.scripted.cap,
       }),
     );
 

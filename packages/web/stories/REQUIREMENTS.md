@@ -232,7 +232,7 @@ Constrained by [starting](../../../docs/product/experience/story-creation.md#sta
 - **STW-22** The status screen shows a start as being written, with the Storyteller's activity, as failed or as ready, and offers only the actions that the server offers ([SP-18, SP-89](../../domain/story-play/REQUIREMENTS.md#reading-a-story)).
   A ready start shows an explicit Open for the first passage; opening is navigation. (for STW-P1, STW-P7)
 - **STW-98** The status screen follows the setup of a start: being written or failed, all that this section says of the opening holds for it.
-  A ready one is said to wait for the participant, and leads to the story's page. (not built)
+  A ready one is said to wait for the participant, and leads to the story's page.
   Without it, a finished setup would look like a start that hangs. (for STW-P1, STW-P7)
 - **STW-24** A failed start says so and offers the retry of its opening step, which continues from the preparation already made ([SP-40, SP-43](../../domain/story-play/REQUIREMENTS.md#retrying-a-step)).
   The retry is never sent again by itself, and a press while one is on its way sends nothing; after an unknown answer the participant may retry, which starts it only once ([SP-41](../../domain/story-play/REQUIREMENTS.md#retrying-a-step)). (for STW-P6, STW-P7)

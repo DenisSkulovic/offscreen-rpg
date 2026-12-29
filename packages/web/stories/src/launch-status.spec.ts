@@ -41,6 +41,31 @@ describe('what the status screen says', () => {
     },
   );
 
+  it('STW-98 STW-85 follows the setup of a start: its activity, its failure and that a ready one waits', () => {
+    expect(toAnnouncement({ ...writing, state: 'being_set_up' }, false)).toBe(
+      'Your story is being set up. The Storyteller is drafting.',
+    );
+    expect(
+      toAnnouncement(
+        {
+          state: 'setup_failed',
+          storyId: 's',
+          step: {
+            state: 'failed',
+            reason: 'deadline',
+            retry: { attemptId: 'a', maximum: '1' },
+          },
+        },
+        false,
+      ),
+    ).toBe(
+      'The setup of your story failed. The Storyteller ran out of time. Retry the setup to go on.',
+    );
+    expect(toAnnouncement({ state: 'set_up', storyId: 's' }, false)).toBe(
+      'Your story is set up. It waits for you to ask for the first passage.',
+    );
+  });
+
   it('STW-20 STW-30 before any answer says only that it is checking', () => {
     expect(toAnnouncement(undefined, true)).toBe(
       'Checking whether your story started.',

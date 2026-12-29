@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { DurableHarness, Participant } from './harness.js';
 import { isRefusal, type Result } from './target.js';
+import { startWithOpening } from './start-opening.js';
 
 export function granted<T>(result: Result<T>): T {
   if (isRefusal(result)) {
@@ -13,7 +14,7 @@ export function granted<T>(result: Result<T>): T {
 
 export async function admit(h: DurableHarness, owner: Participant) {
   const started = granted(
-    await h.play.start(owner, {
+    await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,

@@ -153,7 +153,10 @@ function startPollDelay(query: {
     if (!isPassingFailure(error)) {
       return false;
     }
-  } else if (data?.state !== 'being_started') {
+  } else if (
+    data?.state !== 'being_started' &&
+    data?.state !== 'being_set_up'
+  ) {
     // A read under way with nothing answered yet says nothing, so the intervals go on growing.
     if (data) {
       readsBeforeStart.set(query, answered);

@@ -9,7 +9,14 @@ import type { SubmittedProposal } from './tests/scripted-replies.ts';
 // proves the writer on the Storyteller's own framing.
 const OPENING = '<premise>A lamp.</premise>\n\n<opening-task>Open it.';
 
+const SETUP = '<premise>A lamp.</premise>\n\n<setup-task>Prepare it.';
+
 const CONTINUATION = '<premise>A lamp.</premise>\n\n<last-passage>Once.';
+
+const toolNames = (frames: Awaited<ReturnType<typeof framesOf>>) =>
+  frames
+    .flatMap(({ choices }) => choices.flatMap(({ delta }) => delta.tool_calls))
+    .map((call) => call.function.name);
 
 /** A freshly loaded writer, as a Worker started at `second` has it. */
 async function startedAt(second: number) {
@@ -73,6 +80,21 @@ test('DEV-67 a request without tools is answered with a line of lorem ipsum', as
 test('DEV-16 a request with tools that does not offer submit is refused', async () => {
   const script = await startedAt(START);
   assert.equal(script(request(OPENING, { tools: ['write_file'] })).status, 400);
+});
+
+test('DEV-17 a setup writes two documents and submits them without a passage', async () => {
+  const script = await startedAt(START);
+  const first = toolNames(await framesOf(script(request(SETUP))));
+  assert.deepEqual(first, ['write_file', 'write_file']);
+  const frames = await framesOf(script(request(SETUP, { results: 2 })));
+  const [submitted, ...more] = frames.flatMap(({ choices }) =>
+    choices.flatMap(({ delta }) => delta.tool_calls),
+  );
+  assert.ok(submitted && more.length === 0);
+  assert.equal(submitted.function.name, 'submit');
+  const sent: unknown = JSON.parse(submitted.function.arguments);
+  assert.ok(typeof sent === 'object' && sent !== null);
+  assert.deepEqual(Object.keys(sent).sort(), ['atHand', 'publish']);
 });
 
 test('DEV-17 an opening writes two documents, then submits a lorem ipsum passage with them', async () => {

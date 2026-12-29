@@ -104,7 +104,7 @@ async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
 }
 
 it('SP-31 SP-32 the operation of each kind of step is capped by the policy, whatever larger maximum is echoed', async () => {
-  const steps = (['opening', 'continuation'] as const).flatMap((kind) =>
+  const steps = (['setup', 'continuation'] as const).flatMap((kind) =>
     (['scripted', 'live'] as const).map((mode) => ({ kind, mode })),
   );
   const { scripted } = routes;
@@ -113,7 +113,7 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
     ...scripted,
     providerId: 'openrouter',
     supplier: 'openrouter',
-    capMicrousd: { opening: '3000', continuation: '2000' },
+    capMicrousd: { setup: '4000', opening: '3000', continuation: '2000' },
   };
   for (const { kind, mode } of steps) {
     const usage = storyUsage();
@@ -130,7 +130,7 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
       mode,
       records: {
         saveSetting: () => Promise.resolve(),
-        saveOpeningStep: () => Promise.resolve(),
+        saveSetupStep: () => Promise.resolve(),
         findChoice: () => Promise.resolve(undefined),
         findLatestPassage: () =>
           Promise.resolve({ number: 3, options: [{}, {}] }),
@@ -138,7 +138,7 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
       },
     });
     await spending.inTransaction(async (funding) => {
-      if (kind === 'opening') {
+      if (kind === 'setup') {
         await steps.openFirst(funding, actor, {
           storyId: STORY,
           mode,
@@ -166,6 +166,32 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
   }
 });
 
+it('SP-358 SP-15 a start’s step is setup 1, and no opening step is saved', async () => {
+  const saved: unknown[] = [];
+  const { db } = scriptedDatabase();
+  const { steps, spending, config } = admissionOver(db, {
+    turns: { open: () => Promise.resolve() },
+    records: {
+      saveSetting: () => Promise.resolve(),
+      saveSetupStep: (_tx, { storyId, number }) => {
+        saved.push({ storyId, number });
+        return Promise.resolve();
+      },
+      saveAttempt: () => Promise.resolve(),
+    },
+  });
+  await spending.inTransaction(async (funding) => {
+    await steps.openFirst(funding, actor, {
+      storyId: STORY,
+      mode: 'scripted',
+      inspect: false,
+      maximum: config.policy.setup.scripted.cap,
+    });
+    return 'admitted';
+  });
+  assert.deepEqual(saved, [{ storyId: STORY, number: 1 }]);
+});
+
 it('SP-31 SP-110 an attempt must start within its policy’s deadline, its operation lasts that long again, and the attempt holds the cap', async () => {
   const saved: unknown[] = [];
   const usage = storyUsage();
@@ -175,14 +201,14 @@ it('SP-31 SP-110 an attempt must start within its policy’s deadline, its opera
     turns: { open: () => Promise.resolve() },
     records: {
       saveSetting: () => Promise.resolve(),
-      saveOpeningStep: () => Promise.resolve(),
+      saveSetupStep: () => Promise.resolve(),
       saveAttempt: (_tx, { startDeadline, capMicrousd }) => {
         saved.push({ startDeadline, capMicrousd });
         return Promise.resolve();
       },
     },
   });
-  const { deadlineMs, cap } = config.policy.opening.scripted;
+  const { deadlineMs, cap } = config.policy.setup.scripted;
   await spending.inTransaction(async (funding) => {
     await steps.openFirst(funding, actor, {
       storyId: STORY,
@@ -253,7 +279,7 @@ it('SP-36: any other answer of Usage is a defect, never a refusal to the partici
 it('SP-200 SP-98 the start offer is the policy’s maximum alone, read without the database, and only for an offered mode', () => {
   const { steps, config } = admissionOver(scriptedDatabase().db);
   assert.deepEqual(steps.readStartOffer('scripted'), {
-    maximum: config.policy.opening.scripted.cap,
+    maximum: config.policy.setup.scripted.cap,
   });
   assert.equal(
     steps.readMaximum('continuation', 'scripted'),

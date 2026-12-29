@@ -1,4 +1,4 @@
-import { and, desc, eq, max } from 'drizzle-orm';
+import { and, asc, desc, eq, max } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import {
@@ -88,6 +88,18 @@ export class StepAdmissionRepository {
           eq(storyStep.kind, 'opening'),
         ),
       );
+    return step;
+  }
+
+  /** The step the start made: setup 1 or, of a story begun without a setup, its opening. */
+  async findStartedStep(tx: Tx, storyId: string) {
+    const [step] = await tx
+      .select({ id: storyStep.id })
+      .from(storyStep)
+      .where(and(eq(storyStep.storyId, storyId), eq(storyStep.base, 0)))
+      // The opening, which has no setup number, stands after the setups.
+      .orderBy(asc(storyStep.setupNumber))
+      .limit(1);
     return step;
   }
 

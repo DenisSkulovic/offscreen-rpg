@@ -10,7 +10,7 @@ import type { Person } from './people';
 export const PREMISE = 'A lighthouse keeper hears a second bell.';
 
 /** A Story Prompt whose named step fails the first time it is written (`support/scripted-writer.ts`). */
-export const failingPrompt = (step: 'opening' | 'continuation') =>
+export const failingPrompt = (step: 'setup' | 'opening' | 'continuation') =>
   `${PREMISE} [fail once: ${step} ${randomUUID()}]`;
 
 /** Close together: the scripted model answers within a fraction of a second. */
@@ -29,6 +29,15 @@ const passageSchema = z.object({
 const viewSchema = z.object({
   passage: passageSchema.nullable(),
   next: z.object({ maximum: z.string() }).nullable(),
+  setup: z
+    .object({
+      commands: z.object({
+        beginStory: z
+          .object({ setup: z.number(), maximum: z.string() })
+          .optional(),
+      }),
+    })
+    .optional(),
 });
 
 type Passage = z.infer<typeof passageSchema>;
@@ -61,6 +70,7 @@ export async function arrangeStory(
   { prompt = PREMISE, passages = 1 }: StoryOptions = {},
 ): Promise<ArrangedStory> {
   const { storyId, startKey } = await start(api, prompt);
+  await begin(api, storyId);
   const published = [await readPassage(api, storyId, 1)];
   while (published.length < passages) {
     published.push(await choose(api, storyId, published.length));
@@ -111,8 +121,20 @@ async function start(
       storyId = read.storyId ?? '';
       return read.state;
     }, READS)
-    .toBe('playable');
+    .toBe('set_up');
   return { storyId, startKey: clientKey };
+}
+
+/** Asks for the first passage of a story that is set up. */
+async function begin(api: Person['api'], storyId: string): Promise<void> {
+  const { setup } = await readView(api, storyId);
+  const offered = setup?.commands.beginStory;
+  expect(offered, 'the story offers no first passage').toBeDefined();
+  const begun = await api.post(
+    `/api/stories/${storyId}/setups/${String(offered?.setup)}/first-passage`,
+    { maximum: offered?.maximum },
+  );
+  expect(begun.status(), await begun.text()).toBeLessThan(300);
 }
 
 const readView = async (api: Person['api'], storyId: string) =>

@@ -53,12 +53,12 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
 
    With `.env.play` present, `pnpm dev` refuses unless Redis, Temporal and object storage are running and healthy, then starts the Worker with the API and Web.
 
-6. Open `http://127.0.0.1:<web-port>/stories/new`, tick **Scripted run (developer)** and start a story. The scripted writer ignores what you write and answers with lorem ipsum passages, options and two short documents. Unticked, the story uses the live model; with none configured, **Begin** stays disabled until the box is ticked.
+6. Open `http://127.0.0.1:<web-port>/stories/new`, tick **Scripted run (developer)** and start a story. The story is set up first; open it and press **Write the first passage**. The scripted writer ignores what you write and answers with two short documents, then lorem ipsum passages and options. Unticked, the story uses the live model; with none configured, **Begin** stays disabled until the box is ticked.
 
 ### Live story writing (optional)
 
 1. Create two private files in the checkout root, mode `0600`, and never commit or paste them:
-   - `.env.play.route.json`: the live writer route, in the same shape as [`infra/development/scripted-route.json`](../../infra/development/scripted-route.json) but declaring the live OpenRouter transport and `"supplier": "openrouter"`. Do not copy the example's `maxOutputTokensPerStep`: set the most output that the model accepts, and `maxInputTokensPerStep` to the context length of the host in `providerId`, both from the list of providers on the [model's page](https://openrouter.ai/models). That length can be shorter than the model's own. For `openai/gpt-4o-mini` these are 16384 and 128000. An answer that reaches the output limit is cut off, and the attempt fails.
+   - `.env.play.route.json`: the live writer route, in the same shape as [`infra/development/scripted-route.json`](../../infra/development/scripted-route.json) but declaring the live OpenRouter transport and `"supplier": "openrouter"`. Its `capMicrousd` needs `setup`, `opening` and `continuation`, or the API and Worker refuse to start: give `setup` the most an opening could cost and `opening` what a continuation costs. Do not copy the example's `maxOutputTokensPerStep`: set the most output that the model accepts, and `maxInputTokensPerStep` to the context length of the host in `providerId`, both from the list of providers on the [model's page](https://openrouter.ai/models). That length can be shorter than the model's own. For `openai/gpt-4o-mini` these are 16384 and 128000. An answer that reaches the output limit is cut off, and the attempt fails.
    - `.env.play.provider`: one line, `MODELS_API_KEY=<openrouter-key>`. Only the Worker receives it.
 
 2. Give your signed-up account a Usage account and a live allowance in USD, with `<email>` its address:

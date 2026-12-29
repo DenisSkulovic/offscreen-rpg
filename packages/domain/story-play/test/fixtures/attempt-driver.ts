@@ -47,6 +47,7 @@ import type {
 import { createExecutions } from './in-process-execution.js';
 import { losingTheSeal } from './lost-seal.js';
 import { isRefusal, type Mode, type StoryPlay } from './target.js';
+import { startWithOpening } from './start-opening.js';
 
 /** Faults that are failed database writes: the run that meets one has crashed. */
 const DATABASE_FAULTS: ReadonlySet<string> = new Set([
@@ -474,7 +475,11 @@ export function createDriver(env: DriverEnvironment) {
           );
         }
       };
-      const first = await env.play.start(owner, {
+      const exec = async (text: string, params?: readonly unknown[]) => {
+        await env.sql(text, params);
+      };
+      const opening = { play: env.play, exec };
+      const first = await startWithOpening(opening, owner, {
         clientKey: randomUUID(),
         mode,
         maximum: env.maximumCap(mode),

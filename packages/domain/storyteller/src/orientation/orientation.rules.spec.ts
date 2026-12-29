@@ -239,10 +239,14 @@ test('STL-95 the first message of a setup says that its own Library is still emp
       '<limits>\n{"modelCalls":6,"toolCalls":40}\n</limits>',
     ].join('\n\n'),
   );
-  assert.equal(
-    composed.instructions,
-    composeOrientation(profile, opening).instructions,
-  );
+});
+
+test('STL-99 the fixed text of a setup asks for no passage and offers no tool that reads one', () => {
+  const { instructions } = composeOrientation(profile, setup);
+  assert.doesNotMatch(instructions, /passage_read|passage text|submission as/);
+  assert.match(instructions, /all that the Library will hold/);
+  assert.match(instructions, /the first passage needs/);
+  assert.match(instructions, /read_file/);
 });
 
 test('STL-96 the opening after a setup asks for the passage and any document it changes, and introduces those of the setup', () => {

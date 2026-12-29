@@ -20,6 +20,7 @@ import {
   type StoryView,
 } from '../fixtures/target.js';
 import { snapshot } from '../fixtures/stored-data.js';
+import { startWithOpening } from '../fixtures/start-opening.js';
 
 let h: Harness;
 beforeAll(async () => {
@@ -49,7 +50,7 @@ async function viewOf(actor: Participant, storyId: string): Promise<StoryView> {
 /** Starts a Story Prompt story and returns it with its opening attempt, not yet run. */
 async function begin(owner: Participant, mode: Mode = 'scripted') {
   const started = granted(
-    await h.play.start(owner, {
+    await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode,
       maximum: h.policy.opening[mode].cap,
@@ -601,7 +602,7 @@ describe('reads change nothing and authorize first', () => {
     const stranger = await h.participant();
     const clientKey = randomUUID();
     granted(
-      await h.play.start(owner, {
+      await startWithOpening(h, owner, {
         clientKey,
         mode: 'scripted',
         maximum: h.policy.opening.scripted.cap,

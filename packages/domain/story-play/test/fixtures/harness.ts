@@ -280,7 +280,11 @@ export interface Harness {
     texts: readonly string[],
   ): Promise<void>;
   /** Changes the policy cap for future admissions (SP-16, SP-22, SP-31). */
-  setCap(kind: 'opening' | 'continuation', mode: Mode, cap: Microusd): void;
+  setCap(
+    kind: 'setup' | 'opening' | 'continuation',
+    mode: Mode,
+    cap: Microusd,
+  ): void;
   /** The document id behind a Library path. */
   documentId(storyId: string, path: string): Promise<string>;
   /**
@@ -486,6 +490,7 @@ function harnessRoutes(policy: ExecutionPolicy): HarnessRoutes {
     },
     maxOutputTokensPerStep: 65_536,
     capMicrousd: {
+      setup: policy.setup[mode].cap,
       opening: policy.opening[mode].cap,
       continuation: policy.continuation[mode].cap,
       illustration: String(ILLUSTRATION_DESCRIPTION_CAP_MICROUSD),

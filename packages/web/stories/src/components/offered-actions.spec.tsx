@@ -64,6 +64,29 @@ describe('the actions offered for a start', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('STW-98 a set up start leads to the page of its story', () => {
+    show({ state: 'set_up', storyId: id(3) });
+    expect(
+      screen.getByRole('link', { name: 'Open the story' }),
+    ).toHaveAttribute('href', `/stories/${id(3)}`);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('STW-98 STW-24 a failed setup offers the retry of the setup', () => {
+    show({ ...failed, state: 'setup_failed' });
+    expect(
+      screen.getByRole('button', { name: 'Retry the setup' }),
+    ).toBeInTheDocument();
+  });
+
+  it('STW-98 STW-22 a failed setup without a retry leads to the page of its story', () => {
+    show({ state: 'setup_failed', storyId: id(3) });
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Open the story' }),
+    ).toHaveAttribute('href', `/stories/${id(3)}`);
+  });
+
   it('STW-22 a failed start offers a retry only where the server does', () => {
     show({ state: 'failed', storyId: id(3) });
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

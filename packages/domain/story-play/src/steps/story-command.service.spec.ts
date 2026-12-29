@@ -140,7 +140,7 @@ async function startAgain(
       },
       {
         statement: 'from "story_step" where ("story_step"."story_id" = $1',
-        values: [STORY, 0, 'opening'],
+        values: [STORY, 0, 1],
         answer: storedRows(stepExists ? [rowOf(storyStep, { id: STEP })] : []),
         optional: true,
       },
@@ -261,7 +261,7 @@ function commandsAround(
 
 const actor = { userId: USER };
 
-it('SP-15 SP-50 a new story gets its opening step in the transaction that creates it, and its attempt is launched once that has committed', async () => {
+it('SP-15 SP-50 a new story gets its first step in the transaction that creates it, and its attempt is launched once that has committed', async () => {
   const opened: unknown[] = [];
   const { commands, done } = commandsAround({
     openFirst: (_funding, _actor, opening) => {

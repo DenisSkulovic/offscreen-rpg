@@ -10,7 +10,7 @@ export const liveWriterRoute = {
   },
   maxInputTokensPerStep: 128_000,
   maxOutputTokensPerStep: 8192,
-  capMicrousd: { opening: '1', continuation: '1' },
+  capMicrousd: { setup: '1', opening: '1', continuation: '1' },
 };
 export const scriptedWriterRoute = {
   supplier: 'scripted',
@@ -22,7 +22,7 @@ export const scriptedWriterRoute = {
     outputMicrousdPerMillionTokens: '1',
   },
   maxOutputTokensPerStep: 65536,
-  capMicrousd: { opening: '1', continuation: '1' },
+  capMicrousd: { setup: '1', opening: '1', continuation: '1' },
 };
 export const WRITER_ROUTES_SCRIPTED = JSON.stringify({
   scripted: scriptedWriterRoute,

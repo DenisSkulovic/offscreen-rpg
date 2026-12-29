@@ -21,9 +21,9 @@ it('SP-341 routes with no mode are refused, and one mode is enough', () => {
   assert.deepEqual(acceptsBoth({}), ALL);
 });
 
-it('SP-341 a cap that is missing or not a whole number of at most 19 digits is refused', () => {
-  const cap = { opening: '1000', continuation: '500' };
-  for (const name of ['opening', 'continuation']) {
+it('SP-341 SP-374 a cap that is missing or not a whole number of at most 19 digits is refused', () => {
+  const cap = { setup: '2000', opening: '1000', continuation: '500' };
+  for (const name of ['setup', 'opening', 'continuation']) {
     for (const value of [undefined, '', '1'.repeat(20), '1.5', '-1', 1000]) {
       assert.deepEqual(
         acceptsBoth({ capMicrousd: { ...cap, [name]: value } }),
@@ -53,7 +53,7 @@ it('SP-341 a route is read in the flat form that the setting has', () => {
 });
 
 it('SP-341 a description cap may be absent, and a given one is a whole number of at most 19 digits', () => {
-  const cap = { opening: '1000', continuation: '500' };
+  const cap = { setup: '2000', opening: '1000', continuation: '500' };
   for (const value of ['', '1'.repeat(20), '1.5', '-1', 1000]) {
     assert.deepEqual(
       acceptsBoth({ capMicrousd: { ...cap, illustration: value } }),

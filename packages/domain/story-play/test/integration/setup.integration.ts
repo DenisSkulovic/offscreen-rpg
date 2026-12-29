@@ -177,7 +177,51 @@ describe('the setup', () => {
     await assert.rejects(h.exec(change, [storyId]), refusal);
   });
 
-  it.todo('SP-358 a start admits the first setup step and no opening step');
+  it('SP-358 SP-15 SP-18 a start admits the first setup step and no opening step, and waits after it', async () => {
+    const owner = await h.participant();
+    const input = {
+      clientKey: randomUUID(),
+      mode: 'scripted' as const,
+      maximum: h.policy.setup.scripted.cap,
+      prompt: 'A lighthouse keeper finds a door.',
+    };
+    const started = await h.play.start(owner, input);
+    assert.ok(!isRefusal(started));
+    const { storyId } = started;
+    const steps = () =>
+      h.rows(
+        'select kind, setup_number from story_step where story_id = $1 order by setup_number',
+        [storyId],
+      );
+    assert.deepEqual(await steps(), [{ kind: 'setup', setup_number: 1 }]);
+    assert.equal(
+      (await h.play.readStart(owner, input.clientKey)).state,
+      'being_set_up',
+    );
+
+    await h.runAttempt(
+      openingAttempt(),
+      h.storyteller(settingUp({ 'notes.md': 'The tide table.' })),
+    );
+    await h.recover({ executionEnded: true });
+
+    assert.equal(
+      (await h.play.readStart(owner, input.clientKey)).state,
+      'set_up',
+    );
+    assert.deepEqual(await steps(), [{ kind: 'setup', setup_number: 1 }]);
+    const begun = await h.play.beginStory(owner, {
+      storyId,
+      setup: 1,
+      maximum: h.policy.opening.scripted.cap,
+    });
+    assert.ok(!isRefusal(begun));
+    assert.deepEqual(await h.play.start(owner, input), {
+      storyId,
+      stepId: started.stepId,
+      replayed: true,
+    });
+  });
   it('SP-363 a published setup finishes its step in every read, in a repeated publication and in recovery', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 0);
@@ -278,9 +322,6 @@ describe('the setup', () => {
     await setupStep(saved.storyId, 2);
     assert.deepEqual(await saved.retry(), { ...first, replayed: true });
   });
-  it.todo(
-    'SP-374 a setup, an opening and a continuation each have their cap and work limits',
-  );
 });
 
 /** A story whose one step is setup 1, admitted and not yet written. */

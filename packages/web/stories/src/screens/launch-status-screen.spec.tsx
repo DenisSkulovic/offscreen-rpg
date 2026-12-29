@@ -125,6 +125,21 @@ describe('Start status', () => {
     });
   });
 
+  it('STW-98 STW-92 STW-93 listens while the setup is written and names its end in the title', async () => {
+    answer({ state: 'being_set_up', storyId: id(3) });
+    const { client } = show();
+    await waitFor(() => {
+      expect(openStreams()).toHaveLength(1);
+    });
+    expect(document.body).toHaveTextContent('You can leave this page');
+    answer({ state: 'set_up', storyId: id(3) });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => {
+      expect(document.title).toBe('Your story is set up · Storyhand');
+    });
+    expect(openStreams()).toHaveLength(0);
+  });
+
   it('STW-93 names a failed opening in the title, and not while the latest read failed', async () => {
     answer(failedStart);
     const { client } = show();
@@ -347,7 +362,3 @@ describe('Start status', () => {
     expect(reads).toBe(1);
   });
 });
-
-it.todo(
-  'STW-98 a start tells its setup as being written, failed with its retry, or ready',
-);

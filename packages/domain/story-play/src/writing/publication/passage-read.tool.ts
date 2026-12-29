@@ -19,13 +19,16 @@ const passageOutput = z.object({
   next: z.number().optional(),
 });
 
-/** `passage_read`: a published passage of this story, as published (SP-54). */
+/** `passage_read`: a published passage of this story, as published; a setup has none (SP-54). */
 export class PassageReadTool implements StoryTool {
   constructor(
     private readonly publication: Pick<PublicationService, 'readPublished'>,
   ) {}
 
   bind({ attempt }: ToolScope): Promise<LocalToolBinding[]> {
+    if (attempt.kind === 'setup') {
+      return Promise.resolve([]);
+    }
     return Promise.resolve([
       bindLocalTool(
         {
