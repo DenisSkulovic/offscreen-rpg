@@ -1,17 +1,16 @@
-import { readDatabaseFailure } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
 import { APIError } from 'better-auth/api';
 
 import type { CurrentUser } from '../schemas/current-user.schema.js';
 import { currentUserSchema } from '../schemas/current-user.schema.js';
 import { deriveAccountTag } from './account-tag.rules.js';
+import { toFailureCode } from './failure-code.rules.js';
 import {
   checkOwnerTag,
   deriveOwnerTag,
   OWNER_TAG_HEADER,
 } from './owner-tag.rules.js';
 import type { OwnerTagRefusal } from './owner-tag.rules.js';
-import type { SessionRepository } from './session.repository.js';
 import type {
   FoundSession,
   SessionResolution,
@@ -37,8 +36,6 @@ export class SessionService {
   constructor(
     /** Asked at each use: the instance is built after this service, which its hooks call. */
     private readonly auth: () => SessionSource,
-    private readonly sessions: Pick<SessionRepository, 'deleteExpired'>,
-    private readonly clock: () => Date,
     private readonly logger: Pick<Logger, 'warn'>,
   ) {}
 
@@ -79,15 +76,6 @@ export class SessionService {
     }
   }
 
-  /** Never rejects: the sign-in that carries the removal succeeds without it (AN-84). */
-  async removeExpired(): Promise<void> {
-    try {
-      await this.sessions.deleteExpired(this.clock());
-    } catch {
-      this.logger.warn({}, 'expired sign-in records not removed');
-    }
-  }
-
   private async readSession(headers: Headers): Promise<FoundSession | null> {
     return await this.auth().api.getSession({
       headers,
@@ -103,13 +91,7 @@ export class SessionService {
 
   /** The SDK logs nothing here (AN-44), so only this says why. */
   private reportFailedRead(error: unknown): void {
-    this.logger.warn({ code: this.readFailureCode(error) }, 'session not read');
-  }
-
-  /** Db's word for the failure (AN-108): never a message, a statement or a value of one. */
-  private readFailureCode(error: unknown): string {
-    const failure = readDatabaseFailure(error);
-    return failure?.sqlstate ?? failure?.code ?? failure?.kind ?? 'unknown';
+    this.logger.warn({ code: toFailureCode(error) }, 'session not read');
   }
 
   private toCurrentUser({ user, session }: FoundSession): CurrentUser {

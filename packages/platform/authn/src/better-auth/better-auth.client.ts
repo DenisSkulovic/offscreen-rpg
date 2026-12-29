@@ -33,10 +33,7 @@ export class BetterAuthClient {
   constructor(
     private readonly db: Db,
     private readonly config: AuthConfig,
-    private readonly sessions: Pick<
-      SessionService,
-      'revokeCurrentSession' | 'removeExpired'
-    >,
+    private readonly sessions: Pick<SessionService, 'revokeCurrentSession'>,
     private readonly failedCallback: Pick<FailedCallbackClient, 'createHook'>,
   ) {}
 
@@ -104,15 +101,8 @@ export class BetterAuthClient {
             before: async (account) => await this.withoutTokens(account),
           },
         },
-        session: {
-          create: {
-            after: async () => {
-              await this.sessions.removeExpired();
-            },
-          },
-        },
       },
-      // The SDK's own removal fails the callback that carries it; ours does not (AN-84).
+      // The SDK's own removal would run in a sign-in: the `clear-expired` command does it (AN-110).
       verification: { disableCleanup: true },
       session: {
         expiresIn: SESSION_LIFETIME_SECONDS,

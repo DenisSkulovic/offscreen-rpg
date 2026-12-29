@@ -31,12 +31,15 @@ function mountJsonParsers(
 ): void {
   const server: Application = app.getHttpAdapter().getInstance();
   const sessionCookie = new SessionCookieMiddleware(problems);
-  // The longest Story Prompt and storyteller prompt fit on the story start only.
-  server.post(
-    '/api/stories',
-    sessionCookie.use.bind(sessionCookie),
-    express.json({ limit: '256kb', inflate: false }),
-  );
+  // The longest Story Prompt and storyteller prompt fit only where one is taken (API-115).
+  // One registration each: telemetry names a route by the single path Express matched (API-50).
+  for (const path of ['/api/stories', '/api/stories/:storyId/prompt']) {
+    server.post(
+      path,
+      sessionCookie.use.bind(sessionCookie),
+      express.json({ limit: '256kb', inflate: false }),
+    );
+  }
   const jsonBody = new JsonBodyMiddleware(problems);
   server.use('/api', jsonBody.use.bind(jsonBody));
   app.useBodyParser('json', { limit: '64kb', inflate: false });

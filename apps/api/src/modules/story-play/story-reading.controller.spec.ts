@@ -112,5 +112,3 @@ test('API-14 a page mark of passages that the database cannot hold is not well f
     assert.equal(query.safeParse({ cursor }).success, false, cursor);
   }
 });
-
-test.todo('API-116 the Story Prompts are read apart from the story view');

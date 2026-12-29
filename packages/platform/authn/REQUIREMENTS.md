@@ -9,7 +9,7 @@
 
 Establish who is making a request: a stable local user behind a verified, stored session that only a GitHub sign-in creates ([authentication](../../../docs/system/identity-and-access.md#authentication)).
 It grants nothing; each owner authorizes its own resources.
-Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), `@offscreen/admin` and the local administration setup (identity reads), `tools/db-migrations` (the tables).
+Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), `@offscreen/admin` and the local administration setup (identity reads), `tools/db-migrations` (the tables), and the release definition, which runs the `clear-expired` command.
 
 ## Promises
 
@@ -29,7 +29,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
   For: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 - **AN-P8** **A person's settings go with them.** How text looks, motion, sound and images are set once and hold wherever that person signs in. Until they choose, nothing is chosen for them, and light or dark follows their device. This is not built yet.
   For: [personal settings](../../../docs/product/experience/settings.md#personal-settings), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-50), [authn-web](../../web/authn/REQUIREMENTS.md) (AW-10).
-- **AN-P9** **No sign-in hangs or is cut off, and nothing piles up.** GitHub gets a few seconds for each answer. A sign-in or sign-out that is being answered while the application stops is finished first. Sessions and sign-ins that have expired are cleared away, and a failure to clear them never stops a sign-in.
+- **AN-P9** **No sign-in hangs or is cut off, and nothing piles up.** GitHub gets a few seconds for each answer. A sign-in or sign-out that is being answered while the application stops is finished first. Sessions and sign-ins that have expired are cleared away every hour, apart from anybody's sign-in, and a failure to clear them never stops one.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [signing in](../../../docs/product/experience/first-contact.md#signing-in), [the API](../../../apps/api/REQUIREMENTS.md) (API-58).
 - **AN-P10** **One place answers "who is this?".** Every application and package asks here, and none keeps accounts of its own or reaches past the few ways in that are offered. A few facts about a user can be read for administration, without the secrets of the sign-in. What we test, and the database we set up, match what is really in use. A failure is reported as a failure, never as "nobody".
   For: [one authority per fact](../../../docs/system/data-integrity.md#invariants), [trust boundaries](../../../docs/system/security-boundaries.md#trust-boundaries), [the API](../../../apps/api/REQUIREMENTS.md) (API-16, API-18), [Admin](../../domain/admin/REQUIREMENTS.md) (AD-8).
@@ -54,6 +54,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 | `APIError`, `parseCookies`, `toNodeHandler`: Better Auth's own, so that a host loads one copy of the SDK | re-export | AN-58                                                                                                         |
 | `./schemas`: `currentUserSchema`, `CurrentUser`, `OWNER_TAG_PATTERN`                                     | schema    | AN-22, AN-59, AN-71                                                                                           |
 | `./db`: the four identity tables and their relations                                                     | tables    | AN-35, AN-60                                                                                                  |
+| `pnpm --filter @offscreen/authn clear-expired`: one removal of what has expired                          | command   | AN-51, AN-52, AN-84, AN-109, AN-111                                                                           |
 
 ### Errors
 
@@ -71,18 +72,20 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 | `unavailable`                                                               | The identity store cannot answer                                  | Nothing                                          | AN-19, AN-108                                              |
 | `missing`, `malformed`, `changed`                                           | The caller's tag is absent, unreadable or that of another session | Nothing                                          | AN-25, AN-74, AN-75                                        |
 | The database's own error, from `users`                                      | The identity store cannot answer                                  | Nothing                                          | AN-34                                                      |
+| Exit code 1 of `clear-expired`                                              | The removal could not finish                                      | What earlier batches removed stays removed       | AN-84                                                      |
 
 ### Configuration
 
-| Setting                                              | Required | Checked by       | Statements   |
-| ---------------------------------------------------- | -------- | ---------------- | ------------ |
-| `APP_ORIGIN`                                         | Yes      | `readAuthConfig` | AN-1, AN-2   |
-| `BETTER_AUTH_SECRET`                                 | Yes      | `readAuthConfig` | AN-1, AN-3   |
-| `GITHUB_CLIENT_ID`                                   | Yes      | `readAuthConfig` | AN-1, AN-62  |
-| `GITHUB_CLIENT_SECRET`                               | Yes      | `readAuthConfig` | AN-1, AN-62  |
-| `BETTER_AUTH_COOKIE_PREFIX`                          | No       | `readAuthConfig` | AN-63, AN-82 |
-| `BETTER_AUTH_TELEMETRY`                              | No       | `readAuthConfig` | AN-5         |
-| `BETTER_AUTH_TRUSTED_ORIGINS`, `BETTER_AUTH_SECRETS` | Refused  | `readAuthConfig` | AN-88        |
+| Setting                                              | Required | Checked by                                | Statements    |
+| ---------------------------------------------------- | -------- | ----------------------------------------- | ------------- |
+| `APP_ORIGIN`                                         | Yes      | `readAuthConfig`                          | AN-1, AN-2    |
+| `BETTER_AUTH_SECRET`                                 | Yes      | `readAuthConfig`                          | AN-1, AN-3    |
+| `GITHUB_CLIENT_ID`                                   | Yes      | `readAuthConfig`                          | AN-1, AN-62   |
+| `GITHUB_CLIENT_SECRET`                               | Yes      | `readAuthConfig`                          | AN-1, AN-62   |
+| `BETTER_AUTH_COOKIE_PREFIX`                          | No       | `readAuthConfig`                          | AN-63, AN-82  |
+| `BETTER_AUTH_TELEMETRY`                              | No       | `readAuthConfig`                          | AN-5          |
+| `BETTER_AUTH_TRUSTED_ORIGINS`, `BETTER_AUTH_SECRETS` | Refused  | `readAuthConfig`                          | AN-88         |
+| `DATABASE_URL`, of `clear-expired` alone             | Yes      | [db](../../foundation/db/REQUIREMENTS.md) | AN-84, AN-111 |
 
 ## Required behavior
 
@@ -132,7 +135,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-12** If the email of the GitHub account belongs to another local user, the callback gives no session of that user, and changes neither that user nor its associations.
   Without it, whoever has the address would get into the account. (for AN-P1)
 - **AN-100** If the email of the GitHub account belongs to another local user, the callback creates no user and no association, and redirects to the error URL without a session. (no reason found)
-- **AN-13** If GitHub refuses the code or answers with an error, or the state is missing, unknown, already used or expired, the callback redirects with an `error` code, to the error URL of its start where it knows that (otherwise AN-93).
+- **AN-13** If GitHub refuses the code or answers with an error, or the state is missing, unknown, already used or expired (also while its row is still stored), the callback redirects with an `error` code, to the error URL of its start where it knows that (otherwise AN-93).
   It issues no session and creates no user. (for AN-P1, AN-P3)
 - **AN-99** If a callback arrives in another browser than the one that began the sign-in, it issues no session and creates no user.
   Without it, a stranger could send somebody a link that signs them in to the account of the stranger. (for AN-P1)
@@ -156,7 +159,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 ### Reading the session
 
 - **AN-17** When the headers carry the cookie of a stored session that has not expired and was not revoked, `resolveSession` returns `authenticated` with the projection of the session's user. (for AN-P10)
-- **AN-18** When the headers carry no session cookie, or one whose signature fails or whose session is unknown, expired or revoked, `resolveSession` returns `unauthenticated`. (for AN-P1, AN-P4)
+- **AN-18** When the headers carry no session cookie, or one whose signature fails or whose session is unknown, expired (also while its row is still stored) or revoked, `resolveSession` returns `unauthenticated`. (for AN-P1, AN-P4)
 - **AN-19** If the identity store cannot answer, `resolveSession` returns `unavailable`.
   Without it, an outage would look to everybody as if they were signed out. (for AN-P1, AN-P10)
 - **AN-20** If any other failure occurs, or the session's user does not fit the projection, `resolveSession` rejects. (for AN-P1, AN-P10)
@@ -255,10 +258,11 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 A statement no row names is met by the Better Auth instance, which `BetterAuthClient` sets up.
 The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-95 to AN-98, AN-102, AN-103), all not built, are in no row either: building them needs its own decision on this list.
 
-| Service                | Responsible for                                                                                                          | Statements                                                                       | May call | Not its job                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
-| `SessionService`       | Who is asking: verifies the session, confirms its end before sign-out, removes the sessions and OAuth state that expired | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-51, AN-52, AN-73, AN-84, AN-94, AN-108 | none     | Setting up sign-in, which is the client's |
-| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email                                 | AN-31 to AN-34, AN-77                                                            | none     | Deciding who may ask, which is Admin's    |
+| Service                | Responsible for                                                                          | Statements                                                  | May call | Not its job                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------- | --------------------------------------------- |
+| `SessionService`       | Who is asking: verifies the session and confirms its end before sign-out                 | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-73, AN-94, AN-108 | none     | Setting up sign-in, which is the client's     |
+| `ExpiryService`        | Removes the sessions and the OAuth state that expired, for the `clear-expired` command   | AN-51, AN-52, AN-84, AN-109, AN-111                         | none     | Refusing what has expired, which the reads do |
+| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email | AN-31 to AN-34, AN-77                                       | none     | Deciding who may ask, which is Admin's        |
 
 ## Folders
 
@@ -267,25 +271,25 @@ The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-9
 | `schemas/`     | The browser-safe projection, the `./schemas` entry | none                         |
 | `config/`      | The environment the instance is configured from    | none                         |
 | `db/`          | The identity tables                                | none                         |
-| `session/`     | Who is asking                                      | `schemas/`, `db/`            |
+| `session/`     | Who is asking, and the removal of what expired     | `schemas/`, `db/`            |
 | `users/`       | What Admin may know about users                    | `db/`                        |
 | `better-auth/` | Setting up the Better Auth instance                | `config/`, `db/`, `session/` |
-| `./`           | The package entry and the wiring                   | every folder                 |
+| `./`           | The package entry, the command and the wiring      | every folder                 |
 
 ## Owned data
 
 The columns are in [the table declarations](src/db/auth.table.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
-| Data           | Kept until                                                                                                      | Erased by                                 | Statements                        |
-| -------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------- |
-| `user`         | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#defects-to-fix)            | AN-36, AN-37, AN-98, AN-101       |
-| `account`      | Its user is removed                                                                                             | The database, with the user               | AN-38, AN-39, AN-50, AN-79        |
-| `session`      | Sign-out, or the first sign-in after it expired                                                                 | Sign-out; the removal of what expired     | AN-26, AN-39, AN-51, AN-79, AN-89 |
-| `verification` | The callback, or the first sign-in after it expired                                                             | The callback; the removal of what expired | AN-13, AN-52                      |
+| Data           | Kept until                                                                                                      | Erased by                      | Statements                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------- |
+| `user`         | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#defects-to-fix) | AN-36, AN-37, AN-98, AN-101       |
+| `account`      | Its user is removed                                                                                             | The database, with the user    | AN-38, AN-39, AN-50, AN-79        |
+| `session`      | Sign-out, or the next removal after it expired                                                                  | Sign-out; `clear-expired`      | AN-26, AN-39, AN-51, AN-79, AN-89 |
+| `verification` | The callback, or the next removal after it expired                                                              | The callback; `clear-expired`  | AN-13, AN-52                      |
 
 - **AN-35** `@offscreen/authn/db` declares every table, column and constraint the instance uses. (inspection)
   Without it, a sign-in would fail on a column that no migration made. (for AN-P10)
-- **AN-36** The package is the only reader and writer of its tables, also for the local tools `(not built)`; no other unit joins or references them.
+- **AN-36** The package is the only reader and writer of its tables, also for the local tools; no other unit joins or references them.
   Without it, any package could read email addresses. (for AN-P6, AN-P10)
 - **AN-37** A local user is identified by an opaque id that never changes and depends on neither the email nor the display name. (for AN-P2)
 - **AN-38** A GitHub identity is associated with at most one local user, also after concurrent first sign-ins. (for AN-P2)
@@ -305,7 +309,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 - **AN-82** Where a cookie prefix is configured, the name of the session cookie begins with it.
   Without it, local copies on one machine would overwrite each other's session. (for AN-P11)
 - **AN-43** The session token appears only in the session cookie, never in a response body, a URL or a redirect. (for AN-P1)
-- **AN-44** The package writes nothing to standard output or standard error. (for AN-P6)
+- **AN-44** The package writes nothing to standard output or standard error, except the one line of its `clear-expired` command (AN-84, AN-111). (for AN-P6)
 - **AN-80** No response contains a store error, a token, the secret or GitHub's error text, also not the one that comes with a sign-in given up at GitHub. (for AN-P6)
 - **AN-90** The instance counts no request and refuses none for its number: the host limits the operations it serves ([API-28](../../../apps/api/REQUIREMENTS.md#required-behavior)).
   Without it, a second limit, which the host does not know, would refuse people whom the host lets in. (for AN-P3)
@@ -318,19 +322,27 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 - **AN-47** **Limit:** a session authenticates for at most seven days from its issue; no operation extends it. (for AN-P4)
 - **AN-49** **Limit:** each GitHub call of a callback ends within five seconds and is not repeated.
   A callback whose call reaches the deadline issues no session. (for AN-P9)
+- **AN-109** **Limit:** `clear-expired` deletes in batches of at most 100 rows of one table, each found by an index on the expiry, and waits for no row that another holds.
+  It takes the time once, when it begins, so that it also ends while more rows expire. (for AN-P9)
 
 | Policy value                                                                      | Value                                    | Serves |
 | --------------------------------------------------------------------------------- | ---------------------------------------- | ------ |
 | `SESSION_LIFETIME_SECONDS`                                                        | 7 days                                   | AN-47  |
+| `EXPIRED_REMOVAL_LIMIT`: rows of one table in one batch of `clear-expired`        | 100                                      | AN-109 |
 | Provider deadline: the [patch](../../../patches/README.md) of `@better-auth/core` | 5 s                                      | AN-49  |
 | Registration                                                                      | Open: every GitHub identity may register | AN-10  |
 
 ## Best effort
 
-- **AN-51** Each sign-in deletes the sessions that have expired ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)). (for AN-P9)
-- **AN-52** Each sign-in deletes the OAuth state that has expired. (for AN-P9)
-- **AN-84** If deleting what expired fails, the sign-in succeeds and the host's logger receives one warning.
-  What expired stays until a later sign-in, and is accepted from nobody. (for AN-P9)
+- **AN-51** `clear-expired` deletes every session that had expired when it began and that no other run holds ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)). (for AN-P9)
+- **AN-52** `clear-expired` deletes every OAuth state that had expired when it began and that no other run holds. (for AN-P9)
+- **AN-110** No request does the clearing: a sign-in deletes neither an expired session nor an expired OAuth state of another sign-in.
+  A request may still delete the one expired session that it presents itself.
+  Without it, one person's sign-in would do the work of everybody's. (for AN-P9)
+- **AN-84** If `clear-expired` cannot delete, it writes one line with the failure's code only, the code of AN-108, and ends with exit code 1.
+  What expired stays until a later run, and is accepted from nobody. (for AN-P6, AN-P9)
+- **AN-111** A `clear-expired` that succeeds writes one line with the number of sessions and of states that it deleted, closes its database connections and ends with exit code 0.
+  The command is the package's one bin. (for AN-P9)
 
 ## Concerns
 
@@ -340,11 +352,11 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 | Untrusted input           | AN-8, AN-9, AN-18, AN-30, AN-41, AN-66, AN-74, AN-94, AN-99, AN-106, AN-107                                                  |
 | Secrets and personal data | AN-22, AN-24, AN-43, AN-44, AN-50, AN-64, AN-80                                                                              |
 | Concurrent calls          | AN-29, AN-38                                                                                                                 |
-| Repetition and retry      | AN-13, AN-15, AN-27, AN-28                                                                                                   |
+| Repetition and retry      | AN-13, AN-15, AN-27, AN-28, AN-84, AN-109                                                                                    |
 | A dependency fails        | AN-13 to AN-16, AN-19, AN-28, AN-34, AN-49, AN-84, AN-108                                                                    |
 | Atomicity                 | AN-10, AN-14, AN-15                                                                                                          |
-| Retention and erasure     | AN-51, AN-52, AN-79, AN-97, AN-98, AN-101 to AN-103 and the [defects](#defects-to-fix)                                       |
-| Telemetry                 | AN-44, AN-45, AN-84; the API records each request                                                                            |
+| Retention and erasure     | AN-51, AN-52, AN-110, AN-79, AN-97, AN-98, AN-101 to AN-103 and the [defects](#defects-to-fix)                               |
+| Telemetry                 | AN-44, AN-45, AN-84, AN-111; the API records each request                                                                    |
 | Paid or external calls    | AN-49: GitHub is called only during a callback, and nothing costs money                                                      |
 
 ## Not required
@@ -369,8 +381,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 - **Defect:** an account cannot be closed, restored or deleted. A person who asks for it stays signed in, can sign in again, and their name, email address and picture stay for good. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). Every other package waits for this one to say that an account is closed: running work, a membership and the data they keep depend on it. Decides: the tech lead, how, and how the others learn of it. Waits: AN-P7, AN-95 to AN-98, AN-102, AN-103.
 - **Defect:** an email address shuts people out. Whoever comes first with an address keeps it, also when GitHub never verified it or they have given it up, and its real holder then cannot sign in at all. A stranger can do that on purpose. Keeping the two apart needs no refusal: a user of their own would do. Recommended: people are identified by the number of their GitHub account, never by an address, so two users may have the same one, and `findUserIdByEmail` says when an address is not unique. Decides: the tech lead, how. Waits: AN-33, AN-100.
-- **Defect:** the local command `pnpm dev:play provision-live` reads the table of users itself instead of asking `findUserIdByEmail`. Decides: the tech lead. Waits: AN-36.
-- **Defect:** each sign-in looks through all stored sessions and all stored states to delete those that have expired, without an index and without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Decides: the tech lead, how. Waits: AN-P9, AN-51, AN-52.
 
 - **Defect:** a sign-in that fails because of GitHub or of our credentials there, such as a refused code or a profile that GitHub does not give, comes back to the sign-in page and leaves no line for an operator. Decides: the tech lead, which failures are recorded and how; the owner, whether a record may hold personal data ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)). Waits: AN-P10.
 

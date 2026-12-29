@@ -198,7 +198,3 @@ test('API-27 API-32 the routes that start Storyteller work are marked and answer
     assert.equal(isStoryWork(context), work, name);
   }
 });
-
-test.todo(
-  'API-114 each command before the story begins carries what it names, and answers 202 or 200',
-);

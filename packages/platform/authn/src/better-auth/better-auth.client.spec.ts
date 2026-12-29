@@ -58,10 +58,6 @@ function setup(changes: { origin?: string; cookiePrefix?: string } = {}) {
         asked.push(['revoke', headers?.get('origin')]);
         await Promise.resolve();
       },
-      removeExpired: async () => {
-        asked.push(['remove']);
-        await Promise.resolve();
-      },
     },
     {
       createHook: () =>
@@ -345,23 +341,11 @@ test.each([{ write: 'create' }, { write: 'update' }] as const)(
   },
 );
 
-test('AN-51 AN-52 a new session has what expired removed', async () => {
-  const { client, asked } = setup();
-  const hook = client.options().databaseHooks?.session?.create;
+test('AN-110 the instance removes nothing that expired, neither at a new session nor by itself', () => {
+  const options = setup().client.options();
 
-  await hook?.after?.(
-    {
-      id: 'session-1',
-      token: 'token',
-      userId: 'user-1',
-      expiresAt: MOMENT,
-      createdAt: MOMENT,
-      updatedAt: MOMENT,
-    },
-    null,
-  );
-
-  expect(asked).toStrictEqual([['remove']]);
+  expect(options.databaseHooks?.session).toBeUndefined();
+  expect(options.verification).toStrictEqual({ disableCleanup: true });
 });
 
 test('AN-21 AN-47 a session lasts seven days, is never extended and never read from a cache', () => {

@@ -30,12 +30,9 @@ function guardFor(getSession: Source['api']['getSession']) {
     ownerTagKey: KEY,
     accountTagKey: KEY,
   });
-  const sessions = new SessionService(
-    () => source,
-    stub<ConstructorParameters<typeof SessionService>[1]>({}),
-    () => new Date('2026-12-01T00:00:00Z'),
-    { warn: () => undefined },
-  );
+  const sessions = new SessionService(() => source, {
+    warn: () => undefined,
+  });
   return new AuthGuard(
     new SessionCheckService(sessions, new AuthOperations()),
     new Reflector(),

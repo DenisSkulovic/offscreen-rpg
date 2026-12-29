@@ -19,7 +19,7 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 - **IMG-P3** **One image for every place.** What was tried on a workstation is, bit for bit, what runs for people. Where it runs is told to it only when it starts.
   For: [environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-P1).
 - **IMG-P4** **A release finds everything it needs in its images.** That is the programs, the commands that a release runs beside them, and the texts that we wrote for it, such as the ready-made Storytellers. A program hears when it is told to stop. The Worker and the texts are not built yet.
-  For: [the application chart](../kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-7, WL-16, WL-22, WL-26, WL-29), [Content Packages](../../packages/domain/content-packages/REQUIREMENTS.md#defects-to-fix), [the Worker](../../apps/worker/REQUIREMENTS.md) (WRK-48).
+  For: [the application chart](../kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-7, WL-16, WL-22, WL-26, WL-29, WL-38), [Content Packages](../../packages/domain/content-packages/REQUIREMENTS.md#defects-to-fix), [the Worker](../../apps/worker/REQUIREMENTS.md) (WRK-48).
 - **IMG-P5** **Publishing is one step with a clear answer.** The operator names a state of the source and gets the exact name of every image, or learns which one failed. This is not built yet.
   For: [operable by a person](../../docs/system/observability-and-operability.md#operator-control), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-9).
 
@@ -27,12 +27,12 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 
 ### Offers
 
-| Name                                                                         | Kind    | Statements                            |
-| ---------------------------------------------------------------------------- | ------- | ------------------------------------- |
-| `Dockerfile.api`: the API, the migration command and the `reconcile` command | image   | IMG-1 to IMG-6, IMG-8, IMG-12, IMG-13 |
-| `Dockerfile.web`: Web                                                        | image   | IMG-1 to IMG-4, IMG-6, IMG-8, IMG-13  |
-| The Worker, not built                                                        | image   | IMG-7                                 |
-| The command that publishes, not built                                        | command | IMG-9                                 |
+| Name                                                                               | Kind    | Statements                            |
+| ---------------------------------------------------------------------------------- | ------- | ------------------------------------- |
+| `Dockerfile.api`: the API, the migration, `reconcile` and `clear-expired` commands | image   | IMG-1 to IMG-6, IMG-8, IMG-12, IMG-13 |
+| `Dockerfile.web`: Web                                                              | image   | IMG-1 to IMG-4, IMG-6, IMG-8, IMG-13  |
+| The Worker, not built                                                              | image   | IMG-7                                 |
+| The command that publishes, not built                                              | command | IMG-9                                 |
 
 ### Errors
 
@@ -68,7 +68,7 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 
 ### What a release needs
 
-- **IMG-5** The API image carries the migration command that the migration Job runs (WL-7), the history of migrations that the Job names to it, and the `reconcile` command that the billing repair runs (WL-22). (for IMG-P4)
+- **IMG-5** The API image carries the migration command that the migration Job runs (WL-7), the history of migrations that the Job names to it, the `reconcile` command that the billing repair runs (WL-22), and the `clear-expired` command that clears expired sign-ins (WL-38). (for IMG-P4)
 - **IMG-13** Each runtime image starts its application directly with Node.
   Without it, a shell in between would keep the signal to stop for itself, and people would be cut off (WL-16). (for IMG-P4)
 - **IMG-7** The Worker image is built like the others and carries its Workflows as a prebuilt bundle, made from the same source revision. (not built)
