@@ -52,6 +52,15 @@ Combine a role with a specialization rather than inventing a new role: a "test s
 | Long independent workstreams                             | Separate sessions in separate worktrees, when authorized | Coordination overhead and merge conflicts |
 | Specialists that must talk to each other                 | An agent team, only when explicitly authorized           | High token cost; fragile in some clients  |
 
+**Native helpers** are agents a client defines for a bounded job. Each acts in a role above, or settles nothing:
+
+- `developer` and `careful-engineer` are the developer, the second for a high-risk subtask.
+- `design-reviewer` is the design reviewer, `test-strategist` the test strategist, and `boundary-reviewer` the code reviewer of one correctness-sensitive boundary.
+- `failure-localizer` is the source investigator of one named failure.
+- `economical-researcher` is the source investigator of one narrow question, or the developer or documentation maintainer of one small fix that is already decided.
+- `documentation-integrator` is the documentation maintainer for one correction.
+- `evidence-runner` runs one named command and reports its result; `utility-worker` does one mechanical chore. Neither judges, decides or fixes.
+
 The native agent rosters are client-specific: [Claude Code](../../.claude/MODEL-POLICY.md), [Cursor](../../.cursor/MODEL-POLICY.md). A suggested extra role is not a launched agent, a purchase or a permission grant. Parallel dispatch and concurrent writes follow [coordination](coordination.md).
 
 ## Assignment brief
