@@ -59,7 +59,9 @@ describe('My stories', () => {
     expect(
       screen.queryByRole('button', { name: 'Rename Bells' }),
     ).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Save name' }),
+    );
     expect(
       await screen.findByRole('link', { name: 'Open Low water' }),
     ).toBeInTheDocument();
@@ -78,7 +80,7 @@ describe('My stories', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Rename Tides' }),
     );
-    const field = screen.getByRole('textbox', { name: 'Name' });
+    const field = await screen.findByRole('textbox', { name: 'Name' });
     await userEvent.type(field, ' at night');
     state = 'playable';
     await act(() => client.refetchQueries());
@@ -247,6 +249,26 @@ describe('My stories', () => {
   );
 });
 
-it.todo(
-  'STW-96 the five states before and after a story begins are told apart, and each leads to its page',
-);
+it('STW-96 STW-120 the states before and after a story begins are told apart, and each leads to its page', async () => {
+  const states = [
+    ['being_set_up', 'The setup is being written.'],
+    ['setup_failed', 'The setup could not be written.'],
+    ['set_up', 'The setup is ready.'],
+    ['being_started', 'The first passage is being written.'],
+    ['playable', 'Ready to play.'],
+  ] as const;
+  server.use(
+    http.get('*/api/stories', () =>
+      HttpResponse.json({
+        items: states.map(([state], n) => story(n + 1, state, state)),
+      }),
+    ),
+  );
+  show();
+  for (const [n, [state, words]] of states.entries()) {
+    const link = await screen.findByRole('link', { name: `Open ${state}` });
+    expect(link).toHaveAccessibleDescription(words);
+    expect(link).toHaveAttribute('href', `/stories/${id(n + 1)}`);
+    expect(screen.getByText(words)).toBeVisible();
+  }
+});

@@ -24,17 +24,6 @@ describe('StoryList', () => {
     );
   });
 
-  it('STW-9 says that a story is still being started', () => {
-    render(
-      <StoryList
-        onRename={() => undefined}
-        title="Yours"
-        stories={[story(1, 'Tides', 'being_started')]}
-      />,
-    );
-    expect(screen.getByText('Being started')).toBeVisible();
-  });
-
   it('STW-9 says that an opening failed, and that opening the story leads to the retry', () => {
     render(
       <StoryList
@@ -44,7 +33,9 @@ describe('StoryList', () => {
       />,
     );
     expect(
-      screen.getByText('The opening failed; open it to retry'),
+      screen.getByText(
+        'The first passage could not be written. Open the story to try again.',
+      ),
     ).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open Tides' })).toBeVisible();
   });
