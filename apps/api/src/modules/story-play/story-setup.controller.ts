@@ -124,7 +124,6 @@ export class StorySetupController {
       'out_of_date',
       'being_written',
       'setup_too_large',
-      'mode_unavailable',
       'outcome_unknown',
     ],
   })

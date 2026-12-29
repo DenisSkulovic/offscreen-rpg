@@ -140,6 +140,13 @@ test('API-41 API-80 every code of the refusal table is one some route can answer
   assert.deepEqual([...stated].sort(), Object.keys(REFUSAL_STATUS).sort());
 });
 
+test('API-80 API-114 a retried setup can be out of date, and keeping a setup needs no offered mode', () => {
+  const retry = 'post /api/stories/{storyId}/attempts/{attemptId}/retry';
+  const keep = 'post /api/stories/{storyId}/setups/{setup}/keep';
+  assert.ok(codesOf(retry).includes('out_of_date'));
+  assert.ok(!codesOf(keep).includes('mode_unavailable'));
+});
+
 test('API-80 a command that spends states that its outcome can be unknown', () => {
   for (const name of [
     'post /api/stories',

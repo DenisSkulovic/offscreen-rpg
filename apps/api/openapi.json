@@ -3413,7 +3413,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/maximum_changed-not_retryable-web_owner_changed"
+            "$ref": "#/components/responses/maximum_changed-not_retryable-out_of_date-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -4602,9 +4602,6 @@
           },
           "415": {
             "$ref": "#/components/responses/unsupported_media_type"
-          },
-          "422": {
-            "$ref": "#/components/responses/mode_unavailable"
           },
           "428": {
             "$ref": "#/components/responses/web_owner_required"
@@ -6969,8 +6966,8 @@
           }
         }
       },
-      "maximum_changed-not_retryable-web_owner_changed": {
-        "description": "`maximum_changed`, `not_retryable`, `web_owner_changed`",
+      "maximum_changed-not_retryable-out_of_date-web_owner_changed": {
+        "description": "`maximum_changed`, `not_retryable`, `out_of_date`, `web_owner_changed`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -6984,6 +6981,7 @@
                       "enum": [
                         "maximum_changed",
                         "not_retryable",
+                        "out_of_date",
                         "web_owner_changed"
                       ]
                     },
