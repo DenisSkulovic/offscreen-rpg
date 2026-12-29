@@ -143,6 +143,7 @@ export type Fault =
 
 export type AttemptEnd =
   | { readonly state: 'published'; readonly passage: number }
+  | { readonly state: 'published'; readonly setup: number }
   | { readonly state: 'failed'; readonly reason: string }
   | { readonly state: 'fenced' }
   | { readonly state: 'interrupted' };
@@ -1149,3 +1150,24 @@ export const MODEL_FAILURE: ScriptedStep = { kind: 'failure' };
 export const CONFLICTING_EFFECT_IDS: ScriptedStep = {
   kind: 'conflicting_effect_ids',
 };
+
+/** The script of a setup: the documents written as files, then submitted. */
+export function settingUp(
+  documents: Readonly<Record<string, string>>,
+  atHand: readonly string[] = [],
+): ScriptedStep[] {
+  const paths = Object.keys(documents);
+  return [
+    tools(
+      ...paths.map((path) =>
+        call('write_file', { path, content: documents[path] }),
+      ),
+    ),
+    tools(
+      call('submit', {
+        publish: paths.map((path) => ({ file: path, path })),
+        atHand,
+      }),
+    ),
+  ];
+}

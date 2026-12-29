@@ -27,7 +27,7 @@ const TALLY = { toolCalls: 2, refusedCalls: 1 };
 async function publish(given: Case = {}, ended?: PublishOutcome) {
   const tallies: unknown[] = [];
   const parts = stubbed(given);
-  const { saved, committed, captured, row, db } = parts;
+  const { saved, savedSetups, committed, captured, row, db } = parts;
   let delivered: unknown;
   const submission = new SubmissionCheckService(
     parts.store,
@@ -59,6 +59,7 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     submission,
     parts.changes,
     parts.access,
+    parts.setups,
   );
   const outcome = await service
     .publish(ATTEMPT, 'run-1', TALLY)
@@ -66,6 +67,7 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
   return {
     outcome,
     saved,
+    savedSetups,
     committed,
     captured,
     tallies,
@@ -255,4 +257,42 @@ it('SP-257 SP-204 when erasure ends the attempt before its texts are read, the a
   );
   assert.deepEqual(outcome, ended);
   assert.deepEqual(tallies, [TALLY]);
+});
+
+it('SP-361 a sealed setup replaces all that the Library held and is saved as its setup, with no passage', async () => {
+  const earlier = '00000000-0000-4000-8000-0000000000b1';
+  const { delivered, saved, savedSetups, committed } = await publish({
+    row: sealedRow(
+      {
+        proposal: {
+          publish: [{ file: 'p.md', path: 'people/keeper.md' }],
+          atHand: ['people/keeper.md'],
+        },
+      },
+      { kind: 'setup', setupNumber: 2 },
+    ),
+    texts: new Map([['p.md', 'The keeper.']]),
+    live: new Map([
+      [
+        'old.md',
+        {
+          documentId: earlier,
+          versionId: '00000000-0000-4000-8000-0000000000b2',
+          digest: 'digest',
+        },
+      ],
+    ]),
+  });
+
+  assert.equal(delivered(), 2);
+  assert.match(JSON.stringify(committed), new RegExp(earlier));
+  assert.deepEqual(saved, []);
+  assert.deepEqual(savedSetups, [
+    {
+      storyId: STORY,
+      number: 2,
+      libraryEdition: 3,
+      atHand: ['people/keeper.md'],
+    },
+  ]);
 });

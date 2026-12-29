@@ -5,6 +5,7 @@ import { createLibraryTools } from '@offscreen/library/agent-tools';
 import { createModelServices } from '@offscreen/models/execution';
 import { createSkillService } from '@offscreen/agents/skills';
 import { z } from 'zod';
+import type { StepKind } from '../../src/story/story-play.types.js';
 import type { StoryTool } from '../../src/tools/story-tool.types.js';
 import { PassageReadTool } from '../../src/writing/publication/passage-read.tool.js';
 import { SubmitTool } from '../../src/writing/publication/submit.tool.js';
@@ -51,6 +52,7 @@ export const unasked = () => {
 export async function bindTools(
   skillVersionIds: string[],
   filesClass: typeof FileTool = FileTool,
+  kind: StepKind = 'opening',
 ) {
   // Building the definitions reads nothing: any statement would be a defect.
   const scripted = scriptedDatabase();
@@ -88,7 +90,7 @@ export async function bindTools(
       attemptId: 'attempt',
       storyId: 'story',
       stepId: 'step',
-      kind: 'opening',
+      kind,
       mode: 'scripted',
       actorId: 'actor',
       operationId: 'operation',
@@ -112,10 +114,17 @@ export async function bindTools(
 }
 
 /** The tool definitions inside the prepared request, as the provider receives them. */
-export async function sentTools({ withSkills = false } = {}): Promise<
+export async function sentTools({
+  withSkills = false,
+  kind = 'opening',
+}: { withSkills?: boolean; kind?: StepKind } = {}): Promise<
   Map<string, z.infer<typeof sentTool>>
 > {
-  const { bindings, scripted } = await bindTools(withSkills ? ['skill-1'] : []);
+  const { bindings, scripted } = await bindTools(
+    withSkills ? ['skill-1'] : [],
+    FileTool,
+    kind,
+  );
   assert.equal(scripted.statements.length, 0);
   const composed = composeAgent({
     tools: bindings.map((binding) => ({ binding, version: '1' })),

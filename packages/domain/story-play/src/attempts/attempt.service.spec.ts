@@ -58,6 +58,7 @@ interface Case {
   /** The attempt is gone, at once or after it was first read. */
   readonly gone?: 'at once' | 'when locked';
   readonly publishedPassage?: number;
+  readonly setupNumber?: number;
   readonly mayPlay?: boolean;
   readonly calls?: Parameters<typeof storyUsage>[0];
   readonly tell?: (usage: FakeUsage) => void;
@@ -87,6 +88,7 @@ function serviceOver(given: Case) {
     story_id: STORY,
     kind: given.kind ?? 'opening',
     published_passage: given.publishedPassage ?? null,
+    setup_number: given.setupNumber ?? null,
   });
   const prefixed = Object.fromEntries(
     Object.entries(row).map(([name, value]) => [`attempt_${name}`, value]),
@@ -770,4 +772,10 @@ it('SP-257 SP-224 an end that is recorded already is not reported again', async 
   const fenced = await publish({ state: 'fenced' });
   assert.deepEqual(fenced.outcome, { state: 'refused', foundEnded: true });
   assert.deepEqual(fenced.reports, []);
+});
+
+it('SP-361 SP-363 a setup step ends published as its setup, not as a passage', async () => {
+  const { outcome, closed } = await publish({ kind: 'setup', setupNumber: 1 });
+  assert.deepEqual(outcome, { state: 'published', setup: 1 });
+  assert.deepEqual(closed, ['delivered']);
 });

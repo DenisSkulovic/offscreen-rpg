@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { createLibraryServices } from '@offscreen/library';
 import {
+  call,
   MODEL_FAILURE,
   provision,
+  settingUp,
   submitting,
+  tools,
   type Harness,
+  type Participant,
 } from '../fixtures/harness.js';
+import { partsOf } from '../fixtures/parts.js';
+import {
+  createAttemptServices,
+  createSharedServices,
+} from '../../src/story-play.module.js';
 import { isRefusal } from '../fixtures/target.js';
 
 let h: Harness;
@@ -165,18 +176,6 @@ describe('the setup', () => {
   });
 
   it.todo('SP-358 a start admits the first setup step and no opening step');
-  it.todo(
-    'SP-359 a setup ends with documents and no passage, and nothing starts after it',
-  );
-  it.todo(
-    'SP-360 a setup is given its own Library as empty, whatever an earlier one left',
-  );
-  it.todo(
-    'SP-361 a published setup replaces the one before, and a failed one leaves it',
-  );
-  it.todo(
-    'SP-362 a setup is checked against the replacement to be published and for its fit into the first passage',
-  );
   it('SP-363 a published setup finishes its step in every read, in a repeated publication and in recovery', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 0);
@@ -315,9 +314,6 @@ describe('the setup', () => {
     'SP-379 a new command is refused with the first reason in the stated order',
   );
   it.todo(
-    'SP-380 a setup without a document, or with more than 128, is refused for correction',
-  );
-  it.todo(
     'SP-381 a setup that no longer fits with the changed prompt cannot be kept',
   );
   it.todo(
@@ -326,4 +322,167 @@ describe('the setup', () => {
   it.todo(
     'SP-383 who may play reads the current Story Prompt and the one to go back to',
   );
+});
+
+/** A story whose one step is setup 1, admitted and not yet written. */
+async function setupToWrite() {
+  const owner = await h.participant();
+  const { storyId } = await h.startedStory(owner, 0);
+  await turnIntoSetup(storyId);
+  return { owner, storyId, attemptId: openingAttempt() };
+}
+
+/** The next setup step of the story, admitted as the command for another setup will. */
+async function anotherSetup(
+  owner: Participant,
+  storyId: string,
+): Promise<string> {
+  const shared = createSharedServices(h.internals.config);
+  const { admission } = createAttemptServices(h.internals.config, shared, []);
+  const admitted = await shared.spending.inTransaction(
+    async (funding) =>
+      await admission.openSetup(funding, owner, {
+        storyId,
+        maximum: h.policy.setup.scripted.cap,
+      }),
+  );
+  assert.ok(!('refused' in admitted));
+  return admitted.attemptId;
+}
+
+/** The paths that the story's Library holds now. */
+async function libraryPaths(
+  owner: Participant,
+  storyId: string,
+): Promise<string[]> {
+  const content = createDocumentCollectionServices();
+  const { reading } = createLibraryServices(content);
+  const { access } = partsOf(h.internals.config);
+  return await h.db.transaction(async (tx) => {
+    const { libraryId, manager } = await access.readStoryLibrary(
+      tx,
+      storyId,
+      owner.userId,
+    );
+    const current = await content.managed.readCurrentEdition(
+      tx,
+      manager,
+      libraryId,
+    );
+    assert.equal(current.kind, 'ok');
+    const live = await reading.listLive(tx, {
+      collectionId: libraryId,
+      edition: current.edition,
+    });
+    return [...live.keys()].sort();
+  });
+}
+
+const setups = (storyId: string) =>
+  h.rows(
+    `select "number", at_hand from story_setup
+     where story_id = $1 order by "number"`,
+    [storyId],
+  );
+
+describe('writing a setup', () => {
+  const first = { 'people/keeper.md': 'Ada.', 'places/lamp.md': 'A lamp.' };
+
+  it('SP-359 SP-361 SP-363 ends with its documents, those at hand and a current setup, and no passage', async () => {
+    const { owner, storyId, attemptId } = await setupToWrite();
+    const storyteller = h.storyteller(settingUp(first, ['people/keeper.md']));
+
+    const end = await h.runAttempt(attemptId, storyteller);
+
+    assert.deepEqual(end, { state: 'published', setup: 1 });
+    assert.deepEqual(await libraryPaths(owner, storyId), Object.keys(first));
+    assert.deepEqual(await setups(storyId), [
+      { number: 1, at_hand: ['people/keeper.md'] },
+    ]);
+    assert.deepEqual(
+      await h.rows('select 1 from story_passage where story_id = $1', [
+        storyId,
+      ]),
+      [],
+    );
+    assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
+    assert.match(
+      storyteller.requests[0]?.messages[0]?.content ?? '',
+      /<setup-task>/,
+    );
+    const again = await partsOf(h.internals.config).publication.publish(
+      attemptId,
+      `execution-${attemptId}`,
+    );
+    assert.deepEqual(again, {
+      state: 'published',
+      setup: 1,
+      foundEnded: true,
+    });
+    assert.equal(h.started.at(-1), attemptId);
+  });
+
+  it('SP-360 SP-361 a second setup sees an empty Library and leaves nothing of the first', async () => {
+    const { owner, storyId, attemptId } = await setupToWrite();
+    await h.runAttempt(attemptId, h.storyteller(settingUp(first)));
+    const storyteller = h.storyteller([
+      tools(call('library_list', {})),
+      ...settingUp({ 'people/pilot.md': 'Bram.' }),
+    ]);
+
+    const end = await h.runAttempt(
+      await anotherSetup(owner, storyId),
+      storyteller,
+    );
+
+    assert.deepEqual(end, { state: 'published', setup: 2 });
+    const listed = storyteller.requests[1]?.messages.at(-1)?.content ?? '';
+    assert.doesNotMatch(listed, /keeper|lamp/);
+    assert.deepEqual(await libraryPaths(owner, storyId), ['people/pilot.md']);
+  });
+
+  it('SP-361 a setup that fails, or whose publication does not commit, leaves the earlier one current', async () => {
+    const { owner, storyId, attemptId } = await setupToWrite();
+    await h.runAttempt(attemptId, h.storyteller(settingUp(first)));
+    const current = async () => ({
+      paths: await libraryPaths(owner, storyId),
+      setups: await setups(storyId),
+    });
+    const earlier = await current();
+
+    const failed = await h.runAttempt(
+      await anotherSetup(owner, storyId),
+      h.storyteller([MODEL_FAILURE]),
+    );
+    assert.equal(failed.state, 'failed');
+    assert.deepEqual(await current(), earlier);
+
+    const next = await anotherSetup(owner, storyId);
+    const storyteller = h.storyteller(settingUp({ 'new.md': 'New.' }));
+    const lost = await h.runAttempt(next, storyteller, {
+      at: 'before_publish_commit',
+    });
+    assert.equal(lost.state, 'interrupted');
+    assert.deepEqual(await current(), earlier);
+
+    const resumed = await h.runAttempt(next, storyteller);
+    assert.deepEqual(resumed, { state: 'published', setup: 3 });
+    assert.deepEqual(await libraryPaths(owner, storyId), ['new.md']);
+  });
+
+  it('SP-362 SP-380 a refused setup is corrected by the Storyteller and published', async () => {
+    const { storyId, attemptId } = await setupToWrite();
+    const storyteller = h.storyteller([
+      tools(call('submit', { publish: [], atHand: ['gone.md'] })),
+      ...settingUp(first),
+    ]);
+
+    const end = await h.runAttempt(attemptId, storyteller);
+
+    assert.deepEqual(end, { state: 'published', setup: 1 });
+    const refused = storyteller.requests[1]?.messages.at(-1)?.content ?? '';
+    assert.match(refused, /publish: .*128/);
+    assert.match(refused, /atHand\.0: there will be no document/);
+    assert.deepEqual(await setups(storyId), [{ number: 1, at_hand: [] }]);
+  });
 });

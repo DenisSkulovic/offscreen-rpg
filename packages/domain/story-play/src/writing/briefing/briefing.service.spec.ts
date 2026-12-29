@@ -198,3 +198,25 @@ it('SP-197 a step is given its own kind’s and mode’s limits, and what follow
     limits(3),
   );
 });
+
+it('SP-360 the Storyteller of a setup is given its own Library as empty, and its references', async () => {
+  const scope = await serviceOver().readToolScope({
+    ...attempt,
+    kind: 'setup',
+  });
+  assert.deepEqual(scope.own, { collectionId: 'library', edition: 0 });
+  assert.deepEqual(scope.references, [
+    { collectionId: 'lore', edition: 3, alias: 'Lore' },
+  ]);
+});
+
+it('SP-360 SP-359 a setup is told its task, that its Library is empty and nothing of a passage', async () => {
+  const { userInput, limits } = await serviceOver().compose({
+    ...attempt,
+    kind: 'setup',
+  });
+  assert.match(userInput, /<setup-task>/);
+  assert.match(userInput, /the story's own Library is still empty/);
+  assert.doesNotMatch(userInput, /last-passage|Harbour/);
+  assert.equal(limits.steps, 6);
+});
