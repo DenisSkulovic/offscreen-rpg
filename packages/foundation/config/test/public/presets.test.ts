@@ -100,6 +100,7 @@ test('CFG-5 the package exports exactly the presets, the commands and what they 
     './unit-test/vitest-reporter': './unit-test/vitest-reporter.ts',
     './unit-test/guard': './unit-test/guard.ts',
     './vitest/server': './vitest/server.ts',
+    './free-port': './vitest/free-port.ts',
     './case-end': './unit-test/case-end.ts',
   });
 });

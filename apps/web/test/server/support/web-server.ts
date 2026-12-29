@@ -1,10 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { freePort } from '@offscreen/config/free-port';
 import { processEnv } from '../../../e2e/support/processes';
-import { portOf } from './ports';
 
 export const WEB = path.resolve(__dirname, '../../..');
 export const STANDALONE = path.join(WEB, '.next/standalone/apps/web');
@@ -19,14 +18,6 @@ export interface WebServer {
   /** Resolves with the exit code (or the signal name). */
   readonly exited: Promise<number | string>;
   stop(): Promise<void>;
-}
-
-export async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const port = portOf(server);
-  await new Promise((resolve) => server.close(resolve));
-  return port;
 }
 
 /**
