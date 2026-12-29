@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 import {
   createContentPackageServices,
   type StarterRelease,
+  StarterReleaseError,
 } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import {
@@ -145,6 +146,17 @@ test('API-29 story settings without the process Redis client refuse before anyth
     { message: 'story settings need the process Redis client' },
   );
   assert.equal(read.mock.calls.length + connect.mock.calls.length, 0);
+});
+
+test('API-95 a starter release that is refused is named as what could not be read, with its code', async () => {
+  const { done, redis, read } = dependencies();
+  const refusal = new StarterReleaseError('release-mismatch', 'SECRET-CANARY');
+  read.mockRejectedValue(refusal);
+  await assert.rejects(
+    new StoryRuntimeService(stub<Logger>({})).open(ENV, redis, db),
+    { failed: 'starter content', cause: refusal },
+  );
+  assert.deepEqual(done, []);
 });
 
 test('API-59 a Temporal address that cannot be read fails the open before any Redis connection is made', async () => {

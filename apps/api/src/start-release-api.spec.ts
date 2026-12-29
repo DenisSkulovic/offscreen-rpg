@@ -80,6 +80,26 @@ function capture() {
   return written;
 }
 
+test('API-95 an invalid setting of telemetry fails like every other: one record with its name, nonzero', async () => {
+  const written = capture();
+  try {
+    await startReleaseApi({
+      OTEL_SDK_DISABLED: 'SECRET-CANARY',
+      API_PORT: 'SECRET-CANARY',
+    });
+    assert.equal(process.exitCode, 1);
+  } finally {
+    vi.restoreAllMocks();
+    process.exitCode = 0;
+  }
+  const [line = ''] = written.stdout;
+  assert.equal(written.stdout.length, 1);
+  assert.ok(!line.includes('SECRET-CANARY'));
+  assert.match(line, /"msg":"api startup failed"/);
+  assert.match(line, /OTEL_SDK_DISABLED/);
+  assert.match(line, /API_PORT/);
+});
+
 test('API-59 a failed startup logs one static record and exits nonzero', async () => {
   const written = capture();
   try {
@@ -103,6 +123,7 @@ test('API-59 a failed startup logs one static record and exits nonzero', async (
     'level',
     'msg',
     'service',
+    'settings',
     'time',
   ]);
 });
