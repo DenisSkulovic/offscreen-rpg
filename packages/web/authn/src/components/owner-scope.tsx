@@ -6,7 +6,12 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useState,
+} from 'react';
 import {
   Alert,
   AlertDescription,
@@ -24,7 +29,15 @@ import {
 } from '../hooks/use-page-scope';
 import { scopeDefaults } from '../scope-defaults';
 
-interface OwnerScopeProps {
+/** What the host is told of the end of a session. Fixed for the life of the scope. */
+interface Host {
+  /** A sign-out on purpose is confirmed. */
+  onSignedOut?: (() => void) | undefined;
+  /** The sentence about what was kept of this page, for the notice of an ended scope. */
+  describeKept?: (() => string | null) | undefined;
+}
+
+interface OwnerScopeProps extends Host {
   /** The session incarnation this cache belongs to. Fixed for the life of the scope. */
   ownerTag: string;
   children: ReactNode;
@@ -35,10 +48,10 @@ interface OwnerScopeProps {
  * which Next does not re-render on soft navigation, so each page confirms its own identity
  * with `PageIdentity`. A fenced scope never recovers: only a new document does.
  */
-export function OwnerScope({ ownerTag, children }: OwnerScopeProps) {
+export function OwnerScope({ ownerTag, children, ...host }: OwnerScopeProps) {
   const [ended, setEnded] = useState<Ended | null>(null);
   const [{ client, scope, listen }] = useState(() =>
-    createOwnerScope(ownerTag, setEnded),
+    createOwnerScope(ownerTag, setEnded, host),
   );
   useListening(listen);
   return (
@@ -50,10 +63,14 @@ export function OwnerScope({ ownerTag, children }: OwnerScopeProps) {
   );
 }
 
-/** Why the scope ended, and whether a command was still running, so its outcome is unknown. */
+/**
+ * Why the scope ended, whether a command was still running, so its outcome is unknown, and what
+ * the host says it kept.
+ */
 interface Ended {
   reason: Fence;
   commandUnknown: boolean;
+  kept: string | null;
 }
 
 function reloadDocument() {
@@ -67,13 +84,17 @@ function reloadDocument() {
 const TABS = 'offscreen.session';
 
 /** This scope's place among the tabs of the browser. */
-function createTabs(ownerTag: string, end: () => void) {
+function createTabs(ownerTag: string, end: () => void, signOut: () => void) {
   let open: BroadcastChannel | null = null;
   return {
     /** Hears the other tabs, and tells them that a page of this session has opened. */
     listen: () => {
       const channel = new BroadcastChannel(TABS);
       channel.onmessage = ({ data }) => {
+        // Before the scope ends, so that its notice says nothing of what is now gone.
+        if (data === null) {
+          signOut();
+        }
         if (data !== ownerTag) {
           end();
         }
@@ -96,18 +117,24 @@ function createTabs(ownerTag: string, end: () => void) {
   };
 }
 
-function createOwnerScope(ownerTag: string, show: (ended: Ended) => void) {
+function createOwnerScope(
+  ownerTag: string,
+  show: Dispatch<SetStateAction<Ended | null>>,
+  { onSignedOut, describeKept }: Host,
+) {
   const controller = new AbortController();
   const fence = (reason: Fence) => {
     if (controller.signal.aborted) {
       return;
     }
     const commandUnknown = client.isMutating() > 0;
+    // One that reloads by itself shows its notice for a moment only (AW-42).
+    const kept = reason === 'changed' ? null : (describeKept?.() ?? null);
     controller.abort();
     client.cancelQueries().catch(() => undefined);
     client.clear();
     // Replacing the subtree hides private content and runs its effect cleanups.
-    show({ reason, commandUnknown });
+    show({ reason, commandUnknown, kept });
     // A changed session reloads once; the new document carries one identity throughout.
     // A refusal waits for the player, so a server that keeps refusing cannot loop.
     if (reason === 'changed') {
@@ -124,12 +151,24 @@ function createOwnerScope(ownerTag: string, show: (ended: Ended) => void) {
     mutationCache: new MutationCache({ onError }),
     defaultOptions: scopeDefaults(controller.signal),
   });
-  const tabs = createTabs(ownerTag, () => {
-    fence('refused');
-  });
+  const tabs = createTabs(
+    ownerTag,
+    () => {
+      fence('refused');
+    },
+    () => {
+      onSignedOut?.();
+      // A scope that had already ended may have said that something was kept.
+      show((ended) => ended && { ...ended, kept: null });
+    },
+  );
+  const signedOut = () => {
+    onSignedOut?.();
+    tabs.signedOut();
+  };
   return {
     client,
-    scope: { ownerTag, fence, signedOut: tabs.signedOut } satisfies Scope,
+    scope: { ownerTag, fence, signedOut } satisfies Scope,
     listen: tabs.listen,
   };
 }
@@ -160,6 +199,9 @@ function ScopeNotice({ ended }: { ended: Ended }) {
           <AlertDescription>
             Your last change may or may not have taken effect.
           </AlertDescription>
+        )}
+        {ended.kept !== null && (
+          <AlertDescription>{ended.kept}</AlertDescription>
         )}
       </Alert>
       {!isReloading && <Button onClick={reloadDocument}>Reload</Button>}

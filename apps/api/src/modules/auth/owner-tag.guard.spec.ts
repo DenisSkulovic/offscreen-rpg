@@ -20,7 +20,7 @@ function admits(
 ) {
   const request = stub<AuthenticatedRequest>({
     ...parts,
-    user: { ...USER, ownerTag: tag(session) },
+    user: { ...USER, ownerTag: tag(session), accountTag: 'a' },
   });
   return guard.canActivate(new ExecutionContextHost([request]));
 }

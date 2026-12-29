@@ -17,7 +17,13 @@ const VERSION = '33333333-3333-4333-8333-333333333333';
 const AT = { storyId: STORY, passage: 2, documentId: DOCUMENT };
 const ACTOR = { userId: 'user-1' };
 const request = stub<AuthenticatedRequest>({
-  user: { id: 'user-1', name: 'Ada', email: 'ada@example.com', ownerTag: 't' },
+  user: {
+    id: 'user-1',
+    name: 'Ada',
+    email: 'ada@example.com',
+    ownerTag: 't',
+    accountTag: 'a',
+  },
 });
 
 function library(playing = true) {

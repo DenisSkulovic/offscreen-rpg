@@ -10,6 +10,7 @@ import {
   RECORD_KEY,
   refusal,
   startRecord,
+  ACCOUNT_TAG,
 } from '../../test/fixtures/api';
 import { renderScoped } from '../../test/fixtures/render';
 import { server } from '../../test/server';
@@ -27,7 +28,12 @@ const failed = {
 
 const show = (state: StartState) =>
   renderScoped(
-    <OfferedActions state={state} ownerTag={OWNER_TAG} clientKey={id(9)} />,
+    <OfferedActions
+      state={state}
+      ownerTag={OWNER_TAG}
+      accountTag={ACCOUNT_TAG}
+      clientKey={id(9)}
+    />,
   );
 const onRetry = (answer: () => Response | Promise<Response>) => {
   const sent: unknown[] = [];

@@ -7,6 +7,7 @@ export const USER = {
   name: 'Ada',
   email: 'ada@example.com',
   ownerTag: OWNER_TAG,
+  accountTag: `v1.account.${'b'.repeat(64)}`,
 };
 
 /** What the API tells an operator it admits. */

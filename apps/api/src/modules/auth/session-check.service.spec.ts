@@ -12,7 +12,13 @@ type Resolution = Awaited<ReturnType<SessionService['resolveSession']>>;
 
 const authenticated = (id: string, ownerTag: string): Resolution => ({
   kind: 'authenticated',
-  user: { id, name: 'Ada', email: 'ada@example.com', ownerTag },
+  user: {
+    id,
+    name: 'Ada',
+    email: 'ada@example.com',
+    ownerTag,
+    accountTag: 'a',
+  },
 });
 
 function checking(headers: AuthenticatedRequest['headers']) {
@@ -30,7 +36,13 @@ function checking(headers: AuthenticatedRequest['headers']) {
   );
   const request = stub<AuthenticatedRequest>({
     headers,
-    user: { id: 'u', name: 'Ada', email: 'ada@example.com', ownerTag: 't' },
+    user: {
+      id: 'u',
+      name: 'Ada',
+      email: 'ada@example.com',
+      ownerTag: 't',
+      accountTag: 'a',
+    },
   });
   return { checks, request, seen, session, operations };
 }

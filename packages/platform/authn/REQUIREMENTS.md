@@ -2,7 +2,7 @@
 
 - **ID prefix:** `AN`
 - **Kind:** server package
-- **Owns:** sign-in with GitHub, the stored session and its verification, sign-out, the browser-safe projection of the signed-in user, the tag of a session, each user's display settings, the identity reads Admin uses, and the identity tables.
+- **Owns:** sign-in with GitHub, the stored session and its verification, sign-out, the browser-safe projection of the signed-in user, the tag of a session and of an account, each user's display settings, the identity reads Admin uses, and the identity tables.
 - **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, the database pool ([db](../../foundation/db/REQUIREMENTS.md)).
 
 ## Purpose
@@ -171,7 +171,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 ### The projection of the user
 
-- **AN-22** The projection is exactly the user's id, display name, email, session tag and, once built, display settings (AN-70). (for AN-P6)
+- **AN-22** The projection is exactly the user's id, display name, email, session tag, account tag and, once built, display settings (AN-70). (for AN-P6)
 - **AN-71** `currentUserSchema` refuses a projection with any other field, or without one of its fields.
   Without it, a field added by mistake would reach the browser. (for AN-P6)
 - **AN-70** The projection carries the user's stored display settings. (not built) (for AN-P8)
@@ -192,6 +192,14 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-74** When a caller sends more than one tag, or a value that is not in the tag format, `checkOwnerTag` returns `malformed`. (for AN-P5)
 - **AN-75** When a caller sends a well-formed tag that is not the expected one, `checkOwnerTag` returns `changed`. (for AN-P5)
 - **AN-76** When a caller sends the expected tag, `checkOwnerTag` returns no refusal. (for AN-P5)
+
+### The tag of an account
+
+- **AN-112** An account's tag is the same for every session of the user, on every instance configured with the same secret.
+  Without it, a browser would not recognise the account that wrote a text it kept. (for AN-P2)
+- **AN-113** Another user has another account tag, and so has the same user under another secret. (for AN-P5)
+- **AN-114** The account tag reveals neither the user id nor the secret: it is a keyed one-way derivation, under a key of its own derived from the secret. (analysis) (for AN-P6)
+- **AN-115** The account tag is proof of nothing: `checkOwnerTag` refuses it as `malformed`, and no operation of the package takes it. (for AN-P1)
 
 ### Signing out
 

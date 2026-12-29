@@ -40,6 +40,11 @@ export class People {
     private readonly sessions: Sessions,
   ) {}
 
+  /** The same person signs in once more, under a new session. */
+  async signInAgain(context: BrowserContext, { userId }: Person) {
+    await this.sessions.signInAs(context, userId);
+  }
+
   /** Signs a new person in to the browser context; whoever was signed in there is replaced. */
   async signIn(
     context: BrowserContext,
