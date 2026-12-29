@@ -14,7 +14,13 @@ import { StoryNameController } from './story-name.controller.js';
 
 const STORY = '11111111-1111-4111-8111-111111111111';
 const request = stub<AuthenticatedRequest>({
-  user: { id: 'user-1', name: 'Ada', email: 'ada@example.com', ownerTag: 't' },
+  user: {
+    id: 'user-1',
+    name: 'Ada',
+    email: 'ada@example.com',
+    ownerTag: 't',
+    accountTag: 'a',
+  },
 });
 
 function naming() {
@@ -30,7 +36,7 @@ function naming() {
 const refusal = (code: string) => (error: unknown) =>
   error instanceof RefusalError && error.code === code;
 
-test("API-118 a new name is handed to Stories as the session's user and answered as stored", async () => {
+test("API-119 a new name is handed to Stories as the session's user and answered as stored", async () => {
   const { controller, db, rename } = naming();
   rename.reply.value = { kind: 'renamed', title: 'The keeper' };
   assert.deepEqual(
@@ -50,7 +56,7 @@ test("API-118 a new name is handed to Stories as the session's user and answered
   ]);
 });
 
-test('API-118 what Stories refuses is answered as missing, out of date or not well formed', async () => {
+test('API-119 what Stories refuses is answered as missing, out of date or not well formed', async () => {
   for (const [kind, code] of [
     ['not-available', 'not_found'],
     ['stale-title', 'out_of_date'],
@@ -65,7 +71,7 @@ test('API-118 what Stories refuses is answered as missing, out of date or not we
   }
 });
 
-test('API-14 API-118 the body names a title and the one it replaces, and nothing else', () => {
+test('API-14 API-119 the body names a title and the one it replaces, and nothing else', () => {
   const body = parameterSchema(StoryNameController, 'rename', 2);
   assert.ok(body.safeParse({ name: 'B', replaces: 'A' }).success);
   for (const refused of [
