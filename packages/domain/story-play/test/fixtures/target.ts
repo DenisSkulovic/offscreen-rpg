@@ -62,7 +62,8 @@ export type StepState =
   | {
       readonly state: 'failed';
       readonly reason: FailureReason;
-      readonly retry: {
+      /** Absent for a setup that may not be tried again (SP-373). */
+      readonly retry?: {
         readonly attemptId: string;
         readonly maximum: Microusd;
       };
@@ -102,7 +103,38 @@ export interface StoryView {
   readonly next: {
     readonly maximum: Microusd;
   } | null;
+  /** SP-373: there until the story begins. */
+  readonly setup?: {
+    /** The number of the current setup. */
+    readonly current: number | null;
+    readonly decisionOpen: boolean;
+    /** What each possible command names; a command that is not possible is absent. */
+    readonly commands: {
+      readonly requestSetup?: {
+        readonly stepId: string;
+        readonly maximum: Microusd;
+      };
+      readonly changePrompt?: { readonly revision: number };
+      readonly keepSetup?: {
+        readonly setup: number;
+        readonly revision: number;
+      };
+      readonly beginStory?: {
+        readonly setup: number;
+        readonly maximum: Microusd;
+      };
+    };
+  };
 }
+
+/** SP-383: the current Story Prompt and, while a decision is open, the one to go back to. */
+export interface StoryPrompts {
+  readonly current: { readonly revision: number; readonly prompt: string };
+  readonly earlier?: { readonly revision: number; readonly prompt: string };
+}
+
+/** Until the story begins, a start and the list tell its setup apart (SP-378). */
+export type SetupState = 'being_set_up' | 'set_up' | 'setup_failed';
 
 export interface PassageSummary {
   readonly number: number;
@@ -115,7 +147,7 @@ export interface StorySummary {
   readonly storyId: string;
   readonly title: string;
   readonly profileName?: string;
-  readonly state: 'being_started' | 'opening_failed' | 'playable';
+  readonly state: 'being_started' | 'opening_failed' | 'playable' | SetupState;
   readonly retry?: { readonly attemptId: string; readonly maximum: string };
 }
 
@@ -154,7 +186,7 @@ export interface StartInput {
 export type StartState =
   | { readonly state: 'not_found' }
   | {
-      readonly state: 'being_started' | 'failed' | 'playable';
+      readonly state: 'being_started' | 'failed' | 'playable' | SetupState;
       readonly storyId: string;
       readonly step?: StepState;
     };
@@ -250,6 +282,7 @@ export interface StoryPlay {
     >
   >;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
+  readPrompts(actor: Actor, storyId: string): Promise<Result<StoryPrompts>>;
   listStories(
     actor: Actor,
     cursor?: string,
@@ -500,7 +533,12 @@ export interface Built {
   >;
   readonly reading: Pick<
     StoryPlay,
-    'readStart' | 'readStory' | 'listStories' | 'listPassages' | 'readPassage'
+    | 'readStart'
+    | 'readStory'
+    | 'readPrompts'
+    | 'listStories'
+    | 'listPassages'
+    | 'readPassage'
   > & {
     readStartOffer(
       mode: unknown,
@@ -544,6 +582,7 @@ export function asStoryPlay(built: Built): StoryPlay {
     readStartOffer: (_actor, mode) =>
       Promise.resolve(reading.readStartOffer(mode)),
     readStory: (actor, id) => reading.readStory(toActor(actor), id),
+    readPrompts: (actor, id) => reading.readPrompts(toActor(actor), id),
     listStories: (actor, cursor) => reading.listStories(toActor(actor), cursor),
     listPassages: (actor, id, before) =>
       reading.listPassages(toActor(actor), id, before),
