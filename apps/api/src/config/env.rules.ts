@@ -3,56 +3,13 @@ import type { BillingConfig } from '@offscreen/billing';
 import { findRedisConfig } from '@offscreen/cache';
 import { readObjectStorageConfig } from '@offscreen/object-storage';
 import { inspectionConfigSchema } from '@offscreen/story-play/schemas';
-import type { z } from 'zod';
+import {
+  hasStorySettings,
+  parseEnv,
+  refuseRetiredEnvVars,
+  requireStoryRedis,
+} from './env-check.rules.js';
 import { apiEnvSchema, storyEnvSchema } from './env.schema.js';
-
-const RETIRED_ENV_VARS = [
-  'OFFSCREEN_DOCUMENT_STORE',
-  'OFFSCREEN_DOCUMENT_ROOT',
-  'OFFSCREEN_DEFAULT_RULE_ROOT_HASH',
-  'OFFSCREEN_DEFAULT_RULE_SOURCE',
-] as const;
-
-export function refuseRetiredEnvVars(
-  env: Record<string, string | undefined>,
-): void {
-  const present = RETIRED_ENV_VARS.filter((name) => env[name]?.trim());
-  if (present.length > 0) {
-    throw new Error(
-      `Invalid API configuration: ${present.join(', ')}: retired`,
-    );
-  }
-}
-
-/** Field names only: the configuration holds credentials. */
-export function parseEnv<T extends z.ZodType>(
-  shape: T,
-  env: Record<string, string | undefined>,
-): z.output<T> {
-  const parsed = shape.safeParse(env);
-  if (!parsed.success) {
-    throw new Error(
-      `Invalid API configuration: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
-    );
-  }
-  return parsed.data;
-}
-
-/** Whether any setting of the story routes is present: then all of them are needed. */
-export function hasStorySettings(
-  env: Record<string, string | undefined>,
-): boolean {
-  return Object.keys(storyEnvSchema.shape).some((name) => env[name]?.trim());
-}
-
-/** The story routes publish and subscribe to hints on the process's Redis (`readConfig`). */
-export function requireStoryRedis(
-  env: Record<string, string | undefined>,
-): void {
-  if (findRedisConfig(env) === undefined) {
-    throw new Error('Invalid API configuration: REDIS_URL');
-  }
-}
 
 /**
  * Settings of the story routes: all absent (`undefined`, the routes that need them answer
