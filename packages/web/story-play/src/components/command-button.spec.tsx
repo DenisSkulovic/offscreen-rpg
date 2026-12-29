@@ -6,7 +6,12 @@ import { uuid } from '../../test/fixtures/story';
 import type { Command } from '../hooks/use-command';
 import { CommandButton } from './command-button';
 
-const body = { kind: 'setup', stepId: uuid(2), maximum: '7000' } as const;
+const body = {
+  kind: 'setup',
+  stepId: uuid(2),
+  revision: 1,
+  maximum: '7000',
+} as const;
 const areaRef = { current: null };
 
 const show = (command: Command) =>

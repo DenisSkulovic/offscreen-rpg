@@ -112,6 +112,7 @@ export interface StoryView {
     readonly commands: {
       readonly requestSetup?: {
         readonly stepId: string;
+        readonly revision: number;
         readonly maximum: Microusd;
       };
       readonly changePrompt?: { readonly revision: number };
@@ -121,6 +122,7 @@ export interface StoryView {
       };
       readonly beginStory?: {
         readonly setup: number;
+        readonly revision: number;
         readonly maximum: Microusd;
       };
     };
@@ -225,6 +227,7 @@ export interface StoryPlay {
     input: {
       readonly storyId: string;
       readonly stepId: string;
+      readonly revision: number;
       readonly maximum: Microusd;
     },
   ): Promise<Result<{ readonly stepId: string; readonly replayed: boolean }>>;
@@ -249,6 +252,7 @@ export interface StoryPlay {
     input: {
       readonly storyId: string;
       readonly setup: number;
+      readonly revision: number;
       readonly maximum: Microusd;
     },
   ): Promise<Result<{ readonly stepId: string; readonly replayed: boolean }>>;

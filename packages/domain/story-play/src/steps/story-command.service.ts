@@ -77,7 +77,7 @@ export class StoryCommandService {
       StepAdmissionService,
       'openFirst' | 'findEarlierStart' | 'continueFrom' | 'retry'
     >,
-    private readonly host: Pick<StoryHostClient, 'launchAttempt'>,
+    private readonly host: Pick<StoryHostClient, 'launchAttempt' | 'announce'>,
     private readonly setup: Pick<
       StorySetupService,
       'openAnother' | 'changePrompt' | 'keep' | 'openFirstPassage'
@@ -151,8 +151,10 @@ export class StoryCommandService {
       return { refused: 'invalid_request' };
     }
 
-    return await this.spending.inTransaction(
-      async ({ tx }) => await this.setup.changePrompt(tx, actor, parsed.data),
+    const change = parsed.data;
+
+    return await this.saveAndAnnounce(change.storyId, ({ tx }) =>
+      this.setup.changePrompt(tx, actor, change),
     );
   }
 
@@ -166,8 +168,10 @@ export class StoryCommandService {
       return { refused: 'invalid_request' };
     }
 
-    return await this.spending.inTransaction(
-      async ({ tx }) => await this.setup.keep(tx, actor, parsed.data),
+    const kept = parsed.data;
+
+    return await this.saveAndAnnounce(kept.storyId, ({ tx }) =>
+      this.setup.keep(tx, actor, kept),
     );
   }
 
@@ -205,6 +209,21 @@ export class StoryCommandService {
       await this.host.launchAttempt(failed.storyId, next.attemptId);
     }
     return next;
+  }
+
+  /**
+   * Saves a change that opens no step, and tells the story's other open pages once it is committed
+   * (SP-180). A repeat tells them again, in case the first notice was lost.
+   */
+  private async saveAndAnnounce<T extends object>(
+    storyId: string,
+    save: (funding: FundedTransaction) => Promise<T>,
+  ): Promise<Result<T>> {
+    const saved = await this.spending.inTransaction(save);
+    if (!('refused' in saved)) {
+      await this.host.announce(storyId);
+    }
+    return saved;
   }
 
   /** Saves the step a command leads to, and launches its attempt only if this call opened it. */

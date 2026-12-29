@@ -48,14 +48,22 @@ export const setupViewSchema = z.strictObject({
   decisionOpen: z.boolean(),
   commands: z.strictObject({
     requestSetup: z
-      .strictObject({ stepId: z.uuid(), maximum: microusdSchema })
+      .strictObject({
+        stepId: z.uuid(),
+        revision: z.int().min(1),
+        maximum: microusdSchema,
+      })
       .optional(),
     changePrompt: z.strictObject({ revision: z.int().min(1) }).optional(),
     keepSetup: z
       .strictObject({ setup: z.int().min(1), revision: z.int().min(1) })
       .optional(),
     beginStory: z
-      .strictObject({ setup: z.int().min(1), maximum: microusdSchema })
+      .strictObject({
+        setup: z.int().min(1),
+        revision: z.int().min(1),
+        maximum: microusdSchema,
+      })
       .optional(),
   }),
 });

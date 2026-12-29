@@ -51,6 +51,7 @@ describe('the durable journey', () => {
       await h.play.beginStory(owner, {
         storyId,
         setup: 1,
+        revision: 1,
         maximum: h.policy.opening.scripted.cap,
       }),
     );

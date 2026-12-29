@@ -781,8 +781,10 @@ describe('Now: illustrations', () => {
 });
 
 const maxima = { setup: '7000', opening: '9000' } as const;
-const another = { stepId: uuid(2), maximum: maxima.setup };
-const begin = { setup: 1, maximum: maxima.opening };
+/** The revision of the Story Prompt that the view gives with each paid command. */
+const revision = 3;
+const another = { stepId: uuid(2), revision, maximum: maxima.setup };
+const begin = { setup: 1, revision, maximum: maxima.opening };
 
 /** A story that has not begun: by default its first setup is ready for a participant who may play. */
 const unbegun = ({
@@ -1006,10 +1008,10 @@ describe('Now: before the story begins', () => {
       await waitFor(() => {
         expect(sent).toHaveLength(1);
       });
-      expect(sent[0]?.body).toEqual({ maximum });
+      expect(sent[0]?.body).toEqual({ revision: 3, maximum });
       expect(JSON.parse(sent[0]?.stored ?? '')).toEqual({
         storyId: STORY,
-        command: { ...named, maximum },
+        command: { ...named, revision: 3, maximum },
       });
       expect(option(name)).toHaveFocus();
       read =
@@ -1033,7 +1035,12 @@ describe('Now: before the story begins', () => {
       RECORD,
       JSON.stringify({
         storyId: STORY,
-        command: { kind: 'setup', stepId: uuid(2), maximum: '7000' },
+        command: {
+          kind: 'setup',
+          stepId: uuid(2),
+          revision: 3,
+          maximum: '7000',
+        },
       }),
     );
     let read = unbegun();
@@ -1242,7 +1249,7 @@ describe('Now: the Story Prompt before the story begins', () => {
       RECORD,
       JSON.stringify({
         storyId: STORY,
-        command: { kind: 'begin', setup: 1, maximum: '9000' },
+        command: { kind: 'begin', setup: 1, revision: 3, maximum: '9000' },
       }),
     );
     serveSetup(ready);

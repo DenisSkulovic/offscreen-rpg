@@ -17,6 +17,7 @@ import {
   type StoryView,
   storyViewSchema,
 } from '@offscreen/story-play/schemas';
+import type { CommandRecord } from './command-record';
 import { passagePollDelay } from './poll-delay';
 import { isStoryRefusal } from './refusals';
 import { acknowledgementSchema } from './wire';
@@ -224,12 +225,8 @@ export const archiveAvailableOptions = (
     staleTime: Infinity,
   });
 
-/** The body of a paid command: what it names and the maximum. */
-export type CommandBody =
-  | { kind: 'choose'; passage: number; option: number; maximum: string }
-  | { kind: 'retry'; attemptId: string; maximum: string }
-  | { kind: 'setup'; stepId: string; maximum: string }
-  | { kind: 'begin'; setup: number; maximum: string };
+/** A paid command: what it names and the maximum, as its record keeps it. */
+export type CommandBody = CommandRecord['command'];
 
 // A command is sent once; its 202 body is only an acknowledgement.
 const sendRequest = (ownerTag: string, path: string, body: object) => ({
@@ -258,11 +255,12 @@ export function postCommand(
   storyId: string,
   command: CommandBody,
 ) {
-  const { maximum } = command;
-  const body =
-    command.kind === 'choose'
-      ? { option: command.option, maximum }
-      : { maximum };
+  // Beside its path a command sends what the view gave with it.
+  const body = {
+    ...('option' in command && { option: command.option }),
+    ...('revision' in command && { revision: command.revision }),
+    maximum: command.maximum,
+  };
   return requestJson(
     sendRequest(ownerTag, commandPath(storyId, command), body),
   );

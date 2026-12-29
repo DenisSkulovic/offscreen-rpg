@@ -5,8 +5,8 @@ import {
   clientKeyParam,
   illustrationBody,
   keepBody,
-  maximumBody,
   offerQuery,
+  paidSetupBody,
   promptBody,
   numberParam,
   pageQuery,
@@ -77,9 +77,12 @@ test('API-14 API-115 a changed Story Prompt is as long as a start takes, and no 
 });
 
 test('API-14 API-114 a command before the story begins holds what its path does not', () => {
-  assert.equal(maximumBody.safeParse({ maximum: '5' }).success, true);
+  const paid = { revision: 1, maximum: '5' };
+  assert.equal(paidSetupBody.safeParse(paid).success, true);
+  // Without the revision of the Story Prompt nothing is paid for (SP-364, SP-368).
+  assert.equal(paidSetupBody.safeParse({ maximum: '5' }).success, false);
   assert.equal(keepBody.safeParse({ revision: 1 }).success, true);
-  for (const body of [maximumBody, keepBody, promptBody]) {
+  for (const body of [paidSetupBody, keepBody, promptBody]) {
     for (const malformed of [undefined, {}, { revision: 0, maximum: 5 }]) {
       assert.equal(body.safeParse(malformed).success, false);
     }

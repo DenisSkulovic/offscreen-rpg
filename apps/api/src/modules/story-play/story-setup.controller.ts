@@ -27,11 +27,11 @@ import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
 import { requireStoryPlay, served } from './refusal.mapper.js';
 import {
   keepBody,
-  maximumBody,
   numberParam,
+  paidSetupBody,
   promptBody,
   type KeepBody,
-  type MaximumBody,
+  type PaidSetupBody,
   type PromptBody,
 } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
@@ -56,7 +56,7 @@ export class StorySetupController {
   @DescribeRoute({
     summary: 'Asks for another setup of a story that has not begun',
     details:
-      'Name the latest setup step and send `maximum` as the story view showed it. Repeating it returns the same step.',
+      'Name the latest setup step and send `revision` and `maximum` as the story view showed them. Repeating it returns the same step.',
     status: 202,
     answer: chosenOptionSchema,
     refuses: [
@@ -75,7 +75,7 @@ export class StorySetupController {
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('stepId', { schema: uuidParam, pipes: [VALIDATE] }) stepId: string,
-    @Body({ schema: maximumBody, pipes: [VALIDATE] }) body: MaximumBody,
+    @Body({ schema: paidSetupBody, pipes: [VALIDATE] }) body: PaidSetupBody,
   ): Promise<AnswerOf<typeof chosenOptionSchema>> {
     const play = this.play();
     return served(
@@ -146,7 +146,7 @@ export class StorySetupController {
   @DescribeRoute({
     summary: 'Asks for the first passage, so that the story begins',
     details:
-      'Name the current setup and send `maximum` as the story view showed it. Repeating it returns the same step.',
+      'Name the current setup and send `revision` and `maximum` as the story view showed them. Repeating it returns the same step.',
     status: 202,
     answer: chosenOptionSchema,
     refuses: [
@@ -166,7 +166,7 @@ export class StorySetupController {
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('setup', { schema: numberParam, pipes: [VALIDATE] }) setup: number,
-    @Body({ schema: maximumBody, pipes: [VALIDATE] }) body: MaximumBody,
+    @Body({ schema: paidSetupBody, pipes: [VALIDATE] }) body: PaidSetupBody,
   ): Promise<AnswerOf<typeof chosenOptionSchema>> {
     const play = this.play();
     return served(

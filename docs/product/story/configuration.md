@@ -22,10 +22,10 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 A story begins in two stages, and each runs only when the participant asks for it.
 
 - **The setup comes first.** The Storyteller writes the documents that the story rests on, and stops.
-- **Then the story waits.** Nothing runs or is charged until the participant asks. They can read the setup, change the Story Prompt, ask for another setup, or ask for the first passage. `(not built)`
+- **Then the story waits.** Nothing runs or is charged until the participant asks. They can read the setup, change the Story Prompt, ask for another setup, or ask for the first passage.
 - **Another setup replaces the one before only when it succeeds.** Until then, and when it fails, the story keeps the one it has.
 - **When the Story Prompt changes after a setup exists,** nothing starts and nothing is lost. The participant decides between keeping the setup, asking for a new one and undoing the change. The first passage waits for that decision.
-- **The story begins when the participant asks for the first passage.** From then on the Story Prompt and the setup it rests on are fixed. A first passage that fails changes neither. `(not built)`
+- **The story begins when the participant asks for the first passage.** From then on the Story Prompt and the setup it rests on are fixed. A first passage that fails changes neither.
 
 ### The story's direction
 
