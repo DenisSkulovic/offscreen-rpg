@@ -11,9 +11,10 @@ import {
 } from '@offscreen/design-system';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { CurrentStory } from '../components/current-story';
 import { type Command, useCommand } from '../hooks/use-command';
+import { useNewFailure } from '../hooks/use-new-failure';
 import { useNewPassage } from '../hooks/use-new-passage';
 import {
   type StreamConnection,
@@ -25,7 +26,7 @@ import {
   storyRefusalOptions,
   storyViewOptions,
 } from '../queries';
-import { announcement, OFFLINE_TEXT, stepText } from '../story-text';
+import { announcement, OFFLINE_TEXT } from '../story-text';
 
 export interface NowScreenProps {
   storyId: string;
@@ -84,13 +85,7 @@ function Announcements({
   connection,
   isSettled,
 }: AnnouncementsProps) {
-  const failed = failureOf(story);
-  const attempt = failed?.attempt ?? '';
-  const [openedOn, setOpenedOn] = useState<string>();
-  if (story?.kind === 'story' && openedOn === undefined) {
-    setOpenedOn(attempt);
-  }
-  const isNewFailure = openedOn !== undefined && attempt !== openedOn;
+  const newFailure = useNewFailure(story);
   return (
     <>
       <p role="status" className="sr-only">
@@ -100,20 +95,13 @@ function Announcements({
         {connection === 'offline' && OFFLINE_TEXT}
       </p>
       <p role="status" className="sr-only">
-        {failed && isNewFailure && (
-          // A new element for each attempt, so two failures in the same words are both told.
-          <span key={attempt}>{stepText(failed.step)}</span>
+        {newFailure && (
+          // A new element for each failure, so two failures in the same words are both told.
+          <span key={newFailure.count}>{newFailure.text}</span>
         )}
       </p>
     </>
   );
-}
-
-function failureOf(story: StorySnapshot | undefined) {
-  const step = story?.kind === 'story' ? story.view.continuation : null;
-  return step?.state === 'failed'
-    ? { step, attempt: step.retry?.attemptId ?? '' }
-    : undefined;
 }
 
 interface ReadStateProps {

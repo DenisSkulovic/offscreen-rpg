@@ -75,7 +75,7 @@ Constrained by [the current passage](../../../docs/product/experience/reading-an
   Otherwise nothing unpressed takes focus or scrolls. (for SPW-P1)
 - **SPW-54** Whatever else arrives (progress, a notice, a lost connection, an illustration or its state) stands below the passage and its options, and never replaces, moves or covers either.
   The exceptions are the words of SPW-60 and a refusal at its option (SPW-16), which may move the options below that one: they follow the person's own press. (for SPW-P1, SPW-P8)
-- **SPW-44** Before passage 1 exists, the screen shows the opening step as the [story view](../../domain/story-play/REQUIREMENTS.md#reading-a-story) reports it: being written, with the Storyteller's activity, or failed, with its retry.
+- **SPW-44** Once the story has begun, and before passage 1 exists, the screen shows the opening step as the [story view](../../domain/story-play/REQUIREMENTS.md#reading-a-story) reports it: being written, with the Storyteller's activity, or failed, with its retry.
   Without it, a story whose opening failed would be an empty page. (for SPW-P3, SPW-P4)
 - **SPW-57** A story's look stays the same from passage to passage, and a scene's look goes with its passage.
   Reading, choosing and every message keep their place and their look in any of them ([design system](../design-system/REQUIREMENTS.md), DS-15). (not built) (for SPW-P1)
@@ -93,7 +93,7 @@ Constrained by [choosing](../../../docs/product/experience/reading-and-choosing.
 - **SPW-10** The record is checked against a schema when read.
   If it cannot be read, it is kept, and no choice, retry or illustration can be started from this story's page in this tab.
   The participant is told, with the way out: to allow site storage, or to open the story in a new tab. (for SPW-P2)
-- **SPW-11** The record holds only the kind of command, the story, the passage and the option (for a retry, the failed attempt) and the maximum sent.
+- **SPW-11** The record holds only the kind of command, the story, the passage and the option (for a retry, the failed attempt; before the story begins, what SPW-95 names) and the maximum sent.
   It belongs to the session that wrote it; the records of other sessions are removed from the tab. (for SPW-P2, SPW-P10)
 - **SPW-12** After a lost or unacknowledged answer, the story is read again, and until a read settles it the screen says that the outcome is not known yet, never success or failure.
   The participant can check again, which only reads. (for SPW-P2, SPW-P3)
@@ -110,16 +110,16 @@ Constrained by [choosing](../../../docs/product/experience/reading-and-choosing.
 Constrained by [the setup is ready](../../../docs/product/experience/story-creation.md#the-setup-is-ready). The states and commands are those of [Story Play](../../domain/story-play/REQUIREMENTS.md#the-setup).
 
 - **SPW-87** Until the story begins, its page shows its setup: being written, with the Storyteller's activity, failed, with the reason and its retry, or ready.
-  Of a ready one it says that nothing goes on by itself. (not built) (for SPW-P3, SPW-P4)
+  Of a ready one it says that nothing goes on by itself. (for SPW-P3, SPW-P4)
 - **SPW-88** Of a ready setup the page leads to its documents in the archive, and offers **Write the first passage** as its main action.
-  Reading them is offered, never demanded. (not built) (for SPW-P6, SPW-P12)
-- **SPW-97** The page offers the commands that the story view offers, and no other ([SP-373](../../domain/story-play/REQUIREMENTS.md#the-setup)); whoever may read but not play sees the state and the documents. (not built)
+  Reading them is offered, never demanded. (for SPW-P6, SPW-P12)
+- **SPW-97** The page offers the commands that the story view offers, and no other ([SP-373](../../domain/story-play/REQUIREMENTS.md#the-setup)); whoever may read but not play sees the state and the documents.
   Without it, a person would press what the server refuses. (for SPW-P3)
 - **SPW-91** Wherever another setup is possible, the page offers **Write a new setup**, and beside it stands that it uses the allowance and takes the place of a present one.
-  Where a failed setup can no longer be retried because the Story Prompt has changed, the page says so. (not built) (for SPW-P3, SPW-P5)
+  Where a failed setup can no longer be retried because the Story Prompt has changed, the page says so. (for SPW-P3, SPW-P5)
 - **SPW-92** While a decision is open, the page says that the Story Prompt has changed since the setup was written, and offers **Keep this setup**, **Write a new setup** and **Undo my change**, which saves the earlier text again. (not built) (for SPW-P3)
 - **SPW-93** A command of this section that has to wait cannot be pressed, stays reachable by keyboard, and names its reason beside it and to a screen reader: an open decision, a setup being written, or a change that is not saved. (not built) (for SPW-P3, SPW-P9)
-- **SPW-94** While another setup is being written, or after it failed, the page says so and that the present one stays, whose documents can still be read. (not built) (for SPW-P3, SPW-P4)
+- **SPW-94** While another setup is being written, or after it failed, the page says so and that the present one stays, whose documents can still be read. (for SPW-P3, SPW-P4)
 - **SPW-89** Whoever may play sees the Story Prompt in full and can change it, within the bounds of a start and with the same words for a blank or a too long one.
   It is sent only when they save it, and the page says that saving starts nothing. (not built) (for SPW-P3, SPW-P6)
 - **SPW-98** While the field differs from the saved Story Prompt, every other command of this section waits, and the page offers to save the change or to discard it. (not built)
@@ -130,12 +130,12 @@ Constrained by [the setup is ready](../../../docs/product/experience/story-creat
   When the Story Prompt was changed elsewhere meanwhile, nothing is overwritten: the page says so and shows the saved text beside the one in the field. (not built) (for SPW-P2, SPW-P3)
 - **SPW-100** After an unknown answer to a saved change or a kept setup, the page reads the story again and the control can be pressed again; no record is made of either, because a repeat changes nothing (SP-369). (not built) (for SPW-P2, SPW-P3)
 - **SPW-95** Another setup and the first passage go out once, with the maximum that the view gave, and are recorded and followed up as a choice is (SPW-5 to SPW-13, SPW-59).
-  The record names the setup step or the setup; a view that shows a later setup step, or that the story has begun, settles it. (not built) (for SPW-P2, SPW-P5)
+  The record names the setup step or the setup; a view that shows a later setup step, or that the story has begun, settles it. (for SPW-P2, SPW-P5)
 - **SPW-96** A refusal of a command of this section says what is so, that nothing was started, and what helps; the story is read again.
   For a setup too large to be kept, a shorter text or a new setup helps. (not built) (for SPW-P3)
-- **SPW-101** What SPW-25, SPW-26, SPW-48 and SPW-65 say of a passage being written holds for a setup being written. (not built)
+- **SPW-101** What SPW-25, SPW-26, SPW-48 and SPW-65 say of a passage being written holds for a setup being written.
   Without it, a finished setup could stay unseen. (for SPW-P4)
-- **SPW-102** A screen reader is told once when a setup is ready, when it failed, and when a decision opens or closes; when a pressed control goes away, the focus goes to what took its place. (not built) (for SPW-P9)
+- **SPW-102** A screen reader is told once when a setup is ready, when it failed, and when a decision opens or closes; when a pressed control goes away, the focus goes to what took its place. (for SPW-P9)
 
 ### States
 
@@ -279,9 +279,9 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 ## Owned data
 
-| Data                                                                                            | Kept until                                                                         | Erased by                                 | Statements              |
-| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------- |
-| The record of a choice or a retry whose outcome is not known, in the storage of the browser tab | It is settled, a story is opened there under another sign-in, or the tab is closed | This package, or the browser with the tab | SPW-9 to SPW-11, SPW-58 |
+| Data                                                                                       | Kept until                                                                         | Erased by                                 | Statements              |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------- |
+| The record of a paid command whose outcome is not known, in the storage of the browser tab | It is settled, a story is opened there under another sign-in, or the tab is closed | This package, or the browser with the tab | SPW-9 to SPW-11, SPW-58 |
 
 ## Invariants
 

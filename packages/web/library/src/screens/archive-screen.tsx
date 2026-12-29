@@ -3,6 +3,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import type { ComponentProps, Ref } from 'react';
 import { Page, PageHeader, TextLink } from '@offscreen/design-system';
 import {
   archiveHref,
@@ -24,6 +25,7 @@ import {
   documentsOptions,
   historyOptions,
   passagesOptions,
+  setupOptions,
   type StoryArchive,
 } from '../queries';
 import { isUnavailable } from '../refusals';
@@ -71,6 +73,8 @@ function PassageArchive({
   const documents = useInfiniteQuery(documentsOptions(archive, passage));
   const document = useQuery(documentOptions(archive, passage, open));
   const history = useQuery(historyOptions(archive, passage, open?.documentId));
+  // At passage 0 the address says that there is one; without an answer it is not offered.
+  const setup = useQuery({ ...setupOptions(archive), enabled: passage !== 0 });
   const { storyId } = archive;
   const headingRef = useDocumentFocus(passage, open?.documentId);
 
@@ -87,7 +91,12 @@ function PassageArchive({
   }
   return (
     <>
-      <PassagePicker storyId={storyId} passage={passage} passages={passages} />
+      <PassagePicker
+        storyId={storyId}
+        passage={passage}
+        passages={passages}
+        hasSetup={setup.data === true}
+      />
       <div className="grid gap-6 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
         <DocumentList
           storyId={storyId}
@@ -96,29 +105,53 @@ function PassageArchive({
           documents={documents}
         />
         {open && (
-          <div className="min-w-0 space-y-6">
-            <p className="md:hidden">
-              <SelectionLink
-                href={archiveHref(storyId, { passage })}
-                current={false}
-              >
-                Back to the documents
-              </SelectionLink>
-            </p>
-            <OpenDocument
-              key={`${String(passage)}:${open.versionId}`}
-              document={document}
-              headingRef={headingRef}
-            />
-            <VersionHistory
-              storyId={storyId}
-              passage={passage}
-              open={open}
-              history={history}
-            />
-          </div>
+          <OpenColumn
+            storyId={storyId}
+            passage={passage}
+            open={open}
+            document={document}
+            headingRef={headingRef}
+            history={history}
+          />
         )}
       </div>
     </>
+  );
+}
+
+/** The open document and its history, with the way back to the list in a narrow window. */
+function OpenColumn({
+  storyId,
+  passage,
+  open,
+  document,
+  headingRef,
+  history,
+}: Pick<
+  ComponentProps<typeof VersionHistory>,
+  'storyId' | 'passage' | 'open' | 'history'
+> & {
+  document: ComponentProps<typeof OpenDocument>['document'];
+  headingRef: Ref<HTMLHeadingElement>;
+}) {
+  return (
+    <div className="min-w-0 space-y-6">
+      <p className="md:hidden">
+        <SelectionLink href={archiveHref(storyId, { passage })} current={false}>
+          Back to the documents
+        </SelectionLink>
+      </p>
+      <OpenDocument
+        key={`${String(passage)}:${open.versionId}`}
+        document={document}
+        headingRef={headingRef}
+      />
+      <VersionHistory
+        storyId={storyId}
+        passage={passage}
+        open={open}
+        history={history}
+      />
+    </div>
   );
 }

@@ -24,6 +24,8 @@ export type NoticeCode =
   | 'writerUnavailable'
   | 'writingPaused'
   | 'movedOn'
+  | 'beingWritten'
+  | 'decisionOpen'
   | 'refused'
   | 'storageUnavailable'
   | 'stillUnknown';
@@ -42,8 +44,8 @@ const NOTICE_OF_CODE: Readonly<Record<PreAdmissionRefusal, NoticeCode>> = {
   mode_unavailable: 'refused',
   profile_unavailable: 'refused',
   inspection_unavailable: 'refused',
-  being_written: 'refused',
-  decision_open: 'refused',
+  being_written: 'beingWritten',
+  decision_open: 'decisionOpen',
   setup_too_large: 'refused',
 };
 

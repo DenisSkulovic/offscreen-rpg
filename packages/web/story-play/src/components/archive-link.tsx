@@ -9,17 +9,30 @@ interface ArchiveLinkProps {
   storyId: string;
   ownerTag: string;
   passage: number | null;
+  /** Given, the link says this and leads to that passage itself, not to the latest one. */
+  label?: string;
 }
 
 /** Shown only where the archive answers (SPW-4). */
-export function ArchiveLink({ storyId, ownerTag, passage }: ArchiveLinkProps) {
+export function ArchiveLink({
+  storyId,
+  ownerTag,
+  passage,
+  label,
+}: ArchiveLinkProps) {
   const available = useQuery(
     archiveAvailableOptions(ownerTag, storyId, passage),
   );
   return (
     available.data && (
-      <TextLink render={<Link href={`/stories/${storyId}/archive`} />}>
-        Archive
+      <TextLink
+        render={
+          <Link
+            href={`/stories/${storyId}/archive${label ? `?passage=${String(passage)}` : ''}`}
+          />
+        }
+      >
+        {label ?? 'Archive'}
       </TextLink>
     )
   );
