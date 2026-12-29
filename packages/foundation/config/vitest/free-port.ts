@@ -6,6 +6,7 @@ import { connect, createServer } from 'node:net';
  * A loopback port for a program that a test starts, held for it (CFG-52). Temporal's SDK picks one
  * the same way: a connection that the listening side closes first stays in TIME_WAIT, so the system
  * hands the port to nobody who asks for any, while a server that names it can still listen there.
+ * @public Tests that start a program use it.
  */
 export async function freePort(): Promise<number> {
   const server = createServer().listen(0, '127.0.0.1');
@@ -18,7 +19,7 @@ export async function freePort(): Promise<number> {
     server.once('connection', resolve),
   );
   const client = connect(address.port, '127.0.0.1');
-  const socket = await accepted;
+  const [socket] = await Promise.all([accepted, once(client, 'connect')]);
   socket.end();
   await once(client.resume(), 'close');
   server.close();

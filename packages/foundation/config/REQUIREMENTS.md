@@ -2,7 +2,7 @@
 
 - **ID prefix:** `CFG`
 - **Kind:** server package
-- **Owns:** the shared TypeScript compiler settings, the build command that compiles a workspace with them, the limits every unit test runs under (its time, and no real dependency), and the Vitest configuration of the server workspaces.
+- **Owns:** the shared TypeScript compiler settings, the build command that compiles a workspace with them, the limits every unit test runs under (its time, and no real dependency), the Vitest configuration of the server workspaces, and the port that a test gives a program it starts.
 - **Does not own:** a workspace's roots, output directories and included files (that workspace), or lint, format and runtime settings ([code quality](../../../.agents/rules/code-quality.md)).
 
 ## Purpose
@@ -175,9 +175,9 @@ A stub that checks what it was asked needs to know when the case is over.
 
 A test that starts a program has to tell it a port before the program listens.
 
-- **CFG-52** `freePort()` gives a loopback port on which nothing listens, and the system gives it to nobody who asks for any port during the next 30 s.
-  Whoever names the port can listen there.
-  Without it, another test takes the port before the program listens, and a run fails by chance. (for CFG-P3)
+- **CFG-52** `freePort()` gives a loopback port that nobody who asks for any port gets during the next 30 s, while a program that names it can listen there.
+  Linux keeps it back for 60 s, so the time holds by inspection.
+  Without it, another test takes the port first, and a run fails by chance. (for CFG-P3)
 
 ### Public surface
 
