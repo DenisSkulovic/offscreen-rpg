@@ -39,6 +39,9 @@ replicas:
   web: 1
   api: 1
   worker: 0
+# On: the scripted writer runs in the place of a model supplier (WL-46). Only for an environment with
+# tls.localCa, and its writer route names the Service model-stand-in (KUB-34).
+modelStandIn: false
 # On: the environment holds the Secret storyhand-billing with Stripe's three settings (WL-21).
 billing:
   enabled: false

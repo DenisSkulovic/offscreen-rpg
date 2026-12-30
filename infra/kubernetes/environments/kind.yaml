@@ -12,6 +12,8 @@ tls:
   localCa: true
 replicas:
   worker: 1
+# No model supplier: nothing on Kind costs money (infra/kind/secrets.sh names this stand-in).
+modelStandIn: true
 # The story routes of the API; the API image holds the directory (IMG-12).
 starterContentDir: /app/content/starter
 services:
