@@ -53,6 +53,7 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 | `reading`: `readDocumentHistory`, `readEditionChanges`, `readVersionMetadata`                                | methods   | DC-42 to DC-45, DC-47, DC-99                         |
 | `members`: `readCurrentEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, the two previews    | methods   | DC-29, DC-40 to DC-42, DC-46, DC-92, DC-159, DC-164  |
 | `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES` | methods   | DC-50 to DC-53, DC-59, DC-114, DC-115                |
+| `readQuery`, `matchText`: how a search compares words, for texts another package holds                       | functions | DC-179, DC-180                                       |
 | `grep`: `grepEdition`, `boundedMatch`                                                                        | methods   | DC-39, DC-54 to DC-56, DC-137                        |
 | `mountEdition`: a read-only filesystem over one edition                                                      | function  | DC-60 to DC-62, DC-120                               |
 | `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES`                                  | functions | DC-85, DC-103                                        |
@@ -261,6 +262,9 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-115** A search continuation is bound to the edition, mode and query; an unreadable or foreign one returns `invalid_cursor`.
   Without it, a page could leave out hits and nobody would know. (for DC-P8)
 - **DC-59** `rankWorkingBodies` scores a consumer's own texts as a content search does, and returns each score, best line and excerpt, so that both merge into one order. (no reason found)
+- **DC-179** `readQuery` gives the different words of a query, or the reason of DC-53 for which a content search would refuse it. (for DC-P12)
+- **DC-180** `matchText` gives how many of these words a text holds, compared as DC-172 to DC-178 say, and of its first line with the most: its start, how many it holds and where the first stands.
+  Without it, another package would compare words in its own way, and one query would find different things. (for DC-P8, DC-P12)
 
 ### Grep
 
@@ -305,7 +309,7 @@ None: the package reads no setting; its database arrives with each call.
 
 ### Public surface
 
-- **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `prepareManagedEdition`, `rankingPrefix` and `windowUtf16`.
+- **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `matchText`, `prepareManagedEdition`, `rankingPrefix`, `readQuery` and `windowUtf16`.
   Without it, a part of the inside could become something that other packages build on. (for DC-P12)
 - **DC-125** The created services are exactly `collections`, `catalogue`, `writing`, `managed`, `adoption`, `reading`, `members`, `search`, `grep` and `mountEdition`.
   Without it, a package could read a text without anybody asking whether it may. (for DC-P5, DC-P12)

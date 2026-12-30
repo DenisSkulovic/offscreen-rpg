@@ -69,11 +69,14 @@ export type {
   BoundedMatchOptions,
 } from './reading/grep/bounded-matcher.state.js';
 export type { BoundedMatchStopped } from './reading/grep/grep.errors.js';
+export { matchText, readQuery } from './reading/search/query.rules.js';
 export {
   MAX_WORKING_BODIES,
   rankingPrefix,
 } from './reading/search/ranking-bounds.rules.js';
 export type {
+  MatchedLine,
+  QueryReading,
   RankedWorkingBody,
   RankWorkingResult,
   SearchInput,
@@ -81,5 +84,6 @@ export type {
   SearchMode,
   SearchRequest,
   SearchResult,
+  TextMatch,
   WorkingBody,
 } from './reading/search/search.types.js';

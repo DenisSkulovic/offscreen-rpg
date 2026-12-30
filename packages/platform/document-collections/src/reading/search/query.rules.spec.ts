@@ -3,6 +3,8 @@ import {
   listQueryTerms,
   listQueryWords,
   localizeMatch,
+  matchText,
+  readQuery,
   validateQuery,
 } from './query.rules.js';
 
@@ -169,3 +171,65 @@ test.each([
     });
   },
 );
+
+test('DC-179 a query is read as its different words', () => {
+  expect(readQuery('Dragon castle, DRAGON')).toStrictEqual({
+    kind: 'ok',
+    words: ['dragon', 'castle'],
+  });
+});
+
+test.each([
+  { name: 'without text', query: ' ', reason: 'empty' },
+  { name: 'of signs', query: '!!!', reason: 'no_words' },
+  {
+    name: 'of 33 different words',
+    query: Array.from({ length: 33 }, (_, i) => `w${String(i)}`).join(' '),
+    reason: 'too_many_words',
+  },
+  { name: 'over 1,000 units', query: 'x'.repeat(1001), reason: 'too_long' },
+  { name: 'with a lone surrogate', query: 'a\ud800', reason: 'nul' },
+])('DC-179 a query $name is refused as $reason', ({ query, reason }) => {
+  expect(readQuery(query)).toStrictEqual({ kind: 'invalid_query', reason });
+});
+
+test.each([
+  {
+    name: 'words on different lines',
+    words: ['dragon', 'castle'],
+    text: 'a dragon\nthe old castle',
+    match: {
+      held: 2,
+      line: { index: 0, start: 0, held: 1, wordStart: 2 },
+    },
+  },
+  {
+    name: 'the most on a later line, as longer forms in another case',
+    words: ['dragon', 'castle'],
+    text: 'Dragon.\n\nIn the CASTLES of dragons',
+    match: {
+      held: 2,
+      line: { index: 2, start: 9, held: 2, wordStart: 16 },
+    },
+  },
+  {
+    name: 'a short word only inside a longer one and then alone',
+    words: ['an'],
+    text: 'anvil\nof an ox',
+    match: { held: 1, line: { index: 1, start: 6, held: 1, wordStart: 9 } },
+  },
+  {
+    name: 'a number after a hyphen',
+    words: ['03'],
+    text: 'on 2024-03-05',
+    match: { held: 1, line: { index: 0, start: 0, held: 1, wordStart: 8 } },
+  },
+  {
+    name: 'none of the words',
+    words: ['dragon'],
+    text: 'castle only',
+    match: { held: 0, line: null },
+  },
+])('DC-180 a text with $name', ({ words, text, match }) => {
+  expect(matchText(words, text)).toStrictEqual(match);
+});

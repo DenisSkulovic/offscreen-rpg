@@ -13,10 +13,12 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
     'createDocumentCollectionServices',
     'decodePathCursor',
     'encodePathCursor',
+    'matchText',
     'pathSetCollision',
     'pathViolation',
     'prepareManagedEdition',
     'rankingPrefix',
+    'readQuery',
     'windowUtf16',
   ]);
 });
