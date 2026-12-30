@@ -1,4 +1,4 @@
-import type { Tx } from '@offscreen/db';
+import type { Executor, Tx } from '@offscreen/db';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import { refused } from '../../transaction/refusal.rules.js';
 import type {
@@ -55,6 +55,11 @@ export class AccountService {
       : { kind: 'payer', accountId: account.id };
   }
 
+  /** The user's account, by a plain read that holds nothing (USG-286). */
+  async findPayer(db: Executor, userId: string): Promise<string | undefined> {
+    return (await this.accounts.findByUser(db, userId))?.id;
+  }
+
   /** The user's account, created when there is none (USG-2, USG-78). */
   async createAccount(
     tx: Tx,
@@ -94,12 +99,12 @@ export class AccountService {
 
   /** Why the account cannot spend, or undefined when it can (USG-13, USG-70). */
   async checkSpending(
-    tx: Tx,
+    db: Executor,
     accountId: string,
   ): Promise<RefusalCode | undefined> {
     return payerRefusal({
-      exists: await this.accounts.accountExists(tx, accountId),
-      frozen: await this.isFrozen(tx, accountId),
+      exists: await this.accounts.accountExists(db, accountId),
+      frozen: await this.isFrozen(db, accountId),
     });
   }
 
@@ -131,9 +136,9 @@ export class AccountService {
   }
 
   /** Whether the platform or the account is frozen, asked in that order (USG-70). */
-  private async isFrozen(tx: Tx, accountId: string): Promise<boolean> {
+  private async isFrozen(db: Executor, accountId: string): Promise<boolean> {
     for (const subject of [null, accountId]) {
-      const latest = await this.accounts.findLatestFreeze(tx, subject);
+      const latest = await this.accounts.findLatestFreeze(db, subject);
       if (latest?.frozen === true) {
         return true;
       }

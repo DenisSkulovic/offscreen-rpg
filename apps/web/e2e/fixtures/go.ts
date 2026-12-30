@@ -69,13 +69,19 @@ export class Go {
   }
 
   /** The form, filled in so that the story can begin. */
-  async toNewStory({ premise = PREMISE }: { premise?: string } = {}) {
+  async toNewStory(options: { premise?: string } = {}) {
+    const screen = await this.toFilledNewStory(options);
+    // Enabled once the server has said that a start is offered.
+    await expect(screen.begin).toBeEnabled();
+    return screen;
+  }
+
+  /** New Story, scripted and filled in, whether or not a story can be begun. */
+  async toFilledNewStory({ premise = PREMISE }: { premise?: string } = {}) {
     await openPage(this.page, '/stories/new');
     const screen = newStoryScreen(this.page);
     await screen.scripted.check();
     await screen.premise.fill(premise);
-    // Enabled once the server has said what a start may cost.
-    await expect(screen.begin).toBeEnabled();
     return screen;
   }
 

@@ -28,6 +28,26 @@ export function openingContract(start: StartCase): void {
     ]);
   });
 
+  test('USG-234 USG-285 USG-12 USG-13 headroom is answered for a payer that may spend, and refused while spending is frozen', async () => {
+    const c = await start();
+    const ask = (userId = c.payer.userId) =>
+      c.subject.usage.operations.checkHeadroom(c.subject.db, {
+        userId,
+        mode: 'scripted',
+        allocations: ALLOCATIONS,
+      });
+
+    const free = await ask();
+    const unknown = await ask(randomUUID());
+    await c.subject.setFrozen(c.accountId, true);
+
+    expect([free, unknown, await ask()]).toStrictEqual([
+      { kind: 'ok' },
+      refused('payer_missing'),
+      refused('frozen'),
+    ]);
+  });
+
   test('USG-234 USG-9 USG-113 USG-114 USG-211 an opened operation has the facts it was opened with and holds all its allocations', async () => {
     const c = await start();
     const taskKey = randomUUID();

@@ -88,7 +88,7 @@ test('USG-116 USG-118 USG-120 allocations that share a scope add up with what it
 test('USG-12 USG-123 USG-124 operations opened in one transaction each see the earlier holds, and checkHeadroom answers with allocations and writes nothing', async () => {
   const checkHeadroom = operation(entries.composition, 'checkHeadroom');
   const openOperation = operation(entries.composition, 'openOperation');
-  const { accountId } = await fundedAccount(t, LIMITED);
+  const { userId, accountId } = await fundedAccount(t, LIMITED);
   assert.equal(
     (
       await setScoped(t.owner, {
@@ -111,13 +111,13 @@ test('USG-12 USG-123 USG-124 operations opened in one transaction each see the e
       fin,
       opening(accountId, [alloc(ROUTE_B, 600n)]),
     );
-    const fits = await checkHeadroom(tx, fin, {
-      accountId,
+    const fits = await checkHeadroom(tx, {
+      userId,
       mode: 'scripted',
       allocations: [alloc(ROUTE_A, 400n)],
     });
-    const exceeds = await checkHeadroom(tx, fin, {
-      accountId,
+    const exceeds = await checkHeadroom(tx, {
+      userId,
       mode: 'scripted',
       allocations: [alloc(ROUTE_A, 500n)],
     });

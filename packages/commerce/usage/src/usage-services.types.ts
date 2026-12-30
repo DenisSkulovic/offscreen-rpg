@@ -12,7 +12,11 @@ export interface UsageServices {
   readonly accounts: Pick<AccountService, 'lockPayer'>;
   readonly operations: Pick<
     OperationService,
-    'openOperation' | 'bindExecution' | 'closeOperation' | 'readDeliverability'
+    | 'openOperation'
+    | 'checkHeadroom'
+    | 'bindExecution'
+    | 'closeOperation'
+    | 'readDeliverability'
   >;
   readonly attempts: Pick<
     AttemptService,
@@ -30,12 +34,6 @@ export interface UsageServices {
     | 'postponeReconciliation'
   >;
   readonly reports: Pick<UsageReportService, 'findOperation'>;
-}
-
-/** What `createUsageServices` returns: beyond what every consumer fakes, the headroom check (USG-12). */
-export interface FundedWorkServices extends UsageServices {
-  readonly operations: UsageServices['operations'] &
-    Pick<OperationService, 'checkHeadroom'>;
 }
 
 /** The read-only views (USG-228). */

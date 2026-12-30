@@ -114,17 +114,17 @@ export class LimitService {
 
   /** The limits the allocations are counted in at `at`, or why they do not fit (USG-9, USG-10, USG-12). */
   async checkFit(
-    tx: Tx,
+    db: Executor,
     { accountId, mode, allocations }: Asked,
     at: string,
   ): Promise<{ readonly counted: readonly CountedLimit[] } | Refusal> {
     const activeLimits = await this.limits.readActiveLimits(
-      tx,
+      db,
       mode,
       accountId,
     );
     const counted = await this.countLimits(
-      tx,
+      db,
       { mode, accountId, at },
       applicableLimits(activeLimits, allocations),
     );

@@ -115,6 +115,10 @@ function createFakeServices(
     accounts: { lockPayer: gate.locked('lockPayer', accounts.lockPayer) },
     operations: {
       openOperation: gate.locked('openOperation', operations.openOperation),
+      checkHeadroom: (_db, input) =>
+        gate.answered('checkHeadroom', input, () =>
+          operations.checkHeadroom(input),
+        ),
       bindExecution: gate.locked('bindExecution', operations.bindExecution),
       closeOperation: gate.locked('closeOperation', operations.closeOperation),
       readDeliverability: gate.locked(
