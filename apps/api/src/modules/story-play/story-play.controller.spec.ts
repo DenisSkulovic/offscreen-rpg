@@ -47,7 +47,7 @@ function stories(playing = true) {
           }),
           reading: stub<StoryPlay['reading']>({
             readStart: reading.later('readStart'),
-            readStartOffer: reading.now('readStartOffer'),
+            readStartOffer: reading.later('readStartOffer'),
           }),
           illustrations: stub<StoryPlay['illustrations']>({
             request: illustrating.later('request'),
@@ -101,9 +101,10 @@ const ROUTES: Route[] = [
   ),
   command(
     'startOffer',
-    (c) => c.startOffer({ mode: 'live' }),
+    (c) => c.startOffer(request, { mode: 'live' }),
     'reading',
     'readStartOffer',
+    ACTOR,
     'live',
   ),
 ];
