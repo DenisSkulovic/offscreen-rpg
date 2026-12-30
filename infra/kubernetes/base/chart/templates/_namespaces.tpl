@@ -4,5 +4,6 @@
 {{- if not .Values.certManagerProvided }}{{ $ns = append $ns .Values.namespaces.certManager }}{{ end -}}
 {{- if .Values.enabled.postgres }}{{ $ns = append $ns .Values.namespaces.postgres }}{{ $ns = append $ns .Values.namespaces.cnpg }}{{ end -}}
 {{- if .Values.enabled.telemetry }}{{ $ns = append $ns .Values.namespaces.telemetry }}{{ end -}}
+{{- if .Values.enabled.temporal }}{{ $ns = append $ns .Values.namespaces.temporal }}{{ end -}}
 {{- toJson (uniq $ns) -}}
 {{- end -}}

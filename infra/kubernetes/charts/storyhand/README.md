@@ -27,7 +27,7 @@ A Worker of the release does not start until it is told how long histories and s
 
 ## Known gaps
 
-- For Temporal or object storage in the cluster the chart tells the Worker neither period, because no platform applies one yet (TMP-3, OS-8), so such a Worker does not start.
+- For Temporal or object storage in the cluster the chart tells the Worker neither period, though Temporal applies one (TMP-3; object storage does not yet, OS-8), so such a Worker does not start.
 - The API runs without its story routes: the chart cannot give it the other story settings yet (Temporal, payload keys, writer routes, Redis, object storage), and the image does not carry `content/starter`.
 - The API does not receive the address of Redis, also where there is one, so each of its copies counts the limits by itself (WL-35).
 - No image carries `content/storyteller` or the command that publishes it, so an environment has no built-in Storyteller (STL-P4).

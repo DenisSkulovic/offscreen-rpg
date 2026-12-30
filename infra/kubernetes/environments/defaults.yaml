@@ -26,6 +26,7 @@ namespaces:
   certManager: cert-manager
   cnpg: cnpg-system
   telemetry: telemetry
+  temporal: temporal
 # Image digests are per release: pass them at apply time, e.g.
 #   --state-values-set images.api=sha256:<digest>
 images:
@@ -57,6 +58,12 @@ services:
       payloadExpiry: ''
   temporal:
     mode: disabled
+    # Never changed after the first installation: Temporal ignores a later value (TMP-7).
+    historyShards: 512
+    # Each namespace, and how long it keeps a finished history (TMP-3).
+    namespaces:
+      - { name: storyhand, retention: 72h }
+    webInterface: false
     external:
       # What the external server applies to the namespace, such as 72h (WL-24).
       historyRetention: ''

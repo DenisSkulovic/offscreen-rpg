@@ -10,10 +10,6 @@ import { readPlatformProfile } from '../platform/common/profile.mjs';
 import { statusObjectStorage } from '../platform/object-storage/providers/seaweedfs/install.mjs';
 import { RELEASE_CNPG_CLUSTER } from '../platform/postgres/config.mjs';
 import { assessCnpgClusterTopologyReadiness } from '../platform/postgres/cluster-readiness.mjs';
-import {
-  observeTemporalReady,
-  observeTemporalRelease,
-} from '../platform/temporal/readiness.mjs';
 import { observeGatewayStatus } from '../platform/gateway/install.mjs';
 import { observeRedisReady } from '../platform/redis/readiness.mjs';
 import { observeRabbitmqReady } from '../platform/rabbitmq/readiness.mjs';
@@ -488,18 +484,6 @@ function observeReleaseServiceState(serviceId, deps = {}) {
     return {
       state: topology.ok ? 'installed' : 'not-ready',
       detail: topology.ok ? undefined : topology.detail,
-    };
-  }
-
-  if (serviceId === 'temporal') {
-    const release = observeTemporalRelease('release', { run });
-    if (release.state === 'absent') return { state: 'not-installed' };
-    if (release.state === 'unreadable')
-      return { state: 'unreadable', detail: release.detail };
-    const readiness = observeTemporalReady('release', { run });
-    return {
-      state: readiness.ok ? 'installed' : 'not-ready',
-      detail: readiness.detail,
     };
   }
 

@@ -17,6 +17,7 @@ environments:
 {{- range $name, $svc := $s }}{{ $_ := set $inCluster $name (eq $svc.mode "in-cluster") }}{{ end }}
 {{- /* KUB-5: an application refuses to render without the backing services it needs. */}}
 {{- if eq $s.postgres.mode "disabled" }}{{ fail "storyhand needs postgres: set services.postgres.mode to in-cluster or external" }}{{ end }}
+{{- if and $inCluster.temporal (not $inCluster.postgres) }}{{ fail "temporal needs postgres in the cluster: set services.postgres.mode to in-cluster or attach Temporal from outside" }}{{ end }}
 {{- if gt (int $v.replicas.worker) 0 }}
 {{- range $need := list "temporal" "objectStorage" }}
 {{- if eq (index $s $need).mode "disabled" }}{{ fail (printf "the worker needs %s: set services.%s.mode or replicas.worker=0" $need $need) }}{{ end }}
@@ -115,7 +116,66 @@ releases:
         consumers:
           appNamespace: {{ $v.namespaces.apps }}
           cnpgNamespace: {{ $v.namespaces.cnpg }}
-          temporalNamespace: temporal
+          temporalNamespace: {{ $v.namespaces.temporal }}
+
+  - name: temporal
+    namespace: {{ $v.namespaces.temporal }}
+    chart: ./vendor/temporal-1.8.0.tgz
+    installed: {{ $inCluster.temporal }}
+    labels: {service: temporal}
+    {{- if $inCluster.temporal }}
+    needs: [{{ $v.namespaces.postgres }}/postgres]
+    # Its tables need the databases (KUB-15).
+    hooks:
+      {{- range list "temporal" "temporal-visibility" }}
+      - events: [presync]
+        command: kubectl
+        args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.postgres }}, wait, database/{{ . }}, "--for=jsonpath={.status.applied}=true", --timeout=600s]
+      {{- end }}
+    values:
+      - platform/temporal/temporal.values.yaml
+      - server:
+          config:
+            persistence:
+              numHistoryShards: {{ $s.temporal.historyShards }}
+              datastores:
+                {{- range list "default" "visibility" }}
+                {{ . }}: {sql: {connectAddr: "postgres-rw.{{ $v.namespaces.postgres }}.svc:5432"}}
+                {{- end }}
+            namespaces: {namespace: {{ toJson $s.temporal.namespaces }}}
+        web: {enabled: {{ $s.temporal.webInterface }}}
+        extraObjects:
+          - |
+            # Its own parts and its release test reach each other; from outside only the API and the Worker
+            # come in, at the frontend (TMP-4).
+            apiVersion: networking.k8s.io/v1
+            kind: NetworkPolicy
+            metadata:
+              name: temporal-parts
+              labels: {app.kubernetes.io/instance: temporal}
+            spec:
+              podSelector: {matchLabels: {app.kubernetes.io/instance: temporal}}
+              policyTypes: [Ingress]
+              ingress:
+                - from:
+                    - podSelector: {matchLabels: {app.kubernetes.io/instance: temporal}}
+          - |
+            apiVersion: networking.k8s.io/v1
+            kind: NetworkPolicy
+            metadata:
+              name: temporal-applications
+              labels: {app.kubernetes.io/instance: temporal}
+            spec:
+              podSelector: {matchLabels: {app.kubernetes.io/instance: temporal, app.kubernetes.io/component: frontend}}
+              policyTypes: [Ingress]
+              ingress:
+                - from:
+                    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $v.namespaces.apps }}}}
+                      podSelector:
+                        matchExpressions:
+                          - {key: app.kubernetes.io/name, operator: In, values: [api, worker]}
+                  ports: [{port: 7233}]
+    {{- end }}
 
   - name: telemetry
     namespace: {{ $v.namespaces.telemetry }}
@@ -173,7 +233,7 @@ releases:
     # A failed update is put back; without it, Helm keeps the settings that the failed one added (KUB-32).
     atomic: true
     labels: {service: storyhand}
-    needs: [{{ $v.namespaces.apps }}/storyhand-migration, {{ $v.namespaces.edge }}/gateway]
+    needs: [{{ $v.namespaces.apps }}/storyhand-migration, {{ $v.namespaces.edge }}/gateway{{ if $inCluster.temporal }}, {{ $v.namespaces.temporal }}/temporal{{ end }}]
     # Without its certificate the address answers nobody (KUB-15).
     hooks:
       - events: [presync]

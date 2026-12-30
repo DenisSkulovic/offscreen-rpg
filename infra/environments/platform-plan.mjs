@@ -14,7 +14,6 @@ export const OPTIONAL_EXCLUDED_SERVICES = Object.freeze([
 export const PLATFORM_SERVICE_CATALOG = Object.freeze([
   'postgres',
   'object-storage',
-  'temporal',
   'gateway',
   'redis',
   'rabbitmq',
@@ -30,12 +29,7 @@ const SELECTION_ALIASES = new Set(['none', 'core', 'all']);
  * }} PlatformRefusal
  */
 
-const CORE_SERVICES = Object.freeze([
-  'postgres',
-  'object-storage',
-  'temporal',
-  'gateway',
-]);
+const CORE_SERVICES = Object.freeze(['postgres', 'object-storage', 'gateway']);
 
 /**
  * @param {'release'} profileId

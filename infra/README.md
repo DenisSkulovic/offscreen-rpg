@@ -47,7 +47,6 @@ The release is being rebuilt as a cluster-agnostic definition ([issue 176](https
 | Path                                                             | Holds                                                                                      |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | [`platform/common/`](platform/common/README.md)                  | The shared profile, pins, target guard and offline rendering (`pnpm infra:render`)        |
-| [`platform/temporal/`](platform/temporal/README.md)              | The durable-execution server on CloudNativePG                                              |
 | [`platform/redis/`](platform/redis/README.md)                    | A disposable cache instance                                                                |
 | [`platform/rabbitmq/`](platform/rabbitmq/README.md)              | A single-instance message broker, kept for a later consumer                                |
 | [`platform/object-storage/`](platform/object-storage/README.md)  | S3-compatible object storage                                                               |

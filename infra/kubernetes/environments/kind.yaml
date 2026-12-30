@@ -11,6 +11,8 @@ tls:
   issuer: storyhand-ca
   localCa: true
 services:
+  temporal:
+    mode: in-cluster
   telemetry:
     mode: in-cluster
     # The release instance of the observability group, beside the cluster (infra/kind/observability.sh).
