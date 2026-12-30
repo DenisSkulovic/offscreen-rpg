@@ -45,13 +45,6 @@ formatting() {
     git diff --name-only --diff-filter=d -z "$base" HEAD | xargs -0 -r pnpm -s exec prettier --check --ignore-unknown
   fi
 }
-# The checks of documents also read the tests, which name the statements they prove.
-documents() {
-  base=$(git merge-base origin/main HEAD)
-  if git diff --name-only "$base" HEAD | grep -qE '\.(mdc?|(spec|test|check|integration|e2e)\.tsx?)$'; then
-    pnpm -s docs:check
-  fi
-}
 # Every unit's tasks: the shared task cache replays each task whose inputs did not change, so only
 # what the change reaches runs. Two compiler or lint tasks at once and four builds: more has
 # frozen a workstation with 14 GB of memory.
@@ -62,7 +55,7 @@ turbo() {
 # lockfile disagree, which would rewrite the lockfile to match.
 step 'lockfile' pnpm -s install --frozen-lockfile --lockfile-only --prefer-offline
 step 'formatting' formatting
-step 'documents' documents
+step 'statements' pnpm -s check:trace --target origin/main
 step 'build' turbo build --concurrency=4
 step 'types and lint' turbo typecheck typecheck:root lint lint:root --concurrency=2
 if [ -n "$(git status --porcelain)" ]; then
