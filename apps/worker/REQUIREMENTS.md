@@ -228,7 +228,7 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
 - **WRK-39** For each source, metrics report the units in flight and the cap, the units ended by outcome (completed, cancelled, or failed and then either retried or dead-lettered), their execution duration and, where the transport exposes it, their wait before starting.
   Labels are role, source and unit kind; names follow the OpenTelemetry messaging conventions where one exists. (for WRK-P6)
 - **WRK-40** Metrics report the process lifecycle: the drain duration, units stopped at the end of a drain, and changes of each source's connection state. (for WRK-P6)
-- **WRK-41** The process reports its database pool and, in development, the duration of its queries, when its role uses the database ([OBS-15, OBS-18](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior)). (inspection) (for WRK-P6)
+- **WRK-41** The process reports its database pool and the duration of its queries, when its role uses the database ([OBS-15, OBS-18](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior)). (inspection) (for WRK-P6)
 - **WRK-42** When a unit carries trace context, the Worker continues that trace with one span for the unit, and the unit's log records carry the trace and span identity.
   A unit without trace context starts a new trace. (for WRK-P6)
 - **WRK-63** The process exports the spans of its own unit scope and of the scopes that its role declares, and of no other scope.

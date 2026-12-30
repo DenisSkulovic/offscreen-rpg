@@ -341,7 +341,8 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
 - **API-69** In development, when a request starts a durable execution, the execution carries the request's `traceparent`, so that the Worker continues the same trace ([WRK-42, WRK-59](../worker/REQUIREMENTS.md#required-behavior)).
   It carries nothing else, only while the request's span is recorded, and no span is made for the start. (for API-P10)
 - **API-52** In development, a log record written while a request is handled carries the ids of that request's trace and span. (for API-P10)
-- **API-53** The database pools report their state from the moment they open until they close: the runtime pool from the start, the staff pool once its login is accepted. (for API-P10)
+- **API-53** The database pools report their state from the moment they open until they close: the runtime pool from the start, the staff pool once its login is accepted.
+  In every deployment the process also reports how long its queries take ([OBS-15](../../packages/foundation/observability/REQUIREMENTS.md#database-diagnostics)). (for API-P10)
 
 ### Health
 
