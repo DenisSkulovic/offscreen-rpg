@@ -5,6 +5,8 @@ import { queryWrapper } from '../../test/fixtures/render';
 import { OWNER, passage, STORY } from '../../test/fixtures/story';
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { Passage } from './passage';
+// Read from the disk before the cases, so that none pays for it; the passage still loads it late.
+import './picture-slot';
 
 // The application's router loads late parts through React's own Suspense; outside it Next does not.
 vi.mock('next/dynamic', async () => ({
