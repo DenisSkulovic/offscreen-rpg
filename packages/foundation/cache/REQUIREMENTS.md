@@ -36,35 +36,35 @@ Consumers: the API, the Worker, and Story Play, which receives both connections 
 
 ### Offers
 
-| Name                 | Kind     | Statements                                        |
-| -------------------- | -------- | ------------------------------------------------- |
-| `findRedisConfig`    | function | CA-1, CA-2, CA-4, CA-25                           |
-| `createRedisClient`  | function | CA-5 to CA-9, CA-26, CA-27, CA-47, CA-58 to CA-60 |
-| `createSubscriber`   | function | CA-10                                             |
-| `createMemoryCache`  | function | CA-36                                             |
-| `LiveListeners`      | class    | CA-50 to CA-57                                    |
-| `MemoryCache`        | type     | CA-37, CA-39 to CA-41, CA-43                      |
-| `RedisClient`        | type     | CA-5 to CA-8, CA-48                               |
-| `RedisSubscriber`    | type     | CA-10 to CA-18, CA-24, CA-48                      |
-| `SubscriberListener` | type     | CA-13, CA-30                                      |
-| `PatternListener`    | type     | CA-24, CA-33                                      |
-| `RedisReport`        | type     | CA-9, CA-59, CA-60                                |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `findRedisConfig` | function | CA-1, CA-2, CA-4, CA-25 |
+| `createRedisClient` | function | CA-5 to CA-9, CA-26, CA-27, CA-47, CA-58 to CA-60 |
+| `createSubscriber` | function | CA-10 |
+| `createMemoryCache` | function | CA-36 |
+| `LiveListeners` | class | CA-50 to CA-57 |
+| `MemoryCache` | type | CA-37, CA-39 to CA-41, CA-43 |
+| `RedisClient` | type | CA-5 to CA-8, CA-48 |
+| `RedisSubscriber` | type | CA-10 to CA-18, CA-24, CA-48 |
+| `SubscriberListener` | type | CA-13, CA-30 |
+| `PatternListener` | type | CA-24, CA-33 |
+| `RedisReport` | type | CA-9, CA-59, CA-60 |
 
 ### Errors
 
-| Error                                       | Means                                                                                              | What changed                              | Statements          |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------- |
-| `Error` "Invalid REDIS_URL configuration"   | The setting is not an acceptable Redis URL                                                         | Nothing                                   | CA-4                |
-| `Error` "Redis subscriber is not connected" | The subscriber has no connection now                                                               | Nothing                                   | CA-12               |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `Error` "Invalid REDIS_URL configuration" | The setting is not an acceptable Redis URL | Nothing | CA-4 |
+| `Error` "Redis subscriber is not connected" | The subscriber has no connection now | Nothing | CA-12 |
 | An error of the `redis` SDK, from a command | Not connected, queue full, connection lost, no reply within the deadline, or refused by the server | Unknown when the command was already sent | CA-6 to CA-8, CA-20 |
-| An error of the server, from a subscription | The server refused the subscription                                                                | Nothing                                   | CA-31               |
-| An error of the `redis` SDK, from a release | The connection is down or was given up                                                             | The listener is not called again          | CA-14               |
+| An error of the server, from a subscription | The server refused the subscription | Nothing | CA-31 |
+| An error of the `redis` SDK, from a release | The connection is down or was given up | The listener is not called again | CA-14 |
 
 ### Configuration
 
-| Setting     | Required | Checked by        | Statements              |
-| ----------- | -------- | ----------------- | ----------------------- |
-| `REDIS_URL` | No       | `findRedisConfig` | CA-1, CA-2, CA-4, CA-25 |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `REDIS_URL` | No | `findRedisConfig` | CA-1, CA-2, CA-4, CA-25 |
 
 ## Required behavior
 
@@ -193,18 +193,18 @@ Each is an async iterator that gives `notice` once for each change it is told of
 The connection to Redis needs none: it is two clients and the rules of one setting.
 The listeners need none either: they are state that a consumer's service holds.
 
-| Service              | Responsible for                                           | Statements                                   | May call | Not its job                                         |
-| -------------------- | --------------------------------------------------------- | -------------------------------------------- | -------- | --------------------------------------------------- |
-| `MemoryCacheService` | Keeping values in process memory within size and lifetime | CA-37, CA-39 to CA-41, CA-43 to CA-46, CA-49 | none     | Reading a source, or deciding which values are kept |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `MemoryCacheService` | Keeping values in process memory within size and lifetime | CA-37, CA-39 to CA-41, CA-43 to CA-46, CA-49 | none | Reading a source, or deciding which values are kept |
 
 Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-60.
 
 ## Folders
 
-| Folder       | Holds                                                                    | May import from |
-| ------------ | ------------------------------------------------------------------------ | --------------- |
-| `./`         | The Redis connection and the memory cache of one process, and the entry  | `listeners/`    |
-| `listeners/` | Open listeners: what waits for each, its permission function and its end | none            |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The Redis connection and the memory cache of one process, and the entry | `listeners/` |
+| `listeners/` | Open listeners: what waits for each, its permission function and its end | none |
 
 ## Owned data
 
@@ -233,18 +233,18 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                             |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | A caller has the rights of the Redis user in its own URL (CA-2). A listener decides no right: it asks its consumer (CA-52, CA-54).                 |
-| Untrusted input           | CA-4; a value read from Redis is checked by the consumer that knows its shape.                                                                     |
-| Secrets and personal data | CA-4, CA-9                                                                                                                                         |
-| Concurrent calls          | CA-20, CA-26, CA-53                                                                                                                                |
-| Repetition and retry      | CA-6, CA-8                                                                                                                                         |
-| A dependency fails        | CA-6 to CA-8, CA-12, CA-13, CA-27, CA-31, CA-47, CA-48, CA-52, CA-58                                                                               |
-| Atomicity                 | None: each command is one call of the SDK, and the package combines none.                                                                          |
-| Retention and erasure     | CA-39; content that can be erased is never kept in memory ([caching rule](../../../.agents/rules/caching.md#how-it-is-built)).                     |
-| Telemetry                 | CA-9, CA-59, CA-60, where the caller writes the log record; CA-44 to CA-46, CA-49. A lookup in memory cannot fail, so there is no count of errors. |
-| Paid or external calls    | None: Redis is part of the deployment and no call is paid.                                                                                         |
+| Concern | Answer |
+| --- | --- |
+| Authorization | A caller has the rights of the Redis user in its own URL (CA-2). A listener decides no right: it asks its consumer (CA-52, CA-54). |
+| Untrusted input | CA-4; a value read from Redis is checked by the consumer that knows its shape. |
+| Secrets and personal data | CA-4, CA-9 |
+| Concurrent calls | CA-20, CA-26, CA-53 |
+| Repetition and retry | CA-6, CA-8 |
+| A dependency fails | CA-6 to CA-8, CA-12, CA-13, CA-27, CA-31, CA-47, CA-48, CA-52, CA-58 |
+| Atomicity | None: each command is one call of the SDK, and the package combines none. |
+| Retention and erasure | CA-39; content that can be erased is never kept in memory ([caching rule](../../../.agents/rules/caching.md#how-it-is-built)). |
+| Telemetry | CA-9, CA-59, CA-60, where the caller writes the log record; CA-44 to CA-46, CA-49. A lookup in memory cannot fail, so there is no count of errors. |
+| Paid or external calls | None: Redis is part of the deployment and no call is paid. |
 
 ## Not required
 

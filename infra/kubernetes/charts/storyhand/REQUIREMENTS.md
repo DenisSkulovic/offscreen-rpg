@@ -36,41 +36,41 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 
 ### Offers
 
-| Name                                                                 | Kind    | Statements                                     |
-| -------------------------------------------------------------------- | ------- | ---------------------------------------------- |
+| Name | Kind | Statements |
+| --- | --- | --- |
 | `component: applications`: Web, API, Worker, route, repair, clearing | release | WL-1 to WL-3, WL-6, WL-22, WL-29, WL-38, WL-45 |
-| `component: migration`: the migration Job of one API image           | release | WL-7, WL-8                                     |
-| `component: model-stand-in`: the model stand-in                      | release | WL-46, WL-47                                   |
-| `model-stand-in` on port 8080                                        | Service | WL-46, WL-47                                   |
-| `game-api` on port 3001                                              | Service | WL-13, WL-31, WL-37                            |
-| `billing-repair`                                                     | CronJob | WL-22, WL-23                                   |
-| `expired-sign-ins`                                                   | CronJob | WL-38, WL-39                                   |
+| `component: migration`: the migration Job of one API image | release | WL-7, WL-8 |
+| `component: model-stand-in`: the model stand-in | release | WL-46, WL-47 |
+| `model-stand-in` on port 8080 | Service | WL-46, WL-47 |
+| `game-api` on port 3001 | Service | WL-13, WL-31, WL-37 |
+| `billing-repair` | CronJob | WL-22, WL-23 |
+| `expired-sign-ins` | CronJob | WL-38, WL-39 |
 
 ### Errors
 
 Each of these stops the rendering, so nothing is applied.
 
-| Error                                                                | Means                                         | What changed | Statements |
-| -------------------------------------------------------------------- | --------------------------------------------- | ------------ | ---------- |
-| `images.<name> is required`, `images.<name> must be a sha256 digest` | An image is not named by its content          | Nothing      | WL-7       |
-| `services.temporal.external.historyRetention is required`            | The external service's period is not declared | Nothing      | WL-24      |
-| `services.objectStorage.external.payloadExpiry is required`          | The external store's period is not declared   | Nothing      | WL-24      |
-| `starterContentDir needs <service>: …`                               | Story routes without a service that they need | Nothing      | WL-40      |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `images.<name> is required`, `images.<name> must be a sha256 digest` | An image is not named by its content | Nothing | WL-7 |
+| `services.temporal.external.historyRetention is required` | The external service's period is not declared | Nothing | WL-24 |
+| `services.objectStorage.external.payloadExpiry is required` | The external store's period is not declared | Nothing | WL-24 |
+| `starterContentDir needs <service>: …` | Story routes without a service that they need | Nothing | WL-40 |
 
 ### Configuration
 
 [`environment.values.yaml.gotmpl`](environment.values.yaml.gotmpl) maps an environment's values onto these; the defaults are in [`values.yaml`](values.yaml).
 
-| Setting                                         | Required      | Checked by                 | Statements    |
-| ----------------------------------------------- | ------------- | -------------------------- | ------------- |
-| `hostname`, `gateway`, `images`                 | Yes           | Rendering                  | WL-6, WL-7    |
-| `replicas`                                      | No            | Nothing                    | WL-1          |
-| `database`, `secrets`: the names of the Secrets | No            | Nothing                    | WL-9 to WL-11 |
-| `billing.enabled`                               | No            | Nothing                    | WL-21, WL-22  |
-| `starterContentDir`: the story routes           | No            | Rendering, then the API    | WL-20, WL-40  |
-| `temporal`: address, queue and the two periods  | With a Worker | Rendering, then the Worker | WL-24, WL-26  |
-| `telemetry.endpoint`                            | No            | Nothing                    | WL-12         |
-| `modelStandIn`                                  | No            | Rendering (KUB-34)         | WL-46         |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `hostname`, `gateway`, `images` | Yes | Rendering | WL-6, WL-7 |
+| `replicas` | No | Nothing | WL-1 |
+| `database`, `secrets`: the names of the Secrets | No | Nothing | WL-9 to WL-11 |
+| `billing.enabled` | No | Nothing | WL-21, WL-22 |
+| `starterContentDir`: the story routes | No | Rendering, then the API | WL-20, WL-40 |
+| `temporal`: address, queue and the two periods | With a Worker | Rendering, then the Worker | WL-24, WL-26 |
+| `telemetry.endpoint` | No | Nothing | WL-12 |
+| `modelStandIn` | No | Rendering (KUB-34) | WL-46 |
 
 ## Required behavior
 
@@ -177,12 +177,12 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                                                       | Kept until                                                         | Erased by                   | Statements |
-| ---------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------- | ---------- |
-| The migration Job and its log                              | 7 days after it ended; one that succeeded goes with the next image | Helm, or the cluster itself | WL-8       |
-| The publication Job of the last attempt, and its log       | The next apply that changes the applications                       | Helm                        | WL-45      |
-| The last runs of the billing repair, as Jobs               | One newer successful run, or three newer failed ones               | The cluster itself          | WL-22      |
-| The last runs of the clearing of expired sign-ins, as Jobs | One newer successful run, or three newer failed ones               | The cluster itself          | WL-38      |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| The migration Job and its log | 7 days after it ended; one that succeeded goes with the next image | Helm, or the cluster itself | WL-8 |
+| The publication Job of the last attempt, and its log | The next apply that changes the applications | Helm | WL-45 |
+| The last runs of the billing repair, as Jobs | One newer successful run, or three newer failed ones | The cluster itself | WL-22 |
+| The last runs of the clearing of expired sign-ins, as Jobs | One newer successful run, or three newer failed ones | The cluster itself | WL-38 |
 
 The applications' own data is in the services that they use.
 
@@ -192,15 +192,15 @@ None: every rule that always holds stands under Required behavior, beside the pr
 
 ## Bounds
 
-| Policy value                 | Value                                                                                                                                                              | Serves       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| Web and API, stopping        | A 5 s delay inside a 30 s grace period, which leaves 25 s for their drain deadline of 20 s                                                                         | WL-16        |
-| Worker, stopping             | A 420 s grace period: `WORKER_SHUTDOWN_GRACE_MS` 360000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, `WORKER_SHUTDOWN_CLEANUP_MS` 20000, 5 s for telemetry and 5 s to spare | WL-17        |
-| Trusted proxies              | `API_TRUSTED_PROXY_HOPS` 1                                                                                                                                         | WL-19        |
-| Billing repair               | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later                                                                                  | WL-22, WL-23 |
-| Clearing of expired sign-ins | Every hour, started within 5 minutes, stopped after 10 minutes and gone 10 s later                                                                                 | WL-38, WL-39 |
-| Migration Job                | Stopped after 5 minutes                                                                                                                                            | WL-8         |
-| Publication of Storytellers  | Stopped after 5 minutes                                                                                                                                            | WL-29        |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Web and API, stopping | A 5 s delay inside a 30 s grace period, which leaves 25 s for their drain deadline of 20 s | WL-16 |
+| Worker, stopping | A 420 s grace period: `WORKER_SHUTDOWN_GRACE_MS` 360000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, `WORKER_SHUTDOWN_CLEANUP_MS` 20000, 5 s for telemetry and 5 s to spare | WL-17 |
+| Trusted proxies | `API_TRUSTED_PROXY_HOPS` 1 | WL-19 |
+| Billing repair | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-22, WL-23 |
+| Clearing of expired sign-ins | Every hour, started within 5 minutes, stopped after 10 minutes and gone 10 s later | WL-38, WL-39 |
+| Migration Job | Stopped after 5 minutes | WL-8 |
+| Publication of Storytellers | Stopped after 5 minutes | WL-29 |
 
 ## Best effort
 
@@ -208,18 +208,18 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                 |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: the chart decides what can be reached (WL-13, WL-14); who may do something is the [API's](../../../../apps/api/REQUIREMENTS.md). |
-| Untrusted input           | WL-14, WL-15, WL-19                                                                                                                    |
-| Secrets and personal data | WL-5, WL-9 to WL-11, WL-21                                                                                                             |
-| Concurrent calls          | WL-3, WL-23, WL-27, WL-36, WL-39                                                                                                       |
-| Repetition and retry      | WL-8, WL-22, WL-38, WL-45                                                                                                              |
-| A dependency fails        | WL-4, WL-23, WL-39                                                                                                                     |
-| Atomicity                 | None: each workload is applied by itself; that a failed one stops what follows is the [release definition's](../../REQUIREMENTS.md).   |
-| Retention and erasure     | WL-8, WL-22, WL-24, WL-38, WL-45                                                                                                       |
-| Telemetry                 | WL-12, WL-15                                                                                                                           |
-| Paid or external calls    | WL-21 to WL-23: the repair asks Stripe, in test mode only (BIL-37); the Worker's model calls are held to once by its own packages.     |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the chart decides what can be reached (WL-13, WL-14); who may do something is the [API's](../../../../apps/api/REQUIREMENTS.md). |
+| Untrusted input | WL-14, WL-15, WL-19 |
+| Secrets and personal data | WL-5, WL-9 to WL-11, WL-21 |
+| Concurrent calls | WL-3, WL-23, WL-27, WL-36, WL-39 |
+| Repetition and retry | WL-8, WL-22, WL-38, WL-45 |
+| A dependency fails | WL-4, WL-23, WL-39 |
+| Atomicity | None: each workload is applied by itself; that a failed one stops what follows is the [release definition's](../../REQUIREMENTS.md). |
+| Retention and erasure | WL-8, WL-22, WL-24, WL-38, WL-45 |
+| Telemetry | WL-12, WL-15 |
+| Paid or external calls | WL-21 to WL-23: the repair asks Stripe, in test mode only (BIL-37); the Worker's model calls are held to once by its own packages. |
 
 ## Not required
 

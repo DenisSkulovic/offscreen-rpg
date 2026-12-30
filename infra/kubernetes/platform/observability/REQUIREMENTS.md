@@ -27,10 +27,10 @@ Consumers: Web, the API and the Worker, which send to it, and the operator, who 
 
 ### Offers
 
-| Name                                         | Kind    | Statements            |
-| -------------------------------------------- | ------- | --------------------- |
-| The Collector's OTLP endpoint in the cluster | Service | OBR-1                 |
-| Every signal, at the backend, over OTLP      | export  | OBR-2 to OBR-4, OBR-8 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| The Collector's OTLP endpoint in the cluster | Service | OBR-1 |
+| Every signal, at the backend, over OTLP | export | OBR-2 to OBR-4, OBR-8 |
 
 ### Errors
 
@@ -38,10 +38,10 @@ None: a program that cannot send loses only that signal ([Observability](../../.
 
 ### Configuration
 
-| Setting                               | Required | Checked by | Statements |
-| ------------------------------------- | -------- | ---------- | ---------- |
-| `services.telemetry.backend.endpoint` | Yes      | Rendering  | OBR-3      |
-| `environment.name`                    | Yes      | Rendering  | OBR-4      |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `services.telemetry.backend.endpoint` | Yes | Rendering | OBR-3 |
+| `environment.name` | Yes | Rendering | OBR-4 |
 
 ## Required behavior
 
@@ -79,9 +79,9 @@ None: every rule that always holds stands under Required behavior.
 
 ## Bounds
 
-| Policy value          | Value                                            | Serves |
-| --------------------- | ------------------------------------------------ | ------ |
-| The queue, and memory | [`collector.values.yaml`](collector.values.yaml) | OBR-5  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| The queue, and memory | [`collector.values.yaml`](collector.values.yaml) | OBR-5 |
 
 ## Best effort
 
@@ -90,18 +90,18 @@ None: every rule that always holds stands under Required behavior.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                             |
-| ------------------------- | -------------------------------------------------------------------------------------------------- |
-| Authorization             | OBR-3, OBR-6; who may read the backend is decided there.                                           |
-| Untrusted input           | OBR-8                                                                                              |
-| Secrets and personal data | OBR-3, OBR-8                                                                                       |
-| Concurrent calls          | None: signals do not depend on each other.                                                         |
-| Repetition and retry      | OBR-5: a signal may be sent again while it is in the queue, and nothing depends on an exact count. |
-| A dependency fails        | OBR-5                                                                                              |
-| Atomicity                 | None: each signal stands by itself.                                                                |
-| Retention and erasure     | None: nothing is stored here, and OBR-8 lets nothing pass that would have to be erased.            |
-| Telemetry                 | OBR-5, OBR-8: the Collector counts what it drops.                                                  |
-| Paid or external calls    | None: only the backend is called; whether it costs money is decided when an environment names it.  |
+| Concern | Answer |
+| --- | --- |
+| Authorization | OBR-3, OBR-6; who may read the backend is decided there. |
+| Untrusted input | OBR-8 |
+| Secrets and personal data | OBR-3, OBR-8 |
+| Concurrent calls | None: signals do not depend on each other. |
+| Repetition and retry | OBR-5: a signal may be sent again while it is in the queue, and nothing depends on an exact count. |
+| A dependency fails | OBR-5 |
+| Atomicity | None: each signal stands by itself. |
+| Retention and erasure | None: nothing is stored here, and OBR-8 lets nothing pass that would have to be erased. |
+| Telemetry | OBR-5, OBR-8: the Collector counts what it drops. |
+| Paid or external calls | None: only the backend is called; whether it costs money is decided when an environment names it. |
 
 ## Not required
 

@@ -42,57 +42,57 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 
 ### Offers
 
-| Name                                                                           | Kind     | Statements                                                               |
-| ------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------------------ |
-| `createStorytellerServices`, `StorytellerServices`                             | function | STL-1, STL-48                                                            |
-| `composeOrientation`, `StepContext`, `ProfileForOrientation`                   | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62, STL-94 to STL-96, STL-99 |
-| `reading`: `list`, `listSelectable`                                            | methods  | STL-9, STL-17, STL-18, STL-39, STL-64                                    |
-| `reading`: `getProfile`, `getRevision`, `listHistory`                          | methods  | STL-13, STL-35, STL-53, STL-64                                           |
-| `creation`: `create`, `clone`                                                  | methods  | STL-10, STL-16, STL-37                                                   |
-| `changes`: `save`, `restore`                                                   | methods  | STL-11, STL-12, STL-34, STL-75                                           |
-| `changes`: `setMember`, `removeMember`, `setArchived`, `setVisibility`         | methods  | STL-14, STL-15, STL-17                                                   |
-| `pins`: `requireSelectable`, `findDefault`                                     | methods  | STL-19, STL-20, STL-67                                                   |
-| `pins`: `readRevision`, `readNames`, `findPin`                                 | methods  | STL-5, STL-21                                                            |
-| `builtins`: `publish`, `setArchived`                                           | methods  | STL-22 to STL-26, STL-28, STL-69, STL-71, STL-90                         |
-| `builtins`: `readRelease`, `resolveRelease`; `builtinReleaseDigest`            | methods  | STL-23, STL-27                                                           |
-| `builtinManifestSchema`                                                        | schema   | STL-25                                                                   |
-| `profileBodySchema`, `profilePinSchema`, `PROFILE_LIMITS`, also in `./schemas` | schemas  | STL-1, STL-84, STL-85                                                    |
-| `./db`: the six tables                                                         | tables   | STL-1, STL-79                                                            |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createStorytellerServices`, `StorytellerServices` | function | STL-1, STL-48 |
+| `composeOrientation`, `StepContext`, `ProfileForOrientation` | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62, STL-94 to STL-96, STL-99 |
+| `reading`: `list`, `listSelectable` | methods | STL-9, STL-17, STL-18, STL-39, STL-64 |
+| `reading`: `getProfile`, `getRevision`, `listHistory` | methods | STL-13, STL-35, STL-53, STL-64 |
+| `creation`: `create`, `clone` | methods | STL-10, STL-16, STL-37 |
+| `changes`: `save`, `restore` | methods | STL-11, STL-12, STL-34, STL-75 |
+| `changes`: `setMember`, `removeMember`, `setArchived`, `setVisibility` | methods | STL-14, STL-15, STL-17 |
+| `pins`: `requireSelectable`, `findDefault` | methods | STL-19, STL-20, STL-67 |
+| `pins`: `readRevision`, `readNames`, `findPin` | methods | STL-5, STL-21 |
+| `builtins`: `publish`, `setArchived` | methods | STL-22 to STL-26, STL-28, STL-69, STL-71, STL-90 |
+| `builtins`: `readRelease`, `resolveRelease`; `builtinReleaseDigest` | methods | STL-23, STL-27 |
+| `builtinManifestSchema` | schema | STL-25 |
+| `profileBodySchema`, `profilePinSchema`, `PROFILE_LIMITS`, also in `./schemas` | schemas | STL-1, STL-84, STL-85 |
+| `./db`: the six tables | tables | STL-1, STL-79 |
 
 ### Errors
 
 A refusal is returned; only the last five rows are thrown.
 
-| Error                                                                    | Means                                                               | What changed                                        | Statements                     |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------ |
-| `not-available`                                                          | It is missing, or the actor may not do this or know that it exists  | Nothing                                             | STL-13, STL-20, STL-40, STL-77 |
-| `copy-first`                                                             | The actor may read the profile and does not own it                  | Nothing                                             | STL-20                         |
-| `stale-revision`                                                         | The revision named is not, or is no longer, the current one         | Nothing                                             | STL-13, STL-15, STL-34         |
-| `revision-not-found`                                                     | The profile has no revision with the id to restore                  | Nothing                                             | STL-12                         |
-| `operation-conflict`                                                     | The request key belongs to another request                          | Nothing                                             | STL-36                         |
-| `last-owner`                                                             | The profile would lose its last Owner                               | Nothing                                             | STL-14                         |
-| `unknown-skill`, `ambiguous-skill`                                       | A skill version is not stored, or one skill is named twice          | Nothing                                             | STL-75                         |
-| `invalid-cursor`                                                         | The mark for the next page is not one that a page gives             | Nothing                                             | STL-64                         |
-| `unavailable` from `findDefault`                                         | The novelist is missing, archived or damaged                        | Nothing                                             | STL-19                         |
-| `invalid-manifest`, `invalid-content`, `body-mismatch`, `skill-mismatch` | A release is not what its manifest says                             | Nothing                                             | STL-25                         |
-| A refusal of a skill, `integrity-mismatch`                               | A skill, or a stored file of it, is not what Agents says it must be | Nothing of that skill                               | STL-24                         |
-| `conflict`, `stale`                                                      | The sequence belongs to another release, or is not a new one        | Nothing of the profile; its skill versions can stay | STL-23, STL-24                 |
-| `integrity`                                                              | The profile under the built-in's identity is not that built-in      | Nothing of the profile; its skill versions can stay | STL-24, STL-43                 |
-| `not-found` from `builtins.setArchived`                                  | There is no built-in with the key                                   | Nothing                                             | STL-28                         |
-| `not-published`, `not-changed`                                           | It is certain that nothing was committed                            | Nothing of the profile; its skill versions can stay | STL-24, STL-26                 |
-| `unknown`                                                                | Nobody knows whether the commit arrived                             | Unknown until it is read                            | STL-26, STL-27                 |
-| A validation error                                                       | An id, a key, a page size or a content is malformed or too large    | Nothing                                             | STL-89                         |
-| An error of `readRevision` or `readNames`                                | A pinned revision is missing, or its text is damaged                | Nothing                                             | STL-5, STL-21                  |
-| An error of `composeOrientation`                                         | A continuation has no last passage or no chosen option              | Nothing                                             | STL-56                         |
-| The database's own error                                                 | A statement or the connection failed                                | Unknown when the answer to the commit was lost      | STL-36                         |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `not-available` | It is missing, or the actor may not do this or know that it exists | Nothing | STL-13, STL-20, STL-40, STL-77 |
+| `copy-first` | The actor may read the profile and does not own it | Nothing | STL-20 |
+| `stale-revision` | The revision named is not, or is no longer, the current one | Nothing | STL-13, STL-15, STL-34 |
+| `revision-not-found` | The profile has no revision with the id to restore | Nothing | STL-12 |
+| `operation-conflict` | The request key belongs to another request | Nothing | STL-36 |
+| `last-owner` | The profile would lose its last Owner | Nothing | STL-14 |
+| `unknown-skill`, `ambiguous-skill` | A skill version is not stored, or one skill is named twice | Nothing | STL-75 |
+| `invalid-cursor` | The mark for the next page is not one that a page gives | Nothing | STL-64 |
+| `unavailable` from `findDefault` | The novelist is missing, archived or damaged | Nothing | STL-19 |
+| `invalid-manifest`, `invalid-content`, `body-mismatch`, `skill-mismatch` | A release is not what its manifest says | Nothing | STL-25 |
+| A refusal of a skill, `integrity-mismatch` | A skill, or a stored file of it, is not what Agents says it must be | Nothing of that skill | STL-24 |
+| `conflict`, `stale` | The sequence belongs to another release, or is not a new one | Nothing of the profile; its skill versions can stay | STL-23, STL-24 |
+| `integrity` | The profile under the built-in's identity is not that built-in | Nothing of the profile; its skill versions can stay | STL-24, STL-43 |
+| `not-found` from `builtins.setArchived` | There is no built-in with the key | Nothing | STL-28 |
+| `not-published`, `not-changed` | It is certain that nothing was committed | Nothing of the profile; its skill versions can stay | STL-24, STL-26 |
+| `unknown` | Nobody knows whether the commit arrived | Unknown until it is read | STL-26, STL-27 |
+| A validation error | An id, a key, a page size or a content is malformed or too large | Nothing | STL-89 |
+| An error of `readRevision` or `readNames` | A pinned revision is missing, or its text is damaged | Nothing | STL-5, STL-21 |
+| An error of `composeOrientation` | A continuation has no last passage or no chosen option | Nothing | STL-56 |
+| The database's own error | A statement or the connection failed | Unknown when the answer to the commit was lost | STL-36 |
 
 ### Configuration
 
 The package reads no environment.
 
-| Setting         | Required | Checked by | Statements |
-| --------------- | -------- | ---------- | ---------- |
-| `cacheBuiltins` | No       | Its type   | STL-48     |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `cacheBuiltins` | No | Its type | STL-48 |
 
 ## Required behavior
 
@@ -187,17 +187,17 @@ Constrained by the [caching rule](../../../.agents/rules/caching.md).
 - **STL-51** What `pins.readRevision` returns cannot be changed by its caller.
   Without it, one story could change the Storyteller of another. (for STL-P3)
 
-| The cache `storyteller.revision` | Answer                                                                                                            |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Kind of value                    | Shared by everyone, never changes                                                                                 |
-| Holds                            | A built-in revision as `pins.readRevision` returns it: name, instructions, skill versions                         |
-| Layer                            | Memory of the process, by [`createMemoryCache`](../../foundation/cache/REQUIREMENTS.md#memory-cache)              |
-| Key                              | `storyteller:revision:v1:<revision id>:<profile id>`; a migration that rewrites a revision raises the `v`         |
-| Lifetime and size limit          | `BUILTIN_CACHE` under [Bounds](#bounds)                                                                           |
-| What removes it                  | Its lifetime, the size limit or a restart; there is nothing to correct, because a revision never changes (STL-32) |
-| How old an answer can be         | As old as its lifetime, and never wrong; which revision a story keeps is read from the database every time        |
-| Without it                       | Every read asks the database, which carries the whole load                                                        |
-| Why it is worth having           | Every step of every story with a built-in reads one of the same few revisions three times                         |
+| The cache `storyteller.revision` | Answer |
+| --- | --- |
+| Kind of value | Shared by everyone, never changes |
+| Holds | A built-in revision as `pins.readRevision` returns it: name, instructions, skill versions |
+| Layer | Memory of the process, by [`createMemoryCache`](../../foundation/cache/REQUIREMENTS.md#memory-cache) |
+| Key | `storyteller:revision:v1:<revision id>:<profile id>`; a migration that rewrites a revision raises the `v` |
+| Lifetime and size limit | `BUILTIN_CACHE` under [Bounds](#bounds) |
+| What removes it | Its lifetime, the size limit or a restart; there is nothing to correct, because a revision never changes (STL-32) |
+| How old an answer can be | As old as its lifetime, and never wrong; which revision a story keeps is read from the database every time |
+| Without it | Every read asks the database, which carries the whole load |
+| Why it is worth having | Every step of every story with a built-in reads one of the same few revisions three times |
 
 ### Built-in profiles
 
@@ -254,13 +254,13 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 
 Storyteller is these five services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because participants, stories and the operator who publishes built-ins use it separately, with different permissions. A statement no row names holds for the package as a whole, as do the bounds.
 
-| Service                    | Responsible for                                                            | Statements                                              | May call                   | Not its job                       |
-| -------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------- | --------------------------------- |
-| `ProfileReadingService`    | Listing and opening the profiles a participant may read, and their history | STL-9, STL-13, STL-18, STL-39, STL-64, STL-76, STL-97   | none                       | What a story pins                 |
-| `ProfileCreationService`   | A new profile, written or copied, once per request                         | STL-10, STL-16, STL-37                                  | `SkillService` (of Agents) | Changing an existing profile      |
-| `ProfileChangeService`     | Revisions, members and the archive or public state of an existing profile  | STL-11, STL-12, STL-14, STL-15, STL-17, STL-34, STL-91  | `SkillService` (of Agents) | Writing a new profile             |
-| `ProfilePinService`        | What a story uses: selection, the captured revision and the default        | STL-5, STL-19 to STL-21, STL-48, STL-49, STL-51, STL-67 | none                       | Writing the story's configuration |
-| `BuiltinPublishingService` | Publishing, recording and making available the built-in profiles           | STL-22 to STL-28, STL-43, STL-69, STL-71, STL-90        | `SkillService` (of Agents) | Reading the built-in files        |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `ProfileReadingService` | Listing and opening the profiles a participant may read, and their history | STL-9, STL-13, STL-18, STL-39, STL-64, STL-76, STL-97 | none | What a story pins |
+| `ProfileCreationService` | A new profile, written or copied, once per request | STL-10, STL-16, STL-37 | `SkillService` (of Agents) | Changing an existing profile |
+| `ProfileChangeService` | Revisions, members and the archive or public state of an existing profile | STL-11, STL-12, STL-14, STL-15, STL-17, STL-34, STL-91 | `SkillService` (of Agents) | Writing a new profile |
+| `ProfilePinService` | What a story uses: selection, the captured revision and the default | STL-5, STL-19 to STL-21, STL-48, STL-49, STL-51, STL-67 | none | Writing the story's configuration |
+| `BuiltinPublishingService` | Publishing, recording and making available the built-in profiles | STL-22 to STL-28, STL-43, STL-69, STL-71, STL-90 | `SkillService` (of Agents) | Reading the built-in files |
 
 Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99.
 
@@ -268,31 +268,31 @@ Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder                 | Holds                                                                   | May import from                                            |
-| ---------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `./`                   | The public surface, the wiring and the two rules every feature shares   | every folder                                               |
-| `db/tables/`           | The table declarations                                                  | none                                                       |
-| `schemas/`             | The browser-safe definitions                                            | `./`                                                       |
-| `orientation/`         | The text a step of a story is written with                              | `./`                                                       |
-| `profiles/`            | What is stored of a profile and the rules every operation on it applies | `db/tables/`, `schemas/`, `./`                             |
-| `reading-a-profile/`   | What a participant lists and opens                                      | `db/tables/`, `schemas/`, `profiles/`                      |
-| `creating-a-profile/`  | A new profile, written or copied                                        | `profiles/`, `./`                                          |
-| `changing-a-profile/`  | Every change of an existing profile                                     | `db/tables/`, `profiles/`                                  |
-| `builtins/`            | The built-in profiles the operator publishes                            | `db/tables/`, `schemas/`, `profiles/`, `./`                |
-| `selecting-a-profile/` | What a story takes from a profile                                       | `schemas/`, `profiles/`, `reading-a-profile/`, `builtins/` |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The public surface, the wiring and the two rules every feature shares | every folder |
+| `db/tables/` | The table declarations | none |
+| `schemas/` | The browser-safe definitions | `./` |
+| `orientation/` | The text a step of a story is written with | `./` |
+| `profiles/` | What is stored of a profile and the rules every operation on it applies | `db/tables/`, `schemas/`, `./` |
+| `reading-a-profile/` | What a participant lists and opens | `db/tables/`, `schemas/`, `profiles/` |
+| `creating-a-profile/` | A new profile, written or copied | `profiles/`, `./` |
+| `changing-a-profile/` | Every change of an existing profile | `db/tables/`, `profiles/` |
+| `builtins/` | The built-in profiles the operator publishes | `db/tables/`, `schemas/`, `profiles/`, `./` |
+| `selecting-a-profile/` | What a story takes from a profile | `schemas/`, `profiles/`, `reading-a-profile/`, `builtins/` |
 
 ## Owned data
 
 The columns are in [the table declarations](src/db/tables/index.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
-| Data                                 | Kept until                | Erased by                      | Statements             |
-| ------------------------------------ | ------------------------- | ------------------------------ | ---------------------- |
-| `storyteller_profile`                | It is erased              | [Nothing yet](#defects-to-fix) | STL-43, STL-81         |
-| `storyteller_profile_revision`       | Its profile goes          | [Nothing yet](#defects-to-fix) | STL-32, STL-80, STL-81 |
-| `storyteller_profile_member`         | The membership is removed | `changes.removeMember`         | STL-14, STL-81         |
-| `storyteller_profile_receipt`        | Its profile goes          | [Nothing yet](#defects-to-fix) | STL-36, STL-81         |
-| `storyteller_builtin_release`        | For good                  | Nothing: it is the team's      | STL-23, STL-32, STL-69 |
-| `storyteller_profile_revision_skill` | Its revision goes         | [Nothing yet](#defects-to-fix) | STL-32                 |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| `storyteller_profile` | It is erased | [Nothing yet](#defects-to-fix) | STL-43, STL-81 |
+| `storyteller_profile_revision` | Its profile goes | [Nothing yet](#defects-to-fix) | STL-32, STL-80, STL-81 |
+| `storyteller_profile_member` | The membership is removed | `changes.removeMember` | STL-14, STL-81 |
+| `storyteller_profile_receipt` | Its profile goes | [Nothing yet](#defects-to-fix) | STL-36, STL-81 |
+| `storyteller_builtin_release` | For good | Nothing: it is the team's | STL-23, STL-32, STL-69 |
+| `storyteller_profile_revision_skill` | Its revision goes | [Nothing yet](#defects-to-fix) | STL-32 |
 
 - **STL-79** The package is the only writer of its tables; another unit may hold a foreign key to a revision and reads through the operations here. (inspection)
   Without it, a package could read past the question who may. (for STL-P12, STL-P5)
@@ -327,17 +327,17 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
   Without one place, a person could be let through by the form and refused by the start. (for STL-P10)
 - **STL-85** **Limit:** a new name is not blank and has at most `nameUnits`, a description `descriptionUnits`, a presentation `presentationBytes`, all well-formed Unicode without NUL; a request key has 1 to `requestKeyChars`; a revision has at most `skillsPerRevision` skill versions; a page has 1 to `listMax` entries, by default `listMax`. (for STL-P10)
 
-| Policy value          | Value                                                                                        | Serves         |
-| --------------------- | -------------------------------------------------------------------------------------------- | -------------- |
-| `bodyBytes`           | 8,192 bytes of UTF-8                                                                         | STL-84         |
-| `nameUnits`           | 120 UTF-16 units                                                                             | STL-85         |
-| `descriptionUnits`    | 512 UTF-16 units                                                                             | STL-85         |
-| `presentationBytes`   | 1,024 bytes of UTF-8 as JSON                                                                 | STL-85, STL-88 |
-| `requestKeyChars`     | 128 characters                                                                               | STL-85         |
-| `skillsPerRevision`   | 8                                                                                            | STL-85         |
-| `listMax`             | 50 entries                                                                                   | STL-85         |
-| Sequence of a release | 1 to 2,147,483,646                                                                           | STL-25         |
-| `BUILTIN_CACHE`       | 2 MiB and one hour for each process, in [`storyteller.module.ts`](src/storyteller.module.ts) | STL-48         |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `bodyBytes` | 8,192 bytes of UTF-8 | STL-84 |
+| `nameUnits` | 120 UTF-16 units | STL-85 |
+| `descriptionUnits` | 512 UTF-16 units | STL-85 |
+| `presentationBytes` | 1,024 bytes of UTF-8 as JSON | STL-85, STL-88 |
+| `requestKeyChars` | 128 characters | STL-85 |
+| `skillsPerRevision` | 8 | STL-85 |
+| `listMax` | 50 entries | STL-85 |
+| Sequence of a release | 1 to 2,147,483,646 | STL-25 |
+| `BUILTIN_CACHE` | 2 MiB and one hour for each process, in [`storyteller.module.ts`](src/storyteller.module.ts) | STL-48 |
 
 ## Best effort
 
@@ -345,18 +345,18 @@ None: every answer comes from what is stored; the memory of the built-ins can be
 
 ## Concerns
 
-| Concern                   | Answer                                                                           |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| Authorization             | STL-11, STL-13 to STL-17, STL-20, STL-35, STL-39, STL-40, STL-67, STL-77, STL-91 |
-| Untrusted input           | STL-25, STL-59, STL-64, STL-78, STL-89, STL-93                                   |
-| Secrets and personal data | STL-40, STL-73                                                                   |
-| Concurrent calls          | STL-14, STL-34, STL-35, STL-39, STL-67                                           |
-| Repetition and retry      | STL-11, STL-23, STL-36, STL-37, STL-77                                           |
-| A dependency fails        | STL-21, STL-26, STL-27, STL-53                                                   |
-| Atomicity                 | STL-10, STL-24                                                                   |
-| Retention and erasure     | STL-32, STL-49, STL-81, STL-83, STL-92 and the [open questions](#open-questions) |
-| Telemetry                 | STL-73; the database package traces queries, and the cache package counts hits.  |
-| Paid or external calls    | None: it calls only its database (STL-45).                                       |
+| Concern | Answer |
+| --- | --- |
+| Authorization | STL-11, STL-13 to STL-17, STL-20, STL-35, STL-39, STL-40, STL-67, STL-77, STL-91 |
+| Untrusted input | STL-25, STL-59, STL-64, STL-78, STL-89, STL-93 |
+| Secrets and personal data | STL-40, STL-73 |
+| Concurrent calls | STL-14, STL-34, STL-35, STL-39, STL-67 |
+| Repetition and retry | STL-11, STL-23, STL-36, STL-37, STL-77 |
+| A dependency fails | STL-21, STL-26, STL-27, STL-53 |
+| Atomicity | STL-10, STL-24 |
+| Retention and erasure | STL-32, STL-49, STL-81, STL-83, STL-92 and the [open questions](#open-questions) |
+| Telemetry | STL-73; the database package traces queries, and the cache package counts hits. |
+| Paid or external calls | None: it calls only its database (STL-45). |
 
 ## Not required
 

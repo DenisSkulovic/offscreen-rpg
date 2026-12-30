@@ -31,32 +31,32 @@ Consumers: `@offscreen/story-play` (what a passage offers, a participant's reque
 
 ### Offers
 
-| Name                                                                                                | Kind     | Statements                   |
-| --------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| `.`: `createIllustrationServices`, whose `records` opens, finds, reads and erases                   | function | IL-1 to IL-6, IL-28 to IL-37 |
-| `.`: `createIllustrationServices`, whose `offers` reads and saves what a passage offers (not built) | function | IL-22 to IL-27               |
-| `.`: `createIllustrationJobConsumer`, from the story's answers and the describer                    | function | IL-7 to IL-10, IL-32         |
-| `.`: `createIllustrationGenerators`                                                                 | function | IL-13, IL-14                 |
-| `.`: `IllustratedStory`, `PassageDescriber`: what a consumer supplies                               | types    | IL-7, IL-8                   |
-| `.`: `IllustrationOpening`, `IllustrationRead`: what is answered                                    | types    | IL-4, IL-6                   |
-| `./db`: `storyIllustration`                                                                         | tables   | IL-15, IL-16                 |
-| `./db`: `storyIllustrationOffer` (not built)                                                        | table    | IL-44                        |
-| `./schemas`, safe in a browser: `illustrationSchema`, `Illustration`                                | schema   | IL-5, IL-19                  |
-| `./schemas`, safe in a browser: the shape of an offered picture as it is read (not built)           | schema   | IL-33, IL-34                 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `.`: `createIllustrationServices`, whose `records` opens, finds, reads and erases | function | IL-1 to IL-6, IL-28 to IL-37 |
+| `.`: `createIllustrationServices`, whose `offers` reads and saves what a passage offers (not built) | function | IL-22 to IL-27 |
+| `.`: `createIllustrationJobConsumer`, from the story's answers and the describer | function | IL-7 to IL-10, IL-32 |
+| `.`: `createIllustrationGenerators` | function | IL-13, IL-14 |
+| `.`: `IllustratedStory`, `PassageDescriber`: what a consumer supplies | types | IL-7, IL-8 |
+| `.`: `IllustrationOpening`, `IllustrationRead`: what is answered | types | IL-4, IL-6 |
+| `./db`: `storyIllustration` | tables | IL-15, IL-16 |
+| `./db`: `storyIllustrationOffer` (not built) | table | IL-44 |
+| `./schemas`, safe in a browser: `illustrationSchema`, `Illustration` | schema | IL-5, IL-19 |
+| `./schemas`, safe in a browser: the shape of an offered picture as it is read (not built) | schema | IL-33, IL-34 |
 
 ### Errors
 
 A refusal is a value, `{ refused }`; the last row is thrown. The two rows of an offer are not built.
 
-| Error                                 | Means                                                       | What changed          | Statements   |
-| ------------------------------------- | ----------------------------------------------------------- | --------------------- | ------------ |
-| `no_generator`                        | The mode has no picture to offer                            | Nothing               | IL-2         |
-| `not_funded`, with Usage's code       | Usage refused the operation                                 | The caller rolls back | IL-47        |
-| `not_found` for an offer              | There is no such offer, or nobody wrote what is to be drawn | Nothing               | IL-30, IL-37 |
-| `out_of_date` for an offer            | Another attempt was made than the one the reader saw last   | Nothing               | IL-29        |
-| `not_found` from a read of an image   | The job has no image to give                                | Nothing: a read       | IL-6         |
-| `unavailable` from a read of an image | The image cannot be read for now                            | Nothing: a read       | IL-6         |
-| `unexpected operation outcome`        | Usage answered neither an opened operation nor a no         | The caller rolls back | IL-3         |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `no_generator` | The mode has no picture to offer | Nothing | IL-2 |
+| `not_funded`, with Usage's code | Usage refused the operation | The caller rolls back | IL-47 |
+| `not_found` for an offer | There is no such offer, or nobody wrote what is to be drawn | Nothing | IL-30, IL-37 |
+| `out_of_date` for an offer | Another attempt was made than the one the reader saw last | Nothing | IL-29 |
+| `not_found` from a read of an image | The job has no image to give | Nothing: a read | IL-6 |
+| `unavailable` from a read of an image | The image cannot be read for now | Nothing: a read | IL-6 |
+| `unexpected operation outcome` | Usage answered neither an opened operation nor a no | The caller rolls back | IL-3 |
 
 ### Configuration
 
@@ -71,13 +71,13 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 An **offer** is a picture that the Storyteller proposes with a passage; it is made only when somebody asks for it.
 It has these values, and each is read by itself.
 
-| Value         | May be                                                                                                  | Anything else becomes                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `place`       | A whole number from 0, before the text, to the number of its paragraphs: the paragraph it stands behind | The nearest end; a fraction loses what follows the point; no number: the end             |
-| `shape`       | `landscape`, `portrait`, `square`                                                                       | `landscape`                                                                              |
-| `title`       | 1 to 120 characters                                                                                     | IL-25                                                                                    |
-| `description` | 1 to 500 characters: what is to be seen, for whoever does not see it                                    | IL-25                                                                                    |
-| `prompt`      | 1 to 2,000 bytes: what is to be drawn                                                                   | Fitted ([PIX-27](../../ai/images/REQUIREMENTS.md#required-behavior)); without one: IL-23 |
+| Value | May be | Anything else becomes |
+| --- | --- | --- |
+| `place` | A whole number from 0, before the text, to the number of its paragraphs: the paragraph it stands behind | The nearest end; a fraction loses what follows the point; no number: the end |
+| `shape` | `landscape`, `portrait`, `square` | `landscape` |
+| `title` | 1 to 120 characters | IL-25 |
+| `description` | 1 to 500 characters: what is to be seen, for whoever does not see it | IL-25 |
+| `prompt` | 1 to 2,000 bytes: what is to be drawn | Fitted ([PIX-27](../../ai/images/REQUIREMENTS.md#required-behavior)); without one: IL-23 |
 
 - **IL-22** `offers` reads anything that is given as a passage's pictures, with the number of its paragraphs, as the table says, and refuses nothing.
   What has another form than a list gives no offer, and unknown fields are left out. (not built) (for IL-P7)
@@ -159,18 +159,18 @@ A release is taken back by one step at most.
 Until C3, a picture is also asked for **by passage**: without an offer, from a passage that has none.
 A passage **has offers** once one is stored for it, whoever stored it: the publication or the migration of C3.
 
-| Release | Brings                                                                                           | Ends                                                                                                                                                  |
-| ------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1      | Every statement on offers and on the size of an image, in whichever set, that is not named below | Nothing: the Storyteller is not told yet, so no passage has offers                                                                                    |
-| C2      | SP-415, SP-416: the Storyteller is told; IL-38, SPW-128                                          | The control that asks by passage                                                                                                                      |
-| C3      | IL-40, IL-41, IL-48; SP-425                                                                      | Asking by passage: IL-1, IL-2 for the description, IL-4, IL-5, IL-8, IL-21, IL-37, IL-38; SP-213, SP-313, SP-350 to SP-357; SPW-45 to SPW-47, SPW-128 |
-| C4      | IL-42: a migration                                                                               | Illustrations without the number of an offer; SP-425                                                                                                  |
+| Release | Brings | Ends |
+| --- | --- | --- |
+| C1 | Every statement on offers and on the size of an image, in whichever set, that is not named below | Nothing: the Storyteller is not told yet, so no passage has offers |
+| C2 | SP-415, SP-416: the Storyteller is told; IL-38, SPW-128 | The control that asks by passage |
+| C3 | IL-40, IL-41, IL-48; SP-425 | Asking by passage: IL-1, IL-2 for the description, IL-4, IL-5, IL-8, IL-21, IL-37, IL-38; SP-213, SP-313, SP-350 to SP-357; SPW-45 to SPW-47, SPW-128 |
+| C4 | IL-42: a migration | Illustrations without the number of an offer; SP-425 |
 
-| Side by side  | An older page, a newer server                                                    | A newer page, an older server                                                            | A picture ordered by one, drawn by the other                                              |
-| ------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Before C1, C1 | It reads and asks as before, because no passage has offers                       | It asks by passage where the story gives no list                                         | Described (IL-8)                                                                          |
-| C1, C2        | It shows the list and asks by offer; a control by passage left on a screen works | It reads the same answers; only the control by passage is gone                           | With a prompt: that (IL-32). Without: described (IL-8)                                    |
-| C2, C3        | A control by passage left on a screen gets `not_found`, and the page reads again | It asks only by offer, which C2 answers, and ignores a picture without an offer (SP-425) | With a prompt: that (IL-32). Without: C2 describes it (IL-8), C3 does not draw it (IL-48) |
+| Side by side | An older page, a newer server | A newer page, an older server | A picture ordered by one, drawn by the other |
+| --- | --- | --- | --- |
+| Before C1, C1 | It reads and asks as before, because no passage has offers | It asks by passage where the story gives no list | Described (IL-8) |
+| C1, C2 | It shows the list and asks by offer; a control by passage left on a screen works | It reads the same answers; only the control by passage is gone | With a prompt: that (IL-32). Without: described (IL-8) |
+| C2, C3 | A control by passage left on a screen gets `not_found`, and the page reads again | It asks only by offer, which C2 answers, and ignores a picture without an offer (SP-425) | With a prompt: that (IL-32). Without: C2 describes it (IL-8), C3 does not draw it (IL-48) |
 
 - **IL-37** A request by passage for a passage that has offers is answered `not_found`, and nothing is opened. (not built)
   Without it, a second picture could be paid for beside one that is shown. (for IL-P1, IL-P3)
@@ -206,11 +206,11 @@ A passage **has offers** once one is stored for it, whoever stored it: the publi
 
 Three services, because their consumers differ: the writing of a passage uses the offers, a participant's request and the recovery pass the records, and the running job alone needs the story's answers ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
-| Service                                | Responsible for                                                                                                                                | Statements                                                                                      | May call                                                                                       | Not its job                                   |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `IllustrationOfferService` (not built) | What a passage offers to have drawn: read from what the Storyteller gave, saved with the passage, its shape as pixels, its prompt, its erasure | IL-22 to IL-27, IL-36                                                                           | none                                                                                           | Money, attempts, and who may read an offer    |
-| `IllustrationRecordsService`           | A passage's illustrations: open one with its funded job, list and count them with their offers, read an image, start one again, erase them     | IL-1 to IL-6, IL-11, IL-12, IL-21, IL-28 to IL-31, IL-33 to IL-35, IL-37 to IL-39, IL-47, IL-49 | `IllustrationOffer`, `openOperation` (of Usage), image jobs (of Image Jobs), the writer routes | Who may ask, who pays and what a refusal says |
-| `IllustrationJobService`               | Answers the image job for an illustration                                                                                                      | IL-7 to IL-10, IL-32, IL-48                                                                     | `IllustrationOffer`; `IllustratedStory`, `PassageDescriber`: both supplied by the consumer     | What the story decides about the job          |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `IllustrationOfferService` (not built) | What a passage offers to have drawn: read from what the Storyteller gave, saved with the passage, its shape as pixels, its prompt, its erasure | IL-22 to IL-27, IL-36 | none | Money, attempts, and who may read an offer |
+| `IllustrationRecordsService` | A passage's illustrations: open one with its funded job, list and count them with their offers, read an image, start one again, erase them | IL-1 to IL-6, IL-11, IL-12, IL-21, IL-28 to IL-31, IL-33 to IL-35, IL-37 to IL-39, IL-47, IL-49 | `IllustrationOffer`, `openOperation` (of Usage), image jobs (of Image Jobs), the writer routes | Who may ask, who pays and what a refusal says |
+| `IllustrationJobService` | Answers the image job for an illustration | IL-7 to IL-10, IL-32, IL-48 | `IllustrationOffer`; `IllustratedStory`, `PassageDescriber`: both supplied by the consumer | What the story decides about the job |
 
 IL-13 to IL-20, IL-40 to IL-46 hold for the package as a whole.
 
@@ -218,23 +218,23 @@ IL-13 to IL-20, IL-40 to IL-46 hold for the package as a whole.
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder                | Holds                                                                                      | May import from                     |
-| --------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------- |
-| `./`                  | The main entry, the wiring and the generators                                              | `offers/`, `records/`, `jobs/`      |
-| `offers/` (not built) | What a passage offers to have drawn                                                        | `db/tables/`, `schemas/`            |
-| `records/`            | The illustration's record, its funded job, and the shapes and decisions the services share | `offers/`, `db/tables/`, `schemas/` |
-| `jobs/`               | The answers to the image job                                                               | `offers/`, `records/`               |
-| `db/tables/`          | The table and its states, the `./db` entry                                                 | none                                |
-| `schemas/`            | The shape shared with browsers, the `./schemas` entry                                      | none                                |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The main entry, the wiring and the generators | `offers/`, `records/`, `jobs/` |
+| `offers/` (not built) | What a passage offers to have drawn | `db/tables/`, `schemas/` |
+| `records/` | The illustration's record, its funded job, and the shapes and decisions the services share | `offers/`, `db/tables/`, `schemas/` |
+| `jobs/` | The answers to the image job | `offers/`, `records/` |
+| `db/tables/` | The table and its states, the `./db` entry | none |
+| `schemas/` | The shape shared with browsers, the `./schemas` entry | none |
 
 ## Owned data
 
 The schema is [`src/db/tables/index.ts`](src/db/tables/index.ts).
 
-| Data                                                                             | Kept until                                 | Erased by | Statements          |
-| -------------------------------------------------------------------------------- | ------------------------------------------ | --------- | ------------------- |
-| `story_illustration`                                                             | It fails and stays, or its story is erased | IL-12     | IL-15, IL-16, IL-45 |
-| `story_illustration_offer` (not built): place, shape, title, description, prompt | Its story is erased                        | IL-36     | IL-26, IL-44        |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| `story_illustration` | It fails and stays, or its story is erased | IL-12 | IL-15, IL-16, IL-45 |
+| `story_illustration_offer` (not built): place, shape, title, description, prompt | Its story is erased | IL-36 | IL-26, IL-44 |
 
 - **IL-15** An illustration's record holds the passage, the requester, its state, the reason of a failure and the id of its job, and neither a prompt nor a text of the passage; the database allows one live record for each passage, counting those without the number of an offer. (for IL-P1, IL-P4)
 - **IL-16** The database refuses an illustration's record of a story that does not exist, and a passage number under 1.
@@ -255,11 +255,11 @@ None: what holds whatever fails is kept by the database (IL-15, IL-16) and by th
 
 The limits of a job are [Image Jobs'](../../ai/image-jobs/REQUIREMENTS.md#bounds).
 
-| Policy value                                    | Value               | Serves |
-| ----------------------------------------------- | ------------------- | ------ |
-| Offers of a passage                             | 8                   | IL-24  |
-| Title; description of an offer                  | 120 characters; 500 | IL-25  |
-| Passages that the migration of C3 takes at once | 100,000             | IL-41  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Offers of a passage | 8 | IL-24 |
+| Title; description of an offer | 120 characters; 500 | IL-25 |
+| Passages that the migration of C3 takes at once | 100,000 | IL-41 |
 
 ## Best effort
 
@@ -267,18 +267,18 @@ None: the package loses nothing by design; the notice to readers is the consumer
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Authorization             | None: the consumer decides who may ask and read; IL-7 asks it while a job runs.                              |
-| Untrusted input           | IL-22 to IL-25 for what a model wrote; a request arrives parsed, and the supplier's answers are Image Jobs'. |
-| Secrets and personal data | IL-15, IL-33, IL-36                                                                                          |
-| Concurrent calls          | IL-1, IL-15, IL-28, IL-45                                                                                    |
-| Repetition and retry      | IL-1, IL-11, IL-28, IL-29                                                                                    |
-| A dependency fails        | IL-4, IL-6, IL-9, IL-47                                                                                      |
-| Atomicity                 | IL-3, IL-12, IL-26                                                                                           |
-| Retention and erasure     | IL-12, IL-36                                                                                                 |
-| Telemetry                 | None: the package records none.                                                                              |
-| Paid or external calls    | IL-3, IL-4, IL-9, IL-29, IL-31, IL-32                                                                        |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the consumer decides who may ask and read; IL-7 asks it while a job runs. |
+| Untrusted input | IL-22 to IL-25 for what a model wrote; a request arrives parsed, and the supplier's answers are Image Jobs'. |
+| Secrets and personal data | IL-15, IL-33, IL-36 |
+| Concurrent calls | IL-1, IL-15, IL-28, IL-45 |
+| Repetition and retry | IL-1, IL-11, IL-28, IL-29 |
+| A dependency fails | IL-4, IL-6, IL-9, IL-47 |
+| Atomicity | IL-3, IL-12, IL-26 |
+| Retention and erasure | IL-12, IL-36 |
+| Telemetry | None: the package records none. |
+| Paid or external calls | IL-3, IL-4, IL-9, IL-29, IL-31, IL-32 |
 
 ## Not required
 

@@ -41,72 +41,72 @@ Consumers: the browser through the [web packages](../../docs/architecture/buildi
 
 ### Offers
 
-| Name                                                                                        | Kind                  | Statements                                                                           |
-| ------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------ |
-| [`openapi.json`](openapi.json): every route, with its input, answers and refusals           | generated description | API-80, API-81                                                                       |
-| Its area Sign-in: signing in and out, and `GET /api/me`                                     | routes                | API-17, API-22, API-68, API-88                                                       |
-| Its areas Stories, Story library, Story catalogue and Collections                           | routes                | API-1, API-4, API-31 to API-33, API-79, API-87, API-111 to API-113, API-118, API-119 |
-| `GET /api/stories/:storyId/events`                                                          | event stream          | API-24, API-25, API-38, API-39, API-66, API-99                                       |
-| Its area Billing: the membership routes and Stripe's webhook                                | routes                | API-70, API-71, API-75 to API-77, API-92                                             |
-| Its areas Local inspection and Local staff                                                  | routes, local only    | API-2, API-3, API-26, API-40, API-67, API-74, API-103                                |
-| `/healthz/live`, `/healthz/ready`                                                           | probes                | API-54, API-55                                                                       |
-| `/api/docs`, `/api/docs/json`                                                               | page, local only      | API-82                                                                               |
-| `X-Request-Id` on every answer                                                              | header                | API-47                                                                               |
-| `@offscreen/api/app`: `createApp`, `SERVER_TIMEOUTS`; `@offscreen/api/config`: four readers | exports               | API-72                                                                               |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| [`openapi.json`](openapi.json): every route, with its input, answers and refusals | generated description | API-80, API-81 |
+| Its area Sign-in: signing in and out, and `GET /api/me` | routes | API-17, API-22, API-68, API-88 |
+| Its areas Stories, Story library, Story catalogue and Collections | routes | API-1, API-4, API-31 to API-33, API-79, API-87, API-111 to API-113, API-118, API-119 |
+| `GET /api/stories/:storyId/events` | event stream | API-24, API-25, API-38, API-39, API-66, API-99 |
+| Its area Billing: the membership routes and Stripe's webhook | routes | API-70, API-71, API-75 to API-77, API-92 |
+| Its areas Local inspection and Local staff | routes, local only | API-2, API-3, API-26, API-40, API-67, API-74, API-103 |
+| `/healthz/live`, `/healthz/ready` | probes | API-54, API-55 |
+| `/api/docs`, `/api/docs/json` | page, local only | API-82 |
+| `X-Request-Id` on every answer | header | API-47 |
+| `@offscreen/api/app`: `createApp`, `SERVER_TIMEOUTS`; `@offscreen/api/config`: four readers | exports | API-72 |
 
 ### Errors
 
 These are all the codes, and no answer has another (API-41). The third column speaks of a command, and of this sending of it: an earlier one under the same identity may have been stored. A read changes nothing. `Unknown` means that the client reads the same operation (API-46).
 
-| Error                                                                                       | Means                                                                                                              | What changed                                                                               | Statements                     |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------ |
-| 400 `invalid_request`                                                                       | The body, an identifier or a query field is not well formed                                                        | Nothing                                                                                    | API-12, API-14, API-90         |
-| 400 `web_owner_malformed`                                                                   | The owner tag is unreadable, or there are two                                                                      | Nothing                                                                                    | API-23, API-24, API-100        |
-| 400 `invalid_signature`, `livemode_refused`                                                 | To Stripe alone: the signature does not hold, or the event is not from test mode                                   | Nothing                                                                                    | API-70                         |
-| 401 `unauthenticated`                                                                       | There is no valid session                                                                                          | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-13, API-18                 |
-| 402 `allowance_used_up`                                                                     | The account's allowance cannot pay for it                                                                          | Nothing                                                                                    | API-41                         |
-| 403 `forbidden`                                                                             | The caller is no operator, or AuthN refuses the origin or an address of a sign-in or sign-out                      | Nothing                                                                                    | API-41                         |
-| 403 `invalid_origin`                                                                        | A change does not come from the Web application                                                                    | Nothing                                                                                    | API-11                         |
-| 404 `not_available`                                                                         | There is no such route here, or what it names is missing or not for this caller                                    | Nothing                                                                                    | API-10, API-21, API-75         |
-| 404 `not_found`                                                                             | The story, or what is asked for in it, is missing or not for this caller                                           | Nothing by a first command; one sent again may have been stored before                     | API-21                         |
-| 409 `web_owner_changed`                                                                     | The browser now belongs to another session, so the page drops what it shows; it is no conflict in the story        | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-23, API-24, API-100        |
-| 409 `already_chosen`, `out_of_date`, `not_retryable`                                        | The story has moved on: another option was chosen, what was named is not the latest, the attempt cannot be retried | Nothing                                                                                    | API-41                         |
-| 409 `being_written`, `decision_open`, `setup_too_large`                                     | A setup is being written, waits for a decision, or is too large for the new prompt                                 | Nothing                                                                                    | API-41, API-114                |
-| 409 `start_conflict`                                                                        | The client's key belongs to another start                                                                          | Nothing by this command; a start with that key may exist                                   | API-31                         |
-| 409 `already_subscribed`, `no_customer`                                                     | The account has a membership already, or none to manage                                                            | Nothing                                                                                    | API-76                         |
-| 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors))        | Nothing                                                                                    | API-41                         |
-| 413 `body_too_large`                                                                        | The body is over the limit of its route                                                                            | Nothing                                                                                    | API-12                         |
-| 415 `unsupported_media_type`                                                                | The body is not of the type the route takes, or is encoded                                                         | Nothing                                                                                    | API-12, API-98                 |
-| 422 `profile_unavailable`, `mode_unavailable`, `inspection_unavailable`, `not_offered`      | It is well formed, but what it names is not offered now; that can change                                           | Nothing                                                                                    | API-41                         |
-| 428 `web_owner_required`                                                                    | The owner tag is missing                                                                                           | Nothing                                                                                    | API-23, API-24, API-100        |
-| 429 `rate_limited`                                                                          | This caller is over a limit of this route or stream; the others stay open                                          | Nothing                                                                                    | API-27, API-28, API-66         |
-| 500 `internal_error`                                                                        | A failure of ours                                                                                                  | Unknown                                                                                    | API-43                         |
-| 502 `billing_failed`                                                                        | Stripe refused the request                                                                                         | No page is opened ([Billing](../../packages/commerce/billing/REQUIREMENTS.md#errors))      | API-76                         |
-| 503 `retry_later`                                                                           | Stripe gave no final answer                                                                                        | Unknown at Stripe; a repeat makes no second checkout                                       | API-45, API-76                 |
-| 503 `content_busy`                                                                          | Too many texts are being read at once                                                                              | Nothing                                                                                    | API-45                         |
-| 503 `writing_paused`, `writing_unavailable`                                                 | An operator froze spending, or the platform cannot write now                                                       | Nothing                                                                                    | API-41                         |
-| 503 `unavailable`                                                                           | Something it needs is missing, cannot be reached or is stopping                                                    | Nothing where API-4, API-18 or API-58 answers so, otherwise unknown                        | API-4, API-18, API-87, API-102 |
-| 503 `outcome_unknown`, or no answer at all                                                  | Nobody can say whether it was stored                                                                               | Unknown                                                                                    | API-46, API-104                |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| 400 `invalid_request` | The body, an identifier or a query field is not well formed | Nothing | API-12, API-14, API-90 |
+| 400 `web_owner_malformed` | The owner tag is unreadable, or there are two | Nothing | API-23, API-24, API-100 |
+| 400 `invalid_signature`, `livemode_refused` | To Stripe alone: the signature does not hold, or the event is not from test mode | Nothing | API-70 |
+| 401 `unauthenticated` | There is no valid session | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-13, API-18 |
+| 402 `allowance_used_up` | The account's allowance cannot pay for it | Nothing | API-41 |
+| 403 `forbidden` | The caller is no operator, or AuthN refuses the origin or an address of a sign-in or sign-out | Nothing | API-41 |
+| 403 `invalid_origin` | A change does not come from the Web application | Nothing | API-11 |
+| 404 `not_available` | There is no such route here, or what it names is missing or not for this caller | Nothing | API-10, API-21, API-75 |
+| 404 `not_found` | The story, or what is asked for in it, is missing or not for this caller | Nothing by a first command; one sent again may have been stored before | API-21 |
+| 409 `web_owner_changed` | The browser now belongs to another session, so the page drops what it shows; it is no conflict in the story | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-23, API-24, API-100 |
+| 409 `already_chosen`, `out_of_date`, `not_retryable` | The story has moved on: another option was chosen, what was named is not the latest, the attempt cannot be retried | Nothing | API-41 |
+| 409 `being_written`, `decision_open`, `setup_too_large` | A setup is being written, waits for a decision, or is too large for the new prompt | Nothing | API-41, API-114 |
+| 409 `start_conflict` | The client's key belongs to another start | Nothing by this command; a start with that key may exist | API-31 |
+| 409 `already_subscribed`, `no_customer` | The account has a membership already, or none to manage | Nothing | API-76 |
+| 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors)) | Nothing | API-41 |
+| 413 `body_too_large` | The body is over the limit of its route | Nothing | API-12 |
+| 415 `unsupported_media_type` | The body is not of the type the route takes, or is encoded | Nothing | API-12, API-98 |
+| 422 `profile_unavailable`, `mode_unavailable`, `inspection_unavailable`, `not_offered` | It is well formed, but what it names is not offered now; that can change | Nothing | API-41 |
+| 428 `web_owner_required` | The owner tag is missing | Nothing | API-23, API-24, API-100 |
+| 429 `rate_limited` | This caller is over a limit of this route or stream; the others stay open | Nothing | API-27, API-28, API-66 |
+| 500 `internal_error` | A failure of ours | Unknown | API-43 |
+| 502 `billing_failed` | Stripe refused the request | No page is opened ([Billing](../../packages/commerce/billing/REQUIREMENTS.md#errors)) | API-76 |
+| 503 `retry_later` | Stripe gave no final answer | Unknown at Stripe; a repeat makes no second checkout | API-45, API-76 |
+| 503 `content_busy` | Too many texts are being read at once | Nothing | API-45 |
+| 503 `writing_paused`, `writing_unavailable` | An operator froze spending, or the platform cannot write now | Nothing | API-41 |
+| 503 `unavailable` | Something it needs is missing, cannot be reached or is stopping | Nothing where API-4, API-18 or API-58 answers so, otherwise unknown | API-4, API-18, API-87, API-102 |
+| 503 `outcome_unknown`, or no answer at all | Nobody can say whether it was stored | Unknown | API-46, API-104 |
 
 ### Configuration
 
-| Setting                                                                                                                       | Required                                                                    | Checked by                                         | Statements           |
-| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------- | -------------------- |
-| `API_HOST`, `API_PORT`                                                                                                        | No                                                                          | `readConfig`                                       | API-5                |
-| `API_TRUSTED_PROXY_HOPS`                                                                                                      | No                                                                          | `readConfig`                                       | API-30               |
-| `REDIS_URL`                                                                                                                   | With the story settings                                                     | `readConfig`                                       | API-7, API-29        |
-| `DATABASE_URL` and the bounds of the pool                                                                                     | The first                                                                   | `@offscreen/db`                                    | API-5, API-55        |
-| The settings of sign-in                                                                                                       | [AuthN](../../packages/platform/authn/REQUIREMENTS.md#configuration)        | `@offscreen/authn`                                 | API-5, API-11        |
-| `STARTER_CONTENT_DIR`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE`, `PAYLOAD_CODEC_KEYS`, `WRITER_ROUTES` | All or none                                                                 | `readStoryConfig`                                  | API-4, API-7         |
-| `OBJECT_STORAGE_*`                                                                                                            | With the story settings                                                     | `@offscreen/object-storage`                        | API-7                |
-| `STORYTELLER_REVISION_CACHE`                                                                                                  | No; only with the story settings                                            | `readStoryConfig`                                  | API-86               |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRICE_ID`                                                    | All or none                                                                 | `@offscreen/billing`                               | API-7, API-75        |
-| `OFFSCREEN_DEPLOYMENT`                                                                                                        | For scripted writing and inspection; only with the story settings           | `readStoryConfig`                                  | API-3, API-74        |
-| `DEV_INSPECTORS`, `PREVIEW_SUBSCRIBER_REDIS_URL`                                                                              | No; refused outside `development-poc`                                       | `readInspectionConfig`, `readPreviewSubscriberUrl` | API-2, API-3, API-74 |
-| `DEV_API_TLS_CERT_FILE`, `DEV_API_TLS_KEY_FILE`                                                                               | Both or none                                                                | `HostTlsClient`                                    | API-9                |
-| `ADMIN_DATABASE_URL`, `--environment`, `--profile`                                                                            | In the local staff entry                                                    | `LocalAdminService`                                | API-67               |
-| The settings of telemetry                                                                                                     | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig`                              | API-89               |
-| `OFFSCREEN_DOCUMENT_STORE`, `OFFSCREEN_DOCUMENT_ROOT`, `OFFSCREEN_DEFAULT_RULE_ROOT_HASH`, `OFFSCREEN_DEFAULT_RULE_SOURCE`    | Refused                                                                     | `readConfig`                                       | API-5                |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `API_HOST`, `API_PORT` | No | `readConfig` | API-5 |
+| `API_TRUSTED_PROXY_HOPS` | No | `readConfig` | API-30 |
+| `REDIS_URL` | With the story settings | `readConfig` | API-7, API-29 |
+| `DATABASE_URL` and the bounds of the pool | The first | `@offscreen/db` | API-5, API-55 |
+| The settings of sign-in | [AuthN](../../packages/platform/authn/REQUIREMENTS.md#configuration) | `@offscreen/authn` | API-5, API-11 |
+| `STARTER_CONTENT_DIR`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE`, `PAYLOAD_CODEC_KEYS`, `WRITER_ROUTES` | All or none | `readStoryConfig` | API-4, API-7 |
+| `OBJECT_STORAGE_*` | With the story settings | `@offscreen/object-storage` | API-7 |
+| `STORYTELLER_REVISION_CACHE` | No; only with the story settings | `readStoryConfig` | API-86 |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRICE_ID` | All or none | `@offscreen/billing` | API-7, API-75 |
+| `OFFSCREEN_DEPLOYMENT` | For scripted writing and inspection; only with the story settings | `readStoryConfig` | API-3, API-74 |
+| `DEV_INSPECTORS`, `PREVIEW_SUBSCRIBER_REDIS_URL` | No; refused outside `development-poc` | `readInspectionConfig`, `readPreviewSubscriberUrl` | API-2, API-3, API-74 |
+| `DEV_API_TLS_CERT_FILE`, `DEV_API_TLS_KEY_FILE` | Both or none | `HostTlsClient` | API-9 |
+| `ADMIN_DATABASE_URL`, `--environment`, `--profile` | In the local staff entry | `LocalAdminService` | API-67 |
+| The settings of telemetry | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig` | API-89 |
+| `OFFSCREEN_DOCUMENT_STORE`, `OFFSCREEN_DOCUMENT_ROOT`, `OFFSCREEN_DEFAULT_RULE_ROOT_HASH`, `OFFSCREEN_DEFAULT_RULE_SOURCE` | Refused | `readConfig` | API-5 |
 
 ## Required behavior
 
@@ -392,12 +392,12 @@ Constrained by [rollout](../../docs/system/compatibility-and-delivery.md#rollout
 
 Four services ([what this section is](../../.agents/rules/service-structure.md#the-service-list)). None is product logic: that is the packages'. Everything that answers a request is one of Nest's own parts (controller, guard, filter, pipe, middleware), not a service.
 
-| Service               | Responsible for                                                                                                                         | Statements                                                                | May call                                   | Not its job                                                   |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| `ApiHostService`      | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start           | API-5, API-57 to API-60, API-65, API-95, API-117                          | `StoryRuntimeService`, `LocalAdminService` | What a request is answered                                    |
-| `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74, API-83, API-94, API-96, API-106 to API-110 | none                                       | Any story rule                                                |
-| `LocalAdminService`   | Whether this local process may serve staff routes, and the staff pool and operations it then opens                                      | API-67                                                                    | none                                       | Grants, audit and staff reads (Admin)                         |
-| `SessionCheckService` | Who a request's session is, and whether that session still stands later                                                                 | API-18, API-20, API-25                                                    | none                                       | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `ApiHostService` | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start | API-5, API-57 to API-60, API-65, API-95, API-117 | `StoryRuntimeService`, `LocalAdminService` | What a request is answered |
+| `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74, API-83, API-94, API-96, API-106 to API-110 | none | Any story rule |
+| `LocalAdminService` | Whether this local process may serve staff routes, and the staff pool and operations it then opens | API-67 | none | Grants, audit and staff reads (Admin) |
+| `SessionCheckService` | Who a request's session is, and whether that session still stands later | API-18, API-20, API-25 | none | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
 
 `ApiHostService` has six dependencies: beside the story runtime, the logger and the telemetry flush, which every process host needs, it is given the process's end, Redis and the host's TLS files. Each is one outside system this process alone opens or ends, and opening and closing them in order is this service's whole job. `LocalAdminService` is not among them: the one entry that has it passes its `open` when it starts, so the release build does not contain it.
 
@@ -407,33 +407,33 @@ The other statements are carried by Nest's parts, by the settings in `config/`, 
 
 Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main.ts`, `*-main.ts` and `start-*.ts` only compose or start.
 
-| Folder                 | Holds                                                                                                                                                                                  | May import from                                                                                                          |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `./`                   | The entries, the startup and the application's composition. Only `dev-main.ts` and `admin-dev-main.ts` load `host/local-inspection.module.ts`, and only the latter `host/local-admin/` | every folder                                                                                                             |
-| `config/`              | The settings and their refusal                                                                                                                                                         | none                                                                                                                     |
-| `host/`                | The process's life and its connections                                                                                                                                                 | `./`, `config/`, `host/story-runtime/`, `modules/admin/`, `modules/auth/`, `modules/dev-stories/`, `modules/story-play/` |
-| `host/story-runtime/`  | The connections of the story routes                                                                                                                                                    | `config/`, `modules/story-play/`                                                                                         |
-| `host/local-admin/`    | The start of the local staff routes                                                                                                                                                    | `config/`, `modules/admin/`                                                                                              |
-| `http/`                | What every request passes before a controller, and its order                                                                                                                           | `http/problems/`, `http/limits/`, `modules/auth/`                                                                        |
-| `http/problems/`       | Error answers and the closed refusal table                                                                                                                                             | none                                                                                                                     |
-| `http/limits/`         | Rate limits                                                                                                                                                                            | `http/problems/`                                                                                                         |
-| `observation/`         | What is logged, measured and traced of a request                                                                                                                                       | none                                                                                                                     |
-| `health/`              | The probes                                                                                                                                                                             | `host/`, `modules/auth/`, `openapi/`                                                                                     |
-| `openapi/`             | The API's description of itself                                                                                                                                                        | `http/problems/`                                                                                                         |
-| `modules/auth/`        | The session of every request, and the raw Better Auth routes                                                                                                                           | `http/problems/`, `observation/`, `openapi/`                                                                             |
-| `modules/admin/`       | The local staff routes                                                                                                                                                                 | `http/`, `http/problems/`, `modules/auth/`, `openapi/`                                                                   |
-| `modules/billing/`     | The billing routes and Stripe's webhook                                                                                                                                                | `http/problems/`, `modules/auth/`, `openapi/`                                                                            |
-| `modules/collections/` | The catalogue and document routes                                                                                                                                                      | `host/`, `http/`, `http/problems/`, `modules/auth/`, `openapi/`                                                          |
-| `modules/story-play/`  | The story routes and the player's event stream                                                                                                                                         | `http/`, `http/problems/`, `http/limits/`, `modules/auth/`, `observation/`, `openapi/`                                   |
-| `modules/stories/`     | The starter and storyteller catalogue                                                                                                                                                  | `host/`, `http/`, `http/problems/`, `modules/auth/`, `modules/story-play/`, `openapi/`                                   |
-| `modules/dev-stories/` | The local inspection routes and stream                                                                                                                                                 | `http/`, `http/problems/`, `modules/auth/`, `modules/story-play/`, `openapi/`                                            |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The entries, the startup and the application's composition. Only `dev-main.ts` and `admin-dev-main.ts` load `host/local-inspection.module.ts`, and only the latter `host/local-admin/` | every folder |
+| `config/` | The settings and their refusal | none |
+| `host/` | The process's life and its connections | `./`, `config/`, `host/story-runtime/`, `modules/admin/`, `modules/auth/`, `modules/dev-stories/`, `modules/story-play/` |
+| `host/story-runtime/` | The connections of the story routes | `config/`, `modules/story-play/` |
+| `host/local-admin/` | The start of the local staff routes | `config/`, `modules/admin/` |
+| `http/` | What every request passes before a controller, and its order | `http/problems/`, `http/limits/`, `modules/auth/` |
+| `http/problems/` | Error answers and the closed refusal table | none |
+| `http/limits/` | Rate limits | `http/problems/` |
+| `observation/` | What is logged, measured and traced of a request | none |
+| `health/` | The probes | `host/`, `modules/auth/`, `openapi/` |
+| `openapi/` | The API's description of itself | `http/problems/` |
+| `modules/auth/` | The session of every request, and the raw Better Auth routes | `http/problems/`, `observation/`, `openapi/` |
+| `modules/admin/` | The local staff routes | `http/`, `http/problems/`, `modules/auth/`, `openapi/` |
+| `modules/billing/` | The billing routes and Stripe's webhook | `http/problems/`, `modules/auth/`, `openapi/` |
+| `modules/collections/` | The catalogue and document routes | `host/`, `http/`, `http/problems/`, `modules/auth/`, `openapi/` |
+| `modules/story-play/` | The story routes and the player's event stream | `http/`, `http/problems/`, `http/limits/`, `modules/auth/`, `observation/`, `openapi/` |
+| `modules/stories/` | The starter and storyteller catalogue | `host/`, `http/`, `http/problems/`, `modules/auth/`, `modules/story-play/`, `openapi/` |
+| `modules/dev-stories/` | The local inspection routes and stream | `http/`, `http/problems/`, `modules/auth/`, `modules/story-play/`, `openapi/` |
 
 ## Owned data
 
-| Data                                                   | Kept until                     | Erased by        | Statements       |
-| ------------------------------------------------------ | ------------------------------ | ---------------- | ---------------- |
-| The counts of the limits, keys `rate:` in shared Redis | Their window ends, one minute  | Redis, by expiry | API-27 to API-29 |
-| The same counts in a process, while Redis is not there | The window or the process ends | The process      | API-29           |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| The counts of the limits, keys `rate:` in shared Redis | Their window ends, one minute | Redis, by expiry | API-27 to API-29 |
+| The same counts in a process, while Redis is not there | The window or the process ends | The process | API-29 |
 
 ## Invariants
 
@@ -450,23 +450,23 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
   Work that still runs at the deadline is abandoned, its outcome left to the recovery of its owner, and the process exits nonzero. (for API-P12)
 - **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a participant's stream at its limit per process, per user, or per user and story, the API answers `429` `rate_limited` before any byte of the stream. (for API-P4, API-P6)
 
-| Policy value                                                                                                                                                                              | Value                                       | Serves          |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------- |
-| Body of a story start and of a changed Story Prompt, so that the longest prompts fit in any script and fully escaped: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts) | 256 KiB                                     | API-12, API-115 |
-| Raw body of Stripe's webhook: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts)                                                                                         | 256 KiB                                     | API-12          |
-| Any other body: the same file and [`auth-routes.module.ts`](src/modules/auth/auth-routes.module.ts)                                                                                       | 64 KiB                                      | API-12          |
-| `RATE_LIMITS` in [`rate-limit.rules.ts`](src/http/limits/rate-limit.rules.ts), per minute: each route                                                                                     | 300                                         | API-28          |
-| `RATE_LIMITS`: story work                                                                                                                                                                 | 20 an account, 60 an address                | API-27          |
-| `RATE_LIMITS`: each authentication operation                                                                                                                                              | 30 an address                               | API-28          |
-| `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts)                                                                                                                                               | Headers 10 s, request 30 s, keep-alive 65 s | API-64          |
-| `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts)                                                                                                              | 20 s, within a grace period of 30 s         | API-65          |
-| `HEARTBEAT_MS` in [`dev-frames.state.ts`](src/modules/dev-stories/dev-frames.state.ts)                                                                                                    | 15 s                                        | API-103         |
-| `SESSION_CHECK_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): time between two looks at the session of an open stream                                    | 15 s                                        | API-99          |
-| `START_DEADLINE_MS` in [`story-runtime.service.ts`](src/host/story-runtime/story-runtime.service.ts): one start of a passage or a picture                                                 | 2 s                                         | API-33          |
-| `REACH_DEADLINE_MS` in the same file: the look at Temporal when the API starts                                                                                                            | 5 s                                         | API-108         |
-| `RECONNECT_WAIT_MS` in the same file: the longest wait between two tries to connect to Temporal                                                                                           | 5 s                                         | API-110         |
-| `RETRY_WAIT_MS` in the same file: the longest pause before a call that failed is tried again                                                                                              | 1 s                                         | API-33, API-108 |
-| `API_TRUSTED_PROXY_HOPS`                                                                                                                                                                  | 1 in release (the Gateway), else 0          | API-30          |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Body of a story start and of a changed Story Prompt, so that the longest prompts fit in any script and fully escaped: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts) | 256 KiB | API-12, API-115 |
+| Raw body of Stripe's webhook: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts) | 256 KiB | API-12 |
+| Any other body: the same file and [`auth-routes.module.ts`](src/modules/auth/auth-routes.module.ts) | 64 KiB | API-12 |
+| `RATE_LIMITS` in [`rate-limit.rules.ts`](src/http/limits/rate-limit.rules.ts), per minute: each route | 300 | API-28 |
+| `RATE_LIMITS`: story work | 20 an account, 60 an address | API-27 |
+| `RATE_LIMITS`: each authentication operation | 30 an address | API-28 |
+| `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts) | Headers 10 s, request 30 s, keep-alive 65 s | API-64 |
+| `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts) | 20 s, within a grace period of 30 s | API-65 |
+| `HEARTBEAT_MS` in [`dev-frames.state.ts`](src/modules/dev-stories/dev-frames.state.ts) | 15 s | API-103 |
+| `SESSION_CHECK_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): time between two looks at the session of an open stream | 15 s | API-99 |
+| `START_DEADLINE_MS` in [`story-runtime.service.ts`](src/host/story-runtime/story-runtime.service.ts): one start of a passage or a picture | 2 s | API-33 |
+| `REACH_DEADLINE_MS` in the same file: the look at Temporal when the API starts | 5 s | API-108 |
+| `RECONNECT_WAIT_MS` in the same file: the longest wait between two tries to connect to Temporal | 5 s | API-110 |
+| `RETRY_WAIT_MS` in the same file: the longest pause before a call that failed is tried again | 1 s | API-33, API-108 |
+| `API_TRUSTED_PROXY_HOPS` | 1 in release (the Gateway), else 0 | API-30 |
 
 ## Best effort
 
@@ -484,18 +484,18 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Authorization             | API-16 to API-18, API-20, API-21, API-25, API-26, API-99, API-100; the owning operation decides                    |
-| Untrusted input           | API-10 to API-14, API-20, API-23, API-30, API-47, API-51, API-70, API-90, API-98                                   |
-| Secrets and personal data | API-6, API-22, API-34, API-35, API-42, API-50, API-62, API-95                                                      |
-| Concurrent calls          | API-29; two commands that meet are settled by the package that owns them                                           |
-| Repetition and retry      | API-31, API-32, API-46, API-71, API-104                                                                            |
-| A dependency fails        | API-4, API-18, API-29, API-33, API-39, API-55, API-71, API-87, API-94, API-96, API-97, API-102, API-107 to API-110 |
-| Atomicity                 | None: it opens no transaction; `202` and `200` say what their owner has committed (API-32, API-71).                |
-| Retention and erasure     | API-29: only counts, for one minute. What a person owns is kept and erased by its package.                         |
-| Telemetry                 | API-47 to API-53, API-62, API-63, API-69, API-91, API-95, API-105, API-108                                         |
-| Paid or external calls    | API-1, API-31 to API-33, API-92: the API calls no provider itself, and starts stored work under its one identity.  |
+| Concern | Answer |
+| --- | --- |
+| Authorization | API-16 to API-18, API-20, API-21, API-25, API-26, API-99, API-100; the owning operation decides |
+| Untrusted input | API-10 to API-14, API-20, API-23, API-30, API-47, API-51, API-70, API-90, API-98 |
+| Secrets and personal data | API-6, API-22, API-34, API-35, API-42, API-50, API-62, API-95 |
+| Concurrent calls | API-29; two commands that meet are settled by the package that owns them |
+| Repetition and retry | API-31, API-32, API-46, API-71, API-104 |
+| A dependency fails | API-4, API-18, API-29, API-33, API-39, API-55, API-71, API-87, API-94, API-96, API-97, API-102, API-107 to API-110 |
+| Atomicity | None: it opens no transaction; `202` and `200` say what their owner has committed (API-32, API-71). |
+| Retention and erasure | API-29: only counts, for one minute. What a person owns is kept and erased by its package. |
+| Telemetry | API-47 to API-53, API-62, API-63, API-69, API-91, API-95, API-105, API-108 |
+| Paid or external calls | API-1, API-31 to API-33, API-92: the API calls no provider itself, and starts stored work under its one identity. |
 
 ## Not required
 

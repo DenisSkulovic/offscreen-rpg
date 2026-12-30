@@ -45,57 +45,57 @@ The first ten hold for any work. The last two are those of the one role that exi
 
 Nothing imports this app: it is a process.
 
-| Name                                                                                                    | Kind    | Statements                     |
-| ------------------------------------------------------------------------------------------------------- | ------- | ------------------------------ |
-| `node dist/main.js`, under the role `story-play`                                                        | process | WRK-1, WRK-60, WRK-62          |
-| `node dist/bundle-workflows.entry.js <file>`, at the build of the image                                 | command | WRK-91                         |
-| `/livez`, `/startupz`, `/readyz`                                                                        | probes  | WRK-16, WRK-17, WRK-27, WRK-28 |
-| `SIGTERM`, `SIGINT`                                                                                     | signals | WRK-18, WRK-19, WRK-76         |
-| `worker starting`, `worker stopped`, `worker failed`, and the role's diagnostics                        | records | WRK-34, WRK-36                 |
-| `activity started`, `activity completed`, `activity cancelled`, `activity failed`                       | records | WRK-37                         |
-| `story attempt ended`                                                                                   | record  | WRK-64                         |
-| The metrics of units, sources and drains; their names are in the [README](README.md#logs-and-telemetry) | metrics | WRK-13, WRK-39, WRK-40         |
-| One span for a unit                                                                                     | span    | WRK-42, WRK-63                 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `node dist/main.js`, under the role `story-play` | process | WRK-1, WRK-60, WRK-62 |
+| `node dist/bundle-workflows.entry.js <file>`, at the build of the image | command | WRK-91 |
+| `/livez`, `/startupz`, `/readyz` | probes | WRK-16, WRK-17, WRK-27, WRK-28 |
+| `SIGTERM`, `SIGINT` | signals | WRK-18, WRK-19, WRK-76 |
+| `worker starting`, `worker stopped`, `worker failed`, and the role's diagnostics | records | WRK-34, WRK-36 |
+| `activity started`, `activity completed`, `activity cancelled`, `activity failed` | records | WRK-37 |
+| `story attempt ended` | record | WRK-64 |
+| The metrics of units, sources and drains; their names are in the [README](README.md#logs-and-telemetry) | metrics | WRK-13, WRK-39, WRK-40 |
+| One span for a unit | span | WRK-42, WRK-63 |
 
 ### Errors
 
 What the platform and the operator can tell apart.
 
-| Error                                                                        | Means                                                                                       | What changed                                       | Statements                      |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------- |
-| Exit 1, after a line that names settings                                     | A setting is missing, invalid or does not fit another                                       | Nothing: no unit was taken                         | WRK-2, WRK-33, WRK-67 to WRK-70 |
-| Exit 1, after `worker failed`, whose fields name the cause of a failed start | The start failed, a source failed or stopped by itself, or a cleanup failed or was given up | Units in hand are offered again (WRK-7)            | WRK-23, WRK-25, WRK-77, WRK-79  |
-| The same, after a stop                                                       | Some units had to be stopped at the end of the drain                                        | They are offered again or made good (WRK-7)        | WRK-21, WRK-23                  |
-| `503` from `/readyz`                                                         | It has not started, is stopping, or cannot reach what it needs                              | Nothing                                            | WRK-14, WRK-17, WRK-30          |
-| `503` from `/livez`                                                          | A source has failed for good                                                                | Nothing by the answer; the process is about to end | WRK-25, WRK-28                  |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| Exit 1, after a line that names settings | A setting is missing, invalid or does not fit another | Nothing: no unit was taken | WRK-2, WRK-33, WRK-67 to WRK-70 |
+| Exit 1, after `worker failed`, whose fields name the cause of a failed start | The start failed, a source failed or stopped by itself, or a cleanup failed or was given up | Units in hand are offered again (WRK-7) | WRK-23, WRK-25, WRK-77, WRK-79 |
+| The same, after a stop | Some units had to be stopped at the end of the drain | They are offered again or made good (WRK-7) | WRK-21, WRK-23 |
+| `503` from `/readyz` | It has not started, is stopping, or cannot reach what it needs | Nothing | WRK-14, WRK-17, WRK-30 |
+| `503` from `/livez` | A source has failed for good | Nothing by the answer; the process is about to end | WRK-25, WRK-28 |
 
 ### Configuration
 
 Ranges and defaults are in [`src/config/env.schema.ts`](src/config/env.schema.ts); what the policy values are is under [Bounds](#bounds).
 
-| Setting                                                                               | Required                                                                    | Checked by                                                          | Statements                               |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------- |
-| `WORKER_ROLE`                                                                         | Yes                                                                         | `readWorkerConfig`                                                  | WRK-1, WRK-44                            |
-| `WORKER_ACTIVITY_SLOTS`, `WORKER_WORKFLOW_SLOTS`                                      | No                                                                          | `readWorkerConfig`                                                  | WRK-43, WRK-47, WRK-57                   |
-| `WORKER_SHUTDOWN_GRACE_MS`, `WORKER_SHUTDOWN_CANCEL_MS`, `WORKER_SHUTDOWN_CLEANUP_MS` | No                                                                          | `readWorkerConfig`                                                  | WRK-19 to WRK-21, WRK-43, WRK-71, WRK-77 |
-| `HEALTH_HOST`, `HEALTH_PORT`, `HEALTH_READY_TIMEOUT_MS`                               | No                                                                          | `readWorkerConfig`                                                  | WRK-27, WRK-30, WRK-43, WRK-70           |
-| `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE`                       | Yes                                                                         | `readWorkerConfig`                                                  | WRK-46, WRK-82                           |
-| `WORKER_DEPLOYMENT_NAME`, `WORKER_BUILD_ID`                                           | Yes                                                                         | `readWorkerConfig`                                                  | WRK-45, WRK-46                           |
-| `WORKFLOW_BUNDLE_PATH`                                                                | In staging and production                                                   | `readWorkerConfig`                                                  | WRK-48                                   |
-| `PAYLOAD_CODEC_KEYS`                                                                  | Yes                                                                         | `@offscreen/temporal-payloads`                                      | WRK-49                                   |
-| `TEMPORAL_HISTORY_RETENTION`, `TEMPORAL_PAYLOAD_EXPIRY`                               | In staging and production                                                   | `readWorkerConfig`                                                  | WRK-67 to WRK-70                         |
-| `OFFSCREEN_DEPLOYMENT`                                                                | For scripted writing, previews and inspectors                               | `readWorkerConfig`                                                  | WRK-50, WRK-52, WRK-53, WRK-81           |
-| `WRITER_ROUTES`                                                                       | Yes                                                                         | `@offscreen/story-play` and `@offscreen/models`, `readWorkerConfig` | WRK-2, WRK-50, WRK-51                    |
-| `MODELS_API_KEY`                                                                      | With a live route                                                           | `readWorkerConfig`                                                  | WRK-51                                   |
-| `MODELS_SCRIPT_MODULE`                                                                | With a scripted route                                                       | `readWorkerConfig`, `ScriptModuleClient`                            | WRK-50, WRK-83                           |
-| `REDIS_URL`                                                                           | No                                                                          | `@offscreen/cache`                                                  | WRK-31                                   |
-| `PREVIEW_REDIS_URL`                                                                   | No; refused outside `development-poc`                                       | `@offscreen/cache`, `readWorkerConfig`                              | WRK-52                                   |
-| `DEV_INSPECTORS`                                                                      | No; refused outside `development-poc`                                       | `readWorkerConfig`                                                  | WRK-53                                   |
-| `STORYTELLER_REVISION_CACHE`                                                          | No                                                                          | `readWorkerConfig`                                                  | WRK-66                                   |
-| `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`                                     | No                                                                          | nothing yet                                                         | WRK-54                                   |
-| `DATABASE_URL` and the bounds of the pool                                             | The first                                                                   | `@offscreen/db`                                                     | WRK-2                                    |
-| `OBJECT_STORAGE_*`                                                                    | Yes, two of them                                                            | `@offscreen/object-storage`                                         | WRK-2                                    |
-| The settings of telemetry                                                             | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig`                                               | WRK-33, WRK-72                           |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `WORKER_ROLE` | Yes | `readWorkerConfig` | WRK-1, WRK-44 |
+| `WORKER_ACTIVITY_SLOTS`, `WORKER_WORKFLOW_SLOTS` | No | `readWorkerConfig` | WRK-43, WRK-47, WRK-57 |
+| `WORKER_SHUTDOWN_GRACE_MS`, `WORKER_SHUTDOWN_CANCEL_MS`, `WORKER_SHUTDOWN_CLEANUP_MS` | No | `readWorkerConfig` | WRK-19 to WRK-21, WRK-43, WRK-71, WRK-77 |
+| `HEALTH_HOST`, `HEALTH_PORT`, `HEALTH_READY_TIMEOUT_MS` | No | `readWorkerConfig` | WRK-27, WRK-30, WRK-43, WRK-70 |
+| `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE` | Yes | `readWorkerConfig` | WRK-46, WRK-82 |
+| `WORKER_DEPLOYMENT_NAME`, `WORKER_BUILD_ID` | Yes | `readWorkerConfig` | WRK-45, WRK-46 |
+| `WORKFLOW_BUNDLE_PATH` | In staging and production | `readWorkerConfig` | WRK-48 |
+| `PAYLOAD_CODEC_KEYS` | Yes | `@offscreen/temporal-payloads` | WRK-49 |
+| `TEMPORAL_HISTORY_RETENTION`, `TEMPORAL_PAYLOAD_EXPIRY` | In staging and production | `readWorkerConfig` | WRK-67 to WRK-70 |
+| `OFFSCREEN_DEPLOYMENT` | For scripted writing, previews and inspectors | `readWorkerConfig` | WRK-50, WRK-52, WRK-53, WRK-81 |
+| `WRITER_ROUTES` | Yes | `@offscreen/story-play` and `@offscreen/models`, `readWorkerConfig` | WRK-2, WRK-50, WRK-51 |
+| `MODELS_API_KEY` | With a live route | `readWorkerConfig` | WRK-51 |
+| `MODELS_SCRIPT_MODULE` | With a scripted route | `readWorkerConfig`, `ScriptModuleClient` | WRK-50, WRK-83 |
+| `REDIS_URL` | No | `@offscreen/cache` | WRK-31 |
+| `PREVIEW_REDIS_URL` | No; refused outside `development-poc` | `@offscreen/cache`, `readWorkerConfig` | WRK-52 |
+| `DEV_INSPECTORS` | No; refused outside `development-poc` | `readWorkerConfig` | WRK-53 |
+| `STORYTELLER_REVISION_CACHE` | No | `readWorkerConfig` | WRK-66 |
+| `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY` | No | nothing yet | WRK-54 |
+| `DATABASE_URL` and the bounds of the pool | The first | `@offscreen/db` | WRK-2 |
+| `OBJECT_STORAGE_*` | Yes, two of them | `@offscreen/object-storage` | WRK-2 |
+| The settings of telemetry | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig` | WRK-33, WRK-72 |
 
 ## Required behavior
 
@@ -332,11 +332,11 @@ Constrained by the [bound for an erased story](../../docs/system/privacy-and-dat
 
 Three services. All three live as long as the process.
 
-| Service                  | Responsible for                                                                                                                          | Statements                                                                                                                                                 | May call                 | Not its job                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
-| `WorkerHostService`      | The life of the process: telemetry around everything, the role's start, health, the stop a signal asks for, orderly stop and exit status | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-23, WRK-25, WRK-27, WRK-28, WRK-30 to WRK-36, WRK-63, WRK-64, WRK-72, WRK-76, WRK-77, WRK-79, WRK-80 | `TaskQueueService`       | The Temporal SDK, composing a role, or what is recorded about a unit                    |
-| `TaskQueueService`       | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, each Activity's heartbeats and its observation        | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82, WRK-87, WRK-88                          | `UnitObservationService` | Signals, health or closing the role's resources                                         |
-| `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source                                     | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74                                                                                                             | none                     | Anything of one transport: how a Temporal Activity names itself or fails is the queue's |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `WorkerHostService` | The life of the process: telemetry around everything, the role's start, health, the stop a signal asks for, orderly stop and exit status | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-23, WRK-25, WRK-27, WRK-28, WRK-30 to WRK-36, WRK-63, WRK-64, WRK-72, WRK-76, WRK-77, WRK-79, WRK-80 | `TaskQueueService` | The Temporal SDK, composing a role, or what is recorded about a unit |
+| `TaskQueueService` | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, each Activity's heartbeats and its observation | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82, WRK-87, WRK-88 | `UnitObservationService` | Signals, health or closing the role's resources |
+| `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74 | none | Anything of one transport: how a Temporal Activity names itself or fails is the queue's |
 
 `WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and calls the `TaskQueueService` that the loaded wiring creates.
 
@@ -346,14 +346,14 @@ The other statements hold for the unit as a whole and no service carries them. T
 
 Paths are relative to `src/`. A service used by one other service sits inside that service's folder.
 
-| Folder                    | Holds                                                           | May import from                                                        |
-| ------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `./`                      | The process entry, the build's bundle entry and the two wirings | `config/`, `host/`, `host/queue/`, `host/queue/observation/`, `roles/` |
-| `config/`                 | The Worker's settings and their refusal                         | none                                                                   |
-| `host/`                   | The process's life: start, health, signals, drain and exit      | `config/`, `host/queue/`, `host/queue/observation/`                    |
-| `host/queue/`             | The Temporal task queue the role runs on                        | `config/`, `host/queue/observation/`                                   |
-| `host/queue/observation/` | What the Worker records about units and their source            | none                                                                   |
-| `roles/`                  | The composition of each compiled role from the packages it runs | `config/`, `host/`, `host/queue/`                                      |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The process entry, the build's bundle entry and the two wirings | `config/`, `host/`, `host/queue/`, `host/queue/observation/`, `roles/` |
+| `config/` | The Worker's settings and their refusal | none |
+| `host/` | The process's life: start, health, signals, drain and exit | `config/`, `host/queue/`, `host/queue/observation/` |
+| `host/queue/` | The Temporal task queue the role runs on | `config/`, `host/queue/observation/` |
+| `host/queue/observation/` | What the Worker records about units and their source | none |
+| `roles/` | The composition of each compiled role from the packages it runs | `config/`, `host/`, `host/queue/` |
 
 ## Owned data
 
@@ -375,14 +375,14 @@ None: a unit is held by its transport and by its handler's store, and what the p
 
 The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.schema.ts). Caps are fixed settings; resource-based slot control is adopted only where the SDK provides it.
 
-| Policy value                 | Value                                                                   | Serves                 |
-| ---------------------------- | ----------------------------------------------------------------------- | ---------------------- |
-| `WORKER_ACTIVITY_SLOTS`      | 20 (1 to 500)                                                           | WRK-47, WRK-57         |
-| `WORKER_WORKFLOW_SLOTS`      | 40 (2 to 500)                                                           | WRK-47, WRK-57         |
-| `WORKER_SHUTDOWN_GRACE_MS`   | The deadline of a Story Play turn plus 60 s (above WRK-71, to one hour) | WRK-19, WRK-20, WRK-71 |
-| `WORKER_SHUTDOWN_CANCEL_MS`  | 30 s (1 s to 10 min)                                                    | WRK-21                 |
-| `WORKER_SHUTDOWN_CLEANUP_MS` | 20 s (1 s to 10 min)                                                    | WRK-77                 |
-| `HEALTH_READY_TIMEOUT_MS`    | 2 s (0.1 to 60 s)                                                       | WRK-30, WRK-70         |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `WORKER_ACTIVITY_SLOTS` | 20 (1 to 500) | WRK-47, WRK-57 |
+| `WORKER_WORKFLOW_SLOTS` | 40 (2 to 500) | WRK-47, WRK-57 |
+| `WORKER_SHUTDOWN_GRACE_MS` | The deadline of a Story Play turn plus 60 s (above WRK-71, to one hour) | WRK-19, WRK-20, WRK-71 |
+| `WORKER_SHUTDOWN_CANCEL_MS` | 30 s (1 s to 10 min) | WRK-21 |
+| `WORKER_SHUTDOWN_CLEANUP_MS` | 20 s (1 s to 10 min) | WRK-77 |
+| `HEALTH_READY_TIMEOUT_MS` | 2 s (0.1 to 60 s) | WRK-30, WRK-70 |
 
 ## Best effort
 
@@ -391,18 +391,18 @@ The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.sc
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                            |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: nobody asks this process for anything but its health; what a unit may do is decided by its handler's owner. |
-| Untrusted input           | WRK-2, WRK-13, WRK-83; what a unit carries is checked by its converter and its handler                            |
-| Secrets and personal data | WRK-2, WRK-35, WRK-36, WRK-44, WRK-49, WRK-52, WRK-63, WRK-75, WRK-80                                             |
-| Concurrent calls          | WRK-5, WRK-6, WRK-60                                                                                              |
-| Repetition and retry      | WRK-7, WRK-8, WRK-12, WRK-13                                                                                      |
-| A dependency fails        | WRK-14, WRK-15, WRK-84, WRK-25, WRK-28, WRK-31, WRK-54, WRK-70, WRK-79                                            |
-| Atomicity                 | None: it writes no record of the work; WRK-7 says when a unit counts as done.                                     |
-| Retention and erasure     | WRK-67 to WRK-70: nothing is stored here; the copies in Temporal and beside it lapse in time                      |
-| Telemetry                 | WRK-33 to WRK-37, WRK-39 to WRK-42, WRK-59, WRK-63, WRK-64, WRK-74, WRK-75, WRK-78 to WRK-80, WRK-85, WRK-90      |
-| Paid or external calls    | WRK-3, WRK-50, WRK-51, WRK-65: the app calls no provider itself; its role's packages hold a paid call to once     |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: nobody asks this process for anything but its health; what a unit may do is decided by its handler's owner. |
+| Untrusted input | WRK-2, WRK-13, WRK-83; what a unit carries is checked by its converter and its handler |
+| Secrets and personal data | WRK-2, WRK-35, WRK-36, WRK-44, WRK-49, WRK-52, WRK-63, WRK-75, WRK-80 |
+| Concurrent calls | WRK-5, WRK-6, WRK-60 |
+| Repetition and retry | WRK-7, WRK-8, WRK-12, WRK-13 |
+| A dependency fails | WRK-14, WRK-15, WRK-84, WRK-25, WRK-28, WRK-31, WRK-54, WRK-70, WRK-79 |
+| Atomicity | None: it writes no record of the work; WRK-7 says when a unit counts as done. |
+| Retention and erasure | WRK-67 to WRK-70: nothing is stored here; the copies in Temporal and beside it lapse in time |
+| Telemetry | WRK-33 to WRK-37, WRK-39 to WRK-42, WRK-59, WRK-63, WRK-64, WRK-74, WRK-75, WRK-78 to WRK-80, WRK-85, WRK-90 |
+| Paid or external calls | WRK-3, WRK-50, WRK-51, WRK-65: the app calls no provider itself; its role's packages hold a paid call to once |
 
 ## Not required
 

@@ -27,28 +27,28 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 
 ### Offers
 
-| Name                                                                               | Kind    | Statements                             |
-| ---------------------------------------------------------------------------------- | ------- | -------------------------------------- |
-| `Dockerfile.api`: the API, the migration, `reconcile` and `clear-expired` commands | image   | IMG-1 to IMG-6, IMG-8, IMG-12, IMG-13  |
-| `Dockerfile.web`: Web                                                              | image   | IMG-1 to IMG-4, IMG-6, IMG-8, IMG-13   |
-| `Dockerfile.worker`: the Worker                                                    | image   | IMG-1 to IMG-4, IMG-6 to IMG-8, IMG-13 |
-| `pnpm images:publish <registry>`                                                   | command | IMG-9                                  |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `Dockerfile.api`: the API, the migration, `reconcile` and `clear-expired` commands | image | IMG-1 to IMG-6, IMG-8, IMG-12, IMG-13 |
+| `Dockerfile.web`: Web | image | IMG-1 to IMG-4, IMG-6, IMG-8, IMG-13 |
+| `Dockerfile.worker`: the Worker | image | IMG-1 to IMG-4, IMG-6 to IMG-8, IMG-13 |
+| `pnpm images:publish <registry>` | command | IMG-9 |
 
 ### Errors
 
-| Error                                    | Means                                                     | What changed     | Statements |
-| ---------------------------------------- | --------------------------------------------------------- | ---------------- | ---------- |
-| Docker names the step that failed        | The source does not build, or the lockfile does not match | No image is made | IMG-1      |
-| `BUILD_ID is required`                   | `BUILD_ID` was not given                                  | No image is made | IMG-8      |
-| `<image>: build failed` or `push failed` | That image is not in the registry                         | No digest for it | IMG-9      |
-| `git failed: …` or `tar failed: …`       | The source of the revision could not be read              | Nothing is built | IMG-9      |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| Docker names the step that failed | The source does not build, or the lockfile does not match | No image is made | IMG-1 |
+| `BUILD_ID is required` | `BUILD_ID` was not given | No image is made | IMG-8 |
+| `<image>: build failed` or `push failed` | That image is not in the registry | No digest for it | IMG-9 |
+| `git failed: …` or `tar failed: …` | The source of the revision could not be read | Nothing is built | IMG-9 |
 
 ### Configuration
 
-| Setting                                  | Required                 | Checked by      | Statements   |
-| ---------------------------------------- | ------------------------ | --------------- | ------------ |
-| `BUILD_ID`, a build argument             | Yes, the source revision | Each Dockerfile | IMG-6, IMG-8 |
-| The registry, an argument of the command | Yes                      | The command     | IMG-9        |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `BUILD_ID`, a build argument | Yes, the source revision | Each Dockerfile | IMG-6, IMG-8 |
+| The registry, an argument of the command | Yes | The command | IMG-9 |
 
 ## Required behavior
 
@@ -112,18 +112,18 @@ None: a build makes the whole image or fails.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| Authorization             | None: whoever has the source may build; who may push is decided by the registry.                |
-| Untrusted input           | IMG-1: third-party code comes in only as the lockfile and the digests fix it.                   |
-| Secrets and personal data | IMG-2, IMG-14                                                                                   |
-| Concurrent calls          | None: two builds share only Docker's cache, which Docker guards.                                |
-| Repetition and retry      | IMG-9; an image that is pushed twice keeps its digest, one that is built again may get another. |
-| A dependency fails        | IMG-9                                                                                           |
-| Atomicity                 | IMG-9: each image by itself; an environment names only the digests that were reported.          |
-| Retention and erasure     | None: old images are the registry's.                                                            |
-| Telemetry                 | None: a build reports to whoever runs it; IMG-8 is what an operator later reads.                |
-| Paid or external calls    | None: only public packages and base images are fetched.                                         |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: whoever has the source may build; who may push is decided by the registry. |
+| Untrusted input | IMG-1: third-party code comes in only as the lockfile and the digests fix it. |
+| Secrets and personal data | IMG-2, IMG-14 |
+| Concurrent calls | None: two builds share only Docker's cache, which Docker guards. |
+| Repetition and retry | IMG-9; an image that is pushed twice keeps its digest, one that is built again may get another. |
+| A dependency fails | IMG-9 |
+| Atomicity | IMG-9: each image by itself; an environment names only the digests that were reported. |
+| Retention and erasure | None: old images are the registry's. |
+| Telemetry | None: a build reports to whoever runs it; IMG-8 is what an operator later reads. |
+| Paid or external calls | None: only public packages and base images are fetched. |
 
 ## Not required
 

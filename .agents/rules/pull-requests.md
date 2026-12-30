@@ -41,7 +41,7 @@ A refactoring that prepares a behavior goes first, as its own issue and pull req
 - **A mechanical pull request may exceed both** when one sentence describes every edit in it. That sentence, and the command that made the edits when there is one, stand first in its description. An edit that does not fit the sentence does not belong in it.
 - **Tests are not counted in lines but are still read.** When they are more than about three times the code, say why.
 
-**Too small is also a defect.** Every pull request costs the owner a look and a merge. Fixes of one kind in one area that wait together go together, under one sentence that covers them all. A very small one stands alone when it is urgent, when it is risky, or when it belongs to nothing else. A corrected link never gets its own pull request: it goes with the work it belongs to.
+**Too small is also a defect.** Every pull request costs the owner a look and a merge. Fixes of one kind in one area that wait together go together, under one sentence that covers them all. One that only offers what the next one uses is a part of that one. A very small one stands alone when it is urgent, when it is risky, or when it belongs to nothing else. A corrected link never gets its own pull request: it goes with the work it belongs to.
 
 ## Splitting larger work
 
@@ -51,7 +51,7 @@ Cut where the result still makes sense alone:
 
 1. **Requirements first,** when the owner has something to decide: the statements land marked `(not built)`, each with its expected-failure test (`it.todo` or `it.fails`).
 2. **Preparation:** refactorings and moves that make room for the change.
-3. **Thin slices of behavior,** each one useful or at least testable from its entry to its data. Prefer a slice through all layers to one layer at a time. Where one unit provides something and others use it, the provider goes first, with its first real use when that fits.
+3. **Thin slices of behavior,** each one useful or at least testable from its entry to its data. Prefer a slice through all layers to one layer at a time. Where one unit provides something and others use it, the provider and its first real use are one pull request; the provider goes first alone only when both together would be over the [size](#size) to aim for.
 4. **Exposure:** the route, screen or schedule that makes it reachable. Until then the unfinished capability cannot be reached by anyone.
 5. **Removal.** What a pull request replaces goes in that same pull request. Where old and new must [exist together](code-quality.md#replacing-and-retiring-code-before-production) for a while, the plan names the later one that removes the old.
 
@@ -63,7 +63,8 @@ Never split a transaction, a security boundary or a migration from the code that
 
 - **At most six wait for the owner at once.** Others stay drafts or are not started. Work on what is waiting before you open more: finished work that nobody has read is not progress.
 - **Independent ones** start from `main` and can be merged in any order.
-- **One that needs an unmerged one** waits for it. When waiting would stop the work, it branches from that branch, is opened as a draft with that branch as its base, and names it in the description. Its diff then shows only its own change, and GitHub points it to `main` when the first is merged. CI does not run again by itself then: merge `origin/main` into it, push, and mark it ready only when that run is green. No chain is longer than three.
+- **One that needs an unmerged one** waits for it. When waiting would stop the work, it branches from that branch, is opened as a draft with that branch as its base, and names it in the description. Its diff then shows only its own change, and GitHub points it to `main` when the first is merged. No chain is longer than three.
+- **Only the first of a chain is kept up to date and green.** The ones behind it stay drafts and are left as they are when something lands, even when GitHub shows a conflict: no merge of `origin/main`, no further CI run. When the one before it has landed, it is the first: merge `origin/main` into it once, push, and mark it ready when CI is green and its base is `main`. One that is merged sooner lands in the branch before it and not on `main`. When the owner wants to merge several in a row, prepare those together.
 - **GitHub's stacked pull requests (`gh stack`) are not used:** they rebase and force-push the branches above, which rewrites commits that were already read.
 
 ## The description

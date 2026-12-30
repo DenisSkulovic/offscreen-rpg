@@ -31,22 +31,22 @@ Consumers: the Web application (the pages and the scope around them), and every 
 
 ### Offers
 
-| Name                                  | Kind      | Statements                                                 |
-| ------------------------------------- | --------- | ---------------------------------------------------------- |
-| `SignInScreen`                        | screen    | AW-1 to AW-4, AW-14, AW-30, AW-32, AW-33, AW-38            |
-| `AccountScreen`                       | screen    | AW-6 to AW-14, AW-29, AW-32, AW-38                         |
-| `OwnerScope`                          | component | AW-15 to AW-21, AW-26, AW-31, AW-34, AW-35, AW-40 to AW-42 |
-| `PageIdentity`                        | component | AW-16, AW-37                                               |
-| `readSignInAddress`                   | function  | AW-4, AW-5: what the address of the sign-in page says      |
-| `returnDestination`                   | function  | AW-5: the accepted destination, or `undefined`             |
-| `scopedQueryClient`, from `./testing` | function  | AW-28                                                      |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `SignInScreen` | screen | AW-1 to AW-4, AW-14, AW-30, AW-32, AW-33, AW-38 |
+| `AccountScreen` | screen | AW-6 to AW-14, AW-29, AW-32, AW-38 |
+| `OwnerScope` | component | AW-15 to AW-21, AW-26, AW-31, AW-34, AW-35, AW-40 to AW-42 |
+| `PageIdentity` | component | AW-16, AW-37 |
+| `readSignInAddress` | function | AW-4, AW-5: what the address of the sign-in page says |
+| `returnDestination` | function | AW-5: the accepted destination, or `undefined` |
+| `scopedQueryClient`, from `./testing` | function | AW-28 |
 
 ### Errors
 
-| Error                                          | Means                                       | What changed                         | Statements |
-| ---------------------------------------------- | ------------------------------------------- | ------------------------------------ | ---------- |
-| `Error` from `PageIdentity` or `AccountScreen` | The page is not inside an owner scope       | Nothing; the page is not shown       | AW-37      |
-| An aborted `meta.scope`                        | The scope ended while a command was running | Unknown: the command may have worked | AW-19      |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `Error` from `PageIdentity` or `AccountScreen` | The page is not inside an owner scope | Nothing; the page is not shown | AW-37 |
+| An aborted `meta.scope` | The scope ended while a command was running | Unknown: the command may have worked | AW-19 |
 
 ### Configuration
 
@@ -145,13 +145,13 @@ None: a web package has no server-side services; its parts are the [folders](#fo
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                                              | May import from           |
-| ------------- | ------------------------------------------------------------------ | ------------------------- |
-| `screens/`    | What the sign-in and account pages mount                           | `./`, `components/`       |
-| `components/` | The sign-in and sign-out controls and the owner scope              | `./`, `hooks/`            |
-| `hooks/`      | The sign-in and sign-out commands, and a page's place in the scope | `./`                      |
-| `testing/`    | What only the tests of other packages use                          | `./`                      |
-| `./`          | The public entry, the vendor client and the plain modules          | `components/`, `screens/` |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `screens/` | What the sign-in and account pages mount | `./`, `components/` |
+| `components/` | The sign-in and sign-out controls and the owner scope | `./`, `hooks/` |
+| `hooks/` | The sign-in and sign-out commands, and a page's place in the scope | `./` |
+| `testing/` | What only the tests of other packages use | `./` |
+| `./` | The public entry, the vendor client and the plain modules | `components/`, `screens/` |
 
 ## Owned data
 
@@ -177,18 +177,18 @@ None: every command reports what became of it, and the scope's end does not depe
 
 ## Concerns
 
-| Concern                   | Answer                                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------------- |
-| Authorization             | None: Web and the API decide who may see a page; AW-16, AW-17 and AW-37 only keep sessions apart. |
-| Untrusted input           | AW-4, AW-5: the address of the sign-in page.                                                      |
-| Secrets and personal data | AW-9, AW-15, AW-23, AW-24, AW-31, AW-34, AW-40                                                    |
-| Concurrent calls          | AW-2, AW-8, AW-17                                                                                 |
-| Repetition and retry      | AW-20, AW-35                                                                                      |
-| A dependency fails        | AW-3, AW-4, AW-7, AW-21, AW-38                                                                    |
-| Atomicity                 | None: nothing is stored here.                                                                     |
-| Retention and erasure     | AW-6, AW-23, AW-34                                                                                |
-| Telemetry                 | None: the package records nothing; errors in the browser are reported by Web (WEB-51).            |
-| Paid or external calls    | AW-2, AW-35: the browser itself goes to GitHub, and a command that spends money is sent once.     |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: Web and the API decide who may see a page; AW-16, AW-17 and AW-37 only keep sessions apart. |
+| Untrusted input | AW-4, AW-5: the address of the sign-in page. |
+| Secrets and personal data | AW-9, AW-15, AW-23, AW-24, AW-31, AW-34, AW-40 |
+| Concurrent calls | AW-2, AW-8, AW-17 |
+| Repetition and retry | AW-20, AW-35 |
+| A dependency fails | AW-3, AW-4, AW-7, AW-21, AW-38 |
+| Atomicity | None: nothing is stored here. |
+| Retention and erasure | AW-6, AW-23, AW-34 |
+| Telemetry | None: the package records nothing; errors in the browser are reported by Web (WEB-51). |
+| Paid or external calls | AW-2, AW-35: the browser itself goes to GitHub, and a command that spends money is sent once. |
 
 ## Not required
 

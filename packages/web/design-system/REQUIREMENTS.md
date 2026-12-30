@@ -41,76 +41,76 @@ Everything but the last row comes from the entry `.`, as source that the host co
 In a row, a name that begins with a dash stands for the family's name and that ending: `-Title` of `Card` would be `CardTitle`.
 What each family is, and which pattern it follows, is in the [family table](README.md#public-contract).
 
-| Name                                                                                                                                                                                          | Kind        | Statements                                                 |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------- |
-| `ActionButton`                                                                                                                                                                                | component   | DS-52                                                      |
-| `Alert`, `-Action`, `-Description`, `-Title`                                                                                                                                                  | components  | DS-19, DS-26                                               |
-| `AlertDialog`, `-Action`, `-Cancel`, `-Content`, `-Description`, `-Footer`, `-Header`, `-Media`, `-Overlay`, `-Portal`, `-Title`, `-Trigger`                                                  | components  | DS-15, DS-17, DS-21, DS-32                                 |
-| `Badge`                                                                                                                                                                                       | component   | DS-26, DS-68                                               |
-| `Breadcrumb`, `-Ellipsis`, `-Item`, `-Link`, `-List`, `-Page`, `-Separator`                                                                                                                   | components  | DS-30, DS-60                                               |
-| `Button`                                                                                                                                                                                      | component   | DS-25, DS-34, DS-43, DS-44, DS-68, DS-72, DS-74 to DS-81   |
-| `ButtonLink`                                                                                                                                                                                  | component   | DS-44, DS-45                                               |
-| `Card`, `-Content`, `-Header`                                                                                                                                                                 | components  | DS-19                                                      |
-| `Checkbox`                                                                                                                                                                                    | component   | DS-14, DS-33                                               |
-| `Collapsible`, `-Content`, `-Trigger`                                                                                                                                                         | components  | DS-20                                                      |
-| `Combobox`, `-Collection`, `-Content`, `-Empty`, `-Group`, `-Input`, `-Item`, `-Label`, `-List`, `-Separator`, `-Trigger`, `-Value`                                                           | components  | DS-15, DS-27, DS-31, DS-33, DS-58                          |
-| `ComboboxChips`, `ComboboxChip`, `-Input`                                                                                                                                                     | components  | DS-22, DS-27                                               |
-| `DefectNotice`                                                                                                                                                                                | component   | DS-55                                                      |
-| `Dialog`, `-Close`, `-Content`, `-Description`, `-Footer`, `-Header`, `-Overlay`, `-Portal`, `-Title`, `-Trigger`                                                                             | components  | DS-15, DS-17, DS-21, DS-69                                 |
-| `DropdownMenu`, `-CheckboxItem`, `-Content`, `-Group`, `-Item`, `-Label`, `-Portal`, `-RadioGroup`, `-RadioItem`, `-Separator`, `-Shortcut`, `-Sub`, `-SubContent`, `-SubTrigger`, `-Trigger` | components  | DS-15, DS-17, DS-58                                        |
-| `Empty`, `-Content`, `-Description`, `-Header`, `-Media`, `-Title`                                                                                                                            | components  | DS-19                                                      |
-| `Field`, `-Description`, `-Error`, `-Item`, `-Label`, `-Title`                                                                                                                                | components  | DS-33, DS-62                                               |
-| `FirstRead`                                                                                                                                                                                   | component   | DS-54, DS-64                                               |
-| `Input`                                                                                                                                                                                       | component   | DS-33                                                      |
-| `InputGroup`, `-Addon`, `-Button`, `-Input`, `-Text`, `-Textarea`                                                                                                                             | components  | DS-22                                                      |
-| `Loading`                                                                                                                                                                                     | component   | DS-19, DS-49                                               |
-| `LocalTime`                                                                                                                                                                                   | component   | DS-50                                                      |
-| `NextPage`                                                                                                                                                                                    | component   | DS-53                                                      |
-| `Page`                                                                                                                                                                                        | component   | DS-19, DS-46                                               |
-| `PageHeader`                                                                                                                                                                                  | component   | DS-47                                                      |
-| `Pagination`, `-Content`, `-Ellipsis`, `-Item`, `-Link`, `-Next`, `-Previous`                                                                                                                 | components  | DS-30, DS-60, DS-67                                        |
-| `Popover`, `-Content`, `-Description`, `-Header`, `-Title`, `-Trigger`                                                                                                                        | components  | DS-15, DS-17                                               |
-| `Progress`, `-Indicator`, `-Label`, `-Track`, `-Value`                                                                                                                                        | components  | DS-28                                                      |
-| `RadioGroup`, `-Item`                                                                                                                                                                         | components  | DS-14, DS-33                                               |
-| `ReadFailure`                                                                                                                                                                                 | component   | DS-48, DS-70, DS-71                                        |
-| `ResizableHandle`, `ResizablePanel`, `ResizablePanelGroup`                                                                                                                                    | components  | DS-58                                                      |
-| `ScrollArea`, `ScrollBar`                                                                                                                                                                     | components  | DS-58                                                      |
-| `Select`, `-Content`, `-Group`, `-Item`, `-Label`, `-ScrollDownButton`, `-ScrollUpButton`, `-Separator`, `-Trigger`, `-Value`                                                                 | components  | DS-15, DS-31, DS-33, DS-58, DS-68                          |
-| `Separator`                                                                                                                                                                                   | component   | DS-34                                                      |
-| `Sheet`, `-Close`, `-Content`, `-Description`, `-Footer`, `-Header`, `-Title`, `-Trigger`                                                                                                     | components  | DS-15, DS-17, DS-21                                        |
-| `Skeleton`                                                                                                                                                                                    | component   | DS-19, DS-28                                               |
-| `Spinner`                                                                                                                                                                                     | component   | DS-27, DS-28                                               |
-| `Switch`                                                                                                                                                                                      | component   | DS-14, DS-33                                               |
-| `Table`, `-Body`, `-Caption`, `-Cell`, `-Footer`, `-Head`, `-Header`, `-Row`                                                                                                                  | components  | DS-51                                                      |
-| `Tabs`, `-Content`, `-List`, `-Trigger`                                                                                                                                                       | components  | DS-20, DS-67, DS-68                                        |
-| `TextLink`                                                                                                                                                                                    | component   | DS-45                                                      |
-| `Textarea`                                                                                                                                                                                    | component   | DS-33                                                      |
-| `TonedItem`                                                                                                                                                                                   | component   | DS-72 to DS-77, DS-79 to DS-81                             |
-| `Tooltip`, `-Content`, `-Provider`, `-Trigger`                                                                                                                                                | components  | DS-15, DS-17, DS-29                                        |
-| `useLeaveWarning`                                                                                                                                                                             | hook        | DS-56                                                      |
-| `askBeforeLeaving`                                                                                                                                                                            | function    | DS-56                                                      |
-| `./theme.css`                                                                                                                                                                                 | style sheet | [Colors](#colors-and-shapes) to [tones](#tones), and DS-14 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `ActionButton` | component | DS-52 |
+| `Alert`, `-Action`, `-Description`, `-Title` | components | DS-19, DS-26 |
+| `AlertDialog`, `-Action`, `-Cancel`, `-Content`, `-Description`, `-Footer`, `-Header`, `-Media`, `-Overlay`, `-Portal`, `-Title`, `-Trigger` | components | DS-15, DS-17, DS-21, DS-32 |
+| `Badge` | component | DS-26, DS-68 |
+| `Breadcrumb`, `-Ellipsis`, `-Item`, `-Link`, `-List`, `-Page`, `-Separator` | components | DS-30, DS-60 |
+| `Button` | component | DS-25, DS-34, DS-43, DS-44, DS-68, DS-72, DS-74 to DS-81 |
+| `ButtonLink` | component | DS-44, DS-45 |
+| `Card`, `-Content`, `-Header` | components | DS-19 |
+| `Checkbox` | component | DS-14, DS-33 |
+| `Collapsible`, `-Content`, `-Trigger` | components | DS-20 |
+| `Combobox`, `-Collection`, `-Content`, `-Empty`, `-Group`, `-Input`, `-Item`, `-Label`, `-List`, `-Separator`, `-Trigger`, `-Value` | components | DS-15, DS-27, DS-31, DS-33, DS-58 |
+| `ComboboxChips`, `ComboboxChip`, `-Input` | components | DS-22, DS-27 |
+| `DefectNotice` | component | DS-55 |
+| `Dialog`, `-Close`, `-Content`, `-Description`, `-Footer`, `-Header`, `-Overlay`, `-Portal`, `-Title`, `-Trigger` | components | DS-15, DS-17, DS-21, DS-69 |
+| `DropdownMenu`, `-CheckboxItem`, `-Content`, `-Group`, `-Item`, `-Label`, `-Portal`, `-RadioGroup`, `-RadioItem`, `-Separator`, `-Shortcut`, `-Sub`, `-SubContent`, `-SubTrigger`, `-Trigger` | components | DS-15, DS-17, DS-58 |
+| `Empty`, `-Content`, `-Description`, `-Header`, `-Media`, `-Title` | components | DS-19 |
+| `Field`, `-Description`, `-Error`, `-Item`, `-Label`, `-Title` | components | DS-33, DS-62 |
+| `FirstRead` | component | DS-54, DS-64 |
+| `Input` | component | DS-33 |
+| `InputGroup`, `-Addon`, `-Button`, `-Input`, `-Text`, `-Textarea` | components | DS-22 |
+| `Loading` | component | DS-19, DS-49 |
+| `LocalTime` | component | DS-50 |
+| `NextPage` | component | DS-53 |
+| `Page` | component | DS-19, DS-46 |
+| `PageHeader` | component | DS-47 |
+| `Pagination`, `-Content`, `-Ellipsis`, `-Item`, `-Link`, `-Next`, `-Previous` | components | DS-30, DS-60, DS-67 |
+| `Popover`, `-Content`, `-Description`, `-Header`, `-Title`, `-Trigger` | components | DS-15, DS-17 |
+| `Progress`, `-Indicator`, `-Label`, `-Track`, `-Value` | components | DS-28 |
+| `RadioGroup`, `-Item` | components | DS-14, DS-33 |
+| `ReadFailure` | component | DS-48, DS-70, DS-71 |
+| `ResizableHandle`, `ResizablePanel`, `ResizablePanelGroup` | components | DS-58 |
+| `ScrollArea`, `ScrollBar` | components | DS-58 |
+| `Select`, `-Content`, `-Group`, `-Item`, `-Label`, `-ScrollDownButton`, `-ScrollUpButton`, `-Separator`, `-Trigger`, `-Value` | components | DS-15, DS-31, DS-33, DS-58, DS-68 |
+| `Separator` | component | DS-34 |
+| `Sheet`, `-Close`, `-Content`, `-Description`, `-Footer`, `-Header`, `-Title`, `-Trigger` | components | DS-15, DS-17, DS-21 |
+| `Skeleton` | component | DS-19, DS-28 |
+| `Spinner` | component | DS-27, DS-28 |
+| `Switch` | component | DS-14, DS-33 |
+| `Table`, `-Body`, `-Caption`, `-Cell`, `-Footer`, `-Head`, `-Header`, `-Row` | components | DS-51 |
+| `Tabs`, `-Content`, `-List`, `-Trigger` | components | DS-20, DS-67, DS-68 |
+| `TextLink` | component | DS-45 |
+| `Textarea` | component | DS-33 |
+| `TonedItem` | component | DS-72 to DS-77, DS-79 to DS-81 |
+| `Tooltip`, `-Content`, `-Provider`, `-Trigger` | components | DS-15, DS-17, DS-29 |
+| `useLeaveWarning` | hook | DS-56 |
+| `askBeforeLeaving` | function | DS-56 |
+| `./theme.css` | style sheet | [Colors](#colors-and-shapes) to [tones](#tones), and DS-14 |
 
 The statements of [every part](#every-part) hold for each row that has a component.
 
 ### Errors
 
-| Error                                   | Means                                                                    | What changed       | Statements |
-| --------------------------------------- | ------------------------------------------------------------------------ | ------------------ | ---------- |
-| An error while a Combobox is drawn      | The caller gave no name, or a blank one, to a control that shows no text | Nothing; not drawn | DS-27      |
-| `RangeError` while a LocalTime is drawn | The caller gave no valid instant                                         | Nothing; not drawn | DS-50      |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| An error while a Combobox is drawn | The caller gave no name, or a blank one, to a control that shows no text | Nothing; not drawn | DS-27 |
+| `RangeError` while a LocalTime is drawn | The caller gave no valid instant | Nothing; not drawn | DS-50 |
 
 ### Configuration
 
 The package reads no environment. The host sets these on the root element; their names and values are in the [README](README.md#display-settings-interface).
 
-| Setting              | Required | Checked by                                  | Statements  |
-| -------------------- | -------- | ------------------------------------------- | ----------- |
-| Color scheme         | No       | The style sheet: an unknown value is absent | DS-4, DS-8  |
-| Contrast             | No       | The style sheet: an unknown value is absent | DS-8, DS-10 |
-| Motion               | No       | The style sheet: an unknown value is absent | DS-8, DS-11 |
-| Art                  | No       | The style sheet: an unknown value is absent | DS-8, DS-12 |
-| The root's text size | No       | The browser                                 | DS-8, DS-9  |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| Color scheme | No | The style sheet: an unknown value is absent | DS-4, DS-8 |
+| Contrast | No | The style sheet: an unknown value is absent | DS-8, DS-10 |
+| Motion | No | The style sheet: an unknown value is absent | DS-8, DS-11 |
+| Art | No | The style sheet: an unknown value is absent | DS-8, DS-12 |
+| The root's text size | No | The browser | DS-8, DS-9 |
 
 ## Required behavior
 
@@ -306,12 +306,12 @@ None: a web package has no server-side services; its parts are the [folders](#fo
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)). Which pattern or native element each family is, and whether it renders on the server, is in the [family table](README.md#public-contract).
 
-| Folder        | Holds                                                                        | May import from         |
-| ------------- | ---------------------------------------------------------------------------- | ----------------------- |
-| `./`          | The public entry, which no component imports, and the class merge they share | `components/`, `hooks/` |
-| `components/` | The primitives, one family a file or two                                     | `./`                    |
-| `hooks/`      | The one hook, with the function a link asks                                  | none                    |
-| `styles/`     | The two stylesheets: `theme.css` and `shadcn.css`                            | none                    |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The public entry, which no component imports, and the class merge they share | `components/`, `hooks/` |
+| `components/` | The primitives, one family a file or two | `./` |
+| `hooks/` | The one hook, with the function a link asks | none |
+| `styles/` | The two stylesheets: `theme.css` and `shadcn.css` | none |
 
 Every component file is bound by DS-2, DS-9, DS-11 and DS-34 to DS-36, and one that a person operates also by DS-20 and DS-22 to DS-25; which parts do not meet one of them yet is under [Open questions](#open-questions).
 No component file holds wording of the product, data, requests or state beyond its own interaction (DS-41).
@@ -342,18 +342,18 @@ None: a part is drawn as its caller asks, or its caller hears of the error.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: the package knows no person; a control that is disabled or missing here protects nothing, the server decides.                |
-| Untrusted input           | None: a part shows the text that its caller gives it as text, never as HTML.                                                       |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the package knows no person; a control that is disabled or missing here protects nothing, the server decides. |
+| Untrusted input | None: a part shows the text that its caller gives it as text, never as HTML. |
 | Secrets and personal data | DS-41; DefectNotice hands on a defect that can hold private text, and [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51) reduces it |
-| Concurrent calls          | DS-43, DS-52, DS-56: a press while one is under way does nothing, and several warnings are one question                            |
-| Repetition and retry      | DS-43, DS-48, DS-53, DS-54; the guard against a second command is its caller's                                                     |
-| A dependency fails        | DS-48, DS-52 to DS-55                                                                                                              |
-| Atomicity                 | None: nothing is written here.                                                                                                     |
-| Retention and erasure     | None: nothing is stored here (DS-41).                                                                                              |
-| Telemetry                 | DS-55: the package records nothing itself.                                                                                         |
-| Paid or external calls    | None: the package sends nothing (DS-41).                                                                                           |
+| Concurrent calls | DS-43, DS-52, DS-56: a press while one is under way does nothing, and several warnings are one question |
+| Repetition and retry | DS-43, DS-48, DS-53, DS-54; the guard against a second command is its caller's |
+| A dependency fails | DS-48, DS-52 to DS-55 |
+| Atomicity | None: nothing is written here. |
+| Retention and erasure | None: nothing is stored here (DS-41). |
+| Telemetry | DS-55: the package records nothing itself. |
+| Paid or external calls | None: the package sends nothing (DS-41). |
 
 ## Not required
 

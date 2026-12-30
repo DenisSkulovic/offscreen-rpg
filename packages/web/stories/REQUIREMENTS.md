@@ -43,17 +43,17 @@ The package exports TypeScript source through its export map; consumers import o
 
 ### Offers
 
-| Name                                                            | Kind      | Statements                                                                                          |
-| --------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
-| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120, STW-140, STW-141                   |
-| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120, STW-140, STW-141                  |
-| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132, STW-142 to STW-146 |
-| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94                          |
-| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                                               |
-| `TypedTextGuard`, for every page of a signed-in account         | component | STW-101                                                                                             |
-| `forgetTypedText`, for the host's sign-out                      | function  | STW-102                                                                                             |
-| `describeKeptText`, for the notice of an ended session          | function  | STW-105                                                                                             |
-| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                                                              |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `HomeScreen` | screen | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120, STW-140, STW-141 |
+| `MyStoriesScreen` | screen | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120, STW-140, STW-141 |
+| `NewStoryScreen` | screen | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132, STW-142 to STW-146 |
+| `LaunchStatusScreen`, with `renderFrame` for the host's frame | screen | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94 |
+| `StoriesSkeleton`, for the page that is still loading | component | STW-1 |
+| `TypedTextGuard`, for every page of a signed-in account | component | STW-101 |
+| `forgetTypedText`, for the host's sign-out | function | STW-102 |
+| `describeKeptText`, for the notice of an ended session | function | STW-105 |
+| `./server`: `loadStories`, the first page of stories for a page | function | STW-28 |
 
 ### Errors
 
@@ -321,20 +321,20 @@ None: a web package is made of screens, components, hooks and plain modules, and
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                                   | May import from               |
-| ------------- | ------------------------------------------------------- | ----------------------------- |
-| `screens/`    | What a stories page mounts                              | `components/`, `hooks/`, `./` |
-| `components/` | The parts of a stories screen                           | `hooks/`, `./`                |
-| `hooks/`      | The start, its record and retry, the form, and a rename | `./`                          |
-| `server/`     | The server-only read a route does first                 | `./`                          |
-| `./`          | The public entry, the requests and the plain modules    | `components/`, `screens/`     |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `screens/` | What a stories page mounts | `components/`, `hooks/`, `./` |
+| `components/` | The parts of a stories screen | `hooks/`, `./` |
+| `hooks/` | The start, its record and retry, the form, and a rename | `./` |
+| `server/` | The server-only read a route does first | `./` |
+| `./` | The public entry, the requests and the plain modules | `components/`, `screens/` |
 
 ## Owned data
 
-| Data                                                                                        | Kept until                                                                 | Erased by                                 | Statements               |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- | ------------------------ |
-| The record of an unresolved start, with its Story Prompt, in the storage of the browser tab | It resolves, another account signs in there, sign-out, or the tab closes   | This package, or the browser with the tab | STW-16 to STW-19, STW-25 |
-| New Story's text, with the account tag of its writer, in the storage of the browser tab     | It is used, another account signs in there, sign-out, or the tab is closed | This package, or the browser with the tab | STW-99 to STW-103        |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| The record of an unresolved start, with its Story Prompt, in the storage of the browser tab | It resolves, another account signs in there, sign-out, or the tab closes | This package, or the browser with the tab | STW-16 to STW-19, STW-25 |
+| New Story's text, with the account tag of its writer, in the storage of the browser tab | It is used, another account signs in there, sign-out, or the tab is closed | This package, or the browser with the tab | STW-99 to STW-103 |
 
 ## Invariants
 
@@ -346,10 +346,10 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 The limits of a Story Prompt and of the number of references are those of [Stories](../../domain/stories/REQUIREMENTS.md), and that of a storyteller prompt is [Storyteller's](../../domain/storyteller/REQUIREMENTS.md).
 
-| Policy value                         | Value                                                                                                    | Serves  |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------- |
-| `START_POLL_MS`, `START_POLL_MAX_MS` | After the n-th answer 0.5 s × 2ⁿ, at most 15 s, in [`start-poll.ts`](src/start-poll.ts)                  | STW-26  |
-| `LIST_POLL_MS`, `LIST_POLL_MAX_MS`   | After the n-th answer 2 s × 2ⁿ⁻¹, at least 2 s and at most 30 s, in [`start-poll.ts`](src/start-poll.ts) | STW-140 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `START_POLL_MS`, `START_POLL_MAX_MS` | After the n-th answer 0.5 s × 2ⁿ, at most 15 s, in [`start-poll.ts`](src/start-poll.ts) | STW-26 |
+| `LIST_POLL_MS`, `LIST_POLL_MAX_MS` | After the n-th answer 2 s × 2ⁿ⁻¹, at least 2 s and at most 30 s, in [`start-poll.ts`](src/start-poll.ts) | STW-140 |
 
 These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20):
 
@@ -364,18 +364,18 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                      |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | STW-19, STW-51: the API decides who may see or start a story ([SP-33](../../domain/story-play/REQUIREMENTS.md)).            |
-| Untrusted input           | STW-11, STW-18, STW-46, STW-131                                                                                             |
-| Secrets and personal data | STW-19, STW-37, STW-51, STW-99 to STW-106, STW-132                                                                          |
-| Concurrent calls          | STW-16, STW-24, STW-49; two tabs that each start a story make two, as two starts do.                                        |
-| Repetition and retry      | STW-16, STW-24, STW-25                                                                                                      |
-| A dependency fails        | STW-1, STW-7, STW-20, STW-34, STW-60, STW-68, STW-78, STW-89 to STW-91, STW-142, STW-144                                    |
-| Atomicity                 | STW-17: the record is written before the start is sent.                                                                     |
-| Retention and erasure     | STW-19, STW-102 and an [open question](#for-the-tech-lead-to-find-out)                                                      |
-| Telemetry                 | None: the package records nothing; errors in the browser are reported by [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51). |
-| Paid or external calls    | STW-16, STW-24, STW-32; only the product's own API is called.                                                               |
+| Concern | Answer |
+| --- | --- |
+| Authorization | STW-19, STW-51: the API decides who may see or start a story ([SP-33](../../domain/story-play/REQUIREMENTS.md)). |
+| Untrusted input | STW-11, STW-18, STW-46, STW-131 |
+| Secrets and personal data | STW-19, STW-37, STW-51, STW-99 to STW-106, STW-132 |
+| Concurrent calls | STW-16, STW-24, STW-49; two tabs that each start a story make two, as two starts do. |
+| Repetition and retry | STW-16, STW-24, STW-25 |
+| A dependency fails | STW-1, STW-7, STW-20, STW-34, STW-60, STW-68, STW-78, STW-89 to STW-91, STW-142, STW-144 |
+| Atomicity | STW-17: the record is written before the start is sent. |
+| Retention and erasure | STW-19, STW-102 and an [open question](#for-the-tech-lead-to-find-out) |
+| Telemetry | None: the package records nothing; errors in the browser are reported by [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51). |
+| Paid or external calls | STW-16, STW-24, STW-32; only the product's own API is called. |
 
 ## Not required
 
