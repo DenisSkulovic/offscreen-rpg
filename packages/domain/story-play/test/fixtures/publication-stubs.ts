@@ -13,7 +13,8 @@ import type { StepRow } from '../../src/attempts/attempt.types.js';
 import { PASSAGE_UNITS } from '../../src/schemas/proposal.schema.js';
 import { libraryOver } from './library-documents.js';
 import type { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
-import type { PublicationService } from '../../src/writing/publication/publication.service.js';
+import type { PublishedPassageRepository } from '../../src/writing/publication/published-passage.repository.js';
+import type { PublishedPassageService } from '../../src/writing/publication/published-passage.service.js';
 import {
   ATTEMPT,
   NOW,
@@ -124,6 +125,11 @@ export function stubbed(given: Case = {}) {
   const { db } = scriptedDatabase();
   const records: Pick<PublicationRepository, keyof PublicationRepository> = {
     findSealed: () => Promise.resolve(row),
+  };
+  const passageRecords: Pick<
+    PublishedPassageRepository,
+    keyof PublishedPassageRepository
+  > = {
     savePassage: (_tx, passage) => {
       saved.push(passage);
       return Promise.resolve();
@@ -139,7 +145,7 @@ export function stubbed(given: Case = {}) {
           : undefined,
       ),
   };
-  const store: ConstructorParameters<typeof PublicationService>[2] &
+  const store: ConstructorParameters<typeof PublishedPassageService>[1] &
     Pick<TextStoreService, 'readTexts'> = {
     prepareText: (content: string) => texts.prepareText(content),
     isScopeErased: () => Promise.resolve(given.erased ?? false),
@@ -242,6 +248,7 @@ export function stubbed(given: Case = {}) {
     row,
     db,
     records,
+    passageRecords,
     store,
     managed,
     access,

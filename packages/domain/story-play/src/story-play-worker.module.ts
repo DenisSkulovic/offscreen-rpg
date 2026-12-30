@@ -31,6 +31,8 @@ import { WorkspaceRepository } from './writing/turn/workspace/workspace.reposito
 import { WorkspaceService } from './writing/turn/workspace/workspace.service.js';
 import { PublicationRepository } from './writing/publication/publication.repository.js';
 import { PublicationService } from './writing/publication/publication.service.js';
+import { PublishedPassageRepository } from './writing/publication/published-passage.repository.js';
+import { PublishedPassageService } from './writing/publication/published-passage.service.js';
 import { SubmissionCheckService } from './writing/publication/submission-check.service.js';
 import { RecoveryService } from './writing/recovery/recovery.service.js';
 import type { UpkeepTask } from './writing/recovery/recovery.types.js';
@@ -57,7 +59,7 @@ export function createStoryPlayWorkerServices(
 ) {
   const shared = createSharedServices(config);
   const { host, attempts } = createAttemptServices(config, shared, []);
-  const { workspace, submission, publication } = createPublication(
+  const { workspace, submission, publication, passages } = createPublication(
     config,
     shared,
     attempts,
@@ -66,6 +68,7 @@ export function createStoryPlayWorkerServices(
     ...createWriting(config, shared, {
       attempts,
       publication,
+      passages,
       submission,
       workspace,
       host,
@@ -129,7 +132,7 @@ function createPublication(
   { texts, turns, libraryReading, libraryChanges, access }: SharedServices,
   attempts: AttemptService,
 ) {
-  const records = new PublicationRepository(db, clock);
+  const records = new PublicationRepository(db);
   const workspace = new WorkspaceService(
     new WorkspaceRepository(db),
     turns,
@@ -143,20 +146,26 @@ function createPublication(
     libraryChanges,
     access,
   );
+  const passages = new PublishedPassageService(
+    new PublishedPassageRepository(clock),
+    texts,
+    access,
+  );
   const publication = new PublicationService(
     attempts,
     records,
-    texts,
     submission,
     libraryChanges,
     access,
+    passages,
   );
-  return { workspace, submission, publication };
+  return { workspace, submission, publication, passages };
 }
 
 interface WritingParts {
   readonly attempts: AttemptService;
   readonly publication: PublicationService;
+  readonly passages: PublishedPassageService;
   readonly submission: SubmissionCheckService;
   readonly workspace: WorkspaceService;
   readonly host: StoryHostClient;
@@ -200,7 +209,7 @@ function createWriting(
 function createToolCalls(
   shared: SharedServices,
   db: StoryPlayConfig['db'],
-  { attempts, publication, submission, workspace, host }: WritingParts,
+  { attempts, passages, submission, workspace, host }: WritingParts,
 ) {
   const { access, content, libraryReading, texts, turns } = shared;
   const runs = createToolCallRuns({
@@ -221,7 +230,7 @@ function createToolCalls(
         libraryReading,
         access,
       ),
-      new PassageReadTool(publication),
+      new PassageReadTool(passages),
       new FileTool(workspace, createSkillService(), db),
       new SubmitTool(submission, attempts),
     ],
