@@ -25,7 +25,7 @@ _Example (not normative):_ the Storyteller planned for a wizard to arrive at the
 
 ### Forks
 
-- A participant can start a fork from any passage of a story's history: a new, independent story that continues from that point. `(not built)`
+- A participant can start a fork from any passage of a story's history but one that ended the story ([options and choices](options-and-choices.md#continuing-a-story)): a new, independent story that continues from that point. `(not built)`
 - A fork begins with everything that was established at that passage, and nothing established after it in the story it came from.
 - From then on the two stories are independent. Nothing that happens in one changes the other, and neither is the "real" one.
 

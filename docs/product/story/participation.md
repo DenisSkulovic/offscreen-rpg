@@ -26,9 +26,7 @@ _Example (not normative):_ a story follows a fellowship. The participant steers 
 ### The cast changes; the story continues
 
 - Characters can join, leave, die, change allegiance or return during a story. A character who returns is the same character, with the history the story has already established for them.
-- A story does not end because its first characters are gone. It continues for as long as its participants continue it, until it ends ([options and choices](options-and-choices.md#continuing-a-story)).
-
-> **Needs clarification:** whether a participant can conclude a story themselves.
+- The loss of its first characters does not by itself end a story. It continues for as long as its participants continue it, until the Storyteller ends it ([options and choices](options-and-choices.md#continuing-a-story)).
 
 ## Invariants
 
@@ -43,4 +41,5 @@ _Example (not normative):_ a story follows a fellowship. The participant steers 
 - A fixed mode of taking part, such as a separate role-playing, strategy or co-writing mode, or a setup step that asks the participant to classify their story.
 - A stance chosen explicitly at creation, or one stance for a whole story.
 - What a stance lets a participant know: [knowledge and perspective](knowledge-and-perspective.md).
+- Ending a story as a participant: only the Storyteller ends one ([options and choices](options-and-choices.md#continuing-a-story)), and participants influence that through the Story Prompt and their choices.
 - How the screen presents a stance or a change of stance: the experience specification.
