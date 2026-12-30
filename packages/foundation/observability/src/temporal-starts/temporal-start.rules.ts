@@ -6,7 +6,9 @@ export type StartOutcome =
   | 'refused'
   | 'failed';
 
-/** The status codes of gRPC that tell why no answer to a start came. */
+/** The status codes of gRPC that come without an answer of Temporal to a start. */
+const CANCELLED = 1;
+const UNKNOWN = 2;
 const DEADLINE_EXCEEDED = 4;
 const UNAVAILABLE = 14;
 
@@ -25,7 +27,7 @@ export function startOutcome(error: unknown): StartOutcome {
     return 'refused';
   }
   const code = toStatusCode(error.cause);
-  if (code === undefined) {
+  if (code === undefined || code === CANCELLED || code === UNKNOWN) {
     return 'failed';
   }
   if (code === DEADLINE_EXCEEDED) {

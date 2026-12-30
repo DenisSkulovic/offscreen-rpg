@@ -20,6 +20,8 @@ test.each([
   { thrown: makeFailure('ServiceError', 8), outcome: 'refused' },
   { thrown: makeFailure('NamespaceNotFoundError'), outcome: 'refused' },
   { thrown: makeFailure('WorkflowNotFoundError'), outcome: 'refused' },
+  { thrown: makeFailure('ServiceError', 1), outcome: 'failed' },
+  { thrown: makeFailure('ServiceError', 2), outcome: 'failed' },
   { thrown: makeFailure('ServiceError'), outcome: 'failed' },
   { thrown: makeFailure('PayloadTooLargeError'), outcome: 'failed' },
   { thrown: 'a thrown string', outcome: 'failed' },
