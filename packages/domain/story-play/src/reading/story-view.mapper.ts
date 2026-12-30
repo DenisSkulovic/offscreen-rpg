@@ -27,7 +27,8 @@ export type PassageRow = typeof storyPassage.$inferSelect;
 
 /**
  * What a story began with, or is to begin with: its opening step, else its latest setup step, with
- * its current setup and, until a passage is published, the step's latest attempt.
+ * its current setup, whether its latest passage ends it and, until a passage is published, the step's
+ * latest attempt.
  */
 export interface BeginningRow {
   readonly storyId: string;
@@ -37,6 +38,7 @@ export interface BeginningRow {
   readonly currentSetup: number | null;
   readonly capture: unknown;
   readonly publishedPassage: number | null;
+  readonly ended: boolean;
   readonly attempt: Pick<AttemptRow, 'id' | 'state' | 'failureReason'> | null;
 }
 

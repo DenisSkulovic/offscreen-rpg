@@ -16,7 +16,7 @@ interface StoryListsProps {
 }
 
 /**
- * The two lists of My stories and the window that renames a story, which is held above them so
+ * The lists of My stories and the window that renames a story, which is held above them so
  * that it stays when its story moves from one list to the other.
  */
 export function StoryLists({ ownerTag, stories }: StoryListsProps) {
@@ -32,12 +32,19 @@ export function StoryLists({ ownerTag, stories }: StoryListsProps) {
     <>
       <StoryList
         title="Your stories"
-        stories={stories.filter(({ state }) => state !== 'being_started')}
+        stories={stories.filter(
+          ({ state }) => state !== 'being_started' && state !== 'ended',
+        )}
         onRename={handleRename}
       />
       <StoryList
         title="Stories being started"
         stories={stories.filter(({ state }) => state === 'being_started')}
+        onRename={handleRename}
+      />
+      <StoryList
+        title="Ended stories"
+        stories={stories.filter(({ state }) => state === 'ended')}
         onRename={handleRename}
       />
       {renaming && (

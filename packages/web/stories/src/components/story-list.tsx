@@ -38,6 +38,7 @@ function StoryRow({
   onRename: (story: StorySummary) => void;
 }) {
   const stateId = useId();
+  const action = story.state === 'ended' ? 'Read' : 'Open';
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
@@ -67,11 +68,11 @@ function StoryRow({
             </Button>
           )}
           <TextLink
-            aria-label={`Open ${story.title}`}
+            aria-label={`${action} ${story.title}`}
             aria-describedby={stateId}
             render={<Link href={storyHref(story.storyId)} prefetch={false} />}
           >
-            Open
+            {action}
           </TextLink>
         </div>
       </CardContent>

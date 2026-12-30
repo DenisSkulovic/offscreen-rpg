@@ -16,7 +16,7 @@ Consumers: `@offscreen/web` (the home, stories, new-story and start pages, and i
   For: [home](../../../docs/product/experience/stories-home.md#home), [opening is navigation](../../../docs/product/experience/stories-home.md#invariants).
 - **STW-P2** **Never a false "there is nothing".** Still loading, failed, incomplete and empty are told apart, for a person's stories and for everything that can be chosen for a new one. What was read before stays when a later read fails.
   For: [states of the stories home](../../../docs/product/experience/stories-home.md#states), [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior).
-- **STW-P3** **A person finds their stories.** The list shows the stories there are, each with its title and its Storyteller, and those still being started apart. Endings, drafts, and what a story is about and where it stands are not shown yet.
+- **STW-P3** **A person finds their stories.** The list shows the stories there are, each with its title and its Storyteller, and those still being started and those that have ended apart. Drafts, and what a story is about and where it stands are not shown yet.
   For: [my stories](../../../docs/product/experience/stories-home.md#my-stories), [no invented rows](../../../docs/product/experience/stories-home.md#invariants).
 - **STW-P4** **One text is enough.** A story begins with a Story Prompt and nothing else, with no cost to confirm and no amount to see. Ready-made prompts, the choice of a Storyteller and collections are offers. A person can look at them first, and looking changes nothing.
   For: [beginning](../../../docs/product/experience/story-creation.md#beginning), [no amounts and no separate confirmation](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [editing for one story](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction).
@@ -74,7 +74,7 @@ Constrained by [home](../../../docs/product/experience/stories-home.md#home) and
   Stories read before a failed refresh stay, with a notice that they may be out of date. (for STW-P2)
 - **STW-2** When the read succeeds, Home offers one dominant action: Continue into the story when there is exactly one, My stories when there are several, and Begin a story when there are none.
   For an only story without a first passage, STW-86 and STW-97 name the step in place of Continue; for one that has ended, STW-147. (for STW-P1)
-- **STW-147** When the only story has ended, Home says so and offers Read it, which leads to the story, without calling that Continue. (not built)
+- **STW-147** When the only story has ended, Home says so and offers Read it, which leads to the story, without calling that Continue.
   Without it, Home would promise a next passage that never comes. (for STW-P1)
 - **STW-97** When the only story has not begun, Home says whether its setup is being written, failed or waits for the first passage, and leads to it, without calling that Continue. (for STW-P1, STW-P7)
 - **STW-86** When the only story has no first passage yet, Home says that it is being written or that its opening failed, and leads to it, without calling that Continue or Open. (for STW-P1, STW-P7)
@@ -102,7 +102,7 @@ Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-
 - **STW-84** While this tab holds a start whose outcome is not known, My stories tells of it, offers to check it, and does not claim to be empty. (for STW-P2, STW-P7)
 - **STW-9** Stories still being started are listed apart from playable ones.
   A story whose opening failed says so, and that opening it leads to the retry. (for STW-P3)
-- **STW-38** My stories says of an ended story that it has ended, lists it apart from stories that can be continued, and calls its action Read. (not built)
+- **STW-38** My stories says of an ended story that it has ended, lists it apart from stories that can be continued, and calls its action Read.
   Without it, a person would look for the next step in a story that has none. (for STW-P3)
 - **STW-10** Each story shows its premise, its current situation, whether it waits on the participant and when they last took part. (not built) (for STW-P3)
 
