@@ -153,7 +153,6 @@ function createPublication(
     libraryReading,
     libraryChanges,
     access,
-    illustrationOffers,
   );
   const passages = new PublishedPassageService(
     new PublishedPassageRepository(clock),

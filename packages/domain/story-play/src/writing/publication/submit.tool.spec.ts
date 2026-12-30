@@ -74,7 +74,6 @@ const submissionCheck = new SubmissionCheckService(
     readConfiguration: untouched('access'),
     readStoryLibrary: untouched('access'),
   },
-  { read: untouched('offers') },
 );
 
 interface Case {
@@ -155,7 +154,6 @@ it('SP-401 a title that is empty is taken by the tool, and the passage is sealed
     parts.library,
     parts.changes,
     parts.access,
-    parts.offers,
   );
   // The Library's check takes real identifiers.
   const known = { ...attempt, attemptId: ATTEMPT, storyId: STORY };

@@ -924,22 +924,12 @@ describe('the look of a passage', () => {
     prompt: 'A gate.',
   };
 
-  it('SP-417 SP-419 a publication that fails after any write leaves no offer, and a repeated one changes none', async () => {
+  it('SP-419 a publication that fails after any write leaves no offer, and a repeated one changes none', async () => {
     const owner = await h.participant();
     const { storyId } = await openStory(h, owner);
-    const attemptId = await choose(h, owner, storyId, 1);
-    const storyteller = h.storyteller([
-      tools(
-        call('submit', {
-          passage: { text: 'The gate.' },
-          options: [{ label: 'Wait' }, { label: 'Go' }],
-          publish: [],
-          remove: [],
-          atHand: [],
-          pictures: [gate, { title: 'Nothing to draw' }],
-        }),
-      ),
-    ]);
+    const { attemptId, storyteller } = await sealWithLook(owner, storyId, 1, {
+      pictures: [gate, { title: 'Nothing to draw' }],
+    });
 
     const interrupted = await h.runAttempt(attemptId, storyteller, {
       at: 'before_publish_commit',
