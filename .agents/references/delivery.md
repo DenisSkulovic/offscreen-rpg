@@ -18,10 +18,20 @@ A session turns four scarce things into finished, important work:
 ## Before the session
 
 1. Run `pnpm repo:delivery` and read the board.
-2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, its [value](../rules/github-issues.md#value) or the one you suggest, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it. Order them in two or three lines of work that change different packages; when the chosen work allows only one, say so, because its pull requests will wait for each other.
+2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, its [value](../rules/github-issues.md#value) or the one you suggest, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it. Order them in two or three [lines of work](#lines-of-work) that do not meet; when the chosen work allows only one, say so, because its pull requests will wait for each other.
 3. Say how much of the allowance the session should use: what is left, divided by the hours the owner plans to work until the reset, times the hours of the session. Ask for the hours.
 4. Say what is missing: decisions, parts of an epic not agreed, or [too little work](#when-important-work-runs-low).
 5. **Wait for the owner's go.** It chooses the listed issues, and the later parts of a listed epic, for the whole session, and it settles the values in the table, which you then enter on the board. No further question is needed between them.
+6. **Prepare the first part of each line before the session's time begins:** its worktree, its brief and the requirements read. Otherwise the owner waits at the start with nothing to merge.
+
+### Lines of work
+
+A line is a row of pull requests that follow each other. Lines meet when they change the same files, and then every merge in one makes work in the other. So before the go, write down for each part, from its issue and its design:
+
+- **The packages it changes.** A package belongs to one line at a time. When a second line needs it, name the part after which it may enter.
+- **What the whole repository shares:** a database migration with its number, `openapi.json`, `turbo.json`, a product or system page. Only one open pull request holds each of them.
+
+A part that cannot be placed waits, or joins the line that it meets. When the plan proves wrong during the session, move the part and say so in the report.
 
 ## During the session
 
@@ -56,6 +66,7 @@ A session turns four scarce things into finished, important work:
 | Pull requests for P0 and P1                                                   | Direction: did the work serve what the owner chose? It counts the issue that a pull request names, so the name must be true             | Under half over a week                                          |
 | Opened to merged, median, and pull requests waiting                           | How long work lies unmerged, the time as a draft included                                                                               | Over a working day, or six are waiting                          |
 | Opened to ready, and ready to merged, medians                                 | Which of the two takes the time: finishing the change, or its wait for the owner                                                        | Finishing takes much longer than a run of CI, or the wait grows |
+| Nothing to merge, for a period of up to a day                                 | How long no pull request was ready, so that the owner could only wait                                                                   | Over a sixth of the session                                     |
 | Runs of the code checks for each merged pull request                          | What it costs to keep branches up to date. Only runs within the period count, so a session that ends with open work shows too few       | Over 2.5                                                        |
 | First push green in CI                                                        | Whether work is pushed finished. One replaced by a newer push is not green; a rerun shows only its last result                          | Under 90%, those replaced left out                              |
 | `main` was red                                                                | How long, and how often, a check on `main` stood failed until it passed. A failure run again until green counts from its alarm          | Any: [an emergency](../rules/git-lifecycle.md#when-main-is-red) |

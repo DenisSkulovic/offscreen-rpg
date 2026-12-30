@@ -9,19 +9,21 @@ import {
   isImportant,
   type Issue,
   type MainRun,
-  type OpenPullRequest,
   type Period,
+  type PullRequest,
   readAllowance,
   readIssues,
   readMainRuns,
-  readMerged,
+  readMergedSince,
   readOpen,
   readRuns,
 } from './delivery-records.ts';
 import {
+  isMergedWithin,
   printCodeRuns,
   printFirstRuns,
   printMerged,
+  printNothingToMerge,
   printStages,
 } from './delivery-pull-requests.ts';
 import { isAlarm, measureRedMain } from './delivery-red-main.ts';
@@ -130,7 +132,7 @@ function printIssues(name: string, issues: Issue[]): void {
   }
 }
 
-function printSupply(open: OpenPullRequest[], issues: Issue[]): void {
+function printSupply(open: PullRequest[], issues: Issue[]): void {
   const waiting = open.filter(({ isDraft }) => !isDraft);
   const oldest = Math.max(
     0,
@@ -195,13 +197,14 @@ const period = {
   since: timeOf(values.since ?? '7d'),
   until: timeOf(values.until),
 };
-const [issues, merged, runs, mainRuns, open] = await Promise.all([
+const [issues, mergedSince, runs, mainRuns, open] = await Promise.all([
   readIssues(),
-  readMerged(period),
+  readMergedSince(period),
   readRuns(period),
   readMainRuns(period),
   readOpen(),
 ]);
+const merged = mergedSince.filter(isMergedWithin(period));
 process.stdout.write(
   `From ${period.since.toISOString()} to ${period.until.toISOString()}\n`,
 );
@@ -213,6 +216,7 @@ printFinished(issues, period);
 printRedMain(mainRuns, issues, period);
 printMerged(merged, issues);
 printStages(merged);
+printNothingToMerge([...mergedSince, ...open], period);
 printFirstRuns(runs);
 printCodeRuns(runs, merged);
 process.stdout.write('\nToday\n');
