@@ -178,6 +178,7 @@ test(
       `#!/bin/sh
 echo "$*" >>'${calls}'
 case "$*" in
+  *" --ignore-not-found "*) ;;
   *" get secret "*) exit 1 ;;
   *"secret generic object-storage-worker "*) cat >'${stdin}' ;;
 esac
