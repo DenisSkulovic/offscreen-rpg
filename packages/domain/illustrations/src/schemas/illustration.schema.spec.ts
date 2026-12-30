@@ -1,9 +1,9 @@
-// Specification: what a passage's illustration offers or shows, as the browser parses it (SP-213).
+// Specification: what a passage's illustration offers or shows, as the browser parses it (IL-5).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { illustrationSchema } from './illustration.schema.js';
 
-it('SP-213 none, failed and pending carry nothing more, a shown one its size', () => {
+it('IL-5 none, failed and pending carry nothing more, a shown one its size', () => {
   for (const offer of [
     { state: 'none' },
     { state: 'failed' },

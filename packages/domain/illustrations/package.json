@@ -1,0 +1,43 @@
+{
+  "name": "@offscreen/illustrations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./db": {
+      "types": "./dist/src/db/tables/index.d.ts",
+      "default": "./dist/src/db/tables/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/src/schemas/index.d.ts",
+      "default": "./dist/src/schemas/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.ts -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
+    "lint": "oxlint -c ../../../oxlint.config.ts --threads=2",
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
+  },
+  "dependencies": {
+    "@offscreen/db": "workspace:*",
+    "@offscreen/image-jobs": "workspace:*",
+    "@offscreen/images": "workspace:*",
+    "@offscreen/models": "workspace:*",
+    "@offscreen/stories": "workspace:*",
+    "@offscreen/usage": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@offscreen/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

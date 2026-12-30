@@ -1,9 +1,9 @@
 import { spendingRefusal } from '../spending/spending.rules.js';
 import type { Refusal } from '../story/story-play.types.js';
-import type { IllustrationOpening } from './passage-illustration/illustration.types.js';
+import type { IllustrationOpening } from '@offscreen/illustrations';
 
 /**
- * What a participant is told when an illustration is not opened (SP-36, SP-209, SP-211); none for
+ * What a participant is told when an illustration is not opened (SP-36, SP-211); none for
  * an answer of Usage that is no refusal of theirs.
  */
 export function toStoryRefusal(

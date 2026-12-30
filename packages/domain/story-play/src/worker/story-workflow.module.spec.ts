@@ -1,4 +1,4 @@
-// Specification: the Workflow client as an application builds it (SP-215, SP-338).
+// Specification: the Workflow client as an application builds it (SP-338).
 import assert from 'node:assert/strict';
 import { it, vi } from 'vitest';
 import {
@@ -35,7 +35,7 @@ function clientOver(refusal?: Error) {
 
 const illustration = { illustrationId: 'i1', jobId: 'j1' };
 
-it('SP-215 SP-338 an illustration is one Workflow under its own id, given its job', async () => {
+it('SP-338 an illustration is one Workflow under its own id, given its job', async () => {
   const { starts, workflows } = clientOver();
   await workflows.startIllustration(illustration);
   const [[type, options] = []] = starts;
@@ -47,7 +47,7 @@ it('SP-215 SP-338 an illustration is one Workflow under its own id, given its jo
   });
 });
 
-it('SP-215 a repeated start of an illustration is harmless', async () => {
+it('SP-338 a repeated start of an illustration is harmless', async () => {
   const running = new WorkflowExecutionAlreadyStartedError(
     'started',
     'id',
