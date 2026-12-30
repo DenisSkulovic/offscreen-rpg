@@ -6,6 +6,7 @@ import { it } from 'vitest';
 import type { PublishOutcome } from '../../attempts/attempt.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { PublicationService } from './publication.service.js';
+import { PublishedPassageService } from './published-passage.service.js';
 import { SubmissionCheckService } from './submission-check.service.js';
 import {
   ATTEMPT,
@@ -55,10 +56,14 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
       },
     },
     parts.records,
-    parts.store,
     submission,
     parts.changes,
     parts.access,
+    new PublishedPassageService(
+      parts.passageRecords,
+      parts.store,
+      parts.access,
+    ),
   );
   const outcome = await service
     .publish(ATTEMPT, 'run-1', TALLY)
@@ -71,7 +76,6 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     captured,
     tallies,
     delivered: () => delivered,
-    service,
   };
 }
 
@@ -155,18 +159,6 @@ it('SP-82 a proposal that does not parse, or was not sealed when its texts were 
     assert.match(failure(outcome), /the sealed proposal does not parse/);
     assert.deepEqual(saved, []);
   }
-});
-
-it('SP-54 a published passage of the story is read for the tool', async () => {
-  const { service } = await publish();
-  assert.deepEqual(await service.readPublished(STORY, 1), {
-    number: 1,
-    title: 'Night',
-    text: 'Fog.',
-  });
-  assert.equal(await service.readPublished(STORY, 2), undefined);
-  const gone = await publish({ publishedGone: true });
-  assert.equal(await gone.service.readPublished(STORY, 1), undefined);
 });
 
 const fromFile = () =>
@@ -295,8 +287,3 @@ it('SP-361 a sealed setup replaces all that the Library held and is saved as its
     },
   ]);
 });
-
-// Not built: a passage has no look yet.
-it.todo(
-  'SP-388 a passage keeps its scene, neutral, or a copy of the look before it',
-);

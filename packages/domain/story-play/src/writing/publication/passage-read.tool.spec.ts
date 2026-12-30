@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { ToolScope } from '../../tools/story-tool.types.js';
 import { PassageReadTool } from './passage-read.tool.js';
-import type { PublishedPassage } from './publication.service.js';
+import type { PublishedPassage } from './published-passage.service.js';
 
 const scope: ToolScope = {
   attempt: {

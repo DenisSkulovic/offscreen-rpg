@@ -10,7 +10,7 @@ import {
 import { READ_PAGE_UNITS } from '../../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../../tools/story-tool.types.js';
 import { refuse } from '../../tools/tool-refusal.rules.js';
-import type { PublicationService } from './publication.service.js';
+import type { PublishedPassageService } from './published-passage.service.js';
 
 const passageOutput = z.object({
   number: z.number(),
@@ -22,7 +22,7 @@ const passageOutput = z.object({
 /** `passage_read`: a published passage of this story, as published; a setup has none (SP-54). */
 export class PassageReadTool implements StoryTool {
   constructor(
-    private readonly publication: Pick<PublicationService, 'readPublished'>,
+    private readonly passages: Pick<PublishedPassageService, 'readPublished'>,
   ) {}
 
   bind({ attempt }: ToolScope): Promise<LocalToolBinding[]> {
@@ -48,7 +48,7 @@ export class PassageReadTool implements StoryTool {
           maxOutputBytes: maxPageBytes(READ_PAGE_UNITS),
         },
         async (input) => {
-          const passage = await this.publication.readPublished(
+          const passage = await this.passages.readPublished(
             attempt.storyId,
             input.number,
           );

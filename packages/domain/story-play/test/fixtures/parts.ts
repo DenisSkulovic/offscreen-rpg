@@ -20,6 +20,8 @@ import { StoryAccessService } from '../../src/story/story-access.service.js';
 import { StoryHostClient } from '../../src/story/story-host.client.js';
 import { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import { PublicationService } from '../../src/writing/publication/publication.service.js';
+import { PublishedPassageRepository } from '../../src/writing/publication/published-passage.repository.js';
+import { PublishedPassageService } from '../../src/writing/publication/published-passage.service.js';
 import { SubmissionCheckService } from '../../src/writing/publication/submission-check.service.js';
 import { WorkspaceRepository } from '../../src/writing/turn/workspace/workspace.repository.js';
 import { WorkspaceService } from '../../src/writing/turn/workspace/workspace.service.js';
@@ -65,7 +67,7 @@ export function partsOf(config: StoryPlayConfig) {
       callRecorded: () => Promise.resolve(),
     },
   });
-  const records = new PublicationRepository(db, clock);
+  const records = new PublicationRepository(db);
   const workspace = new WorkspaceService(
     new WorkspaceRepository(db),
     turns,
@@ -83,10 +85,14 @@ export function partsOf(config: StoryPlayConfig) {
   const publication = new PublicationService(
     attempts,
     records,
-    texts,
     submission,
     library.changes,
     access,
+    new PublishedPassageService(
+      new PublishedPassageRepository(clock),
+      texts,
+      access,
+    ),
   );
   return {
     texts,
