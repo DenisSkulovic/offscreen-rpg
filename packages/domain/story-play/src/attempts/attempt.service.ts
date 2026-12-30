@@ -101,6 +101,7 @@ export class AttemptService {
       attemptId,
       storyId: step.storyId,
       stepId: step.id,
+      base: step.base,
       kind: toStepKind(step.kind),
       mode,
       actorId: attempt.actorId,

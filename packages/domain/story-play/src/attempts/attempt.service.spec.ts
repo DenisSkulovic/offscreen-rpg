@@ -85,6 +85,7 @@ function serviceOver(given: Case) {
   });
   const step = rowOf(storyStep, {
     id: STEP,
+    base: 0,
     story_id: STORY,
     kind: given.kind ?? 'opening',
     published_passage: given.publishedPassage ?? null,
@@ -160,6 +161,7 @@ const running: RunningAttempt = {
   attemptId: ATTEMPT,
   storyId: STORY,
   stepId: STEP,
+  base: 0,
   kind: 'opening',
   mode: 'scripted',
   actorId: USER,

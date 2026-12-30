@@ -253,7 +253,7 @@ The story **begins** with its opening step.
 - **SP-407** The orientation of an opening or a continuation says the number of the passage to write, as `passage_read` will take it (SP-83), also on a retry.
   Without it, the Storyteller would guess which earlier passages there are. (for SP-P6)
 - **SP-278** The orientation also holds the full text of every document at hand, as the Library has it at the step's base; a setup has none, and an opening those of the current setup (SP-371). (for SP-P6)
-- **SP-54** The Storyteller can only read the story's Library and references with the four tools of the Library ([LIB-17](../library/REQUIREMENTS.md#the-storytellers-tools)); read published passages (not in a setup); read, write, edit, move and delete files of the step's workspace; load a skill, if its profile has any; and submit.
+- **SP-54** The Storyteller can only read the story's Library and references with the four tools of the Library ([LIB-17](../library/REQUIREMENTS.md#the-storytellers-tools)); read and search published passages (not in a setup); read, write, edit, move and delete files of the step's workspace; load a skill, if its profile has any; and submit.
   No tool gives access, spends or publishes ([skills grant nothing](../../../docs/product/storyteller/library-and-workbench.md#invariants)). (for SP-P7)
 - **SP-55** The Library tools of a step are bound to the story's own Library at the step's base (SP-360, SP-371), and to each captured reference at its captured edition, so a read gives what was committed as of the base: nothing published later, nothing of another story, and nothing of another step's workspace ([stories stay apart](../../../docs/system/identity-and-access.md#invariants), [LIB-19](../library/REQUIREMENTS.md#the-storytellers-tools)). (for SP-P4, SP-P6)
 - **SP-60** An attempt sends nothing beyond its work limits ([Agents](../../ai/agents/REQUIREMENTS.md#bounds)) or after its deadline; reaching one fails the attempt. (for SP-P3, SP-P9)
@@ -290,6 +290,15 @@ The story **begins** with its opening step.
   An answer without a tool call is reminded to make one ([AGT-81](../../ai/agents/REQUIREMENTS.md)), up to a fixed number of times. (for SP-P8, SP-P9)
 - **SP-232** `passage_read` gives at most 10,000 UTF-16 units of a text in one call, never half a character, and says where the rest begins, which a further call can ask for; `library_read` pages in the same way ([LIB-27](../library/REQUIREMENTS.md#bounds)).
   Without it, a long passage could not be read to its end. (for SP-P6)
+- **SP-405** `passage_read` and `passage_search` reach only this story's passages up to the step's base: nothing published later and nothing of another story. (for SP-P4, SP-P6)
+- **SP-406** `passage_search` finds the passages whose text holds at least one word of the query, compared as in a search of the Library (DC-172 to DC-178).
+  Those with more of its different words come first, then those with more of them in one paragraph, then the later ones. (for SP-P6)
+- **SP-409** Each match gives the passage's number, its title if it has one, the offset of its best paragraph, which `passage_read` takes, and an excerpt around the first word found there. (for SP-P6)
+- **SP-410** The answer says how many of the searched passages match, and, if older ones were not searched, the number to go on from; so does an answer without matches. (for SP-P6)
+- **SP-411** A passage whose text cannot be read is named as unread by its number. (for SP-P11)
+- **SP-412** A query without a word, with more than 32 different words, or with a NUL character or half of a character pair is refused, saying what to give instead. (for SP-P8)
+- **SP-414** The search keeps no words of a passage outside its stored text. (inspection)
+  Without it, an erasure would have a further copy to find. (for SP-P10)
 
 ### Submitting a passage
 
@@ -719,7 +728,7 @@ Story Play is these twenty-five services ([what this section is](../../../.agent
 | `WorkspaceService` | A step's private files | SP-43, SP-71 to SP-74, SP-230, SP-288, SP-333, SP-346 | `StoryAccess` | Recording a call that writes nothing |
 | `LibraryService` | A participant's reads of a story's Libraries as of a passage, and a passage's documents at hand and Library edition | SP-96, SP-306, SP-307, SP-371, SP-372 | `LibraryReading` (of Library), `StoryAccess` | Reading an edition; committing one; the Storyteller's reads (Library) |
 | `SubmissionCheckService` | A submission tidied, and whether it could publish over the workspace and the Library | SP-61, SP-62, SP-192, SP-193, SP-231, SP-291 to SP-295, SP-297, SP-298, SP-343, SP-359, SP-362, SP-380, SP-394 to SP-396, SP-400 to SP-402, SP-408, SP-417 | `Workspace`, `LibraryReading`, `LibraryChange` (of Library), `StoryAccess`, `IllustrationOffer` (of Illustrations) | Sealing or writing anything |
-| `PublishedPassageService` | What a publication writes of a passage and of a setup, and the published passage a tool reads | SP-83, SP-84, SP-232, SP-363, SP-388, SP-389, SP-419 | `StoryAccess`, `IllustrationOffer` (of Illustrations) | Committing the Library edition; ending an attempt; a participant's reads and the briefing |
+| `PublishedPassageService` | What a publication writes of a passage and of a setup, and the published passage a tool reads or finds | SP-83, SP-84, SP-232, SP-363, SP-388, SP-389, SP-405, SP-406, SP-409 to SP-414, SP-419 | `StoryAccess`, `IllustrationOffer` (of Illustrations) | Committing the Library edition; ending an attempt; a participant's reads and the briefing |
 | `PublicationService` | What publishing a sealed proposal writes | SP-80 to SP-82, SP-85, SP-296, SP-302, SP-361 | `Attempt`, `SubmissionCheck`, `PublishedPassage`, `LibraryChange` (of Library), `StoryAccess` | Judging a submission; committing the edition; ending an attempt |
 | `RecoveryService` | The periodic pass that starts, finishes or ends what was left behind | SP-110 to SP-116, SP-199, SP-221, SP-314 to SP-317 | `Attempt`, `Publication` | Sending or repeating a model call |
 | `StoryErasureService` | A story's end: everything of it is erased or closed, together | SP-130, SP-131, SP-204, SP-218, SP-318 to SP-320, SP-322, SP-334, SP-377, SP-399 | `StoryAccess`, `Attempt` | How one content is erased |
@@ -833,6 +842,8 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
   A longer title is cut (SP-401); anything else over its bound is refused. (for SP-P9)
 - **SP-197** **Limit:** the model calls, tool calls, tokens and time of an attempt, and the cap of a step, come from the execution policy that its admission carries.
   The time runs from the moment the attempt begins, which is recorded once; how late it may begin has its own limit (SP-113). (for SP-P3, SP-P9)
+- **SP-413** **Limit:** one search reads from the newest passage back, in groups, and ends at 1,000 passages or after the group that passes 32 MiB of text.
+  It lists at most 10 matches with excerpts of at most 200 UTF-16 units. (for SP-P9)
 - **SP-356** **Limit:** the passage, each document, all documents together and the Story Prompt that a description is written from are cut to the values below, at a character and counted as they are sent.
   A passage loses its beginning, all else its end.
   Without it, a long passage could cost more than the picture's price holds. (for SP-P3, SP-P9)
@@ -877,6 +888,8 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | Errors that are not tried again | `PayloadDecodeError`, `PayloadTooLargeError` | SP-263 |
 | No sign of life | 30 seconds | SP-260 |
 | Execution of an attempt | 15.5 minutes | SP-262 |
+| One search of passages: passages; text; passages in a group | 1,000; 32 MiB; 50 | SP-413 |
+| Matches of one search; excerpt of each | 10; 200 UTF-16 units | SP-413 |
 | Read for a description: passage; one document; all documents; Story Prompt | 10 KiB; 4 KiB; 12 KiB; 2 KiB | SP-356 |
 | A description: longest output; longest time | 8,000 tokens; 90 seconds | SP-357 |
 

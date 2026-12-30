@@ -6,6 +6,8 @@ services:
     command:
       - server
       - -dir=/data
+      # It is the only one, so it need not wait 10 seconds for others before it leads.
+      - -master.electionTimeout=1s
       - -ip.bind=0.0.0.0
       - -master.volumeSizeLimitMB=128
       - -s3

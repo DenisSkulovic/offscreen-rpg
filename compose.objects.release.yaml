@@ -7,6 +7,8 @@ services:
     command: !override
       - server
       - -dir=/data
+      # It is the only one, so it need not wait 10 seconds for others before it leads.
+      - -master.electionTimeout=1s
       - -ip=127.0.0.1
       - -ip.bind=127.0.0.1
       - -s3

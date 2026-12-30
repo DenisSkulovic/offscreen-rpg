@@ -4,14 +4,18 @@ import {
   CODE_CHECKS,
   isImportant,
   type Issue,
-  type MergedPullRequest,
+  type Period,
+  type PullRequest,
   type Run,
 } from './delivery-records.ts';
 
-export function printMerged(
-  merged: MergedPullRequest[],
-  issues: Issue[],
-): void {
+type Merged = PullRequest & { mergedAt: Date };
+export const isMergedWithin =
+  ({ since, until }: Period) =>
+  (one: PullRequest): one is Merged =>
+    one.mergedAt !== null && one.mergedAt >= since && one.mergedAt <= until;
+
+export function printMerged(merged: Merged[], issues: Issue[]): void {
   const important = new Set(
     issues.filter(isImportant).map(({ number }) => number),
   );
@@ -31,7 +35,7 @@ export function printMerged(
   );
 }
 
-export function printStages(merged: MergedPullRequest[]): void {
+export function printStages(merged: Merged[]): void {
   const printMedian = (name: string, spans: number[]): void => {
     const sorted = spans.toSorted((a, b) => a - b);
     const upper = sorted[sorted.length >> 1] ?? 0;
@@ -54,7 +58,7 @@ export function printStages(merged: MergedPullRequest[]): void {
 }
 
 /** What the merged ones cost; the runs of the others belong to the period that merges them. */
-export function printCodeRuns(runs: Run[], merged: MergedPullRequest[]): void {
+export function printCodeRuns(runs: Run[], merged: Merged[]): void {
   const branches = new Set(merged.map(({ headRefName }) => headRefName));
   const started = runs.filter(
     ({ workflowName, headBranch }) =>
@@ -98,5 +102,31 @@ export function printFirstRuns(runs: Run[]): void {
   print(
     'First push green in CI',
     `${share(green, firstRuns.length - replaced)}, ${String(replaced)} more replaced by a newer push`,
+  );
+}
+
+/** How long no pull request was ready. Over more than a day it would count the nights. */
+export function printNothingToMerge(
+  pullRequests: PullRequest[],
+  { since, until }: Period,
+): void {
+  const whole = until.getTime() - since.getTime();
+  if (whole > 24 * 3_600_000) {
+    return;
+  }
+  let waited = 0;
+  let covered = since.getTime();
+  const ready = pullRequests
+    .filter(({ isDraft }) => !isDraft)
+    .toSorted((a, b) => a.readyAt.getTime() - b.readyAt.getTime());
+  for (const { readyAt, mergedAt } of ready) {
+    const from = Math.min(readyAt.getTime(), until.getTime());
+    waited += Math.max(0, from - covered);
+    covered = Math.max(covered, from, (mergedAt ?? until).getTime());
+  }
+  waited += Math.max(0, until.getTime() - covered);
+  print(
+    'Nothing to merge',
+    `${String(Math.round(waited / 60_000))} of ${String(Math.round(whole / 60_000))} min`,
   );
 }

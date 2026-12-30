@@ -1,6 +1,7 @@
 import { canonicalJson } from '../canonical.rules.js';
 
-const READ_PASSAGE = '; read a published passage with passage_read';
+const READ_PASSAGE =
+  '; find an earlier passage by its words with passage_search and read it with passage_read';
 const SUBMIT_WITH_PASSAGE =
   'Supporting documents enter the Library only through submit: write them as workspace files and publish them in the same submission as the passage. To revise a Library document, publish a file holding its new full text at its path. Documents already in the Library stay as they are: publish only new or changed ones. Name under atHand the documents the next passage needs; it replaces the whole list each time.';
 /** STL-99: a setup has no passage, and what it submits replaces the Library. */

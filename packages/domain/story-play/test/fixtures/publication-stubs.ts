@@ -8,7 +8,6 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import type { DocumentCollectionServices } from '@offscreen/document-collections';
 import type { StoryAccessService } from '../../src/story/story-access.service.js';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { StepRow } from '../../src/attempts/attempt.types.js';
 import { PASSAGE_UNITS } from '../../src/schemas/proposal.schema.js';
 import { libraryOver } from './library-documents.js';
@@ -106,6 +105,8 @@ export interface Case {
   readonly noRevision?: boolean;
   readonly noStory?: boolean;
   readonly publishedGone?: boolean;
+  /** How many passages a search finds rows of, numbered from 1. */
+  readonly publishedCount?: number;
   readonly live?: Map<string, LiveDocument>;
   readonly commit?: Awaited<ReturnType<Managed['commitEdition']>>;
   readonly undeliverable?: Error;
@@ -121,6 +122,8 @@ export function stubbed(given: Case = {}) {
   const savedSetups: unknown[] = [];
   /** How often the story's captured configuration was read (SP-234). */
   const captured = { count: 0 };
+  /** The groups of passages a search asked for: story, number below and how many. */
+  const asked: unknown[] = [];
   const row = given.row ?? sealedRow();
   const { db } = scriptedDatabase();
   const records: Pick<PublicationRepository, keyof PublicationRepository> = {
@@ -144,15 +147,34 @@ export function stubbed(given: Case = {}) {
           ? { number: 1, title: 'Night', textId: 'published' }
           : undefined,
       ),
+    findPassagesBefore: (_tx, storyId, before, limit) => {
+      asked.push([storyId, before, limit]);
+      const newest = Math.min(before - 1, given.publishedCount ?? 0);
+      return Promise.resolve(
+        Array.from({ length: Math.min(limit, newest) }, (_, i) => ({
+          number: newest - i,
+          title: '',
+          textId: 'published',
+        })),
+      );
+    },
   };
-  const store: ConstructorParameters<typeof PublishedPassageService>[1] &
-    Pick<TextStoreService, 'readTexts'> = {
+  const store: ConstructorParameters<typeof PublishedPassageService>[1] = {
     prepareText: (content: string) => texts.prepareText(content),
     isScopeErased: () => Promise.resolve(given.erased ?? false),
     putText: () => Promise.resolve('passage-text'),
-    // Of a published passage; `readTexts` is the submission check's read of a sealed file.
+    // Of a published passage; `readTexts` also reads the submission check's sealed files.
     readText: () => Promise.resolve(given.publishedGone ? undefined : 'Fog.'),
     readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) => {
+      if (ids.every((id) => id === 'published')) {
+        return Promise.resolve(
+          ids.map((id) =>
+            given.publishedGone
+              ? { id, state: 'erased' as const }
+              : { id, state: 'present' as const, text: 'Fog.' },
+          ),
+        );
+      }
       if (given.files !== undefined) {
         return Promise.reject(given.files);
       }
@@ -245,6 +267,7 @@ export function stubbed(given: Case = {}) {
     savedSetups,
     committed,
     captured,
+    asked,
     row,
     db,
     records,

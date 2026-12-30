@@ -145,6 +145,7 @@ describe('derived activity', () => {
   const cases: [StorytellerTool[], string][] = [
     [[], 'orienting'],
     [['library_search'], 'researching'],
+    [['passage_search'], 'researching'],
     [['library_search', 'library_read'], 'reading'],
     [['passage_read'], 'reading'],
     [['library_read', 'write_file'], 'drafting'],

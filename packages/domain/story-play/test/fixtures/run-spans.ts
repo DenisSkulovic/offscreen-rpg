@@ -29,6 +29,7 @@ export const runningAttempt: RunningAttempt = {
   attemptId: ATTEMPT,
   storyId: STORY,
   stepId: STEP,
+  base: 0,
   kind: 'opening',
   mode: 'scripted',
   actorId: 'actor',
