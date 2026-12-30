@@ -5,12 +5,15 @@ import { test } from 'vitest';
 import { getTableName, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import * as declared from '../../src/db/index.js';
+import type { EditionRef } from '../../src/index.js';
 import {
   alice,
+  allow,
   change,
   commit,
   create,
   newCollection,
+  newManaged,
   NOT_AVAILABLE,
   person,
   refOf,
@@ -20,6 +23,7 @@ import {
   textAt,
   useDatabase,
 } from '../fixtures/collections.js';
+import { runGrep } from '../fixtures/grep.js';
 import { inLineForRoot } from '../fixtures/in-line.js';
 import { sqlErrorCode } from '../fixtures/sql-error.js';
 
@@ -56,6 +60,19 @@ function giveBack(adopterId: string) {
   return store.db.transaction((tx) =>
     services.adoption.giveBackAdoptions(tx, adopterId),
   );
+}
+
+/** The text of one document at an edition, as a consumer that took it in reads it. */
+async function keptText(ref: EditionRef, documentId: string) {
+  const read = await store.db.transaction((tx) =>
+    services.reading.readDocumentAt(tx, {
+      ref,
+      documentId,
+      authorize: allow,
+    }),
+  );
+  assert.ok(read.kind === 'ok', JSON.stringify(read));
+  return read.text;
 }
 
 /** The tables of the package in which some column of some row holds the word. */
@@ -153,17 +170,309 @@ test('DC-162 DC-166 an erased collection leaves its words and names in no column
   assert.ok(other !== id);
 });
 
-test('DC-182 a collection of which somebody holds an adoption is in use and keeps every word', async () => {
+/** Everything a story can ask of one edition, the files of its view included. */
+async function readsOf(ref: EditionRef, documentIds: readonly string[]) {
+  const listed = await store.db.transaction((tx) =>
+    services.reading.listDocumentsAt(tx, { ref, authorize: allow }),
+  );
+  assert.ok(listed.kind === 'ok');
+  const documents = [];
+  for (const documentId of documentIds) {
+    const history = await services.reading.readDocumentHistory(
+      store.db,
+      ref,
+      documentId,
+      { authorize: allow, limit: 20 },
+    );
+    const text = await store.db.transaction((tx) =>
+      services.reading.readDocumentAt(tx, {
+        ref,
+        documentId,
+        authorize: allow,
+      }),
+    );
+    documents.push({ history, text });
+  }
+  const changes = await store.db.transaction((tx) =>
+    services.reading.readEditionChanges(tx, ref, { limit: 100 }),
+  );
+  const found = await services.search.searchDocuments(store.db, ref, {
+    query: 'amber',
+    mode: 'content',
+    limit: 20,
+    authorize: allow,
+  });
+  const grepped = await runGrep(store.db, ref, { pattern: 'amber' });
+  const files = [];
+  const view = services.mountEdition(store.db, {
+    edition: ref,
+    authorize: allow,
+  });
+  for (const { path } of listed.documents) {
+    files.push(await view.readFile(path, { encoding: 'utf8' }));
+  }
+  return { listed, documents, changes, found, grepped, files };
+}
+
+/** The end of a version that the erasure takes away is reported as none. */
+function endedUpTo(
+  newest: number,
+  reads: Awaited<ReturnType<typeof readsOf>>,
+): unknown {
+  return JSON.parse(
+    JSON.stringify(reads, (key, value: unknown) =>
+      key === 'toEdition' && typeof value === 'number' && value > newest
+        ? null
+        : value,
+    ),
+  );
+}
+
+test('DC-181 DC-79 DC-68 every edition up to the newest adopted one reads after the erasure as before it', async () => {
   const id = await newCollection(store.db);
-  const made = await commit(store.db, id, [create('a.md', 'adopted words')]);
+  const one = await commit(store.db, id, [
+    create('a.md', 'amber one'),
+    create('gone.md', 'amber gone'),
+  ]);
+  const two = await commit(store.db, id, [
+    change(one.at('a.md'), { path: 'b.md', body: 'amber two' }),
+  ]);
   await adopt(id);
+  await commit(store.db, id, [remove(one.at('gone.md'))]);
+  const four = await commit(store.db, id, [create('c.md', 'amber four')]);
+  await adopt(id);
+  await commit(store.db, id, [
+    change(two.at('b.md'), { body: 'amber five' }),
+    create('later.md', 'amber later'),
+  ]);
+  await commit(store.db, id, [remove(four.at('c.md'))]);
+  const ids = [one.at('a.md'), one.at('gone.md'), four.at('c.md')].map(
+    (made) => made.documentId,
+  );
+  const read = async () => {
+    const all = [];
+    for (let edition = 1; edition <= 4; edition += 1) {
+      all.push(await readsOf(refOf(id, edition), ids));
+    }
+    return all;
+  };
+  const before = await read();
+
+  const result = await erase(id);
+
+  assert.deepEqual(result, ERASED);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(await read())),
+    before.map((reads) => endedUpTo(4, reads)),
+  );
+  for (const edition of [5, 6]) {
+    assert.deepEqual(
+      await store.db.transaction((tx) =>
+        services.reading.listDocumentsAt(tx, {
+          ref: refOf(id, edition),
+          authorize: allow,
+        }),
+      ),
+      NOT_AVAILABLE,
+    );
+  }
+});
+
+test('DC-181 DC-52 DC-78 an edition searched on demand that becomes the newest still finds its words', async () => {
+  const id = await newCollection(store.db);
+  const first = await commit(store.db, id, [create('a.md', 'zebra')]);
+  await commit(store.db, id, [change(first.at('a.md'), { body: 'other' })]);
+  // As an edition too large to index at its adoption is recorded.
+  const pin = { collectionId: id, edition: first.edition };
+  await store.db
+    .insert(declared.collectionIndexedEdition)
+    .values({ ...pin, mode: 'on-demand' });
+  await store.db
+    .insert(declared.collectionAdoption)
+    .values({ ...pin, adopterId: randomUUID() });
+
+  await erase(id);
+  const found = await services.search.searchDocuments(
+    store.db,
+    refOf(id, first.edition),
+    { query: 'zebra', mode: 'content', limit: 5, authorize: allow },
+  );
+
+  assert.ok(found.kind === 'ok', JSON.stringify(found));
+  assert.equal(found.items.length, 1);
+});
+
+test('DC-181 DC-187 of what came after the newest adopted edition, and of who made it, nothing is kept', async () => {
+  const owner = person('quokka-owner');
+  const id = await newCollection(store.db, { owner, title: 'Plain' });
+  await share(store.db, id, person('quokka-reader'), 'reader', owner);
+  const first = await commit(store.db, id, [create('a.md', 'kept words')], {
+    owner,
+  });
+  await store.db.transaction((tx) =>
+    services.adoption.adoptCurrentEdition(tx, owner, randomUUID(), id),
+  );
+  await commit(
+    store.db,
+    id,
+    [
+      change(first.at('a.md'), { body: 'quokka body' }),
+      create('quokka.md', 'quokka other', {
+        title: 'quokka document',
+        labels: ['quokka label'],
+      }),
+    ],
+    { owner, title: 'quokka title' },
+  );
+
+  const results = [await erase(id), await erase(id)];
+
+  assert.deepEqual(results, [ERASED, ERASED]);
+  assert.deepEqual(await tablesHolding('quokka'), []);
+  assert.equal(
+    await store.count(sql`
+      stored_text
+      WHERE
+        scope_id = ${id}
+        AND payload IS NOT NULL
+    `),
+    1,
+  );
+  assert.equal(
+    await store.count(sql`
+      document_collection
+      WHERE
+        id = ${id}
+        AND mode = 'erased'
+    `),
+    1,
+  );
+});
+
+test('DC-166 DC-39 every ordinary operation on a collection erased in part is not available', async () => {
+  const id = await newCollection(store.db);
+  await commit(store.db, id, [create('a.md', 'kept words')]);
+  await adopt(id);
+  await erase(id);
+
+  const results = [
+    await adopt(id),
+    await services.members.readCurrentEdition(store.db, alice, id),
+    await services.writing.applyBatch(store.db, alice, {
+      collectionId: id,
+      operationId: randomUUID(),
+      baseEdition: 1,
+      changes: [create('late.md', 'late')],
+    }),
+    await services.collections.setRole(store.db, alice, {
+      collectionId: id,
+      operationId: randomUUID(),
+      userId: 'late',
+      role: 'reader',
+    }),
+  ];
+
+  assert.deepEqual(
+    results,
+    results.map(() => NOT_AVAILABLE),
+  );
+});
+
+test.each([
+  {
+    state: 'retired',
+    make: async () => {
+      const id = await newCollection(store.db);
+      await adopt(id);
+      await services.collections.retireCollection(store.db, alice, {
+        collectionId: id,
+        operationId: randomUUID(),
+      });
+      return id;
+    },
+  },
+  {
+    state: 'public',
+    make: async () => {
+      const id = await newCollection(store.db);
+      await adopt(id);
+      await store.db.execute(sql`
+        UPDATE document_collection
+        SET
+          is_public = TRUE
+        WHERE
+          id = ${id}
+      `);
+      return id;
+    },
+  },
+  {
+    state: 'managed',
+    make: async () => {
+      const id = await newManaged(store.db, {
+        scopeId: randomUUID(),
+        actorId: alice.userId,
+      });
+      await store.db
+        .insert(declared.collectionAdoption)
+        .values({ collectionId: id, edition: 0, adopterId: randomUUID() });
+      return id;
+    },
+  },
+])(
+  'DC-181 DC-187 a $state collection is erased, and its kept root says neither that nor whose it was',
+  async ({ make }) => {
+    const id = await make();
+
+    const result = await erase(id);
+
+    assert.deepEqual(result, ERASED);
+    assert.equal(
+      await store.count(sql`
+        document_collection
+        WHERE
+          id = ${id}
+          AND mode = 'erased'
+          AND retired_at IS NULL
+          AND NOT is_public
+          AND manager_scope_id IS NULL
+      `),
+      1,
+    );
+  },
+);
+
+test('DC-182 while another package refers to a document that would go, nothing of an adopted collection is erased', async () => {
+  const id = await newCollection(store.db);
+  await commit(store.db, id, [create('a.md', 'kept words')]);
+  await adopt(id);
+  const later = await commit(store.db, id, [create('b.md', 'later words')]);
+  const { documentId } = later.at('b.md');
+  const owner = await store.fx.openClient('owner');
+  await owner.query(
+    `
+      CREATE TABLE consumer_of_later (
+        document_id uuid REFERENCES collection_document (id)
+      )
+    `,
+  );
+  await owner.query(
+    `
+      INSERT INTO
+        consumer_of_later
+      VALUES
+        ($1)
+    `,
+    [documentId],
+  );
+  await owner.end();
 
   const result = await erase(id);
 
   assert.deepEqual(result, IN_USE);
   assert.equal(
-    await textAt(store.db, refOf(id, made.edition), made.at('a.md').documentId),
-    'adopted words',
+    await textAt(store.db, refOf(id, later.edition), documentId),
+    'later words',
   );
 });
 
@@ -177,11 +486,13 @@ test('DC-185 DC-186 an edition is held until each of its adopters has given it b
 
   const given = [await giveBack(first), await giveBack(first)];
   const held = await erase(id);
+  const kept = await tablesHolding(id);
   await giveBack(second);
   const freed = await erase(id);
 
   assert.deepEqual(given, [{ more: false }, { more: false }]);
-  assert.deepEqual(held, IN_USE);
+  assert.deepEqual(held, ERASED);
+  assert.ok(kept.includes('collection_edition'), kept.join(' '));
   assert.deepEqual(freed, ERASED);
   assert.deepEqual(await tablesHolding(id), []);
 });
@@ -198,7 +509,15 @@ test('DC-186 one call gives back at most its limit, says that more remain, and l
   const second = await giveBack(mine);
 
   assert.deepEqual([first, second], [{ more: true }, { more: false }]);
-  assert.deepEqual(await erase(id), IN_USE);
+  await erase(id);
+  assert.equal(
+    await store.count(sql`
+      collection_edition
+      WHERE
+        collection_id = ${id}
+    `),
+    1,
+  );
 });
 
 test.each([
@@ -256,9 +575,9 @@ test.each([
   },
 );
 
-test('DC-148 DC-182 an erasure behind an adoption finds the edition adopted', async () => {
+test('DC-148 DC-182 an erasure behind an adoption keeps the adopted edition', async () => {
   const id = await newCollection(store.db);
-  await commit(store.db, id, [create('a.md', 'raced words')]);
+  const made = await commit(store.db, id, [create('a.md', 'raced words')]);
 
   const [adopted, erased] = await inLineForRoot(
     store.fx,
@@ -268,7 +587,11 @@ test('DC-148 DC-182 an erasure behind an adoption finds the edition adopted', as
   );
 
   assert.equal(adopted.kind, 'ok');
-  assert.deepEqual(erased, IN_USE);
+  assert.deepEqual(erased, ERASED);
+  assert.equal(
+    await keptText(refOf(id, made.edition), made.at('a.md').documentId),
+    'raced words',
+  );
 });
 
 test('DC-182 an adoption behind an erasure finds nothing', async () => {

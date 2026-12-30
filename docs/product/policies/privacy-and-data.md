@@ -38,11 +38,14 @@ People write private stories here, sometimes about things they would tell no one
 
 Deleting an account closes it at once and removes its private content after 30 days. `(not built)`
 
+What somebody published or shared stays for everybody who uses it, with its full function, whatever its author later deletes, hides or withdraws. Only law and safety are exceptions ([what must go, goes everywhere](#invariants)).
+
 | Data | What happens after the deletion |
 | --- | --- |
 | The account | Marked as deleted at once; for 30 days the person can have it restored, then its details are deleted |
 | Stories, Story Prompts, guidance, the Library and images | Kept for those 30 days, then really deleted; what is shared with others stays for them ([requests about personal data](#requests-about-personal-data)) |
 | A collection shared with others, or public | Stays for them; if it has no Owner left, nobody inherits it. An administrator can name a new Owner whenever that is needed |
+| A collection that somebody else's story uses | Everything up to the newest state that a story took in stays, without telling who made it; what was written after it is deleted |
 | A Storyteller profile shared with others, or public | A shared one stays whole, a public one with its current version. What nobody else could read is deleted, except a version that somebody else's story uses. If it has no Owner left, nobody inherits it, and an administrator can name a new one |
 | Records of payments, and of what operators did | Kept for 5 years, or longer where the law requires it, then deleted |
 

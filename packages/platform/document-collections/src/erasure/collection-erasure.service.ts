@@ -11,22 +11,26 @@ const ERASED: ErasureResult = { kind: 'erased' };
 
 const IN_USE: ErasureResult = { kind: 'in_use' };
 
+/** Every edition comes after it: with nothing adopted, nothing is kept. */
+const NOTHING_KEPT = -1;
+
 /**
- * Erases a whole collection that nobody uses, so that no word, name or member of it is kept.
- * For a trusted consumer, which decides which collection goes: it asks no role and cannot be
- * undone.
+ * Erases a collection. Everything up to its newest adopted edition is kept, unchanged for
+ * whoever adopted; all that came after, and every trace of who made it, goes. Without an
+ * adoption the whole collection goes. For a trusted consumer, which decides which collection
+ * goes: it asks no role and cannot be undone.
  */
 export class CollectionErasureService {
   constructor(
     private readonly locks: Pick<CollectionLockRepository, 'lockRoot'>,
     private readonly erasures: CollectionErasureRepository,
-    private readonly store: Pick<TextStoreService, 'eraseScope'>,
+    private readonly store: Pick<TextStoreService, 'eraseScope' | 'eraseTexts'>,
   ) {}
 
   /** A collection that is already gone is `erased`, so a repeat succeeds. */
   async eraseCollection(db: Db, collectionId: string): Promise<ErasureResult> {
     try {
-      return await db.transaction((tx) => this.eraseUnused(tx, collectionId));
+      return await db.transaction((tx) => this.eraseLocked(tx, collectionId));
     } catch (error) {
       // Which packages refer to a collection is theirs to know: the database says that one does,
       // and the whole transaction is taken back.
@@ -37,7 +41,7 @@ export class CollectionErasureService {
     }
   }
 
-  private async eraseUnused(
+  private async eraseLocked(
     tx: Tx,
     collectionId: string,
   ): Promise<ErasureResult> {
@@ -46,13 +50,38 @@ export class CollectionErasureService {
     if (root === undefined) {
       return ERASED;
     }
-    if (await this.erasures.hasAdoption(tx, collectionId)) {
-      return IN_USE;
+    const kept = await this.erasures.findNewestAdopted(tx, collectionId);
+    // Before the deletes: the database lets them go only in a marked collection (DC-184). The
+    // mark is final, so an erasure sent again leaves it.
+    if (root.mode !== 'erased') {
+      await this.erasures.markErased(tx, collectionId);
     }
-    // Before the deletes: the database lets them go only in a marked collection (DC-184).
-    await this.erasures.markErased(tx, collectionId);
-    await this.store.eraseScope(tx, collectionId);
-    await this.erasures.deleteCollection(tx, collectionId);
+    await this.eraseAfter(tx, collectionId, kept);
     return ERASED;
+  }
+
+  private async eraseAfter(
+    tx: Tx,
+    collectionId: string,
+    kept: number | undefined,
+  ): Promise<void> {
+    const after = kept ?? NOTHING_KEPT;
+    await this.erasures.deleteMemberships(tx, collectionId);
+    const unused = await this.erasures.deleteVersionsAfter(
+      tx,
+      collectionId,
+      after,
+    );
+    await this.erasures.deleteEditionsAfter(tx, collectionId, after);
+    await this.erasures.deleteSearchTexts(tx, collectionId, unused);
+    if (kept === undefined) {
+      await this.store.eraseScope(tx, collectionId);
+    } else {
+      await this.store.eraseTexts(tx, collectionId, unused);
+    }
+    await this.erasures.deleteDocumentsWithoutVersion(tx, collectionId);
+    if (kept === undefined) {
+      await this.erasures.deleteRoot(tx, collectionId);
+    }
   }
 }
