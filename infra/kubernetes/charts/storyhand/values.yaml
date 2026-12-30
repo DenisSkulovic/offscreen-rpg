@@ -1,4 +1,5 @@
 # applications: Web, API, Worker and the route. migration: the migration Job only (WL-7).
+# model-stand-in: the scripted writer only, from the files in standInFiles (WL-46).
 component: applications
 environment: ''
 hostname: ''
@@ -44,3 +45,4 @@ temporal:
   payloadExpiry: ''
 telemetry:
   endpoint: ''
+standInFiles: {}
