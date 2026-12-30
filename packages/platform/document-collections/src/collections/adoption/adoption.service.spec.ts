@@ -333,3 +333,6 @@ test.each([
     expect(given).toStrictEqual({ more });
   },
 );
+test.todo(
+  'DC-188 giving back an adoption of an erased collection erases what nobody adopts any more',
+);

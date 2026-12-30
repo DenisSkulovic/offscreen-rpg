@@ -362,9 +362,6 @@ test.todo(
 test.todo('DC-140 an erasure that cannot complete changes nothing');
 
 // (not built)
-test.todo(
-  'DC-181 an edition that something not itself erased has adopted is kept, whole, when its collection is erased',
-);
 
 // (not built)
 test.todo(
