@@ -302,7 +302,7 @@ The story **begins** with its opening step.
 
 ### Submitting a passage
 
-- **SP-61** A step toward a passage ends when the Storyteller submits one proposal (a setup step: SP-359): the passage in Markdown, a title if it has one, the options, the documents to publish, the documents to remove, and the documents to keep at hand. (for SP-P7)
+- **SP-61** A step toward a passage ends when the Storyteller submits one proposal (a setup step: SP-359): the passage in Markdown, a title if it has one, the options, unless it ends the story (SP-428), the documents to publish, the documents to remove, and the documents to keep at hand. (for SP-P7)
 - **SP-400** Before a proposal is checked, its title, its options and a passage given as text lose every NUL character, and half of a character pair becomes U+FFFD; what is sealed is what was checked.
   Half a pair from a model ends the turn before that ([AGT-103](../../ai/agents/REQUIREMENTS.md)).
   Without it, a NUL character would cost the passage. (for SP-P7, SP-P8)
@@ -314,7 +314,7 @@ The story **begins** with its opening step.
 - **SP-62** A proposal that could not be published is refused so that it can be corrected: one answer names every problem that was found, in words, with the field and the value it is about, and nothing is sealed.
   What tidying mends (SP-400, SP-401) is no problem. (for SP-P8)
 - **SP-291** An accepted proposal seals the attempt, and the seal is final.
-  It never fails to publish because of what it says: every rule that could refuse it (SP-231, SP-292 to SP-298) is checked before the seal. (for SP-P2, SP-P8)
+  It never fails to publish because of what it says: every rule that could refuse it (SP-231, SP-292 to SP-298, SP-429) is checked before the seal. (for SP-P2, SP-P8)
 - **SP-292** Refused for its form is a proposal with a number of options outside SP-192, a size beyond its bound other than a title's, an empty passage, a document to publish with neither a file nor an earlier path, or a path that cannot be stored (SP-402). (for SP-P8)
 - **SP-402** A path of a file or document with a NUL character or half of a character pair cannot be stored.
   It is refused and not tidied, because a changed path would name another document. (for SP-P8)
@@ -345,13 +345,14 @@ When to end one is the Storyteller's judgment, and what it is told of that is [S
   Without it, buttons would stand under an ending, or the Storyteller would not learn that its story goes on. (for SP-P5, SP-P8)
 - **SP-430** The refusal of a submission with neither options nor `ends: true` names both ways out: 2 to 5 options, or `ends: true` where the tale is over. (not built)
   Without it, the Storyteller would invent options for a finished tale. (for SP-P8)
-- **SP-431** Any other value of `ends` than `true` is read as if it was not given, and no submission is refused for it. (not built)
-  Without it, a passage would be written and paid for again because of a slip that says nothing. (for SP-P8)
+- **SP-431** Any other value of `ends` than `true` counts as not given: with it, a submission without options is refused (SP-430), and none is for the value itself, unless Agents takes that from no tool (AGT-48). (not built)
+  Without it, a passage would be written and paid for again because of a slip. (for SP-P8)
 - **SP-432** `submit` for a passage tells the Storyteller that `ends` ends the story for good, and that options are left out with it; its form does not require options. (not built)
   Without it, a model that fills in every required field would send both. (for SP-P7, SP-P8)
 - **SP-433** SP-231 refuses no passage that ends its story. (not built)
   Without it, an ending would be refused for a next step that never comes. (for SP-P8)
 - **SP-434** That a passage ends its story is saved in the transaction that publishes it (SP-81), or neither is; after that it never changes (SP-161).
+  It holds no words, and an erasure leaves it.
   Without it, a finished story could stand there with nothing to choose and no word of its end. (for SP-P2, SP-P5)
 - **SP-435** The database refuses a passage that ends its story and offers options.
   Without it, a fault could publish a story that has ended and goes on. (for SP-P5)
@@ -364,7 +365,9 @@ When to end one is the Storyteller's judgment, and what it is told of that is [S
 - **SP-439** The list of stories (SP-97) gives an ended story the state `ended` instead of `playable`; the outcome of its start (SP-18) stays `playable`. (not built)
   Without the second, a start whose answer was lost would lead to no story. (for SP-P5)
 - **SP-440** A sealed proposal says something about an end only where it ends the story. (not built)
-  Without it, a Worker of the release before could publish no sealed passage during an update. (for SP-P2, SP-P8)
+  Without it, a Worker that does not know `ends` yet could publish no sealed passage during an update. (for SP-P2, SP-P8)
+- **SP-441** No release can end a story before the release that reads an ending in a sealed proposal, the story view, the entry of a passage and the list of stories runs everywhere. (not built)
+  Without it, a paid ending could stay unpublished during an update, or a page fail to show the story. (for SP-P5, SP-P8)
 
 ### The look of a passage
 
@@ -436,7 +439,7 @@ What an offer is and how a wrong value is taken is [Illustrations'](../illustrat
   A publication that fails at any point leaves none, and a repeated one changes none. (not built) (for SP-P2)
 - **SP-425** From C3 to C4, the shape of a passage in `./schemas` still takes the illustration of SP-213, and nothing is shown of it. (not built)
   Without it, a page of C3 could not read a passage that a server of C2 gives. (for SP-P5)
-- **SP-426** Every release from C1 on reads and publishes a sealed proposal of its neighbour, with pictures and without. (not built)
+- **SP-426** Every release from C1 on reads and publishes a sealed proposal of its neighbour, with pictures and without, and also one that ends its story, once SP-441 lets a story end. (not built)
   Without it, a passage that was paid for could not be published during an update. (for SP-P2, SP-P8)
 - **SP-427** No release for offers adds, removes or reorders a call of a Workflow (SP-337), and what the Activities `imageJobSubmit` and `attemptToolCall` return keeps its form. (not built)
   Without it, a passage or a picture that is under way would fail during an update. (for SP-P8)
@@ -794,7 +797,7 @@ These have five or six constructor dependencies:
 
 Two dependencies are lists of one shape, not bags: the Storyteller's tools (`ToolCallService`) and, for a story's end, what holds its content (`StoryErasureService`: the story's texts, then the words in Story Play's own rows, then the illustrations). Recovery's upkeep is a third: tasks that each take the pass's row limit and signal (restarting pending illustrations, which is Illustrations' records with the host's start, deleting disposed images, correcting costs). `StoryHostClient` is one boundary, what the application around Story Play does for it; it tells this process's listeners (`ProgressService`, `InspectionService`) through the listener type of `story/`, so no service is given either.
 
-These statements hold for the package as a whole: SP-39 and SP-272 (one closed refusal set), SP-121 (both modes use every mechanism), SP-150 (the public surface), SP-160 to SP-165 (owned data), SP-172, SP-174, SP-176 (invariants and lock order), SP-205 (same-story references), SP-345 and SP-435 (what the database lets be written and changed), SP-239 (one Storyteller instance, which the wiring holds), SP-344 (the host's logger, which the wiring hands on), SP-247 and SP-301 (a stop from outside), SP-286, SP-287, SP-289, SP-290, SP-392, SP-393, SP-415, SP-416 and SP-432 (what the tools say), SP-418 (what a paragraph is), SP-425 to SP-427 and SP-440 (neighbouring releases), SP-385 to SP-387 (what a look and a style are), SP-341 (what a writer route must hold), and SP-242, SP-258 to SP-265 and SP-348 (the steps of an attempt and their limits, which its Workflow in `worker/` holds).
+These statements hold for the package as a whole: SP-39 and SP-272 (one closed refusal set), SP-121 (both modes use every mechanism), SP-150 (the public surface), SP-160 to SP-165 (owned data), SP-172, SP-174, SP-176 (invariants and lock order), SP-205 (same-story references), SP-345 and SP-435 (what the database lets be written and changed), SP-239 (one Storyteller instance, which the wiring holds), SP-344 (the host's logger, which the wiring hands on), SP-247 and SP-301 (a stop from outside), SP-286, SP-287, SP-289, SP-290, SP-392, SP-393, SP-415, SP-416 and SP-432 (what the tools say), SP-418 (what a paragraph is), SP-425 to SP-427, SP-440 and SP-441 (neighbouring releases), SP-385 to SP-387 (what a look and a style are), SP-341 (what a writer route must hold), and SP-242, SP-258 to SP-265 and SP-348 (the steps of an attempt and their limits, which its Workflow in `worker/` holds).
 
 ## Folders
 
@@ -836,7 +839,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| `story_passage`: number, title, options, whether it ends its story (SP-434), look, documents at hand, what it was made with | Its story is erased | SP-130 for the text; SP-318 for the rest | SP-160 to SP-162, SP-399 |
+| `story_passage`: number, title, options, whether it ends its story (SP-434), look, documents at hand, what it was made with | Its story is erased | SP-130 for the text; SP-318 for the rest; whether it ends its story stays | SP-160 to SP-162, SP-399, SP-434 |
 | `story_setup`: number, edition, documents at hand, revision kept for | Its story is erased | SP-377 | SP-376, SP-377 |
 | `story_choice`, `story_setting` | They stay: they hold no words, only a number, a mode and ids | None | SP-120, SP-161 |
 | `story_step` with the names of its references, `story_attempt` with its proposal | Its story is erased | SP-318, for the names and the proposal | SP-163, SP-318 |

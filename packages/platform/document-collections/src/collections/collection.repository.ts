@@ -1,5 +1,5 @@
 import { and, count, eq, sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/db';
+import type { Executor, Tx } from '@offscreen/db';
 import {
   collectionEdition,
   collectionGrant,
@@ -7,6 +7,30 @@ import {
 } from '../db/index.js';
 import type { GrantRole } from '../operations/operation.types.js';
 import type { NewRoot } from './collection.types.js';
+
+/** Holds for a membership whose collection has another member or is public (DC-168). */
+const OTHERS_ALSO_USE_IT = sql`
+  (
+    EXISTS (
+      SELECT
+        1
+      FROM
+        collection_grant AS other
+      WHERE
+        other.collection_id = collection_grant.collection_id
+        AND other.user_id <> collection_grant.user_id
+    )
+    OR EXISTS (
+      SELECT
+        1
+      FROM
+        document_collection AS root
+      WHERE
+        root.id = collection_grant.collection_id
+        AND root.is_public
+    )
+  )
+`;
 
 /**
  * The collection roots and their genesis editions, and the current memberships, changed under
@@ -103,6 +127,65 @@ export class CollectionRepository {
           eq(collectionGrant.userId, userId),
         ),
       );
+  }
+
+  async listSharedMemberships(
+    executor: Executor,
+    userId: string,
+    limit: number,
+  ): Promise<string[]> {
+    const { rows } = await executor.execute<{
+      readonly collectionId: string;
+    }>(sql`
+      SELECT
+        collection_id AS "collectionId"
+      FROM
+        collection_grant
+      WHERE
+        user_id = ${userId}
+        AND ${OTHERS_ALSO_USE_IT}
+      ORDER BY
+        collection_id
+      LIMIT
+        ${limit}
+    `);
+    return rows.map((row) => row.collectionId);
+  }
+
+  async countOnlyMemberships(
+    executor: Executor,
+    userId: string,
+  ): Promise<number> {
+    const { rows } = await executor.execute<{
+      readonly memberships: number;
+    }>(sql`
+      SELECT
+        count(*)::int AS memberships
+      FROM
+        collection_grant
+      WHERE
+        user_id = ${userId}
+        AND NOT ${OTHERS_ALSO_USE_IT}
+    `);
+    return rows[0]?.memberships ?? 0;
+  }
+
+  /** False when there is no membership, or nobody else uses the collection any more. */
+  async deleteSharedGrant(
+    tx: Tx,
+    collectionId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const { rows } = await tx.execute(sql`
+      DELETE FROM collection_grant
+      WHERE
+        collection_id = ${collectionId}
+        AND user_id = ${userId}
+        AND ${OTHERS_ALSO_USE_IT}
+      RETURNING
+        user_id
+    `);
+    return rows.length > 0;
   }
 
   async countOwners(tx: Tx, collectionId: string): Promise<number> {

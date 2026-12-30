@@ -8,6 +8,9 @@ export const GRANT_KINDS: readonly GrantKind[] = [
   'grant-revoked',
 ];
 
+/** The most collections that one call takes a deleted account out of. */
+export const MAX_LEFT_PER_CALL = 100;
+
 /** What giving `role` to a member holding `current` does. */
 export function decideRoleChange(
   current: GrantRole | undefined,
