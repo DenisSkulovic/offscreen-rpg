@@ -29,9 +29,12 @@ Each change of the applications first runs the Job `storyteller-publication`, a 
 
 Naming `starterContentDir` gives the API the settings of the story routes; the environment then needs Temporal, object storage and Redis, or it does not render (WL-40). The API image holds the directory at `/app/content/starter`. The API and the Worker share one bucket, each with its own login (`object-storage-api`, `object-storage-worker`), and, from `storyhand-worker`, the payload keys and writer routes.
 
+The Worker is a `WorkerDeployment` of [Temporal's Worker Controller](https://github.com/temporalio/temporal-worker-controller) with a `Connection` to Temporal (WL-1). The controller makes one Deployment `worker-<build>` for each build of the Pod template: `kubectl -n storyhand get workerdeployment worker` shows the current and the target build, and `get deploy -l temporal.io/deployment-name=worker` the Deployments. A build is named after the image and the whole template, so a changed setting is a new build; a changed value inside a Secret is not.
+
 A Worker of the release does not start until it is told how long histories and stored payloads live (WL-24). For Temporal in the cluster the chart tells it the retention of the applications' namespace, the first in `services.temporal.namespaces`. For an attached Temporal the environment says it in `services.temporal.external.historyRetention`, and for the store in `services.objectStorage.external.payloadExpiry`, with the values that the services apply, such as `72h` and `5d`. With a Worker, an environment that does not name what is asked of it does not render.
 
 ## Known gaps
 
-- Nothing makes the build of a new Worker the current one (WL-27), so it is given no work until somebody does; the [journey](../../README.md#the-journey) does it for its run.
+- At a first installation, and after a drain, an `apply` may end before the new Worker is the current one ([open defects](REQUIREMENTS.md#defects-to-fix)).
+- The controller has not yet run on a cluster with this chart.
 - Nobody is told when the billing repair or the clearing of expired sign-ins keeps failing: a failed run is only visible as a failed Job.

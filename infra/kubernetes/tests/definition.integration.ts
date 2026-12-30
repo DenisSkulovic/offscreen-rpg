@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 
 import { describe, test } from 'vitest';
+import { z } from 'zod';
 
 import {
   DATABASE_CLUSTER,
@@ -14,6 +15,7 @@ import {
   SERVICE,
   STATEFUL_SET,
   VOLUME_CLAIM,
+  WORKER_DEPLOYMENT,
   type Container,
   type KubernetesObject,
   type PodSpec,
@@ -318,6 +320,79 @@ test('KUB-32 a failed update of the applications is put back; a failed migration
   ]);
 });
 
+test('KUB-37 an update waits for the Worker to be current in Temporal, and is put back when it is not', () => {
+  const releases = releasesOf(WITH_WORKER);
+  const applications = releases.find(({ name }) => name === 'storyhand');
+  // Helm 4 waits for the resource's `Ready`, which the controller sets once its build is current.
+  assert.ok(applications?.atomic);
+  // Helmfile writes a needed release with the context in front of it.
+  assert.ok(
+    applications.needs.some((need) =>
+      need.endsWith('/worker-controller/worker-controller'),
+    ),
+  );
+  assert.ok(releases.some(({ name }) => name === 'worker-controller-crds'));
+  assert.equal(
+    ofKind(ofRelease(render(WITH_WORKER), 'storyhand'), WORKER_DEPLOYMENT)
+      .length,
+    1,
+  );
+});
+
+const rbac = z.object({
+  rules: z
+    .array(
+      z.object({ resources: z.array(z.string()), verbs: z.array(z.string()) }),
+    )
+    .default([]),
+  roleRef: z.object({ kind: z.string(), name: z.string() }).optional(),
+});
+
+test('KUB-38 the controller of Worker versions acts only in the namespace of the applications', () => {
+  const objects = ofRelease(render(COMPLETE), 'worker-controller');
+  const of = (kind: string) =>
+    objects
+      .filter((object) => object.kind === kind)
+      .map((object) => ({ ...object.metadata, ...rbac.parse(object) }));
+  // Outside its own namespace it is bound by a Role in the applications' namespace alone,
+  const bound = of('RoleBinding').map(({ namespace }) => namespace);
+  assert.ok(bound.includes('storyhand'), bound.join());
+  assert.deepEqual(
+    of('Role')
+      .filter(({ rules }) =>
+        rules.some(({ resources }) => resources.includes('secrets')),
+      )
+      .map(({ namespace }) => namespace),
+    ['storyhand'],
+  );
+  // and across the cluster it may only read its own namespace and ask who may do what.
+  const everywhere = of('ClusterRoleBinding').map(
+    ({ roleRef }) => roleRef?.name,
+  );
+  assert.deepEqual(
+    of('ClusterRole')
+      .filter(({ name }) => everywhere.includes(name))
+      .flatMap(({ rules }) => rules.flatMap(({ resources }) => resources))
+      .sort(),
+    ['namespaces', 'subjectaccessreviews'],
+  );
+  const { container } = applicationOf(objects, 'worker-controller-manager');
+  assert.equal(
+    container.env.find((one) => one.name === 'WATCH_NAMESPACES')?.value,
+    'storyhand',
+  );
+});
+
+test('KUB-25 the controller of Worker versions admits only the call that checks its resources', () => {
+  const admitted = ofKind(render(COMPLETE), NETWORK_POLICY)
+    .filter(
+      ({ metadata, spec }) =>
+        metadata.namespace === 'worker-controller' && spec.ingress.length > 0,
+    )
+    .map(({ spec }) => spec.ingress);
+  assert.deepEqual(admitted, [[{ ports: [{ port: 9443 }] }]]);
+});
+
 test.todo(
   'KUB-19 a smoke check reaches Web, the API and the migrated database',
 );
@@ -450,6 +525,10 @@ describe.each(environments)('every workload of the %s environment', (name) => {
     const replicated = [
       ...ofKind(twice, DEPLOYMENT),
       ...ofKind(twice, STATEFUL_SET),
+      ...ofKind(twice, WORKER_DEPLOYMENT).map(({ metadata, spec }) => ({
+        metadata,
+        spec: spec.deployment,
+      })),
     ].filter(({ spec }) => spec.replicas > 1);
     assert.deepEqual(replicated.map(({ metadata }) => metadata.name).sort(), [
       'api',

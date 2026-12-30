@@ -21,12 +21,14 @@ import {
 } from '../../../../../apps/api/src/config/env.rules.ts';
 import { readWorkerConfig } from '../../../../../apps/worker/src/config/env.rules.ts';
 import {
+  CONNECTION,
   CRON_JOB,
   DEPLOYMENT,
   HTTP_ROUTE,
   JOB,
   NETWORK_POLICY,
   SERVICE,
+  WORKER_DEPLOYMENT,
   type Container,
 } from '../../../tests/objects.ts';
 import { Network } from '../../../tests/network.ts';
@@ -47,6 +49,8 @@ const apps = (values = {}) =>
   ofRelease(render({ ...WITH_WORKER, ...values }), 'storyhand');
 const migration = () => ofRelease(render(WITH_WORKER), 'storyhand-migration');
 const application = (name: string) => applicationOf(apps(), name);
+const worker = (objects = apps()) =>
+  byName(objects, WORKER_DEPLOYMENT, 'worker').spec;
 
 /** The migration release has one Job, and its Pod one container. */
 function migrationJob() {
@@ -86,22 +90,35 @@ function routeOf(objects = apps()) {
   return route.spec;
 }
 
-test('WL-1 Web, the API and the Worker run as Deployments with replica counts from values', () => {
+test('WL-1 Web and the API run as Deployments, the Worker as one for each build, with replica counts from values', () => {
   const objects = apps({
     'replicas.web': '3',
     'replicas.api': '2',
     'replicas.worker': '4',
   });
-  const replicas = APPLICATIONS.map(
+  const replicas = ['web', 'api'].map(
     (name) => byName(objects, DEPLOYMENT, name).spec.replicas,
   );
-  assert.deepEqual(replicas, [3, 2, 4]);
+  assert.deepEqual(
+    [...replicas, worker(objects).deployment.replicas],
+    [3, 2, 4],
+  );
+  // The controller makes the Worker's Deployments; the chart renders none of its own.
+  assert.deepEqual(
+    ofKind(objects, DEPLOYMENT)
+      .map(({ metadata }) => metadata.name)
+      .sort(),
+    ['api', 'web'],
+  );
 });
 
 test.each(APPLICATIONS)(
   'WL-3 rollouts never remove a ready replica first: %s',
   (name) => {
-    const { strategy } = byName(apps(), DEPLOYMENT, name).spec;
+    const { strategy } =
+      name === 'worker'
+        ? worker().deployment
+        : byName(apps(), DEPLOYMENT, name).spec;
     assert.equal(strategy?.type, 'RollingUpdate');
     assert.equal(strategy.rollingUpdate?.maxUnavailable, 0);
   },
@@ -538,20 +555,33 @@ const imageEnvironment = (application: string) =>
       ),
   );
 
+/** What the controller adds to a Worker's container from its own resource. */
+const fromController = (objects: ReturnType<typeof apps>) => {
+  const { workerOptions } = worker(objects);
+  const connection = byName(
+    objects,
+    CONNECTION,
+    workerOptions.connectionRef.name,
+  );
+  return {
+    TEMPORAL_ADDRESS: connection.spec.hostPort,
+    TEMPORAL_NAMESPACE: workerOptions.temporalNamespace,
+  };
+};
+
 test.each([
   { services: 'attached', values: WITH_WORKER },
   { services: 'of Kind', values: {} },
 ])(
   'WL-26 the Worker accepts what its image, the chart and its Secret give it: $services',
   ({ values }) => {
-    const { container } = applicationOf(
-      ofRelease(render(values), 'storyhand'),
-      'worker',
-    );
+    const objects = ofRelease(render(values), 'storyhand');
+    const { container } = applicationOf(objects, 'worker');
     const config = readWorkerConfig({
       ...imageEnvironment('worker'),
       ...WORKER_SECRET,
       ...environmentOf(container),
+      ...fromController(objects),
     });
     assert.ok(config.WORKFLOW_BUNDLE_PATH);
     assert.equal(config.TEMPORAL_TASK_QUEUE, 'story-play');
@@ -702,7 +732,21 @@ test('WL-24 of a Temporal in the cluster the Worker is told the retention that i
 
   assert.deepEqual(expiriesOf(inCluster), ['72h', '5d']);
 });
-test.todo('WL-27 a rollout gives new work to the build of the new Worker');
+test('WL-27 the controller gives new work to the build of a new Worker, once that Worker is ready', () => {
+  const objects = apps();
+  // All new work moves at once, and the controller moves it only to Workers that are ready and poll.
+  assert.equal(worker(objects).rollout.strategy, 'AllAtOnce');
+  assert.deepEqual(fromController(objects), {
+    TEMPORAL_ADDRESS: 'temporal.spec.example:7233',
+    TEMPORAL_NAMESPACE: 'storyhand',
+  });
+  const { env } = applicationOf(objects, 'worker');
+  // The controller adds these two itself.
+  assert.ok(!env.has('TEMPORAL_ADDRESS') && !env.has('TEMPORAL_NAMESPACE'));
+  // The name that the controller gives a Worker deployment in Temporal.
+  assert.equal(env.get('WORKER_DEPLOYMENT_NAME'), 'storyhand/worker');
+});
+
 test('WL-29 the built-in Storytellers of the API image are published before the applications change', () => {
   const { metadata, container } = publication();
   assert.equal(metadata.annotations['helm.sh/hook'], 'pre-install,pre-upgrade');
@@ -767,4 +811,21 @@ test('WL-35 without Redis no program is told of one', () => {
     assert.ok(!applicationOf(objects, name).env.has('REDIS_URL'), name);
   }
 });
-test.todo('WL-36 a Worker of an earlier build stays until its work has ended');
+test('WL-36 each build of the Worker has a name of its own, which the controller takes from its Pod', () => {
+  const objects = apps();
+  const { container } = applicationOf(objects, 'worker');
+  const build = container.env.find(({ name }) => name === 'WORKER_BUILD_ID');
+  assert.deepEqual(build?.valueFrom?.fieldRef, {
+    fieldPath: "metadata.labels['temporal.io/build-id']",
+  });
+  // The controller names a build after the whole Pod template, settings included; a fixed name would
+  // change a running Worker in place.
+  assert.equal(worker(objects).workerOptions.unsafeCustomBuildID, undefined);
+});
+
+test('WL-48 a drained build is scaled down at once, and its Deployment removed an hour later', () => {
+  assert.deepEqual(worker().sunset, {
+    scaledownDelay: '0s',
+    deleteDelay: '1h',
+  });
+});

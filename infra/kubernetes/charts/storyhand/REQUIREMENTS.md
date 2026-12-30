@@ -13,13 +13,13 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 
 ## Promises
 
-- **WL-P1** **A new version cuts nobody off.** A copy that serves people is taken away only when its replacement is ready. It gets no new requests before it is told to stop, and then has the time to finish what it began, also a passage that is being written. Two things are not built yet: that new work goes to the new version, and that a turn that takes longer is still finished by the old one.
+- **WL-P1** **A new version cuts nobody off.** A copy that serves people is taken away only when its replacement is ready. It gets no new requests before it is told to stop, and then has the time to finish what it began, also a passage that is being written. New work goes to the new version, and a turn that takes longer is still finished by the old one.
   For: [rollout](../../../../docs/system/compatibility-and-delivery.md#rollout), [durable execution](../../../../docs/system/compatibility-and-delivery.md#durable-execution), [the API](../../../../apps/api/REQUIREMENTS.md) (API-57), [Web](../../../../apps/web/REQUIREMENTS.md) (WEB-37), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-21).
 - **WL-P2** **Each program holds only its own keys.** Only the step that changes the structure of the data may change it. The program that talks to browsers holds no password at all, and the payment service's keys go only where payments are handled, each program there getting only those it uses.
   For: [least secret per process](../../../../docs/system/security-boundaries.md#invariants), [secrets and credentials](../../../../docs/system/security-boundaries.md#secrets-and-credentials), [db](../../../../packages/foundation/db/REQUIREMENTS.md) (DB-P4).
 - **WL-P3** **One address, and behind it only what is meant for people.** People find the pages and what these ask for at one address. Nothing else of the applications can be reached from outside, and what a browser says about itself on the way is not believed.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [expensive work is limited per network origin](../../../../docs/system/performance-and-capacity.md#admission-and-bounds), [Web](../../../../apps/web/REQUIREMENTS.md) (WEB-6), [the API](../../../../apps/api/REQUIREMENTS.md) (API-30, API-51).
-- **WL-P4** **Stories can be told in a release.** This is not built yet: the program that writes runs, the ready-made Storytellers are published and the pages that ask about stories are answered, but no story is told. What is missing is that a new version of that program is given work, which is done by hand. On the local cluster a stand-in writes, at no cost.
+- **WL-P4** **Stories can be told in a release.** The program that writes runs and each new version of it is given work, the ready-made Storytellers are published and the pages that ask about stories are answered. On the local cluster a stand-in writes, at no cost.
   For: [beginning a story](../../../../docs/product/experience/story-creation.md#beginning), [Storyteller](../../../../packages/domain/storyteller/REQUIREMENTS.md) (STL-P4), [Content Packages](../../../../packages/domain/content-packages/REQUIREMENTS.md) (CPK-P1), [the Worker](../../../../apps/worker/REQUIREMENTS.md).
 - **WL-P5** **The structure of the data changes in one step of its own, once.** It comes before the new version, and from the same build. When it fails, nothing tries it again by itself, and a person can look at what happened. That trace can still be deleted before anybody looked, which is a defect.
   For: [schema changes](../../../../docs/system/compatibility-and-delivery.md#schema-changes), [unknown outcomes are inspected](../../../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [db](../../../../packages/foundation/db/REQUIREMENTS.md) (DB-P4).
@@ -38,7 +38,7 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `component: applications`: Web, API, Worker, route, repair, clearing | release | WL-1 to WL-3, WL-6, WL-22, WL-29, WL-38, WL-45 |
+| `component: applications`: Web, API, Worker, route, repair, clearing | release | WL-1 to WL-3, WL-6, WL-22, WL-27, WL-29, WL-36, WL-38, WL-45, WL-48, WL-49 |
 | `component: migration`: the migration Job of one API image | release | WL-7, WL-8 |
 | `component: model-stand-in`: the model stand-in | release | WL-46, WL-47 |
 | `model-stand-in` on port 8080 | Service | WL-46, WL-47 |
@@ -64,7 +64,7 @@ Each of these stops the rendering, so nothing is applied.
 | Setting | Required | Checked by | Statements |
 | --- | --- | --- | --- |
 | `hostname`, `gateway`, `images` | Yes | Rendering | WL-6, WL-7 |
-| `replicas` | No | Nothing | WL-1 |
+| `replicas`; a Worker count above 0 also installs the controller of Worker versions ([KUB-38](../../REQUIREMENTS.md)) | No | Nothing | WL-1 |
 | `database`, `secrets`: the names of the Secrets | No | Nothing | WL-9 to WL-11 |
 | `billing.enabled` | No | Nothing | WL-21, WL-22 |
 | `starterContentDir`: the story routes | No | Rendering, then the API | WL-20, WL-40 |
@@ -76,16 +76,21 @@ Each of these stops the rendering, so nothing is applied.
 
 ### Workloads and rollout
 
-- **WL-1** Web, the API and the Worker each run as a Deployment whose replica count is a value. (for WL-P7)
+- **WL-1** Web and the API each run as a Deployment, and the Worker as one Deployment for each build that still has work; the replica count of each is a value. (for WL-P7)
 - **WL-3** Rolling updates never take a ready replica away before its replacement is ready, so the old and new versions serve together during a rollout. (for WL-P1)
 - **WL-16** Each Web and API Pod is taken out of routing before its process receives `SIGTERM`: before the signal, a delay runs that is longer than the cluster needs to stop sending it requests.
   The grace period minus the delay still holds the time that the application gives its open requests. (for WL-P1)
 - **WL-17** The Worker's termination grace period exceeds its drain deadline, its cancellation time, cleanup and sending of telemetry together, and the chart sets the first three in the Worker's environment.
-  Without it, the kubelet would kill the Worker in the middle of a passage. (for WL-P1)
-- **WL-27** Once the new Worker is ready, new work goes to its build. (not built)
+  Without it, the kubelet would cut off a step in the middle, such as a model call that is being paid for. (for WL-P1)
+- **WL-27** Once the new Worker is ready, and not before, new work goes to its build.
   Without it, no turn would be written at all, because a build gets no work until it is made the current one. (for WL-P1, WL-P4)
-- **WL-36** A Worker of an earlier build stays until the work begun on that build has ended. (not built)
+- **WL-36** A Worker of an earlier build stays until the work begun on that build has ended.
+  A changed setting of the Worker's Pods counts as a new build, so a passage ends with the settings it began with.
   Without it, a turn that outlives the time to stop would wait for a build that no longer runs. (for WL-P1)
+- **WL-48** The Pods of an earlier build are gone within 30 minutes after another build became the current one.
+  Without it, every update would leave a Worker behind that holds memory and database connections. (for WL-P7)
+- **WL-49** When an update is put back, new work goes to the build before again, and what was begun on the failed build is still finished by it. (demonstration)
+  Without it, a failed update would break the passages begun during it. (for WL-P1)
 - **WL-4** Liveness and readiness are separate probes, and liveness checks only the process; the Worker's startup, liveness and readiness probes call its `/startupz`, `/livez` and `/readyz` on the Pod's address, where the kubelet reaches them.
   Without it, a short outage of the database would restart every copy, and a Worker that works would be restarted again and again. (for WL-P7)
 
@@ -196,6 +201,7 @@ None: every rule that always holds stands under Required behavior, beside the pr
 | --- | --- | --- |
 | Web and API, stopping | A 5 s delay inside a 30 s grace period, which leaves 25 s for their drain deadline of 20 s | WL-16 |
 | Worker, stopping | A 420 s grace period: `WORKER_SHUTDOWN_GRACE_MS` 360000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, `WORKER_SHUTDOWN_CLEANUP_MS` 20000, 5 s for telemetry and 5 s to spare | WL-17 |
+| Worker of an earlier build | Scaled to zero as soon as Temporal reports it drained; its empty Deployment is deleted 1 hour later, so a version put back within that hour is found | WL-48, WL-49 |
 | Trusted proxies | `API_TRUSTED_PROXY_HOPS` 1 | WL-19 |
 | Billing repair | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-22, WL-23 |
 | Clearing of expired sign-ins | Every hour, started within 5 minutes, stopped after 10 minutes and gone 10 s later | WL-38, WL-39 |
@@ -213,7 +219,7 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 | Authorization | None: the chart decides what can be reached (WL-13, WL-14); who may do something is the [API's](../../../../apps/api/REQUIREMENTS.md). |
 | Untrusted input | WL-14, WL-15, WL-19 |
 | Secrets and personal data | WL-5, WL-9 to WL-11, WL-21 |
-| Concurrent calls | WL-3, WL-23, WL-27, WL-36, WL-39 |
+| Concurrent calls | WL-3, WL-23, WL-27, WL-36, WL-39, WL-48, WL-49 |
 | Repetition and retry | WL-8, WL-22, WL-38, WL-45 |
 | A dependency fails | WL-4, WL-23, WL-39 |
 | Atomicity | None: each workload is applied by itself; that a failed one stops what follows is the [release definition's](../../REQUIREMENTS.md). |
@@ -232,7 +238,7 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 
 ### Defects to fix
 
-- **WL-27, WL-36:** nothing in the release makes the build of a new Worker the current one. The [development start](../../../../scripts/dev-actions.sh) and the end-to-end tests do it themselves. The Worker before is replaced after its time to stop (WL-17), while the execution of a turn, which stays with its build, may last up to 15.5 minutes. Temporal's own [controller for Worker versions](https://docs.temporal.io/production-deployment/worker-deployments/kubernetes-controller) does both. Decides: the tech lead, how.
+- **WL-27:** when the Worker's resource is created anew, at a first installation or after a drain, Helm may take it for ready before the controller has written a status, so an apply can end well with a Worker that is not current. This was read from the code of Helm's wait, not tried. Decides: the tech lead, how.
 - **WL-8:** the cluster deletes the migration Job, failed or not, 7 days after it ended. In an environment where no migration ever succeeded, the next image's apply deletes the failed one at once; later, Helm removes only the Job of the last migration that succeeded. This was read in Helm's source.
 - The chart tells every Worker that its environment is called `staging`, also one where people tell stories. Nothing behaves differently today, because both names count as a release. Target: the environment's own name, as its telemetry carries it.
 - **Defect:** a migration that failed without changing anything, such as one that could not connect, cannot be started again with the same image, so the operator has to make a new build. Decides: the tech lead, how. Waits: WL-P5, WL-8 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).

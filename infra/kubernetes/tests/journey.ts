@@ -67,15 +67,6 @@ async function until<T>(
   throw new Error(`${what} did not happen: ${String(last)}`);
 }
 
-const workerBuild = z
-  .string()
-  .min(1)
-  .parse(
-    kubectl([
-      ...['-n', 'storyhand', 'get', 'deploy', 'worker', '-o'],
-      'jsonpath={.spec.template.spec.containers[0].env[?(@.name=="WORKER_BUILD_ID")].value}',
-    ]),
-  );
 const apiImage = kubectl([
   ...['-n', 'storyhand', 'get', 'deploy', 'api', '-o'],
   'jsonpath={.spec.template.spec.containers[0].image}',
@@ -90,21 +81,6 @@ const ca = Buffer.from(
 );
 
 // The operator's steps, until the release does them itself.
-
-/** WL-27 is not built: new work goes to a build only once it is made the current one. */
-async function makeWorkerCurrent(): Promise<void> {
-  await until('the Worker build became current', () =>
-    Promise.resolve(
-      kubectl([
-        ...['-n', 'temporal', 'exec', 'deploy/temporal-admintools', '--'],
-        ...['temporal', 'worker', 'deployment', 'set-current-version'],
-        ...['--namespace', 'storyhand', '--yes'],
-        ...['--deployment-name', 'storyhand-worker'],
-        ...['--build-id', workerBuild],
-      ]),
-    ),
-  );
-}
 
 /**
  * Sessions of two new people, made by the sign-in package's own code in the API's container, which
@@ -441,8 +417,13 @@ const STOPPED = [
 ] as const;
 
 async function journey(): Promise<void> {
-  await makeWorkerCurrent();
-  step('operator: the Worker build is current (WL-27 is not built)');
+  // The controller makes the Worker's build the current one (WL-27); after a first apply that can take
+  // a moment longer than the apply.
+  kubectl([
+    ...['-n', 'storyhand', 'wait', '--for=condition=Ready'],
+    ...['--timeout=200s', 'workerdeployments.temporal.io/worker'],
+  ]);
+  step('the Worker build is current');
   const { cookies, userIds } = signIn();
   const [reader, stranger] = cookies.map((cookie): Person => ({
     cookie,

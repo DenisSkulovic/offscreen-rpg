@@ -119,6 +119,8 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
   Without it, the new version would meet a database that it does not know. (for KUB-P3)
 - **KUB-32** When an update of the applications fails, everything that it changed is put back, and the version before runs on with its own settings.
   Without it, the settings of the failed try stay, and applying the version that worked fails, too. (for KUB-P3)
+- **KUB-37** An update counts as done only when the new Worker is the current one in Temporal; otherwise KUB-32 applies.
+  Without it, a release whose Worker never starts would count as a success. (for KUB-P3)
 - **KUB-31** While a release stands as failed, a further apply does not pass over it: nothing that depends on it is applied until it is ready. (demonstration)
   Without it, repeating the command after a failed migration would bring in the new version all the same. (for KUB-P3)
 
@@ -141,6 +143,8 @@ Constrained by [durability and recovery](../../docs/system/durability-and-recove
 These hold for every workload in the definition, application or platform. A platform workload that its upstream chart cannot bring into line is listed in that service's set with the reason.
 
 - **KUB-22** Every namespace the definition creates enforces the Pod Security Standard `restricted`. (for KUB-P5)
+- **KUB-38** The controller of Worker versions acts only in the namespace of the applications.
+  Without it, one that was broken into could read every Secret of the cluster and start programs anywhere. (for KUB-P5)
 - **KUB-25** Every namespace denies ingress by default; NetworkPolicies allow only the flows the composition needs, named in the set of the service that receives them. (for KUB-P5)
 - **KUB-23** Every container declares CPU and memory requests and a memory limit.
   Without it, one that leaks memory could push the database off its machine. (for KUB-P6)
@@ -148,8 +152,8 @@ These hold for every workload in the definition, application or platform. A plat
 - **KUB-26** Every workload with more than one replica has a PodDisruptionBudget, which lets at most one of its Pods be taken away at a time.
   Without it, emptying a machine could stop all copies at the same time. (for KUB-P6)
 - **KUB-30** If all connections that a rollout may open to a database in the cluster exceed what it accepts, rendering fails and names both numbers. (not built)
-  Counted are the old and new replicas, the migration, the billing repair, the clearing of expired sign-ins and Temporal's stores.
-  Without it, adding copies would lock everybody out of the database. (for KUB-P6)
+  Counted are old, new and draining replicas, the migration, the billing repair, the sign-in clearing and Temporal's stores.
+  Without it, more copies would lock everybody out. (for KUB-P6)
 
 ### Secrets
 

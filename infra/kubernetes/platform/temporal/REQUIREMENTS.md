@@ -68,7 +68,7 @@ The errors of the server reach the API and the Worker through Temporal's own cli
 
 ### Who can reach it
 
-- **TMP-4** The server takes connections only from the API, the Worker, its own parts, its release test and the Collector of OBR-2, and its web interface, where it runs, none from outside the cluster. (not built: the Collector)
+- **TMP-4** The server takes connections only from the API, the Worker, the controller of Worker versions, its own parts, its release test and the Collector of OBR-2, and its web interface, where it runs, none from outside the cluster. (not built: the Collector)
   Without it, any program in the cluster could start or cancel a turn. (for TMP-P3)
 
 ## Services
