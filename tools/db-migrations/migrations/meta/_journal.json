@@ -474,8 +474,15 @@
     {
       "idx": 67,
       "version": "7",
+      "when": 1798658156723,
+      "tag": "0067_stored_text_reframe",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
       "when": 1798658903134,
-      "tag": "0067_story_passage_ends",
+      "tag": "0068_story_passage_ends",
       "breakpoints": true
     }
   ]

@@ -123,7 +123,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0067_story_passage_ends';
+const MIGRATION_TERMINAL_TAG = '0067_stored_text_reframe';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -209,7 +209,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '004f5fd948a7abcd4fe7e59c56f1616cb087546d3a591f7447d091f1bcd7be91';
+  '5d500f9f21ed6e6ea834c136ab953d14d88d8888cd5cea2b1c2c3be669cf87c6';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
