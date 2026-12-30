@@ -48,7 +48,8 @@ export function tidyProposal(input: unknown): unknown {
   if (!isRecord(input)) {
     return input;
   }
-  const { title, passage, options, ends, ...rest } = input;
+  // Pictures refuse nothing (SP-417), and are not sealed before the Storyteller is told (SP-442).
+  const { title, passage, options, ends, pictures: _, ...rest } = input;
   const kept = tidyTitle(title);
   return {
     ...rest,

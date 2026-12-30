@@ -635,11 +635,6 @@ it.each(['neutral' as const, scene])(
   },
 );
 
-// Not built: a passage offers no pictures yet.
-it.todo(
-  'SP-417 no value in pictures refuses a submission, and missing options still do',
-);
-
 const { options: offered, ...ending } = { ...proposal, ends: true };
 
 it.each([
@@ -725,4 +720,32 @@ it.each([
     assert.equal(Object.hasOwn(checked.proposal, 'ends'), isEnding);
     assert.deepEqual(readSealedProposal(checked.proposal), checked.proposal);
   },
+);
+
+it.each([
+  null,
+  7,
+  'a gate',
+  {},
+  [null, { title: 'No prompt' }],
+  [{ prompt: 'A gate.' }],
+])(
+  'SP-417 whatever stands in pictures, the passage is sealed as without it: %j',
+  async (pictures) => {
+    const check = (input: object) =>
+      checkOver({ held: [] }).check(submission, policy, input);
+    assert.deepEqual(
+      await check({ ...proposal, pictures }),
+      await check(proposal),
+    );
+    assert.deepEqual(
+      await problemsOf({}, { ...proposal, options: [], pictures }),
+      await problemsOf({}, { ...proposal, options: [] }),
+    );
+  },
+);
+
+// Not built: the Storyteller is not told of pictures yet.
+it.todo(
+  'SP-442 the usable offers are sealed with the proposal, each place counted in the paragraphs of the text',
 );

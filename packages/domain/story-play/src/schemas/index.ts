@@ -1,3 +1,4 @@
+export { paragraphsOf } from './paragraphs.rules.js';
 export { provesNothingStarted } from './refusals.rules.js';
 export { STORY_PLAY_REFUSAL_STATUS } from './refusals.schema.js';
 export type { PreAdmissionRefusal, RefusalCode } from './refusals.schema.js';

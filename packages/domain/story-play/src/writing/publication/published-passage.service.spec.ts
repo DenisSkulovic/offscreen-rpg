@@ -18,6 +18,7 @@ function passagesOver(given: Case = {}) {
     parts.passageRecords,
     parts.store,
     parts.access,
+    parts.offers,
   );
   return { ...parts, service };
 }
@@ -39,7 +40,12 @@ it('SP-83 SP-84 a passage is saved one past its base, with its profile revision 
   const { step } = sealedRow({}, { base: 4 });
   const passage = await service.prepare(proposal.passage.text);
   const number = await db.transaction((tx) =>
-    service.savePassage(tx, step, { proposal, passage, libraryEdition: 3 }),
+    service.savePassage(tx, step, {
+      proposal,
+      passage,
+      paragraphs: 1,
+      libraryEdition: 3,
+    }),
   );
   assert.equal(number, 5);
   assert.deepEqual(saved, [
@@ -65,6 +71,7 @@ it('SP-434 a passage whose sealed proposal ends its story is saved as ending it'
     service.savePassage(tx, sealedRow().step, {
       proposal: { ...proposal, options: [], ends: true },
       passage,
+      paragraphs: 1,
       libraryEdition: 3,
     }),
   );
@@ -147,12 +154,14 @@ it('SP-388 a passage keeps its scene, neutral, or a copy of the look before it',
       },
       parts.store,
       parts.access,
+      parts.offers,
     );
     const passage = await service.prepare(proposal.passage.text);
     await parts.db.transaction((tx) =>
       service.savePassage(tx, sealedRow({}, { base }).step, {
         proposal: { ...proposal, ...(scene && { scene }) },
         passage,
+        paragraphs: 1,
         libraryEdition: 3,
       }),
     );
@@ -164,4 +173,38 @@ it('SP-388 a passage keeps its scene, neutral, or a copy of the look before it',
   assert.equal(await keptAfter(4, 'neutral'), undefined);
   assert.deepEqual(await keptAfter(4), before);
   assert.equal(await keptAfter(0), undefined);
+});
+
+it('SP-419 the usable offers of a sealed passage are saved with it, under its number, and none for one without', async () => {
+  const { service, offered, db } = passagesOver();
+  const passage = await service.prepare(proposal.passage.text);
+  const offer = {
+    number: 1,
+    place: 2,
+    shape: 'square',
+    title: 'Gate',
+    description: 'A gate.',
+    prompt: 'A stone gate.',
+  };
+  const save = (pictures: unknown) =>
+    db.transaction((tx) =>
+      service.savePassage(tx, sealedRow({}, { base: 4 }).step, {
+        proposal: { ...proposal, pictures },
+        passage,
+        paragraphs: 2,
+        libraryEdition: 3,
+      }),
+    );
+
+  await save([offer]);
+  // As a neighbouring release might have sealed it: more fields, and more than is usable.
+  await save([{ ...offer, place: 9, mood: 'calm' }, { title: 'No prompt' }]);
+  await save(undefined);
+
+  const at = { storyId: STORY, passage: 5 };
+  assert.deepEqual(offered, [
+    { ...at, pictures: [offer] },
+    { ...at, pictures: [offer] },
+    { ...at, pictures: [] },
+  ]);
 });

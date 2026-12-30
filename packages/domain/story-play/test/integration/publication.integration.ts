@@ -907,13 +907,60 @@ describe('the look of a passage', () => {
     assert.deepEqual(await storedLooks(storyId), looks);
   });
 
-  // Not built: a passage offers no pictures yet.
-  it.todo(
-    'SP-419 a publication that fails after any write leaves no offer, and a repeated one changes none',
-  );
-  it.todo(
-    'SP-426 a sealed proposal of a neighbouring release is published, with pictures and without',
-  );
+  const offersOf = (storyId: string) =>
+    h.rows(
+      `select passage_number, "number", place, shape, title, description, prompt
+         from story_illustration_offer where story_id = $1
+        order by passage_number, "number"`,
+      [storyId],
+    );
+  const gate = { place: 1, shape: 'square', title: 'Gate', prompt: 'A gate.' };
+  const storedGate = {
+    number: 1,
+    place: 1,
+    shape: 'square',
+    title: 'Gate',
+    description: 'Gate',
+    prompt: 'A gate.',
+  };
+
+  it('SP-419 a publication that fails after any write leaves no offer, and a repeated one changes none', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const { attemptId, storyteller } = await sealWithLook(owner, storyId, 1, {
+      pictures: [gate, { title: 'Nothing to draw' }],
+    });
+
+    const interrupted = await h.runAttempt(attemptId, storyteller, {
+      at: 'before_publish_commit',
+    });
+    assert.equal(interrupted.state, 'interrupted');
+    assert.deepEqual(await offersOf(storyId), []);
+
+    const published = { state: 'published', passage: 2 };
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), published);
+    const offers = await offersOf(storyId);
+    assert.deepEqual(offers, [{ passage_number: 2, ...storedGate }]);
+    await h.recover();
+    await h.runAttempt(attemptId, storyteller);
+    assert.deepEqual(await offersOf(storyId), offers);
+  });
+
+  it('SP-426 a sealed proposal of a neighbouring release is published, with pictures and without, an ending too', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    await publishWithLook(owner, storyId, 1, {});
+    await publishWithLook(owner, storyId, 2, {
+      options: [],
+      ends: true,
+      pictures: [{ ...storedGate, mood: 'calm' }],
+    });
+
+    assert.deepEqual(await offersOf(storyId), [
+      { passage_number: 3, ...storedGate },
+    ]);
+  });
+
   it.todo(
     'SP-427 the calls of the Workflows and what imageJobSubmit and attemptToolCall return are the same',
   );

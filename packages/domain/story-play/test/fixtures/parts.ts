@@ -6,7 +6,9 @@ import {
   createTurnRecords,
 } from '@offscreen/agents/persistence';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { createIllustrationServices } from '@offscreen/illustrations';
 import { createLibraryServices } from '@offscreen/library';
+import { fakeJobs } from './illustration-service-fixtures.js';
 import { createModelExecutionServices } from '@offscreen/model-execution';
 import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
@@ -75,6 +77,13 @@ export function partsOf(config: StoryPlayConfig) {
     access,
   );
   const library = createLibraryServices(content);
+  const { offers } = createIllustrationServices({
+    db,
+    clock,
+    operations: usage.operations,
+    imageJobs: fakeJobs(),
+    routes: config.routes,
+  });
   const submission = new SubmissionCheckService(
     texts,
     workspace,
@@ -92,6 +101,7 @@ export function partsOf(config: StoryPlayConfig) {
       new PublishedPassageRepository(clock),
       texts,
       access,
+      offers,
     ),
   );
   return {
