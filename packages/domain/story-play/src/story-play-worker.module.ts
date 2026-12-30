@@ -130,7 +130,14 @@ function createImageJobs(
 /** A step's files, the check of a submission over them and its publication. */
 function createPublication(
   { db, clock }: StoryPlayConfig,
-  { texts, turns, libraryReading, libraryChanges, access }: SharedServices,
+  {
+    texts,
+    turns,
+    libraryReading,
+    libraryChanges,
+    access,
+    illustrationOffers,
+  }: SharedServices,
   attempts: AttemptService,
 ) {
   const records = new PublicationRepository(db);
@@ -146,11 +153,13 @@ function createPublication(
     libraryReading,
     libraryChanges,
     access,
+    illustrationOffers,
   );
   const passages = new PublishedPassageService(
     new PublishedPassageRepository(clock),
     texts,
     access,
+    illustrationOffers,
   );
   const publication = new PublicationService(
     attempts,

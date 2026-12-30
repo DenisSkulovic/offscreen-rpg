@@ -1,4 +1,5 @@
 import type { Tx } from '@offscreen/db';
+import type { IllustrationOfferService } from '@offscreen/illustrations';
 import type {
   PreparedText,
   TextStoreService,
@@ -46,6 +47,7 @@ export class PublishedPassageService {
       'prepareText' | 'putText' | 'readText' | 'readTexts' | 'isScopeErased'
     >,
     private readonly access: Pick<StoryAccessService, 'inTransaction'>,
+    private readonly offers: Pick<IllustrationOfferService, 'read' | 'save'>,
   ) {}
 
   /** A passage's words, encoded before the publication so that no codec work runs under a lock. */
@@ -60,17 +62,23 @@ export class PublishedPassageService {
     }
   }
 
-  /** Saves the passage under the number one past its step's base, and returns that number. */
+  /**
+   * Saves the passage under the number one past its step's base, with the pictures it offers, and
+   * returns that number.
+   */
   async savePassage(
     tx: Tx,
     step: StepRow['step'],
     {
       proposal,
       passage,
+      paragraphs,
       libraryEdition,
     }: {
       readonly proposal: Proposal;
       readonly passage: PreparedText;
+      /** How many paragraphs the text has, which places an offer (SP-418). */
+      readonly paragraphs: number;
       readonly libraryEdition: number;
     },
   ): Promise<number> {
@@ -93,6 +101,12 @@ export class PublishedPassageService {
       atHand: proposal.atHand,
       stepId: step.id,
     });
+    // SP-419: in the passage's transaction. A neighbouring release may have sealed them (SP-426).
+    await this.offers.save(
+      tx,
+      { storyId: step.storyId, passage: number },
+      this.offers.read(proposal.pictures, paragraphs),
+    );
     return number;
   }
 

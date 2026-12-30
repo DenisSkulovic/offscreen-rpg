@@ -17,6 +17,7 @@ import {
 } from '@offscreen/model-execution';
 import {
   createIllustrationServices,
+  type IllustrationOfferService,
   type IllustrationRecordsService,
 } from '@offscreen/illustrations';
 import {
@@ -71,6 +72,7 @@ export interface SharedServices {
   /** A participant's reads of a story's Libraries, and the documents at hand. */
   readonly library: LibraryService;
   readonly illustrationRecords: IllustrationRecordsService;
+  readonly illustrationOffers: IllustrationOfferService;
   readonly illustrationPassages: IllustrationPassageRepository;
 }
 
@@ -105,6 +107,13 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
   );
   const libraries = createLibraryServices(content);
   const libraryReading = libraries.reading;
+  const pictures = createIllustrationServices({
+    db,
+    clock,
+    operations: usage.operations,
+    imageJobs,
+    routes: config.routes,
+  });
   return {
     stories,
     profiles,
@@ -122,13 +131,8 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
       new LibraryRepository(),
       access,
     ),
-    illustrationRecords: createIllustrationServices({
-      db,
-      clock,
-      operations: usage.operations,
-      imageJobs,
-      routes: config.routes,
-    }).records,
+    illustrationRecords: pictures.records,
+    illustrationOffers: pictures.offers,
     illustrationPassages: new IllustrationPassageRepository(),
   };
 }

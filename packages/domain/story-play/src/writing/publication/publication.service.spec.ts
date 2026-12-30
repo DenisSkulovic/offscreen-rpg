@@ -36,6 +36,7 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     parts.library,
     parts.changes,
     parts.access,
+    parts.offers,
   );
   const service = new PublicationService(
     {
@@ -63,6 +64,7 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
       parts.passageRecords,
       parts.store,
       parts.access,
+      parts.offers,
     ),
   );
   const outcome = await service

@@ -123,6 +123,10 @@ describe('a search of the passages', () => {
       new PublishedPassageRepository(() => h.clock.now()),
       createTextStore(),
       { inTransaction: (work) => h.db.transaction(work) },
+      {
+        read: () => [],
+        save: () => Promise.reject(new Error('a search saves no offer')),
+      },
     );
     const search = () =>
       passages.searchPublished(storyId, { words: ['bell'], before: 2 });

@@ -1,4 +1,7 @@
-import type { Passage as PassageData } from '@offscreen/story-play/schemas';
+import {
+  paragraphsOf,
+  type Passage as PassageData,
+} from '@offscreen/story-play/schemas';
 import type { Ref } from 'react';
 
 interface PassageProps {
@@ -35,7 +38,3 @@ export function Passage({ passage, headingRef }: PassageProps) {
     </article>
   );
 }
-
-/** Blank lines separate paragraphs; a single line break belongs to its paragraph and stays in it. */
-const paragraphsOf = (text: string) =>
-  text.split(/\r?\n(?:[^\S\n]*\n)+/).filter((paragraph) => paragraph !== '');

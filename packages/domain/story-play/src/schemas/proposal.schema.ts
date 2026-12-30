@@ -8,6 +8,7 @@ import {
   type Scene,
   type StyledOption,
 } from './look.schema.js';
+import { takingPictures } from './pictures.rules.js';
 import { optionSchema } from './shapes.schema.js';
 
 /** SP-193: what one passage and one step may make the system store. */
@@ -143,7 +144,7 @@ const atHand = z.array(libraryPathSchema);
  * proposal beyond a bound reaches the check and is refused as a correctable proposal (SP-286), not
  * rejected by the model's tool call. `checkProposal` applies the bounds.
  */
-export const submitInputSchema = z.strictObject({
+const toldSubmitSchema = z.strictObject({
   passage: z
     .union([
       passageFileSchema,
@@ -160,8 +161,11 @@ export const submitInputSchema = z.strictObject({
   atHand: atHand.describe(ABOUT.atHand),
 });
 
+export const submitInputSchema = takingPictures(toldSubmitSchema);
+
 /** A tidied proposal's shape, without the counts and sizes a passage may have. */
-export const proposalShapeSchema = submitInputSchema.extend({
+export const proposalShapeSchema = toldSubmitSchema.extend({
+  pictures: z.unknown().optional(),
   // Options that are left out are none.
   options: z.array(storedOptionSchema).prefault([]),
   ends: z.literal(true).optional(),
@@ -285,6 +289,7 @@ export interface Proposal {
   readonly ends?: true | undefined;
   /** Left out, the last scene goes on (SP-388). */
   readonly scene?: Scene | 'neutral' | undefined;
+  readonly pictures?: unknown;
   readonly publish: readonly {
     readonly file?: string | undefined;
     readonly from?: string | undefined;

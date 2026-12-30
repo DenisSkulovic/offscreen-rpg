@@ -58,6 +58,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | `./workflows`: `storyAttemptWorkflow`, `storyRecoveryWorkflow`, `storyIllustrationWorkflow` | Workflows | SP-110, SP-242, SP-212 |
 | `./inspection`: `PreviewPublisherClient`, the inspection service's types | class | SP-140 to SP-149, SP-252 |
 | `./schemas`, safe in a browser: the shapes of requests, answers, refusals, writer routes and inspection settings | schemas | SP-39, SP-92, SP-193, SP-341 |
+| `./schemas`, safe in a browser: `paragraphsOf`, the paragraphs of a passage's text | function | SP-418 |
 | `./db`: the eight tables and their value lists | tables | SP-160, SP-205 |
 
 ### Errors
@@ -430,16 +431,16 @@ What an offer is and how a wrong value is taken is [Illustrations'](../illustrat
   Without the second, a story without pictures would pay for their words. (for SP-P3, SP-P7)
 - **SP-416** `submit` says that most passages need no picture or one, and that a prompt tells in one to three sentences what can be seen at one moment: who is there, how each looks, the place and the light, without names or lettering. (not built)
   Without it, a hero could look different in every picture. (for SP-P5, SP-P7)
-- **SP-417** Whatever stands in `pictures`, no submission is refused for it, unless it is one that Agents takes from no tool (AGT-48); every other rule for a submission holds unchanged (SP-62). (not built)
+- **SP-417** Whatever stands in `pictures`, no submission is refused for it, unless it is one that Agents takes from no tool (AGT-48); every other rule for a submission holds unchanged (SP-62).
   Without it, a passage would be written and paid for again because of a picture. (for SP-P8)
 - **SP-418** The paragraphs of a passage are its parts between blank lines; a single line break stays inside its paragraph.
-  The place of an offer counts them, and `./schemas` gives the page the same rule. (not built)
+  The place of an offer counts them, and `./schemas` gives the page the same rule.
   Without it, a picture would stand elsewhere than the Storyteller meant. (for SP-P5)
 - **SP-419** The usable offers are sealed with the proposal and saved in the transaction that publishes the passage (SP-81), under the story's lock.
-  A publication that fails at any point leaves none, and a repeated one changes none. (not built) (for SP-P2)
+  A publication that fails at any point leaves none, and a repeated one changes none. (for SP-P2)
 - **SP-425** From C3 to C4, the shape of a passage in `./schemas` still takes the illustration of SP-213, and nothing is shown of it. (not built)
   Without it, a page of C3 could not read a passage that a server of C2 gives. (for SP-P5)
-- **SP-426** Every release from C1 on reads and publishes a sealed proposal of its neighbour, with pictures and without, and also one that ends its story, once SP-441 lets a story end. (not built)
+- **SP-426** Every release from C1 on reads and publishes a sealed proposal of its neighbour, with pictures and without, and also one that ends its story, once SP-441 lets a story end.
   Without it, a passage that was paid for could not be published during an update. (for SP-P2, SP-P8)
 - **SP-427** No release for offers adds, removes or reorders a call of a Workflow (SP-337), and what the Activities `imageJobSubmit` and `attemptToolCall` return keeps its form. (not built)
   Without it, a passage or a picture that is under way would fail during an update. (for SP-P8)
@@ -788,7 +789,7 @@ These have five or six constructor dependencies:
 - `WritePassageService`: Five: `attempts` begins, reads and fails, `briefing` says what the Storyteller is told, `toolCalls` describes its tools, `modelStep` refuses a mode this Worker has no route for, and `publication` publishes.
 - `BriefingService`: Five: `records`, `texts` and `library` are the three sources a briefing is composed from, `policy` gives its limits, and `access` reads the captured configuration, in its transaction.
 - `ModelStepService`: Five: `attempts` reads the attempt and gives permission, `spending` funds the call, `models` is what this Worker writes with, `host` offers the preview, and `toolCalls` describes the tools a call offers and records the calls of an unused answer (SP-69).
-- `SubmissionCheckService`: Five: `workspace`, `texts`, `library` and `changes` are what a proposal is read from and judged against, and `access` names the story's Library, reads the captured configuration and opens transactions. Six with the offers of Illustrations, which alone say what a usable picture is (not built).
+- `SubmissionCheckService`: Five: `workspace`, `texts`, `library` and `changes` are what a proposal is read from and judged against, and `access` names the story's Library, reads the captured configuration and opens transactions. Six with the offers of Illustrations, which alone say what a usable picture is.
 - `PublicationService`: Six: `attempts` ends the attempt it delivers, `submission` reads the sealed proposal's files, `changes` commits the Library edition, `records` holds the sealed attempt, `access` names the story's Library, and `passages` writes the passage or the setup.
 - `RecoveryService`: Six: `attempts`, `publication` and `host` are the three things done to a left attempt, `upkeep` is the list of other left work, and `policy` and `clock` decide deadline from model failure; only recovery asks that.
 - `StoryReadingService`: Six: `illustration` and `steps` own what a view offers, `profiles` is what Storyteller alone knows of a profile name; `access`, `records` and `texts` are the read itself.

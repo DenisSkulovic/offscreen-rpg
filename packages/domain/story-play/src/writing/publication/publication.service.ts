@@ -3,6 +3,7 @@ import type { LibraryChangeService } from '@offscreen/library';
 import type { PreparedText } from '@offscreen/text-versioning/store';
 import type { StepRow, PublishOutcome } from '../../attempts/attempt.types.js';
 import type { AttemptService } from '../../attempts/attempt.service.js';
+import { paragraphsOf } from '../../schemas/paragraphs.rules.js';
 import {
   readSealedProposal,
   readSealedSetup,
@@ -26,7 +27,11 @@ import type {
 
 /** A sealed proposal and its texts, the passage encoded so that no codec work runs under a lock. */
 type Sealed = { readonly files: ProposalTexts['files'] } & (
-  | { readonly proposal: Proposal; readonly passage: PreparedText }
+  | {
+      readonly proposal: Proposal;
+      readonly passage: PreparedText;
+      readonly paragraphs: number;
+    }
   | { readonly proposal: SetupProposal; readonly passage?: undefined }
 );
 
@@ -106,7 +111,12 @@ export class PublicationService {
       // SP-193 also binds a passage given as a workspace file; nothing is stored.
       throw new Error('the sealed passage exceeds the passage length limit');
     }
-    return { proposal, passage: await this.passages.prepare(passage), files };
+    return {
+      proposal,
+      passage: await this.passages.prepare(passage),
+      paragraphs: paragraphsOf(passage).length,
+      files,
+    };
   }
 
   /**

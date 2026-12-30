@@ -74,6 +74,7 @@ const submissionCheck = new SubmissionCheckService(
     readConfiguration: untouched('access'),
     readStoryLibrary: untouched('access'),
   },
+  { read: untouched('offers') },
 );
 
 interface Case {
@@ -139,6 +140,13 @@ it('SP-292 SP-402 a path with a NUL character or half of a character pair is nam
   ]);
 });
 
+it('SP-417 the tool takes a call that carries pictures, whatever stands there', async () => {
+  for (const pictures of [null, 7, 'a gate', [{ prompt: 'A gate.' }]]) {
+    const made = await submit({ ...written, pictures }, { checked: sound });
+    assert.deepEqual(made.outcome, { kind: 'ok', output: { sealed: true } });
+  }
+});
+
 it('SP-401 a title that is empty is taken by the tool, and the passage is sealed without one', async () => {
   const parts = stubbed({ held: [] });
   const check = new SubmissionCheckService(
@@ -147,6 +155,7 @@ it('SP-401 a title that is empty is taken by the tool, and the passage is sealed
     parts.library,
     parts.changes,
     parts.access,
+    parts.offers,
   );
   // The Library's check takes real identifiers.
   const known = { ...attempt, attemptId: ATTEMPT, storyId: STORY };

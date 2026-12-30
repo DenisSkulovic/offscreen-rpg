@@ -10,6 +10,9 @@ import type { StoryAccessService } from '../../src/story/story-access.service.js
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { StepRow } from '../../src/attempts/attempt.types.js';
 import { PASSAGE_UNITS } from '../../src/schemas/proposal.schema.js';
+import { createIllustrationServices } from '@offscreen/illustrations';
+import { fakeUsage } from '@offscreen/usage/testing';
+import { fakeJobs } from './illustration-service-fixtures.js';
 import { libraryOver } from './library-documents.js';
 import type { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import type { PublishedPassageRepository } from '../../src/writing/publication/published-passage.repository.js';
@@ -24,6 +27,19 @@ import {
 import type { WorkspaceService } from '../../src/writing/turn/workspace/workspace.service.js';
 
 const texts = createTextStore();
+type Offers = Pick<
+  ReturnType<typeof createIllustrationServices>['offers'],
+  'read' | 'save'
+>;
+/** The reading of offers asks nothing of a database, of money or of a job. */
+const reading = createIllustrationServices({
+  db: scriptedDatabase().db,
+  clock: () => NOW,
+  operations: fakeUsage().services.operations,
+  imageJobs: fakeJobs(),
+  routes: {},
+}).offers;
+
 export const LIBRARY = '00000000-0000-4000-8000-0000000000a4';
 
 export const proposal = {
@@ -122,6 +138,16 @@ export function stubbed(given: Case = {}) {
   const savedSetups: unknown[] = [];
   /** How often the story's captured configuration was read (SP-234). */
   const captured = { count: 0 };
+  /** What was saved of a passage's offers. */
+  const offered: unknown[] = [];
+  // Illustrations' own reading; nothing is stored.
+  const offers: Offers = {
+    read: (pictures, paragraphs) => reading.read(pictures, paragraphs),
+    save: (_tx, at, pictures) => {
+      offered.push({ ...at, pictures });
+      return Promise.resolve();
+    },
+  };
   /** The groups of passages a search asked for: story, number below and how many. */
   const asked: unknown[] = [];
   const row = given.row ?? sealedRow();
@@ -268,6 +294,8 @@ export function stubbed(given: Case = {}) {
     committed,
     captured,
     asked,
+    offers,
+    offered,
     row,
     db,
     records,

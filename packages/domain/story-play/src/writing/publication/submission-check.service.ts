@@ -1,12 +1,14 @@
 import type { EditionRef } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
+import type { IllustrationOfferService } from '@offscreen/illustrations';
 import type {
   LibraryChangeService,
   LibraryReadingService,
 } from '@offscreen/library';
 import { checkProposal, checkSetup } from '../../schemas/proposal.rules.js';
 import type { Submission } from '../../schemas/proposal.schema.js';
+import { paragraphsOf } from '../../schemas/paragraphs.rules.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import { readText } from '../../story/stored-text.rules.js';
 import { StoryErased } from '../../story/story-play.errors.js';
@@ -22,7 +24,7 @@ import {
   unstorableText,
 } from './proposal-problem.rules.js';
 import { toLibraryChanges } from './proposal-change.mapper.js';
-import { tidyLook, tidyProposal } from './proposal-tidy.rules.js';
+import { picturesOf, tidyLook, tidyProposal } from './proposal-tidy.rules.js';
 import { passageProblems } from './publication.rules.js';
 
 /** The attempt whose submission is checked. */
@@ -74,6 +76,7 @@ export class SubmissionCheckService {
       StoryAccessService,
       'inTransaction' | 'readConfiguration' | 'readStoryLibrary'
     >,
+    private readonly offers: Pick<IllustrationOfferService, 'read'>,
   ) {}
 
   /**
@@ -94,16 +97,35 @@ export class SubmissionCheckService {
     const proposal = checked.ok ? checked.proposal : checked.draft;
     const found =
       proposal === undefined
-        ? []
+        ? { problems: [], passage: '' }
         : await this.findProblems(attempt, nextPolicy, proposal);
-    const problems = everyProblem(checked.ok ? [] : checked.problems, found);
+    const problems = everyProblem(
+      checked.ok ? [] : checked.problems,
+      found.problems,
+    );
     return !checked.ok || problems.length > 0
       ? { ok: false, problems }
       : {
           ok: true,
-          proposal: checked.proposal,
+          proposal: this.addOffers(checked.proposal, input, found.passage),
           ...(look !== undefined && { replaced: look.replaced }),
         };
+  }
+
+  /** SP-419: the usable offers of a passage go into what is sealed. */
+  private addOffers(
+    proposal: Submission,
+    input: unknown,
+    passage: string,
+  ): Submission {
+    if (!('passage' in proposal)) {
+      return proposal;
+    }
+    const pictures = this.offers.read(
+      picturesOf(input),
+      paragraphsOf(passage).length,
+    );
+    return pictures.length === 0 ? proposal : { ...proposal, pictures };
   }
 
   /** The words of the files the proposal names and of its passage; each must be there to read. */
@@ -179,10 +201,10 @@ export class SubmissionCheckService {
     attempt: SubmittingAttempt,
     nextPolicy: NextPolicy,
     proposal: Submission,
-  ): Promise<string[]> {
+  ): Promise<{ readonly problems: string[]; readonly passage: string }> {
     const unstorable = unstorableText(proposal);
     if (unstorable.length > 0) {
-      return unstorable;
+      return { problems: unstorable, passage: '' };
     }
     const listed = await this.workspace.listLive(attempt.stepId);
     const { readable, missing } = omitMissingFiles(
@@ -190,7 +212,7 @@ export class SubmissionCheckService {
       listed.map((f) => f.path),
     );
     const texts = await this.readListedTexts(attempt.storyId, listed, readable);
-    return [
+    const problems = [
       ...missing,
       ...('passage' in proposal ? passageProblems(texts.passage) : []),
       ...(await this.findLibraryProblems({
@@ -200,6 +222,7 @@ export class SubmissionCheckService {
         texts,
       })),
     ];
+    return { problems, passage: texts.passage };
   }
 
   /** Document Collections' own rules over the Library as it stands, found before the seal. */
