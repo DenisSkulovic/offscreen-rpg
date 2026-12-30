@@ -50,6 +50,25 @@ describe('past passage', () => {
     vi.useRealTimers();
   });
 
+  it('SPW-117 a past passage offers its pictures too', async () => {
+    serve(() => ({
+      ...passage(1, 'The tide is out.'),
+      pictures: [
+        {
+          number: 1,
+          shape: 'square',
+          title: 'The gate',
+          state: 'offered',
+          canAsk: true,
+        },
+      ],
+    }));
+    render();
+    expect(
+      await screen.findByRole('button', { name: 'The gate' }),
+    ).toBeEnabled();
+  });
+
   it('SPW-29 SPW-52 shows its exact text, and its options and their risk as inert text', async () => {
     server.use(
       http.get(`${API}/passages/3`, () =>

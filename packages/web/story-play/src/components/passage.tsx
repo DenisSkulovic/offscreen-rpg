@@ -3,7 +3,7 @@ import {
   type Passage as PassageData,
 } from '@offscreen/story-play/schemas';
 import dynamic from 'next/dynamic';
-import type { Ref } from 'react';
+import { type Ref, Suspense } from 'react';
 import { useSeenPictures } from '../hooks/use-seen-pictures';
 import type { PictureAsking } from './picture-slot';
 
@@ -35,12 +35,13 @@ export function Passage({ passage, headingRef, asking }: PassageProps) {
           place,
       )
       .map((seen) => (
-        <PictureSlot
+        // A boundary of its own: without one the whole route would wait for the part that loads late.
+        <Suspense
           key={`picture-${String(passage.number)}-${String(seen.picture.number)}`}
-          {...seen}
-          {...asking}
-          passage={passage.number}
-        />
+          fallback={<LinePlace picture={seen.picture} />}
+        >
+          <PictureSlot {...seen} {...asking} passage={passage.number} />
+        </Suspense>
       ));
   return (
     <article aria-labelledby={headingId} className="space-y-4">
@@ -67,5 +68,16 @@ export function Passage({ passage, headingRef, asking }: PassageProps) {
       {passage.content === 'erased' && <p>This passage has been erased.</p>}
       {passage.content === 'corrupt' && <p>This passage could not be read.</p>}
     </article>
+  );
+}
+
+/** Holds the room of a picture's line until what draws it has arrived, so the text does not move. */
+function LinePlace({
+  picture,
+}: {
+  picture: NonNullable<PassageData['pictures']>[number];
+}) {
+  return picture.state === 'offered' && !picture.canAsk ? null : (
+    <div aria-hidden="true" data-scenery className="min-h-11" />
   );
 }
